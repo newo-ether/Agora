@@ -49,8 +49,11 @@ jobs:
           ./gradlew verifyKotlinFileSize
 
       - name: Build F-Droid Release APK
-        run: ./gradlew assembleFdroidRelease
-
+        run: |
+          chmod +x ./build-proot.sh
+          ./build-proot.sh
+          ./gradlew assembleFdroidRelease
+ 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
