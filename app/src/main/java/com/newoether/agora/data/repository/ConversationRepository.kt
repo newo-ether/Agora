@@ -66,6 +66,7 @@ class ConversationRepository(
     // ── Conversations ─────────────────────────────────────────
 
     fun getAllConversations(): Flow<List<ChatConversation>> = chatDao.getAllConversations()
+    fun getTaskRuns(): Flow<List<ChatConversation>> = chatDao.getTaskRuns()
     fun observeDrawerConversations(limit: Int): Flow<List<DrawerConversationRow>> =
         chatDao.observeDrawerConversations(limit)
     suspend fun getDrawerConversations(ids: List<String>): List<DrawerConversationRow> =

@@ -301,6 +301,9 @@ class ChatViewModel(
 
     val conversations: StateFlow<List<ChatConversation>?> = convRepo.getAllConversations()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** Task execution runs, shown in the drawer behind its Tasks filter. Subscribed on demand. */
+    val taskRuns: StateFlow<List<ChatConversation>?> = convRepo.getTaskRuns()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val currentConversationId: StateFlow<String?> get() = selectionController.currentConversationId
     internal val currentSubagentFamily = observeSelectedSubagentFamily(
         selectedConversationId = currentConversationId,

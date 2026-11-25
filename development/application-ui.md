@@ -331,6 +331,15 @@ before the list has measured the insertion.
 
 The conversation drawer observes only the conversation fields required by navigation, selection, display, and the system-prompt dialog; it never materializes draft text, draft attachment metadata, or branch-selection blobs for that list. Its first emitted snapshot is loading, distinct from a genuinely empty library, and a motion-aware circular indicator fades in and out over the list area.
 
+The native drawer's floating header places a Conversations / Tasks pill filter directly under the
+search capsule. Selecting Tasks swaps the same list to task execution runs (`taskId IS NOT NULL`)
+read through one narrow Room projection subscribed only while that filter is active, so ordinary
+startup gains no second conversation query. The Conversations list keeps its pinned sectioning and
+Pin action; a task run offers the remaining row actions but never Pin, because the DAO refuses it.
+Switching the filter scrolls the list to the top and shows No runs yet when the list is empty.
+Search stays independent of the filter: it reports matches from both chats and task runs. The
+WebUI drawer has no such filter yet.
+
 Conversation search exposes a separate in-flight state from the moment a nonblank query is accepted through debounce and the existing literal/semantic query. Its circular indicator fades in and out in the search field, does not alter query debounce or ranking, and cancellation, clearing, or failure cannot leave a stuck indicator. The retained prior result may remain visible while a new query is pending.
 
 The drawer's first-list state is not a second conversation authority or a new search architecture; Room remains the durable source and the existing search methods remain authoritative.
