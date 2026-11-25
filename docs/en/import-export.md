@@ -33,4 +33,17 @@ These imports use a non-cancelable percentage-based linear progress dialog. Clau
 
 WorkManager can create periodic backups with a selected destination, schedule, category set, and retention policy. Android background scheduling is best-effort; battery policy and storage access can affect timing.
 
+## Folder Sync
+
+Folder sync keeps several devices on the same conversations through a folder you pick, such as a folder in Google Drive. Open **Settings → Data Control**, enable **Drive sync**, and select the folder once on each device.
+
+- Agora stores one `.agora` archive per device in the `devices` subfolder and checks it when the app opens and on the hourly background check.
+- Only conversations that changed on the other device are imported, so a device that has not synced cannot overwrite newer edits. Added messages from both devices merge.
+- A conversation you delete is deleted on the devices that synced with this one earlier. Deletion is permanent.
+- Settings follow the newest upload. A device that changed its own settings keeps them and uploads instead.
+- API keys are never uploaded. With an encryption passphrase the uploaded archive is sealed; every device joining that folder must enter the same passphrase.
+- Attachments travel with their conversation, so a large media history makes each upload large. Sync waits while a reply is generating.
+
+See [Privacy & Security](privacy.md).
+
 See [Privacy & Security](privacy.md).
