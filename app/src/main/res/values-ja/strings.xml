@@ -978,4 +978,25 @@
     <string name="session_tools_off_empty">利用できるツールがありません</string>
     <string name="session_tools_off_low_context">低コンテキストモードでは送信されません</string>
     <string name="session_tools_failed">ツール一覧を読み込めませんでした</string>
+
+    <string name="chat_sync_title">Drive 同期</string>
+    <string name="chat_sync_subtitle">Google ドライブの共有フォルダーにチャットを保存します</string>
+    <string name="chat_sync_folder_label">同期フォルダー</string>
+    <string name="chat_sync_folder_unset">フォルダーを選択</string>
+    <string name="chat_sync_now">今すぐ同期</string>
+    <string name="chat_sync_status_never">まだ同期していません</string>
+    <string name="chat_sync_status_last">最終同期: %1$s</string>
+    <string name="chat_sync_status_syncing">同期中…</string>
+    <string name="chat_sync_issue_folder">フォルダーを利用できません。もう一度選択してください。</string>
+    <string name="chat_sync_issue_passphrase_required">このフォルダーには暗号化されたバックアップがあります。パスフレーズを入力してください。</string>
+    <string name="chat_sync_issue_passphrase_invalid">暗号化された同期ファイルのパスフレーズが正しくありません。</string>
+    <string name="chat_sync_issue_failed">同期に失敗しました。フォルダーと接続を確認してください。</string>
+    <string name="chat_sync_passphrase_title">暗号化パスフレーズ</string>
+    <string name="chat_sync_passphrase_set">暗号化済み</string>
+    <string name="chat_sync_passphrase_unset">未暗号化</string>
+    <string name="chat_sync_passphrase_hint">パスフレーズ</string>
+    <string name="chat_sync_passphrase_warning">パスフレーズがない場合、アーカイブは暗号化されずに Drive フォルダーへ保存されます。</string>
+    <string name="chat_sync_secrets_note">API キーはアップロードされません。</string>
+    <string name="chat_sync_passphrase_remove">削除</string>
+    <string name="chat_sync_running_notification">チャットを同期中</string>
 </resources>

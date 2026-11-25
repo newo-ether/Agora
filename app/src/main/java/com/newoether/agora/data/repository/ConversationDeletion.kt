@@ -2,9 +2,10 @@ package com.newoether.agora.data.repository
 
 internal suspend fun ConversationRepository.deleteConversationWithChildren(id: String) {
     prepareConversationDeletion(id)
+    val ownedIds = chatDao.getSubagentIds(id) + id
     val scheduled = withSemanticTransaction(updatedAt = System.currentTimeMillis()) {
         var scheduled = false
-        for (ownedId in chatDao.getSubagentIds(id) + id) {
+        for (ownedId in ownedIds) {
             val owner = chatDao.getConversationDraftAttachmentReference(ownedId) ?: continue
             var afterId: String? = null
             while (true) {
@@ -29,5 +30,8 @@ internal suspend fun ConversationRepository.deleteConversationWithChildren(id: S
         }
         scheduled
     }
+    // Recorded only after the rows are durably gone: a tombstone for a failed deletion would
+    // remove the conversation on every other synced device while it survives here.
+    runCatching { recordSyncedDeletions(ownedIds) }
     if (scheduled) scheduleMaintenance()
 }

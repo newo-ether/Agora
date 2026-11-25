@@ -172,6 +172,16 @@ internal val AUTO_DELETE_ENABLED = booleanPreferencesKey("auto_delete_enabled")
 internal val AUTO_DELETE_PERIOD_HOURS = intPreferencesKey("auto_delete_period_hours")
 internal val LAST_BACKUP_TIMESTAMP = longPreferencesKey("last_backup_timestamp")
 internal val LAST_MODELS_FETCH_FINGERPRINT = stringPreferencesKey("last_models_fetch_fingerprint")
+// ── Folder Sync (device-local; never portable) ────────────
+internal val CHAT_SYNC_ENABLED = booleanPreferencesKey("chat_sync_enabled")
+internal val CHAT_SYNC_FOLDER = stringPreferencesKey("chat_sync_folder")
+internal val CHAT_SYNC_DEVICE_ID = stringPreferencesKey("chat_sync_device_id")
+internal val CHAT_SYNC_LAST_SYNC_AT = longPreferencesKey("chat_sync_last_sync_at")
+internal val CHAT_SYNC_LAST_ERROR = stringPreferencesKey("chat_sync_last_error")
+internal val CHAT_SYNC_PASSPHRASE = stringPreferencesKey("chat_sync_passphrase")
+internal val CHAT_SYNC_APPLIED_FILES = stringPreferencesKey("chat_sync_applied_files")
+internal val CHAT_SYNC_LAST_SETTINGS = stringPreferencesKey("chat_sync_last_settings")
+internal val CHAT_SYNC_PUSH_WATERMARK = longPreferencesKey("chat_sync_push_watermark")
 
 /** Persist the retired display value before any Settings flow is published. */
 internal val toolCallDisplayModeMigration = object : DataMigration<Preferences> {

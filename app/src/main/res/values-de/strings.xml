@@ -981,4 +981,25 @@
     <string name="session_tools_off_empty">Keine Werkzeuge verfügbar</string>
     <string name="session_tools_off_low_context">Wird im Modus mit kleinem Kontext nicht gesendet</string>
     <string name="session_tools_failed">Werkzeugliste konnte nicht gelesen werden</string>
+
+    <string name="chat_sync_title">Drive-Synchronisierung</string>
+    <string name="chat_sync_subtitle">Chats in einem gemeinsamen Ordner auf Google Drive speichern</string>
+    <string name="chat_sync_folder_label">Synchronisierungsordner</string>
+    <string name="chat_sync_folder_unset">Ordner auswählen</string>
+    <string name="chat_sync_now">Jetzt synchronisieren</string>
+    <string name="chat_sync_status_never">Noch nicht synchronisiert</string>
+    <string name="chat_sync_status_last">Zuletzt synchronisiert am %1$s</string>
+    <string name="chat_sync_status_syncing">Synchronisiere…</string>
+    <string name="chat_sync_issue_folder">Ordner nicht verfügbar. Bitte erneut auswählen.</string>
+    <string name="chat_sync_issue_passphrase_required">Dieser Ordner enthält verschlüsselte Sicherungen. Passphrase eingeben.</string>
+    <string name="chat_sync_issue_passphrase_invalid">Falsche Passphrase für die verschlüsselte Synchronisierungsdatei.</string>
+    <string name="chat_sync_issue_failed">Synchronisierung fehlgeschlagen. Ordner und Verbindung prüfen.</string>
+    <string name="chat_sync_passphrase_title">Verschlüsselungs-Passphrase</string>
+    <string name="chat_sync_passphrase_set">Verschlüsselt</string>
+    <string name="chat_sync_passphrase_unset">Nicht verschlüsselt</string>
+    <string name="chat_sync_passphrase_hint">Passphrase</string>
+    <string name="chat_sync_passphrase_warning">Ohne Passphrase wird das Archiv als einfache Dateien im Drive-Ordner gespeichert.</string>
+    <string name="chat_sync_secrets_note">API-Schlüssel werden nie hochgeladen.</string>
+    <string name="chat_sync_passphrase_remove">Entfernen</string>
+    <string name="chat_sync_running_notification">Chats werden synchronisiert</string>
 </resources>

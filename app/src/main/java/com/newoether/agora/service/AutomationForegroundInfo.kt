@@ -40,6 +40,13 @@ object AutomationForegroundInfo {
         notificationId = notificationId("auto-backup"),
     )
 
+    /** Ongoing notification shown while a folder sync pulls or uploads an archive. */
+    fun forChatSync(context: Context): ForegroundInfo = create(
+        context = context,
+        text = context.getString(R.string.chat_sync_running_notification),
+        notificationId = notificationId("chat-sync"),
+    )
+
     internal val executionConstraints: Constraints = Constraints.Builder()
         .setRequiredNetworkType(NetworkType.CONNECTED)
         .build()

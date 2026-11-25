@@ -191,6 +191,9 @@ class ConversationRepository(
 
     var prepareConversationDeletion: suspend (String) -> Unit = {}
 
+    /** Folder sync records a tombstone for every removed row; empty until sync is constructed. */
+    internal var recordSyncedDeletions: suspend (List<String>) -> Unit = {}
+
     suspend fun deleteConversation(id: String) = deleteConversationWithChildren(id)
 
     // ── Messages ──────────────────────────────────────────────

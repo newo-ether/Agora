@@ -987,4 +987,25 @@
     <string name="session_tools_off_empty">Нет доступных инструментов</string>
     <string name="session_tools_off_low_context">Не отправляется в режиме малого контекста</string>
     <string name="session_tools_failed">Не удалось прочитать список инструментов</string>
+
+    <string name="chat_sync_title">Синхронизация с Drive</string>
+    <string name="chat_sync_subtitle">Храните чаты в общей папке на Google Диске</string>
+    <string name="chat_sync_folder_label">Папка синхронизации</string>
+    <string name="chat_sync_folder_unset">Выбрать папку</string>
+    <string name="chat_sync_now">Синхронизировать</string>
+    <string name="chat_sync_status_never">Ещё не синхронизировано</string>
+    <string name="chat_sync_status_last">Последняя синхронизация: %1$s</string>
+    <string name="chat_sync_status_syncing">Синхронизация…</string>
+    <string name="chat_sync_issue_folder">Папка недоступна. Выберите её снова.</string>
+    <string name="chat_sync_issue_passphrase_required">В этой папке есть зашифрованные резервные копии. Введите парольную фразу.</string>
+    <string name="chat_sync_issue_passphrase_invalid">Неверная парольная фраза для зашифрованного файла.</string>
+    <string name="chat_sync_issue_failed">Не удалось синхронизировать. Проверьте папку и подключение.</string>
+    <string name="chat_sync_passphrase_title">Парольная фраза шифрования</string>
+    <string name="chat_sync_passphrase_set">Зашифровано</string>
+    <string name="chat_sync_passphrase_unset">Не зашифровано</string>
+    <string name="chat_sync_passphrase_hint">Парольная фраза</string>
+    <string name="chat_sync_passphrase_warning">Без парольной фразы архив сохраняется в папке Drive без шифрования.</string>
+    <string name="chat_sync_secrets_note">Ключи API не загружаются.</string>
+    <string name="chat_sync_passphrase_remove">Удалить</string>
+    <string name="chat_sync_running_notification">Синхронизация чатов</string>
 </resources>

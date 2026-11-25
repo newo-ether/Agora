@@ -962,4 +962,25 @@
     <string name="session_tools_off_empty">No tools available</string>
     <string name="session_tools_off_low_context">Not sent in Low Context Mode</string>
     <string name="session_tools_failed">Could not read the tool list</string>
+
+    <string name="chat_sync_title">Drive sync</string>
+    <string name="chat_sync_subtitle">Keep chats in a shared folder on Google Drive</string>
+    <string name="chat_sync_folder_label">Sync folder</string>
+    <string name="chat_sync_folder_unset">Select a folder</string>
+    <string name="chat_sync_now">Sync now</string>
+    <string name="chat_sync_status_never">Not synced yet</string>
+    <string name="chat_sync_status_last">Last synced %1$s</string>
+    <string name="chat_sync_status_syncing">Syncing…</string>
+    <string name="chat_sync_issue_folder">Folder is unavailable. Select it again.</string>
+    <string name="chat_sync_issue_passphrase_required">This folder holds encrypted backups. Enter the passphrase.</string>
+    <string name="chat_sync_issue_passphrase_invalid">Wrong passphrase for the encrypted sync file.</string>
+    <string name="chat_sync_issue_failed">Sync failed. Check the folder and your connection.</string>
+    <string name="chat_sync_passphrase_title">Encryption passphrase</string>
+    <string name="chat_sync_passphrase_set">Encrypted</string>
+    <string name="chat_sync_passphrase_unset">Not encrypted</string>
+    <string name="chat_sync_passphrase_hint">Passphrase</string>
+    <string name="chat_sync_passphrase_warning">Without a passphrase the archive is stored as plain files in your Drive folder.</string>
+    <string name="chat_sync_secrets_note">API keys are never uploaded.</string>
+    <string name="chat_sync_passphrase_remove">Remove</string>
+    <string name="chat_sync_running_notification">Syncing chats</string>
 </resources>

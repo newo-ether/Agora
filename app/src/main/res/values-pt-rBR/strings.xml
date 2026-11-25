@@ -981,4 +981,25 @@
     <string name="session_tools_off_empty">Nenhuma ferramenta disponível</string>
     <string name="session_tools_off_low_context">Não é enviado no modo de contexto reduzido</string>
     <string name="session_tools_failed">Não foi possível ler a lista de ferramentas</string>
+
+    <string name="chat_sync_title">Sincronização com o Drive</string>
+    <string name="chat_sync_subtitle">Mantenha as conversas em uma pasta compartilhada no Google Drive</string>
+    <string name="chat_sync_folder_label">Pasta de sincronização</string>
+    <string name="chat_sync_folder_unset">Selecionar uma pasta</string>
+    <string name="chat_sync_now">Sincronizar agora</string>
+    <string name="chat_sync_status_never">Ainda não sincronizado</string>
+    <string name="chat_sync_status_last">Última sincronização: %1$s</string>
+    <string name="chat_sync_status_syncing">Sincronizando…</string>
+    <string name="chat_sync_issue_folder">A pasta não está disponível. Selecione-a novamente.</string>
+    <string name="chat_sync_issue_passphrase_required">Esta pasta contém backups criptografados. Informe a frase secreta.</string>
+    <string name="chat_sync_issue_passphrase_invalid">Frase secreta incorreta para o arquivo criptografado.</string>
+    <string name="chat_sync_issue_failed">Falha na sincronização. Verifique a pasta e a conexão.</string>
+    <string name="chat_sync_passphrase_title">Frase secreta de criptografia</string>
+    <string name="chat_sync_passphrase_set">Criptografado</string>
+    <string name="chat_sync_passphrase_unset">Não criptografado</string>
+    <string name="chat_sync_passphrase_hint">Frase secreta</string>
+    <string name="chat_sync_passphrase_warning">Sem uma frase secreta, o arquivo é gravado sem criptografia na sua pasta do Drive.</string>
+    <string name="chat_sync_secrets_note">As chaves de API nunca são enviadas.</string>
+    <string name="chat_sync_passphrase_remove">Remover</string>
+    <string name="chat_sync_running_notification">Sincronizando conversas</string>
 </resources>

@@ -984,4 +984,25 @@
     <string name="session_tools_off_empty">Không có công cụ khả dụng</string>
     <string name="session_tools_off_low_context">Không được gửi trong chế độ ngữ cảnh thấp</string>
     <string name="session_tools_failed">Không đọc được danh sách công cụ</string>
+
+    <string name="chat_sync_title">Đồng bộ Drive</string>
+    <string name="chat_sync_subtitle">Lưu trò chuyện trong thư mục chia sẻ trên Google Drive</string>
+    <string name="chat_sync_folder_label">Thư mục đồng bộ</string>
+    <string name="chat_sync_folder_unset">Chọn thư mục</string>
+    <string name="chat_sync_now">Đồng bộ ngay</string>
+    <string name="chat_sync_status_never">Chưa đồng bộ</string>
+    <string name="chat_sync_status_last">Đồng bộ lần cuối: %1$s</string>
+    <string name="chat_sync_status_syncing">Đang đồng bộ…</string>
+    <string name="chat_sync_issue_folder">Không thể truy cập thư mục. Hãy chọn lại.</string>
+    <string name="chat_sync_issue_passphrase_required">Thư mục này chứa bản sao lưu đã mã hóa. Nhập cụm mật khẩu.</string>
+    <string name="chat_sync_issue_passphrase_invalid">Sai cụm mật khẩu cho tệp đồng bộ đã mã hóa.</string>
+    <string name="chat_sync_issue_failed">Đồng bộ thất bại. Kiểm tra thư mục và kết nối.</string>
+    <string name="chat_sync_passphrase_title">Cụm mật khẩu mã hóa</string>
+    <string name="chat_sync_passphrase_set">Đã mã hóa</string>
+    <string name="chat_sync_passphrase_unset">Chưa mã hóa</string>
+    <string name="chat_sync_passphrase_hint">Cụm mật khẩu</string>
+    <string name="chat_sync_passphrase_warning">Không có cụm mật khẩu, kho lưu trữ được lưu dưới dạng tệp thường trong thư mục Drive.</string>
+    <string name="chat_sync_secrets_note">Khóa API không bao giờ được tải lên.</string>
+    <string name="chat_sync_passphrase_remove">Xóa</string>
+    <string name="chat_sync_running_notification">Đang đồng bộ trò chuyện</string>
 </resources>
