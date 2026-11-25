@@ -4,7 +4,7 @@ Agora stores conversations as message trees. Editing an earlier message or regen
 
 ## Create and navigate
 
-Use the conversation drawer to create, rename, search, pin, archive, or delete conversations. Inside a chat, branch controls let you move between sibling replies where alternatives exist.
+Use the conversation drawer to create, rename, search, pin, archive, or delete conversations. Pull down on the conversation list to sync with the folder selected under **Settings → Data Control → Drive sync**. Inside a chat, branch controls let you move between sibling replies where alternatives exist.
 
 ## Send and generate
 

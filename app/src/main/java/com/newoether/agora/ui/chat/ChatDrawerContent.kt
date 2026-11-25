@@ -39,6 +39,9 @@ import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -194,6 +197,7 @@ internal fun ChatDrawerContent(
     val drawerInteractions by viewModel.drawerInteractions.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val search = rememberDrawerSearchState(viewModel)
+    val syncState by viewModel.chatSync.state.collectAsState()
 
     // What the sheet actually paints: surface raised by its tonal elevation. The header gradient uses
     // the same value, so its solid end matches the list background without changing the drawer tone.
@@ -324,6 +328,20 @@ internal fun ChatDrawerContent(
                                 enter = fadeIn(tween(180)),
                                 exit = fadeOut(tween(180)),
                             ) {
+                                val refreshState = rememberPullToRefreshState()
+                                PullToRefreshBox(
+                                    isRefreshing = syncState.syncing,
+                                    onRefresh = { viewModel.chatSync.requestSync() },
+                                    state = refreshState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    indicator = {
+                                        PullToRefreshDefaults.Indicator(
+                                            state = refreshState,
+                                            isRefreshing = syncState.syncing,
+                                            modifier = Modifier.align(Alignment.TopCenter),
+                                        )
+                                    },
+                                ) {
                                 LazyColumn(
                                     state = conversationListState,
                                     contentPadding = PaddingValues(top = DrawerListTopInset),
@@ -627,6 +645,7 @@ internal fun ChatDrawerContent(
                                     }
                                 }
                             }
+                                }
                             }
 
                             androidx.compose.animation.AnimatedVisibility(

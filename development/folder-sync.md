@@ -22,6 +22,8 @@ remain owned by [import-export.md](import-export.md).
 - `ConversationRepository.recordSyncedDeletions` is the only deletion hook; it is installed by
   `AppContainer` and is a no-op in tests or when sync is unavailable.
 - `ChatSyncWorker` owns the background entry point. `ChatViewModel` schedules it at startup.
+- `ui/chat/ChatDrawerContent` owns the conversation-list pull-to-refresh entry: it shows the
+  standard Material pull indicator while `ChatSyncState.syncing` and requests the same full sync.
 
 ## 2. Transport layout
 
@@ -62,7 +64,8 @@ the provider's last-modified/size pair, so a completed retry is not re-imported.
 6. A pull is skipped while any Run is active (`runs.activeSlot IS NOT NULL`). A push is always
    allowed because `DataExporter` reads an independent snapshot.
 7. No sync runs without a picked folder and the enabled switch. Pull and push are serialized by a
-   process-wide mutex, so the worker and the settings page never overlap.
+   process-wide mutex, so the worker, the settings page, and the drawer refresh never overlap.
+   Pulling down on the conversation list requests the same sync and never creates a second path.
 
 ## 4. Required verification
 
