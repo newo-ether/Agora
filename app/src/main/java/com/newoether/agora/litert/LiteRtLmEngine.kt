@@ -1,6 +1,7 @@
 package com.newoether.agora.litert
 
 import android.content.Context
+import android.util.Log
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
@@ -53,13 +54,26 @@ object LiteRtLmEngine {
     var activeBackendName: String? = null
         private set
 
-    fun load(modelFile: File, maxTokens: Int = 4096, preferredBackend: String = "AUTO"): Engine? {
+    var lastErrorMessage: String? = null
+        private set
+
+    var lastError: Throwable? = null
+        private set
+
+    fun load(
+        modelFile: File,
+        maxTokens: Int = 4096,
+        preferredBackend: String = "AUTO",
+        context: Context? = null,
+    ): Engine? {
         val canonical = modelFile.canonicalPath
         if (residentEngine != null && residentPath == canonical && residentEngine?.isInitialized() == true) {
             return residentEngine
         }
 
         close()
+        lastErrorMessage = null
+        lastError = null
 
         val backends: List<Pair<String, Backend>> = when (preferredBackend.uppercase()) {
             "TENSOR", "GOOGLE_TENSOR" -> listOf(
@@ -81,25 +95,75 @@ object LiteRtLmEngine {
             )
         }
 
+        val cachePath = context?.cacheDir?.absolutePath
+
+        // Query model limits if possible
+        var contextLimit = maxTokens
+        try {
+            val modelInfo = com.google.ai.edge.litertlm.ModelInfo.from(canonical)
+            val maxContext = modelInfo.maxContextTokens()
+            Log.i(TAG, "ModelInfo: type=${modelInfo.modelType}, maxContext=$maxContext, minRuntimeVersion=${modelInfo.minRuntimeVersion()}")
+            if (maxContext > 0 && maxTokens > maxContext) {
+                contextLimit = maxContext
+            }
+            modelInfo.close()
+        } catch (e: Throwable) {
+            Log.w(TAG, "ModelInfo read failed (non-fatal): ${e.message}")
+        }
+
+        val errors = mutableListOf<String>()
+
         for ((name, backend) in backends) {
+            // Attempt 1: Full multimodal config with cache dir
             try {
-                DebugLog.d(TAG, "Attempting to load LiteRT-LM on $name: ${modelFile.name}")
+                Log.i(TAG, "Attempting to load LiteRT-LM on $name (multimodal): ${modelFile.name}")
                 val config = EngineConfig(
                     modelPath = canonical,
                     backend = backend,
-                    maxNumTokens = maxTokens,
+                    visionBackend = backend,
+                    audioBackend = Backend.CPU(),
+                    maxNumTokens = contextLimit,
+                    maxNumImages = 1,
+                    cacheDir = cachePath,
                 )
                 val newEngine = Engine(config)
                 newEngine.initialize()
                 residentEngine = newEngine
                 residentPath = canonical
                 activeBackendName = name
-                DebugLog.d(TAG, "Successfully initialized LiteRT-LM on $name")
+                Log.i(TAG, "Successfully initialized LiteRT-LM on $name")
                 return newEngine
             } catch (t: Throwable) {
-                DebugLog.w(TAG, "Failed loading on $name: ${t.message}")
+                Log.w(TAG, "Multimodal init on $name failed: ${t.message}", t)
+                errors.add("[$name multimodal] ${t.javaClass.simpleName}: ${t.message}")
+                lastError = t
+            }
+
+            // Attempt 2: Minimal config fallback
+            try {
+                Log.i(TAG, "Attempting to load LiteRT-LM on $name (minimal): ${modelFile.name}")
+                val config = EngineConfig(
+                    modelPath = canonical,
+                    backend = backend,
+                    maxNumTokens = contextLimit,
+                    cacheDir = cachePath,
+                )
+                val newEngine = Engine(config)
+                newEngine.initialize()
+                residentEngine = newEngine
+                residentPath = canonical
+                activeBackendName = name
+                Log.i(TAG, "Successfully initialized LiteRT-LM on $name (minimal)")
+                return newEngine
+            } catch (t: Throwable) {
+                Log.e(TAG, "Minimal init on $name failed: ${t.message}", t)
+                errors.add("[$name minimal] ${t.javaClass.simpleName}: ${t.message}")
+                lastError = t
             }
         }
+
+        lastErrorMessage = errors.joinToString("; ")
+        Log.e(TAG, "All LiteRT-LM backends failed for ${modelFile.name}: $lastErrorMessage", lastError)
         return null
     }
 
@@ -116,10 +180,12 @@ object LiteRtLmEngine {
         }
 
         val engine = engineMutex.withLock {
-            load(modelFile, modelConfig.maxTokens, modelConfig.backend)
+            load(modelFile, modelConfig.maxTokens, modelConfig.backend, context)
         }
         if (engine == null) {
-            emit(StreamEvent.Error(GenerationError.LocalModel("Failed to initialize LiteRT-LM engine for ${modelConfig.alias}")))
+            val detail = lastErrorMessage ?: "Unknown initialization error"
+            Log.e(TAG, "Failed to initialize LiteRT-LM engine for ${modelConfig.alias}: $detail")
+            emit(StreamEvent.Error(GenerationError.LocalModel("Failed to initialize LiteRT-LM engine for ${modelConfig.alias}: $detail")))
             return@flow
         }
 
