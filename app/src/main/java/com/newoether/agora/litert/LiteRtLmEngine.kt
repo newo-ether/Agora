@@ -2,40 +2,60 @@ package com.newoether.agora.litert
 
 import android.content.Context
 import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
+import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
+import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.OpenApiTool
+import com.google.ai.edge.litertlm.SamplerConfig
+import com.google.ai.edge.litertlm.ThinkingConfig
+import com.google.ai.edge.litertlm.tool
+import com.newoether.agora.api.GenerationError
+import com.newoether.agora.api.ProviderConfig
+import com.newoether.agora.api.StreamEvent
+import com.newoether.agora.api.util.ToolSchemaJson
+import com.newoether.agora.data.LocalChatModelConfig
+import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.model.Participant
+import com.newoether.agora.model.TokenUsage
 import com.newoether.agora.util.DebugLog
 import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /**
  * Sovereign on-device LLM engine backed by Google AI Edge LiteRT-LM.
  *
- * Supports hardware acceleration (Google Tensor NPU, OpenCL/Vulkan GPU, CPU),
- * multi-turn streaming conversations, and native tool execution without
- * relying on closed-source cloud APIs or Google Play Services attestation gates.
+ * Provides hardware acceleration (Google Tensor NPU, OpenCL/Vulkan GPU, CPU),
+ * multi-turn streaming conversations, native tool execution, and on-device
+ * audio transcription.
  */
-class LiteRtLmEngine(
-    private val context: Context,
-) {
-    private var engine: Engine? = null
-    var activeModelPath: String? = null
-        private set
+object LiteRtLmEngine {
+    private const val TAG = "LiteRtLmEngine"
 
-    val isLoaded: Boolean
-        get() = engine?.isInitialized() == true
+    private val engineMutex = Mutex()
+    private var residentEngine: Engine? = null
+    private var residentPath: String? = null
 
-    /**
-     * Initializes the LiteRT-LM runtime with a local model file (.litertlm / .bin).
-     * Attempts Tensor NPU hardware acceleration first, gracefully falling back to GPU or CPU.
-     */
-    fun load(modelFile: File, maxTokens: Int = 4096): Boolean {
-        if (!modelFile.exists() || !modelFile.canRead()) {
-            DebugLog.e("LiteRtLmEngine", "Model file missing or unreadable: ${modelFile.absolutePath}")
-            return false
+    val isReady: Boolean
+        get() = residentEngine?.isInitialized() == true
+
+    fun load(modelFile: File, maxTokens: Int = 4096): Engine? {
+        val canonical = modelFile.canonicalPath
+        if (residentEngine != null && residentPath == canonical && residentEngine?.isInitialized() == true) {
+            return residentEngine
         }
+
         close()
 
         val backends = listOf(
@@ -46,43 +66,220 @@ class LiteRtLmEngine(
 
         for (backend in backends) {
             try {
-                DebugLog.d("LiteRtLmEngine", "Attempting to load model on $backend...")
+                DebugLog.d(TAG, "Attempting to load LiteRT-LM on $backend: ${modelFile.name}")
                 val config = EngineConfig(
-                    modelPath = modelFile.absolutePath,
+                    modelPath = canonical,
                     backend = backend,
                     maxNumTokens = maxTokens,
                 )
                 val newEngine = Engine(config)
                 newEngine.initialize()
-                engine = newEngine
-                activeModelPath = modelFile.absolutePath
-                DebugLog.d("LiteRtLmEngine", "Successfully initialized LiteRT-LM on $backend")
-                return true
+                residentEngine = newEngine
+                residentPath = canonical
+                DebugLog.d(TAG, "Successfully initialized LiteRT-LM on $backend")
+                return newEngine
             } catch (t: Throwable) {
-                DebugLog.w("LiteRtLmEngine", "Failed loading on $backend: ${t.message}")
+                DebugLog.w(TAG, "Failed loading on $backend: ${t.message}")
             }
         }
-        return false
+        return null
     }
 
-    fun createConversation(): Conversation? =
-        try {
-            engine?.createConversation()
-        } catch (t: Throwable) {
-            DebugLog.e("LiteRtLmEngine", "Failed to create LiteRT-LM conversation", t)
-            null
+    fun generateResponse(
+        context: Context,
+        modelConfig: LocalChatModelConfig,
+        messages: List<ChatMessage>,
+        config: ProviderConfig,
+    ): Flow<StreamEvent> = flow {
+        val modelFile = File(modelConfig.localFilePath)
+        if (!modelFile.exists() || !modelFile.canRead()) {
+            emit(StreamEvent.Error(GenerationError.LocalModel("Local model file not found: ${modelConfig.localFilePath}")))
+            return@flow
         }
 
-    fun sendMessageStream(conversation: Conversation, prompt: String): Flow<Message> =
-        conversation.sendMessageAsync(prompt)
+        val engine = engineMutex.withLock {
+            load(modelFile, modelConfig.maxTokens)
+        }
+        if (engine == null) {
+            emit(StreamEvent.Error(GenerationError.LocalModel("Failed to initialize LiteRT-LM engine for ${modelConfig.alias}")))
+            return@flow
+        }
+
+        val toolProviders = config.tools?.mapNotNull { toolDef ->
+            try {
+                val openApiTool = object : OpenApiTool {
+                    override fun getToolDescriptionJsonString(): String {
+                        val root = JSONObject()
+                        root.put("name", toolDef.function.name)
+                        root.put("description", toolDef.function.description)
+                        val schemaStr = ToolSchemaJson.of(toolDef.function.parameters).toString()
+                        root.put("parameters", JSONObject(schemaStr))
+                        return root.toString()
+                    }
+
+                    override fun execute(argsJson: String): String = ""
+                }
+                tool(openApiTool)
+            } catch (e: Exception) {
+                DebugLog.w(TAG, "Failed to adapt tool ${toolDef.function.name}: ${e.message}")
+                null
+            }
+        } ?: emptyList()
+
+        val nonSystemMessages = messages.filter {
+            it.text.isNotBlank() || it.images.isNotEmpty() || it.toolCall != null
+        }
+        val priorMessages = if (nonSystemMessages.isNotEmpty()) nonSystemMessages.dropLast(1) else emptyList()
+        val lastMessage = nonSystemMessages.lastOrNull()
+
+        val historyMessages = priorMessages.mapNotNull { chatMsg ->
+            when (chatMsg.participant) {
+                Participant.USER -> {
+                    val contents = mutableListOf<Content>()
+                    if (chatMsg.text.isNotBlank()) contents.add(Content.Text(chatMsg.text))
+                    for (img in chatMsg.images) {
+                        if (File(img).exists()) contents.add(Content.ImageFile(img))
+                    }
+                    if (contents.isNotEmpty()) Message.user(Contents.of(contents)) else null
+                }
+                Participant.MODEL -> {
+                    if (chatMsg.text.isNotBlank()) {
+                        Message.model(Contents.of(listOf(Content.Text(chatMsg.text))))
+                    } else null
+                }
+                Participant.ERROR -> null
+            }
+        }
+
+        val systemPrompt = config.systemPrompt ?: ""
+        val sampler = SamplerConfig(
+            topK = 40,
+            topP = (config.topP ?: modelConfig.topP).toDouble(),
+            temperature = (config.temperature ?: modelConfig.temperature).toDouble(),
+            seed = 0,
+        )
+
+        val convConfig = ConversationConfig(
+            systemInstruction = if (systemPrompt.isNotBlank()) Contents.of(systemPrompt) else null,
+            initialMessages = historyMessages,
+            tools = toolProviders,
+            samplerConfig = sampler,
+            maxOutputToken = config.maxTokens ?: modelConfig.maxTokens,
+            thinkingConfig = if (config.thinkingEnabled) ThinkingConfig(true, config.thinkingBudgetTokens) else null,
+        )
+
+        val conversation = try {
+            engine.createConversation(convConfig)
+        } catch (t: Throwable) {
+            emit(StreamEvent.Error(GenerationError.LocalModel("Failed to create LiteRT conversation: ${t.message}")))
+            return@flow
+        }
+
+        val lastMsgContent = mutableListOf<Content>()
+        if (lastMessage != null) {
+            if (lastMessage.text.isNotBlank()) {
+                lastMsgContent.add(Content.Text(lastMessage.text))
+            }
+            if (config.includeImages) {
+                for (img in lastMessage.images) {
+                    if (File(img).exists()) lastMsgContent.add(Content.ImageFile(img))
+                }
+            }
+            val tc = lastMessage.toolCall
+            if (tc != null) {
+                lastMsgContent.add(Content.ToolResponse(tc.toolName, tc.result))
+            }
+        }
+        if (lastMsgContent.isEmpty()) {
+            lastMsgContent.add(Content.Text(" "))
+        }
+        val currentMsg = Message.user(Contents.of(lastMsgContent))
+
+        var outputTokens = 0
+        val inputTokens = (lastMessage?.text?.length ?: 0) / 4 + 10
+
+        try {
+            conversation.sendMessageAsync(currentMsg).collect { messageDelta ->
+                for (c in messageDelta.contents.contents) {
+                    if (c is Content.Text && c.text.isNotEmpty()) {
+                        emit(StreamEvent.TextChunk(c.text))
+                        outputTokens += (c.text.length / 4).coerceAtLeast(1)
+                    }
+                }
+
+                for ((channelName, channelValue) in messageDelta.channels) {
+                    if (channelName.equals("thought", ignoreCase = true) || channelName.equals("thinking", ignoreCase = true)) {
+                        emit(StreamEvent.ThoughtChunk(thought = channelValue))
+                    }
+                }
+
+                val toolCalls = messageDelta.toolCalls
+                if (toolCalls.isNotEmpty()) {
+                    val requests = toolCalls.map { tc ->
+                        val streamKey = "litert_tc_${UUID.randomUUID()}"
+                        val argsJson = JSONObject(tc.arguments).toString()
+                        emit(StreamEvent.ToolCallUpdate(
+                            streamKey = streamKey,
+                            id = streamKey,
+                            name = tc.name,
+                            arguments = argsJson,
+                        ))
+                        StreamEvent.ToolCallRequest(
+                            id = streamKey,
+                            name = tc.name,
+                            arguments = argsJson,
+                            streamKey = streamKey,
+                        )
+                    }
+                    emit(StreamEvent.ToolCallsRequest(requests))
+                }
+            }
+
+            emit(StreamEvent.UsageUpdate(TokenUsage(
+                totalTokenCount = inputTokens + outputTokens,
+                inputTokenCount = inputTokens,
+                outputTokenCount = outputTokens,
+            )))
+        } catch (t: Throwable) {
+            DebugLog.e(TAG, "Error during LiteRT generation: ${t.message}", t)
+            emit(StreamEvent.Error(GenerationError.LocalModel("LiteRT execution error: ${t.message}")))
+        } finally {
+            try {
+                conversation.close()
+            } catch (_: Throwable) {
+            }
+        }
+    }.flowOn(Dispatchers.Default)
+
+    suspend fun transcribeAudio(modelFile: File, audioFile: File): String? =
+        withContext(Dispatchers.Default) {
+            if (!modelFile.exists() || !audioFile.exists()) return@withContext null
+            val engine = engineMutex.withLock {
+                load(modelFile, 1024)
+            } ?: return@withContext null
+
+            try {
+                val conv = engine.createConversation()
+                val msg = Message.user(
+                    Contents.of(listOf(Content.AudioFile(audioFile.absolutePath))),
+                )
+                val responseMsg = conv.sendMessage(msg)
+                val text = responseMsg.contents.contents.filterIsInstance<Content.Text>().joinToString(" ") { it.text }
+                conv.close()
+                text.ifBlank { null }
+            } catch (t: Throwable) {
+                DebugLog.e(TAG, "Audio transcription failed: ${t.message}", t)
+                null
+            }
+        }
 
     fun close() {
         try {
-            engine?.close()
+            residentEngine?.close()
         } catch (_: Throwable) {
         } finally {
-            engine = null
-            activeModelPath = null
+            residentEngine = null
+            residentPath = null
         }
     }
 }

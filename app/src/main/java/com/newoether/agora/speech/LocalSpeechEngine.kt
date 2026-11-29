@@ -54,6 +54,23 @@ internal class LocalSpeechEngine(
     suspend fun transcribe(config: SpeechRecognitionConfig, samples: FloatArray): String =
         withContext(Dispatchers.Default) {
             val model = requireReady(config)
+            if (model.kind == LocalSpeechModelKind.WHISPER_LITERT) {
+                val dir = store.directory(model)
+                val modelFile = File(dir, model.files.first().path)
+                val wavFile = File(appContext.cacheDir, "speech_temp_${System.currentTimeMillis()}.wav")
+                try {
+                    val pcm = ByteArray(samples.size * 2)
+                    val buf = java.nio.ByteBuffer.wrap(pcm).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                    for (s in samples) {
+                        val sh = (s.coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
+                        buf.putShort(sh)
+                    }
+                    wavFile.writeBytes(encodeWav(pcm))
+                    return@withContext com.newoether.agora.litert.LiteRtLmEngine.transcribeAudio(modelFile, wavFile) ?: ""
+                } finally {
+                    wavFile.delete()
+                }
+            }
             mutex.withLock {
                 releaseJob?.cancel()
                 try {
@@ -194,6 +211,7 @@ private fun recognizerConfig(
             tokens = path("tokens.txt"),
             modelType = "nemo_transducer",
         )
+        LocalSpeechModelKind.WHISPER_LITERT -> error("Whisper LiteRT uses LiteRtLmEngine")
     }.apply { numThreads = threads }
     return OfflineRecognizerConfig(modelConfig = modelConfig)
 }

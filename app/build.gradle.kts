@@ -43,8 +43,8 @@ android {
         applicationId = "com.newoether.agora"
         minSdk = 26
         targetSdk = 36
-        versionCode = 37
-        versionName = "2.3.3"
+        versionCode = 38
+        versionName = "2.3.4"
 
 
         ndk {
