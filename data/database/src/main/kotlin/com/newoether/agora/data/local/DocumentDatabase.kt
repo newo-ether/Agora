@@ -23,7 +23,7 @@ abstract class DocumentDatabase : RoomDatabase() {
                     context.applicationContext,
                     DocumentDatabase::class.java,
                     "document_embeddings.db",
-                ).fallbackToDestructiveMigration().build().also { instance = it }
+                ).fallbackToDestructiveMigration(dropAllTables = true).build().also { instance = it }
             }
     }
 }
