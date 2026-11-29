@@ -1,11 +1,13 @@
 package com.newoether.agora.voice.live
 
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.os.Build
 import android.util.Base64
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
@@ -45,8 +47,8 @@ class LiveVoiceAudioManager(
     // Half-duplex gate: while the model is speaking (playback active), suppress sending mic audio
     // so the open speakerphone output does not feed back into VOICE_COMMUNICATION capture and get
     // transcribed as the user interrupting — the cause of the model "talking over" / cutting itself
-    // off after a few lines on speakerphone. [modelSpeakingUntil] holds the gate briefly past the
-    // last played chunk to cover the speaker's acoustic tail.
+    // off after a few lines on speakerphone. [modelSpeakingUntil] holds the gate through queued audio
+    // playback plus [ACOUSTIC_TAIL_MS] to cover speaker decay and room acoustic reflection.
     @Volatile private var modelSpeakingUntil = 0L
 
     private fun micGatedNow(): Boolean =
@@ -55,10 +57,14 @@ class LiveVoiceAudioManager(
     fun setWebSocket(ws: WebSocket) { webSocket = ws }
 
     /** Clear queued playback on interruption / barge-in. */
+    @Synchronized
     fun clearPlayback() {
         playbackQueue.clear()
-        // Barge-in: the user is interrupting, so open the mic gate immediately.
         modelSpeakingUntil = 0L
+        runCatching {
+            audioTrack?.pause()
+            audioTrack?.flush()
+        }
     }
 
     @Synchronized
@@ -71,10 +77,19 @@ class LiveVoiceAudioManager(
         // audio plays through the earpiece at near-zero volume ("frames delivered but silent").
         runCatching {
             priorAudioMode = audioManager.mode
-            priorSpeakerphone = audioManager.isSpeakerphoneOn
             audioManager.mode = android.media.AudioManager.MODE_IN_COMMUNICATION
-            @Suppress("DEPRECATION")
-            audioManager.isSpeakerphoneOn = true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val speaker = audioManager.availableCommunicationDevices.firstOrNull {
+                    it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                }
+                if (speaker != null) {
+                    audioManager.setCommunicationDevice(speaker)
+                }
+            } else {
+                priorSpeakerphone = audioManager.isSpeakerphoneOn
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn = true
+            }
         }
         val bufSize = AudioRecord.getMinBufferSize(
             rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
@@ -96,10 +111,7 @@ class LiveVoiceAudioManager(
         }
         rec.startRecording()
         // Start playback ONCE, now that the capture session id is known, so the AudioTrack is built
-        // with the shared session for AEC pairing. Rebuilding the track after it already started
-        // caused an underrun storm (track torn down + recreated mid-stream) that broke playback and
-        // made the model "stutter/hang on its own output". If playback somehow started earlier with
-        // the wrong session, replace it once here.
+        // with the shared session for AEC pairing.
         if (audioTrack == null) {
             startPlayback()
         } else if (audioTrack?.audioSessionId != sharedSessionId) {
@@ -164,22 +176,30 @@ class LiveVoiceAudioManager(
             .setBufferSizeInBytes(bufSize * 8)
             .setTransferMode(AudioTrack.MODE_STREAM)
         if (sharedSessionId != 0) builder.setSessionId(sharedSessionId)
-        audioTrack = builder.build().apply { play() }
+        val track = builder.build()
+        audioTrack = track
         playbackJob = CoroutineScope(Dispatchers.IO).launch {
             while (isActive) {
                 val chunk = playbackQueue.poll(100, TimeUnit.MILLISECONDS)
-                if (chunk != null) audioTrack?.write(chunk, 0, chunk.size)
+                if (chunk != null) {
+                    track.write(chunk, 0, chunk.size, AudioTrack.WRITE_BLOCKING)
+                    if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                        track.play()
+                    }
+                }
             }
         }
     }
 
+    @Synchronized
     fun playAudio(pcmData: ByteArray) {
         playbackQueue.offer(pcmData)
         // Hold the mic gate for this chunk's playback duration (24 kHz, 16-bit mono => bytes/48 ms)
-        // plus a ~600 ms acoustic tail so the speaker's decay doesn't leak back into capture.
+        // plus an acoustic tail so the speaker's decay doesn't leak back into capture.
         val chunkMs = pcmData.size / 48L
-        val until = System.currentTimeMillis() + chunkMs + 600L
-        if (until > modelSpeakingUntil) modelSpeakingUntil = until
+        val now = System.currentTimeMillis()
+        val base = if (modelSpeakingUntil > now) (modelSpeakingUntil - ACOUSTIC_TAIL_MS) else now
+        modelSpeakingUntil = base + chunkMs + ACOUSTIC_TAIL_MS
     }
 
     @Synchronized
@@ -204,11 +224,18 @@ class LiveVoiceAudioManager(
         webSocket = null
         // Restore the device audio routing we changed for the session.
         runCatching {
-            @Suppress("DEPRECATION")
-            audioManager.isSpeakerphoneOn = priorSpeakerphone
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                audioManager.clearCommunicationDevice()
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn = priorSpeakerphone
+            }
             audioManager.mode = priorAudioMode
         }
     }
 
-    companion object { private const val TAG = "LiveVoiceAudio" }
+    companion object {
+        private const val TAG = "LiveVoiceAudio"
+        private const val ACOUSTIC_TAIL_MS = 400L
+    }
 }
