@@ -143,9 +143,9 @@ class SettingsManager(internal val context: Context) {
     val webSearchNumResults: Flow<Int> = context.dataStore.data.map { it[WEB_SEARCH_NUM_RESULTS] ?: 5 }
     val webSearchBaseUrl: Flow<String> = context.dataStore.data.map { it[WEB_SEARCH_BASE_URL] ?: "" }
 
-    // ── Image generation ──────────────────────────────────────
     val imageQuality = ImageQualitySettingsStore(context.dataStore)
     val speechRecognition = SpeechRecognitionSettingsStore(context.dataStore)
+    val textToSpeech = TextToSpeechSettingsStore(context.dataStore)
     val imageGenEnabled: Flow<Boolean> = context.dataStore.data.map { it[IMAGE_GEN_ENABLED] ?: false }
     // Selected image model "Provider:modelId" (null = none chosen). Creds reused from that provider.
     val imageGenModel: Flow<String?> = context.dataStore.data.map { it[IMAGE_GEN_MODEL] }

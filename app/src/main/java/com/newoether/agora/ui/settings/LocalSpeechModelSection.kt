@@ -150,7 +150,7 @@ private fun LocalModelStatusItem(
             Column {
                 when (status) {
                     is LocalSpeechModelStatus.Downloading -> {
-                        val fraction = if (status.total > 0) status.downloaded.toFloat() / status.total else 0f
+                        val fraction = if (status.total > 0) (status.downloaded.toFloat() / status.total).coerceIn(0f, 1f) else 0f
                         LinearProgressIndicator(
                             progress = { fraction },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).height(4.dp),

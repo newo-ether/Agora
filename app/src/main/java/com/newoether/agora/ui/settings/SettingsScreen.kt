@@ -37,6 +37,7 @@ import androidx.annotation.StringRes
 import com.newoether.agora.PHONE_USE_SUPPORTED
 import com.newoether.agora.R
 import com.newoether.agora.phone.PhoneUseIcon
+import com.newoether.agora.ui.icons.VoiceWaveformIcon
 import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.settings.datacontrol.SettingsDataControlPage
 import com.newoether.agora.viewmodel.ChatViewModel
@@ -266,7 +267,7 @@ internal val baseSettingsGroups = listOf(
     SettingsGroupData(titleRes = R.string.settings_group_multimodal, items = listOf(
         SettingsCategory("transcription", R.string.settings_transcription, R.string.settings_transcription_desc, Icons.Rounded.ImageSearch),
         SettingsCategory("imagegen", R.string.settings_image_gen, R.string.settings_image_gen_desc, Icons.Rounded.AddPhotoAlternate),
-        SettingsCategory("speechrecognition", R.string.settings_speech_recognition, R.string.settings_speech_recognition_desc, Icons.Rounded.Mic),
+        SettingsCategory("voice", R.string.settings_voice, R.string.settings_voice_desc, VoiceWaveformIcon),
     )),
     SettingsGroupData(titleRes = R.string.settings_group_tools, items = listOf(
         SettingsCategory("websearch", R.string.settings_web_search, R.string.settings_web_search_desc, Icons.Rounded.Language),

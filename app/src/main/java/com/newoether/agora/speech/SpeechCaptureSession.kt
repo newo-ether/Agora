@@ -2,6 +2,7 @@ package com.newoether.agora.speech
 
 import android.content.Context
 import com.newoether.agora.data.SpeechEngineType
+import com.newoether.agora.data.SpeechInputDevices
 import com.newoether.agora.data.SpeechRecognitionConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,21 +28,24 @@ internal object SpeechCaptureSessions {
         context: Context,
         config: SpeechRecognitionConfig,
         localEngine: LocalSpeechEngine,
+        inputDevice: String = SpeechInputDevices.AUTO,
         onLevel: (Float) -> Unit,
     ): SpeechCaptureSession = when (config.type) {
-        SpeechEngineType.CLOUD -> CloudSpeechCaptureSession(config, onLevel)
+        SpeechEngineType.CLOUD -> CloudSpeechCaptureSession(context, config, inputDevice, onLevel)
         SpeechEngineType.SYSTEM -> SystemSpeechRecognizerSession(context, config, onLevel)
-        SpeechEngineType.LOCAL -> LocalSpeechCaptureSession(config, localEngine, onLevel)
+        SpeechEngineType.LOCAL -> LocalSpeechCaptureSession(context, config, localEngine, inputDevice, onLevel)
     }
 }
 
 /** Records PCM locally, then decodes it with an on-device sherpa-onnx model. */
 private class LocalSpeechCaptureSession(
+    context: Context,
     private val config: SpeechRecognitionConfig,
     private val engine: LocalSpeechEngine,
+    inputDevice: String,
     onLevel: (Float) -> Unit,
 ) : SpeechCaptureSession {
-    private val recorder = PcmSpeechRecorder(onLevel)
+    private val recorder = PcmSpeechRecorder(context, inputDevice, onLevel)
 
     override val reachedLimit: Boolean get() = recorder.reachedLimit
 
@@ -62,10 +66,12 @@ private class LocalSpeechCaptureSession(
 
 /** Records PCM locally, then uploads a WAV once the user stops. */
 private class CloudSpeechCaptureSession(
+    context: Context,
     private val config: SpeechRecognitionConfig,
+    inputDevice: String,
     onLevel: (Float) -> Unit,
 ) : SpeechCaptureSession {
-    private val recorder = PcmSpeechRecorder(onLevel)
+    private val recorder = PcmSpeechRecorder(context, inputDevice, onLevel)
 
     override val reachedLimit: Boolean get() = recorder.reachedLimit
 

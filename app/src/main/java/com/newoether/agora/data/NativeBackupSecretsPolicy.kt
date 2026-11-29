@@ -32,6 +32,7 @@ internal object NativeBackupSecretsPolicy {
             shellDevices = shellSecrets,
             embeddingApiKeys = embeddingSecrets,
             speechRecognitionApiKeys = SpeechRecognitionPortableSettings.captureSecrets(sm.speechRecognition),
+            textToSpeechApiKeys = TextToSpeechPortableSettings.captureSecrets(sm.textToSpeech),
             mcpHeaders = mcpSecrets,
         )
     }
@@ -155,6 +156,15 @@ internal object NativeBackupSecretsPolicy {
         )
         if (orphanSpeechSecrets > 0) {
             warnings += "ignored $orphanSpeechSecrets speech recognition credential record(s) without a matching config"
+        }
+
+        val orphanTtsSecrets = TextToSpeechPortableSettings.restoreSecrets(
+            data.textToSpeechApiKeys,
+            sm.textToSpeech,
+            replace,
+        )
+        if (orphanTtsSecrets > 0) {
+            warnings += "ignored $orphanTtsSecrets text-to-speech credential record(s) without a matching config"
         }
 
         val mcpServers = sm.mcpServers.first()

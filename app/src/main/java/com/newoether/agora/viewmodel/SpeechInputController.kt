@@ -106,6 +106,10 @@ class SpeechInputController internal constructor(
         scope.launch { store.setActive(id) }
     }
 
+    fun setInputDevice(device: String) {
+        scope.launch { store.setInputDevice(device) }
+    }
+
     fun upsert(config: SpeechRecognitionConfig) {
         scope.launch { store.upsert(config) }
     }
@@ -119,17 +123,33 @@ class SpeechInputController internal constructor(
      * the transcript when capture hits the duration cap; it goes to the draft, never auto-sends.
      */
     fun start(ownerId: String, onAutoStop: (ownerId: String, text: String) -> Unit): Boolean {
-        if (_state.value != SpeechInputState.Idle) return false
         val config = settings.value.takeIf { it.usable }?.active ?: return false
+        return startWithConfig(ownerId, config, onAutoStop)
+    }
+
+    /**
+     * Starts a settings test capture using an explicit [config] even when Voice Input is turned
+     * off globally or when testing an unsaved draft in the editor.
+     */
+    fun startWithConfig(
+        ownerId: String,
+        config: SpeechRecognitionConfig,
+        onAutoStop: (ownerId: String, text: String) -> Unit,
+        onAutoEmpty: (() -> Unit)? = null,
+        onAutoError: ((String) -> Unit)? = null,
+    ): Boolean {
+        if (_state.value != SpeechInputState.Idle) return false
         peak.set(0f)
         _levels.value = SpeechLevels()
         _elapsedMs.value = 0L
+        val inputDevice = settings.value.inputDevice
         val created = runCatching {
-            SpeechCaptureSessions.create(appContext, config, localEngine) { level ->
+            SpeechCaptureSessions.create(appContext, config, localEngine, inputDevice) { level ->
                 peak.accumulateAndGet(level) { a, b -> maxOf(a, b) }
             }.also { it.start() }
         }.getOrElse { error ->
-            reportFailure(error)
+            val detail = reportFailure(error)
+            onAutoError?.invoke(detail)
             return false
         }
         session = created
@@ -156,7 +176,7 @@ class SpeechInputController internal constructor(
                     total = tick.toInt(),
                 )
                 if (created.reachedLimit || _elapsedMs.value >= maxDurationMs) {
-                    finish(ownerId, onAutoStop)
+                    finish(ownerId, onEmpty = onAutoEmpty, onError = onAutoError, onText = onAutoStop)
                     break
                 }
             }
@@ -165,7 +185,12 @@ class SpeechInputController internal constructor(
     }
 
     /** Stops capture and transcribes. Empty results raise a Snackbar instead of calling [onText]. */
-    fun finish(ownerId: String, onText: (ownerId: String, text: String) -> Unit) {
+    fun finish(
+        ownerId: String,
+        onEmpty: (() -> Unit)? = null,
+        onError: ((String) -> Unit)? = null,
+        onText: (ownerId: String, text: String) -> Unit,
+    ) {
         val current = _state.value as? SpeechInputState.Recording ?: return
         if (current.ownerId != ownerId) return
         val active = session ?: return
@@ -182,11 +207,17 @@ class SpeechInputController internal constructor(
                 onSuccess = { text ->
                     if (text.isBlank()) {
                         emitSnackbar(appContext.getString(R.string.speech_input_no_result))
+                        onEmpty?.invoke()
                     } else {
                         onText(ownerId, text)
                     }
                 },
-                onFailure = { error -> if (error !is CancellationException) reportFailure(error) },
+                onFailure = { error ->
+                    if (error !is CancellationException) {
+                        val detail = reportFailure(error)
+                        onError?.invoke(detail)
+                    }
+                },
             )
         }
     }
@@ -220,9 +251,10 @@ class SpeechInputController internal constructor(
         tickJob = null
     }
 
-    private fun reportFailure(error: Throwable) {
+    private fun reportFailure(error: Throwable): String {
         val detail = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
         emitSnackbar(appContext.getString(R.string.speech_input_failed, detail))
+        return detail
     }
 
     /**

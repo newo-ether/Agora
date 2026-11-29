@@ -1,0 +1,120 @@
+package com.newoether.agora.ui.settings
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.newoether.agora.R
+import com.newoether.agora.ui.icons.AgoraMicFilledIcon
+import com.newoether.agora.viewmodel.ChatViewModel
+
+private enum class VoiceSection { STT, TTS }
+
+/**
+ * Two-level hub for voice capabilities. The overview lists Speech to Text and Text to Speech
+ * with live status summaries and leaves room for upcoming Voice Chat controls.
+ */
+@Composable
+fun SettingsVoicePage(viewModel: ChatViewModel, onBack: () -> Unit) {
+    var activeSection by remember { mutableStateOf<VoiceSection?>(null) }
+
+    BackHandler(enabled = activeSection != null) { activeSection = null }
+
+    GuardedAnimatedContent(
+        targetState = activeSection,
+        forward = activeSection != null,
+        contentKey = { it },
+    ) { section ->
+        when (section) {
+            VoiceSection.STT -> SettingsSecondaryPane {
+                SettingsSpeechRecognitionPage(
+                    viewModel = viewModel,
+                    onBack = { activeSection = null },
+                )
+            }
+            VoiceSection.TTS -> SettingsSecondaryPane {
+                SettingsTextToSpeechPage(
+                    viewModel = viewModel,
+                    onBack = { activeSection = null },
+                )
+            }
+            null -> VoiceOverview(
+                viewModel = viewModel,
+                onBack = onBack,
+                onOpenStt = { activeSection = VoiceSection.STT },
+                onOpenTts = { activeSection = VoiceSection.TTS },
+            )
+        }
+    }
+}
+
+@Composable
+private fun VoiceOverview(
+    viewModel: ChatViewModel,
+    onBack: () -> Unit,
+    onOpenStt: () -> Unit,
+    onOpenTts: () -> Unit,
+) {
+    val sttSettings by viewModel.speechInput.settings.collectAsState()
+    val ttsSettings by viewModel.speechOutput.settings.collectAsState()
+
+    val sttStatus = voiceStatusSummary(
+        enabled = sttSettings.enabled,
+        activeName = sttSettings.active?.name,
+    )
+    val ttsStatus = voiceStatusSummary(
+        enabled = ttsSettings.enabled,
+        activeName = ttsSettings.active?.name,
+    )
+
+    CollapsingSettingsScaffold(
+        title = stringResource(R.string.settings_voice),
+        onBack = onBack,
+    ) {
+        SettingsGroupColumn {
+            SettingsGroup(
+                title = stringResource(R.string.settings_voice),
+                items = listOf(
+                    {
+                        SettingsItem(
+                            headlineContent = { Text(stringResource(R.string.settings_stt_title)) },
+                            supportingContent = { Text(sttStatus) },
+                            leadingContent = {
+                                Icon(AgoraMicFilledIcon, null, tint = MaterialTheme.colorScheme.primary)
+                            },
+                            modifier = Modifier.clickable(onClick = onOpenStt),
+                        )
+                    },
+                    {
+                        SettingsItem(
+                            headlineContent = { Text(stringResource(R.string.settings_tts_title)) },
+                            supportingContent = { Text(ttsStatus) },
+                            leadingContent = {
+                                Icon(Icons.Rounded.VolumeUp, null, tint = MaterialTheme.colorScheme.primary)
+                            },
+                            modifier = Modifier.clickable(onClick = onOpenTts),
+                        )
+                    },
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun voiceStatusSummary(enabled: Boolean, activeName: String?): String = when {
+    !enabled -> stringResource(R.string.voice_status_off)
+    !activeName.isNullOrBlank() -> stringResource(R.string.voice_status_on_with_config, activeName)
+    else -> stringResource(R.string.voice_status_on_unconfigured)
+}

@@ -25,6 +25,21 @@ import java.util.UUID
 @Serializable
 enum class SpeechEngineType { CLOUD, SYSTEM, LOCAL }
 
+/** Preferred microphone source for PCM speech capture (local and cloud recognizers). */
+object SpeechInputDevices {
+    const val AUTO = "auto"
+    const val BUILTIN = "builtin"
+    const val HEADSET = "headset"
+
+    val all = listOf(AUTO, BUILTIN, HEADSET)
+
+    fun normalize(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        BUILTIN -> BUILTIN
+        HEADSET -> HEADSET
+        else -> AUTO
+    }
+}
+
 /** Wire protocol of a cloud recognizer; presets map onto exactly one of these. */
 object SpeechProtocols {
     const val OPENAI = "openai"
@@ -65,6 +80,7 @@ data class SpeechRecognitionSettings(
     val enabled: Boolean = false,
     val configs: List<SpeechRecognitionConfig> = emptyList(),
     val activeId: String = "",
+    val inputDevice: String = SpeechInputDevices.AUTO,
 ) {
     /** The selected recognizer, falling back to the first one so a stale id never disables input. */
     val active: SpeechRecognitionConfig?
@@ -77,6 +93,7 @@ data class SpeechRecognitionSettings(
 internal val SPEECH_RECOGNITION_ENABLED = booleanPreferencesKey("speech_recognition_enabled")
 internal val SPEECH_RECOGNITION_CONFIGS_JSON = stringPreferencesKey("speech_recognition_configs_json")
 internal val SPEECH_RECOGNITION_ACTIVE_ID = stringPreferencesKey("speech_recognition_active_id")
+internal val SPEECH_RECOGNITION_INPUT_DEVICE = stringPreferencesKey("speech_recognition_input_device")
 
 private val speechJson = Json { ignoreUnknownKeys = true }
 private const val QWEN_LEGACY_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
@@ -111,6 +128,7 @@ class SpeechRecognitionSettingsStore(private val dataStore: DataStore<Preference
             enabled = prefs[SPEECH_RECOGNITION_ENABLED] ?: false,
             configs = decodeSpeechConfigs(prefs[SPEECH_RECOGNITION_CONFIGS_JSON]),
             activeId = prefs[SPEECH_RECOGNITION_ACTIVE_ID].orEmpty(),
+            inputDevice = SpeechInputDevices.normalize(prefs[SPEECH_RECOGNITION_INPUT_DEVICE]),
         )
     }
 
@@ -120,6 +138,10 @@ class SpeechRecognitionSettingsStore(private val dataStore: DataStore<Preference
 
     suspend fun setActive(id: String) {
         dataStore.edit { it[SPEECH_RECOGNITION_ACTIVE_ID] = id }
+    }
+
+    suspend fun setInputDevice(device: String) {
+        dataStore.edit { it[SPEECH_RECOGNITION_INPUT_DEVICE] = SpeechInputDevices.normalize(device) }
     }
 
     /** Inserts or replaces [config] by id. The first configured recognizer becomes active. */
@@ -169,6 +191,7 @@ internal object SpeechRecognitionPortableSettings {
     const val ENABLED_KEY = "speechRecognitionEnabled"
     const val CONFIGS_KEY = "speechRecognitionConfigs"
     const val ACTIVE_KEY = "speechRecognitionActiveId"
+    const val INPUT_DEVICE_KEY = "speechRecognitionInputDevice"
 
     private val listSerializer = ListSerializer(SpeechRecognitionConfig.serializer())
 
@@ -180,6 +203,7 @@ internal object SpeechRecognitionPortableSettings {
             ENABLED_KEY to JsonPrimitive(current.enabled),
             CONFIGS_KEY to speechJson.encodeToJsonElement(listSerializer, portable),
             ACTIVE_KEY to (active?.let(::JsonPrimitive) ?: JsonNull),
+            INPUT_DEVICE_KEY to JsonPrimitive(current.inputDevice),
         )
     }
 
@@ -195,6 +219,8 @@ internal object SpeechRecognitionPortableSettings {
     ) {
         (obj[ENABLED_KEY] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
             ?.let { store.setEnabled(it) }
+        (obj[INPUT_DEVICE_KEY] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            ?.let { store.setInputDevice(it) }
         val element = obj[CONFIGS_KEY] ?: return
         val imported = runCatching { speechJson.decodeFromJsonElement(listSerializer, element) }
             .getOrNull()
@@ -221,6 +247,7 @@ internal object SpeechRecognitionPortableSettings {
 
     fun clear(prefs: MutablePreferences) {
         prefs.remove(SPEECH_RECOGNITION_ENABLED)
+        prefs.remove(SPEECH_RECOGNITION_INPUT_DEVICE)
         // LOCAL configs are device state; keep them while dropping portable entries.
         val local = decodeSpeechConfigs(prefs[SPEECH_RECOGNITION_CONFIGS_JSON])
             .filter { it.type == SpeechEngineType.LOCAL }

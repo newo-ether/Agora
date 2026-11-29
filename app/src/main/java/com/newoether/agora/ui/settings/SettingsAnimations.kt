@@ -23,6 +23,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
+import com.newoether.agora.ui.components.LocalDestinationActive
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -61,6 +62,7 @@ internal fun <T> GuardedAnimatedContent(
 ) {
     val parentScrollPath = LocalSettingsScrollPath.current
     val retainScroll = LocalSettingsScrollRetentionActive.current
+    val parentActive = LocalDestinationActive.current
     val allowSpatialTransitions = LocalAgoraMotionPolicy.current.allowSpatialTransitions
     val pageSlots = remember {
         mutableStateListOf(
@@ -142,6 +144,7 @@ internal fun <T> GuardedAnimatedContent(
 
         pageSlots.forEach { slot ->
             val isOutgoing = slot.role == SettingsTransitionRole.Outgoing
+            val isActiveDestination = parentActive && !isOutgoing && slot.state == targetState
             val offset = if (!allowSpatialTransitions) {
                 0
             } else if (isOutgoing) {
@@ -156,11 +159,12 @@ internal fun <T> GuardedAnimatedContent(
                     alpha = slot.alpha.value.coerceIn(0f, 1f),
                     scale = if (allowSpatialTransitions) slot.scale.value else 1f,
                     zIndex = if (isOutgoing) 0f else 1f,
-                    consumeInput = isOutgoing
+                    consumeInput = isOutgoing || !isActiveDestination
                 ) {
                     CompositionLocalProvider(
                         LocalSettingsScrollPath provides (parentScrollPath + contentKey(slot.state)),
-                        LocalSettingsScrollRetentionActive provides (retainScroll && !isOutgoing),
+                        LocalSettingsScrollRetentionActive provides (retainScroll && isActiveDestination),
+                        LocalDestinationActive provides isActiveDestination,
                     ) {
                         content(slot.state)
                     }

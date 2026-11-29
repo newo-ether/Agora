@@ -126,30 +126,30 @@ internal fun SpeechRecognitionEditor(
 
     val guardedBack = rememberUnsavedChangesBack(hasUnsavedChanges = draft != start, onBack = onBack)
 
+    fun buildConfig(): SpeechRecognitionConfig = initial.copy(
+        name = draft.name.trim().ifBlank { defaultName },
+        protocol = if (isCloud) preset.protocol else initial.protocol,
+        presetId = when {
+            isCloud -> preset.id
+            localModel != null -> localModel.id
+            else -> ""
+        },
+        baseUrl = if (isCloud) draft.baseUrl.trim() else "",
+        model = when {
+            isCloud -> draft.model.trim()
+            localModel != null -> localModel.displayName
+            else -> ""
+        },
+        apiKey = if (isCloud) effectiveKey else "",
+        language = if (showLanguage) draft.language else "",
+        vocabulary = if (showVocabulary) draft.vocabulary.trim() else "",
+        preferOffline = initial.type == SpeechEngineType.SYSTEM && draft.preferOffline,
+        downloadSource = if (isLocal) draft.downloadSource else "",
+    )
+
     fun save() {
         if (!canSave) return
-        viewModel.speechInput.upsert(
-            initial.copy(
-                name = draft.name.trim().ifBlank { defaultName },
-                protocol = if (isCloud) preset.protocol else initial.protocol,
-                presetId = when {
-                    isCloud -> preset.id
-                    localModel != null -> localModel.id
-                    else -> ""
-                },
-                baseUrl = if (isCloud) draft.baseUrl.trim() else "",
-                model = when {
-                    isCloud -> draft.model.trim()
-                    localModel != null -> localModel.displayName
-                    else -> ""
-                },
-                apiKey = if (isCloud) effectiveKey else "",
-                language = if (showLanguage) draft.language else "",
-                vocabulary = if (showVocabulary) draft.vocabulary.trim() else "",
-                preferOffline = initial.type == SpeechEngineType.SYSTEM && draft.preferOffline,
-                downloadSource = if (isLocal) draft.downloadSource else "",
-            ),
-        )
+        viewModel.speechInput.upsert(buildConfig())
         onBack()
     }
 
@@ -351,6 +351,14 @@ internal fun SpeechRecognitionEditor(
                                 placeholder = defaultName.ifBlank { null },
                             )
                         }
+                    }
+                    add {
+                        SttTestSettingsItem(
+                            viewModel = viewModel,
+                            config = buildConfig(),
+                            ownerId = "stt_editor_test_${initial.id}",
+                            enabled = canSave,
+                        )
                     }
                 },
             )

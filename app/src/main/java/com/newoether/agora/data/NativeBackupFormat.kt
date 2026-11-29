@@ -86,6 +86,7 @@ internal data class NativeBackupSecrets(
     val shellApiKeys: Map<String, String> = emptyMap(),
     val embeddingApiKeys: Map<String, String> = emptyMap(),
     val speechRecognitionApiKeys: Map<String, String> = emptyMap(),
+    val textToSpeechApiKeys: Map<String, String> = emptyMap(),
     val mcpHeaders: Map<String, Map<String, String>> = emptyMap(),
 )
 

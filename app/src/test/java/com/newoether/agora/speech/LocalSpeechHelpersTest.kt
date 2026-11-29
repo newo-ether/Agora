@@ -53,4 +53,12 @@ class LocalSpeechHelpersTest {
         val url = LocalSpeechSource.HF_MIRROR.url(model, model.files.first())
         assertEquals("https://hf-mirror.com/${model.repo}/resolve/${model.revision}/${model.files.first().path}", url)
     }
+
+    @Test
+    fun sherpaTtsCallbackExposesBoxedInvokeForJni() {
+        val cb = SherpaTtsCallback { it.size }
+        val method = cb.javaClass.getMethod("invoke", FloatArray::class.java)
+        assertEquals(java.lang.Integer::class.java, method.returnType)
+        assertEquals(3, method.invoke(cb, floatArrayOf(0.1f, 0.2f, 0.3f)))
+    }
 }

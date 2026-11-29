@@ -20,6 +20,8 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -51,6 +53,9 @@ import com.newoether.agora.ui.chat.shouldShowStreamingTailIndicator
 import com.newoether.agora.ui.common.LocalAgoraHaptics
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
+import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
+import com.newoether.agora.viewmodel.LocalSpeechOutput
+import com.newoether.agora.viewmodel.SpeechOutputState
 
 internal val AssistantMessageHorizontalInset = 8.dp
 private val FormerAssistantStatusSpacerHeight = 6.dp
@@ -562,6 +567,9 @@ internal fun AssistantMessageContent(
                         )
                     }
                     val answerTailVisible = shouldShowStreamingTailIndicator(isStreaming, isStopping, message)
+                    val speechOutput = LocalSpeechOutput.current
+                    val ttsSettings = speechOutput?.settings?.collectAsState()?.value
+                    val ttsState = speechOutput?.state?.collectAsState()?.value ?: SpeechOutputState.Idle
                     val actionContent: @Composable RowScope.() -> Unit = {
                         if (!actionCopyText.isNullOrBlank()) {
                             IconButton(
@@ -628,6 +636,40 @@ internal fun AssistantMessageContent(
                                 modifier = Modifier.size(16.dp),
                                 tint = terminalActionTint,
                             )
+                        }
+                        if (speechOutput != null && ttsSettings?.usable == true && !actionCopyText.isNullOrBlank()) {
+                            val isThisLoading = ttsState is SpeechOutputState.Loading && ttsState.messageId == message.id
+                            val isThisSpeaking = ttsState is SpeechOutputState.Speaking && ttsState.messageId == message.id
+                            IconButton(
+                                onClick = {
+                                    haptics.confirm()
+                                    speechOutput.toggleSpeak(message.id, actionCopyText)
+                                },
+                                enabled = actionAvailability.informationEnabled,
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .graphicsLayer { alpha = informationActionsAlpha },
+                            ) {
+                                when {
+                                    isThisLoading -> MotionAwareCircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    isThisSpeaking -> Icon(
+                                        Icons.Rounded.StopCircle,
+                                        contentDescription = stringResource(R.string.tts_stop),
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                    else -> Icon(
+                                        Icons.Rounded.VolumeUp,
+                                        contentDescription = stringResource(R.string.tts_speak),
+                                        modifier = Modifier.size(18.dp),
+                                        tint = enabledActionTint,
+                                    )
+                                }
+                            }
                         }
                         Box {
                             IconButton(

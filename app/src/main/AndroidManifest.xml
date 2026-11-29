@@ -19,6 +19,8 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Voice input in the composer; requested at runtime on first microphone tap. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Lets voice capture switch Bluetooth headset communication routing when requested. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Optional user-granted access; exact automation remains off by default. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />

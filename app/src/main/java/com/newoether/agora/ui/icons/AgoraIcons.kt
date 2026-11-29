@@ -3,9 +3,12 @@ package com.newoether.agora.ui.icons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.group
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /*
@@ -130,3 +133,97 @@ internal val ModelSearchIcon: ImageVector by lazy {
         secondElementOffsetY = 2.5f,
     )
 }
+
+/**
+ * Four vertical rounded-cap waveform bars (short, tallest, medium-tall, short), vertically
+ * centred on the 24dp canvas for the Settings Voice hub entry.
+ */
+internal val VoiceWaveformIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "voice_waveform",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2.4f,
+            strokeLineCap = StrokeCap.Round,
+        ) {
+            // Bar 1 (left, short)
+            moveTo(5.25f, 10.25f)
+            verticalLineTo(13.75f)
+            // Bar 2 (center-left, tallest)
+            moveTo(9.75f, 5.2f)
+            verticalLineTo(18.8f)
+            // Bar 3 (center-right, medium-tall)
+            moveTo(14.25f, 7.75f)
+            verticalLineTo(16.25f)
+            // Bar 4 (right, short)
+            moveTo(18.75f, 10.75f)
+            verticalLineTo(13.25f)
+        }
+    }.build()
+}
+
+/**
+ * Vector counterpart of Agora's hand-drawn composer microphone (`ComposerMicGlyph`): hollow capsule
+ * body ringed by a concentric cradle arc and a short stem, sized to match 24dp Material icons.
+ */
+internal val AgoraMicIcon: ImageVector by lazy {
+    buildAgoraMicIcon(name = "agora_mic", filledBody = false)
+}
+
+/**
+ * Solid-body variant of [AgoraMicIcon] for active settings rows, giving it the same visual weight
+ * as filled Material Rounded icons while keeping the exact concentric cradle geometry.
+ */
+internal val AgoraMicFilledIcon: ImageVector by lazy {
+    buildAgoraMicIcon(name = "agora_mic_filled", filledBody = true)
+}
+
+private fun buildAgoraMicIcon(name: String, filledBody: Boolean): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        if (filledBody) {
+            // Solid capsule body: width 7.6 (8.2..15.8), height 12.0 (2.6..14.6), corner radius 3.8.
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(12f, 2.6f)
+                arcTo(3.8f, 3.8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 15.8f, 6.4f)
+                verticalLineTo(10.8f)
+                arcTo(3.8f, 3.8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 8.2f, 10.8f)
+                verticalLineTo(6.4f)
+                arcTo(3.8f, 3.8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f, 2.6f)
+                close()
+            }
+        }
+        path(
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
+            if (!filledBody) {
+                // Hollow capsule matching the exact outer silhouette (8.2..15.8 x 2.6..14.6).
+                moveTo(12f, 3.6f)
+                arcTo(2.8f, 2.8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 14.8f, 6.4f)
+                verticalLineTo(10.8f)
+                arcTo(2.8f, 2.8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 9.2f, 10.8f)
+                verticalLineTo(6.4f)
+                arcTo(2.8f, 2.8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f, 3.6f)
+                close()
+            }
+            // Concentric cradle arc: center (12, 10.8), radius 6.7, 12deg..168deg.
+            moveTo(18.554f, 12.193f)
+            arcTo(6.7f, 6.7f, 0f, isMoreThanHalf = false, isPositiveArc = true, 5.446f, 12.193f)
+            // Stem below cradle: (12, 17.5) to (12, 20.5) -> visual bottom 21.5.
+            moveTo(12f, 17.5f)
+            verticalLineTo(20.5f)
+        }
+    }.build()

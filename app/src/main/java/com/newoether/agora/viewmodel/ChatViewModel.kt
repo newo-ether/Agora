@@ -138,6 +138,13 @@ class ChatViewModel(
         scope = viewModelScope,
         emitSnackbar = { emitSnackbar(it) },
     )
+    /** Text-to-speech settings and the single assistant playback session. */
+    val speechOutput = SpeechOutputController(
+        context = appContext,
+        store = settingsManager.textToSpeech,
+        scope = viewModelScope,
+        emitSnackbar = { emitSnackbar(it) },
+    )
 
     /**
      * Data export/import orchestration (native backup + Claude + GPT formats).
@@ -250,6 +257,7 @@ class ChatViewModel(
         chatRuntime.clients.detach(phoneClient)
         dataControl.destroy()
         speechInput.cancelAll()
+        speechOutput.releaseAll()
         shellMarkdownMedia.release()
     }
 

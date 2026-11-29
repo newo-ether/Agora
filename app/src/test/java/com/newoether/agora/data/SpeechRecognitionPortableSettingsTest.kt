@@ -190,6 +190,34 @@ class SpeechRecognitionPortableSettingsTest {
         assertEquals("https://dashscope.aliyuncs.com/compatible-mode/v1", normalizeSpeechConfig(nonQwen).baseUrl)
     }
 
+    @Test
+    fun inputDevicePersistsExportsRestoresAndClears() = withStore { store, dataStore ->
+        assertEquals(SpeechInputDevices.AUTO, store.snapshot().inputDevice)
+        store.setInputDevice(SpeechInputDevices.HEADSET)
+        assertEquals(SpeechInputDevices.HEADSET, store.snapshot().inputDevice)
+        store.setInputDevice("unknown-value")
+        assertEquals(SpeechInputDevices.AUTO, store.snapshot().inputDevice)
+
+        store.setInputDevice(SpeechInputDevices.BUILTIN)
+        val exported = SpeechRecognitionPortableSettings.export(store)
+        assertEquals(
+            JsonPrimitive(SpeechInputDevices.BUILTIN),
+            exported[SpeechRecognitionPortableSettings.INPUT_DEVICE_KEY],
+        )
+
+        val previous = store.snapshot()
+        dataStore.edit { SpeechRecognitionPortableSettings.clear(it) }
+        assertEquals(SpeechInputDevices.AUTO, store.snapshot().inputDevice)
+
+        val imported = JsonObject(
+            mapOf(
+                SpeechRecognitionPortableSettings.INPUT_DEVICE_KEY to JsonPrimitive(SpeechInputDevices.HEADSET),
+            ),
+        )
+        SpeechRecognitionPortableSettings.restore(imported, store, previous, replace = false)
+        assertEquals(SpeechInputDevices.HEADSET, store.snapshot().inputDevice)
+    }
+
     private fun portable(config: SpeechRecognitionConfig) = JsonObject(
         mapOf(
             "id" to JsonPrimitive(config.id),

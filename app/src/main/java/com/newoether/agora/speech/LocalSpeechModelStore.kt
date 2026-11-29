@@ -104,37 +104,60 @@ internal class LocalSpeechModelStore(context: Context, private val scope: Corout
         File(dir, MARKER).delete()
         val present = model.files.sumOf { file ->
             val target = File(dir, file.path)
+            val part = File(dir, file.path + PART)
             when {
                 target.isFile && target.length() == file.size -> file.size
-                else -> File(dir, file.path + PART).takeIf { it.isFile }?.length() ?: 0L
+                part.isFile && part.length() <= file.size -> part.length()
+                else -> {
+                    if (part.isFile) part.delete()
+                    0L
+                }
             }
         }
-        val needed = model.totalBytes - present
+        val needed = (model.totalBytes - present).coerceAtLeast(0L)
         dir.mkdirs()
         if (StatFs(dir.path).availableBytes < needed + FREE_SPACE_MARGIN) {
             throw IOException("Not enough storage: ${formatSize(needed)} required")
         }
+
+        // Download every missing file in one continuous Downloading phase so the UI never flickers
+        // back and forth between Downloading and Verifying across small files.
+        val pendingVerify = mutableListOf<LocalSpeechModelFile>()
         var done = present
-        set(model, LocalSpeechModelStatus.Downloading(done, model.totalBytes))
+        if (needed > 0L) {
+            set(model, LocalSpeechModelStatus.Downloading(done, model.totalBytes))
+        }
         for (file in model.files) {
             val target = File(dir, file.path)
             if (target.isFile && target.length() == file.size) continue
             target.parentFile?.mkdirs()
             val part = File(dir, file.path + PART)
-            val before = part.takeIf { it.isFile }?.length() ?: 0L
+            val before = part.takeIf { it.isFile && it.length() <= file.size }?.length() ?: 0L
             done -= before
-            fetch(source.url(model, file), part, file.size) { written ->
-                set(model, LocalSpeechModelStatus.Downloading(done + written, model.totalBytes))
+            if (before < file.size) {
+                fetch(source.url(model, file), part, file.size) { written ->
+                    val totalDone = (done + written).coerceIn(0L, model.totalBytes)
+                    set(model, LocalSpeechModelStatus.Downloading(totalDone, model.totalBytes))
+                }
             }
             done += file.size
+            pendingVerify += file
+        }
+
+        if (pendingVerify.isNotEmpty()) {
             set(model, LocalSpeechModelStatus.Verifying)
-            val digest = sha256(part)
-            if (!digest.equals(file.sha256, ignoreCase = true)) {
-                part.delete()
-                throw IOException("Checksum mismatch for ${file.path}")
+            for (file in pendingVerify) {
+                currentCoroutineContext().ensureActive()
+                val target = File(dir, file.path)
+                val part = File(dir, file.path + PART)
+                val digest = sha256(part)
+                if (!digest.equals(file.sha256, ignoreCase = true)) {
+                    part.delete()
+                    throw IOException("Checksum mismatch for ${file.path}")
+                }
+                if (target.exists()) target.delete()
+                if (!part.renameTo(target)) throw IOException("Cannot move ${file.path} into place")
             }
-            if (!part.renameTo(target)) throw IOException("Cannot move ${file.path} into place")
-            set(model, LocalSpeechModelStatus.Downloading(done, model.totalBytes))
         }
         File(dir, MARKER).writeText(model.revision)
     }
@@ -195,11 +218,12 @@ internal class LocalSpeechModelStore(context: Context, private val scope: Corout
     }
 }
 
-internal fun sha256(file: File): String {
+internal suspend fun sha256(file: File): String {
     val digest = MessageDigest.getInstance("SHA-256")
     file.inputStream().use { input ->
         val buffer = ByteArray(1024 * 1024)
         while (true) {
+            currentCoroutineContext().ensureActive()
             val read = input.read(buffer)
             if (read < 0) break
             digest.update(buffer, 0, read)

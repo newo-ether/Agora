@@ -1,0 +1,206 @@
+package com.newoether.agora.speech
+
+import android.content.Context
+import android.os.StatFs
+import com.newoether.agora.api.HttpClient
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** Directory under `filesDir` holding downloaded TTS models; Storage counts it as local models. */
+internal const val TTS_MODELS_DIR = "tts-models"
+
+/**
+ * Downloads, verifies and deletes local TTS model files under `filesDir/tts-models/<id>/`.
+ * Mirrors [LocalSpeechModelStore]: a model counts as installed only after every file passes its
+ * pinned SHA-256 and the revision marker is written. Partial downloads resume via HTTP Range.
+ */
+internal class LocalTtsModelStore(context: Context, private val scope: CoroutineScope) {
+    private val root = File(context.applicationContext.filesDir, TTS_MODELS_DIR)
+    private val jobs = mutableMapOf<String, Job>()
+    private val client = HttpClient.client.newBuilder()
+        .readTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(0, TimeUnit.SECONDS)
+        .build()
+
+    private val _status = MutableStateFlow(
+        LocalTtsModels.all.associate { it.id to initialStatus(it) },
+    )
+    val status: StateFlow<Map<String, LocalSpeechModelStatus>> = _status.asStateFlow()
+
+    init {
+        scope.launch(Dispatchers.IO) {
+            val known = LocalTtsModels.all.mapTo(HashSet()) { it.id }
+            root.listFiles()?.filter { it.isDirectory && it.name !in known }?.forEach { it.deleteRecursively() }
+        }
+    }
+
+    fun directory(model: LocalTtsModel): File = File(root, model.id)
+
+    fun isInstalled(model: LocalTtsModel): Boolean {
+        val dir = directory(model)
+        val marker = File(dir, MARKER)
+        if (!marker.isFile || runCatching { marker.readText() }.getOrNull() != model.revision) return false
+        return model.files.all { File(dir, it.path).let { f -> f.isFile && f.length() == it.size } }
+    }
+
+    fun download(model: LocalTtsModel, source: LocalSpeechSource) {
+        synchronized(jobs) {
+            if (jobs[model.id]?.isActive == true) return
+            jobs[model.id] = scope.launch(Dispatchers.IO) {
+                try {
+                    runDownload(model, source)
+                    set(model, LocalSpeechModelStatus.Installed)
+                } catch (e: CancellationException) {
+                    set(model, initialStatus(model))
+                    throw e
+                } catch (e: Exception) {
+                    set(model, LocalSpeechModelStatus.Failed(e.message ?: e.javaClass.simpleName))
+                } finally {
+                    synchronized(jobs) { jobs.remove(model.id) }
+                }
+            }
+        }
+    }
+
+    /** Stops a running download; partial files stay so the next attempt resumes. */
+    fun cancel(model: LocalTtsModel) {
+        synchronized(jobs) { jobs.remove(model.id) }?.cancel()
+    }
+
+    suspend fun delete(model: LocalTtsModel) {
+        synchronized(jobs) { jobs.remove(model.id) }?.let { it.cancel(); it.join() }
+        withContext(Dispatchers.IO) { directory(model).deleteRecursively() }
+        set(model, LocalSpeechModelStatus.Missing)
+    }
+
+    private suspend fun runDownload(model: LocalTtsModel, source: LocalSpeechSource) {
+        val dir = directory(model)
+        File(dir, MARKER).delete()
+        val present = model.files.sumOf { file ->
+            val target = File(dir, file.path)
+            val part = File(dir, file.path + PART)
+            when {
+                target.isFile && target.length() == file.size -> file.size
+                part.isFile && part.length() <= file.size -> part.length()
+                else -> {
+                    if (part.isFile) part.delete()
+                    0L
+                }
+            }
+        }
+        val needed = (model.totalBytes - present).coerceAtLeast(0L)
+        dir.mkdirs()
+        if (StatFs(dir.path).availableBytes < needed + FREE_SPACE_MARGIN) {
+            throw IOException("Not enough storage: ${formatSize(needed)} required")
+        }
+
+        // Download every missing file in one continuous Downloading phase so the UI never flickers
+        // back and forth between Downloading and Verifying across small files.
+        val pendingVerify = mutableListOf<LocalTtsModelFile>()
+        var done = present
+        if (needed > 0L) {
+            set(model, LocalSpeechModelStatus.Downloading(done, model.totalBytes))
+        }
+        for (file in model.files) {
+            val target = File(dir, file.path)
+            if (target.isFile && target.length() == file.size) continue
+            target.parentFile?.mkdirs()
+            val part = File(dir, file.path + PART)
+            val before = part.takeIf { it.isFile && it.length() <= file.size }?.length() ?: 0L
+            done -= before
+            if (before < file.size) {
+                fetch(source.ttsUrl(model, file), part, file.size) { written ->
+                    val totalDone = (done + written).coerceIn(0L, model.totalBytes)
+                    set(model, LocalSpeechModelStatus.Downloading(totalDone, model.totalBytes))
+                }
+            }
+            done += file.size
+            pendingVerify += file
+        }
+
+        if (pendingVerify.isNotEmpty()) {
+            set(model, LocalSpeechModelStatus.Verifying)
+            for (file in pendingVerify) {
+                currentCoroutineContext().ensureActive()
+                val target = File(dir, file.path)
+                val part = File(dir, file.path + PART)
+                val digest = sha256(part)
+                if (!digest.equals(file.sha256, ignoreCase = true)) {
+                    part.delete()
+                    throw IOException("Checksum mismatch for ${file.path}")
+                }
+                if (target.exists()) target.delete()
+                if (!part.renameTo(target)) throw IOException("Cannot move ${file.path} into place")
+            }
+        }
+        File(dir, MARKER).writeText(model.revision)
+    }
+
+    private suspend fun fetch(url: String, part: File, size: Long, onProgress: (Long) -> Unit) {
+        var offset = part.takeIf { it.isFile }?.length() ?: 0L
+        if (offset > size) {
+            part.delete()
+            offset = 0L
+        }
+        if (offset == size) return
+        val request = Request.Builder().url(url).apply {
+            if (offset > 0) header("Range", "bytes=$offset-")
+        }.build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code} for ${part.name.removeSuffix(PART)}")
+            val append = offset > 0 && response.code == 206
+            if (!append) offset = 0L
+            val body = response.body ?: throw IOException("Empty response")
+            FileOutputStream(part, append).use { out ->
+                body.byteStream().use { input ->
+                    val buffer = ByteArray(BUFFER_BYTES)
+                    var lastReport = offset
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        out.write(buffer, 0, read)
+                        offset += read
+                        if (offset > size) throw IOException("Unexpected file size")
+                        if (offset - lastReport >= REPORT_BYTES) {
+                            lastReport = offset
+                            onProgress(offset)
+                        }
+                    }
+                }
+            }
+            onProgress(offset)
+        }
+        if (offset != size) throw IOException("Download interrupted")
+    }
+
+    private fun initialStatus(model: LocalTtsModel): LocalSpeechModelStatus =
+        if (isInstalled(model)) LocalSpeechModelStatus.Installed else LocalSpeechModelStatus.Missing
+
+    private fun set(model: LocalTtsModel, value: LocalSpeechModelStatus) {
+        _status.update { it + (model.id to value) }
+    }
+
+    private companion object {
+        const val MARKER = ".revision"
+        const val PART = ".part"
+        const val BUFFER_BYTES = 256 * 1024
+        const val REPORT_BYTES = 1024L * 1024L
+        const val FREE_SPACE_MARGIN = 64L * 1024L * 1024L
+    }
+}

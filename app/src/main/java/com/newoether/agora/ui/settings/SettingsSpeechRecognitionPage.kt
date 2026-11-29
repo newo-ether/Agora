@@ -9,12 +9,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import com.newoether.agora.ui.icons.AgoraMicFilledIcon
+import com.newoether.agora.ui.icons.AgoraMicIcon
 import com.newoether.agora.ui.icons.LocalModelIcon
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicNone
+import androidx.compose.material.icons.rounded.HeadsetMic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.AlertDialog
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.SpeechEngineType
+import com.newoether.agora.data.SpeechInputDevices
 import com.newoether.agora.data.SpeechRecognitionConfig
 import com.newoether.agora.speech.LocalSpeechModels
 import com.newoether.agora.speech.SpeechCloudPresets
@@ -225,23 +227,50 @@ private fun SpeechRecognitionList(
     val activeId = settings.active?.id
 
     CollapsingSettingsScaffold(
-        title = stringResource(R.string.settings_speech_recognition),
+        title = stringResource(R.string.settings_stt_title),
         onBack = onBack,
     ) {
         SettingsGroupColumn {
             SettingsGroup(
-                title = stringResource(R.string.settings_speech_recognition),
-                items = listOf {
-                    SettingsItem(
-                        headlineContent = { Text(stringResource(R.string.speech_enable)) },
-                        supportingContent = { Text(stringResource(R.string.speech_enable_desc)) },
-                        leadingContent = { Icon(Icons.Rounded.Mic, null, tint = MaterialTheme.colorScheme.primary) },
-                        trailingContent = {
-                            Switch(checked = settings.enabled, onCheckedChange = viewModel.speechInput::setEnabled)
-                        },
-                        modifier = Modifier.clickable { viewModel.speechInput.setEnabled(!settings.enabled) },
-                    )
-                },
+                title = stringResource(R.string.settings_stt_title),
+                items = listOf(
+                    {
+                        SettingsItem(
+                            headlineContent = { Text(stringResource(R.string.speech_enable)) },
+                            supportingContent = { Text(stringResource(R.string.speech_enable_desc)) },
+                            leadingContent = { Icon(AgoraMicFilledIcon, null, tint = MaterialTheme.colorScheme.primary) },
+                            trailingContent = {
+                                Switch(checked = settings.enabled, onCheckedChange = viewModel.speechInput::setEnabled)
+                            },
+                            modifier = Modifier.clickable { viewModel.speechInput.setEnabled(!settings.enabled) },
+                        )
+                    },
+                    {
+                        val deviceOptions = listOf(
+                            SpeechInputDevices.AUTO to stringResource(R.string.speech_input_device_auto),
+                            SpeechInputDevices.BUILTIN to stringResource(R.string.speech_input_device_builtin),
+                            SpeechInputDevices.HEADSET to stringResource(R.string.speech_input_device_headset),
+                        )
+                        val selectedLabel = deviceOptions.firstOrNull { it.first == settings.inputDevice }?.second
+                            ?: deviceOptions.first().second
+                        SpeechDropdownItem(
+                            title = stringResource(R.string.speech_input_device),
+                            description = stringResource(R.string.speech_input_device_desc),
+                            icon = Icons.Rounded.HeadsetMic,
+                            selectedLabel = selectedLabel,
+                            options = deviceOptions,
+                            selectedKey = settings.inputDevice,
+                            onSelect = viewModel.speechInput::setInputDevice,
+                        )
+                    },
+                    {
+                        SttTestSettingsItem(
+                            viewModel = viewModel,
+                            config = settings.active,
+                            ownerId = "stt_settings_test",
+                        )
+                    },
+                ),
             )
             SettingsGroup(
                 title = stringResource(R.string.speech_recognizers),
@@ -257,7 +286,7 @@ private fun SpeechRecognitionList(
                                 },
                                 leadingContent = {
                                     Icon(
-                                        Icons.Rounded.MicNone,
+                                        AgoraMicIcon,
                                         null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                     )
