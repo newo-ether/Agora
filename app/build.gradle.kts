@@ -228,6 +228,7 @@ dependencies {
     // Builds the WebUI's self-signed TLS certificate.
     implementation(libs.bouncycastle.pkix)
     implementation(libs.pdfbox.android)
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
     testImplementation(libs.ktor.server.test.host)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
