@@ -17,14 +17,17 @@ internal class ProotProcessRunner(
         val home = "/home/agora"
         // Preserve native library extraction before constructing the executable command.
         try { System.loadLibrary("agora_proot") } catch (_: Throwable) {}
-        val libraryDir = context.applicationInfo.nativeLibraryDir
-        val tallocDir = File(context.filesDir, "lib").apply { mkdirs() }
-        val talloc = File(tallocDir, "libtalloc.so.2")
-        val source = File(libraryDir, "libtalloc.so")
-        if (!talloc.exists() && source.exists()) source.copyTo(talloc)
+        val binDir = File(context.filesDir, "bin").apply { mkdirs() }
+        val execFile = resolveBinary("libproot_exec.so")
+        val loaderFile = resolveBinary("libproot_loader.so")
+        val tallocSource = resolveBinary("libtalloc.so")
+        val talloc2 = File(binDir, "libtalloc.so.2")
+        if (!talloc2.exists() && tallocSource.exists()) {
+            try { tallocSource.copyTo(talloc2, overwrite = true) } catch (_: Throwable) {}
+        }
         val tmpDir = File(rootfsDir, "tmp").apply { mkdirs() }
         val arguments = mutableListOf(
-            "$libraryDir/libproot_exec.so", "--rootfs=${rootfsDir.absolutePath}",
+            execFile.absolutePath, "--rootfs=${rootfsDir.absolutePath}",
             "--bind=/dev", "--bind=/proc", "--bind=/sys", "--bind=/dev/urandom:/dev/random",
             "--bind=${homeMountDir.absolutePath}:$home",
         )
@@ -32,8 +35,8 @@ internal class ProotProcessRunner(
         arguments += listOf("-w", workdir.ifBlank { home }, "-0", "--link2symlink", "--kill-on-exit", "-L",
             "/bin/sh", "-c", command)
         return ProcessBuilder(arguments).redirectErrorStream(true).apply {
-            environment()["LD_LIBRARY_PATH"] = "${tallocDir.absolutePath}:$libraryDir"
-            environment()["PROOT_LOADER"] = "$libraryDir/libproot_loader.so"
+            environment()["LD_LIBRARY_PATH"] = "${binDir.absolutePath}:${context.applicationInfo.nativeLibraryDir}"
+            environment()["PROOT_LOADER"] = loaderFile.absolutePath
             environment()["PROOT_TMP_DIR"] = tmpDir.absolutePath
             environment()["HOME"] = home
             environment()["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -44,11 +47,42 @@ internal class ProotProcessRunner(
         }
     }
 
+    private fun resolveBinary(name: String): File {
+        val systemLib = File(context.applicationInfo.nativeLibraryDir, name)
+        if (systemLib.exists() && systemLib.canExecute()) return systemLib
+        val binDir = File(context.filesDir, "bin").apply { mkdirs() }
+        val target = File(binDir, name)
+        if (!target.exists() || target.length() == 0L) {
+            extractFromApk(name, target)
+        }
+        if (!target.canExecute()) {
+            target.setExecutable(true, false)
+        }
+        return target
+    }
+
+    private fun extractFromApk(name: String, target: File) {
+        val apkPath = context.applicationInfo.sourceDir ?: return
+        try {
+            java.util.zip.ZipFile(File(apkPath)).use { zip ->
+                val entry = zip.getEntry("lib/arm64-v8a/$name")
+                    ?: zip.entries().asSequence().firstOrNull { it.name.endsWith("/$name") }
+                    ?: return
+                zip.getInputStream(entry).use { input ->
+                    target.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+            }
+            target.setExecutable(true, false)
+        } catch (_: Throwable) {}
+    }
+
     /** Do not signal a recycled PID. SIGTERM lets PRoot's handler kill its traced descendants. */
     suspend fun interruptOrphan(identity: SandboxProcessIdentity) {
         if (!identity.stillMatches()) return
         val executable = runCatching { File("/proc/${identity.pid}/exe").canonicalFile }.getOrNull()
-        val expected = File(context.applicationInfo.nativeLibraryDir, "libproot_exec.so").canonicalFile
+        val expected = resolveBinary("libproot_exec.so").canonicalFile
         if (!identity.stillMatches()) return
         check(executable == expected) { "Cannot verify orphan PRoot executable; rootfs access remains blocked" }
         Os.kill(identity.pid, OsConstants.SIGTERM)
