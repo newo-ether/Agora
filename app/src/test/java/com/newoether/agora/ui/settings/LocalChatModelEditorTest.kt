@@ -56,6 +56,25 @@ class LocalChatModelEditorTest {
     }
 
     @Test
+    fun `litert-lm engine and hardware backend preserve across draft conversion`() {
+        val litertModel = LocalChatModelConfig(
+            id = "litert-1",
+            modelId = "gemma-3-1b-it",
+            alias = "Gemma 3 1B",
+            localFilePath = "/data/local/gemma.litertlm",
+            engineType = LocalChatModelConfig.ENGINE_LITERT_LM,
+            backend = LocalChatModelConfig.BACKEND_TENSOR,
+        )
+        val draft = LocalChatModelDraft.from(litertModel)
+        assertEquals(LocalChatModelConfig.ENGINE_LITERT_LM, draft.engineType)
+        assertEquals(LocalChatModelConfig.BACKEND_TENSOR, draft.backend)
+        val config = draft.toConfig(litertModel)
+        assertEquals(LocalChatModelConfig.ENGINE_LITERT_LM, config.engineType)
+        assertEquals(LocalChatModelConfig.BACKEND_TENSOR, config.backend)
+        assertEquals("", config.mmprojPath)
+    }
+
+    @Test
     fun `IDs are required lowercase constrained trimmed and unique`() {
         assertEquals(LocalChatModelDraftError.ID_REQUIRED, valid.copy(modelId = " ").validate { false })
         listOf("Model", "a/b", "a:b", "a b", "模型").forEach { id ->

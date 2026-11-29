@@ -13,6 +13,8 @@ internal data class LocalChatModelDraft(
     val temperature: String = "1.0",
     val topP: String = "0.95",
     val maxTokens: String = "4096",
+    val engineType: String = LocalChatModelConfig.ENGINE_LITERT_LM,
+    val backend: String = LocalChatModelConfig.BACKEND_AUTO,
 ) {
     fun validate(isIdTaken: (String) -> Boolean): LocalChatModelDraftError? {
         val id = modelId.trim()
@@ -37,11 +39,13 @@ internal data class LocalChatModelDraft(
             modelId = id,
             alias = alias.ifBlank { id },
             localFilePath = modelPath,
-            mmprojPath = projectorPath,
+            mmprojPath = if (engineType == LocalChatModelConfig.ENGINE_GGUF) projectorPath else "",
             nCtx = nCtx.toInt(),
             temperature = temperature.toFloat(),
             topP = topP.toFloat(),
             maxTokens = maxTokens.toInt(),
+            engineType = engineType,
+            backend = backend,
         )
     }
 
@@ -56,6 +60,8 @@ internal data class LocalChatModelDraft(
                 temperature = it.temperature.toString(),
                 topP = it.topP.toString(),
                 maxTokens = it.maxTokens.toString(),
+                engineType = it.engineType,
+                backend = it.backend,
             )
         } ?: LocalChatModelDraft()
     }

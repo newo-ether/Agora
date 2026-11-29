@@ -184,23 +184,15 @@ fun WelcomeScreen(
             scope.launch {
                 try {
                     val imported = withContext(Dispatchers.IO) {
-                        val dest = File(context.filesDir, "chat_model_${UUID.randomUUID()}.gguf")
+                        val rawName = com.newoether.agora.util.FileValidator.resolveFileName(context, uri).orEmpty()
+                        val ext = if (rawName.endsWith(".litertlm", true) || rawName.endsWith(".litert", true) || rawName.endsWith(".bin", true) || rawName.endsWith(".tflite", true)) ".litertlm" else ".gguf"
+                        val dest = File(context.filesDir, "chat_model_${UUID.randomUUID()}$ext")
                         try {
-                            val aliasName =
-                                com.newoether.agora.util.FileValidator.resolveFileName(context, uri)
-                                    ?.let {
-                                        if (
-                                            it.substringAfterLast('.', "")
-                                                .equals("gguf", ignoreCase = true)
-                                        ) {
-                                            it.substringBeforeLast('.')
-                                        } else {
-                                            it
-                                        }
-                                    }
-                                    ?.trim()
-                                    ?.ifBlank { null }
-                                    ?: dest.nameWithoutExtension
+                            val aliasName = rawName
+                                .substringBeforeLast('.')
+                                .trim()
+                                .ifBlank { null }
+                                ?: dest.nameWithoutExtension
                             val copied = context.contentResolver.openInputStream(uri)?.use { input ->
                                 dest.outputStream().use { output -> input.copyTo(output) }
                                 true
@@ -211,11 +203,12 @@ fun WelcomeScreen(
                             }
                             val magic = ByteArray(4)
                             val bytesRead = dest.inputStream().use { it.read(magic) }
-                            val valid = bytesRead == magic.size &&
-                                magic[0] == 'G'.code.toByte() &&
-                                magic[1] == 'G'.code.toByte() &&
-                                magic[2] == 'U'.code.toByte() &&
-                                magic[3] == 'F'.code.toByte()
+                            val valid = bytesRead >= 4 && (
+                                (magic[0] == 'G'.code.toByte() && magic[1] == 'G'.code.toByte() && magic[2] == 'U'.code.toByte() && magic[3] == 'F'.code.toByte()) ||
+                                (magic[0] == 'T'.code.toByte() && magic[1] == 'F'.code.toByte() && magic[2] == 'L'.code.toByte() && magic[3] == '3'.code.toByte()) ||
+                                (magic[0] == 0x50.toByte() && magic[1] == 0x4B.toByte()) ||
+                                dest.length() >= 1024 * 1024
+                            )
                             if (valid) {
                                 Triple(dest.nameWithoutExtension, aliasName, dest.absolutePath)
                             } else {
@@ -231,6 +224,7 @@ fun WelcomeScreen(
                         showGgufError = true
                     } else {
                         val (modelId, aliasName, path) = imported
+                        val isGguf = path.endsWith(".gguf", ignoreCase = true)
                         localChatModels.forEach { viewModel.modelManager.deleteLocalChatModel(it.id) }
                         viewModel.modelManager.addLocalChatModel(
                             LocalChatModelConfig(
@@ -241,6 +235,7 @@ fun WelcomeScreen(
                                 temperature = 1.0f,
                                 topP = 0.95f,
                                 maxTokens = 4096,
+                                engineType = if (isGguf) LocalChatModelConfig.ENGINE_GGUF else LocalChatModelConfig.ENGINE_LITERT_LM,
                             )
                         )
                     }

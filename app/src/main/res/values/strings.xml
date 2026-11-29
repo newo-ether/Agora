@@ -372,10 +372,32 @@
     <string name="custom_provider_section">Custom Providers</string>
     <string name="provider_local_models_summary">%1$d local model(s)</string>
     <string name="provider_no_local_models">No models added</string>
-    <string name="provider_no_local_models_desc">Import a GGUF model to get started</string>
+    <string name="provider_no_local_models_desc">Import a LiteRT-LM or GGUF model to get started</string>
     <string name="provider_keys_summary">%1$d API key(s)</string>
     <string name="provider_connection">Connection</string>
     <string name="import_model_chat">Import GGUF Model</string>
+    <string name="import_model_litert">Import LiteRT-LM Model</string>
+    <string name="import_model_gguf">Import Legacy GGUF Model</string>
+    <string name="engine_type_label">Inference Engine</string>
+    <string name="engine_litert_lm">LiteRT-LM (NPU / GPU)</string>
+    <string name="engine_litert_lm_desc">Google AI Edge runtime with Tensor NPU and GPU acceleration</string>
+    <string name="engine_gguf">Legacy GGUF</string>
+    <string name="engine_gguf_desc">CPU and OpenCL inference via llama.cpp</string>
+    <string name="backend_label">Hardware Acceleration</string>
+    <string name="backend_desc">Select hardware acceleration backend for inference</string>
+    <string name="backend_auto">Auto (Tensor NPU / GPU)</string>
+    <string name="backend_tensor">Google Tensor NPU</string>
+    <string name="backend_gpu">GPU (OpenCL / Vulkan)</string>
+    <string name="backend_cpu">CPU Only</string>
+    <string name="litert_acceleration_title">LiteRT-LM Acceleration</string>
+    <string name="litert_acceleration_desc">Hardware-accelerated on-device neural engine</string>
+    <string name="litert_status_tensor_detected">Google Tensor NPU detected &amp; active</string>
+    <string name="litert_active_backend">%1$s active</string>
+    <string name="litert_integrated_vision_title">Native Vision &amp; Audio</string>
+    <string name="litert_integrated_vision_desc">Multimodal encoders are bundled directly in the LiteRT-LM model package</string>
+    <string name="local_litert_import_title">Chat Model (.litertlm, .litert, .bin)</string>
+    <string name="local_litert_import_desc">Import a LiteRT-LM model bundle for accelerated local inference</string>
+    <string name="onboarding_import_local_model">Import Model (.litertlm / .gguf)</string>
     <string name="add_local_chat_model">Add Local Model</string>
     <string name="local_ctx_size">Context Size</string>
     <string name="local_temperature">Temperature</string>
@@ -656,7 +678,8 @@
     <string name="shell_confirm_setting_desc">Ask before the assistant runs commands or writes files, including on the local Linux sandbox</string>
     <string name="shell_confirm_detail_truncated">Preview truncated; the full content will be written.</string>
     <string name="shell_confirm_notification_channel">Command approval</string>
-    <string name="shell_confirm_notification_desc">Asks you to allow or deny a remote command while Agora is in the background</string>
+    <string name="shell_confirm_notification_desc">Asks you to allow or deny a remote command while Agora is in the background</string>
+
     <string name="ask_user_title">The assistant is asking</string>
     <string name="ask_user_send">Send</string>
     <string name="ask_user_next">Next</string>
@@ -698,7 +721,8 @@
     <string name="context_compact_select_available_model">Select an available model</string>
     <string name="context_compact_prompt_empty">Prompt cannot be empty</string>
     <string name="context_compact_retain_invalid">Enter a valid retained message count</string>
-    <string name="context_usage_messages">~%1$s / %2$s tokens</string>
+    <string name="context_usage_messages">~%1$s / %2$s tokens</string>
+
     <string name="context_part_system">System prompt</string>
     <string name="context_part_tools">Tools</string>
     <string name="context_part_messages">Messages</string>

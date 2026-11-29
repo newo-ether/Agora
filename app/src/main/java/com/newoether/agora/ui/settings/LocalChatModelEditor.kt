@@ -3,10 +3,14 @@ package com.newoether.agora.ui.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import com.newoether.agora.ui.icons.LocalModelIcon
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Label
 import androidx.compose.material.icons.rounded.Memory
@@ -35,6 +39,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.LocalChatModelConfig
+import com.newoether.agora.ui.components.AgoraDropdownMenu
+import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.rememberUnsavedChangesBack
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.viewmodel.ChatViewModel
@@ -47,8 +53,13 @@ internal fun LocalChatModelEditor(
     viewModel: ChatViewModel,
     onBack: () -> Unit,
     showDocFab: Boolean,
+    defaultEngine: String = LocalChatModelConfig.ENGINE_LITERT_LM,
 ) {
-    val start = remember(initial?.id) { LocalChatModelDraft.from(initial) }
+    val start = remember(initial?.id) {
+        LocalChatModelDraft.from(initial).let {
+            if (initial == null) it.copy(engineType = defaultEngine) else it
+        }
+    }
     var draft by remember(initial?.id) { mutableStateOf(start) }
     val imports = remember(initial?.id) { LocalChatModelImports() }
     var closed by remember { mutableStateOf(false) }
@@ -99,7 +110,7 @@ internal fun LocalChatModelEditor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                DebugLog.e("LocalChatModelEditor", "GGUF import failed", failure)
+                DebugLog.e("LocalChatModelEditor", "Model import failed", failure)
                 if (!closed) showGgufError = true
             } finally {
                 if (!closed) importingProjector = null
@@ -137,6 +148,8 @@ internal fun LocalChatModelEditor(
                 topP = config.topP,
                 maxTokens = config.maxTokens,
                 mmprojPath = config.mmprojPath,
+                engineType = config.engineType,
+                backend = config.backend,
             )
         }
         // ModelManager now owns these paths; disposal must never unlink a saved model.
@@ -171,13 +184,142 @@ internal fun LocalChatModelEditor(
             SettingsGroup(
                 title = stringResource(R.string.embedding_general),
                 items = buildList {
+                    add {
+                        var showEngineMenu by remember { mutableStateOf(false) }
+                        SettingsItem(
+                            modifier = Modifier.clickable { showEngineMenu = true },
+                            headlineContent = { Text(stringResource(R.string.engine_type_label)) },
+                            supportingContent = {
+                                Text(
+                                    if (draft.engineType == LocalChatModelConfig.ENGINE_LITERT_LM)
+                                        stringResource(R.string.engine_litert_lm_desc)
+                                    else stringResource(R.string.engine_gguf_desc)
+                                )
+                            },
+                            leadingContent = {
+                                Icon(
+                                    if (draft.engineType == LocalChatModelConfig.ENGINE_LITERT_LM) Icons.Rounded.Bolt else LocalModelIcon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            },
+                            trailingContent = {
+                                Box {
+                                    Text(
+                                        text = if (draft.engineType == LocalChatModelConfig.ENGINE_LITERT_LM)
+                                            stringResource(R.string.engine_litert_lm)
+                                        else stringResource(R.string.engine_gguf),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    AgoraDropdownMenu(
+                                        expanded = showEngineMenu,
+                                        onDismissRequest = { showEngineMenu = false },
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        tonalElevation = 16.dp,
+                                    ) {
+                                        AgoraDropdownMenuItem(
+                                            text = { Text(stringResource(R.string.engine_litert_lm)) },
+                                            leadingIcon = {
+                                                if (draft.engineType == LocalChatModelConfig.ENGINE_LITERT_LM) {
+                                                    Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                                                }
+                                            },
+                                            onClick = {
+                                                update(draft.copy(engineType = LocalChatModelConfig.ENGINE_LITERT_LM))
+                                                showEngineMenu = false
+                                            },
+                                        )
+                                        AgoraDropdownMenuItem(
+                                            text = { Text(stringResource(R.string.engine_gguf)) },
+                                            leadingIcon = {
+                                                if (draft.engineType == LocalChatModelConfig.ENGINE_GGUF) {
+                                                    Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                                                }
+                                            },
+                                            onClick = {
+                                                update(draft.copy(engineType = LocalChatModelConfig.ENGINE_GGUF))
+                                                showEngineMenu = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    if (draft.engineType == LocalChatModelConfig.ENGINE_LITERT_LM) {
+                        add {
+                            var showBackendMenu by remember { mutableStateOf(false) }
+                            SettingsItem(
+                                modifier = Modifier.clickable { showBackendMenu = true },
+                                headlineContent = { Text(stringResource(R.string.backend_label)) },
+                                supportingContent = { Text(stringResource(R.string.backend_desc)) },
+                                leadingContent = {
+                                    Icon(
+                                        Icons.Rounded.Memory,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                },
+                                trailingContent = {
+                                    Box {
+                                        val backendText = when (draft.backend.uppercase()) {
+                                            LocalChatModelConfig.BACKEND_TENSOR -> stringResource(R.string.backend_tensor)
+                                            LocalChatModelConfig.BACKEND_GPU -> stringResource(R.string.backend_gpu)
+                                            LocalChatModelConfig.BACKEND_CPU -> stringResource(R.string.backend_cpu)
+                                            else -> stringResource(R.string.backend_auto)
+                                        }
+                                        Text(
+                                            text = backendText,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        AgoraDropdownMenu(
+                                            expanded = showBackendMenu,
+                                            onDismissRequest = { showBackendMenu = false },
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                            tonalElevation = 16.dp,
+                                        ) {
+                                            listOf(
+                                                LocalChatModelConfig.BACKEND_AUTO to R.string.backend_auto,
+                                                LocalChatModelConfig.BACKEND_TENSOR to R.string.backend_tensor,
+                                                LocalChatModelConfig.BACKEND_GPU to R.string.backend_gpu,
+                                                LocalChatModelConfig.BACKEND_CPU to R.string.backend_cpu,
+                                            ).forEach { (backendKey, labelRes) ->
+                                                AgoraDropdownMenuItem(
+                                                    text = { Text(stringResource(labelRes)) },
+                                                    leadingIcon = {
+                                                        if (draft.backend == backendKey) {
+                                                            Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                                                        }
+                                                    },
+                                                    onClick = {
+                                                        update(draft.copy(backend = backendKey))
+                                                        showBackendMenu = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
                     if (initial == null) {
                         add {
+                            val titleRes = if (draft.engineType == LocalChatModelConfig.ENGINE_LITERT_LM)
+                                R.string.local_litert_import_title
+                            else R.string.local_chat_import_title
+                            val descRes = if (draft.engineType == LocalChatModelConfig.ENGINE_LITERT_LM)
+                                R.string.local_litert_import_desc
+                            else R.string.local_chat_import_desc
                             ModelImportItem(
-                                title = stringResource(R.string.local_chat_import_title),
+                                title = stringResource(titleRes),
                                 filePath = draft.modelPath,
-                                description = stringResource(R.string.local_chat_import_desc),
-                                icon = LocalModelIcon,
+                                description = stringResource(descRes),
+                                icon = if (draft.engineType == LocalChatModelConfig.ENGINE_LITERT_LM) Icons.Rounded.Bolt else LocalModelIcon,
                                 importing = importingProjector == false,
                                 enabled = !busy && !closed,
                                 onClick = { pick(false) },
@@ -204,22 +346,38 @@ internal fun LocalChatModelEditor(
                             )
                         }
                     }
-                    add {
-                        ModelImportItem(
-                            title = stringResource(R.string.local_projector_title),
-                            filePath = draft.projectorPath,
-                            description = stringResource(R.string.local_projector_desc),
-                            icon = Icons.Rounded.Visibility,
-                            emptyIcon = Icons.Rounded.VisibilityOff,
-                            importedEffect = stringResource(R.string.local_projector_enabled),
-                            importing = importingProjector == true,
-                            enabled = !busy && !closed,
-                            onClick = { pick(true) },
-                            onRemove = {
-                                imports.discard(draft.projectorPath)
-                                update(draft.copy(projectorPath = ""))
-                            },
-                        )
+                    if (draft.engineType == LocalChatModelConfig.ENGINE_GGUF) {
+                        add {
+                            ModelImportItem(
+                                title = stringResource(R.string.local_projector_title),
+                                filePath = draft.projectorPath,
+                                description = stringResource(R.string.local_projector_desc),
+                                icon = Icons.Rounded.Visibility,
+                                emptyIcon = Icons.Rounded.VisibilityOff,
+                                importedEffect = stringResource(R.string.local_projector_enabled),
+                                importing = importingProjector == true,
+                                enabled = !busy && !closed,
+                                onClick = { pick(true) },
+                                onRemove = {
+                                    imports.discard(draft.projectorPath)
+                                    update(draft.copy(projectorPath = ""))
+                                },
+                            )
+                        }
+                    } else {
+                        add {
+                            SettingsItem(
+                                headlineContent = { Text(stringResource(R.string.litert_integrated_vision_title)) },
+                                supportingContent = { Text(stringResource(R.string.litert_integrated_vision_desc)) },
+                                leadingContent = {
+                                    Icon(
+                                        Icons.Rounded.Visibility,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                },
+                            )
+                        }
                     }
                 },
             )

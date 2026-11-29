@@ -57,8 +57,16 @@ class ModelManager(
     }
 
     fun updateLocalChatModel(
-        uuid: String, newModelId: String, newAlias: String, nCtx: Int, temperature: Float, topP: Float, maxTokens: Int,
-        mmprojPath: String = ""
+        uuid: String,
+        newModelId: String,
+        newAlias: String,
+        nCtx: Int,
+        temperature: Float,
+        topP: Float,
+        maxTokens: Int,
+        mmprojPath: String = "",
+        engineType: String = LocalChatModelConfig.ENGINE_LITERT_LM,
+        backend: String = LocalChatModelConfig.BACKEND_AUTO,
     ) {
         scope.launch(Dispatchers.IO) {
             if (isLocalModelIdTaken(newModelId, excludeId = uuid)) return@launch
@@ -67,7 +75,17 @@ class ModelManager(
                 java.io.File(oldModel.mmprojPath).delete()
             }
             val models = settings.localChatModels.value.map {
-                if (it.id == uuid) it.copy(modelId = newModelId, alias = newAlias, nCtx = nCtx, temperature = temperature, topP = topP, maxTokens = maxTokens, mmprojPath = mmprojPath)
+                if (it.id == uuid) it.copy(
+                    modelId = newModelId,
+                    alias = newAlias,
+                    nCtx = nCtx,
+                    temperature = temperature,
+                    topP = topP,
+                    maxTokens = maxTokens,
+                    mmprojPath = mmprojPath,
+                    engineType = engineType,
+                    backend = backend,
+                )
                 else it
             }
             settings.saveLocalChatModels(models)

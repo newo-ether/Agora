@@ -50,7 +50,10 @@ object LiteRtLmEngine {
     val isReady: Boolean
         get() = residentEngine?.isInitialized() == true
 
-    fun load(modelFile: File, maxTokens: Int = 4096): Engine? {
+    var activeBackendName: String? = null
+        private set
+
+    fun load(modelFile: File, maxTokens: Int = 4096, preferredBackend: String = "AUTO"): Engine? {
         val canonical = modelFile.canonicalPath
         if (residentEngine != null && residentPath == canonical && residentEngine?.isInitialized() == true) {
             return residentEngine
@@ -58,15 +61,29 @@ object LiteRtLmEngine {
 
         close()
 
-        val backends = listOf(
-            Backend.GOOGLE_TENSOR(),
-            Backend.GPU(),
-            Backend.CPU(),
-        )
+        val backends: List<Pair<String, Backend>> = when (preferredBackend.uppercase()) {
+            "TENSOR", "GOOGLE_TENSOR" -> listOf(
+                "Google Tensor NPU" to Backend.GOOGLE_TENSOR(),
+                "GPU" to Backend.GPU(),
+                "CPU" to Backend.CPU(),
+            )
+            "GPU" -> listOf(
+                "GPU" to Backend.GPU(),
+                "CPU" to Backend.CPU(),
+            )
+            "CPU" -> listOf(
+                "CPU" to Backend.CPU(),
+            )
+            else -> listOf(
+                "Google Tensor NPU" to Backend.GOOGLE_TENSOR(),
+                "GPU" to Backend.GPU(),
+                "CPU" to Backend.CPU(),
+            )
+        }
 
-        for (backend in backends) {
+        for ((name, backend) in backends) {
             try {
-                DebugLog.d(TAG, "Attempting to load LiteRT-LM on $backend: ${modelFile.name}")
+                DebugLog.d(TAG, "Attempting to load LiteRT-LM on $name: ${modelFile.name}")
                 val config = EngineConfig(
                     modelPath = canonical,
                     backend = backend,
@@ -76,10 +93,11 @@ object LiteRtLmEngine {
                 newEngine.initialize()
                 residentEngine = newEngine
                 residentPath = canonical
-                DebugLog.d(TAG, "Successfully initialized LiteRT-LM on $backend")
+                activeBackendName = name
+                DebugLog.d(TAG, "Successfully initialized LiteRT-LM on $name")
                 return newEngine
             } catch (t: Throwable) {
-                DebugLog.w(TAG, "Failed loading on $backend: ${t.message}")
+                DebugLog.w(TAG, "Failed loading on $name: ${t.message}")
             }
         }
         return null
@@ -98,7 +116,7 @@ object LiteRtLmEngine {
         }
 
         val engine = engineMutex.withLock {
-            load(modelFile, modelConfig.maxTokens)
+            load(modelFile, modelConfig.maxTokens, modelConfig.backend)
         }
         if (engine == null) {
             emit(StreamEvent.Error(GenerationError.LocalModel("Failed to initialize LiteRT-LM engine for ${modelConfig.alias}")))
@@ -280,6 +298,7 @@ object LiteRtLmEngine {
         } finally {
             residentEngine = null
             residentPath = null
+            activeBackendName = null
         }
     }
 }

@@ -115,7 +115,7 @@ internal fun ApiKeyPage(
             }
         } else if (provider == Constants.PROVIDER_LOCAL) {
             val label = if (isImporting) stringResource(R.string.onboarding_importing)
-                else localModels.lastOrNull()?.alias ?: stringResource(R.string.onboarding_import_gguf)
+                else localModels.lastOrNull()?.alias ?: stringResource(R.string.onboarding_import_local_model)
             Column(Modifier.padding(32.dp).fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(LocalModelIcon, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(36.dp))

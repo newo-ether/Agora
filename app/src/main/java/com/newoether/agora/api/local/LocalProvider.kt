@@ -8,6 +8,7 @@ import com.newoether.agora.api.util.readableImageArtifactFile
 
 import android.content.Context
 import com.newoether.agora.R
+import com.newoether.agora.data.LocalChatModelConfig
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatMessage
@@ -76,11 +77,12 @@ class LocalProvider(
         }
 
         val path = modelConfig.localFilePath.lowercase()
-        val isLiteRtModel = path.endsWith(".bin") ||
+        val isLiteRtModel = modelConfig.engineType == LocalChatModelConfig.ENGINE_LITERT_LM ||
+            path.endsWith(".bin") ||
             path.endsWith(".litert") ||
             path.endsWith(".litertlm") ||
             path.endsWith(".tflite") ||
-            !path.endsWith(".gguf")
+            (!path.endsWith(".gguf") && modelConfig.engineType != LocalChatModelConfig.ENGINE_GGUF)
 
         if (isLiteRtModel) {
             com.newoether.agora.litert.LiteRtLmEngine.generateResponse(
