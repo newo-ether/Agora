@@ -96,7 +96,7 @@ internal suspend fun copyLocalChatGguf(
                 }
             }
         }
-        val header = ByteArray(4)
+        val header = ByteArray(8)
         val valid = dest.inputStream().use { source ->
             val read = source.read(header)
             if (read < 4) false
@@ -104,7 +104,14 @@ internal suspend fun copyLocalChatGguf(
                 // GGUF
                 (header[0] == 'G'.code.toByte() && header[1] == 'G'.code.toByte() &&
                  header[2] == 'U'.code.toByte() && header[3] == 'F'.code.toByte()) ||
-                // TFLite / LiteRT (TFL3)
+                // LiteRT-LM (LITERTLM)
+                (read >= 8 && header[0] == 'L'.code.toByte() && header[1] == 'I'.code.toByte() &&
+                 header[2] == 'T'.code.toByte() && header[3] == 'E'.code.toByte() &&
+                 header[4] == 'R'.code.toByte() && header[5] == 'T'.code.toByte() &&
+                 header[6] == 'L'.code.toByte() && header[7] == 'M'.code.toByte()) ||
+                // TFLite / LiteRT (TFL3 at offset 4 or offset 0)
+                (read >= 8 && header[4] == 'T'.code.toByte() && header[5] == 'F'.code.toByte() &&
+                 header[6] == 'L'.code.toByte() && header[7] == '3'.code.toByte()) ||
                 (header[0] == 'T'.code.toByte() && header[1] == 'F'.code.toByte() &&
                  header[2] == 'L'.code.toByte() && header[3] == '3'.code.toByte()) ||
                 // Zip bundle (PK..) used by .litertlm packages

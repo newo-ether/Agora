@@ -28,14 +28,17 @@ class SemanticMetadataWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
+            android.util.Log.i(TAG, "Starting SemanticMetadataWorker doWork")
             val container = (applicationContext as AgoraApplication).awaitContainer()
                 ?: return@withContext Result.retry()
             backfillMetadata(container.database)
             wakeActiveCache(container.database, container.settingsManager)
+            android.util.Log.i(TAG, "SemanticMetadataWorker bootstrap complete: success")
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            android.util.Log.e(TAG, "Legacy semantic metadata bootstrap failed: ${error.message}", error)
             DebugLog.e(TAG, "Legacy semantic metadata bootstrap failed", error)
             Result.retry()
         }

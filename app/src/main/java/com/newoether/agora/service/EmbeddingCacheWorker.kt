@@ -109,7 +109,11 @@ class EmbeddingCacheWorker(
 
         return try {
             val ledger = semanticDao.getLedger(modelId) ?: return Result.success()
-            if (!database.semanticMetadataDao().ensureMetadataState().complete) return Result.retry()
+            android.util.Log.i(TAG, "cacheModel started for $modelId, ledgerState=${ledger.state}")
+            if (!database.semanticMetadataDao().ensureMetadataState().complete) {
+                android.util.Log.w(TAG, "semantic metadata not complete, retrying cacheModel")
+                return Result.retry()
+            }
             val completed = if (ledger.state == SemanticIndexLedgerEntity.STATE_CURRENT) {
                 true
             } else {
@@ -128,6 +132,7 @@ class EmbeddingCacheWorker(
                     database = database,
                 )
             }
+            android.util.Log.i(TAG, "cacheModel finished processing for $modelId, completed=$completed")
             if (completed) {
                 Result.success(workDataOf(KEY_FAILED to 0))
             } else {
@@ -137,12 +142,14 @@ class EmbeddingCacheWorker(
                 if (latest?.state == SemanticIndexLedgerEntity.STATE_CURRENT || generationWasSuperseded) {
                     Result.success(workDataOf(KEY_FAILED to 0))
                 } else {
+                    android.util.Log.w(TAG, "cacheModel returning RETRY for $modelId (completed=$completed)")
                     Result.retry()
                 }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            android.util.Log.e(TAG, "Cache worker failed: ${error.message}", error)
             DebugLog.e(TAG, "Cache worker failed", error)
             val displayError = replaceCustomProviderIdsForDisplay(
                 error.localizedMessage ?: "Unknown error",
@@ -439,12 +446,16 @@ class EmbeddingCacheWorker(
                 baseUrl = baseUrl,
             )
         }
-        if (embeddings.size != candidates.size) return false
+        if (embeddings.size != candidates.size) {
+            android.util.Log.e(TAG, "embeddings size mismatch: ${embeddings.size} vs ${candidates.size}")
+            return false
+        }
         var complete = true
         candidates.forEachIndexed { index, candidate ->
             currentCoroutineContext().ensureActive()
             val embedding = embeddings[index]
             if (embedding == null || embedding.isEmpty() || embedding.any { !it.isFinite() }) {
+                android.util.Log.e(TAG, "Candidate $index (${candidate.message.id}) produced null/invalid embedding: size=${embedding?.size}")
                 complete = false
                 return@forEachIndexed
             }
@@ -498,7 +509,12 @@ class EmbeddingCacheWorker(
         settingsManager: SettingsManager,
     ): Pair<String, String>? {
         if (model.type == EmbeddingModelType.LOCAL) {
-            check(LlamaEngine.isModelReady(model.localFilePath)) { "Local model file not found" }
+            val ready = if (model.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM || !model.localFilePath.endsWith(".gguf", true)) {
+                com.newoether.agora.litert.LiteRtEmbeddingEngine.isModelReady(model.localFilePath)
+            } else {
+                LlamaEngine.isModelReady(model.localFilePath)
+            }
+            check(ready) { "Local model file not found: ${model.localFilePath}" }
             return null
         }
         val apiKey = model.remoteApiKey.ifBlank { resolveApiKey(settingsManager) ?: "" }

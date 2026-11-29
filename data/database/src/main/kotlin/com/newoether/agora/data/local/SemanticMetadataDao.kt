@@ -86,6 +86,7 @@ interface SemanticMetadataDao {
     suspend fun maintainSemanticSource(source: SemanticSourceEntity, legacy: Boolean = false) {
         val previous = getSemanticSource(source.messageId)
         ensureSemanticConversation(source.conversationId)
+        if (getSemanticConversation(source.conversationId) == null) return
         val changed = previous?.eligible != source.eligible ||
             previous?.sourceFingerprint != source.sourceFingerprint ||
             previous?.conversationId != source.conversationId
