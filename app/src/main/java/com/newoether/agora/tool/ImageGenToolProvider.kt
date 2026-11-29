@@ -37,36 +37,44 @@ class ImageGenToolProvider(
     override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
         if (!ctx.imageGenEnabled) return emptyList()
         val reference = ToolProperty(
-            "object", "An existing reference image. Bytes are read from the named server without entering tool arguments.",
+            "object", "Reference image read from the server without entering tool arguments.",
             properties = mapOf(
-                "server" to ToolProperty("string", "Exact server name: Local Sandbox or an enabled Conch device."),
-                "path" to ToolProperty("string", "Absolute image path on that server."),
+                "server" to ToolProperty("string", "Local Sandbox or enabled Conch server name."),
+                "path" to ToolProperty("string", "Absolute image path."),
+            ),
+            required = listOf("server", "path"),
+        )
+        val mask = ToolProperty(
+            "object", "Optional PNG edit mask (transparent pixels mark edit area; dimensions must match the first reference).",
+            properties = mapOf(
+                "server" to ToolProperty("string", "Server name."),
+                "path" to ToolProperty("string", "Absolute mask path."),
             ),
             required = listOf("server", "path"),
         )
         val options = if (ctx.imageGenProtocol == "google") mapOf(
-            "aspect_ratio" to ToolProperty("string", "Gemini aspect ratio, e.g. 1:1, 4:3, 3:2, 16:9 or 9:16; supported values depend on the model."),
-            "image_size" to ToolProperty("string", "Gemini output resolution, e.g. 1K, 2K or 4K, when supported by the selected model."),
+            "aspect_ratio" to ToolProperty("string", "Aspect ratio, e.g. 1:1, 4:3, 3:2, 16:9, or 9:16."),
+            "image_size" to ToolProperty("string", "Output resolution, e.g. 1K, 2K, or 4K."),
         ) else mapOf(
-            "size" to ToolProperty("string", "Optional output dimensions, e.g. 1024x1024, 1536x1024 or auto; accepted sizes depend on the endpoint."),
-            "n" to ToolProperty("integer", "Number of images, 1 to 4. Omit for one image; the selected model may support fewer."),
-            "quality" to ToolProperty("string", "Endpoint-supported quality, e.g. auto, low, medium, high; legacy models may use standard or hd."),
-            "background" to ToolProperty("string", "Background: auto, opaque or transparent, when supported."),
-            "output_format" to ToolProperty("string", "Generated format: png, jpeg or webp, when supported."),
-            "output_compression" to ToolProperty("integer", "JPEG/WebP output compression quality from 0 to 100, when supported."),
-            "response_format" to ToolProperty("string", "Legacy/local endpoint response: b64_json or url. Omit for GPT Image models."),
-            "input_fidelity" to ToolProperty("string", "Edit input fidelity, low or high, only when supported by the model."),
-            "moderation" to ToolProperty("string", "Endpoint-supported moderation level, e.g. auto or low. Omit unless needed."),
-            "seed" to ToolProperty("integer", "Optional reproducible seed for compatible local endpoints; omit unless the endpoint supports it."),
-            "mask" to reference.copy(description = "Optional PNG edit mask. Transparent pixels mark the edit area; dimensions must match the first reference."),
+            "size" to ToolProperty("string", "Output dimensions, e.g. 1024x1024, 1536x1024, or auto."),
+            "n" to ToolProperty("integer", "Number of images (1-4; omit for 1)."),
+            "quality" to ToolProperty("string", "Quality, e.g. auto, low, medium, high (legacy: standard, hd)."),
+            "background" to ToolProperty("string", "Background: auto, opaque, or transparent."),
+            "output_format" to ToolProperty("string", "Format: png, jpeg, or webp."),
+            "output_compression" to ToolProperty("integer", "JPEG/WebP compression (0-100)."),
+            "response_format" to ToolProperty("string", "Legacy/local response: b64_json or url (omit for GPT Image models)."),
+            "input_fidelity" to ToolProperty("string", "Edit input fidelity: low or high."),
+            "moderation" to ToolProperty("string", "Moderation level, e.g. auto or low; omit unless needed."),
+            "seed" to ToolProperty("integer", "Reproducible seed for compatible local endpoints."),
+            "mask" to mask,
         )
         return listOf(ToolDefinition(function = ToolFunction(
             name = "image_generate",
-            description = "Generate or edit images. Generated images are displayed automatically. Supply images as server/path references for edits or visual guidance. Use this when the user asks to create, draw, paint or modify an image. The selected API protocol is ${ctx.imageGenProtocol}; only use controls supported by its model.",
+            description = "Generate or edit images; outputs display automatically. Pass reference images as server/path pairs. Active protocol is ${ctx.imageGenProtocol}; only use options supported by the selected model/endpoint.",
             parameters = ToolParameters(
                 properties = mapOf(
-                    "prompt" to ToolProperty("string", "A detailed generation prompt or edit instruction."),
-                    "images" to ToolProperty("array", "Optional ordered reference images, at most 10; the selected model may support fewer.", items = reference),
+                    "prompt" to ToolProperty("string", "Generation prompt or edit instruction."),
+                    "images" to ToolProperty("array", "Optional ordered reference images (max 10).", items = reference),
                 ) + options,
                 required = listOf("prompt"),
             ),

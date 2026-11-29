@@ -13,16 +13,15 @@ import kotlinx.serialization.json.JsonPrimitive
 
 internal fun fileTransferDefinition(): ToolDefinition = ToolDefinition(function = ToolFunction(
     name = "file_transfer",
-    description = "Copy one binary or text file between Local Sandbox and Conch shell servers, or on the same server. " +
-        "Maximum 1GiB; destination parent must exist. Source is kept. Overwrite defaults to false and is checked atomically. " +
-        "Returns actual paths, byte count and verified SHA-256; file contents do not enter model context. SSH servers are not supported.",
+    description = "Copy one file (up to 1GiB) between Local Sandbox and Conch servers, or on the same server (SSH unsupported). " +
+        "Keeps source, verifies SHA-256 without loading contents into context, and returns actual paths, byte count, and hashes.",
     parameters = ToolParameters(
         properties = mapOf(
-            "source_server" to ToolProperty("string", "Exact source shell server name; use shell_list."),
+            "source_server" to ToolProperty("string", "Source server name (see shell_list)."),
             "source_path" to ToolProperty("string", "Absolute source file path."),
-            "destination_server" to ToolProperty("string", "Exact destination shell server name; use shell_list."),
-            "destination_path" to ToolProperty("string", "Absolute destination file path; parent directory must exist."),
-            "overwrite" to ToolProperty("boolean", "Replace an existing regular destination file atomically (default false)."),
+            "destination_server" to ToolProperty("string", "Destination server name (see shell_list)."),
+            "destination_path" to ToolProperty("string", "Absolute destination file path (parent directory must exist)."),
+            "overwrite" to ToolProperty("boolean", "Optional (default false): atomically replace an existing regular destination file."),
         ),
         required = listOf("source_server", "source_path", "destination_server", "destination_path"),
     ),

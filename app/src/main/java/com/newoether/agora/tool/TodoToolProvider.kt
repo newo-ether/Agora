@@ -23,19 +23,19 @@ class TodoToolProvider(private val conversations: ConversationRepository) : Tool
         return listOf(
             ToolDefinition(function = ToolFunction(
                 name = "todo_read",
-                description = "Read this conversation's current todo list. It is shared across branches and survives restarts.",
+                description = "Read this conversation's current todo list (shared across branches, survives restarts).",
                 parameters = ToolParameters(properties = emptyMap()),
             )),
             ToolDefinition(function = ToolFunction(
                 name = "todo_update",
-                description = "Replace this conversation's todo list with the complete updated list. Use pending, in_progress or completed for each status. An empty todos array clears the list. This does not create scheduled tasks.",
+                description = "Replace this conversation's todo list with the complete updated list (empty array clears it; does not create scheduled tasks).",
                 parameters = ToolParameters(
                     properties = mapOf("todos" to ToolProperty(
-                        type = "array", description = "The complete todo list in display order.",
+                        type = "array", description = "Complete todo list in display order.",
                         items = ToolProperty(
-                            type = "object", description = "One task and its current status.", properties = mapOf(
+                            type = "object", description = "One todo item.", properties = mapOf(
                                 "content" to ToolProperty("string", "Nonblank task description."),
-                                "status" to ToolProperty("string", "One of: pending, in_progress, completed."),
+                                "status" to ToolProperty("string", "pending, in_progress, or completed."),
                             ), required = listOf("content", "status"),
                         ),
                     )),

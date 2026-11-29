@@ -27,6 +27,11 @@ class PhoneToolDefinitionsTest {
         }
         definitions.getValue("phone_tap").function.parameters.properties.getValue("node")
             .description.contains("x/y are ignored").let(::assertTrue)
+        for (name in listOf("phone_tap", "phone_long_press", "phone_swipe", "phone_type", "phone_key", "phone_app_launch")) {
+            val screenshotDesc = definitions.getValue(name).function.parameters.properties.getValue("screenshot").description
+            assertTrue(name, screenshotDesc.contains("Default false"))
+            assertFalse(name, screenshotDesc.contains("when you need to see the result"))
+        }
     }
 
     @Test

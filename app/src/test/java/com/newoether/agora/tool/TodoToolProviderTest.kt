@@ -10,6 +10,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -24,7 +25,14 @@ class TodoToolProviderTest {
     fun definitionsRequireAnOpenedOwnerAndAreDisabledForCompact() {
         assertTrue(provider.definitions(GenerationContext()).isEmpty())
         assertTrue(provider.definitions(context.copy(todoEnabled = false)).isEmpty())
-        assertEquals(listOf("todo_read", "todo_update"), provider.definitions(context).map { it.function.name })
+        val defs = provider.definitions(context)
+        assertEquals(listOf("todo_read", "todo_update"), defs.map { it.function.name })
+        val update = defs.single { it.function.name == "todo_update" }.function
+        assertFalse(update.description.contains("in_progress"))
+        val statusDesc = update.parameters.properties.getValue("todos").items!!.properties!!.getValue("status").description
+        assertTrue(statusDesc.contains("pending"))
+        assertTrue(statusDesc.contains("in_progress"))
+        assertTrue(statusDesc.contains("completed"))
     }
 
     @Test

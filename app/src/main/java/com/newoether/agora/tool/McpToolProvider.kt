@@ -34,18 +34,18 @@ class McpToolProvider(
         private val definitions = listOf(
             definition(
                 LIST,
-                "List enabled MCP servers with exact server IDs, current local connection status and available tool counts. Includes unavailable servers and servers with no tools. Does not connect or refresh. Optional when global mcp_search_tools is sufficient; use an exact server ID to scope a later search. Results are paginated.",
+                "List enabled MCP servers (paginated) with IDs, connection status, and tool counts, including unavailable/empty ones. Does not connect or refresh.",
                 """{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":50,"default":20},"offset":{"type":"integer","minimum":0,"default":0}},"required":[],"additionalProperties":false}""",
             ),
             definition(
                 SEARCH,
-                "Search tools from user-connected MCP servers, which extend Agora with external capabilities. When a request needs a capability that other tools do not provide, search here before saying it is unavailable. Returns exact tool IDs, full descriptions and input schemas. Use an empty query to browse, an exact tool ID to retrieve its schema, or keywords matching tool/server names, descriptions and parameter names. Optional exact server_id scopes the search; invalid or unavailable servers return an error without widening to global search. Results are paginated; keyword search is not semantic translation.",
-                """{"type":"object","properties":{"query":{"type":"string","description":"Tool ID or search keywords; empty string browses available tools."},"server_id":{"type":"string","description":"Optional exact server ID from mcp_list_servers or a previous search."},"limit":{"type":"integer","minimum":1,"maximum":10,"default":5},"offset":{"type":"integer","minimum":0,"default":0}},"required":["query"],"additionalProperties":false}""",
+                "Search tools on user-connected MCP servers before saying an external capability is unavailable. Returns exact tool IDs, descriptions, and input schemas (paginated; keyword match, not semantic).",
+                """{"type":"object","properties":{"query":{"type":"string","description":"Empty string to browse, exact tool ID for its schema, or keywords matching tool/server names, descriptions, and parameters."},"server_id":{"type":"string","description":"Optional exact server ID to scope search (errors without widening if invalid or unavailable)."},"limit":{"type":"integer","minimum":1,"maximum":10,"default":5},"offset":{"type":"integer","minimum":0,"default":0}},"required":["query"],"additionalProperties":false}""",
             ),
             definition(
                 CALL,
-                "Call one MCP tool using its exact tool_id and the input schema returned by mcp_search_tools. Pass arguments as a JSON object, not a JSON-encoded string. Availability is checked again at dispatch; the MCP server validates tool-specific arguments.",
-                """{"type":"object","properties":{"tool_id":{"type":"string","description":"Exact tool_id returned by mcp_search_tools."},"arguments":{"type":"object","description":"Arguments matching the discovered input_schema.","additionalProperties":true}},"required":["tool_id","arguments"],"additionalProperties":false}""",
+                "Invoke an MCP tool discovered via mcp_search_tools. Availability is rechecked at dispatch; the server validates arguments.",
+                """{"type":"object","properties":{"tool_id":{"type":"string","description":"Exact tool_id from mcp_search_tools."},"arguments":{"type":"object","description":"JSON object (not a JSON-encoded string) matching input_schema.","additionalProperties":true}},"required":["tool_id","arguments"],"additionalProperties":false}""",
             ),
         )
 

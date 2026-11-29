@@ -43,54 +43,47 @@ class AskUserToolProvider(private val askUser: AskUserController) : ToolProvider
             ToolDefinition(
                 function = ToolFunction(
                     name = TOOL_NAME,
-                    description = "Only call this when a decision genuinely needs the user. Ask the user a question. Use it when the decision is the " +
-                        "user's to make and guessing would waste work. Supply options when the " +
-                        "answer is a choice, or leave them out to ask an open question; the user " +
-                        "can always type their own answer instead. Ask one question with " +
-                        "`question`, or put a few related ones in `questions` so they arrive " +
-                        "together; never ask the same thing twice in a row.",
+                    description = "Ask the user when a decision genuinely requires their input and " +
+                        "guessing would waste work; never repeat the same question back-to-back. " +
+                        "Write questions in the user's language. Omit options for open questions " +
+                        "(the user can always type a custom answer). Use `question` for one, or " +
+                        "`questions` for up to $MAX_QUESTIONS related ones together.",
                     parameters = ToolParameters(
                         properties = mapOf(
                             "question" to ToolProperty(
                                 "string",
-                                "The question, written in the user's language. Use this for a " +
-                                    "single question, or use `questions` instead.",
+                                "Single question (mutually exclusive with `questions`).",
                             ),
                             "options" to ToolProperty(
                                 "array",
-                                "Optional answers to choose from for `question`. Keep each one " +
-                                    "short. Omit them for an open question.",
-                                ToolProperty("string", "One selectable answer."),
+                                "Optional short choices for `question`.",
+                                ToolProperty("string", "Choice label."),
                             ),
                             "allow_multiple" to ToolProperty(
                                 "boolean",
-                                "True lets the user pick several options for `question`. " +
-                                    "Defaults to false.",
+                                "Allow multiple selections for `question` (default false).",
                             ),
                             "questions" to ToolProperty(
                                 type = "array",
-                                description = "Several questions to ask at once, each with its " +
-                                    "own options. They appear together and can be answered in " +
-                                    "any order. Use this instead of `question`, not with it, and " +
-                                    "keep it to at most $MAX_QUESTIONS questions.",
+                                description = "Up to $MAX_QUESTIONS related questions shown " +
+                                    "together, answerable in any order (mutually exclusive with " +
+                                    "`question`).",
                                 items = ToolProperty(
                                     type = "object",
-                                    description = "One question of the set.",
+                                    description = "One question item.",
                                     properties = mapOf(
                                         "question" to ToolProperty(
                                             "string",
-                                            "The question, written in the user's language.",
+                                            "Question text.",
                                         ),
                                         "options" to ToolProperty(
                                             "array",
-                                            "Optional answers to choose from. Keep each one " +
-                                                "short.",
-                                            ToolProperty("string", "One selectable answer."),
+                                            "Optional short choices.",
+                                            ToolProperty("string", "Choice label."),
                                         ),
                                         "allow_multiple" to ToolProperty(
                                             "boolean",
-                                            "True lets the user pick several of this question's " +
-                                                "options. Defaults to false.",
+                                            "Allow multiple selections (default false).",
                                         ),
                                     ),
                                     required = listOf("question"),
@@ -98,11 +91,9 @@ class AskUserToolProvider(private val askUser: AskUserController) : ToolProvider
                             ),
                             "blocking" to ToolProperty(
                                 "boolean",
-                                "True waits here until the user answers, so the answer is " +
-                                    "part of this result. False returns immediately and you keep " +
-                                    "working; the answer arrives later as a user message, so " +
-                                    "only use it when you have work that does not depend on the " +
-                                    "answer. Defaults to true.",
+                                "Default true: wait for the answer in this tool result. False: " +
+                                    "return immediately and receive the answer later as a user " +
+                                    "message (only when other work does not depend on it).",
                             ),
                         ),
                         required = emptyList(),

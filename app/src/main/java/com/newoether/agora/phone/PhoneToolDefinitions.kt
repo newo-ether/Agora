@@ -17,7 +17,7 @@ internal fun phoneDefinitions(ctx: GenerationContext): List<ToolDefinition> {
         "x" to ToolProperty("number", "X in the latest screenshot."),
         "y" to ToolProperty("number", "Y in the latest screenshot."),
     )
-    val screenshot = mapOf("screenshot" to ToolProperty("boolean", "Include a post-action screenshot after settling. Default false; set true when you need to see the result."))
+    val screenshot = mapOf("screenshot" to ToolProperty("boolean", "Return a post-action screenshot after settling. Default false."))
     fun definition(name: String, text: String, properties: Map<String, ToolProperty> = emptyMap(), required: List<String> = emptyList()) =
         ToolDefinition(function = ToolFunction(name, text, ToolParameters(properties = properties, required = required)))
     return listOf(
@@ -35,7 +35,7 @@ internal fun phoneDefinitions(ctx: GenerationContext): List<ToolDefinition> {
         ), listOf("x", "y", "end_x", "end_y")),
         definition("phone_type", "Enter text into the focused field. Replaces the field's text with ACTION_SET_TEXT. Privileged modes fall back to key input for ASCII, or a paste that restores the previous clipboard, when the field rejects it.",
             screenshot + ("text" to ToolProperty("string", "Text to enter.")), listOf("text")),
-        definition("phone_key", "Press back, home, or recents.", screenshot + ("key" to ToolProperty("string", "back, home, or recents")), listOf("key")),
+        definition("phone_key", "Press a navigation key.", screenshot + ("key" to ToolProperty("string", "back, home, or recents.")), listOf("key")),
         definition("phone_app_launch", "Launch an allowed app by package name.", screenshot + ("package" to ToolProperty("string", "Installed package name.")), listOf("package")),
         definition("phone_app_list", "List launchable apps with labels and package names, filtered by app access control."),
     )

@@ -45,14 +45,14 @@ class AutomationToolProvider(
             ToolDefinition(
                 function = ToolFunction(
                     name = CREATE_TASK,
-                    description = "Create an enabled background task with a 5-field cron schedule. Use only when the user explicitly asks to create a recurring task.",
+                    description = "Create an enabled recurring background task. Use only when the user explicitly asks.",
                     parameters = ToolParameters(
                         properties = mapOf(
-                            "name" to ToolProperty("string", "A short, descriptive task name."),
-                            "prompt" to ToolProperty("string", "The complete prompt to run on every occurrence."),
-                            "cron" to ToolProperty("string", "A valid 5-field cron expression: minute hour day-of-month month day-of-week."),
-                            "model" to ToolProperty("string", "Optional provider-prefixed model id. Omit to use the app default model."),
-                            "system_prompt" to ToolProperty("string", "Optional saved system prompt, given as its id or its exact title. Omit to use the app default prompt."),
+                            "name" to ToolProperty("string", "Short descriptive task name."),
+                            "prompt" to ToolProperty("string", "Complete prompt run on every occurrence."),
+                            "cron" to ToolProperty("string", "5-field cron expression: minute hour day-of-month month day-of-week."),
+                            "model" to ToolProperty("string", "Optional provider-prefixed model id (omit for app default)."),
+                            "system_prompt" to ToolProperty("string", "Optional saved system prompt id or exact title (omit for app default)."),
                         ),
                         required = listOf("name", "prompt", "cron"),
                     ),
@@ -61,17 +61,17 @@ class AutomationToolProvider(
             ToolDefinition(
                 function = ToolFunction(
                     name = LIST_TASKS,
-                    description = "List all saved background tasks, including ids, schedules, enabled state, and next run times.",
+                    description = "List saved background tasks with ids, schedules, enabled state, and next run times.",
                     parameters = ToolParameters(properties = emptyMap()),
                 ),
             ),
             ToolDefinition(
                 function = ToolFunction(
                     name = DELETE_TASK,
-                    description = "Delete one saved task by exact id or unique task name. This is destructive; use only when the user explicitly asks.",
+                    description = "Delete a saved task. Destructive; use only when the user explicitly asks.",
                     parameters = ToolParameters(
                         properties = mapOf(
-                            "id_or_name" to ToolProperty("string", "The exact task id or a unique task name."),
+                            "id_or_name" to ToolProperty("string", "Exact task id or unique task name."),
                         ),
                         required = listOf("id_or_name"),
                     ),
@@ -80,12 +80,12 @@ class AutomationToolProvider(
             ToolDefinition(
                 function = ToolFunction(
                     name = START_LOOP,
-                    description = "Start a Loop in the current conversation. interval_seconds must be ${LoopPolicy.MIN_INTERVAL_SECONDS} to ${LoopPolicy.MAX_INTERVAL_SECONDS}. max_cycles defaults to ${LoopPolicy.DEFAULT_MAX_CYCLES} and must be ${LoopPolicy.MIN_MAX_CYCLES} to ${LoopPolicy.MAX_MAX_CYCLES}.",
+                    description = "Start a Loop in the current conversation.",
                     parameters = ToolParameters(
                         properties = mapOf(
-                            "interval_seconds" to ToolProperty("integer", "Seconds between cycles, from ${LoopPolicy.MIN_INTERVAL_SECONDS} through ${LoopPolicy.MAX_INTERVAL_SECONDS} (7 days)."),
-                            "prompt" to ToolProperty("string", "Optional prompt injected each cycle. Blank or omitted means Continue."),
-                            "max_cycles" to ToolProperty("integer", "Optional safety limit from ${LoopPolicy.MIN_MAX_CYCLES} through ${LoopPolicy.MAX_MAX_CYCLES}. Defaults to ${LoopPolicy.DEFAULT_MAX_CYCLES}."),
+                            "interval_seconds" to ToolProperty("integer", "Seconds between cycles (${LoopPolicy.MIN_INTERVAL_SECONDS}-${LoopPolicy.MAX_INTERVAL_SECONDS}, up to 7 days)."),
+                            "prompt" to ToolProperty("string", "Optional prompt injected each cycle (blank/omitted sends Continue)."),
+                            "max_cycles" to ToolProperty("integer", "Optional cycle cap (${LoopPolicy.MIN_MAX_CYCLES}-${LoopPolicy.MAX_MAX_CYCLES}, default ${LoopPolicy.DEFAULT_MAX_CYCLES})."),
                         ),
                         required = listOf("interval_seconds"),
                     ),

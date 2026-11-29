@@ -49,41 +49,41 @@ class RagToolProvider(
         return listOf(
             ToolDefinition(function = ToolFunction(
                 name = "conversation_search",
-                description = "Search past top-level conversations for relevant information. Subagent conversations are excluded. Use this to recall facts, decisions, or context from previous discussions.",
+                description = "Search past top-level conversations (excluding subagents) to recall prior facts, decisions, or context.",
                 parameters = ToolParameters(
                     properties = mapOf(
-                        "query" to ToolProperty("string", "The search query to find relevant past conversations."),
-                        "limit" to ToolProperty("integer", "Maximum number of results (1-20, default 10)."),
-                        "conversation_id" to ToolProperty("string", "Optional. Search only this conversation. Use \"current\" for the conversation you are in."),
-                        "exclude_current" to ToolProperty("boolean", "Optional. Exclude the conversation you are in (default false)."),
-                        "after" to ToolProperty("string", "Optional ISO 8601 time; only messages at or after it. Without an offset, device local time is used; a date alone means its start."),
-                        "before" to ToolProperty("string", "Optional ISO 8601 time; only messages strictly before it. Same format as after."),
-                        "participant" to ToolProperty("string", "Optional. Only messages from 'user' or 'model'."),
+                        "query" to ToolProperty("string", "Search query."),
+                        "limit" to ToolProperty("integer", "Max results (1-20, default 10)."),
+                        "conversation_id" to ToolProperty("string", "Restrict search to one conversation ID, or \"current\"."),
+                        "exclude_current" to ToolProperty("boolean", "Exclude the current conversation (default false)."),
+                        "after" to ToolProperty("string", "ISO 8601 time; messages at or after it (local time if no offset; date-only means start of day)."),
+                        "before" to ToolProperty("string", "ISO 8601 time; messages strictly before it (same format as after)."),
+                        "participant" to ToolProperty("string", "Filter by 'user' or 'model'."),
                     ),
                     required = listOf("query")
                 )
             )),
             ToolDefinition(function = ToolFunction(
                 name = "conversation_list",
-                description = "List past top-level conversations, excluding subagents. Use this to browse conversation history and find conversations to read. Returns conversation IDs, titles, last-updated timestamps, is_generating (a boolean snapshot of current generation activity), is_current (true for the conversation you are in) and current_conversation_id.",
+                description = "List past top-level conversations (excluding subagents) with IDs, titles, update times, and current/generating flags.",
                 parameters = ToolParameters(
                     properties = mapOf(
-                        "order" to ToolProperty("string", "Sort order by last updated time: 'asc' (oldest first) or 'desc' (newest first). Default: 'desc'."),
-                        "limit" to ToolProperty("integer", "Maximum conversations per page (1-50, default 20)."),
-                        "offset" to ToolProperty("integer", "Number of conversations to skip for pagination (default 0).")
+                        "order" to ToolProperty("string", "Sort by update time: 'asc' or 'desc' (default 'desc')."),
+                        "limit" to ToolProperty("integer", "Max per page (1-50, default 20)."),
+                        "offset" to ToolProperty("integer", "Pagination offset (default 0).")
                     ),
                     required = emptyList()
                 )
             )),
             ToolDefinition(function = ToolFunction(
                 name = "conversation_read",
-                description = "Read a specific top-level conversation or a subagent owned by this conversation by its ID. Other conversations' subagents are inaccessible. Shows the selected message branch as a linear list with page controls. Use this after conversation_list or conversation_search to read a conversation of interest. Each message includes message_id, participant, text, timestamp, status, run_id and run_sequence; terminal failures include error and error_code when available.",
+                description = "Read messages on the selected branch of a top-level conversation or a subagent owned by this conversation (other conversations' subagents are inaccessible).",
                 parameters = ToolParameters(
                     properties = mapOf(
-                        "conversation_id" to ToolProperty("string", "The conversation ID to read (from conversation_list or conversation_search results), or \"current\" for the conversation you are in. The result reports the real ID."),
-                        "offset" to ToolProperty("integer", "Number of messages to skip for pagination (default 0). Prefer after_message_id when continuing a page."),
-                        "after_message_id" to ToolProperty("string", "Continue after this message on the currently selected branch. Overrides offset. Use next_after_message_id from the previous page; an absent or deleted anchor returns cursor_not_found."),
-                        "limit" to ToolProperty("integer", "Maximum messages per page (1-100, default 50)."),
+                        "conversation_id" to ToolProperty("string", "Conversation ID, or \"current\" (result reports the real ID)."),
+                        "offset" to ToolProperty("integer", "Messages to skip (default 0). Prefer after_message_id when paging."),
+                        "after_message_id" to ToolProperty("string", "Cursor from previous page's next_after_message_id (overrides offset; returns cursor_not_found if missing)."),
+                        "limit" to ToolProperty("integer", "Max messages per page (1-100, default 50)."),
                     ),
                     required = listOf("conversation_id")
                 )

@@ -39,14 +39,21 @@ class AutomationToolProviderTest {
             setOf("task_create", "task_list", "task_delete", "loop_start", "loop_stop"),
             definitions.map { it.function.name }.toSet(),
         )
-        assertEquals(
-            listOf("name", "prompt", "cron"),
-            definitions.single { it.function.name == "task_create" }.function.parameters.required,
-        )
-        assertEquals(
-            listOf("interval_seconds"),
-            definitions.single { it.function.name == "loop_start" }.function.parameters.required,
-        )
+        val create = definitions.single { it.function.name == "task_create" }.function
+        assertEquals(listOf("name", "prompt", "cron"), create.parameters.required)
+        assertFalse(create.description.contains("5-field"))
+        assertTrue(create.parameters.properties.getValue("cron").description.contains("5-field"))
+
+        val delete = definitions.single { it.function.name == "task_delete" }.function
+        assertFalse(delete.description.contains("unique task name"))
+        assertTrue(delete.parameters.properties.getValue("id_or_name").description.contains("unique task name"))
+
+        val loop = definitions.single { it.function.name == "loop_start" }.function
+        assertEquals(listOf("interval_seconds"), loop.parameters.required)
+        assertFalse(loop.description.contains("interval_seconds"))
+        assertFalse(loop.description.contains("max_cycles"))
+        assertTrue(loop.parameters.properties.getValue("interval_seconds").description.contains("604800"))
+        assertTrue(loop.parameters.properties.getValue("max_cycles").description.contains("100"))
     }
 
     @Test
