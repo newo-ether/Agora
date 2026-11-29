@@ -520,7 +520,7 @@ object HttpClient {
         liveHandles.clear()
     }
 
-    private fun <T> executeBuffered(
+    internal fun <T> executeBuffered(
         request: Request,
         callTimeoutMillis: Long?,
         readTimeoutMillis: Long? = null,

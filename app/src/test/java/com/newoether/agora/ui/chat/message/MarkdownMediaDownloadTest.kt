@@ -36,8 +36,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -70,7 +72,7 @@ class MarkdownMediaDownloadTest {
     }
 
     @Test
-    fun remoteImageWaitsForExplicitDownloadAndRestoresFromReceipt() = runBlocking {
+    fun remoteImageAutoDownloadsOnPreloadAndRestoresFromReceipt() = runBlocking {
         val bytes = png(Color.CYAN)
         val payload = AtomicReference(bytes)
         val requests = AtomicInteger()
@@ -86,13 +88,8 @@ class MarkdownMediaDownloadTest {
                 sandbox = { null },
                 scope = scope,
             )
-            // Preloading a remote image must not hit the network.
+            // Preloading a remote image starts downloading immediately and commits a receipt.
             loader.preload(url, "m:answer:0")
-            assertEquals(0, requests.get())
-            assertEquals(MarkdownImageDownload.Idle, loader.peekImageDownload(url, "m:answer:0"))
-
-            // Explicit tap downloads it and commits a snapshot receipt.
-            loader.startDownload(url, "m:answer:0")
             val ready = awaitImageTerminal(loader, url, "m:answer:0") as MarkdownImageDownload.Ready
             assertEquals(1, requests.get())
             assertTrue(File(ready.image.attachment!!.path).isFile)
@@ -153,8 +150,8 @@ class MarkdownMediaDownloadTest {
     }
 
     @Test
-    fun imageThumbnailShowsDownloadIconProgressRingAndErrorSnackbarOnlyOnFailure() {
-        val downloadState = mutableStateOf<MarkdownImageDownload>(MarkdownImageDownload.Idle)
+    fun imageThumbnailShowsProgressRingAndRetrySnackbarOnlyOnExplicitRetryFailure() {
+        val downloadState = mutableStateOf<MarkdownImageDownload>(MarkdownImageDownload.Downloading(50L, 100L))
         val snackbars = mutableListOf<String>()
         var downloadClicks = 0
         val downloadLabel = resources.getString(R.string.speech_model_download)
@@ -180,15 +177,21 @@ class MarkdownMediaDownloadTest {
             }
         }
 
-        // Undownloaded remote image shows the download button.
+        // Auto-downloading remote image shows progress without a snackbar.
+        compose.onNodeWithText("50%").assertIsDisplayed()
+        assertTrue(snackbars.isEmpty())
+
+        // Background auto-download failure reveals the retry download icon without spamming a snackbar.
+        compose.runOnIdle { downloadState.value = MarkdownImageDownload.Failed("Initial failure") }
+        compose.waitForIdle()
+        assertTrue(snackbars.isEmpty())
         compose.onNodeWithContentDescription(downloadLabel).assertIsDisplayed()
+
+        // Explicit retry failure emits one error snackbar and restores the download icon.
         compose.onNodeWithContentDescription(downloadLabel).performClick()
         compose.waitForIdle()
         assertEquals(1, downloadClicks)
-        assertTrue(snackbars.isEmpty())
         compose.onNodeWithText("50%").assertIsDisplayed()
-
-        // Failure emits one error snackbar and restores the download icon for retry.
         compose.runOnIdle { downloadState.value = MarkdownImageDownload.Failed("Connection lost") }
         compose.waitForIdle()
         assertEquals(listOf("Connection lost"), snackbars)
@@ -255,7 +258,120 @@ class MarkdownMediaDownloadTest {
     }
 
     @Test
-    fun httpStreamVideoKeepsPlayIconWithoutDownloadPrompt() {
+    fun httpVideoDownloadsOnTapWithManagedMediaAndRestoresFromReceipt() = runBlocking {
+        val payload = ByteArray(16 * 1024) { (it % 251).toByte() }
+        val requests = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/clip.mp4") { exchange ->
+                requests.incrementAndGet()
+                exchange.responseHeaders.add("Content-Type", "video/mp4")
+                exchange.sendResponseHeaders(200, payload.size.toLong())
+                exchange.responseBody.use { it.write(payload) }
+            }
+            start()
+        }
+        val url = "http://127.0.0.1:${server.address.port}/clip.mp4"
+        val snackbars = mutableListOf<String>()
+        val downloadLabel = resources.getString(R.string.speech_model_download)
+        val playLabel = resources.getString(R.string.play)
+        val context = isolatedContext()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val media = ShellMarkdownMedia(
+            context = context,
+            devices = { emptyList() },
+            sandboxEnabled = { false },
+            sandbox = { null },
+            scope = scope,
+        )
+        try {
+            compose.setContent {
+                CompositionLocalProvider(
+                    LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = true),
+                    LocalSnackbarMessage provides { snackbars += it },
+                    LocalShellMarkdownMedia provides media,
+                ) {
+                    MaterialTheme {
+                        MarkdownVideoCard(
+                            link = url,
+                            modifier = Modifier.size(width = 240.dp, height = 135.dp),
+                        )
+                    }
+                }
+            }
+
+            // Managed HTTP video starts with the download badge.
+            compose.onNodeWithContentDescription(downloadLabel).assertIsDisplayed()
+            compose.onNodeWithContentDescription(downloadLabel).performClick()
+            compose.waitUntil(5_000) {
+                ShadowLooper.idleMainLooper()
+                media.videos.peek(url) is MarkdownVideoDownload.Ready
+            }
+            val ready = media.videos.peek(url) as MarkdownVideoDownload.Ready
+            assertArrayEquals(payload, ready.file.readBytes())
+            assertTrue(snackbars.isEmpty())
+            compose.onNodeWithContentDescription(playLabel).assertIsDisplayed()
+
+            // Reopening restores the cached copy from its receipt without another HTTP request.
+            server.stop(0)
+            val reopened = ShellMarkdownMedia(
+                context = context,
+                devices = { emptyList() },
+                sandboxEnabled = { false },
+                sandbox = { null },
+                scope = scope,
+            )
+            val restored = reopened.videos.peek(url) as MarkdownVideoDownload.Ready
+            assertEquals(ready.file.canonicalFile, restored.file.canonicalFile)
+        } finally {
+            server.stop(0)
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun chunkedMediaDataSourceReadsAcrossBoundariesCachesAndCapsFetchBudget() {
+        assertEquals(
+            HttpContentRange(start = 0L, endInclusive = 262_143L, total = 1_055_736L),
+            parseHttpContentRange("bytes 0-262143/1055736"),
+        )
+        assertNull(parseHttpContentRange("bytes 0-262143/*"))
+        assertNull(parseHttpContentRange("invalid"))
+
+        val backing = ByteArray(100) { it.toByte() }
+        val fetches = AtomicInteger()
+        val dataSource = ChunkedMediaDataSource(
+            totalSize = backing.size.toLong(),
+            chunkSize = 32,
+            maxFetchBytes = 64L,
+            initialChunk0 = backing.copyOfRange(0, 32),
+        ) { chunkOffset, expectedLength ->
+            fetches.incrementAndGet()
+            backing.copyOfRange(chunkOffset.toInt(), chunkOffset.toInt() + expectedLength)
+        }
+        try {
+            // Crossing from chunk 0 (seeded) into chunk 1 triggers one fetch.
+            val slice = ByteArray(20)
+            assertEquals(20, dataSource.readAt(24L, slice, 0, 20))
+            assertArrayEquals(backing.copyOfRange(24, 44), slice)
+            assertEquals(1, fetches.get())
+
+            // Re-reading chunk 1 hits the cache without fetching again.
+            val cached = ByteArray(8)
+            assertEquals(8, dataSource.readAt(32L, cached, 0, 8))
+            assertArrayEquals(backing.copyOfRange(32, 40), cached)
+            assertEquals(1, fetches.get())
+
+            // Exceeding maxFetchBytes (64 bytes already loaded: chunk 0 + chunk 1) stops further network reads.
+            val blocked = ByteArray(8)
+            assertEquals(-1, dataSource.readAt(64L, blocked, 0, 8))
+            assertEquals(1, fetches.get())
+        } finally {
+            dataSource.close()
+        }
+    }
+
+    @Test
+    fun httpStreamVideoWithoutMediaOwnerKeepsPlayIconFallback() {
         val playLabel = resources.getString(R.string.play)
         val downloadLabel = resources.getString(R.string.speech_model_download)
         compose.setContent {

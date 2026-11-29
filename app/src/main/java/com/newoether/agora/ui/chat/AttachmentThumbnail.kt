@@ -445,8 +445,32 @@ private const val VIDEO_POSTER_MAX_WIDTH_PX = 512
 private val videoPosterCache =
     object : android.util.LruCache<String, Bitmap>(VIDEO_POSTER_CACHE_ENTRIES) {}
 
-private fun loadVideoPoster(context: Context, source: String): Bitmap? {
+internal fun cacheVideoPoster(source: String, bitmap: Bitmap) {
+    if (source.isNotBlank()) {
+        videoPosterCache.put(source, bitmap)
+    }
+}
+
+internal fun extractVideoPosterFrame(retriever: MediaMetadataRetriever): Bitmap? {
+    val durationMs = retriever.extractMetadata(
+        MediaMetadataRetriever.METADATA_KEY_DURATION,
+    )?.toLongOrNull() ?: 0L
+    // Skip a possibly black opening second, but fall back across strategies when a container
+    // has no sync keyframe near that timestamp.
+    val frameUs = (durationMs * 100L).coerceIn(0L, 2_000_000L)
+    val frame = retriever.getFrameAtTime(frameUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        ?: retriever.getFrameAtTime(frameUs, MediaMetadataRetriever.OPTION_CLOSEST)
+        ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST)
+        ?: retriever.getFrameAtTime(-1L)
+    return frame?.let(::scaledPoster)
+}
+
+internal fun loadVideoPoster(context: Context, source: String): Bitmap? {
     videoPosterCache.get(source)?.let { return it }
+    if (source.startsWith("http://", ignoreCase = true) || source.startsWith("https://", ignoreCase = true)) {
+        return com.newoether.agora.ui.chat.message.extractHttpVideoPoster(source)
+    }
     val retriever = MediaMetadataRetriever()
     val decoded = try {
         when {
@@ -458,18 +482,7 @@ private fun loadVideoPoster(context: Context, source: String): Bitmap? {
             }
             else -> retriever.setDataSource(context.applicationContext, Uri.parse(source))
         }
-        val durationMs = retriever.extractMetadata(
-            MediaMetadataRetriever.METADATA_KEY_DURATION,
-        )?.toLongOrNull() ?: 0L
-        // Skip a possibly black opening second, but fall back across strategies when a container
-        // has no sync keyframe near that timestamp.
-        val frameUs = (durationMs * 100L).coerceIn(0L, 2_000_000L)
-        val frame = retriever.getFrameAtTime(frameUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            ?: retriever.getFrameAtTime(frameUs, MediaMetadataRetriever.OPTION_CLOSEST)
-            ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST)
-            ?: retriever.getFrameAtTime(-1L)
-        frame?.let(::scaledPoster)
+        extractVideoPosterFrame(retriever)
     } catch (_: Exception) {
         null
     } catch (_: OutOfMemoryError) {
@@ -562,11 +575,11 @@ internal fun rememberVideoPoster(source: String?, persistTo: File? = null): Bitm
     return poster
 }
 
-private fun readPosterFile(file: File): Bitmap? = runCatching {
+internal fun readPosterFile(file: File): Bitmap? = runCatching {
     BitmapFactory.decodeFile(file.absolutePath)?.let(::scaledPoster)
 }.getOrNull()
 
-private fun writePosterFile(bitmap: Bitmap, target: File) {
+internal fun writePosterFile(bitmap: Bitmap, target: File) {
     runCatching {
         target.parentFile?.mkdirs()
         val staging = File.createTempFile(".poster-", ".tmp", target.parentFile)

@@ -52,9 +52,9 @@ internal fun markdownImageSnapshotKey(link: String): String? {
 }
 
 /**
- * Whether an embedded Markdown image must be downloaded over the network before display.
- * Phone-local files and Local Sandbox rootfs files load automatically; remote Conch `shell://`
- * images and HTTP(S) images wait for an explicit tap unless a durable snapshot already exists.
+ * Whether an embedded Markdown image is fetched over the network and should report download
+ * progress (and tap-to-retry on failure). Phone-local files and Local Sandbox rootfs files load
+ * directly from disk without network progress UI.
  */
 internal fun markdownImageRequiresDownload(link: String): Boolean {
     if (markdownVideoLink(link) != null || markdownAudioLink(link) != null || markdownHtmlLink(link) != null) {

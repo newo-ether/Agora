@@ -167,8 +167,9 @@ internal fun MarkdownImageThumbnail(
             val badgeState = when (download) {
                 is MarkdownImageDownload.Downloading ->
                     MediaOverlayBadgeState.Downloading(download.loaded, download.total)
+                is MarkdownImageDownload.Idle -> MediaOverlayBadgeState.Downloading(0L, 0L)
                 is MarkdownImageDownload.Ready -> MediaOverlayBadgeState.Downloading(1L, 1L)
-                is MarkdownImageDownload.Idle, is MarkdownImageDownload.Failed -> MediaOverlayBadgeState.Download
+                is MarkdownImageDownload.Failed -> MediaOverlayBadgeState.Download
             }
             MarkdownMediaOverlayBadge(
                 visible = showBadge,

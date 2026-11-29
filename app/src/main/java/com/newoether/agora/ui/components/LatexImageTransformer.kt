@@ -72,8 +72,15 @@ internal class LatexImageTransformer(
             ?: (imageDownload as? com.newoether.agora.ui.chat.message.MarkdownImageDownload.Ready)?.image
             ?: shellMedia?.peek(link, occurrence)
             ?: return false
-        if (owned == null && imageDownload == null && shellMedia != null && occurrence != null) {
-            LaunchedEffect(shellMedia, link, occurrence) { shellMedia.load(link, occurrence) }
+        if (owned == null && shellMedia != null && occurrence != null) {
+            LaunchedEffect(shellMedia, link, occurrence) {
+                when (imageDownload) {
+                    null -> shellMedia.load(link, occurrence)
+                    is com.newoether.agora.ui.chat.message.MarkdownImageDownload.Idle ->
+                        shellMedia.startDownload(link, occurrence)
+                    else -> Unit
+                }
+            }
         }
         val paths = remember(inlineImages) {
             inlineImages.values.mapNotNull { it.attachment?.path }.distinct()

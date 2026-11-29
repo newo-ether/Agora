@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -27,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.DialogWindowProvider
@@ -62,8 +65,10 @@ fun VideoPlayer(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var contentReady by remember { mutableStateOf(false) }
+    var firstFrameRendered by remember(uri) { mutableStateOf(false) }
     var playbackFailed by remember(uri) { mutableStateOf(false) }
     var internalClosing by remember { mutableStateOf(false) }
+    val poster = rememberVideoPoster(uri)
     val effectiveClosing = closing || internalClosing
     val alpha by animateFloatAsState(
         targetValue = if (contentReady && !effectiveClosing) 1f else 0f,
@@ -124,6 +129,9 @@ fun VideoPlayer(
             }
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+            }
+            override fun onRenderedFirstFrame() {
+                firstFrameRendered = true
             }
             override fun onPlayerError(error: PlaybackException) {
                 // Without this the surface stays at alpha 0 and the dialog is a silent black
@@ -199,6 +207,14 @@ fun VideoPlayer(
     Box(modifier = modifier.fillMaxSize()) {
         // Video surface (no built-in controls)
         Box(modifier = Modifier.fillMaxSize()) {
+            if (poster != null && !effectiveClosing && (!firstFrameRendered || alpha < 0.99f)) {
+                Image(
+                    bitmap = poster.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             AndroidView(
                 factory = { ctx ->
                     (LayoutInflater.from(ctx).inflate(
@@ -229,9 +245,9 @@ fun VideoPlayer(
                     )
             )
 
-            // Central play/pause button (visible when paused or controls shown)
+            // Central play/pause button (visible while preparing, paused, or controls shown)
             AnimatedVisibility(
-                visible = contentReady && (!isPlaying || controlsVisible),
+                visible = !effectiveClosing && (!contentReady || !isPlaying || controlsVisible),
                 enter = fadeIn(tween(200)),
                 exit = fadeOut(tween(200)),
                 modifier = Modifier.align(Alignment.Center)

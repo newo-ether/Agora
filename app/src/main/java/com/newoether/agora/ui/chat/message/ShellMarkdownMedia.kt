@@ -141,11 +141,10 @@ internal class ShellMarkdownMedia(
     }
 
     /**
-     * Admits local slots immediately; remote images wait for an explicit tap unless a durable
-     * snapshot already exists on disk.
+     * Admits every parsed image occurrence immediately, including remote HTTP(S) and Conch
+     * `shell://` destinations.
      */
     fun preload(link: String, occurrence: String) {
-        if (markdownImageRequiresDownload(link)) return
         startLoad(link, occurrence)
     }
 

@@ -84,8 +84,8 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
     val haptics = LocalAgoraHaptics.current
     val motionPolicy = LocalAgoraMotionPolicy.current
     val source = remember(link) { markdownVideoSource(link) }
-    val remote = source as? MarkdownVideoSource.Conch
-    val download = if (remote != null) media?.videos?.peek(link) else null
+    val managedDownload = (source is MarkdownVideoSource.Conch || source is MarkdownVideoSource.Remote) && media != null
+    val download = if (managedDownload) media.videos.peek(link) else null
     val readyFile = (download as? MarkdownVideoDownload.Ready)?.file
     var playingUri by remember(link) { mutableStateOf<String?>(null) }
     var actionsVisible by remember(link) { mutableStateOf(false) }
@@ -94,7 +94,7 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
     var downloadRequested by remember(link) { mutableStateOf(false) }
     val label = remember(link, source) {
         when (val value = source) {
-            is MarkdownVideoSource.Remote -> value.url.substringAfterLast('/')
+            is MarkdownVideoSource.Remote -> value.url.substringBefore('?').substringBefore('#').substringAfterLast('/')
             is MarkdownVideoSource.Local -> value.file.relativePath.substringAfterLast('/')
             is MarkdownVideoSource.Conch -> value.path.substringAfterLast('/').substringAfterLast('\\')
             null -> link
@@ -108,21 +108,18 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
             }
         } else null
     }
-    val posterPath = when (source) {
-        is MarkdownVideoSource.Conch -> readyFile?.absolutePath
-        is MarkdownVideoSource.Local -> localPosterPath
-        else -> null
+    if (managedDownload) {
+        LaunchedEffect(media, link, readyFile) {
+            media.videos.ensurePoster(link, readyFile)
+        }
     }
-    val poster = rememberVideoPoster(
-        posterPath,
-        persistTo = remember(readyFile, media) {
-            readyFile?.let { file -> media?.videos?.posterFile(file) }
-        },
-    )
-    // The URI the answer's media viewer pages to; a Conch video joins once its copy is cached.
-    val viewerUri by produceState<String?>(initialValue = null, source, readyFile, context) {
+    val localPoster = if (source is MarkdownVideoSource.Local) rememberVideoPoster(localPosterPath) else null
+    val managedPoster = if (managedDownload) media.videos.peekPoster(link) else null
+    val poster = managedPoster ?: localPoster
+    // The URI the answer's media viewer pages to; a downloadable video joins once its copy is cached.
+    val viewerUri by produceState<String?>(initialValue = null, source, managedDownload, readyFile, context) {
         value = withContext(Dispatchers.IO) {
-            if (source is MarkdownVideoSource.Conch) readyFile?.let { cachedVideoUri(context, it) }
+            if (managedDownload) readyFile?.let { cachedVideoUri(context, it) }
             else resolveVideoUri(context, source)
         }
     }
@@ -177,8 +174,9 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
             }
         }
     }
+    val requiresDownload = managedDownload || source is MarkdownVideoSource.Conch
     val badgeState = when {
-        remote == null || readyFile != null -> MediaOverlayBadgeState.Play
+        !requiresDownload || readyFile != null -> MediaOverlayBadgeState.Play
         download is MarkdownVideoDownload.Downloading ->
             MediaOverlayBadgeState.Downloading(download.loaded, download.total)
         else -> MediaOverlayBadgeState.Download
@@ -191,11 +189,11 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
             .combinedClickable(
                 onClick = {
-                    if (remote != null) remoteVideoTap(startSheet = false)
+                    if (requiresDownload) remoteVideoTap(startSheet = false)
                     else openVideo(resolveVideoUri(context, source))
                 },
                 onLongClick = {
-                    if (remote != null) remoteVideoTap(startSheet = true)
+                    if (requiresDownload) remoteVideoTap(startSheet = true)
                     else openActions(resolveVideoUri(context, source))
                 },
                 hapticFeedbackEnabled = false,
@@ -279,8 +277,8 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** A cached Conch copy is served through the same provider as a local file. */
-private fun cachedVideoUri(context: Context, file: File): String? = runCatching {
+/** A cached remote copy is served through the same provider as a local file. */
+internal fun cachedVideoUri(context: Context, file: File): String? = runCatching {
     FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 }.getOrNull()?.toString()
 
