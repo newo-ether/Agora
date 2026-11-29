@@ -441,8 +441,7 @@ private fun SearchSettingsList(
                         add {
                             val cacheRow = cacheRows[model.id]
                             val cachePhase = cacheRow.rowPhase()
-                            val cacheActionEnabled = cachePhase == EmbeddingCacheRowPhase.CACHE ||
-                                cachePhase == EmbeddingCacheRowPhase.RECACHE
+                            val cacheActionEnabled = true
                             val isLiteRt = model.type == EmbeddingModelType.LOCAL && model.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM
                             val isGguf = model.type == EmbeddingModelType.LOCAL && model.engineType == EmbeddingModelConfig.ENGINE_GGUF
                             SettingsItem(

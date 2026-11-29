@@ -552,16 +552,22 @@ class EmbeddingCacheWorker(
         suspend fun schedule(
             modelId: String,
             workManager: WorkManager,
+            force: Boolean = false,
             onScheduled: (java.util.UUID) -> Unit = {},
         ) {
             require(modelId.isNotBlank())
             schedulingLock.withLock {
                 val infos = workManager.getWorkInfosForUniqueWorkFlow(workNameFor(modelId)).first()
+                val decision = if (force) {
+                    EmbeddingCacheScheduleDecision.REPLACE_LEGACY_CHAIN
+                } else {
+                    embeddingCacheScheduleDecision(infos.map { it.state })
+                }
                 infos.firstOrNull { !it.state.isFinished }?.id?.let(onScheduled)
                 enqueueForDecision(
                     modelId = modelId,
                     workManager = workManager,
-                    decision = embeddingCacheScheduleDecision(infos.map { it.state }),
+                    decision = decision,
                     onScheduled = onScheduled,
                 )
             }

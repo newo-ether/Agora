@@ -179,12 +179,12 @@ class RagManager(
         if (_cacheRows.value.any { (id, row) -> id in configuredIds && row.workActive }) {
             cacheCountsDirty = true
             pendingRetryFailed = pendingRetryFailed || retryFailed
-            return
         }
         val retry = retryFailed || pendingRetryFailed
         val eligibleModels = models.filter { model ->
             val row = _cacheRows.value[model.id]
-            model.id in configuredIds && (retry || row?.countFailed != true || row.cached != null)
+            val activeWithKnownCounts = row?.workActive == true && row.cached != null
+            model.id in configuredIds && !activeWithKnownCounts && (retry || row?.countFailed != true || row.cached != null)
         }
         if (eligibleModels.isEmpty()) return
         val modelIds = eligibleModels.mapTo(linkedSetOf(), EmbeddingModelConfig::id)
@@ -509,7 +509,7 @@ class RagManager(
                 recache || state != SemanticIndexLedgerEntity.STATE_CURRENT
             }
             if (!needsWork) return@launch
-            if (!scheduleCacheWork(modelId)) return@launch
+            if (!scheduleCacheWork(modelId, force = true)) return@launch
             val models = settings.embeddingModels.value
             observeCacheWork(models.mapTo(linkedSetOf(), EmbeddingModelConfig::id))
             requestCacheCountRefresh(models = models)
@@ -548,13 +548,13 @@ class RagManager(
         }
     }
 
-    private suspend fun scheduleCacheWork(modelId: String): Boolean {
+    private suspend fun scheduleCacheWork(modelId: String, force: Boolean = false): Boolean {
         return runCatching {
             if (settings.embeddingModels.value.none { it.id == modelId }) return false
             if (conversations.getSemanticLedgers(listOf(modelId)).none { it.modelId == modelId }) return false
             schedulePendingMetadata()
             if (settings.embeddingModels.value.none { it.id == modelId }) return false
-            EmbeddingCacheWorker.schedule(modelId, workManager) {
+            EmbeddingCacheWorker.schedule(modelId, workManager, force = force) {
                 if (settings.embeddingModels.value.any { model -> model.id == modelId }) {
                     scheduledCacheWorkIds[modelId] = it
                 }
