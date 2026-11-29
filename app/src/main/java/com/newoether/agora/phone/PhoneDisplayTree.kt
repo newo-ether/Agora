@@ -66,23 +66,9 @@ internal class PhoneDisplayTree(private val context: Context) {
     /** The display's nodes as JSON; see [decodePhoneNodes]. */
     fun nodes(displayId: Int): String = synchronized(lock) { encodePhoneNodes(collectPhoneNodes(roots(displayId))) }
 
-    /** Sets text on the focused field; false when no field on the display has input focus. */
+    /** Sets text on the focused field; false when no field on the display accepts ACTION_SET_TEXT. */
     fun setText(displayId: Int, text: String): Boolean = synchronized(lock) {
-        // A keyboard's own search box must never take the text meant for the app.
-        val roots = windows(displayId).filter { it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-            .mapNotNull { it.root }
-        try {
-            for (root in roots) {
-                val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: continue
-                try {
-                    if (!focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
-                            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
-                        })) throw IllegalStateException("text_input_failed")
-                    return true
-                } finally { focused.recycle() }
-            }
-            false
-        } finally { roots.forEach { it.recycle() } }
+        setTextOnPhoneWindows(windows(displayId), text)
     }
 
     fun close() = synchronized(lock) {
@@ -91,6 +77,30 @@ internal class PhoneDisplayTree(private val context: Context) {
         thread?.quitSafely()
         thread = null
     }
+}
+
+/**
+ * Attempts ACTION_SET_TEXT on non-IME windows, trying focused windows first.
+ * Returns false when no focused field accepts ACTION_SET_TEXT so privileged callers can fall back.
+ */
+internal fun setTextOnPhoneWindows(windows: List<AccessibilityWindowInfo>, text: String): Boolean {
+    // A keyboard's own search box must never take the text meant for the app.
+    val roots = windows.filter { it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        .sortedByDescending { it.isFocused }
+        .mapNotNull { it.root }
+    try {
+        val arguments = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        for (root in roots) {
+            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: continue
+            val accepted = try {
+                focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)
+            } finally { focused.recycle() }
+            if (accepted) return true
+        }
+        return false
+    } finally { roots.forEach { it.recycle() } }
 }
 
 /** Interactive or labelled visible nodes, in traversal order. Recycles every root in [roots]. */

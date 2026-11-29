@@ -63,12 +63,18 @@ internal class PhoneVirtualDisplayHost(private val context: Context?) {
     }
 
     private fun displayId(): Int = synchronized(lock) {
-        display?.display?.displayId ?: throw IllegalStateException("display_missing")
+        display?.display?.displayId ?: throw IllegalStateException(ERROR_DISPLAY_MISSING)
     }
 
     fun foreground(): String = tree.foreground(displayId()).orEmpty()
     fun nodes(): String = tree.nodes(displayId())
-    fun setText(text: String): Boolean = tree.setText(displayId(), text)
+    fun setText(text: String): Boolean {
+        val id = displayId()
+        return runCatching { tree.setText(id, text) }.getOrDefault(false)
+    }
+    fun paste(text: String) {
+        privilegedPaste(text, displayId())
+    }
 
     /**
      * Sets text on the phone's own focused field; false when none takes it. Without a background
@@ -146,6 +152,7 @@ internal class PhoneVirtualDisplayHost(private val context: Context?) {
         const val KEY_WIDTH = "width"
         const val KEY_HEIGHT = "height"
         const val KEY_DPI = "dpi"
+        const val ERROR_DISPLAY_MISSING = "display_missing"
         private val FLAG_NAMES = listOf(
             "PUBLIC", "OWN_CONTENT_ONLY", "SUPPORTS_TOUCH", "DESTROY_CONTENT_ON_REMOVAL",
             "TRUSTED", "OWN_FOCUS", "STEAL_TOP_FOCUS_DISABLED",

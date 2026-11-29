@@ -38,9 +38,9 @@ internal class VirtualPhoneDevice(
     override suspend fun type(text: String) {
         val id = screen.ensureOpen()
         if (privileged.displaySetText(text)) return
-        // No focused field found: plain ASCII can still go through the display's key input.
-        if (phoneInputPath(MODE, text) != "input_text") throw PhoneFailure("no_focused_field")
-        command("input -d $id text ${phoneShellQuote(text.replace(" ", "%s"))}")
+        // The field's own SET_TEXT leaves the clipboard alone; keys and paste are the fallbacks.
+        if (phoneInputPath(MODE, text) == "clipboard") privileged.displayPaste(text)
+        else command("input -d $id text ${phoneShellQuote(text.replace(" ", "%s"))}")
     }
     override suspend fun key(key: String) {
         when (key) {

@@ -14,11 +14,13 @@ interface IPhoneUserService {
     String displayForeground() = 4;
     /** Background display nodes as JSON. */
     String displayNodes() = 5;
-    /** Sets text on the background display's focused field; false when none has focus. */
+    /** Sets text on the background display's focused field; false when no field takes it. */
     boolean displaySetText(String text) = 6;
     /** Injects one single-finger MotionEvent action on the background display. */
     oneway void displayTouch(int action, float x, float y, long downTime) = 7;
     /** Sets text on the phone's own focused field; false when no field takes it. */
     boolean phoneSetText(String text) = 8;
+    /** Pastes text into the background display's focused field, restoring the previous clipboard. */
+    String displayPaste(String text) = 9;
     void destroy() = 16777114;
 }

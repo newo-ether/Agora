@@ -42,6 +42,13 @@ class PhoneUserService(context: Context?) : IPhoneUserService.Stub() {
         privilegedPaste(text)
         "ok"
     } catch (error: Exception) { "${error.javaClass.simpleName}: ${error.message}" }
+    override fun displayPaste(text: String): String = try {
+        displays.paste(text)
+        "ok"
+    } catch (error: IllegalStateException) {
+        if (error.message == PhoneVirtualDisplayHost.ERROR_DISPLAY_MISSING) throw error
+        "${error.javaClass.simpleName}: ${error.message}"
+    } catch (error: Exception) { "${error.javaClass.simpleName}: ${error.message}" }
     override fun destroy() {
         displays.close()
         kotlin.system.exitProcess(0)
@@ -97,8 +104,12 @@ internal fun phoneProcess(arguments: List<String>, rootEntryMarker: String? = nu
     } finally { process.destroyForcibly() }
 }
 
+internal fun phonePasteKeyCommand(displayId: Int): List<String> =
+    if (displayId == android.view.Display.DEFAULT_DISPLAY) listOf("input", "keyevent", "279")
+    else listOf("input", "-d", displayId.toString(), "keyevent", "279")
+
 /** Hidden clipboard API is used only inside a privileged app_process/UserService process. */
-private fun privilegedPaste(text: String) {
+internal fun privilegedPaste(text: String, displayId: Int = android.view.Display.DEFAULT_DISPLAY) {
     val manager = Class.forName("android.os.ServiceManager")
     val binder = manager.getMethod("getService", String::class.java).invoke(null, "clipboard") as IBinder
     val stub = Class.forName("android.content.IClipboard\$Stub")
@@ -120,7 +131,7 @@ private fun privilegedPaste(text: String) {
     val previous = get.invoke(clipboard, *arguments(get.parameterTypes)) as? ClipData
     try {
         set.invoke(clipboard, *arguments(set.parameterTypes, ClipData.newPlainText("Agora", text)))
-        phoneProcess(listOf("input", "keyevent", "279"))
+        phoneProcess(phonePasteKeyCommand(displayId))
         // The focused app handles the key asynchronously and reads the clip after dispatch returns.
         Thread.sleep(300)
     } finally {

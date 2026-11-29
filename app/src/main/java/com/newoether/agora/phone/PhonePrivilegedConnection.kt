@@ -26,7 +26,7 @@ internal class PhonePrivilegedConnection(
     private var pending: CompletableDeferred<IPhoneUserService>? = null
     private var connection: ServiceConnection? = null
     private val args get() = Shizuku.UserServiceArgs(ComponentName(context, PhoneUserService::class.java))
-        .daemon(false).processNameSuffix("phone").tag("agora-phone").version(4)
+        .daemon(false).processNameSuffix("phone").tag("agora-phone").version(5)
 
     fun ready(): Boolean = runCatching {
         Shizuku.pingBinder() && !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
@@ -121,13 +121,49 @@ internal class PhonePrivilegedConnection(
 
     private suspend fun <T> displayCall(block: (IPhoneUserService) -> T): T = withContext(Dispatchers.IO) {
         try { block(service()) }
-        catch (error: android.os.DeadObjectException) { throw PhoneFailure("permission_lost:shizuku_binder_dead") }
-        catch (error: IllegalStateException) { throw PhoneFailure("background_display_missing", error.message ?: "display_missing") }
-        catch (error: RuntimeException) { throw PhoneFailure("ui_tree_unavailable", error.message ?: error.javaClass.simpleName) }
+        catch (error: android.os.DeadObjectException) {
+            throw PhoneFailure("permission_lost:shizuku_binder_dead", error.message ?: "Binder died")
+        } catch (error: SecurityException) {
+            throw PhoneFailure("permission_lost:shizuku_security_exception", error.message ?: "Permission denied")
+        } catch (error: IllegalStateException) {
+            if (error.message == PhoneVirtualDisplayHost.ERROR_DISPLAY_MISSING) {
+                throw PhoneFailure("background_display_missing", PhoneVirtualDisplayHost.ERROR_DISPLAY_MISSING)
+            }
+            throw PhoneFailure("ui_tree_unavailable", error.message ?: error.javaClass.simpleName)
+        } catch (error: RuntimeException) {
+            throw PhoneFailure("ui_tree_unavailable", error.message ?: error.javaClass.simpleName)
+        }
     }
     suspend fun displayForeground(): String? = displayCall { it.displayForeground() }.ifEmpty { null }
     suspend fun displayNodes(): List<PhoneNode> = decodePhoneNodes(displayCall { it.displayNodes() })
-    suspend fun displaySetText(text: String): Boolean = displayCall { it.displaySetText(text) }
+    /** ACTION_SET_TEXT on the background display's focused field; false when no field takes it. */
+    suspend fun displaySetText(text: String): Boolean = withContext(Dispatchers.IO) {
+        try { service().displaySetText(text) }
+        catch (error: android.os.DeadObjectException) {
+            throw PhoneFailure("permission_lost:shizuku_binder_dead", error.message ?: "Binder died")
+        } catch (error: SecurityException) {
+            throw PhoneFailure("permission_lost:shizuku_security_exception", error.message ?: "Permission denied")
+        } catch (error: IllegalStateException) {
+            if (error.message == PhoneVirtualDisplayHost.ERROR_DISPLAY_MISSING) {
+                throw PhoneFailure("background_display_missing", PhoneVirtualDisplayHost.ERROR_DISPLAY_MISSING)
+            }
+            false
+        } catch (error: RuntimeException) { false }
+    }
+    suspend fun displayPaste(text: String) = withContext(Dispatchers.IO) {
+        val result = try { service().displayPaste(text) }
+        catch (error: android.os.DeadObjectException) {
+            throw PhoneFailure("permission_lost:shizuku_binder_dead", error.message ?: "Binder died")
+        } catch (error: SecurityException) {
+            throw PhoneFailure("permission_lost:shizuku_security_exception", error.message ?: "Permission denied")
+        } catch (error: IllegalStateException) {
+            if (error.message == PhoneVirtualDisplayHost.ERROR_DISPLAY_MISSING) {
+                throw PhoneFailure("background_display_missing", PhoneVirtualDisplayHost.ERROR_DISPLAY_MISSING)
+            }
+            throw PhoneFailure("clipboard_input_failed", error.message ?: error.javaClass.simpleName)
+        }
+        if (result != "ok") throw PhoneFailure("clipboard_input_failed", result)
+    }
 
     /** One-way and non-suspending, so Main-thread cleanup can call it; a lost binding has no display. */
     fun closeDisplay() {
