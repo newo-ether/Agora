@@ -7,7 +7,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.newoether.agora.util.horizontalEdgeFade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -107,6 +113,12 @@ internal fun AttachmentPreviewRow(
     onAllMediaClick: ((urls: List<String>, index: Int) -> Unit)?,
     onFileContentClick: ((fileName: String, content: String) -> Unit)?,
     onPdfPagesClick: ((pages: List<String>, startIndex: Int) -> Unit)?,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    verticalAlignment: Alignment.Vertical = Alignment.Top,
+    /** Extra card placed before the attachments in the same row (Voice Chat live camera/screen). */
+    leading: (@Composable () -> Unit)? = null,
+    /** Scrolls edge to edge and fades whichever side still has hidden items, like the drawer list. */
+    edgeFade: Boolean = false,
 ) {
     val haptics = LocalAgoraHaptics.current
     val mediaAttachments = remember(attachments) {
@@ -129,12 +141,39 @@ internal fun AttachmentPreviewRow(
             attachment.localId to index
         }
     }
+    val rowState = rememberLazyListState()
+    val startFade by animateFloatAsState(
+        if (edgeFade && rowState.canScrollBackward) 1f else 0f,
+        tween(200),
+        label = "attachmentRowStartFade",
+    )
+    val endFade by animateFloatAsState(
+        if (edgeFade && rowState.canScrollForward) 1f else 0f,
+        tween(200),
+        label = "attachmentRowEndFade",
+    )
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     LazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp, start = 8.dp, end = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        state = rowState,
+        modifier = if (edgeFade) {
+            Modifier
+                .fillMaxWidth()
+                .horizontalEdgeFade(
+                    edgeFadeDp = 40f,
+                    leftWeight = if (rtl) endFade else startFade,
+                    rightWeight = if (rtl) startFade else endFade,
+                )
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp, start = 8.dp, end = 8.dp)
+        },
+        // Vertical padding in edge-fade mode leaves room for the floating cards' shadows.
+        contentPadding = if (edgeFade) PaddingValues(8.dp) else PaddingValues(0.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, horizontalAlignment),
+        verticalAlignment = verticalAlignment,
     ) {
+        if (leading != null) item(key = "leading") { leading() }
         items(attachments, key = SelectedAttachment::localId) { attachment ->
             val uriString = attachment.uri
             val isVideo = attachment.type == "video"

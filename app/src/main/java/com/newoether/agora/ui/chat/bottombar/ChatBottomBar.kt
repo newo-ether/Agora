@@ -162,6 +162,8 @@ internal fun ChatBottomBar(
     onRemoveQueuedSend: (String) -> Unit = {},
     onSendQueuedNow: () -> Unit = {},
     isStopping: Boolean = false,
+    attachmentIngress: ComposerAttachmentIngress? = null,
+    voiceChatEntry: ComposerVoiceChatEntry? = null,
 ) {
     val motionPolicy = LocalAgoraMotionPolicy.current
     val scrollState = rememberScrollState()
@@ -215,26 +217,13 @@ internal fun ChatBottomBar(
             withContext(NonCancellable) { composerController.release(ownerId) }
         }
     }
+    val ingress = attachmentIngress ?: rememberComposerAttachmentIngress(
+        composer = composer,
+        composerController = composerController,
+        submissionController = submissionController,
+    )
     fun importUris(ownerId: String, uris: List<Uri>, forcedType: String? = null, emitSuccessHaptic: Boolean = true) {
-        if (uris.isEmpty() || submissionController.snapshot(ownerId).isFrozen) return
-        activityLaunchScope.launch {
-            val (attachments, rejected) = inspectAttachmentIngress(
-                context,
-                uris,
-                forcedType,
-                composer.acceptsLocalSandboxAttachments(),
-            )
-            if (submissionController.snapshot(ownerId).isFrozen) return@launch
-            composer.reportUnsupportedFiles(rejected)
-            if (attachments.isEmpty()) return@launch
-            var imported = false
-            if (withOwner(ownerId) {
-                for (attachment in attachments) {
-                    if (submissionController.snapshot(ownerId).isFrozen) break
-                    imported = composerController.importAttachment(ownerId, attachment) || imported
-                }
-            } && imported && emitSuccessHaptic) haptics.selection()
-        }
+        ingress.importUris(ownerId, uris, forcedType, emitSuccessHaptic)
     }
     val clipboardImageReceiver = remember(context, composerOwnerId, composer) {
         object : ReceiveContentListener {
@@ -290,133 +279,8 @@ internal fun ChatBottomBar(
     var showThinkingSheet by showThinkingSheetState
     val showOpenAiServiceTierSheetState = rememberSaveable { mutableStateOf(false) }
     var showOpenAiServiceTierSheet by showOpenAiServiceTierSheetState
-    LaunchedEffect(fullScreenViewerUrls) {
-        if (
-            fullScreenViewerUrls == null &&
-            composer.pdfDialogHiddenForPreview &&
-            composer.pendingPdfAttachmentId != null
-        ) {
-            composer.showPdfPageDialog = true
-            composer.pdfDialogHiddenForPreview = false
-        }
-    }
     LaunchedEffect(openAiServiceTierAvailable) {
         if (!openAiServiceTierAvailable) showOpenAiServiceTierSheet = false
-    }
-    LaunchedEffect(composerOwnerId, composerSnapshot.attachments, submission.isFrozen) {
-        if (submission.isFrozen) {
-            composer.resetPendingPdfState()
-            composer.resetPendingVideoState()
-            return@LaunchedEffect
-        }
-        if (composer.pendingPdfOwnerId != null && composer.pendingPdfOwnerId != composerOwnerId) {
-            composer.resetPendingPdfState()
-        }
-        if (
-            composer.pendingPdfOwnerId == composerOwnerId &&
-            composer.pendingPdfAttachmentId != null &&
-            composerSnapshot.attachments.none {
-                it.localId == composer.pendingPdfAttachmentId &&
-                    it.type == "pdf" && it.importState == AttachmentImportState.PROCESSING &&
-                    it.selectedPages == null
-            }
-        ) composer.resetPendingPdfState()
-        if (composer.pendingPdfAttachmentId == null) {
-            composerSnapshot.attachments.firstOrNull {
-                it.type == "pdf" && it.importState == AttachmentImportState.PROCESSING &&
-                    it.selectedPages == null && (it.pageCount ?: 0) > 0
-            }?.let { attachment ->
-                composer.pendingPdfOwnerId = composerOwnerId
-                composer.pendingPdfAttachmentId = attachment.localId
-                composer.showPdfPageDialog = true
-                onInitPdfSelection?.invoke((0 until minOf(attachment.pageCount ?: 0, 5)).toSet())
-            }
-        }
-        if (composer.pendingVideoOwnerId != null && composer.pendingVideoOwnerId != composerOwnerId) {
-            composer.resetPendingVideoState()
-        }
-        if (
-            composer.pendingVideoOwnerId == composerOwnerId &&
-            composer.pendingVideoAttachmentId != null &&
-            composerSnapshot.attachments.none {
-                it.localId == composer.pendingVideoAttachmentId &&
-                    it.type == "video" && it.importState == AttachmentImportState.PROCESSING &&
-                    it.frameCount == null
-            }
-        ) composer.resetPendingVideoState()
-        if (composer.pendingVideoAttachmentId == null && composer.pendingPdfAttachmentId == null) {
-            composerSnapshot.attachments.firstOrNull {
-                it.type == "video" && it.importState == AttachmentImportState.PROCESSING &&
-                    it.frameCount == null && it.localPath != null &&
-                    it.storage != com.newoether.agora.model.AttachmentStorage.LOCAL_SANDBOX_PENDING
-            }?.let { attachment ->
-                composer.pendingVideoOwnerId = composerOwnerId
-                composer.pendingVideoAttachmentId = attachment.localId
-                composer.showVideoSliceDialog = true
-            }
-        }
-    }
-
-    var pendingPhotoOwnerId by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingVideoPickerOwnerId by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingFileOwnerId by rememberSaveable { mutableStateOf<String?>(null) }
-    val photoLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia()
-    ) { uris -> pendingPhotoOwnerId?.let { importUris(it, uris, "image") }; pendingPhotoOwnerId = null }
-    val videoLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia()
-    ) { uris -> pendingVideoPickerOwnerId?.let { importUris(it, uris, "video") }; pendingVideoPickerOwnerId = null }
-    val fileLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()
-    ) { uris -> pendingFileOwnerId?.let { importUris(it, uris) }; pendingFileOwnerId = null }
-    var pendingCameraPath by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingCameraOwnerId by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingCameraPermissionPath by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingCameraPermissionOwnerId by rememberSaveable { mutableStateOf<String?>(null) }
-    var internalCameraPath by rememberSaveable { mutableStateOf<String?>(null) }
-    var internalCameraOwnerId by rememberSaveable { mutableStateOf<String?>(null) }
-    val cameraLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.TakePicture()
-    ) { captured ->
-        val path = pendingCameraPath
-        val ownerId = pendingCameraOwnerId
-        pendingCameraPath = null
-        pendingCameraOwnerId = null
-        if (path != null && ownerId != null) composer.completeCameraCapture(
-            ownerId, composerController, submissionController, path, captured,
-        )
-    }
-    val cameraPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        val path = pendingCameraPermissionPath
-        val ownerId = pendingCameraPermissionOwnerId
-        pendingCameraPermissionPath = null
-        pendingCameraPermissionOwnerId = null
-        if (granted && path != null && ownerId != null && !submissionController.snapshot(ownerId).isFrozen) {
-            internalCameraPath = path
-            internalCameraOwnerId = ownerId
-        } else if (path != null && ownerId != null) {
-            composer.completeCameraCapture(
-                ownerId, composerController, submissionController, path, captured = false,
-            )
-            if (!granted) composer.reportCameraPreparationFailure()
-        }
-    }
-    fun launchInternalCamera(ownerId: String, privatePath: String) {
-        if (
-            androidx.core.content.ContextCompat.checkSelfPermission(
-                context,
-                android.Manifest.permission.CAMERA,
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            internalCameraPath = privatePath
-            internalCameraOwnerId = ownerId
-        } else {
-            pendingCameraPermissionPath = privatePath
-            pendingCameraPermissionOwnerId = ownerId
-            cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
-        }
     }
     val voice = rememberComposerVoice(composerOwnerId, enabled = composerSnapshot.loaded && !submission.isFrozen) {
         textFieldState.insertTranscript(it)
@@ -459,46 +323,10 @@ internal fun ChatBottomBar(
             ComposerControlGroup(voice = voice) {
                 AttachmentAddMenu(
                     enabled = !submission.isFrozen,
-                    onCamera = {
-                        activityLaunchScope.launch {
-                            val target = composer.createCameraCaptureTarget()
-                            if (target == null) {
-                                composer.reportCameraPreparationFailure()
-                                return@launch
-                            }
-                            if (canLaunchSystemImageCapture(context)) {
-                                pendingCameraPath = target.privatePath
-                                pendingCameraOwnerId = composerOwnerId
-                                runCatching { cameraLauncher.launch(target.uri) }
-                                    .onFailure {
-                                        pendingCameraPath = null
-                                        pendingCameraOwnerId = null
-                                        launchInternalCamera(composerOwnerId, target.privatePath)
-                                    }
-                            } else {
-                                launchInternalCamera(composerOwnerId, target.privatePath)
-                            }
-                        }
-                    },
-                    onPhotos = {
-                        pendingPhotoOwnerId = composerOwnerId
-                        photoLauncher.launch(
-                            androidx.activity.result.PickVisualMediaRequest(
-                                androidx.activity.result.contract.ActivityResultContracts
-                                    .PickVisualMedia.ImageOnly,
-                            ),
-                        )
-                    },
-                    onVideos = {
-                        pendingVideoPickerOwnerId = composerOwnerId
-                        videoLauncher.launch(
-                            androidx.activity.result.PickVisualMediaRequest(
-                                androidx.activity.result.contract.ActivityResultContracts
-                                    .PickVisualMedia.VideoOnly,
-                            ),
-                        )
-                    },
-                    onFiles = { pendingFileOwnerId = composerOwnerId; fileLauncher.launch("*/*") },
+                    onCamera = { ingress.onCamera(composerOwnerId) },
+                    onPhotos = { ingress.onPhotos(composerOwnerId) },
+                    onVideos = { ingress.onVideos(composerOwnerId) },
+                    onFiles = { ingress.onFiles(composerOwnerId) },
                 )
                 val activeMenuState = remember { mutableStateOf<String?>(null) }
                 var activeMenu by activeMenuState
@@ -709,6 +537,7 @@ internal fun ChatBottomBar(
                         },
                     )
                 },
+                voiceChatEntry = voiceChatEntry,
             )
         }
     }
@@ -733,9 +562,9 @@ internal fun ChatBottomBar(
         availableServiceTiers = availableServiceTiers,
         onOpenAiServiceTierToggle = onOpenAiServiceTierToggle,
         onOpenAiServiceTierChange = onOpenAiServiceTierChange,
-        internalCameraPath = internalCameraPath,
-        internalCameraOwnerId = internalCameraOwnerId,
-        onInternalCameraCleared = { internalCameraPath = null; internalCameraOwnerId = null },
+        internalCameraPath = ingress.internalCameraPath,
+        internalCameraOwnerId = ingress.internalCameraOwnerId,
+        onInternalCameraCleared = ingress.clearInternalCamera,
         composerOwnerId = composerOwnerId,
         composerController = composerController,
         submissionController = submissionController,
@@ -744,6 +573,9 @@ internal fun ChatBottomBar(
         pdfViewerSelection = pdfViewerSelection,
         onTogglePdfSelection = onTogglePdfSelection,
         onPdfPreviewSelect = onPdfPreviewSelect,
+        onInitPdfSelection = onInitPdfSelection,
+        fullScreenViewerUrls = fullScreenViewerUrls,
+        includeAttachmentOverlays = attachmentIngress == null,
     )
 
 }

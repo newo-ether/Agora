@@ -1,9 +1,11 @@
 package com.newoether.agora.ui.chat.bottombar
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AttachFile
@@ -15,6 +17,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
@@ -43,6 +47,8 @@ internal fun AttachmentAddMenu(
     showVideos: Boolean = true,
     // The button stays usable while the source cannot accept attachments; only its rows are disabled.
     itemsEnabled: Boolean = true,
+    /** Renders as a standalone elevated circular button (used on the left side of Voice Chat). */
+    circleSurfaceSize: Dp? = null,
 ) {
     var showAddMenu by remember { mutableStateOf(false) }
     var lastAddDismissTime by remember { mutableLongStateOf(0L) }
@@ -52,25 +58,52 @@ internal fun AttachmentAddMenu(
         lastAddDismissTime = 0L
         action()
     }
+    val onTriggerClick: () -> Unit = {
+        val now = System.currentTimeMillis()
+        if (showAddMenu) showAddMenu = false
+        else if (now - lastAddDismissTime > 200) showAddMenu = true
+    }
     ExposedDropdownMenuBox(expanded = enabled && showAddMenu, onExpandedChange = {}) {
-        IconButton(
-            onClick = {
-                val now = System.currentTimeMillis()
-                if (showAddMenu) showAddMenu = false
-                else if (now - lastAddDismissTime > 200) showAddMenu = true
-            },
-            enabled = enabled,
-            modifier = Modifier.size(32.dp).menuAnchor(
-                type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+        if (circleSurfaceSize != null) {
+            Surface(
+                onClick = onTriggerClick,
                 enabled = enabled,
-            ),
-        ) {
-            Icon(
-                Icons.Rounded.Add,
-                stringResource(R.string.add_attachment),
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+                modifier = Modifier
+                    .size(circleSurfaceSize)
+                    .menuAnchor(
+                        type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                        enabled = enabled,
+                    ),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                tonalElevation = 2.dp,
+                shadowElevation = 6.dp,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Rounded.Add,
+                        stringResource(R.string.add_attachment),
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        } else {
+            IconButton(
+                onClick = onTriggerClick,
+                enabled = enabled,
+                modifier = Modifier.size(32.dp).menuAnchor(
+                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                    enabled = enabled,
+                ),
+            ) {
+                Icon(
+                    Icons.Rounded.Add,
+                    stringResource(R.string.add_attachment),
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         AgoraExposedDropdownMenu(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,

@@ -1,0 +1,537 @@
+package com.newoether.agora.speech
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
+import android.os.Build
+import android.os.Process
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
+import com.newoether.agora.data.SpeechInputDevices
+import com.newoether.agora.data.VoiceBargeInSensitivity
+import com.newoether.agora.data.VoiceEndOfTurnDelay
+import com.newoether.agora.util.DebugLog
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
+
+/** Discrete events emitted by [StreamingVadStateMachine] on each 32 ms audio frame. */
+internal sealed interface VadStepEvent {
+    data object SpeechStarted : VadStepEvent
+    data object HardBargeIn : VadStepEvent
+    data class EvaluateSmartTurn(val generation: Int, val samples: FloatArray) : VadStepEvent
+    data class UtteranceReady(
+        val pcm16Le: ByteArray,
+        val floatSamples: FloatArray,
+        val speechDurationMs: Long,
+    ) : VadStepEvent
+}
+
+/**
+ * Pure frame-driven streaming VAD state machine with a 300 ms pre-roll ring buffer, hard barge-in
+ * timer (1.6 s), and asynchronous Smart Turn v3.2 endpointing hook.
+ */
+internal class StreamingVadStateMachine(
+    private val frameSamples: Int = VAD_WINDOW_SAMPLES,
+    private val frameDurationMs: Long = FRAME_DURATION_MS,
+    private val preRollFrames: Int = PRE_ROLL_FRAMES,
+    private val speechStartFrames: Int = SPEECH_START_MIN_FRAMES,
+    private val smartTurnSilenceMs: Long = SMART_TURN_SILENCE_MS,
+    private val fallbackSilenceMs: Long = FALLBACK_SILENCE_MS,
+    private val hardBargeInMs: Long = VoiceBargeInClassifier.HARD_BARGE_IN_MS,
+    private val maxUtteranceMs: Long = MAX_UTTERANCE_MS,
+) {
+    private val preRoll = ArrayDeque<ShortArray>(preRollFrames + 1)
+    private val utterancePcm = ByteArrayOutputStream(SpeechAudioFormat.BYTES_PER_SECOND * 6)
+    private val utteranceFloats = ArrayList<Float>(SpeechAudioFormat.SAMPLE_RATE * 6)
+
+    private var inSpeech = false
+    private var onsetCounter = 0
+    private var speechMs = 0L
+    private var silenceMs = 0L
+    private var utteranceTotalMs = 0L
+    private var hardBargeInFired = false
+    private var smartTurnRequestedForPause = false
+    private var generation = 0
+
+    val isSpeaking: Boolean get() = inSpeech
+
+    fun reset() {
+        preRoll.clear()
+        clearUtterance()
+    }
+
+    /**
+     * Advances the state machine by one 32 ms frame.
+     * [isSpeechFrame] comes from Silero VAD (`compute(frame) >= threshold`).
+     */
+    fun onFrame(frame: ShortArray, isSpeechFrame: Boolean): List<VadStepEvent> {
+        val events = mutableListOf<VadStepEvent>()
+        if (!inSpeech) {
+            if (preRoll.size >= preRollFrames) preRoll.removeFirst()
+            preRoll.addLast(frame.copyOf())
+            if (isSpeechFrame) {
+                onsetCounter++
+                if (onsetCounter >= speechStartFrames) {
+                    inSpeech = true
+                    generation++
+                    speechMs = onsetCounter * frameDurationMs
+                    silenceMs = 0L
+                    utteranceTotalMs = 0L
+                    hardBargeInFired = false
+                    smartTurnRequestedForPause = false
+                    // Flush pre-roll into the utterance so the opening syllable is never clipped.
+                    for (buffered in preRoll) {
+                        appendFrame(buffered)
+                    }
+                    preRoll.clear()
+                    events += VadStepEvent.SpeechStarted
+                }
+            } else {
+                onsetCounter = 0
+            }
+            return events
+        }
+
+        appendFrame(frame)
+        utteranceTotalMs += frameDurationMs
+
+        if (isSpeechFrame) {
+            speechMs += frameDurationMs
+            silenceMs = 0L
+            if (smartTurnRequestedForPause) {
+                // User resumed speaking after a pause: invalidate any in-flight Smart Turn call.
+                smartTurnRequestedForPause = false
+                generation++
+            }
+            if (!hardBargeInFired && speechMs >= hardBargeInMs) {
+                hardBargeInFired = true
+                events += VadStepEvent.HardBargeIn
+            }
+        } else {
+            silenceMs += frameDurationMs
+            if (!smartTurnRequestedForPause && silenceMs >= smartTurnSilenceMs) {
+                smartTurnRequestedForPause = true
+                events += VadStepEvent.EvaluateSmartTurn(
+                    generation = generation,
+                    samples = utteranceFloats.toFloatArray(),
+                )
+            }
+        }
+
+        if (silenceMs >= fallbackSilenceMs || utteranceTotalMs >= maxUtteranceMs) {
+            events += finalizeUtterance()
+        }
+        return events
+    }
+
+    /** Applies an asynchronous Smart Turn v3.2 prediction if it still belongs to the active pause. */
+    fun onSmartTurnResult(evalGeneration: Int, result: SmartTurnResult): VadStepEvent.UtteranceReady? {
+        if (!inSpeech || evalGeneration != generation) return null
+        if (!result.completed) return null
+        return finalizeUtterance()
+    }
+
+    private fun finalizeUtterance(): VadStepEvent.UtteranceReady {
+        val pcm = utterancePcm.toByteArray()
+        val floats = utteranceFloats.toFloatArray()
+        val duration = speechMs
+        clearUtterance()
+        return VadStepEvent.UtteranceReady(
+            pcm16Le = pcm,
+            floatSamples = floats,
+            speechDurationMs = duration,
+        )
+    }
+
+    private fun clearUtterance() {
+        inSpeech = false
+        onsetCounter = 0
+        speechMs = 0L
+        silenceMs = 0L
+        utteranceTotalMs = 0L
+        hardBargeInFired = false
+        smartTurnRequestedForPause = false
+        generation++
+        utterancePcm.reset()
+        utteranceFloats.clear()
+    }
+
+    private fun appendFrame(frame: ShortArray) {
+        val byteBuf = ByteArray(frame.size * 2)
+        for (i in frame.indices) {
+            val s = frame[i].toInt()
+            byteBuf[i * 2] = (s and 0xFF).toByte()
+            byteBuf[i * 2 + 1] = ((s ushr 8) and 0xFF).toByte()
+            utteranceFloats.add(s / 32768f)
+        }
+        utterancePcm.write(byteBuf)
+    }
+
+    companion object {
+        const val VAD_WINDOW_SAMPLES = 512
+        const val FRAME_DURATION_MS = 32L // 512 / 16000 = 32 ms
+        const val PRE_ROLL_FRAMES = 10 // 320 ms pre-roll
+        const val SPEECH_START_MIN_FRAMES = 2 // 64 ms
+        const val SMART_TURN_SILENCE_MS = 500L
+        const val FALLBACK_SILENCE_MS = 1_600L
+        const val MAX_UTTERANCE_MS = 30_000L
+    }
+}
+
+/** Callbacks delivered from [DuplexVoiceEngine] on its worker/Smart-Turn threads. */
+internal interface DuplexVoiceListener {
+    fun onSpectrum(bars: List<Float>)
+    fun onSpeechStart()
+    fun onHardBargeIn()
+    fun onUtteranceReady(pcm16Le: ByteArray, floatSamples: FloatArray, speechDurationMs: Long)
+    fun onFatalError(error: Throwable)
+}
+
+/**
+ * Full-duplex voice communication capture engine:
+ * - Configures `AudioManager.MODE_IN_COMMUNICATION`, speakerphone/headset routing, and audio focus.
+ * - Opens `AudioRecord(VOICE_COMMUNICATION)` with hardware `AcousticEchoCanceler` and `NoiseSuppressor`.
+ * - Runs frame-level Silero VAD (`silero_vad.onnx`) + 320 ms pre-roll + Smart Turn v3.2 endpointing.
+ */
+internal class DuplexVoiceEngine(
+    context: Context,
+    private val inputDevice: String = SpeechInputDevices.AUTO,
+    private val spectrumAnalyzer: VoiceSpectrumAnalyzer,
+    private val listener: DuplexVoiceListener,
+    endOfTurnDelay: VoiceEndOfTurnDelay = VoiceEndOfTurnDelay.BALANCED,
+) {
+    private val appContext = context.applicationContext
+    private val audioManager = appContext.getSystemService(AudioManager::class.java)
+    private val stateMachineLock = Any()
+    private val stateMachine = StreamingVadStateMachine(
+        smartTurnSilenceMs = endOfTurnDelay.smartTurnSilenceMs,
+        fallbackSilenceMs = endOfTurnDelay.fallbackSilenceMs,
+    )
+
+    /** When false, microphone speech is ignored while AI audio plays, so the user cannot cut in. */
+    @Volatile var bargeInEnabled: Boolean = true
+
+    @Volatile var bargeInSensitivity: VoiceBargeInSensitivity = VoiceBargeInSensitivity.MEDIUM
+    private val smartTurn = SmartTurnDetector(appContext)
+    private val smartTurnExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "agora-smart-turn").apply { isDaemon = true }
+    }
+
+    private val running = AtomicBoolean(false)
+    private val muted = AtomicBoolean(false)
+    private val speechGateActive = AtomicBoolean(false)
+    private val sessionGen = AtomicInteger(0)
+
+    private var record: AudioRecord? = null
+    private var aec: AcousticEchoCanceler? = null
+    private var ns: NoiseSuppressor? = null
+    private var vad: Vad? = null
+    private var worker: Thread? = null
+    private var focusRequest: AudioFocusRequest? = null
+    private var savedAudioMode: Int = AudioManager.MODE_NORMAL
+    private var savedSpeakerphoneOn: Boolean = false
+    private var audioConfigured = false
+    private val routeCleanup = AtomicReference<(() -> Unit)?>(null)
+
+    fun setMuted(isMuted: Boolean) {
+        val changed = muted.getAndSet(isMuted) != isMuted
+        if (changed && isMuted) {
+            synchronized(stateMachineLock) { stateMachine.reset() }
+            listener.onSpectrum(spectrumAnalyzer.reset())
+        }
+    }
+
+    /**
+     * Enables stricter VAD threshold while AI audio is actively playing through the speaker so
+     * residual acoustic bleed never triggers false barge-in on phones with weak hardware AEC.
+     */
+    fun setAiPlaybackActive(active: Boolean) {
+        speechGateActive.set(active)
+    }
+
+    /**
+     * Initializes audio mode, hardware AEC/NS, Silero VAD, and Smart Turn v3.2 off the main thread.
+     * Throws [SpeechRecognitionException] if the microphone cannot be acquired.
+     */
+    @SuppressLint("MissingPermission")
+    fun start() {
+        if (!running.compareAndSet(false, true)) return
+        val myGen = sessionGen.incrementAndGet()
+        try {
+            configureCommunicationAudio()
+            // Warm up Smart Turn v3.2 during the loading spinner so the first turn pause is snappy.
+            smartTurn.warmUp()
+            val createdVad = Vad(
+                assetManager = appContext.assets,
+                config = VadModelConfig(
+                    sileroVadModelConfig = SileroVadModelConfig(
+                        model = VAD_ASSET,
+                        threshold = VAD_THRESHOLD_IDLE,
+                        minSilenceDuration = 0.35f,
+                        minSpeechDuration = 0.15f,
+                        windowSize = StreamingVadStateMachine.VAD_WINDOW_SAMPLES,
+                        maxSpeechDuration = 30f,
+                    ),
+                    sampleRate = SpeechAudioFormat.SAMPLE_RATE,
+                    numThreads = 1,
+                ),
+            )
+            vad = createdVad
+
+            val minBuf = AudioRecord.getMinBufferSize(
+                SpeechAudioFormat.SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+            )
+            if (minBuf <= 0) throw SpeechRecognitionException("Microphone is unavailable")
+            val frameBytes = StreamingVadStateMachine.VAD_WINDOW_SAMPLES * 2
+            val preferredInput = selectPreferredInputDevice()
+            val audio = AudioRecord(
+                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                SpeechAudioFormat.SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                maxOf(minBuf, frameBytes * 8),
+            )
+            if (audio.state != AudioRecord.STATE_INITIALIZED) {
+                audio.release()
+                throw SpeechRecognitionException("Microphone is unavailable")
+            }
+            preferredInput?.let { device ->
+                runCatching { audio.setPreferredDevice(device) }
+            }
+            attachHardwareEffects(audio.audioSessionId)
+            audio.startRecording()
+            if (audio.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                audio.release()
+                throw SpeechRecognitionException("Microphone is busy")
+            }
+            record = audio
+            synchronized(stateMachineLock) { stateMachine.reset() }
+
+            worker = thread(name = "agora-voice-duplex", isDaemon = true) {
+                runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
+                captureLoop(audio, createdVad, myGen)
+            }
+        } catch (t: Throwable) {
+            stop()
+            throw if (t is SpeechRecognitionException) t
+            else SpeechRecognitionException(t.message ?: "Voice call audio failed")
+        }
+    }
+
+    fun stop() {
+        running.set(false)
+        sessionGen.incrementAndGet()
+        val r = record
+        record = null
+        if (r != null) {
+            runCatching { r.stop() }
+            runCatching { r.release() }
+        }
+        val w = worker
+        worker = null
+        if (w != null && w !== Thread.currentThread()) {
+            runCatching { w.join(800L) }
+        }
+        runCatching { aec?.release() }; aec = null
+        runCatching { ns?.release() }; ns = null
+        runCatching { vad?.release() }; vad = null
+        synchronized(stateMachineLock) { stateMachine.reset() }
+        restoreCommunicationAudio()
+    }
+
+    fun release() {
+        stop()
+        smartTurn.close()
+        smartTurnExecutor.shutdownNow()
+    }
+
+    private fun captureLoop(audio: AudioRecord, activeVad: Vad, myGen: Int) {
+        val frameSize = StreamingVadStateMachine.VAD_WINDOW_SAMPLES
+        val frame = ShortArray(frameSize)
+        val floatFrame = FloatArray(frameSize)
+        try {
+            while (running.get() && sessionGen.get() == myGen) {
+                var readTotal = 0
+                while (readTotal < frameSize && running.get()) {
+                    val n = audio.read(frame, readTotal, frameSize - readTotal)
+                    if (n < 0) return
+                    if (n == 0) continue
+                    readTotal += n
+                }
+                if (!running.get() || readTotal < frameSize) break
+
+                if (muted.get()) {
+                    if (!speechGateActive.get()) {
+                        listener.onSpectrum(spectrumAnalyzer.decay())
+                    }
+                    continue
+                }
+
+                for (i in 0 until frameSize) {
+                    floatFrame[i] = frame[i] / 32768f
+                }
+
+                val prob = runCatching { activeVad.compute(floatFrame) }.getOrDefault(0f)
+                val playback = speechGateActive.get()
+                val threshold = if (playback) bargeInSensitivity.playbackVadThreshold else VAD_THRESHOLD_IDLE
+                val isSpeech = prob >= threshold && (!playback || bargeInEnabled)
+
+                // While AI is speaking and user is not interrupting, let playback audio drive the
+                // spectrum instead of microphone background noise.
+                if (!speechGateActive.get() || isSpeech || synchronized(stateMachineLock) { stateMachine.isSpeaking }) {
+                    listener.onSpectrum(spectrumAnalyzer.processPcm16(frame, frameSize, SpeechAudioFormat.SAMPLE_RATE))
+                }
+
+                val events = synchronized(stateMachineLock) {
+                    stateMachine.onFrame(frame, isSpeech)
+                }
+                for (event in events) {
+                    dispatchEvent(event, myGen)
+                }
+            }
+        } catch (t: Throwable) {
+            if (running.get() && sessionGen.get() == myGen) {
+                DebugLog.e(TAG, "Duplex capture loop failed", t)
+                listener.onFatalError(t)
+            }
+        }
+    }
+
+    private fun dispatchEvent(event: VadStepEvent, myGen: Int) {
+        if (!running.get() || sessionGen.get() != myGen) return
+        when (event) {
+            VadStepEvent.SpeechStarted -> listener.onSpeechStart()
+            VadStepEvent.HardBargeIn -> listener.onHardBargeIn()
+            is VadStepEvent.EvaluateSmartTurn -> {
+                smartTurnExecutor.execute {
+                    if (!running.get() || sessionGen.get() != myGen) return@execute
+                    val result = smartTurn.predictEndOfTurn(event.samples)
+                    if (!running.get() || sessionGen.get() != myGen) return@execute
+                    val ready = synchronized(stateMachineLock) {
+                        stateMachine.onSmartTurnResult(event.generation, result)
+                    }
+                    if (ready != null && running.get() && sessionGen.get() == myGen) {
+                        listener.onUtteranceReady(ready.pcm16Le, ready.floatSamples, ready.speechDurationMs)
+                    }
+                }
+            }
+            is VadStepEvent.UtteranceReady -> {
+                listener.onUtteranceReady(event.pcm16Le, event.floatSamples, event.speechDurationMs)
+            }
+        }
+    }
+
+    private fun attachHardwareEffects(sessionId: Int) {
+        if (AcousticEchoCanceler.isAvailable()) {
+            aec = runCatching {
+                AcousticEchoCanceler.create(sessionId)?.apply { enabled = true }
+            }.getOrNull()
+        }
+        if (NoiseSuppressor.isAvailable()) {
+            ns = runCatching {
+                NoiseSuppressor.create(sessionId)?.apply { enabled = true }
+            }.getOrNull()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun configureCommunicationAudio() {
+        val am = audioManager ?: return
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
+            .setWillPauseWhenDucked(false)
+            .build()
+        am.requestAudioFocus(req)
+        focusRequest = req
+
+        savedAudioMode = am.mode
+        savedSpeakerphoneOn = am.isSpeakerphoneOn
+        audioConfigured = true
+        runCatching { am.mode = AudioManager.MODE_IN_COMMUNICATION }
+
+        // Route to headset/BT when connected; otherwise enable speakerphone so voice calls are
+        // comfortable hands-free rather than quiet earpiece audio.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val commDevices = am.availableCommunicationDevices
+            val headset = commDevices.firstOrNull {
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+            }
+            val speaker = commDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            val target = when (SpeechInputDevices.normalize(inputDevice)) {
+                SpeechInputDevices.BUILTIN -> speaker
+                SpeechInputDevices.HEADSET -> headset ?: speaker
+                else -> headset ?: speaker
+            }
+            if (target != null) {
+                runCatching { am.setCommunicationDevice(target) }
+                routeCleanup.set { runCatching { am.clearCommunicationDevice() } }
+            }
+        } else {
+            val hasHeadset = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+            }
+            if (!hasHeadset || SpeechInputDevices.normalize(inputDevice) == SpeechInputDevices.BUILTIN) {
+                runCatching { am.isSpeakerphoneOn = true }
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun restoreCommunicationAudio() {
+        val am = audioManager ?: return
+        routeCleanup.getAndSet(null)?.invoke()
+        if (audioConfigured) {
+            audioConfigured = false
+            runCatching { am.isSpeakerphoneOn = savedSpeakerphoneOn }
+            runCatching { am.mode = savedAudioMode }
+        }
+        focusRequest?.let { runCatching { am.abandonAudioFocusRequest(it) } }
+        focusRequest = null
+    }
+
+    private fun selectPreferredInputDevice(): AudioDeviceInfo? {
+        val am = audioManager ?: return null
+        val inputs = am.getDevices(AudioManager.GET_DEVICES_INPUTS)
+        return when (SpeechInputDevices.normalize(inputDevice)) {
+            SpeechInputDevices.BUILTIN -> inputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
+            SpeechInputDevices.HEADSET -> inputs.firstOrNull {
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+            }
+            else -> null
+        }
+    }
+
+    companion object {
+        private const val TAG = "DuplexVoiceEngine"
+        private const val VAD_ASSET = "speech/silero_vad.onnx"
+        private const val VAD_THRESHOLD_IDLE = 0.50f
+    }
+}

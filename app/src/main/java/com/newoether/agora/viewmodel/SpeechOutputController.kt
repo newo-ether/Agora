@@ -62,9 +62,24 @@ class SpeechOutputController internal constructor(
 
     /** On-device TTS model files; downloads outlive the settings page because they run on [scope]. */
     internal val localModels = LocalTtsModelStore(appContext, scope)
-    private val localEngine = LocalTtsEngine(localModels, scope)
-    private val systemEngine = SystemTtsEngine(appContext)
+    internal val localEngine = LocalTtsEngine(localModels, scope)
+    internal val systemEngine = SystemTtsEngine(appContext)
     private val player = PcmAudioPlayer(appContext)
+
+    /** True when TTS is turned on and its active synthesizer is actually ready to run. */
+    fun isReady(
+        currentSettings: TextToSpeechSettings = settings.value,
+    ): Boolean {
+        val active = currentSettings.takeIf { it.usable }?.active ?: return false
+        return when (active.type) {
+            SpeechEngineType.SYSTEM -> true
+            SpeechEngineType.CLOUD -> active.baseUrl.isNotBlank()
+            SpeechEngineType.LOCAL -> {
+                val model = com.newoether.agora.speech.LocalTtsModels.byId(active.presetId)
+                model != null && localModels.isInstalled(model)
+            }
+        }
+    }
 
     val settings: StateFlow<TextToSpeechSettings> =
         store.settings.stateIn(scope, SharingStarted.Eagerly, TextToSpeechSettings())

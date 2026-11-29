@@ -55,6 +55,8 @@
 # the TTS audio callback's specialized invoke([F)Ljava/lang/Integer; method by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keep class com.newoether.agora.speech.SherpaTtsCallback { *; }
+# JNI (ONNX Runtime): Smart Turn v3.2 endpoint detection uses OrtEnvironment / OrtSession JNI bindings.
+-keep class ai.onnxruntime.** { *; }
 # Reflection: flavor sandbox factories (AppContainer) and the screenshot fixture (MainActivity).
 -keep class com.newoether.agora.sandbox.FdroidSandboxManagerFactory { <init>(...); }
 -keep class com.newoether.agora.sandbox.PlaySandboxManagerFactory { <init>(...); }

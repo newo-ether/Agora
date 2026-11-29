@@ -667,21 +667,25 @@ fun ChatApp(
             )
             MarkdownAudioOverlayHost(hidden = isExpanded)
 
-            com.newoether.agora.ui.chat.bottombar.ChatComposerSurface(
-                modifier = Modifier.align(Alignment.BottomCenter),
-                contentMaxWidth = 840.dp,
-                isExpanded = isExpanded,
-                outerSpacerHeightPx = outerSpacerHeightPx,
-                onBarHeightChanged = { bottomBarHeightPx = it },
-                backdrop = {
-                    LoopStatusBackdrop(
-                        loop = currentLoop,
-                        isRunning = currentConversationId in runningLoopIds,
-                        onStop = { viewModel.stopCurrentLoop() },
-                    )
+            com.newoether.agora.ui.chat.bottombar.ChatComposerWithVoiceChatHost(
+                modifier = Modifier.align(Alignment.BottomCenter), contentMaxWidth = 840.dp,
+                isExpanded = isExpanded, onCollapseExpanded = { isExpanded = false },
+                outerSpacerHeightPx = outerSpacerHeightPx, onBarHeightChanged = { bottomBarHeightPx = it },
+                composer = composer, composerOwnerId = composerOwnerId,
+                composerController = viewModel.conversationComposer,
+                submissionController = viewModel.conversationComposerSubmission,
+                composerSnapshot = composerSnapshot, pdfViewerSelection = pdfViewerSelection,
+                onTogglePdfSelection = onTogglePdfSelection,
+                onPdfPreviewSelect = { pages, idx -> onPdfPreviewSelect?.invoke(pages, idx) },
+                onInitPdfSelection = onInitPdfSelection, fullScreenViewerUrls = fullScreenViewerUrls,
+                onAllMediaClick = { urls, idx -> onMediaClick(urls, idx) },
+                onFileContentClick = { name, content -> viewModel.mediaPreview.showFile(name, content) },
+                onPdfPagesClick = { pages, idx -> onPdfPagesClick?.invoke(pages, idx) },
+                extraBackdrop = {
+                    LoopStatusBackdrop(loop = currentLoop, isRunning = currentConversationId in runningLoopIds, onStop = { viewModel.stopCurrentLoop() })
                 },
-            ) {
-                                ChatBottomBar(
+            ) { attachmentIngress, voiceChatEntry ->
+                ChatBottomBar(
                         submissionController = viewModel.conversationComposerSubmission,
                         composerOwnerId = composerOwnerId,
                         composerController = viewModel.conversationComposer,
@@ -770,6 +774,8 @@ fun ChatApp(
                         queuedSends = queuedSends,
                         onRemoveQueuedSend = viewModel::removeQueuedSend, onSendQueuedNow = viewModel::sendQueuedNow,
                         isStopping = isStopping,
+                        attachmentIngress = attachmentIngress,
+                        voiceChatEntry = voiceChatEntry,
                     )
             }
             }
@@ -777,18 +783,12 @@ fun ChatApp(
         }
 
     ChatAppDialogHost(
-        state = dialogState,
-        viewModel = viewModel,
-        haptics = haptics,
-        compactModel = compactModel,
-        selectedModel = selectedModel,
-        compactPrompt = compactPrompt,
-        compactRetainCount = compactRetainCount,
-        enabledModels = chatEnabledModels,
-        modelAliases = chatModelAliases, customProviders = customProviders,
-        modelProviderNames = modelProviderNames,
-        isCompacting = isCompacting,
-        preserveContext = compactPreserveContext,
+        state = dialogState, viewModel = viewModel, haptics = haptics,
+        compactModel = compactModel, selectedModel = selectedModel,
+        compactPrompt = compactPrompt, compactRetainCount = compactRetainCount,
+        enabledModels = chatEnabledModels, modelAliases = chatModelAliases,
+        customProviders = customProviders, modelProviderNames = modelProviderNames,
+        isCompacting = isCompacting, preserveContext = compactPreserveContext,
     )
 
     ChatForkConfirmationHost(pendingForkRequest, viewModel) { pendingForkRequest = null }

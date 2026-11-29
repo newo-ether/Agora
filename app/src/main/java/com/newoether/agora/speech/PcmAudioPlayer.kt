@@ -27,19 +27,33 @@ import kotlin.coroutines.resumeWithException
  * current one is still playing. Also supports playing fallback encoded files (MP3/OGG/AAC)
  * returned by non-standard OpenAI-compatible servers.
  */
-internal class PcmAudioPlayer(context: Context) {
+internal class PcmAudioPlayer(
+    context: Context,
+    private val communicationMode: Boolean = false,
+    private val onPlaybackPcm: ((bytes: ByteArray, offset: Int, length: Int, sampleRate: Int) -> Unit)? = null,
+) {
     private val appContext = context.applicationContext
     private val lock = Any()
     private var session: PlaybackSession? = null
     private var mediaPlayer: MediaPlayer? = null
     @Volatile
     private var stopped = false
+    @Volatile
+    private var volumeGain = 1.0f
+
+    fun setVolume(gain: Float) {
+        val clamped = gain.coerceIn(0f, 1f)
+        volumeGain = clamped
+        val (activeSession, mp) = synchronized(lock) { session to mediaPlayer }
+        activeSession?.setVolume(clamped)
+        if (mp != null) runCatching { mp.setVolume(clamped, clamped) }
+    }
 
     fun reset() {
         val old = synchronized(lock) {
             stopped = false
             val prev = session
-            session = PlaybackSession(::createTrack)
+            session = PlaybackSession(::createTrack, { volumeGain }, onPlaybackPcm)
             prev
         }
         old?.abort()
@@ -106,6 +120,8 @@ internal class PcmAudioPlayer(context: Context) {
                 }
                 try {
                     player.prepare()
+                    val vol = volumeGain
+                    if (vol < 0.999f) runCatching { player.setVolume(vol, vol) }
                     player.start()
                 } catch (e: Exception) {
                     synchronized(lock) { if (mediaPlayer === player) mediaPlayer = null }
@@ -154,7 +170,7 @@ internal class PcmAudioPlayer(context: Context) {
 
     private fun ensureSession(): PlaybackSession? = synchronized(lock) {
         if (stopped) return null
-        session ?: PlaybackSession(::createTrack).also { session = it }
+        session ?: PlaybackSession(::createTrack, { volumeGain }, onPlaybackPcm).also { session = it }
     }
 
     private fun createTrack(sampleRate: Int): AudioTrack {
@@ -175,11 +191,18 @@ internal class PcmAudioPlayer(context: Context) {
             .setBufferSizeInBytes(minBuf * 2)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
-            .also { it.play() }
+            .also {
+                val vol = volumeGain
+                if (vol < 0.999f) runCatching { it.setVolume(vol) }
+                it.play()
+            }
     }
 
     private fun speechAudioAttributes(): AudioAttributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setUsage(
+            if (communicationMode) AudioAttributes.USAGE_VOICE_COMMUNICATION
+            else AudioAttributes.USAGE_MEDIA
+        )
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
@@ -191,6 +214,8 @@ internal class PcmAudioPlayer(context: Context) {
      */
     private class PlaybackSession(
         private val createTrack: (Int) -> AudioTrack,
+        private val currentVolume: () -> Float,
+        private val onPlaybackPcm: ((bytes: ByteArray, offset: Int, length: Int, sampleRate: Int) -> Unit)?,
     ) {
         private val queueLock = ReentrantLock()
         private val notEmpty = queueLock.newCondition()
@@ -205,6 +230,11 @@ internal class PcmAudioPlayer(context: Context) {
         private var aborted = false
         @Volatile
         private var activeTrack: AudioTrack? = null
+
+        fun setVolume(gain: Float) {
+            val t = activeTrack ?: return
+            runCatching { t.setVolume(gain.coerceIn(0f, 1f)) }
+        }
 
         fun enqueue(bytes: ByteArray, sampleRate: Int) {
             if (aborted || bytes.isEmpty()) return
@@ -284,13 +314,18 @@ internal class PcmAudioPlayer(context: Context) {
                         track = created
                         activeTrack = created
                         currentRate = chunk.sampleRate
+                        val vol = currentVolume()
+                        if (vol < 0.999f) runCatching { created.setVolume(vol) }
                     }
                     val target = track ?: break
                     var pos = 0
                     val end = chunk.bytes.size
+                    val meterStride = ((chunk.sampleRate * 2) / 25).coerceAtLeast(512) and 1.inv()
                     while (pos < end && !aborted) {
+                        val step = minOf(end - pos, meterStride)
+                        onPlaybackPcm?.invoke(chunk.bytes, pos, step, chunk.sampleRate)
                         val written = runCatching {
-                            target.write(chunk.bytes, pos, end - pos, AudioTrack.WRITE_BLOCKING)
+                            target.write(chunk.bytes, pos, step, AudioTrack.WRITE_BLOCKING)
                         }.getOrDefault(-1)
                         if (written <= 0) break
                         pos += written

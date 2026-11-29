@@ -47,6 +47,10 @@ class GenerationRequestBuilder(
     private val appContext: Context,
     private val phoneReady: suspend (String) -> Boolean = { false },
 ) {
+    /** Optional runtime-only system prompt addendum (e.g. live Voice Chat guidance & cutNote). */
+    @Volatile
+    internal var extraSystemPromptProvider: ((conversationId: String) -> String?)? = null
+
     data class ProviderKey(val providerName: String, val apiKey: String)
 
     /** Resolves the active provider+key for [modelId] and verifies configuration.
@@ -333,7 +337,7 @@ class GenerationRequestBuilder(
                 assistantPostpend = null,
                 promptTemplate = promptTemplate,
                 requestResolver = createRequestResolver(
-                    promptTemplate, selectedModelId, baseConfig.phoneMaxScreenshots,
+                    conversationId, promptTemplate, selectedModelId, baseConfig.phoneMaxScreenshots,
                 ),
             )
         }
@@ -678,17 +682,24 @@ class GenerationRequestBuilder(
     }
 
     private fun createRequestResolver(
+        conversationId: String,
         promptTemplate: GenerationPromptTemplate,
         activeModel: String,
         phoneMaxScreenshots: Int,
     ): ProviderRequestResolver = ProviderRequestResolver { messages, providerConfig ->
         val resolved = resolvePromptTemplate(promptTemplate, activeModel)
+        val extraPrompt = extraSystemPromptProvider?.invoke(conversationId)?.trim().orEmpty()
+        val effectiveSystemPrompt = when {
+            extraPrompt.isEmpty() -> resolved.systemPrompt
+            resolved.systemPrompt.isNullOrBlank() -> extraPrompt
+            else -> "${resolved.systemPrompt}\n\n$extraPrompt"
+        }
         // One cost model per request: the fixed cost, the trimming and the indicator must agree.
         val costs = ContextCostModels.forModel(
             providerConfig.modelId, com.newoether.agora.api.LocalModelRuntime::exactTokenCountOrNull,
         )
         val fixedTokenCost = CostModelContextEstimator(costs).estimateFixed(
-            systemPrompt = resolved.systemPrompt,
+            systemPrompt = effectiveSystemPrompt,
             tools = providerConfig.tools.orEmpty(),
             initialUserPrompt = null,
             codeExecutionEnabled = providerConfig.codeExecutionEnabled,
@@ -713,7 +724,7 @@ class GenerationRequestBuilder(
                 includeAssistantReasoning = providerConfig.includeAssistantReasoning,
                 costs = costs,
             ),
-            systemPrompt = resolved.systemPrompt,
+            systemPrompt = effectiveSystemPrompt,
         )
     }
 

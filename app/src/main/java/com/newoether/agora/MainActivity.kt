@@ -527,6 +527,7 @@ fun MainNavigation(
                 LocalSnackbarMessage provides { message -> viewModel.emitSnackbar(message) },
                 com.newoether.agora.ui.chat.bottombar.LocalSpeechInput provides viewModel.speechInput,
                 com.newoether.agora.viewmodel.LocalSpeechOutput provides viewModel.speechOutput,
+                com.newoether.agora.viewmodel.LocalVoiceChat provides viewModel.voiceChat,
             ) {
                 ChatApp(
                     viewModel = viewModel,

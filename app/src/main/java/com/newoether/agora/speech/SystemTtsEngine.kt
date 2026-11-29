@@ -1,6 +1,8 @@
 package com.newoether.agora.speech
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -75,15 +77,29 @@ internal class SystemTtsEngine(context: Context) {
         chunks: List<String>,
         aborted: AtomicBoolean,
         onFirstAudio: () -> Unit,
+        communicationMode: Boolean = false,
+        volume: Float = 1.0f,
     ) {
         if (chunks.isEmpty() || aborted.get()) return
         val tts = obtain()
+        tts.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(
+                    if (communicationMode) AudioAttributes.USAGE_VOICE_COMMUNICATION
+                    else AudioAttributes.USAGE_MEDIA
+                )
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+        )
         tts.setSpeechRate(config.speed.coerceIn(0.5f, 2.0f))
         applyVoiceOrLanguage(tts, config)
         val started = AtomicBoolean(false)
         val ids = chunks.map { UUID.randomUUID().toString() }
         val idSet = ids.toHashSet()
         val lastId = ids.last()
+        val params = Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.coerceIn(0f, 1f))
+        }
 
         // Queue every chunk upfront (FLUSH then ADD) so Android's TTS engine can pre-synthesize
         // the next chunk while the current one is still playing instead of pausing between chunks.
@@ -128,7 +144,7 @@ internal class SystemTtsEngine(context: Context) {
                     return@suspendCancellableCoroutine
                 }
                 val queueMode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-                val queued = tts.speak(chunks[i], queueMode, null, ids[i])
+                val queued = tts.speak(chunks[i], queueMode, params, ids[i])
                 if (queued != TextToSpeech.SUCCESS) {
                     runCatching { tts.stop() }
                     if (cont.isActive) {

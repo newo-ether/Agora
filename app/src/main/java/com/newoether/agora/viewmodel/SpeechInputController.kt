@@ -74,7 +74,22 @@ class SpeechInputController internal constructor(
 
     /** On-device model files; downloads outlive the settings page because they run on [scope]. */
     internal val localModels = LocalSpeechModelStore(appContext, scope)
-    private val localEngine = LocalSpeechEngine(appContext, localModels, scope)
+    internal val localEngine = LocalSpeechEngine(appContext, localModels, scope)
+
+    /** True when STT is turned on and its active recognizer is actually ready to run. */
+    fun isReady(
+        currentSettings: SpeechRecognitionSettings = settings.value,
+    ): Boolean {
+        val active = currentSettings.takeIf { it.usable }?.active ?: return false
+        return when (active.type) {
+            SpeechEngineType.SYSTEM -> true
+            SpeechEngineType.CLOUD -> active.baseUrl.isNotBlank()
+            SpeechEngineType.LOCAL -> {
+                val model = com.newoether.agora.speech.LocalSpeechModels.byId(active.presetId)
+                model != null && localModels.isInstalled(model)
+            }
+        }
+    }
 
     val settings: StateFlow<SpeechRecognitionSettings> =
         store.settings.stateIn(scope, SharingStarted.Eagerly, SpeechRecognitionSettings())

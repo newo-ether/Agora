@@ -1,6 +1,7 @@
 package com.newoether.agora.viewmodel
 
 import android.app.Application
+import com.newoether.agora.data.dataStore
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,8 +15,6 @@ import com.newoether.agora.data.MemoryManager
 import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.forDisplay
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
-
-
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.observeConversationTodo
 import com.newoether.agora.data.repository.observeDrawerGeneratingConversationIds
@@ -255,7 +254,9 @@ class ChatViewModel(
         // The runtime is process-scoped while this ViewModel is not; detaching the phone client
         // releases every reference the runtime holds to this ViewModel graph.
         chatRuntime.clients.detach(phoneClient)
+        chatRuntime.requestBuilder.extraSystemPromptProvider = null
         dataControl.destroy()
+        voiceChat.release()
         speechInput.cancelAll()
         speechOutput.releaseAll()
         shellMarkdownMedia.release()
@@ -643,8 +644,29 @@ class ChatViewModel(
     fun failSwitchingScroll(requestId: Long, reason: String) =
         selectionController.failSwitchingScroll(requestId, reason)
 
+    /** Full-duplex Voice Chat session orchestrator (VAD, Smart Turn v3.2, streaming TTS, live vision). */
+    val voiceChat: VoiceChatController by lazy {
+        VoiceChatController(
+            context = appContext,
+            scope = viewModelScope,
+            speechInput = speechInput,
+            speechOutput = speechOutput,
+            composer = conversationComposer,
+            composerSubmission = conversationComposerSubmission,
+            currentConversationId = currentConversationId,
+            messages = messages,
+            isLoading = isLoading,
+            stopGeneration = ::stopGeneration,
+            emitSnackbar = { emitSnackbar(it) },
+            callPreferences = VoiceCallPreferences(com.newoether.agora.data.VoiceCallSettingsStore(appContext.dataStore), viewModelScope),
+        )
+    }
+
     init {
         chatRuntime.clients.attach(phoneClient)
+        chatRuntime.requestBuilder.extraSystemPromptProvider = { conversationId ->
+            voiceChat.extraSystemPromptFor(conversationId)
+        }
         startInitJobs()
         unreadGenerationAcknowledger.start()
         conversationUi.start()
@@ -775,5 +797,4 @@ class ChatViewModel(
     fun computeProviderFingerprint(): String = providerModelSyncUi.computeFingerprint()
 
     fun fetchAvailableModels() = providerModelSyncUi.fetchAvailableModels()
-
 }

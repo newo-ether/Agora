@@ -120,6 +120,10 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // sherpa-onnx-static-link-onnxruntime-2.0.3 statically links ORT on arm64-v8a/x86_64/armeabi-v7a,
+            // but still ships a stray x86 libonnxruntime.so that collides with onnxruntime-android during merge.
+            // Agora only packages arm64-v8a (release) and x86_64 (debug).
+            excludes += "lib/x86/libonnxruntime.so"
         }
         resources {
             // bcprov, bcutil and bcpkix each ship the same BouncyCastle (MIT) license text.
@@ -179,6 +183,8 @@ dependencies {
     // https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-static-link-onnxruntime-2.0.3.aar
     // SHA-256 7744a3a8f08f017d59c2d8ed8d9b700345561f5abe9f4e06dc6eaef3a0b977b4 (ONNX Runtime 1.28.2, static).
     implementation(files("libs/sherpa-onnx-static-link-onnxruntime-2.0.3.aar"))
+    // On-device Smart Turn v3.2 endpoint detection (1.24.4+ avoids Snapdragon SME SIGILL crashes).
+    implementation(libs.onnxruntime.android)
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.1")

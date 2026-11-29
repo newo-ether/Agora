@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -63,53 +64,11 @@ internal fun ChatBottomBarOverlayHost(
     pdfViewerSelection: Set<Int>,
     onTogglePdfSelection: ((Int) -> Unit)?,
     onPdfPreviewSelect: ((List<String>, Int) -> Unit)?,
+    onInitPdfSelection: ((Set<Int>) -> Unit)? = null,
+    fullScreenViewerUrls: List<String>? = null,
+    /** Set false when the caller mounts [ChatAttachmentOverlayHost] directly outside the bar. */
+    includeAttachmentOverlays: Boolean = true,
 ) {
-    val scope = rememberCoroutineScope()
-
-    suspend fun releaseOwner(ownerId: String) {
-        withContext(NonCancellable) { composerController.release(ownerId) }
-    }
-
-    fun isFrozen(ownerId: String) = submissionController.snapshot(ownerId).isFrozen
-
-    fun configurePdf(attachment: SelectedAttachment, selectedPages: Set<Int>) {
-        composer.showPdfPageDialog = false
-        val ownerId = attachmentOwner(composer, composerOwnerId, pdf = true)
-        if (isFrozen(ownerId)) {
-            composer.resetPendingPdfState()
-            return
-        }
-        scope.launch {
-            composerController.load(ownerId)
-            try {
-                if (!isFrozen(ownerId)) {
-                    composerController.configurePdf(ownerId, attachment.localId, selectedPages)
-                }
-            } finally {
-                composer.resetPendingPdfState()
-                releaseOwner(ownerId)
-            }
-        }
-    }
-
-    fun removePending(attachment: SelectedAttachment, pdf: Boolean) {
-        if (pdf) composer.showPdfPageDialog = false else composer.showVideoSliceDialog = false
-        val ownerId = attachmentOwner(composer, composerOwnerId, pdf)
-        if (isFrozen(ownerId)) {
-            if (pdf) composer.resetPendingPdfState() else composer.resetPendingVideoState()
-            return
-        }
-        scope.launch {
-            composerController.load(ownerId)
-            try {
-                if (!isFrozen(ownerId)) composerController.remove(ownerId, attachment.localId)
-            } finally {
-                if (pdf) composer.resetPendingPdfState() else composer.resetPendingVideoState()
-                releaseOwner(ownerId)
-            }
-        }
-    }
-
     if (showThinkingSheet) {
         ModalBottomSheet(
             onDismissRequest = onDismissThinkingSheet,
@@ -170,6 +129,167 @@ internal fun ChatBottomBarOverlayHost(
                     ),
                 )
                 Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+
+    if (includeAttachmentOverlays) {
+        ChatAttachmentOverlayHost(
+            internalCameraPath = internalCameraPath,
+            internalCameraOwnerId = internalCameraOwnerId,
+            onInternalCameraCleared = onInternalCameraCleared,
+            composerOwnerId = composerOwnerId,
+            composerController = composerController,
+            submissionController = submissionController,
+            composerSnapshot = composerSnapshot,
+            composer = composer,
+            pdfViewerSelection = pdfViewerSelection,
+            onTogglePdfSelection = onTogglePdfSelection,
+            onPdfPreviewSelect = onPdfPreviewSelect,
+            onInitPdfSelection = onInitPdfSelection,
+            fullScreenViewerUrls = fullScreenViewerUrls,
+        )
+    }
+}
+
+/**
+ * Attachment-specific dialogs (internal camera, unsupported file alert, PDF page picker, video
+ * slicer). Hoisted outside [ChatComposerSurface] when Voice Chat is enabled so the Voice Chat `+`
+ * button enjoys the exact same dialogs while the standard composer bar is morphed into a capsule.
+ */
+@Composable
+internal fun ChatAttachmentOverlayHost(
+    internalCameraPath: String?,
+    internalCameraOwnerId: String?,
+    onInternalCameraCleared: () -> Unit,
+    composerOwnerId: String,
+    composerController: ConversationComposerController,
+    submissionController: ConversationComposerSubmissionController,
+    composerSnapshot: ConversationComposerSnapshot,
+    composer: ChatComposerState,
+    pdfViewerSelection: Set<Int>,
+    onTogglePdfSelection: ((Int) -> Unit)?,
+    onPdfPreviewSelect: ((List<String>, Int) -> Unit)?,
+    onInitPdfSelection: ((Set<Int>) -> Unit)? = null,
+    fullScreenViewerUrls: List<String>? = null,
+) {
+    val scope = rememberCoroutineScope()
+    val submissionState = androidx.compose.runtime.remember(submissionController, composerOwnerId) {
+        submissionController.observeState(composerOwnerId)
+    }
+    androidx.compose.runtime.DisposableEffect(submissionController, composerOwnerId) {
+        onDispose { submissionController.releaseState(composerOwnerId) }
+    }
+    val submission = submissionState.collectAsState().value
+
+    androidx.compose.runtime.LaunchedEffect(fullScreenViewerUrls) {
+        if (
+            fullScreenViewerUrls == null &&
+            composer.pdfDialogHiddenForPreview &&
+            composer.pendingPdfAttachmentId != null
+        ) {
+            composer.showPdfPageDialog = true
+            composer.pdfDialogHiddenForPreview = false
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(composerOwnerId, composerSnapshot.attachments, submission.isFrozen) {
+        if (submission.isFrozen) {
+            composer.resetPendingPdfState()
+            composer.resetPendingVideoState()
+            return@LaunchedEffect
+        }
+        if (composer.pendingPdfOwnerId != null && composer.pendingPdfOwnerId != composerOwnerId) {
+            composer.resetPendingPdfState()
+        }
+        if (
+            composer.pendingPdfOwnerId == composerOwnerId &&
+            composer.pendingPdfAttachmentId != null &&
+            composerSnapshot.attachments.none {
+                it.localId == composer.pendingPdfAttachmentId &&
+                    it.type == "pdf" &&
+                    it.importState == com.newoether.agora.model.AttachmentImportState.PROCESSING &&
+                    it.selectedPages == null
+            }
+        ) composer.resetPendingPdfState()
+        if (composer.pendingPdfAttachmentId == null) {
+            composerSnapshot.attachments.firstOrNull {
+                it.type == "pdf" &&
+                    it.importState == com.newoether.agora.model.AttachmentImportState.PROCESSING &&
+                    it.selectedPages == null && (it.pageCount ?: 0) > 0
+            }?.let { attachment ->
+                composer.pendingPdfOwnerId = composerOwnerId
+                composer.pendingPdfAttachmentId = attachment.localId
+                composer.showPdfPageDialog = true
+                onInitPdfSelection?.invoke((0 until minOf(attachment.pageCount ?: 0, 5)).toSet())
+            }
+        }
+        if (composer.pendingVideoOwnerId != null && composer.pendingVideoOwnerId != composerOwnerId) {
+            composer.resetPendingVideoState()
+        }
+        if (
+            composer.pendingVideoOwnerId == composerOwnerId &&
+            composer.pendingVideoAttachmentId != null &&
+            composerSnapshot.attachments.none {
+                it.localId == composer.pendingVideoAttachmentId &&
+                    it.type == "video" &&
+                    it.importState == com.newoether.agora.model.AttachmentImportState.PROCESSING &&
+                    it.frameCount == null
+            }
+        ) composer.resetPendingVideoState()
+        if (composer.pendingVideoAttachmentId == null && composer.pendingPdfAttachmentId == null) {
+            composerSnapshot.attachments.firstOrNull {
+                it.type == "video" &&
+                    it.importState == com.newoether.agora.model.AttachmentImportState.PROCESSING &&
+                    it.frameCount == null && it.localPath != null &&
+                    it.storage != com.newoether.agora.model.AttachmentStorage.LOCAL_SANDBOX_PENDING
+            }?.let { attachment ->
+                composer.pendingVideoOwnerId = composerOwnerId
+                composer.pendingVideoAttachmentId = attachment.localId
+                composer.showVideoSliceDialog = true
+            }
+        }
+    }
+
+    suspend fun releaseOwner(ownerId: String) {
+        withContext(NonCancellable) { composerController.release(ownerId) }
+    }
+
+    fun isFrozen(ownerId: String) = submissionController.snapshot(ownerId).isFrozen
+
+    fun configurePdf(attachment: SelectedAttachment, selectedPages: Set<Int>) {
+        composer.showPdfPageDialog = false
+        val ownerId = attachmentOwner(composer, composerOwnerId, pdf = true)
+        if (isFrozen(ownerId)) {
+            composer.resetPendingPdfState()
+            return
+        }
+        scope.launch {
+            composerController.load(ownerId)
+            try {
+                if (!isFrozen(ownerId)) {
+                    composerController.configurePdf(ownerId, attachment.localId, selectedPages)
+                }
+            } finally {
+                composer.resetPendingPdfState()
+                releaseOwner(ownerId)
+            }
+        }
+    }
+
+    fun removePending(attachment: SelectedAttachment, pdf: Boolean) {
+        if (pdf) composer.showPdfPageDialog = false else composer.showVideoSliceDialog = false
+        val ownerId = attachmentOwner(composer, composerOwnerId, pdf)
+        if (isFrozen(ownerId)) {
+            if (pdf) composer.resetPendingPdfState() else composer.resetPendingVideoState()
+            return
+        }
+        scope.launch {
+            composerController.load(ownerId)
+            try {
+                if (!isFrozen(ownerId)) composerController.remove(ownerId, attachment.localId)
+            } finally {
+                if (pdf) composer.resetPendingPdfState() else composer.resetPendingVideoState()
+                releaseOwner(ownerId)
             }
         }
     }

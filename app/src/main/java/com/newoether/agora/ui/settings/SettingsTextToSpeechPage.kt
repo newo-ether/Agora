@@ -134,10 +134,11 @@ fun SettingsTextToSpeechPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             DialogWindowEdgeToEdge()
             Text(
                 text = stringResource(R.string.tts_choose_type),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = SETTINGS_ITEM_SHEET_PADDING, vertical = 12.dp),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
+            Spacer(modifier = Modifier.height(8.dp))
             listOf(
                 Triple(SpeechEngineType.CLOUD, R.string.speech_type_cloud, R.string.tts_type_cloud_desc),
                 Triple(SpeechEngineType.LOCAL, R.string.speech_type_local, R.string.tts_type_local_desc),

@@ -37,6 +37,7 @@ import com.newoether.agora.viewmodel.ConversationComposerSubmissionSnapshot
 private enum class ComposerActionIcon {
     BUSY,
     STOP,
+    VOICE,
     SEND,
 }
 
@@ -60,6 +61,14 @@ internal data class ComposerVoiceSendAction(
     val onClick: () -> Unit,
 )
 
+/** Entry point state for starting full-duplex Voice Chat when the composer is empty. */
+internal data class ComposerVoiceChatEntry(
+    val isAvailable: Boolean,
+    val isConnecting: Boolean,
+    val isExpanded: Boolean,
+    val onStart: () -> Unit,
+)
+
 @Composable
 internal fun ComposerSendButton(
     textFieldState: TextFieldState,
@@ -77,6 +86,8 @@ internal fun ComposerSendButton(
     onCollapse: () -> Unit,
     /** Replaces the button's own state while recording; null leaves the normal behaviour intact. */
     voiceAction: ComposerVoiceSendAction? = null,
+    /** Replaces the idle disabled send button with an active Voice Chat button when configured. */
+    voiceChatEntry: ComposerVoiceChatEntry? = null,
 ) {
     val haptics = LocalAgoraHaptics.current
 
@@ -90,17 +101,43 @@ internal fun ComposerSendButton(
     // left behind by a failed drain can be delivered without typing a new message.
     val canSendQueued = hasQueuedSends && !isLoading && !isSwitching && !isStopping &&
         textIsEmpty && attachmentsIsEmpty && isModelValid && !submission.isFrozen
-    val isActionable = composerSendActionEnabled(
-        submission = submission,
-        isSwitching = isSwitching,
-        isStopping = isStopping,
-        showStop = showStop,
-        canSend = canSend,
-        canSendQueued = canSendQueued,
-    )
+    val voiceChatConnecting = voiceAction == null && voiceChatEntry?.isConnecting == true
+    val showVoiceChat = voiceAction == null &&
+        !voiceChatConnecting &&
+        voiceChatEntry?.isAvailable == true &&
+        snapshot.loaded &&
+        textIsEmpty &&
+        attachmentsIsEmpty &&
+        !isLoading &&
+        !isStopping &&
+        !isSwitching &&
+        !hasQueuedSends &&
+        !submission.isFrozen &&
+        isModelValid
+    val isActionable = if (voiceChatConnecting) {
+        false
+    } else if (showVoiceChat) {
+        true
+    } else {
+        composerSendActionEnabled(
+            submission = submission,
+            isSwitching = isSwitching,
+            isStopping = isStopping,
+            showStop = showStop,
+            canSend = canSend,
+            canSendQueued = canSendQueued,
+        )
+    }
     val sendClick: () -> Unit = {
         if (isActionable) {
             when {
+                showVoiceChat -> {
+                    haptics.selection()
+                    if (voiceChatEntry?.isExpanded == true) {
+                        onCollapse()
+                    }
+                    voiceChatEntry?.onStart?.invoke()
+                }
                 submission.isWaiting -> {
                     haptics.selection()
                     submissionController.cancelWaiting(ownerId)
@@ -123,8 +160,9 @@ internal fun ComposerSendButton(
     // from its target instead of fading.
     ComposerSendButton(
         isActionable = voiceAction?.isActionable ?: isActionable,
-        isBusy = voiceAction?.isBusy ?: (isStopping || submission.isFrozen),
+        isBusy = voiceAction?.isBusy ?: (voiceChatConnecting || isStopping || submission.isFrozen),
         showStop = voiceAction == null && showStop,
+        showVoice = showVoiceChat,
         onClick = voiceAction?.onClick ?: sendClick,
     )
 }
@@ -135,12 +173,14 @@ internal fun ComposerSendButton(
     isActionable: Boolean,
     isBusy: Boolean,
     showStop: Boolean = false,
+    showVoice: Boolean = false,
     onBusyShown: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val icon = when {
         isBusy -> ComposerActionIcon.BUSY
         showStop -> ComposerActionIcon.STOP
+        showVoice -> ComposerActionIcon.VOICE
         else -> ComposerActionIcon.SEND
     }
     val transition = updateTransition(targetState = icon, label = "composerActionIcon")
@@ -195,6 +235,11 @@ internal fun ComposerSendButton(
                     ComposerActionIcon.STOP -> Icon(
                         Icons.Rounded.Stop,
                         stringResource(R.string.action),
+                        modifier = Modifier.size(24.dp),
+                    )
+                    ComposerActionIcon.VOICE -> Icon(
+                        com.newoether.agora.ui.icons.VoiceWaveformIcon,
+                        stringResource(R.string.voice_chat_start),
                         modifier = Modifier.size(24.dp),
                     )
                     ComposerActionIcon.SEND -> Icon(

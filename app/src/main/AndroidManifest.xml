@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Lets the phone-control notice become a Live Update (status bar chip) on Android 16+. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
@@ -131,6 +133,18 @@
         <service
             android:name=".service.AgoraForegroundService"
             android:foregroundServiceType="dataSync"
+            android:exported="false" />
+
+        <!-- Holds Android's MediaProjection foreground obligation while live screen sharing is active in Voice Chat. -->
+        <service
+            android:name=".speech.VoiceScreenCaptureService"
+            android:foregroundServiceType="mediaProjection"
+            android:exported="false" />
+
+        <!-- Keeps the microphone and the call notification alive while a Voice Chat runs in the background. -->
+        <service
+            android:name=".speech.VoiceCallService"
+            android:foregroundServiceType="microphone"
             android:exported="false" />
 
         <!-- WebUI remote-control server; runs until the user turns it off, so not dataSync. -->
