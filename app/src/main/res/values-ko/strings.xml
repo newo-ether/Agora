@@ -990,6 +990,7 @@
     <string name="chat_sync_issue_folder">폴더를 사용할 수 없습니다. 다시 선택하세요.</string>
     <string name="chat_sync_issue_passphrase_required">이 폴더에는 암호화된 백업이 있습니다. 암호 문구를 입력하세요.</string>
     <string name="chat_sync_issue_passphrase_invalid">암호화된 동기화 파일의 암호 문구가 올바르지 않습니다.</string>
+    <string name="chat_sync_issue_unsealed">이 폴더에 암호화되지 않은 아카이브가 있습니다. 모든 기기에서 같은 암호를 설정하세요.</string>
     <string name="chat_sync_issue_failed">동기화에 실패했습니다. 폴더와 연결을 확인하세요.</string>
     <string name="chat_sync_passphrase_title">암호화 암호 문구</string>
     <string name="chat_sync_passphrase_set">암호화됨</string>

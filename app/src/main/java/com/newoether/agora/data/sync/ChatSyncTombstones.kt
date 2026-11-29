@@ -21,7 +21,8 @@ internal data class ChatSyncTombstone(
  *
  * Tombstones are one small JSON file per deleted conversation in app storage and in the shared
  * `deleted/` folder. Deletion is permanent by design: a later edit on another device must not
- * resurrect a chat the user removed, and the predictable rule beats a timestamp race.
+ * resurrect a chat the user removed, and the predictable rule beats a timestamp race. The shared
+ * copy is sealed with the sync passphrase when one is set, so a peer without it cannot forge one.
  */
 internal class ChatSyncTombstones(private val context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -46,13 +47,10 @@ internal class ChatSyncTombstones(private val context: Context) {
     }
 
     /** Tombstones found in the shared folder that are not known locally yet. */
-    fun readRemote(entry: RemoteSyncEntry, open: (RemoteSyncEntry) -> java.io.InputStream?): ChatSyncTombstone? {
-        val raw = runCatching {
-            open(entry)?.use { it.readBytes().decodeToString() } ?: return null
-        }.getOrNull() ?: return null
-        return runCatching { json.decodeFromString<ChatSyncTombstone>(raw) }.getOrNull()
+    fun parse(raw: ByteArray): ChatSyncTombstone? =
+        runCatching { json.decodeFromString<ChatSyncTombstone>(raw.decodeToString()) }
+            .getOrNull()
             ?.takeIf { it.id.isNotBlank() }
-    }
 
     /** Persists a remote deletion locally so later syncs do not rediscover it. */
     fun adopt(tombstone: ChatSyncTombstone): Boolean {

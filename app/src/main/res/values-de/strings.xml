@@ -993,6 +993,7 @@
     <string name="chat_sync_issue_folder">Ordner nicht verfügbar. Bitte erneut auswählen.</string>
     <string name="chat_sync_issue_passphrase_required">Dieser Ordner enthält verschlüsselte Sicherungen. Passphrase eingeben.</string>
     <string name="chat_sync_issue_passphrase_invalid">Falsche Passphrase für die verschlüsselte Synchronisierungsdatei.</string>
+    <string name="chat_sync_issue_unsealed">Dieser Ordner enthält ein unverschlüsseltes Archiv. Lege auf allen Geräten dieselbe Passphrase fest.</string>
     <string name="chat_sync_issue_failed">Synchronisierung fehlgeschlagen. Ordner und Verbindung prüfen.</string>
     <string name="chat_sync_passphrase_title">Verschlüsselungs-Passphrase</string>
     <string name="chat_sync_passphrase_set">Verschlüsselt</string>

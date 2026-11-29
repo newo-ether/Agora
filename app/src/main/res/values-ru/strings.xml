@@ -999,6 +999,7 @@
     <string name="chat_sync_issue_folder">Папка недоступна. Выберите её снова.</string>
     <string name="chat_sync_issue_passphrase_required">В этой папке есть зашифрованные резервные копии. Введите парольную фразу.</string>
     <string name="chat_sync_issue_passphrase_invalid">Неверная парольная фраза для зашифрованного файла.</string>
+    <string name="chat_sync_issue_unsealed">В этой папке есть незашифрованный архив. Задайте одинаковую парольную фразу на всех устройствах.</string>
     <string name="chat_sync_issue_failed">Не удалось синхронизировать. Проверьте папку и подключение.</string>
     <string name="chat_sync_passphrase_title">Парольная фраза шифрования</string>
     <string name="chat_sync_passphrase_set">Зашифровано</string>

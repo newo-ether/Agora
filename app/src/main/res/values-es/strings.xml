@@ -993,6 +993,7 @@
     <string name="chat_sync_issue_folder">La carpeta no está disponible. Selecciónala de nuevo.</string>
     <string name="chat_sync_issue_passphrase_required">Esta carpeta contiene copias cifradas. Introduce la frase de contraseña.</string>
     <string name="chat_sync_issue_passphrase_invalid">Frase de contraseña incorrecta para el archivo cifrado.</string>
+    <string name="chat_sync_issue_unsealed">Esta carpeta contiene un archivo sin cifrar. Usa la misma frase de contraseña en todos los dispositivos.</string>
     <string name="chat_sync_issue_failed">Error de sincronización. Comprueba la carpeta y la conexión.</string>
     <string name="chat_sync_passphrase_title">Frase de contraseña de cifrado</string>
     <string name="chat_sync_passphrase_set">Cifrado</string>

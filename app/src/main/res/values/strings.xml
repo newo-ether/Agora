@@ -974,6 +974,7 @@
     <string name="chat_sync_issue_folder">Folder is unavailable. Select it again.</string>
     <string name="chat_sync_issue_passphrase_required">This folder holds encrypted backups. Enter the passphrase.</string>
     <string name="chat_sync_issue_passphrase_invalid">Wrong passphrase for the encrypted sync file.</string>
+    <string name="chat_sync_issue_unsealed">This folder has an unencrypted archive. Set the same passphrase on every device.</string>
     <string name="chat_sync_issue_failed">Sync failed. Check the folder and your connection.</string>
     <string name="chat_sync_passphrase_title">Encryption passphrase</string>
     <string name="chat_sync_passphrase_set">Encrypted</string>

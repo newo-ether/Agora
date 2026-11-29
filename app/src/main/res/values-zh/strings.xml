@@ -983,6 +983,7 @@
     <string name="chat_sync_issue_folder">文件夹不可用，请重新选择。</string>
     <string name="chat_sync_issue_passphrase_required">此文件夹包含加密备份，请输入口令。</string>
     <string name="chat_sync_issue_passphrase_invalid">加密同步文件的口令不正确。</string>
+    <string name="chat_sync_issue_unsealed">此文件夹中有未加密的归档。请在每台设备上设置相同的口令。</string>
     <string name="chat_sync_issue_failed">同步失败，请检查文件夹和网络连接。</string>
     <string name="chat_sync_passphrase_title">加密口令</string>
     <string name="chat_sync_passphrase_set">已加密</string>

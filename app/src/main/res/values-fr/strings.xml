@@ -993,6 +993,7 @@
     <string name="chat_sync_issue_folder">Dossier indisponible. Sélectionnez-le à nouveau.</string>
     <string name="chat_sync_issue_passphrase_required">Ce dossier contient des sauvegardes chiffrées. Saisissez la phrase secrète.</string>
     <string name="chat_sync_issue_passphrase_invalid">Phrase secrète incorrecte pour le fichier chiffré.</string>
+    <string name="chat_sync_issue_unsealed">Ce dossier contient une archive non chiffrée. Utilisez la même phrase secrète sur tous les appareils.</string>
     <string name="chat_sync_issue_failed">Échec de la synchronisation. Vérifiez le dossier et la connexion.</string>
     <string name="chat_sync_passphrase_title">Phrase secrète de chiffrement</string>
     <string name="chat_sync_passphrase_set">Chiffré</string>

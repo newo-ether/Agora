@@ -1005,6 +1005,7 @@
     <string name="chat_sync_issue_folder">المجلد غير متاح. اختره مرة أخرى.</string>
     <string name="chat_sync_issue_passphrase_required">يحتوي هذا المجلد على نسخ احتياطية مشفرة. أدخل عبارة المرور.</string>
     <string name="chat_sync_issue_passphrase_invalid">عبارة المرور غير صحيحة للملف المشفر.</string>
+    <string name="chat_sync_issue_unsealed">يحتوي هذا المجلد على أرشيف غير مشفّر. عيّن العبارة السرية نفسها على كل الأجهزة.</string>
     <string name="chat_sync_issue_failed">فشلت المزامنة. تحقق من المجلد والاتصال.</string>
     <string name="chat_sync_passphrase_title">عبارة مرور التشفير</string>
     <string name="chat_sync_passphrase_set">مشفر</string>

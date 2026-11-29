@@ -990,6 +990,7 @@
     <string name="chat_sync_issue_folder">フォルダーを利用できません。もう一度選択してください。</string>
     <string name="chat_sync_issue_passphrase_required">このフォルダーには暗号化されたバックアップがあります。パスフレーズを入力してください。</string>
     <string name="chat_sync_issue_passphrase_invalid">暗号化された同期ファイルのパスフレーズが正しくありません。</string>
+    <string name="chat_sync_issue_unsealed">このフォルダーには暗号化されていないアーカイブがあります。すべての端末で同じパスフレーズを設定してください。</string>
     <string name="chat_sync_issue_failed">同期に失敗しました。フォルダーと接続を確認してください。</string>
     <string name="chat_sync_passphrase_title">暗号化パスフレーズ</string>
     <string name="chat_sync_passphrase_set">暗号化済み</string>

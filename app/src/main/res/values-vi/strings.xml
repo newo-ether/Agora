@@ -996,6 +996,7 @@
     <string name="chat_sync_issue_folder">Không thể truy cập thư mục. Hãy chọn lại.</string>
     <string name="chat_sync_issue_passphrase_required">Thư mục này chứa bản sao lưu đã mã hóa. Nhập cụm mật khẩu.</string>
     <string name="chat_sync_issue_passphrase_invalid">Sai cụm mật khẩu cho tệp đồng bộ đã mã hóa.</string>
+    <string name="chat_sync_issue_unsealed">Thư mục này có tệp lưu trữ chưa mã hóa. Hãy đặt cùng một cụm mật khẩu trên mọi thiết bị.</string>
     <string name="chat_sync_issue_failed">Đồng bộ thất bại. Kiểm tra thư mục và kết nối.</string>
     <string name="chat_sync_passphrase_title">Cụm mật khẩu mã hóa</string>
     <string name="chat_sync_passphrase_set">Đã mã hóa</string>

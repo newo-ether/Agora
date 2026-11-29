@@ -41,9 +41,7 @@ Folder sync keeps several devices on the same conversations through a folder you
 - Only conversations that changed on the other device are imported, so a device that has not synced cannot overwrite newer edits. Added messages from both devices merge.
 - A conversation you delete is deleted on the devices that synced with this one earlier. Deletion is permanent.
 - Settings follow the newest upload. A device that changed its own settings keeps them and uploads instead.
-- API keys are never uploaded. With an encryption passphrase the uploaded archive is sealed; every device joining that folder must enter the same passphrase.
+- API keys are never uploaded. With an encryption passphrase the uploaded archive and deletion markers are sealed. Once a passphrase is set, plaintext files from other devices are refused, so every device joining that folder must use the same passphrase.
 - Attachments travel with their conversation, so a large media history makes each upload large. Sync waits while a reply is generating.
-
-See [Privacy & Security](privacy.md).
 
 See [Privacy & Security](privacy.md).

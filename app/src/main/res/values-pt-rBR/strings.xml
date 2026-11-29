@@ -993,6 +993,7 @@
     <string name="chat_sync_issue_folder">A pasta não está disponível. Selecione-a novamente.</string>
     <string name="chat_sync_issue_passphrase_required">Esta pasta contém backups criptografados. Informe a frase secreta.</string>
     <string name="chat_sync_issue_passphrase_invalid">Frase secreta incorreta para o arquivo criptografado.</string>
+    <string name="chat_sync_issue_unsealed">Esta pasta contém um arquivo não criptografado. Defina a mesma frase secreta em todos os dispositivos.</string>
     <string name="chat_sync_issue_failed">Falha na sincronização. Verifique a pasta e a conexão.</string>
     <string name="chat_sync_passphrase_title">Frase secreta de criptografia</string>
     <string name="chat_sync_passphrase_set">Criptografado</string>

@@ -36,8 +36,9 @@ remain owned by [import-export.md](import-export.md).
 `deviceId` is a random 12-hex value created on first use and stored in DataStore. The archive is
 written by the ordinary `DataExporter` with the `conversations`, `settings`, and `system_prompts`
 categories and never with `api_keys`. The previous successful upload is kept as the incremental
-export baseline in app storage. When a passphrase is set the uploaded bytes are the same ZIP sealed
-with AES-256-GCM; the baseline stays plaintext on the device.
+export baseline in app storage. When a passphrase is set the uploaded bytes are the same ZIP,
+and each tombstone is its JSON payload, sealed with the `AGORA-SYNC-1` AES-256-GCM envelope; the
+baseline stays plaintext on the device.
 
 SAF cannot rename, so a push deletes the previous document and creates the new one. A reader that
 sees a missing or partial file imports nothing and retries later; the applied-file identity stores
@@ -67,6 +68,11 @@ the provider's last-modified/size pair, so a completed retry is not re-imported.
    process-wide mutex, so the worker, the settings page, and the drawer refresh never overlap.
    Pulling down on the conversation list requests the same sync and never creates a second path.
 
+A configured passphrase is a confidentiality commitment for the whole folder. A plaintext archive
+from another device is refused with `UNSEALED_ARCHIVE` instead of imported, and a plaintext
+tombstone is ignored, so a peer that never enabled the passphrase cannot downgrade the folder. A
+sealed file arriving on a device without the passphrase still reports `PASSPHRASE_REQUIRED`.
+
 ## 4. Required verification
 
 - Filter unit tests: kept conversation plus media copied, skipped conversation's item and media
@@ -88,7 +94,13 @@ the provider's last-modified/size pair, so a completed retry is not re-imported.
 - Every push uploads a complete archive; only local export work is incremental. Large media
   histories make each upload large.
 - Deletions are never pruned. `deleted/` grows by one small file per deleted conversation.
-- Turning encryption on rewrites this device's upload; archives already written by other devices
-  stay as they were until those devices push again.
+- Turning encryption on rewrites this device's upload and sends sealed copies of its pending
+  tombstones. Tombstones written before the change stay plaintext and are ignored by devices that
+  now require sealing; archives from devices without the passphrase are refused until they set it
+  and push again.
+- There is no writer authentication. Anyone with write access to an unsealed folder can inject a
+  conversation with a future `dataChangedAt` or forge a deletion; with a passphrase set, unsealed
+  files are refused, but anyone holding the shared passphrase can still write valid files. Signing
+  per device with trust-on-first-use is a possible follow-up, not part of this contract.
 - Attachments are transferred only with the conversations that reference them; a conversation kept
   local keeps its local media and does not re-download the remote copy.

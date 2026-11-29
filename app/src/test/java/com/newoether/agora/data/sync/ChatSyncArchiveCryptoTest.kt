@@ -2,6 +2,7 @@ package com.newoether.agora.data.sync
 
 import java.io.File
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,6 +45,29 @@ class ChatSyncArchiveCryptoTest {
             sealed.delete()
             opened.delete()
         }
+    }
+
+    @Test
+    fun tombstoneBytesRoundTripAndRejectTheWrongPassphrase() {
+        val payload = """{"id":"conversation","deletedAt":1,"device":"abc"}""".toByteArray()
+        val sealed = ChatSyncArchiveCrypto.encryptBytes(payload, "right")
+        assertTrue(ChatSyncArchiveCrypto.isEncrypted(sealed))
+        assertArrayEquals(payload, ChatSyncArchiveCrypto.decryptBytes(sealed, "right"))
+        assertEquals(null, ChatSyncArchiveCrypto.decryptBytes(sealed, "wrong"))
+    }
+
+    @Test
+    fun aConfiguredPassphraseRefusesPlaintextPeers() {
+        assertEquals(ChatSyncPayloadKey.PLAIN, chatSyncPayloadKey(passphraseSet = false, sealed = false))
+        assertEquals(ChatSyncPayloadKey.SEALED, chatSyncPayloadKey(passphraseSet = true, sealed = true))
+        assertEquals(
+            ChatSyncPayloadKey.PASSPHRASE_REQUIRED,
+            chatSyncPayloadKey(passphraseSet = false, sealed = true),
+        )
+        assertEquals(
+            ChatSyncPayloadKey.REJECT_UNSEALED,
+            chatSyncPayloadKey(passphraseSet = true, sealed = false),
+        )
     }
 
     private fun File.prefix(count: Int): ByteArray =

@@ -28,7 +28,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /** Reasons the Data Control page shows instead of a raw exception message. */
-enum class ChatSyncIssue { NONE, FOLDER_UNAVAILABLE, PASSPHRASE_REQUIRED, PASSPHRASE_INVALID, FAILED }
+enum class ChatSyncIssue { NONE, FOLDER_UNAVAILABLE, PASSPHRASE_REQUIRED, PASSPHRASE_INVALID, UNSEALED_ARCHIVE, FAILED }
 
 data class ChatSyncState(
     val enabled: Boolean = false,
@@ -53,8 +53,9 @@ data class ChatSyncState(
  * remote settings only while its portable settings still equal the snapshot it last uploaded, so
  * a local change is never replaced by a device that has not seen it.
  *
- * The passphrase, when set, seals the uploaded archive with AES-GCM; the plaintext baseline stays
- * in app storage for incremental export and never leaves the device.
+ * The passphrase, when set, seals the uploaded archive and its tombstones with AES-GCM; the
+ * plaintext baseline stays in app storage for incremental export and never leaves the device.
+ * Once set, a plaintext archive or tombstone from a peer is refused instead of imported.
  */
 class ChatSyncManager internal constructor(
     private val context: Context,
@@ -240,16 +241,31 @@ class ChatSyncManager internal constructor(
         val input = target.openInput(entry) ?: throw IOException("Unreadable remote archive")
         input.use { source -> downloaded.outputStream().use { source.copyTo(it) } }
 
-        val plain = if (ChatSyncArchiveCrypto.isEncrypted(downloaded.prefix(PREFIX_BYTES))) {
-            val passphrase = preferences.passphrase()
-                ?: throw SyncIssueException(ChatSyncIssue.PASSPHRASE_REQUIRED)
-            val decrypted = File(cache, "remote-plain.agora")
-            if (!ChatSyncArchiveCrypto.decrypt(downloaded, decrypted, passphrase)) {
-                throw SyncIssueException(ChatSyncIssue.PASSPHRASE_INVALID)
+        val passphrase = preferences.passphrase()
+        val plain = when (
+            chatSyncPayloadKey(
+                passphraseSet = passphrase != null,
+                sealed = ChatSyncArchiveCrypto.isEncrypted(downloaded.prefix(PREFIX_BYTES)),
+            )
+        ) {
+            ChatSyncPayloadKey.PLAIN -> downloaded
+            ChatSyncPayloadKey.REJECT_UNSEALED -> {
+                // A peer without the passphrase must not downgrade the folder to plaintext.
+                throw SyncIssueException(ChatSyncIssue.UNSEALED_ARCHIVE)
             }
-            decrypted
-        } else {
-            downloaded
+            ChatSyncPayloadKey.PASSPHRASE_REQUIRED -> {
+                throw SyncIssueException(ChatSyncIssue.PASSPHRASE_REQUIRED)
+            }
+            ChatSyncPayloadKey.SEALED -> {
+                val decrypted = File(cache, "remote-plain.agora")
+                if (
+                    passphrase == null ||
+                    !ChatSyncArchiveCrypto.decrypt(downloaded, decrypted, passphrase)
+                ) {
+                    throw SyncIssueException(ChatSyncIssue.PASSPHRASE_INVALID)
+                }
+                decrypted
+            }
         }
 
         // An active Run is the one writer this feature must not race: skip this pull and retry
@@ -302,8 +318,26 @@ class ChatSyncManager internal constructor(
             .mapTo(mutableSetOf()) { it.removeSuffix(ARCHIVE_SUFFIX) }
         if (knownDevices.isEmpty()) return
         val entries = target.entries(DELETED_FOLDER) ?: return
+        val passphrase = preferences.passphrase()
         for (entry in entries) {
-            val tombstone = tombstones.readRemote(entry) { target.openInput(it) } ?: continue
+            val raw = target.openInput(entry)?.use { it.readBytes() } ?: continue
+            val plain = when (
+                chatSyncPayloadKey(
+                    passphraseSet = passphrase != null,
+                    sealed = ChatSyncArchiveCrypto.isEncrypted(raw),
+                )
+            ) {
+                ChatSyncPayloadKey.PLAIN -> raw
+                ChatSyncPayloadKey.SEALED -> {
+                    ChatSyncArchiveCrypto.decryptBytes(raw, passphrase ?: continue) ?: continue
+                }
+                // A deletion written outside the folder's confidentiality policy is ignored
+                // rather than fatal: conversations still converge, only that peer's tombstones
+                // wait until it seals them too.
+                ChatSyncPayloadKey.PASSPHRASE_REQUIRED,
+                ChatSyncPayloadKey.REJECT_UNSEALED -> continue
+            }
+            val tombstone = tombstones.parse(plain) ?: continue
             if (tombstone.device.isBlank() || tombstone.device == deviceId) continue
             if (tombstone.device !in knownDevices) continue
             if (!tombstones.adopt(tombstone)) continue
@@ -377,8 +411,12 @@ class ChatSyncManager internal constructor(
 
     private suspend fun uploadTombstone(target: ChatSyncTarget, id: String): Boolean {
         val record: ChatSyncTombstone = tombstones.read(id) ?: return true
+        val payload = tombstones.serialized(record)
+        val writtenPayload = preferences.passphrase()
+            ?.let { ChatSyncArchiveCrypto.encryptBytes(payload, it) }
+            ?: payload
         return target.write(DELETED_FOLDER, ChatSyncTombstones.fileName(id)) { output ->
-            output.write(tombstones.serialized(record))
+            output.write(writtenPayload)
         }
     }
 

@@ -29,6 +29,30 @@ internal object ChatSyncArchiveCrypto {
     fun isEncrypted(prefix: ByteArray): Boolean =
         prefix.size >= magic.size && magic.indices.all { prefix[it] == magic[it] }
 
+    /** Encrypts a small payload (a tombstone) with the same envelope as archive files. */
+    fun encryptBytes(plaintext: ByteArray, passphrase: String): ByteArray {
+        val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
+        val iv = ByteArray(IV_BYTES).also { SecureRandom().nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.ENCRYPT_MODE, key(passphrase, salt), GCMParameterSpec(TAG_BITS, iv))
+        }
+        return magic + salt + iv + cipher.doFinal(plaintext)
+    }
+
+    /** Decrypts [payload]; null when the passphrase is wrong or the envelope is malformed. */
+    fun decryptBytes(payload: ByteArray, passphrase: String): ByteArray? {
+        val headerSize = magic.size + SALT_BYTES + IV_BYTES
+        if (payload.size <= headerSize) return null
+        return runCatching {
+            val salt = payload.copyOfRange(magic.size, magic.size + SALT_BYTES)
+            val iv = payload.copyOfRange(magic.size + SALT_BYTES, headerSize)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(Cipher.DECRYPT_MODE, key(passphrase, salt), GCMParameterSpec(TAG_BITS, iv))
+            }
+            cipher.doFinal(payload, headerSize, payload.size - headerSize)
+        }.getOrNull()
+    }
+
     fun encrypt(source: File, destination: File, passphrase: String) {
         val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
         val iv = ByteArray(IV_BYTES).also { SecureRandom().nextBytes(it) }
@@ -83,3 +107,18 @@ internal object ChatSyncArchiveCrypto {
         return SecretKeySpec(bytes, "AES")
     }
 }
+
+/** How a received archive or tombstone may be consumed under this device's passphrase policy. */
+internal enum class ChatSyncPayloadKey { PLAIN, SEALED, PASSPHRASE_REQUIRED, REJECT_UNSEALED }
+
+/**
+ * A configured passphrase is a confidentiality commitment for the whole folder: a plaintext file
+ * from a peer that never enabled it is refused instead of silently imported (no downgrade).
+ */
+internal fun chatSyncPayloadKey(passphraseSet: Boolean, sealed: Boolean): ChatSyncPayloadKey =
+    when {
+        sealed && passphraseSet -> ChatSyncPayloadKey.SEALED
+        sealed -> ChatSyncPayloadKey.PASSPHRASE_REQUIRED
+        passphraseSet -> ChatSyncPayloadKey.REJECT_UNSEALED
+        else -> ChatSyncPayloadKey.PLAIN
+    }

@@ -163,6 +163,7 @@ private fun chatSyncStatus(syncing: Boolean, issue: ChatSyncIssue, lastSyncAt: L
             ChatSyncIssue.FOLDER_UNAVAILABLE -> R.string.chat_sync_issue_folder
             ChatSyncIssue.PASSPHRASE_REQUIRED -> R.string.chat_sync_issue_passphrase_required
             ChatSyncIssue.PASSPHRASE_INVALID -> R.string.chat_sync_issue_passphrase_invalid
+            ChatSyncIssue.UNSEALED_ARCHIVE -> R.string.chat_sync_issue_unsealed
             else -> R.string.chat_sync_issue_failed
         },
     )
