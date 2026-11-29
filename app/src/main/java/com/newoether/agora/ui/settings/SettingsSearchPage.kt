@@ -8,6 +8,7 @@ import com.newoether.agora.ui.icons.LocalModelIcon
 import com.newoether.agora.ui.icons.ModelSearchIcon
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Api
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -71,11 +73,11 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     // Start the editor transition and the sheet dismissal from the same tap, keeping the sheet
     // composed until its hide animation completes (same contract as the prompt template picker).
-    val pickType: (EmbeddingModelType) -> Unit = { type ->
+    val pickType: (EmbeddingModelType, String) -> Unit = { type, engine ->
         if (!typeActionInFlight) {
             typeActionInFlight = true
             val generation = ++typeActionGeneration
-            editorRoute = newEmbeddingRoute(type)
+            editorRoute = newEmbeddingRoute(type, engine)
             if (motionPolicy.allowSpatialTransitions) {
                 scope.launch {
                     try {
@@ -113,6 +115,7 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     onRecache = { showRecacheConfirm = modelId },
                     onBack = { editorRoute = null },
                     showDocFab = showDocFab,
+                    defaultEngine = route.defaultEngine,
                 )
             }
         } else {
@@ -125,7 +128,7 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     typeActionInFlight = false
                     showTypePicker = true
                 },
-                onEditModel = { editorRoute = EmbeddingEditorRoute(it, isNew = false) },
+                onEditModel = { editorRoute = EmbeddingEditorRoute(it, isNew = false, it.engineType) },
                 onDeleteModel = { showDeleteDialog = it },
                 onRecacheModel = { showRecacheConfirm = it },
             )
@@ -151,9 +154,23 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(8.dp))
             listOf(
-                Triple(EmbeddingModelType.REMOTE, R.string.embedding_type_remote, R.string.embedding_type_remote_desc),
-                Triple(EmbeddingModelType.LOCAL, R.string.embedding_type_local, R.string.embedding_type_local_desc),
-            ).forEach { (type, titleRes, descRes) ->
+                Triple(
+                    EmbeddingModelType.REMOTE to "",
+                    R.string.embedding_type_remote,
+                    R.string.embedding_type_remote_desc,
+                ),
+                Triple(
+                    EmbeddingModelType.LOCAL to EmbeddingModelConfig.ENGINE_LITERT_LM,
+                    R.string.import_model_litert,
+                    R.string.embedding_type_litert_desc,
+                ),
+                Triple(
+                    EmbeddingModelType.LOCAL to EmbeddingModelConfig.ENGINE_GGUF,
+                    R.string.import_model_gguf,
+                    R.string.embedding_type_local_desc,
+                ),
+            ).forEach { (config, titleRes, descRes) ->
+                val (type, engine) = config
                 SettingsItem(
                     headlineContent = { Text(stringResource(titleRes), fontWeight = FontWeight.Medium) },
                     supportingContent = {
@@ -161,7 +178,11 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     },
                     leadingContent = {
                         Icon(
-                            if (type == EmbeddingModelType.REMOTE) Icons.Rounded.Api else LocalModelIcon,
+                            when {
+                                type == EmbeddingModelType.REMOTE -> Icons.Rounded.Api
+                                engine == EmbeddingModelConfig.ENGINE_LITERT_LM -> Icons.Rounded.Bolt
+                                else -> LocalModelIcon
+                            },
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -169,7 +190,7 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     startPadding = SETTINGS_ITEM_SHEET_PADDING,
                     endPadding = SETTINGS_ITEM_SHEET_PADDING,
                     modifier = Modifier.fillMaxWidth().sheetOptionClickable(enabled = !typeActionInFlight) {
-                        pickType(type)
+                        pickType(type, engine)
                     },
                 )
             }
@@ -358,6 +379,44 @@ private fun SearchSettingsList(
             SettingsGroup(
                 title = stringResource(R.string.embedding_title),
                 items = buildList {
+                    add {
+                        val isTensor = android.os.Build.HARDWARE.contains("tensor", ignoreCase = true) ||
+                            android.os.Build.SOC_MODEL.contains("tensor", ignoreCase = true)
+                        SettingsItem(
+                            headlineContent = {
+                                Text(stringResource(R.string.litert_acceleration_title), fontWeight = FontWeight.Medium)
+                            },
+                            supportingContent = {
+                                Text(
+                                    if (isTensor) stringResource(R.string.litert_status_tensor_detected)
+                                    else stringResource(R.string.litert_acceleration_desc),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                )
+                            },
+                            leadingContent = {
+                                Icon(
+                                    Icons.Rounded.Bolt,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            trailingContent = {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ) {
+                                    Text(
+                                        text = if (isTensor) "Tensor NPU" else "LiteRT-LM",
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            },
+                        )
+                    }
                     if (embeddingModels.isEmpty()) {
                         add {
                             SettingsItem(
@@ -384,9 +443,48 @@ private fun SearchSettingsList(
                             val cachePhase = cacheRow.rowPhase()
                             val cacheActionEnabled = cachePhase == EmbeddingCacheRowPhase.CACHE ||
                                 cachePhase == EmbeddingCacheRowPhase.RECACHE
+                            val isLiteRt = model.type == EmbeddingModelType.LOCAL && model.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM
+                            val isGguf = model.type == EmbeddingModelType.LOCAL && model.engineType == EmbeddingModelConfig.ENGINE_GGUF
                             SettingsItem(
                                 headlineContent = { Text(model.name) },
-                                supportingContent = { EmbeddingModelStatusText(model, cacheRow) },
+                                supportingContent = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        if (model.type == EmbeddingModelType.LOCAL) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(top = 1.dp),
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(5.dp),
+                                                    color = if (isLiteRt) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                                                    contentColor = if (isLiteRt) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                                                ) {
+                                                    Text(
+                                                        text = if (isLiteRt) "LiteRT-LM" else "GGUF",
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    )
+                                                }
+                                                if (isLiteRt) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(5.dp),
+                                                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    ) {
+                                                        Text(
+                                                            text = model.backend,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        EmbeddingModelStatusText(model, cacheRow)
+                                    }
+                                },
                                 leadingContent = {
                                     RadioButton(
                                         selected = model.id == activeEmbeddingModelId,

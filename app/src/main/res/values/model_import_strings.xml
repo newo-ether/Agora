@@ -2,6 +2,9 @@
 <resources>
     <string name="embedding_import_title">Embedding Model (.gguf)</string>
     <string name="embedding_import_desc">Import a GGUF embedding model for local semantic search</string>
+    <string name="local_litert_embedding_import_title">Embedding Model (.litertlm, .litert, .tflite, .bin)</string>
+    <string name="local_litert_embedding_import_desc">Import a LiteRT-LM embedding model for accelerated local semantic search</string>
+    <string name="embedding_type_litert_desc">Run an accelerated LiteRT-LM embedding model on this device</string>
     <string name="local_chat_import_title">Chat Model (.gguf)</string>
     <string name="local_chat_import_desc">Import a GGUF chat model to run conversations on this device</string>
     <string name="model_import_not_imported">Not imported · %1$s</string>

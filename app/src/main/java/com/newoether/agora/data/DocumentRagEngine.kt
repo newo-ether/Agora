@@ -198,8 +198,13 @@ class DocumentRagEngine(
     ): FloatArray? {
         return if (config.type == EmbeddingModelType.LOCAL) {
             if (config.localFilePath.isBlank() || !java.io.File(config.localFilePath).exists()) return null
-            com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbedding(text, config.localFilePath)
-                ?: LlamaEngine.computeEmbedding(text, config.localFilePath)
+            if (config.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM || !config.localFilePath.endsWith(".gguf", true)) {
+                com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbedding(text, config.localFilePath, config.backend)
+                    ?: LlamaEngine.computeEmbedding(text, config.localFilePath)
+            } else {
+                LlamaEngine.computeEmbedding(text, config.localFilePath)
+                    ?: com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbedding(text, config.localFilePath, config.backend)
+            }
         } else {
             // The key may live on the config itself (as stored in embedding_models) or be passed
             // from the generation context; prefer the config's own key.

@@ -415,11 +415,20 @@ class EmbeddingCacheWorker(
             candidate.message.text.take(Constants.MAX_EMBEDDING_TEXT_LENGTH)
         }
         val embeddings = if (model.type == EmbeddingModelType.LOCAL) {
-            val litertResults = com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbeddings(texts, model.localFilePath)
-            if (litertResults.isNotEmpty() && litertResults.all { it != null }) {
-                litertResults
+            if (model.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM || !model.localFilePath.endsWith(".gguf", true)) {
+                val litertResults = com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbeddings(texts, model.localFilePath, model.backend)
+                if (litertResults.isNotEmpty() && litertResults.all { it != null }) {
+                    litertResults
+                } else {
+                    LlamaEngine.computeEmbeddings(texts, model.localFilePath)
+                }
             } else {
-                LlamaEngine.computeEmbeddings(texts, model.localFilePath)
+                val llamaResults = LlamaEngine.computeEmbeddings(texts, model.localFilePath)
+                if (llamaResults.isNotEmpty() && llamaResults.all { it != null }) {
+                    llamaResults
+                } else {
+                    com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbeddings(texts, model.localFilePath, model.backend)
+                }
             }
         } else {
             val (apiKey, baseUrl) = requireNotNull(remoteConfig)

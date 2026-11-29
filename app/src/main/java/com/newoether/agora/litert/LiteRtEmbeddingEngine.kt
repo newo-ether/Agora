@@ -5,6 +5,7 @@ import com.google.ai.edge.litertlm.EmbeddingEngine
 import com.google.ai.edge.litertlm.EmbeddingEngineConfig
 import com.google.ai.edge.litertlm.EmbeddingOptions
 import com.google.ai.edge.litertlm.InputData
+import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.util.DebugLog
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -26,21 +27,35 @@ object LiteRtEmbeddingEngine {
     private var residentPath: String? = null
     private var engine: EmbeddingEngine? = null
 
+    var activeBackendName: String? = null
+        private set
+
     val isReady: Boolean
         get() = engine?.isInitialized() == true
+
+    fun isModelReady(modelPath: String): Boolean =
+        modelPath.isNotBlank() && File(modelPath).exists() && File(modelPath).length() > 0
 
     /**
      * Computes a normalized vector for a single string using LiteRT-LM.
      */
-    suspend fun computeEmbedding(text: String, modelPath: String): FloatArray? {
-        val results = computeEmbeddings(listOf(text), modelPath)
+    suspend fun computeEmbedding(
+        text: String,
+        modelPath: String,
+        preferredBackend: String = EmbeddingModelConfig.BACKEND_AUTO,
+    ): FloatArray? {
+        val results = computeEmbeddings(listOf(text), modelPath, preferredBackend)
         return results.firstOrNull()
     }
 
     /**
      * Computes normalized vectors for a batch of strings using LiteRT-LM.
      */
-    suspend fun computeEmbeddings(texts: List<String>, modelPath: String): List<FloatArray?> =
+    suspend fun computeEmbeddings(
+        texts: List<String>,
+        modelPath: String,
+        preferredBackend: String = EmbeddingModelConfig.BACKEND_AUTO,
+    ): List<FloatArray?> =
         withContext(Dispatchers.Default) {
             if (texts.isEmpty()) return@withContext emptyList()
             if (modelPath.isBlank() || !File(modelPath).exists()) {
@@ -49,7 +64,7 @@ object LiteRtEmbeddingEngine {
             }
 
             mutex.withLock {
-                val activeEngine = getOrLoadEngine(modelPath)
+                val activeEngine = getOrLoadEngine(modelPath, preferredBackend)
                 if (activeEngine == null) {
                     DebugLog.e(TAG, "Failed to initialize LiteRT embedding engine for $modelPath")
                     return@withContext List(texts.size) { null }
@@ -81,7 +96,10 @@ object LiteRtEmbeddingEngine {
             }
         }
 
-    private fun getOrLoadEngine(modelPath: String): EmbeddingEngine? {
+    private fun getOrLoadEngine(
+        modelPath: String,
+        preferredBackend: String = EmbeddingModelConfig.BACKEND_AUTO,
+    ): EmbeddingEngine? {
         val canonical = File(modelPath).canonicalPath
         if (engine != null && residentPath == canonical && engine?.isInitialized() == true) {
             return engine
@@ -89,15 +107,20 @@ object LiteRtEmbeddingEngine {
 
         close()
 
-        val backends = listOf(
-            Backend.GOOGLE_TENSOR(),
-            Backend.GPU(),
-            Backend.CPU(),
-        )
+        val backends: List<Pair<String, Backend>> = when (preferredBackend.uppercase()) {
+            "TENSOR NPU", "NPU" -> listOf("Google Tensor NPU" to Backend.GOOGLE_TENSOR(), "CPU" to Backend.CPU())
+            "GPU" -> listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
+            "CPU" -> listOf("CPU" to Backend.CPU())
+            else -> listOf(
+                "Google Tensor NPU" to Backend.GOOGLE_TENSOR(),
+                "GPU" to Backend.GPU(),
+                "CPU" to Backend.CPU(),
+            )
+        }
 
-        for (backend in backends) {
+        for ((name, backend) in backends) {
             try {
-                DebugLog.d(TAG, "Attempting to load LiteRT EmbeddingEngine on $backend...")
+                DebugLog.d(TAG, "Attempting to load LiteRT EmbeddingEngine on $name ($backend)...")
                 val config = EmbeddingEngineConfig(
                     modelPath = canonical,
                     backend = backend,
@@ -106,12 +129,14 @@ object LiteRtEmbeddingEngine {
                 newEngine.initialize()
                 engine = newEngine
                 residentPath = canonical
-                DebugLog.d(TAG, "Successfully initialized LiteRT EmbeddingEngine on $backend")
+                activeBackendName = name
+                DebugLog.d(TAG, "Successfully initialized LiteRT EmbeddingEngine on $name")
                 return newEngine
             } catch (t: Throwable) {
-                DebugLog.w(TAG, "Failed initializing EmbeddingEngine on $backend: ${t.message}")
+                DebugLog.w(TAG, "Failed initializing EmbeddingEngine on $name: ${t.message}")
             }
         }
+        activeBackendName = null
         return null
     }
 
@@ -122,6 +147,7 @@ object LiteRtEmbeddingEngine {
         } finally {
             engine = null
             residentPath = null
+            activeBackendName = null
         }
     }
 }

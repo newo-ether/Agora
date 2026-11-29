@@ -444,7 +444,13 @@ class RagManager(
      * Updates the user-editable fields of an embedding model. The model id, endpoint and
      * local file stay fixed because cached vectors belong to that exact model.
      */
-    fun updateEmbeddingModel(id: String, newName: String, batchSize: Int? = null, remoteApiKey: String? = null) {
+    fun updateEmbeddingModel(
+        id: String,
+        newName: String,
+        batchSize: Int? = null,
+        remoteApiKey: String? = null,
+        backend: String? = null,
+    ) {
         scope.launch(Dispatchers.IO) {
             EmbeddingCacheLocks.forModel(id).withLock {
                 val models = settings.embeddingModels.value.map {
@@ -453,6 +459,7 @@ class RagManager(
                             name = newName,
                             batchSize = batchSize ?: it.batchSize,
                             remoteApiKey = remoteApiKey ?: it.remoteApiKey,
+                            backend = backend ?: it.backend,
                         )
                     } else {
                         it
