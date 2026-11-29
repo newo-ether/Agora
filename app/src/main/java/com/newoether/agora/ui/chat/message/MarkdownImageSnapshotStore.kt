@@ -22,6 +22,13 @@ internal class MarkdownImageSnapshotStore(private val directory: File) {
     @Serializable
     internal data class Snapshot(val sha256: String, val image: ToolImageAttachment)
 
+    /** Returns a previously committed snapshot without triggering any fetch, or null if absent. */
+    fun peek(occurrence: String): Snapshot? {
+        val key = digest(occurrence.toByteArray(Charsets.UTF_8))
+        val receipt = File(directory, "$key.json")
+        return runCatching { read(receipt) }.getOrNull()
+    }
+
     suspend fun load(occurrence: String, fetch: suspend () -> ToolImageAttachment): Snapshot =
         withContext(Dispatchers.IO) {
             val key = digest(occurrence.toByteArray(Charsets.UTF_8))

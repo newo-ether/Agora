@@ -60,22 +60,14 @@ internal class MarkdownLinkOpener(
     private fun download(link: ShellMediaLink) {
         val fetch = fetchDeviceFile ?: return notify(R.string.markdown_link_file_unavailable)
         scope.launch {
-            // Only a real transfer announces itself: a copy already on disk opens at once and quiet.
-            var transferring = false
             val copy = try {
-                fetch(link) {
-                    transferring = true
-                    notify(R.string.markdown_link_file_downloading)
-                }
+                fetch(link) {}
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 return@launch
             } catch (_: MarkdownDeviceFileTooLarge) {
                 return@launch notify(R.string.markdown_link_file_too_large)
             } catch (_: Exception) {
                 return@launch notify(R.string.markdown_link_file_unavailable)
-            }
-            if (transferring && !copy.fromCache) {
-                notify(R.string.markdown_link_file_downloaded)
             }
             openLocalFile(copy.file)
         }

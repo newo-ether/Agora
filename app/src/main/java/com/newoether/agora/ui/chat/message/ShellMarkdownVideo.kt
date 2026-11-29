@@ -95,7 +95,10 @@ internal class ShellMarkdownVideo(
                 } catch (failure: Exception) {
                     MarkdownVideoDownload.Failed(failure.message ?: "Video download failed")
                 }
-                withContext(Dispatchers.Main.immediate) { states[target.key] = result }
+                withContext(Dispatchers.Main.immediate) {
+                    states[target.key] = result
+                    synchronized(lock) { resolved[target.key] = result }
+                }
             }.also { job ->
                 inFlight[target.key] = job
                 job.invokeOnCompletion { synchronized(lock) { inFlight.remove(target.key, job) } }

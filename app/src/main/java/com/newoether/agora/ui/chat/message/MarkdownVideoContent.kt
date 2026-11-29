@@ -1,6 +1,9 @@
 package com.newoether.agora.ui.chat.message
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -8,12 +11,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,19 +28,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.newoether.agora.R
+import com.newoether.agora.ui.chat.MEDIA_STATE_CROSSFADE_MILLIS
 import com.newoether.agora.ui.chat.VideoActionsSheet
 import com.newoether.agora.ui.chat.VideoPlayer
 import com.newoether.agora.ui.chat.rememberVideoPoster
 import com.newoether.agora.ui.common.DialogSnackbarHost
 import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.common.LocalAgoraHaptics
+import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,6 +82,7 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
     // Remote sessions have no media owner, so a Conch video stays an inert card there.
     val media = LocalShellMarkdownMedia.current
     val haptics = LocalAgoraHaptics.current
+    val motionPolicy = LocalAgoraMotionPolicy.current
     val source = remember(link) { markdownVideoSource(link) }
     val remote = source as? MarkdownVideoSource.Conch
     val download = if (remote != null) media?.videos?.peek(link) else null
@@ -90,26 +90,28 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
     var playingUri by remember(link) { mutableStateOf<String?>(null) }
     var actionsVisible by remember(link) { mutableStateOf(false) }
     var cardActionsUri by remember(link) { mutableStateOf<String?>(null) }
-    var pendingPlay by remember(link) { mutableStateOf(false) }
     var pendingActions by remember(link) { mutableStateOf(false) }
+    var downloadRequested by remember(link) { mutableStateOf(false) }
     val label = remember(link, source) {
         when (val value = source) {
             is MarkdownVideoSource.Remote -> value.url.substringAfterLast('/')
             is MarkdownVideoSource.Local -> value.file.relativePath.substringAfterLast('/')
-            is MarkdownVideoSource.Conch -> value.path.substringAfterLast('/')
+            is MarkdownVideoSource.Conch -> value.path.substringAfterLast('/').substringAfterLast('\\')
             null -> link
         }.ifBlank { link }
     }
-    val posterPath by produceState<String?>(initialValue = null, source, readyFile, context) {
-        value = withContext(Dispatchers.IO) {
-            when (val resolved = source) {
-                is MarkdownVideoSource.Local ->
-                    (resolveLocalFileTarget(context, resolved.file) as? LocalFileResolution.Ready)
-                        ?.file?.absolutePath
-                is MarkdownVideoSource.Conch -> readyFile?.absolutePath
-                else -> null
+    val localPosterPath by produceState<String?>(initialValue = null, source, context) {
+        value = if (source is MarkdownVideoSource.Local) {
+            withContext(Dispatchers.IO) {
+                (resolveLocalFileTarget(context, source.file) as? LocalFileResolution.Ready)
+                    ?.file?.absolutePath
             }
-        }
+        } else null
+    }
+    val posterPath = when (source) {
+        is MarkdownVideoSource.Conch -> readyFile?.absolutePath
+        is MarkdownVideoSource.Local -> localPosterPath
+        else -> null
     }
     val poster = rememberVideoPoster(
         posterPath,
@@ -141,15 +143,23 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
             cardActionsUri = uri
         }
     }
-    // A copy that finishes after the gesture opens the player or the sheet the tap asked for.
-    LaunchedEffect(pendingPlay, pendingActions, readyFile) {
-        val file = readyFile ?: return@LaunchedEffect
-        if (pendingPlay) {
-            pendingPlay = false
-            openVideo(cachedVideoUri(context, file))
-        } else if (pendingActions) {
-            pendingActions = false
-            openActions(cachedVideoUri(context, file))
+    LaunchedEffect(download, downloadRequested, pendingActions) {
+        when (download) {
+            is MarkdownVideoDownload.Ready -> {
+                downloadRequested = false
+                if (pendingActions) {
+                    pendingActions = false
+                    openActions(cachedVideoUri(context, download.file))
+                }
+            }
+            is MarkdownVideoDownload.Failed -> {
+                if (downloadRequested || pendingActions) {
+                    downloadRequested = false
+                    pendingActions = false
+                    notify(download.message)
+                }
+            }
+            else -> Unit
         }
     }
     fun remoteVideoTap(startSheet: Boolean) {
@@ -157,27 +167,23 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
         when {
             readyFile != null -> if (startSheet) openActions(cachedVideoUri(context, readyFile))
                 else openVideo(cachedVideoUri(context, readyFile))
-            download is MarkdownVideoDownload.Failed -> {
-                // A failure is retryable: the cached copy may only need a fresh handshake.
-                notify(download.message)
-                if (startSheet) {
-                    pendingActions = true
-                    start.videos.start(link)
-                } else {
-                    pendingPlay = true
-                    start.videos.start(link)
-                }
-            }
-            startSheet -> {
-                pendingActions = true
-                start.videos.start(link)
+            download is MarkdownVideoDownload.Downloading -> {
+                if (startSheet) pendingActions = true
             }
             else -> {
-                pendingPlay = true
+                downloadRequested = true
+                if (startSheet) pendingActions = true
                 start.videos.start(link)
             }
         }
     }
+    val badgeState = when {
+        remote == null || readyFile != null -> MediaOverlayBadgeState.Play
+        download is MarkdownVideoDownload.Downloading ->
+            MediaOverlayBadgeState.Downloading(download.loaded, download.total)
+        else -> MediaOverlayBadgeState.Download
+    }
+    val posterFadeMillis = if (motionPolicy.reduceMotion) 0 else MEDIA_STATE_CROSSFADE_MILLIS
     Box(
         modifier = modifier
             .then(galleryEntry?.modifier ?: Modifier)
@@ -196,45 +202,38 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (poster != null) {
-            Image(
-                bitmap = poster.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
-            )
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(Color.Black.copy(alpha = 0.28f)),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .background(Color.Black.copy(alpha = 0.45f), CircleShape),
-            contentAlignment = Alignment.Center,
+        AnimatedVisibility(
+            visible = poster != null,
+            enter = fadeIn(tween(posterFadeMillis)),
+            modifier = Modifier.matchParentSize(),
+            label = "markdownVideoPoster",
         ) {
-            val progress = download as? MarkdownVideoDownload.Downloading
-            if (progress != null && progress.total > 0) {
-                Text(
-                    text = "${progress.loaded * 100 / progress.total}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White,
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = stringResource(R.string.play),
-                    modifier = Modifier.size(32.dp),
-                    tint = Color.White,
-                )
+            val bitmap = poster
+            if (bitmap != null) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(Color.Black.copy(alpha = 0.28f)),
+                    )
+                }
             }
         }
+        MarkdownMediaOverlayBadge(
+            visible = true,
+            state = badgeState,
+        )
         Text(
             text = label,
             modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
             style = MaterialTheme.typography.labelSmall,
+            color = if (poster != null) Color.White.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

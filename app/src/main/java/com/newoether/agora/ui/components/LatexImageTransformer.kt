@@ -67,8 +67,12 @@ internal class LatexImageTransformer(
     fun renderInlineImage(link: String, slot: String? = null): Boolean {
         val owned = messageImage(link)
         val occurrence = imageOwnerId?.let { owner -> slot?.let { "$owner:$it" } }
-        val image = owned ?: shellMedia?.peek(link, occurrence) ?: return false
-        if (owned == null && shellMedia != null && occurrence != null) {
+        val imageDownload = if (owned == null) shellMedia?.peekImageDownload(link, occurrence) else null
+        val image = owned
+            ?: (imageDownload as? com.newoether.agora.ui.chat.message.MarkdownImageDownload.Ready)?.image
+            ?: shellMedia?.peek(link, occurrence)
+            ?: return false
+        if (owned == null && imageDownload == null && shellMedia != null && occurrence != null) {
             LaunchedEffect(shellMedia, link, occurrence) { shellMedia.load(link, occurrence) }
         }
         val paths = remember(inlineImages) {
@@ -76,13 +80,24 @@ internal class LatexImageTransformer(
         }
         // Inside an answer the picture pages with the answer's other pictures and videos.
         val entry = com.newoether.agora.ui.chat.message.rememberMarkdownMediaEntry(image.attachment?.path)
+        val onDownloadClick = remember(shellMedia, link, occurrence) {
+            if (shellMedia != null && occurrence != null) {
+                { shellMedia.startDownload(link, occurrence) }
+            } else null
+        }
         Box(Modifier.padding(vertical = 8.dp).then(entry?.modifier ?: Modifier)) {
-            MarkdownImageThumbnail(link, image) {
-                val path = image.attachment?.path ?: return@MarkdownImageThumbnail
-                if (entry != null) return@MarkdownImageThumbnail entry.open(path)
-                val index = paths.indexOf(path)
-                if (index >= 0) onMediaClick(paths, index) else onMediaClick(listOf(path), 0)
-            }
+            MarkdownImageThumbnail(
+                link = link,
+                image = image,
+                onClick = {
+                    val path = image.attachment?.path ?: return@MarkdownImageThumbnail
+                    if (entry != null) return@MarkdownImageThumbnail entry.open(path)
+                    val index = paths.indexOf(path)
+                    if (index >= 0) onMediaClick(paths, index) else onMediaClick(listOf(path), 0)
+                },
+                download = imageDownload,
+                onDownloadClick = onDownloadClick,
+            )
         }
         return true
     }

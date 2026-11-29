@@ -637,6 +637,25 @@ object HttpClient {
         callTimeoutMillis: Long? = null,
         readTimeoutMillis: Long? = null,
         maxBytes: Long? = null,
+    ): ByteArray? = getBytesWithProgress(
+        url = url,
+        headers = headers,
+        callTimeoutMillis = callTimeoutMillis,
+        readTimeoutMillis = readTimeoutMillis,
+        maxBytes = maxBytes,
+    )
+
+    /**
+     * GET raw bytes while reporting incremental byte progress. `total` is 0 when the response
+     * omits Content-Length. Returns null on non-2xx responses.
+     */
+    fun getBytesWithProgress(
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+        callTimeoutMillis: Long? = null,
+        readTimeoutMillis: Long? = null,
+        maxBytes: Long? = null,
+        onProgress: (loaded: Long, total: Long) -> Unit = { _, _ -> },
     ): ByteArray? {
         guardCleartextCredentials(url, headers)
         val requestBuilder = Request.Builder().url(url).get()
@@ -644,10 +663,29 @@ object HttpClient {
         return executeBuffered(requestBuilder.build(), callTimeoutMillis, readTimeoutMillis) {
             if (!it.isSuccessful) return@executeBuffered null
             val body = it.body ?: return@executeBuffered null
-            if (maxBytes != null && body.source().request(maxBytes + 1L)) {
+            val contentLength = body.contentLength().takeIf { length -> length > 0L } ?: 0L
+            if (maxBytes != null && contentLength > maxBytes) {
                 throw IOException("Image download exceeds its byte bound")
             }
-            body.bytes()
+            onProgress(0L, contentLength)
+            val buffer = ByteArray(16 * 1024)
+            val output = java.io.ByteArrayOutputStream(
+                contentLength.takeIf { length -> length in 1L..262_144L }?.toInt() ?: 8192,
+            )
+            var loaded = 0L
+            body.byteStream().use { input ->
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    loaded += count
+                    if (maxBytes != null && loaded > maxBytes) {
+                        throw IOException("Image download exceeds its byte bound")
+                    }
+                    output.write(buffer, 0, count)
+                    onProgress(loaded, contentLength)
+                }
+            }
+            output.toByteArray()
         }
     }
 }

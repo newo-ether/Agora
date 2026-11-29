@@ -51,6 +51,24 @@ internal fun markdownImageSnapshotKey(link: String): String? {
     }
 }
 
+/**
+ * Whether an embedded Markdown image must be downloaded over the network before display.
+ * Phone-local files and Local Sandbox rootfs files load automatically; remote Conch `shell://`
+ * images and HTTP(S) images wait for an explicit tap unless a durable snapshot already exists.
+ */
+internal fun markdownImageRequiresDownload(link: String): Boolean {
+    if (markdownVideoLink(link) != null || markdownAudioLink(link) != null || markdownHtmlLink(link) != null) {
+        return false
+    }
+    val raw = link.trim().removeSurrounding("<", ">")
+    if (HTTP_MARKDOWN_IMAGE.matches(raw)) return true
+    return when (val destination = resolveMarkdownDestination(raw)) {
+        is MarkdownDestination.Web -> true
+        is MarkdownDestination.Device -> !destination.link.server.equals(LOCAL_SANDBOX_SERVER, ignoreCase = true)
+        is MarkdownDestination.File, null -> false
+    }
+}
+
 private val VIDEO_EXTENSIONS = setOf("mp4", "m4v", "webm", "mov", "mkv", "avi", "3gp", "ogv")
 private val AUDIO_EXTENSIONS = setOf("mp3", "wav", "ogg", "oga", "opus", "m4a", "aac", "flac", "amr")
 private val HTML_EXTENSIONS = setOf("html", "htm")

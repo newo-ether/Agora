@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -32,6 +33,14 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+
+/** Download state of one embedded Markdown image that requires a network fetch. */
+internal sealed interface MarkdownImageDownload {
+    data object Idle : MarkdownImageDownload
+    data class Downloading(val loaded: Long, val total: Long) : MarkdownImageDownload
+    data class Ready(val image: MarkdownImage) : MarkdownImageDownload
+    data class Failed(val message: String) : MarkdownImageDownload
+}
 
 /**
  * Display-only loader for shell and HTTP(S) Markdown images in Agora-owned conversations.
@@ -56,6 +65,8 @@ internal class ShellMarkdownMedia(
     private val previewStore by lazy { ToolImageStore(context, previewDirectory, prepareForModel = false) }
     private val previewCache by lazy { RemoteImageCache(previewDirectory) }
     private val states = mutableStateMapOf<String, MarkdownImage>()
+    private val imageDownloads = mutableStateMapOf<String, MarkdownImageDownload>()
+    private val resolvedImageDownloads = HashMap<String, MarkdownImageDownload>()
     private val inFlight = HashMap<String, Deferred<Unit>>()
     private val htmlPreviewCache = object : LinkedHashMap<String, String>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 16
@@ -93,7 +104,35 @@ internal class ShellMarkdownMedia(
     /** Current slot state. Destination alone determines geometry, never snapshot identity. */
     fun peek(link: String, occurrence: String? = null): MarkdownImage? {
         val target = markdownImageSnapshotKey(link) ?: return null
-        return occurrence?.let { states["$it\n$target"] } ?: MarkdownImage()
+        val key = occurrence?.let { "$it\n$target" } ?: return MarkdownImage()
+        states[key]?.let { return it }
+        val ready = (peekImageDownload(link, occurrence) as? MarkdownImageDownload.Ready)?.image
+        return ready ?: MarkdownImage()
+    }
+
+    /**
+     * Download state for an embedded image that requires a network fetch (remote Conch `shell://`
+     * or HTTP(S)). Returns null for local images that load automatically without a tap.
+     */
+    fun peekImageDownload(link: String, occurrence: String? = null): MarkdownImageDownload? {
+        if (!markdownImageRequiresDownload(link)) return null
+        val target = markdownImageSnapshotKey(link) ?: return null
+        val key = occurrence?.let { "$it\n$target" } ?: return MarkdownImageDownload.Idle
+        imageDownloads[key]?.let { return it }
+        states[key]?.takeIf { it.attachment != null }?.let { return MarkdownImageDownload.Ready(it) }
+        synchronized(lock) {
+            resolvedImageDownloads[key]?.let { return it }
+            val known = cache.peek(key)?.let { snapshot ->
+                MarkdownImageDownload.Ready(MarkdownImage(snapshot.image, snapshotSha256 = snapshot.sha256))
+            } ?: MarkdownImageDownload.Idle
+            resolvedImageDownloads[key] = known
+            return known
+        }
+    }
+
+    /** Starts (or retries) downloading an on-demand remote image for [link] at [occurrence]. */
+    fun startDownload(link: String, occurrence: String) {
+        startLoad(link, occurrence)
     }
 
     /** Each message occurrence freezes its first successful read, independently of later writes. */
@@ -101,29 +140,74 @@ internal class ShellMarkdownMedia(
         startLoad(link, occurrence)?.await()
     }
 
-    /** Admit every parsed slot immediately, without serializing later slots behind network IO. */
+    /**
+     * Admits local slots immediately; remote images wait for an explicit tap unless a durable
+     * snapshot already exists on disk.
+     */
     fun preload(link: String, occurrence: String) {
+        if (markdownImageRequiresDownload(link)) return
         startLoad(link, occurrence)
     }
 
     private fun startLoad(link: String, occurrence: String): Deferred<Unit>? {
         val target = markdownImageSnapshotKey(link) ?: return null
         val key = "$occurrence\n$target"
-        if (states[key]?.attachment != null) return null
-        // Parsing admits the read. A streaming reparse or an offscreen slot must not cancel it.
+        val existingReady = states[key]?.takeIf { it.attachment != null }
+            ?: synchronized(lock) { (resolvedImageDownloads[key] as? MarkdownImageDownload.Ready)?.image }
+        if (existingReady != null) {
+            if (imageDownloads[key] !is MarkdownImageDownload.Ready) {
+                imageDownloads[key] = MarkdownImageDownload.Ready(existingReady)
+            }
+            if (states[key]?.attachment == null) {
+                states[key] = existingReady
+            }
+            return null
+        }
+        synchronized(lock) { inFlight[key] }?.let { running ->
+            running.start()
+            return running
+        }
+        imageDownloads[key] = MarkdownImageDownload.Downloading(0L, 0L)
+        // Parsing or an explicit tap admits the read. A streaming reparse or an offscreen slot must not cancel it.
         val task = synchronized(lock) {
             inFlight[key] ?: scope.async(start = CoroutineStart.LAZY) {
-                val snapshot = try {
-                    cache.load(key) { fetch(link) }
+                var lastReportedLoaded = -1L
+                var lastReportedTotal = -1L
+                var lastReportedNanos = 0L
+                val onProgress: (Long, Long) -> Unit = { loaded, total ->
+                    val now = System.nanoTime()
+                    val reachedEnd = total > 0L && loaded >= total
+                    val shouldPublish = loaded == 0L ||
+                        reachedEnd ||
+                        total != lastReportedTotal ||
+                        loaded - lastReportedLoaded >= 32 * 1024L ||
+                        now - lastReportedNanos >= 40_000_000L
+                    if (shouldPublish) {
+                        lastReportedLoaded = loaded
+                        lastReportedTotal = total
+                        lastReportedNanos = now
+                        scope.launch(Dispatchers.Main.immediate) {
+                            if (imageDownloads[key] is MarkdownImageDownload.Downloading) {
+                                imageDownloads[key] = MarkdownImageDownload.Downloading(loaded, total)
+                            }
+                        }
+                    }
+                }
+                val outcome = try {
+                    val snapshot = cache.load(key) { fetch(link, onProgress) }
+                    MarkdownImageDownload.Ready(MarkdownImage(snapshot.image, snapshotSha256 = snapshot.sha256))
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
-                    null
+                } catch (failure: Exception) {
+                    MarkdownImageDownload.Failed(failure.message?.takeIf { it.isNotBlank() } ?: "Image download failed")
                 }
                 withContext(Dispatchers.Main.immediate) {
-                    states[key] = if (snapshot != null) {
-                        MarkdownImage(snapshot.image, snapshotSha256 = snapshot.sha256)
-                    } else MarkdownImage(failed = true)
+                    states[key] = when (outcome) {
+                        is MarkdownImageDownload.Ready -> outcome.image
+                        else -> MarkdownImage(failed = true)
+                    }
+                    imageDownloads[key] = outcome
+                    synchronized(lock) { resolvedImageDownloads[key] = outcome }
                 }
             }.also { job ->
                 inFlight[key] = job
@@ -151,21 +235,35 @@ internal class ShellMarkdownMedia(
         }
     }
 
-    private suspend fun fetch(link: String): ToolImageAttachment = fetchInto(link, store)
+    private suspend fun fetch(
+        link: String,
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+    ): ToolImageAttachment = fetchInto(link, store, onProgress)
 
     /** One read path per destination kind, so a spelling opens the same bytes everywhere. */
-    private suspend fun fetchInto(link: String, imageStore: ToolImageStore): ToolImageAttachment {
+    private suspend fun fetchInto(
+        link: String,
+        imageStore: ToolImageStore,
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+    ): ToolImageAttachment {
         return when (val destination = resolveMarkdownDestination(link)) {
             is MarkdownDestination.File -> fetchLocal(destination.target, imageStore)
-            is MarkdownDestination.Device -> fetchShell(destination.link, imageStore)
-            is MarkdownDestination.Web -> fetchWeb(destination.url, imageStore)
+            is MarkdownDestination.Device -> fetchShell(destination.link, imageStore, onProgress)
+            is MarkdownDestination.Web -> fetchWeb(destination.url, imageStore, onProgress)
             null -> throw IOException("Unsupported image destination")
         }
     }
 
-    private suspend fun fetchWeb(url: String, imageStore: ToolImageStore): ToolImageAttachment {
-        val bytes = HttpClient.getBytes(url, maxBytes = ToolImageStore.MAX_IMAGE_BYTES)
-            ?: throw IOException("Image download failed")
+    private suspend fun fetchWeb(
+        url: String,
+        imageStore: ToolImageStore,
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+    ): ToolImageAttachment {
+        val bytes = HttpClient.getBytesWithProgress(
+            url = url,
+            maxBytes = ToolImageStore.MAX_IMAGE_BYTES,
+            onProgress = onProgress,
+        ) ?: throw IOException("Image download failed")
         val mime = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             .also { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }
             .outMimeType?.takeIf { it.startsWith("image/") }
@@ -189,7 +287,11 @@ internal class ShellMarkdownMedia(
         return file.inputStream().use { imageStore.persistStream(it, mime, "markdown") }
     }
 
-    private suspend fun fetchShell(target: ShellMediaLink, imageStore: ToolImageStore = store): ToolImageAttachment {
+    private suspend fun fetchShell(
+        target: ShellMediaLink,
+        imageStore: ToolImageStore = store,
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+    ): ToolImageAttachment {
         if (target.server.equals(LOCAL_SANDBOX_SERVER, ignoreCase = true)) {
             if (!sandboxEnabled()) throw IOException("Local Sandbox is disabled")
             val manager = sandbox() ?: throw IOException("Local Sandbox is unavailable")
@@ -206,6 +308,56 @@ internal class ShellMarkdownMedia(
         val device = devices().firstOrNull { it.name.equals(target.server, ignoreCase = true) }
             ?: throw IOException("Unknown shell device")
         if (device.type == "ssh") throw IOException("SSH devices do not serve images")
+        val endpoint = FileTransferEndpoint(
+            device.name,
+            client = ShellClient(device.serverUrl.trimEnd('/'), device.apiKey, device.conchPublicKey),
+        )
+        val supportsTransfer = try {
+            endpoint.checkSupport()
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IllegalStateException) {
+            false
+        }
+        if (supportsTransfer) {
+            val info = endpoint.info(target.path)
+            val actual = info.transferString("path")
+            val size = info.transferLong("size")
+            val hash = info.transferString("sha256").lowercase()
+            if (size !in 1..ToolImageStore.MAX_IMAGE_BYTES) throw IOException("Image size is out of bounds")
+            require(MARKDOWN_FILE_SHA256.matches(hash)) { "Invalid image source metadata" }
+            onProgress(0L, size)
+            val stagingDir = previewDirectory.apply { mkdirs() }
+            val staging = File.createTempFile(".markdown-image-", ".tmp", stagingDir)
+            try {
+                val digest = MessageDigest.getInstance("SHA-256")
+                var offset = 0L
+                FileOutputStream(staging).use { output ->
+                    while (offset < size) {
+                        currentCoroutineContext().ensureActive()
+                        val chunk = endpoint.read(actual, offset, size)
+                        check(chunk.size == minOf(TRANSFER_CHUNK_BYTES.toLong(), size - offset).toInt()) {
+                            "Source returned an invalid image chunk"
+                        }
+                        output.write(chunk)
+                        digest.update(chunk)
+                        offset += chunk.size
+                        onProgress(offset, size)
+                    }
+                    output.fd.sync()
+                }
+                val computed = digest.digest().joinToString("") { "%02x".format(it) }
+                check(computed.equals(hash, ignoreCase = true)) { "Image changed during transfer" }
+                val mime = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    .also { BitmapFactory.decodeFile(staging.absolutePath, it) }
+                    .outMimeType?.takeIf { it.startsWith("image/") }
+                    ?: throw IOException("Unsupported image type")
+                return staging.inputStream().use { imageStore.persistStream(it, mime, "markdown") }
+            } finally {
+                staging.delete()
+            }
+        }
         val result = ConchBackend(device).viewImage(target.path)
         result.error?.let { throw IOException(it) }
         return imageStore.persistBase64(result.data, result.mimeType, "markdown")

@@ -1,8 +1,11 @@
 package com.newoether.agora.ui.chat.message
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,6 +49,8 @@ import com.newoether.agora.ui.chat.MEDIA_LOADING_INDICATOR_STROKE_WIDTH
 import com.newoether.agora.ui.chat.MEDIA_STATE_CROSSFADE_MILLIS
 import com.newoether.agora.ui.chat.MediaLoadPresentation
 import com.newoether.agora.ui.chat.toMediaLoadPresentation
+import com.newoether.agora.ui.common.LocalSnackbarMessage
+import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,59 +71,136 @@ import org.intellij.markdown.ast.findChildOfType
 
 /** Generated-image geometry and media transitions, shared by Markdown block and inline slots. */
 @Composable
-internal fun MarkdownImageThumbnail(link: String, image: MarkdownImage, onClick: () -> Unit) {
+internal fun MarkdownImageThumbnail(
+    link: String,
+    image: MarkdownImage,
+    onClick: () -> Unit,
+    download: MarkdownImageDownload? = null,
+    onDownloadClick: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
+    val notify = LocalSnackbarMessage.current
+    val motionPolicy = LocalAgoraMotionPolicy.current
     val pixels = with(LocalDensity.current) { 300.dp.roundToPx().coerceAtLeast(1) }
-    val request = remember(context, image.attachment?.path, pixels) {
-        image.attachment?.path?.let { ImageRequest.Builder(context).data(File(it)).size(pixels, pixels).build() }
+    val effectiveImage = (download as? MarkdownImageDownload.Ready)?.image ?: image
+    val request = remember(context, effectiveImage.attachment?.path, pixels) {
+        effectiveImage.attachment?.path?.let { ImageRequest.Builder(context).data(File(it)).size(pixels, pixels).build() }
     }
     val painter = rememberAsyncImagePainter(request)
     val target = when {
-        image.failed -> MediaLoadPresentation.FAILED
+        download == null && effectiveImage.failed -> MediaLoadPresentation.FAILED
         request == null -> MediaLoadPresentation.LOADING
         else -> painter.state.toMediaLoadPresentation()
     }
     var presented by remember(link) { mutableStateOf<MediaLoadPresentation?>(null) }
     LaunchedEffect(target) { presented = target }
+    var downloadRequested by remember(link) { mutableStateOf(false) }
+    var wasDownloading by remember(link) { mutableStateOf(false) }
+    if (download is MarkdownImageDownload.Downloading) {
+        wasDownloading = true
+    }
+    LaunchedEffect(download, downloadRequested) {
+        when (download) {
+            is MarkdownImageDownload.Ready -> downloadRequested = false
+            is MarkdownImageDownload.Failed -> {
+                if (downloadRequested) {
+                    downloadRequested = false
+                    notify(download.message)
+                }
+            }
+            else -> Unit
+        }
+    }
     val background = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    val imageLoaded = presented == MediaLoadPresentation.LOADED
+    val canStartDownload = download != null &&
+        onDownloadClick != null &&
+        (download is MarkdownImageDownload.Idle || download is MarkdownImageDownload.Failed)
     Box(
         modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f)
-            .clip(RoundedCornerShape(16.dp)).background(background),
+            .clip(RoundedCornerShape(16.dp)).background(background)
+            .clickable(enabled = imageLoaded || canStartDownload) {
+                if (imageLoaded) {
+                    onClick()
+                } else if (canStartDownload) {
+                    downloadRequested = true
+                    onDownloadClick?.invoke()
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         if (request != null) Image(
             painter = painter,
             contentDescription = stringResource(R.string.tool_view_image),
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().clickable(
-                enabled = presented == MediaLoadPresentation.LOADED, onClick = onClick,
-            ),
-        )
-        Crossfade(
-            targetState = presented,
-            animationSpec = tween(MEDIA_STATE_CROSSFADE_MILLIS, easing = LinearEasing),
-            label = "markdownImageContent",
             modifier = Modifier.fillMaxSize(),
-        ) { state ->
-            when (state) {
-                MediaLoadPresentation.LOADING -> Box(
-                    Modifier.fillMaxSize().background(background), contentAlignment = Alignment.Center,
+        )
+        if (download != null) {
+            val fadeMillis = if (motionPolicy.reduceMotion) 0 else MEDIA_STATE_CROSSFADE_MILLIS
+            val decodeFailed = download is MarkdownImageDownload.Ready && presented == MediaLoadPresentation.FAILED
+            AnimatedVisibility(
+                visible = !imageLoaded,
+                enter = fadeIn(tween(fadeMillis)),
+                exit = fadeOut(tween(fadeMillis)),
+                modifier = Modifier.fillMaxSize(),
+                label = "markdownImageDownloadBackdrop",
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize().background(background),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    MotionAwareCircularProgressIndicator(
-                        modifier = Modifier.size(28.dp), strokeWidth = MEDIA_LOADING_INDICATOR_STROKE_WIDTH,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    if (decodeFailed) {
+                        Icon(
+                            Icons.Rounded.BrokenImage,
+                            stringResource(R.string.attachment_copy_failed_image),
+                            modifier = Modifier.size(36.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                        )
+                    }
                 }
-                MediaLoadPresentation.FAILED -> Box(
-                    Modifier.fillMaxSize().background(background), contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.BrokenImage, stringResource(R.string.attachment_copy_failed_image),
-                        modifier = Modifier.size(36.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                    )
+            }
+            val showBadge = when (download) {
+                is MarkdownImageDownload.Idle, is MarkdownImageDownload.Failed -> true
+                is MarkdownImageDownload.Downloading -> true
+                is MarkdownImageDownload.Ready -> wasDownloading && !imageLoaded && !decodeFailed
+            }
+            val badgeState = when (download) {
+                is MarkdownImageDownload.Downloading ->
+                    MediaOverlayBadgeState.Downloading(download.loaded, download.total)
+                is MarkdownImageDownload.Ready -> MediaOverlayBadgeState.Downloading(1L, 1L)
+                is MarkdownImageDownload.Idle, is MarkdownImageDownload.Failed -> MediaOverlayBadgeState.Download
+            }
+            MarkdownMediaOverlayBadge(
+                visible = showBadge,
+                state = badgeState,
+            )
+        } else {
+            Crossfade(
+                targetState = presented,
+                animationSpec = tween(MEDIA_STATE_CROSSFADE_MILLIS, easing = LinearEasing),
+                label = "markdownImageContent",
+                modifier = Modifier.fillMaxSize(),
+            ) { state ->
+                when (state) {
+                    MediaLoadPresentation.LOADING -> Box(
+                        Modifier.fillMaxSize().background(background), contentAlignment = Alignment.Center,
+                    ) {
+                        MotionAwareCircularProgressIndicator(
+                            modifier = Modifier.size(28.dp), strokeWidth = MEDIA_LOADING_INDICATOR_STROKE_WIDTH,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    MediaLoadPresentation.FAILED -> Box(
+                        Modifier.fillMaxSize().background(background), contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.BrokenImage, stringResource(R.string.attachment_copy_failed_image),
+                            modifier = Modifier.size(36.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                        )
+                    }
+                    else -> Spacer(Modifier.fillMaxSize())
                 }
-                else -> Spacer(Modifier.fillMaxSize())
             }
         }
     }
