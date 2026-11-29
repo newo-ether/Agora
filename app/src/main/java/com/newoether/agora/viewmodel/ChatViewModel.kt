@@ -70,8 +70,15 @@ class ChatViewModel(
     internal val askUser: AskUserController,
     private val mcpRegistry: com.newoether.agora.mcp.McpRegistry,
     // Process-scoped chat runtime shared by every client (see [ChatRuntime]).
-    private val chatRuntime: ChatRuntime,
+    internal val chatRuntime: ChatRuntime,
 ) : AndroidViewModel(application) {
+
+    val userDocumentManager: com.newoether.agora.data.UserDocumentManager by lazy {
+        com.newoether.agora.data.UserDocumentManager(
+            appContext,
+            com.newoether.agora.data.local.DocumentDatabase.getInstance(appContext).documentEmbeddingDao(),
+        )
+    }
 
     val settings: SettingsRepository = settingsRepository
 
@@ -80,7 +87,7 @@ class ChatViewModel(
      * branch-selection and stuck-message logic live in [ConversationRepository]; managers
      * receive the repository (not raw DAO) for a uniform boundary.
      */
-    private val convRepo: ConversationRepository = conversationRepository
+    internal val convRepo: ConversationRepository = conversationRepository
     private val conversationWorkspaces = ConversationWorkspaceStore(
         conversations = conversationRepository,
         settings = settingsRepository,
@@ -198,8 +205,8 @@ class ChatViewModel(
             settings = settings,
             scope = viewModelScope,
             currentVersion = ::getCurrentVersion,
-            checkUpdate = UpdateChecker::check,
-            onUpdateFound = { _updateDialogData.value = it },
+            checkUpdate = { null },
+            onUpdateFound = { /* update checking disabled in fork */ },
             startAutoBackup = dataControl::startAutoBackup,
             startSemanticIndex = ragManager::startPostList,
         )
@@ -218,7 +225,7 @@ class ChatViewModel(
     // Per-conversation generation lifecycle (IO scope, job, slot, race-free stop/persist tokens)
     // lives in [ConversationGenerationState], one per conversation via [generationRegistry].
 
-    private val generationManager: GenerationManager get() = chatRuntime.generationManager
+    internal val generationManager: GenerationManager get() = chatRuntime.generationManager
     private val semanticSearchService by lazy {
         SemanticSearchService(
             settings = settings,
@@ -258,7 +265,7 @@ class ChatViewModel(
     fun getProviderInstanceOrNull(name: String): LlmProvider? = providerRegistry.getInstanceOrNull(name)
 
     internal val scrollRequests = ScrollRequestCoordinator()
-    private val selectionController: ConversationSelectionController by lazy {
+    internal val selectionController: ConversationSelectionController by lazy {
         ConversationSelectionController(
             scope = viewModelScope,
             conversations = convRepo,
@@ -645,11 +652,7 @@ class ChatViewModel(
     fun getCurrentVersion(): String {
         return try { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }
     }
-    suspend fun checkForUpdates(): UpdateInfo? {
-        return withContext(Dispatchers.IO) {
-            UpdateChecker.check(getCurrentVersion())
-        }
-    }
+    suspend fun checkForUpdates(): UpdateInfo? = null
     suspend fun semanticSearch(query: String, limit: Int = 20) =
         semanticSearchService.search(query, limit)
     suspend fun searchMessages(query: String, limit: Int = 20) = convRepo.searchMessages(query, limit)

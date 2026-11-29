@@ -512,11 +512,12 @@ class RagToolProvider(
             return@withContext emptyList()
         }
         val queryEmbedding = if (config.type == com.newoether.agora.data.EmbeddingModelType.LOCAL) {
-            if (!LlamaEngine.isModelReady(config.localFilePath)) {
-                DebugLog.w("AgoraVM", "GM RAG: local model not ready")
+            if (config.localFilePath.isBlank() || !java.io.File(config.localFilePath).exists()) {
+                DebugLog.w("AgoraVM", "GM RAG: local model file missing: ${config.localFilePath}")
                 return@withContext emptyList()
             }
-            LlamaEngine.computeEmbedding(query, config.localFilePath)
+            com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbedding(query, config.localFilePath)
+                ?: LlamaEngine.computeEmbedding(query, config.localFilePath)
         } else {
             val apiKey = resolveEmbeddingApiKey(ctx)
             if (apiKey == null) {

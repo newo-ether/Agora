@@ -1,7 +1,7 @@
 package com.newoether.agora.speech
 
-/** Which sherpa-onnx offline model family a preset loads; decides the recognizer config shape. */
-internal enum class LocalSpeechModelKind { SENSE_VOICE, QWEN3_ASR, NEMO_TRANSDUCER }
+/** Which sherpa-onnx or LiteRT offline model family a preset loads; decides the recognizer config shape. */
+internal enum class LocalSpeechModelKind { SENSE_VOICE, QWEN3_ASR, NEMO_TRANSDUCER, WHISPER_LITERT }
 
 /** One file of a model, pinned by size and SHA-256 so either mirror yields identical bytes. */
 internal data class LocalSpeechModelFile(val path: String, val size: Long, val sha256: String)
@@ -43,6 +43,21 @@ internal enum class LocalSpeechSource(val id: String, val host: String) {
 
 internal object LocalSpeechModels {
     val all: List<LocalSpeechModel> = listOf(
+        LocalSpeechModel(
+            id = "whisper-tiny-litert-i8",
+            displayName = "Whisper Tiny (LiteRT)",
+            kind = LocalSpeechModelKind.WHISPER_LITERT,
+            repo = "litert-community/whisper-tiny",
+            revision = "9d0bc311c487b282cd37dc846a0a75624e0bcd74",
+            files = listOf(
+                LocalSpeechModelFile(
+                    "whisper_tiny_30s_i8.litertlm",
+                    41_804_416L,
+                    "d05301586d65db0d1fda9db3fe2937e9497730748788b5ce97819d34180b9156",
+                ),
+            ),
+            languages = listOf("en", "zh", "de", "es", "ru", "ko", "fr", "ja", "pt", "tr", "pl", "ca", "nl", "ar", "sv", "it", "id", "hi", "vi"),
+        ),
         LocalSpeechModel(
             // The original 2024-07-17 export. The 2025-09-09 Cantonese fine-tune emits no punctuation
             // even with ITN on (see the sherpa-onnx SenseVoice model page).

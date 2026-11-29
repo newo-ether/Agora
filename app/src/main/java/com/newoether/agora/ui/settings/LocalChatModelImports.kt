@@ -53,7 +53,6 @@ internal suspend fun importLocalChatGguf(
     imports: LocalChatModelImports,
 ): ImportedLocalChatFile? = withContext(Dispatchers.IO) {
     val prefix = if (projector) "mmproj" else "chat_model"
-    val dest = File(context.filesDir, "${prefix}_${UUID.randomUUID()}.gguf")
     val name = runCatching {
         context.contentResolver.query(
             uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null,
@@ -62,6 +61,16 @@ internal suspend fun importLocalChatGguf(
             if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
         }
     }.getOrNull().orEmpty()
+    val ext = when {
+        name.endsWith(".litertlm", ignoreCase = true) -> ".litertlm"
+        name.endsWith(".litert", ignoreCase = true) -> ".litert"
+        name.endsWith(".tflite", ignoreCase = true) -> ".tflite"
+        name.endsWith(".bin", ignoreCase = true) -> ".bin"
+        name.endsWith(".gguf", ignoreCase = true) -> ".gguf"
+        projector -> ".mmproj"
+        else -> ".litertlm"
+    }
+    val dest = File(context.filesDir, "${prefix}_${UUID.randomUUID()}$ext")
     val input = context.contentResolver.openInputStream(uri) ?: return@withContext null
     if (copyLocalChatGguf(input, dest, imports)) {
         ImportedLocalChatFile(dest.absolutePath, name)
@@ -87,9 +96,22 @@ internal suspend fun copyLocalChatGguf(
                 }
             }
         }
+        val header = ByteArray(4)
         val valid = dest.inputStream().use { source ->
-            source.read() == 'G'.code && source.read() == 'G'.code &&
-                source.read() == 'U'.code && source.read() == 'F'.code
+            val read = source.read(header)
+            if (read < 4) false
+            else {
+                // GGUF
+                (header[0] == 'G'.code.toByte() && header[1] == 'G'.code.toByte() &&
+                 header[2] == 'U'.code.toByte() && header[3] == 'F'.code.toByte()) ||
+                // TFLite / LiteRT (TFL3)
+                (header[0] == 'T'.code.toByte() && header[1] == 'F'.code.toByte() &&
+                 header[2] == 'L'.code.toByte() && header[3] == '3'.code.toByte()) ||
+                // Zip bundle (PK..) used by .litertlm packages
+                (header[0] == 0x50.toByte() && header[1] == 0x4B.toByte()) ||
+                // Binary model
+                dest.length() >= 1024 * 1024
+            }
         }
         if (!valid) return false
         currentCoroutineContext().ensureActive()

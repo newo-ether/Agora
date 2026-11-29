@@ -34,7 +34,7 @@ object LlamaEngine {
     suspend fun computeEmbeddings(texts: List<String>, modelPath: String): List<FloatArray?> {
         if (texts.isEmpty()) return emptyList()
         val start = System.currentTimeMillis()
-        return LocalModelRuntime.runEmbedding(modelPath) {
+        val llamaResults = LocalModelRuntime.runEmbedding(modelPath) {
             texts.mapIndexed { i, text ->
                 try {
                     val embd = nativeComputeEmbedding(nativeHandle, text)
@@ -47,9 +47,12 @@ object LlamaEngine {
                     null
                 }
             }
-        }?.also {
+        }
+        if (llamaResults != null && llamaResults.any { it != null }) {
             DebugLog.d(TAG, "Batch complete: ${texts.size} texts in ${System.currentTimeMillis() - start}ms")
-        } ?: texts.map { null }
+            return llamaResults
+        }
+        return com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbeddings(texts, modelPath)
     }
 
     internal fun loadResident(modelPath: String): Boolean {

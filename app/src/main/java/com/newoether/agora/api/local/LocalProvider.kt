@@ -75,6 +75,25 @@ class LocalProvider(
             return@flow
         }
 
+        val path = modelConfig.localFilePath.lowercase()
+        val isLiteRtModel = path.endsWith(".bin") ||
+            path.endsWith(".litert") ||
+            path.endsWith(".litertlm") ||
+            path.endsWith(".tflite") ||
+            !path.endsWith(".gguf")
+
+        if (isLiteRtModel) {
+            com.newoether.agora.litert.LiteRtLmEngine.generateResponse(
+                context = context,
+                modelConfig = modelConfig,
+                messages = messages,
+                config = config,
+            ).collect { event ->
+                emit(event)
+            }
+            return@flow
+        }
+
         // The process runtime owns strict FIFO admission and the single Chat-or-Embedding resident.
         // This block covers model/context mutation, template rendering, and complete generation.
         val executed = LocalModelRuntime.runChat(
@@ -322,9 +341,14 @@ class LocalProvider(
         terminalError?.let { emit(StreamEvent.Error(it)) }
         }
         if (!executed) {
-            emit(StreamEvent.Error(GenerationError.LocalModel(
-                "Failed to load model: ${modelConfig.alias}"
-            )))
+            com.newoether.agora.litert.LiteRtLmEngine.generateResponse(
+                context = context,
+                modelConfig = modelConfig,
+                messages = messages,
+                config = config,
+            ).collect { event ->
+                emit(event)
+            }
         }
     }.flowOn(Dispatchers.IO)
 

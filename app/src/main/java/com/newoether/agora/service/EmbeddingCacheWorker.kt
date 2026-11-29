@@ -415,7 +415,12 @@ class EmbeddingCacheWorker(
             candidate.message.text.take(Constants.MAX_EMBEDDING_TEXT_LENGTH)
         }
         val embeddings = if (model.type == EmbeddingModelType.LOCAL) {
-            LlamaEngine.computeEmbeddings(texts, model.localFilePath)
+            val litertResults = com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbeddings(texts, model.localFilePath)
+            if (litertResults.isNotEmpty() && litertResults.all { it != null }) {
+                litertResults
+            } else {
+                LlamaEngine.computeEmbeddings(texts, model.localFilePath)
+            }
         } else {
             val (apiKey, baseUrl) = requireNotNull(remoteConfig)
             EmbeddingClient.computeEmbeddings(
