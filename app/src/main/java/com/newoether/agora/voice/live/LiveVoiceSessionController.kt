@@ -1,5 +1,6 @@
 package com.newoether.agora.voice.live
 
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,9 +83,18 @@ class LiveVoiceSessionController {
      */
     @Synchronized
     fun start(context: android.content.Context, config: LiveVoiceConfig, apiKey: String, toolBridge: LiveToolBridge? = null) {
-        if (_state.value != LiveVoiceState.IDLE) return
+        Log.i(TAG, "start called: state=${_state.value}, provider='${config.provider}', model='${config.model}', keyLength=${apiKey.length}")
+        if (_state.value != LiveVoiceState.IDLE) {
+            Log.w(TAG, "start ignored: session is not IDLE (${_state.value})")
+            return
+        }
         if (apiKey.isBlank() || config.model.isBlank()) {
-            scope.launch { turns.emit(LiveVoiceTurn.Error("Live Voice is not fully configured.")) }
+            val err = when {
+                apiKey.isBlank() -> "No API key configured for provider '${config.provider}'"
+                else -> "Live Voice model is not selected"
+            }
+            Log.e(TAG, "start aborted: $err")
+            scope.launch { turns.emit(LiveVoiceTurn.Error(err)) }
             return
         }
         _state.value = LiveVoiceState.CONNECTING
@@ -92,6 +102,7 @@ class LiveVoiceSessionController {
         _assistantTranscript.value = ""
         userTurnBuffer.setLength(0)
         assistantTurnBuffer.setLength(0)
+        Log.i(TAG, "Initializing LiveVoiceAudioManager and LiveVoiceStreamer")
         // Playback starts inside startCapture() once the shared audio session id is known, so the
         // AudioTrack is built once with the right session (no mid-session rebuild / underrun storm).
         val am = LiveVoiceAudioManager(context.applicationContext).also { audio = it }
@@ -106,11 +117,19 @@ class LiveVoiceSessionController {
         ).also { streamer = it }
 
         collectJob = scope.launch {
+            Log.i(TAG, "Subscribing to LiveVoiceStreamer events")
             s.createStream().collect { event ->
                 when (event) {
-                    is LiveStreamEvent.Connected -> _state.value = LiveVoiceState.ACTIVE
-                    is LiveStreamEvent.Disconnected -> stop()
+                    is LiveStreamEvent.Connected -> {
+                        Log.i(TAG, "Session connected and ACTIVE")
+                        _state.value = LiveVoiceState.ACTIVE
+                    }
+                    is LiveStreamEvent.Disconnected -> {
+                        Log.i(TAG, "Session disconnected")
+                        stop()
+                    }
                     is LiveStreamEvent.Error -> {
+                        Log.e(TAG, "Session error: ${event.message}")
                         turns.emit(LiveVoiceTurn.Error(event.message)); stop()
                     }
                     is LiveStreamEvent.InputTranscription -> {
@@ -182,6 +201,7 @@ class LiveVoiceSessionController {
 
     @Synchronized
     fun stop() {
+        Log.i(TAG, "stop called: activeState=${_state.value}")
         flushExchange()
         videoManager?.stop(); videoManager = null
         _videoSource.value = LiveVideoSource.NONE
@@ -199,5 +219,9 @@ class LiveVoiceSessionController {
         assistantTurnBuffer.setLength(0)
         if (user.isEmpty() && assistant.isEmpty()) return
         messageSink?.invoke(user, assistant)
+    }
+
+    companion object {
+        private const val TAG = "LiveVoiceController"
     }
 }

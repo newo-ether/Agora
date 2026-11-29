@@ -46,16 +46,37 @@ internal class LiveVoiceToolBridge(
                     put("description", fn.description)
                     if (params != null) {
                         val obj = JSONObject(params)
-                        // Gemini rejects an empty properties object in a function parameters schema.
-                        if (obj.optJSONObject("properties")?.length() == 0) {
-                            obj.remove("properties"); obj.remove("required")
-                        }
+                        sanitizeSchemaForGemini(obj)
                         put("parameters", obj)
                     }
                 },
             )
         }
         return arr
+    }
+
+    private fun sanitizeSchemaForGemini(obj: JSONObject) {
+        obj.remove("additionalProperties")
+        obj.remove("\$schema")
+        val keys = obj.keys().asSequence().toList()
+        for (key in keys) {
+            when (val value = obj.opt(key)) {
+                is JSONObject -> {
+                    if (key == "properties" && value.length() == 0) {
+                        obj.remove("properties")
+                        obj.remove("required")
+                    } else {
+                        sanitizeSchemaForGemini(value)
+                    }
+                }
+                is JSONArray -> {
+                    for (i in 0 until value.length()) {
+                        val item = value.optJSONObject(i)
+                        if (item != null) sanitizeSchemaForGemini(item)
+                    }
+                }
+            }
+        }
     }
 
     override suspend fun execute(name: String, argumentsJson: String): String {

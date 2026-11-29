@@ -12,8 +12,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class LiveVoiceConfig(
     val enabled: Boolean = false,
-    val provider: String = "",
-    val model: String = "",
+    val provider: String = "Google",
+    val model: String = "gemini-2.0-flash-exp",
     val voiceName: String = DEFAULT_VOICE,
     val systemInstruction: String = "",
 ) {
@@ -28,13 +28,15 @@ data class LiveVoiceConfig(
          * even before a model refetch; unioned with whatever the provider's live model list returns.
          */
         val GOOGLE_LIVE_MODELS = listOf(
+            "gemini-2.0-flash-exp",
+            "gemini-2.0-flash-realtime-exp",
+            "gemini-2.5-flash-native-audio-latest",
+            "gemini-2.5-flash-native-audio-preview-12-2025",
             "gemini-3.8-live",
             "gemini-3.8-live-extended-thinking",
             "gemini-3.1-flash-live-preview",
             "gemini-3.5-live-translate-preview",
             "gemini-3.5-transcribe-live",
-            "gemini-2.5-flash-native-audio-latest",
-            "gemini-2.5-flash-native-audio-preview-12-2025",
         )
 
         /**

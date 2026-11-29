@@ -54,6 +54,8 @@ class LiveVoiceStreamer(
     }
 
     fun createStream(): Flow<LiveStreamEvent> = callbackFlow {
+        val sanitizedKey = if (apiKey.length > 8) "${apiKey.take(4)}...${apiKey.takeLast(4)}" else "***"
+        Log.i(TAG, "Creating WebSocket to Google BidiGenerateContent, model=$modelId, key=$sanitizedKey")
         val url = "wss://generativelanguage.googleapis.com/ws/" +
             "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=$apiKey"
         val request = Request.Builder().url(url).build()
@@ -80,11 +82,19 @@ class LiveVoiceStreamer(
 
                 override fun onClosed(ws: WebSocket, code: Int, reason: String) {
                     Log.w(TAG, "WS onClosed code=$code reason=$reason")
-                    trySend(LiveStreamEvent.Disconnected); close()
+                    if (code != 1000) {
+                        trySend(LiveStreamEvent.Error(reason.ifBlank { "Live Voice closed unexpectedly (code $code)" }))
+                    } else {
+                        trySend(LiveStreamEvent.Disconnected)
+                    }
+                    close()
                 }
 
                 override fun onClosing(ws: WebSocket, code: Int, reason: String) {
                     Log.w(TAG, "WS onClosing code=$code reason=$reason")
+                    if (code != 1000 && reason.isNotBlank()) {
+                        trySend(LiveStreamEvent.Error(reason))
+                    }
                 }
 
                 private fun handleIncoming(text: String) {

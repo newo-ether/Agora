@@ -419,7 +419,8 @@ class AssistantOverlayService : Service() {
             if (!config.enabled || config.model.isBlank()) {
                 responseView?.text = getString(R.string.live_voice_needs_key); return@launch
             }
-            val key = container.settingsRepository.resolveActiveKey(config.provider).orEmpty()
+            val effectiveProvider = config.provider.ifBlank { com.newoether.agora.util.Constants.PROVIDER_GOOGLE }
+            val key = container.settingsRepository.resolveActiveKey(effectiveProvider).orEmpty()
             if (key.isBlank()) { responseView?.text = getString(R.string.live_voice_needs_key); return@launch }
             responseView?.text = getString(R.string.live_voice_connecting)
             val bridge = runCatching {
@@ -435,7 +436,7 @@ class AssistantOverlayService : Service() {
                 )
                 container.chatRuntime.generationManager.buildLiveToolBridge(ctx)
             }.getOrNull()
-            controller.start(applicationContext, config, key, bridge)
+            controller.start(applicationContext, config.copy(provider = effectiveProvider), key, bridge)
             updateLiveButtons()
             observeLiveSession()
         }

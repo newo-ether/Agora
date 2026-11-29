@@ -2,6 +2,7 @@ package com.newoether.agora.ui.settings
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -92,12 +93,26 @@ fun SettingsLiveVoicePage(viewModel: ChatViewModel, onBack: () -> Unit) {
         (fetchedLive + seeds).distinct()
     }
 
+    val effectiveProvider = config.provider.ifBlank { com.newoether.agora.util.Constants.PROVIDER_GOOGLE }
+
+    LaunchedEffect(controller) {
+        controller.turns.collect { turn ->
+            if (turn is com.newoether.agora.voice.live.LiveVoiceTurn.Error) {
+                Toast.makeText(ctx, turn.message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     val micPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
-            val key = viewModel.settings.resolveActiveKey(config.provider).orEmpty()
-            controller.start(ctx, config, key)
+            val key = viewModel.settings.resolveActiveKey(effectiveProvider).orEmpty()
+            if (key.isBlank()) {
+                Toast.makeText(ctx, ctx.getString(R.string.live_voice_needs_key), Toast.LENGTH_LONG).show()
+            } else {
+                controller.start(ctx, config.copy(provider = effectiveProvider), key)
+            }
         }
     }
 
@@ -108,8 +123,12 @@ fun SettingsLiveVoicePage(viewModel: ChatViewModel, onBack: () -> Unit) {
         ) {
             micPermLauncher.launch(Manifest.permission.RECORD_AUDIO); return
         }
-        val key = viewModel.settings.resolveActiveKey(config.provider).orEmpty()
-        controller.start(ctx, config, key)
+        val key = viewModel.settings.resolveActiveKey(effectiveProvider).orEmpty()
+        if (key.isBlank()) {
+            Toast.makeText(ctx, ctx.getString(R.string.live_voice_needs_key), Toast.LENGTH_LONG).show()
+            return
+        }
+        controller.start(ctx, config.copy(provider = effectiveProvider), key)
     }
 
     CollapsingSettingsScaffold(title = stringResource(R.string.settings_live_voice), onBack = onBack) {

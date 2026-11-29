@@ -45,12 +45,15 @@ internal fun ComposerLiveVoiceButton(
     // Hidden unless the user enabled + configured Live Voice.
     if (!config.enabled || config.model.isBlank()) return
 
+    val effectiveProvider = config.provider.ifBlank { com.newoether.agora.util.Constants.PROVIDER_GOOGLE }
+
     val micPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
             viewModel.installVoiceMessageSink()
-            controller.start(ctx, config, viewModel.settings.resolveActiveKey(config.provider).orEmpty(), viewModel.buildLiveToolBridge())
+            val key = viewModel.settings.resolveActiveKey(effectiveProvider).orEmpty()
+            controller.start(ctx, config.copy(provider = effectiveProvider), key, viewModel.buildLiveToolBridge())
         } else {
             Toast.makeText(ctx, ctx.getString(R.string.assistant_voice_needs_mic), Toast.LENGTH_SHORT).show()
         }
@@ -62,14 +65,9 @@ internal fun ComposerLiveVoiceButton(
             if (active) {
                 controller.stop()
             } else {
-                val key = viewModel.settings.resolveActiveKey(config.provider).orEmpty()
+                val key = viewModel.settings.resolveActiveKey(effectiveProvider).orEmpty()
                 if (key.isBlank()) {
                     Toast.makeText(ctx, ctx.getString(R.string.live_voice_needs_key), Toast.LENGTH_LONG).show()
-                    runCatching {
-                        ctx.startActivity(
-                            Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
                     return@IconButton
                 }
                 if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO)
@@ -78,7 +76,7 @@ internal fun ComposerLiveVoiceButton(
                     micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 } else {
                     viewModel.installVoiceMessageSink()
-                    controller.start(ctx, config, key, viewModel.buildLiveToolBridge())
+                    controller.start(ctx, config.copy(provider = effectiveProvider), key, viewModel.buildLiveToolBridge())
                 }
             }
         },
