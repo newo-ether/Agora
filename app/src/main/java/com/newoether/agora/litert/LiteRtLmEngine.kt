@@ -76,19 +76,25 @@ object LiteRtLmEngine {
         lastError = null
 
         val backends: List<Pair<String, Backend>> = when (preferredBackend.uppercase()) {
-            "TENSOR", "GOOGLE_TENSOR" -> listOf(
+            "TENSOR", "GOOGLE_TENSOR", "NPU" -> listOf(
+                "Pixel NPU (/vendor/lib64)" to Backend.NPU("/vendor/lib64"),
+                "Pixel NPU" to Backend.NPU(),
                 "Google Tensor NPU" to Backend.GOOGLE_TENSOR(),
                 "GPU" to Backend.GPU(),
                 "CPU" to Backend.CPU(),
             )
             "GPU" -> listOf(
                 "GPU" to Backend.GPU(),
+                "Pixel NPU (/vendor/lib64)" to Backend.NPU("/vendor/lib64"),
+                "Pixel NPU" to Backend.NPU(),
                 "CPU" to Backend.CPU(),
             )
             "CPU" -> listOf(
                 "CPU" to Backend.CPU(),
             )
             else -> listOf(
+                "Pixel NPU (/vendor/lib64)" to Backend.NPU("/vendor/lib64"),
+                "Pixel NPU" to Backend.NPU(),
                 "Google Tensor NPU" to Backend.GOOGLE_TENSOR(),
                 "GPU" to Backend.GPU(),
                 "CPU" to Backend.CPU(),
@@ -114,14 +120,14 @@ object LiteRtLmEngine {
         val errors = mutableListOf<String>()
 
         for ((name, backend) in backends) {
-            // Attempt 1: Full multimodal config with cache dir
+            // Attempt 1: Full multimodal config (vision + audio on same backend)
             try {
                 Log.i(TAG, "Attempting to load LiteRT-LM on $name (multimodal): ${modelFile.name}")
                 val config = EngineConfig(
                     modelPath = canonical,
                     backend = backend,
                     visionBackend = backend,
-                    audioBackend = Backend.CPU(),
+                    audioBackend = backend,
                     maxNumTokens = contextLimit,
                     maxNumImages = 1,
                     cacheDir = cachePath,
@@ -139,7 +145,32 @@ object LiteRtLmEngine {
                 lastError = t
             }
 
-            // Attempt 2: Minimal config fallback
+            // Attempt 2: Vision-only multimodal config (no audio)
+            try {
+                Log.i(TAG, "Attempting to load LiteRT-LM on $name (vision only): ${modelFile.name}")
+                val config = EngineConfig(
+                    modelPath = canonical,
+                    backend = backend,
+                    visionBackend = backend,
+                    audioBackend = null,
+                    maxNumTokens = contextLimit,
+                    maxNumImages = 1,
+                    cacheDir = cachePath,
+                )
+                val newEngine = Engine(config)
+                newEngine.initialize()
+                residentEngine = newEngine
+                residentPath = canonical
+                activeBackendName = name
+                Log.i(TAG, "Successfully initialized LiteRT-LM on $name (vision only)")
+                return newEngine
+            } catch (t: Throwable) {
+                Log.w(TAG, "Vision init on $name failed: ${t.message}", t)
+                errors.add("[$name vision] ${t.javaClass.simpleName}: ${t.message}")
+                lastError = t
+            }
+
+            // Attempt 3: Minimal config fallback
             try {
                 Log.i(TAG, "Attempting to load LiteRT-LM on $name (minimal): ${modelFile.name}")
                 val config = EngineConfig(
