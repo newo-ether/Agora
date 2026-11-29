@@ -255,4 +255,28 @@ class CloudSpeechProtocolTest {
         val long = CloudSpeechProtocol.errorMessage(500, """{"message":"${"x".repeat(300)}"}""")
         assertEquals(241, long.length)
     }
+
+    @Test
+    fun vercelSendsJsonBodyAndModelHeader() {
+        val request = CloudSpeechProtocol.buildRequest(
+            config(SpeechProtocols.VERCEL, "https://ai-gateway.vercel.sh/", "openai/gpt-transcribe"),
+            wav,
+            encoder,
+        )
+        assertEquals(
+            "https://ai-gateway.vercel.sh/v4/ai/transcription-model",
+            request.url.toString(),
+        )
+        assertEquals("Bearer sk-test", request.header("Authorization"))
+        assertEquals("0.0.1", request.header("ai-gateway-protocol-version"))
+        assertEquals("4", request.header("ai-transcription-model-specification-version"))
+        assertEquals("openai/gpt-transcribe", request.header("ai-model-id"))
+        val body = request.jsonBody()
+        assertEquals("audio/wav", body["mediaType"]?.jsonPrimitive?.content)
+        assertEquals(Base64.getEncoder().encodeToString(wav), body["audio"]?.jsonPrimitive?.content)
+        assertEquals(
+            "hello",
+            CloudSpeechProtocol.parseTranscript(SpeechProtocols.VERCEL, """{"text":"hello"}"""),
+        )
+    }
 }
