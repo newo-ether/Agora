@@ -95,6 +95,15 @@ class AppContainer(
     val memoryManager: MemoryManager by lazy { MemoryManager(appContext) }
     val skillManager: SkillManager by lazy { SkillManager(appContext) }
     val chatDao: ChatDao by lazy { database.chatDao() }
+    val documentDatabase: com.newoether.agora.data.local.DocumentDatabase by lazy {
+        com.newoether.agora.data.local.DocumentDatabase.getInstance(appContext)
+    }
+    val manualIndexer: com.newoether.agora.data.ManualIndexer by lazy {
+        com.newoether.agora.data.ManualIndexer(appContext, documentDatabase.documentEmbeddingDao())
+    }
+    val userDocumentManager: com.newoether.agora.data.UserDocumentManager by lazy {
+        com.newoether.agora.data.UserDocumentManager(appContext, documentDatabase.documentEmbeddingDao())
+    }
 
     // ── Repositories ──────────────────────────────────────────
 
@@ -463,12 +472,16 @@ class AppContainer(
                 val subagent = subagentToolProvider
                 val mcp = mcpToolProvider
                 val askUser = askUserController
+                val searchDocs = com.newoether.agora.tool.SearchDocumentsToolProvider(userDocumentManager)
+                val introspect = com.newoether.agora.tool.IntrospectToolProvider(manualIndexer)
                 return@run {
                     listOfNotNull(
                         phone,
                         automation,
                         subagent,
                         mcp,
+                        searchDocs,
+                        introspect,
                         com.newoether.agora.tool.AskUserToolProvider(askUser),
                     )
                 }

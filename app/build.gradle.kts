@@ -227,6 +227,7 @@ dependencies {
     implementation(libs.ktor.server.websockets)
     // Builds the WebUI's self-signed TLS certificate.
     implementation(libs.bouncycastle.pkix)
+    implementation(libs.pdfbox.android)
     testImplementation(libs.ktor.server.test.host)
     debugImplementation(libs.androidx.compose.ui.tooling)
 

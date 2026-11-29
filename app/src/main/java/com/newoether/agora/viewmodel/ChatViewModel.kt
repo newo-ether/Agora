@@ -73,6 +73,13 @@ class ChatViewModel(
     internal val chatRuntime: ChatRuntime,
 ) : AndroidViewModel(application) {
 
+    val userDocumentManager: com.newoether.agora.data.UserDocumentManager by lazy {
+        com.newoether.agora.data.UserDocumentManager(
+            appContext,
+            com.newoether.agora.data.local.DocumentDatabase.getInstance(appContext).documentEmbeddingDao(),
+        )
+    }
+
     val settings: SettingsRepository = settingsRepository
 
     /**

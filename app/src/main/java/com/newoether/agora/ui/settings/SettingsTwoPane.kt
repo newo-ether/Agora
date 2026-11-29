@@ -396,6 +396,7 @@ internal fun SettingsDestination(
         "search" -> SettingsSearchPage(viewModel, onBack)
         "memory" -> SettingsMemoryPage(viewModel, onBack)
         "skills" -> SettingsSkillsPage(viewModel, onBack)
+        "ragdocs" -> SettingsRagDocumentsPage(viewModel, onBack)
         "datacontrol" -> SettingsDataControlPage(viewModel, onBack)
         "usage" -> SettingsUsagePage(viewModel, onBack)
         "appearance" -> SettingsAppearancePage(viewModel, onBack)
