@@ -248,6 +248,10 @@ class ChatViewModel(
 
     fun refreshMcpServer(serverId: String) = mcpRegistry.refresh(serverId)
 
+    fun signInMcpServer(serverId: String) {
+        viewModelScope.launch { mcpRegistry.signIn(serverId) }
+    }
+
     fun refreshMcpServersOnPageEntry() = mcpRegistry.refreshOnPageEntry()
 
     override fun onCleared() {
