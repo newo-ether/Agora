@@ -43,3 +43,6 @@ app/src/main/assets/manual/
 /.claude/
 signing.properties
 AGENTS.md
+*.apk
+*.apk.idsig
+
