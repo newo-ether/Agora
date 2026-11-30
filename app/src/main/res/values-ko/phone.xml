@@ -106,4 +106,5 @@
     <string name="phone_claim_request">“%1$s” 대화가 이 휴대폰의 제어를 요청합니다.</string>
     <string name="phone_claim_request_untitled">대화가 이 휴대폰의 제어를 요청합니다.</string>
     <string name="phone_claim_always">이번 앱 세션 동안 항상 허용</string>
+    <string name="phone_claim_denied">사용자가 제어 요청을 거부했습니다</string>
 </resources>

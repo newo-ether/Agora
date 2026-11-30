@@ -106,4 +106,5 @@
     <string name="phone_claim_request">“%1$s” yêu cầu điều khiển điện thoại này.</string>
     <string name="phone_claim_request_untitled">Một cuộc trò chuyện yêu cầu điều khiển điện thoại này.</string>
     <string name="phone_claim_always">Cho phép trong phiên ứng dụng này</string>
+    <string name="phone_claim_denied">Người dùng từ chối quyền điều khiển</string>
 </resources>

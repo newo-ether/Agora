@@ -106,4 +106,5 @@
     <string name="phone_claim_request">“%1$s” requests control of this phone.</string>
     <string name="phone_claim_request_untitled">A conversation requests control of this phone.</string>
     <string name="phone_claim_always">Allow for this app session</string>
+    <string name="phone_claim_denied">Claim denied by user</string>
 </resources>

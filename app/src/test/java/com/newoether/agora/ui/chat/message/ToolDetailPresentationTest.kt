@@ -52,6 +52,16 @@ class ToolDetailPresentationTest {
         compose.onNodeWithText("dex_class:Lahw;", substring = true).assertExists()
     }
 
+    @Test fun phoneClaimFailureCopyFollowsTheOutcome() {
+        val denied = segment("phone_claim", """{"error":"claim_denied","message":"claim denied"}""",
+            ToolExecutionStates.FAILED)
+        assertEquals(resources.getString(R.string.phone_claim_denied), resources.toolSummary(denied))
+        assertEquals(ToolDetailBody.Failed(resources.getString(R.string.phone_claim_denied), null), body(denied))
+        val timedOut = segment("phone_claim", """{"error":"claim_timeout","message":"claim timeout"}""",
+            ToolExecutionStates.FAILED)
+        assertEquals(resources.getString(R.string.tool_state_timeout), resources.toolSummary(timedOut))
+    }
+
     @Test fun shellKeepsCommandExitCodeAndCompletedOutputPriority() {
         val shell = segment("execute_shell_command", "{\"exit_code\":7,\"output\":\"done\"}").copy(
             toolTarget = "Device", toolProgress = "old",

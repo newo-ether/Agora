@@ -105,6 +105,20 @@ internal fun Resources.toolDetailPresentation(segment: MessageSegment): ToolDeta
     )
 }
 
+/**
+ * Phone claim failures whose copy belongs to resources. A timeout stays a timeout so an
+ * unanswered approval card never reads as a refusal by the user.
+ */
+internal fun Resources.phoneClaimFailureSummary(presentation: ToolPresentation): String? {
+    if (presentation.kind != ToolKind.PHONE || presentation.toolName != "phone_claim") return null
+    val error = ((presentation.result as? JsonObject)?.get("error") as? JsonPrimitive)?.contentOrNull
+    return when (error) {
+        "claim_denied" -> getString(R.string.phone_claim_denied)
+        "claim_timeout" -> getString(R.string.tool_state_timeout)
+        else -> null
+    }
+}
+
 /** Tool kinds whose card must state which device executed the call. */
 internal fun ToolKind.runsOnShellServer(): Boolean = when (this) {
     ToolKind.SHELL_LIST,
@@ -222,7 +236,8 @@ private fun Resources.toolDetailBody(presentation: ToolPresentation): ToolDetail
             presentation.liveFraction,
         )
         ToolPresentationState.FAILED -> ToolDetailBody.Failed(
-            presentation.errorMessage ?: if (presentation.kind == ToolKind.FILE_TRANSFER) fileTransferSummary(presentation)
+            phoneClaimFailureSummary(presentation) ?: presentation.errorMessage
+                ?: if (presentation.kind == ToolKind.FILE_TRANSFER) fileTransferSummary(presentation)
                 else getString(R.string.tool_call_failed), presentation.liveOutput,
         )
         // Shell kinds settle TIMED_OUT through the Shell body above; this only backstops other kinds.

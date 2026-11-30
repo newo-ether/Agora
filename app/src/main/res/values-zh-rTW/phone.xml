@@ -106,4 +106,5 @@
     <string name="phone_claim_request">「%1$s」申請控制本機。</string>
     <string name="phone_claim_request_untitled">有對話申請控制本機。</string>
     <string name="phone_claim_always">本次執行期間一律允許</string>
+    <string name="phone_claim_denied">使用者拒絕了控制請求</string>
 </resources>

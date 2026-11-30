@@ -106,4 +106,5 @@
     <string name="phone_claim_request">„%1$s“ fordert die Steuerung dieses Geräts an.</string>
     <string name="phone_claim_request_untitled">Eine Unterhaltung fordert die Steuerung dieses Geräts an.</string>
     <string name="phone_claim_always">Für diese App-Sitzung erlauben</string>
+    <string name="phone_claim_denied">Steuerung vom Nutzer abgelehnt</string>
 </resources>

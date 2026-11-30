@@ -5,6 +5,7 @@ import com.newoether.agora.model.RunEffectIdentity
 import com.newoether.agora.model.ToolImageAttachment
 import com.newoether.agora.tool.ToolExecutionResult
 import com.newoether.agora.tool.ToolProvider
+import com.newoether.agora.viewmodel.ConfirmationOutcome
 import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -29,8 +30,9 @@ internal class PhoneToolProvider(
     private val status: suspend (String?) -> Unit,
     private val operating: suspend (suspend () -> ToolExecutionResult) -> ToolExecutionResult = { it() },
     private val releaseControl: suspend (Long) -> Boolean = { true },
-    /** Asks the user to approve a new claim; returns false when denied. */
-    private val approve: suspend (RunEffectIdentity, String) -> Boolean = { _, _ -> true },
+    /** Asks the user to approve a new claim; a refusal and an unanswered card stay distinct. */
+    private val approve: suspend (RunEffectIdentity, String) -> ConfirmationOutcome =
+        { _, _ -> ConfirmationOutcome.ALLOWED },
 ) : ToolProvider {
     private var executionMode = "accessibility"
     private val executing = AtomicBoolean(false)
@@ -81,7 +83,11 @@ internal class PhoneToolProvider(
                     if (!accepts(identity)) throw PhoneFailure("stale_identity")
                     // A reclaim by the current holder needs no new approval.
                     if (permit == null && config.confirmClaim) {
-                        if (!approve(identity, conversationTitle)) throw PhoneFailure("claim_denied")
+                        when (approve(identity, conversationTitle)) {
+                            ConfirmationOutcome.ALLOWED -> Unit
+                            ConfirmationOutcome.DENIED -> throw PhoneFailure("claim_denied")
+                            ConfirmationOutcome.TIMED_OUT -> throw PhoneFailure("claim_timeout")
+                        }
                         if (!accepts(identity)) throw PhoneFailure("stale_identity")
                         lease.claimRefusal(identity)?.let { return@run refused(it) }
                         if (locked()) throw PhoneFailure("screen_locked")

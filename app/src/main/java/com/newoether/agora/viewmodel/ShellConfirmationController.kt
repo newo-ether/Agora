@@ -28,6 +28,9 @@ sealed interface ShellActionDetail {
     data class Edit(override val path: String, val edits: List<ShellFileEdit>) : ShellActionDetail
 }
 
+/** How an approval prompt settled. A phone claim tells a refusal apart from an unanswered card. */
+enum class ConfirmationOutcome { ALLOWED, DENIED, TIMED_OUT }
+
 /**
  * Coordinates user confirmation of shell commands issued by remote MCP / shell servers and the
  * local sandbox.
@@ -88,25 +91,26 @@ class ShellConfirmationController internal constructor(
         description: String = "",
     ): Boolean {
         if (!confirmEnabled.value) return true
-        return prompt(PendingShellCommand(0, server, summary, CompletableDeferred(), conversationId, detail, description))
+        return prompt(PendingShellCommand(0, server, summary, CompletableDeferred(), conversationId, detail, description)) ==
+            ConfirmationOutcome.ALLOWED
     }
 
     /**
      * Asks before a phone_claim. Gated by Phone Use's own setting rather than the shell one, and
      * trusted separately, so "always allow" on a shell server never admits phone control.
      */
-    suspend fun confirmPhone(label: String, summary: String, conversationId: String?): Boolean =
+    suspend fun confirmPhone(label: String, summary: String, conversationId: String?): ConfirmationOutcome =
         prompt(PendingShellCommand(0, label, summary, CompletableDeferred(), conversationId, phone = true))
 
     private fun PendingShellCommand.trustKey() = if (phone) PHONE_TRUST_KEY else server
 
-    private suspend fun prompt(request: PendingShellCommand): Boolean {
+    private suspend fun prompt(request: PendingShellCommand): ConfirmationOutcome {
         val key = request.trustKey()
-        if (sessionAllowedServers.contains(key)) return true
+        if (sessionAllowedServers.contains(key)) return ConfirmationOutcome.ALLOWED
         return promptMutex.withLock {
             // Re-check after the wait: the user may have trusted this target while an
             // earlier conversation's prompt was up.
-            if (sessionAllowedServers.contains(key)) return@withLock true
+            if (sessionAllowedServers.contains(key)) return@withLock ConfirmationOutcome.ALLOWED
             val deferred = request.deferred
             val promptId = nextPromptId.getAndIncrement()
             _pendingShellCommand.value = request.copy(id = promptId)
@@ -116,9 +120,13 @@ class ShellConfirmationController internal constructor(
                 // Allow/Deny actions; the command runs only on an explicit answer. The timeout is
                 // the final bound so an unanswered request cannot hold the tool loop forever, and
                 // Activity recreation keeps this process-scoped prompt alive as before.
-                withTimeout(Constants.SHELL_CONFIRM_TIMEOUT_MS) { deferred.await() }
+                if (withTimeout(Constants.SHELL_CONFIRM_TIMEOUT_MS) { deferred.await() }) {
+                    ConfirmationOutcome.ALLOWED
+                } else {
+                    ConfirmationOutcome.DENIED
+                }
             } catch (e: TimeoutCancellationException) {
-                false
+                ConfirmationOutcome.TIMED_OUT
             } finally {
                 val pending = _pendingShellCommand.value
                 if (pending?.deferred === deferred) {
