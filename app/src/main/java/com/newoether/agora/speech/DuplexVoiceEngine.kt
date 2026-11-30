@@ -13,6 +13,7 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
@@ -52,6 +53,8 @@ internal class StreamingVadStateMachine(
     private val fallbackSilenceMs: Long = FALLBACK_SILENCE_MS,
     private val hardBargeInMs: Long = VoiceBargeInClassifier.HARD_BARGE_IN_MS,
     private val maxUtteranceMs: Long = MAX_UTTERANCE_MS,
+    private val playbackSpeechStartFrames: Int = PLAYBACK_SPEECH_START_FRAMES,
+    private val playbackHardBargeInMs: Long = VoiceBargeInClassifier.PLAYBACK_HARD_BARGE_IN_MS,
 ) {
     private val preRoll = ArrayDeque<ShortArray>(preRollFrames + 1)
     private val utterancePcm = ByteArrayOutputStream(SpeechAudioFormat.BYTES_PER_SECOND * 6)
@@ -64,6 +67,7 @@ internal class StreamingVadStateMachine(
     private var utteranceTotalMs = 0L
     private var hardBargeInFired = false
     private var smartTurnRequestedForPause = false
+    private var startedDuringPlayback = false
     private var generation = 0
 
     val isSpeaking: Boolean get() = inSpeech
@@ -76,16 +80,23 @@ internal class StreamingVadStateMachine(
     /**
      * Advances the state machine by one 32 ms frame.
      * [isSpeechFrame] comes from Silero VAD (`compute(frame) >= threshold`).
+     *
+     * [duringPlayback] marks frames captured while the assistant's voice plays. Onset then needs a
+     * longer run of speech, because residual echo arrives in short bursts. An utterance that starts
+     * over playback cuts the assistant off sooner and skips Smart Turn until it does: the user's
+     * voice is partly cancelled with the echo, and a pause there must not split the interruption
+     * into fragments that each fall short of the cutoff.
      */
-    fun onFrame(frame: ShortArray, isSpeechFrame: Boolean): List<VadStepEvent> {
+    fun onFrame(frame: ShortArray, isSpeechFrame: Boolean, duringPlayback: Boolean = false): List<VadStepEvent> {
         val events = mutableListOf<VadStepEvent>()
         if (!inSpeech) {
             if (preRoll.size >= preRollFrames) preRoll.removeFirst()
             preRoll.addLast(frame.copyOf())
             if (isSpeechFrame) {
                 onsetCounter++
-                if (onsetCounter >= speechStartFrames) {
+                if (onsetCounter >= if (duringPlayback) playbackSpeechStartFrames else speechStartFrames) {
                     inSpeech = true
+                    startedDuringPlayback = duringPlayback
                     generation++
                     speechMs = onsetCounter * frameDurationMs
                     silenceMs = 0L
@@ -116,13 +127,15 @@ internal class StreamingVadStateMachine(
                 smartTurnRequestedForPause = false
                 generation++
             }
-            if (!hardBargeInFired && speechMs >= hardBargeInMs) {
+            val cutoffMs = if (startedDuringPlayback) playbackHardBargeInMs else hardBargeInMs
+            if (!hardBargeInFired && speechMs >= cutoffMs) {
                 hardBargeInFired = true
                 events += VadStepEvent.HardBargeIn
             }
         } else {
             silenceMs += frameDurationMs
-            if (!smartTurnRequestedForPause && silenceMs >= smartTurnSilenceMs) {
+            val smartTurnAllowed = !startedDuringPlayback || hardBargeInFired
+            if (smartTurnAllowed && !smartTurnRequestedForPause && silenceMs >= smartTurnSilenceMs) {
                 smartTurnRequestedForPause = true
                 events += VadStepEvent.EvaluateSmartTurn(
                     generation = generation,
@@ -164,6 +177,7 @@ internal class StreamingVadStateMachine(
         utteranceTotalMs = 0L
         hardBargeInFired = false
         smartTurnRequestedForPause = false
+        startedDuringPlayback = false
         generation++
         utterancePcm.reset()
         utteranceFloats.clear()
@@ -185,6 +199,7 @@ internal class StreamingVadStateMachine(
         const val FRAME_DURATION_MS = 32L // 512 / 16000 = 32 ms
         const val PRE_ROLL_FRAMES = 10 // 320 ms pre-roll
         const val SPEECH_START_MIN_FRAMES = 2 // 64 ms
+        const val PLAYBACK_SPEECH_START_FRAMES = 8 // 256 ms, still inside the 320 ms pre-roll
         const val SMART_TURN_SILENCE_MS = 500L
         const val FALLBACK_SILENCE_MS = 1_600L
         const val MAX_UTTERANCE_MS = 30_000L
@@ -260,6 +275,13 @@ internal class DuplexVoiceEngine(
      */
     fun setAiPlaybackActive(active: Boolean) {
         speechGateActive.set(active)
+    }
+
+    @Volatile private var bargeInHoldUntilMs = 0L
+
+    /** Ignores new speech onsets over playback for [durationMs], e.g. right after volume is restored. */
+    fun holdOffBargeIn(durationMs: Long) {
+        bargeInHoldUntilMs = SystemClock.elapsedRealtime() + durationMs
     }
 
     /**
@@ -364,6 +386,8 @@ internal class DuplexVoiceEngine(
         val frameSize = StreamingVadStateMachine.VAD_WINDOW_SAMPLES
         val frame = ShortArray(frameSize)
         val floatFrame = FloatArray(frameSize)
+        var windowFrames = 0
+        var windowMaxProb = 0f
         try {
             while (running.get() && sessionGen.get() == myGen) {
                 var readTotal = 0
@@ -388,17 +412,36 @@ internal class DuplexVoiceEngine(
 
                 val prob = runCatching { activeVad.compute(floatFrame) }.getOrDefault(0f)
                 val playback = speechGateActive.get()
-                val threshold = if (playback) bargeInSensitivity.playbackVadThreshold else VAD_THRESHOLD_IDLE
-                val isSpeech = prob >= threshold && (!playback || bargeInEnabled)
+                val userSpeaking = synchronized(stateMachineLock) { stateMachine.isSpeaking }
+                // The strict playback threshold only guards onset. Once the user is speaking the
+                // assistant is ducked, its echo is gone, and the user's own voice is partly
+                // cancelled with it, so the idle threshold keeps their frames counting.
+                val threshold = if (playback && !userSpeaking) bargeInSensitivity.playbackVadThreshold else VAD_THRESHOLD_IDLE
+                val heldOff = playback && !userSpeaking && SystemClock.elapsedRealtime() < bargeInHoldUntilMs
+                val isSpeech = prob >= threshold && (!playback || bargeInEnabled) && !heldOff
 
                 // While AI is speaking and user is not interrupting, let playback audio drive the
                 // spectrum instead of microphone background noise.
-                if (!speechGateActive.get() || isSpeech || synchronized(stateMachineLock) { stateMachine.isSpeaking }) {
+                if (!playback || isSpeech || userSpeaking) {
                     listener.onSpectrum(spectrumAnalyzer.processPcm16(frame, frameSize, SpeechAudioFormat.SAMPLE_RATE))
                 }
 
                 val events = synchronized(stateMachineLock) {
-                    stateMachine.onFrame(frame, isSpeech)
+                    stateMachine.onFrame(frame, isSpeech, duringPlayback = playback)
+                }
+                windowMaxProb = maxOf(windowMaxProb, prob)
+                if (++windowFrames >= DIAGNOSTIC_WINDOW_FRAMES) {
+                    if (windowMaxProb >= 0.2f) {
+                        DebugLog.voiceStage("vad window max=${"%.2f".format(windowMaxProb)} playback=$playback speaking=$userSpeaking")
+                    }
+                    windowFrames = 0
+                    windowMaxProb = 0f
+                }
+                if (VadStepEvent.SpeechStarted in events) {
+                    DebugLog.voiceStage("speech onset prob=${"%.2f".format(prob)} playback=$playback")
+                }
+                if (VadStepEvent.HardBargeIn in events) {
+                    DebugLog.voiceStage("hard barge-in prob=${"%.2f".format(prob)}")
                 }
                 for (event in events) {
                     dispatchEvent(event, myGen)
@@ -421,6 +464,7 @@ internal class DuplexVoiceEngine(
                 smartTurnExecutor.execute {
                     if (!running.get() || sessionGen.get() != myGen) return@execute
                     val result = smartTurn.predictEndOfTurn(event.samples)
+                    DebugLog.voiceStage("smart turn p=${"%.2f".format(result.probability)} completed=${result.completed}")
                     if (!running.get() || sessionGen.get() != myGen) return@execute
                     val ready = synchronized(stateMachineLock) {
                         stateMachine.onSmartTurnResult(event.generation, result)
@@ -431,6 +475,7 @@ internal class DuplexVoiceEngine(
                 }
             }
             is VadStepEvent.UtteranceReady -> {
+                DebugLog.voiceStage("utterance ready by silence speech=${event.speechDurationMs}ms")
                 listener.onUtteranceReady(event.pcm16Le, event.floatSamples, event.speechDurationMs)
             }
         }
@@ -533,5 +578,6 @@ internal class DuplexVoiceEngine(
         private const val TAG = "DuplexVoiceEngine"
         private const val VAD_ASSET = "speech/silero_vad.onnx"
         private const val VAD_THRESHOLD_IDLE = 0.50f
+        private const val DIAGNOSTIC_WINDOW_FRAMES = 94 // about 3 s
     }
 }

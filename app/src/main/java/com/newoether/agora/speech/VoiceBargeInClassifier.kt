@@ -17,6 +17,9 @@ internal enum class BargeInAction {
  */
 internal object VoiceBargeInClassifier {
     const val HARD_BARGE_IN_MS = 1_600L
+
+    /** Cutoff for speech that started over playback; it already passed the stricter onset gate. */
+    const val PLAYBACK_HARD_BARGE_IN_MS = 700L
     const val MIN_VALID_SPEECH_MS = 350L
 
     private val punctuationOrSpaces = Regex("[\\s\\p{P}\\p{S}]+")

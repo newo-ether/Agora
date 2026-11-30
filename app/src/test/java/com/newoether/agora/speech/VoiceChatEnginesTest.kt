@@ -191,6 +191,37 @@ class VoiceChatEnginesTest {
         assertFalse(sm.isSpeaking)
     }
 
+    @Test
+    fun vadStateMachineOverPlaybackNeedsLongerOnsetAndHoldsSmartTurnUntilCutoff() {
+        val sm = StreamingVadStateMachine(
+            preRollFrames = 10,
+            speechStartFrames = 2,
+            smartTurnSilenceMs = 96L,
+            fallbackSilenceMs = 320L,
+            hardBargeInMs = 1_600L,
+            playbackSpeechStartFrames = 4,
+            playbackHardBargeInMs = 224L,
+        )
+        val frame = ShortArray(512) { 800 }
+
+        // A 3-frame echo burst over playback never starts speech, though it would when idle.
+        repeat(3) { assertTrue(sm.onFrame(frame, isSpeechFrame = true, duringPlayback = true).isEmpty()) }
+        sm.onFrame(frame, isSpeechFrame = false, duringPlayback = true)
+        assertFalse(sm.isSpeaking)
+
+        // 4 frames start it (128 ms); a 128 ms pause asks no Smart Turn before the cutoff.
+        val events = (1..4).flatMap { sm.onFrame(frame, isSpeechFrame = true, duringPlayback = true) }
+        assertTrue(VadStepEvent.SpeechStarted in events)
+        val pause = (1..4).flatMap { sm.onFrame(frame, isSpeechFrame = false, duringPlayback = true) }
+        assertTrue(pause.none { it is VadStepEvent.EvaluateSmartTurn })
+
+        // Speech resumes: 224 ms in total reaches the playback cutoff, then Smart Turn is allowed.
+        val resumed = (1..3).flatMap { sm.onFrame(frame, isSpeechFrame = true, duringPlayback = true) }
+        assertEquals(1, resumed.count { it is VadStepEvent.HardBargeIn })
+        val after = (1..3).flatMap { sm.onFrame(frame, isSpeechFrame = false) }
+        assertTrue(after.any { it is VadStepEvent.EvaluateSmartTurn })
+    }
+
     // -------------------------------------------------------------------------
     // VoiceBargeInClassifier
     // -------------------------------------------------------------------------

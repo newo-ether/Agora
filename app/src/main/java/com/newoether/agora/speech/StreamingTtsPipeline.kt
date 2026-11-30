@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -46,6 +47,9 @@ internal class StreamingTtsPipeline(
     private var speakingNow = false
     @Volatile
     private var ducked = false
+    @Volatile
+    private var gain = 1.0f
+    private var rampJob: Job? = null
 
     val isSpeaking: Boolean get() = speakingNow
 
@@ -54,8 +58,7 @@ internal class StreamingTtsPipeline(
         stopNow()
         val abort = AtomicBoolean(false)
         val channel = Channel<String>(capacity = Channel.UNLIMITED)
-        ducked = false
-        player.setVolume(1.0f)
+        setGainNow(1.0f)
         player.reset()
         synchronized(lock) {
             activeAbort = abort
@@ -82,20 +85,47 @@ internal class StreamingTtsPipeline(
     fun playThinkingChime() {
         if (speakingNow) return
         val chime = VoiceSpectrumAnalyzer.generateThinkingChimePcm16(24_000)
-        player.setVolume(if (ducked) DUCK_GAIN else 1.0f)
         player.writePcm16(chime, sampleRate = 24_000)
     }
 
-    /** Immediately lowers playback volume when user speech starts (stage 1 barge-in). */
+    /** Fades playback down when user speech starts (stage 1 barge-in). */
     fun duck() {
         ducked = true
-        player.setVolume(DUCK_GAIN)
+        rampTo(DUCK_GAIN, DUCK_RAMP_MS)
     }
 
-    /** Restores full playback volume after a false alarm or backchannel acknowledgement. */
+    /** Fades full playback volume back in after a false alarm or backchannel acknowledgement. */
     fun unduck() {
         ducked = false
-        player.setVolume(1.0f)
+        rampTo(1.0f, UNDUCK_RAMP_MS)
+    }
+
+    /**
+     * Steps the gain toward [target] so the voice never jumps between levels. A newer ramp replaces
+     * the running one and starts from wherever that one reached.
+     */
+    private fun rampTo(target: Float, durationMs: Long) {
+        synchronized(lock) {
+            rampJob?.cancel()
+            val start = gain
+            rampJob = scope.launch {
+                for (step in 1..RAMP_STEPS) {
+                    delay(durationMs / RAMP_STEPS)
+                    gain = start + (target - start) * step / RAMP_STEPS
+                    player.setVolume(gain)
+                }
+            }
+        }
+    }
+
+    private fun setGainNow(value: Float) {
+        synchronized(lock) {
+            rampJob?.cancel()
+            rampJob = null
+        }
+        ducked = false
+        gain = value
+        player.setVolume(value)
     }
 
     /** Immediately halts synthesis and flushes audio playback (stage 2 barge-in or hangup). */
@@ -112,7 +142,7 @@ internal class StreamingTtsPipeline(
         job?.cancel()
         player.stopNow()
         systemEngine.stop()
-        ducked = false
+        setGainNow(1.0f)
         setSpeaking(false)
     }
 
@@ -182,5 +212,8 @@ internal class StreamingTtsPipeline(
     companion object {
         private const val TAG = "StreamingTtsPipeline"
         const val DUCK_GAIN = 0.14f
+        private const val DUCK_RAMP_MS = 80L
+        private const val UNDUCK_RAMP_MS = 160L
+        private const val RAMP_STEPS = 8
     }
 }

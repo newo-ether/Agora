@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Stop
@@ -34,6 +33,7 @@ import com.newoether.agora.data.TextToSpeechConfig
 import com.newoether.agora.speech.LocalTtsModels
 import com.newoether.agora.speech.SpeechLanguages
 import com.newoether.agora.ui.icons.AgoraMicFilledIcon
+import com.newoether.agora.ui.icons.VoiceWaveformIcon
 import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.SpeechInputState
 import com.newoether.agora.viewmodel.SpeechOutputState
@@ -154,7 +154,7 @@ internal fun SttTestSettingsItem(
         },
         leadingContent = {
             Icon(
-                imageVector = if (isRecording) Icons.Rounded.GraphicEq else AgoraMicFilledIcon,
+                imageVector = if (isRecording) VoiceWaveformIcon else AgoraMicFilledIcon,
                 contentDescription = null,
                 tint = accentTint,
             )
@@ -240,7 +240,7 @@ internal fun TtsTestSettingsItem(
         },
         leadingContent = {
             Icon(
-                imageVector = if (isSpeaking) Icons.Rounded.GraphicEq else Icons.Rounded.RecordVoiceOver,
+                imageVector = if (isSpeaking) VoiceWaveformIcon else Icons.Rounded.RecordVoiceOver,
                 contentDescription = null,
                 tint = accentTint,
             )

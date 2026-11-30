@@ -238,7 +238,7 @@ class VoiceChatController internal constructor(
                     _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
                     startSessionObservers(mySession)
                 }
-                DebugLog.d(TAG, "Voice Chat started (stt=${sttConfig.type}, tts=${ttsConfig.type})")
+                DebugLog.voiceStage("session started stt=${sttConfig.type} tts=${ttsConfig.type}")
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
@@ -377,7 +377,7 @@ class VoiceChatController internal constructor(
                     hardInterruptedCurrentTurn = false
                 }
                 if (aiBusy) {
-                    // Stage 1 barge-in: immediately duck AI voice so the user hears themselves clearly.
+                    // Stage 1 barge-in: duck the AI voice so the user hears themselves clearly.
                     ttsPipeline.duck()
                 }
                 _uiState.update { it.copy(phase = VoiceChatPhase.USER_SPEAKING) }
@@ -389,16 +389,9 @@ class VoiceChatController internal constructor(
             scope.launch(Dispatchers.Main.immediate) {
                 if (sessionSeq.get() != mySession) return@launch
                 val shouldCut = synchronized(turnLock) {
-                    if (speechStartedDuringAi && !hardInterruptedCurrentTurn) {
-                        hardInterruptedCurrentTurn = true
-                        true
-                    } else {
-                        false
-                    }
+                    (speechStartedDuringAi && !hardInterruptedCurrentTurn).also { if (it) hardInterruptedCurrentTurn = true }
                 }
-                if (shouldCut) {
-                    silenceAssistant()
-                }
+                if (shouldCut) silenceAssistant()
             }
         }
 
@@ -432,15 +425,14 @@ class VoiceChatController internal constructor(
     ) {
         val sttConfig = speechInput.settings.value.active
         if (sttConfig == null || sessionSeq.get() != mySession) {
+            DebugLog.voiceStage("utterance dropped config=${sttConfig != null}")
             restorePhaseAfterNoSend(mySession)
             return
         }
-        val (wasDuringAi, alreadyHardCut) = synchronized(turnLock) {
-            speechStartedDuringAi to hardInterruptedCurrentTurn
-        }
+        val (wasDuringAi, alreadyHardCut) = synchronized(turnLock) { speechStartedDuringAi to hardInterruptedCurrentTurn }
 
         if (speechDurationMs < 220L && pcm16Le.size < 6_400) {
-            if (wasDuringAi && !alreadyHardCut) ttsPipeline.unduck()
+            if (wasDuringAi && !alreadyHardCut) resumeAssistantVolume("too short ${speechDurationMs}ms")
             restorePhaseAfterNoSend(mySession)
             return
         }
@@ -454,18 +446,21 @@ class VoiceChatController internal constructor(
             if (sessionSeq.get() == mySession) {
                 val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                 emitSnackbar(appContext.getString(R.string.speech_input_failed, detail))
-                if (wasDuringAi && !alreadyHardCut) ttsPipeline.unduck()
+                if (wasDuringAi && !alreadyHardCut) resumeAssistantVolume("STT failed")
                 restorePhaseAfterNoSend(mySession)
             }
             return
         }
 
         if (sessionSeq.get() != mySession) return
+        DebugLog.voiceStage("utterance speech=${speechDurationMs}ms chars=${transcript.length} duringAi=$wasDuringAi hardCut=$alreadyHardCut")
 
         if (wasDuringAi && !alreadyHardCut) {
-            when (VoiceBargeInClassifier.classify(transcript, speechDurationMs)) {
+            val action = VoiceBargeInClassifier.classify(transcript, speechDurationMs)
+            DebugLog.voiceStage("barge-in $action")
+            when (action) {
                 BargeInAction.RESUME -> {
-                    ttsPipeline.unduck()
+                    resumeAssistantVolume("backchannel or empty")
                     restorePhaseAfterNoSend(mySession)
                     return
                 }
@@ -509,6 +504,13 @@ class VoiceChatController internal constructor(
         }
         ttsPipeline.stopNow()
         duplexEngine?.setAiPlaybackActive(false)
+    }
+
+    private fun resumeAssistantVolume(reason: String) {
+        DebugLog.voiceStage("barge-in resume reason=$reason")
+        // The restored voice's own echo is the likeliest next onset; ignoring it stops oscillation.
+        duplexEngine?.holdOffBargeIn(BARGE_IN_HOLD_OFF_MS)
+        ttsPipeline.unduck()
     }
 
     private fun restorePhaseAfterNoSend(mySession: Int) {
@@ -791,6 +793,7 @@ class VoiceChatController internal constructor(
     }
     private companion object {
         const val TAG = "VoiceChatController"
+        const val BARGE_IN_HOLD_OFF_MS = 1_000L
         const val THINKING_CHIME_DELAY_MS = 1_200L
         const val SYSTEM_STT_TURN_POLL_MS = 4_500L
     }

@@ -50,6 +50,10 @@ object DebugLog {
         }
     }
 
+    // Voice call diagnostics carry fixed event labels, VAD probabilities, durations and counts only.
+    internal fun voiceStage(event: String) {
+        runCatching { android.util.Log.i("AgoraVoice", event) }
+    }
     fun d(tag: String, msg: String) = CloudDebugLog.d(tag, msg)
     fun d(tag: String, msg: String, tr: Throwable) = CloudDebugLog.d(tag, msg, tr)
     fun e(tag: String, msg: String) = CloudDebugLog.e(tag, msg)
