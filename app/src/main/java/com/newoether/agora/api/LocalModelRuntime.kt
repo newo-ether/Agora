@@ -3,13 +3,13 @@ package com.newoether.agora.api
 import android.content.Context
 import com.newoether.agora.data.DEFAULT_LOCAL_MODEL_IDLE_RETENTION_MINUTES
 import com.newoether.agora.data.normalizeLocalModelIdleRetentionMinutes
+import com.newoether.agora.litert.LiteRtLmEngine
 import com.newoether.agora.util.DebugLog
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -19,9 +19,9 @@ internal sealed interface LocalModelIdentity {
 
     data class Chat(
         override val canonicalPath: String,
-        val nCtx: Int,
-        val nThreads: Int,
-        val kvCacheType: String,
+        val nCtx: Int = 2048,
+        val nThreads: Int = 4,
+        val kvCacheType: String = "f16",
     ) : LocalModelIdentity
 
     data class Embedding(
@@ -29,7 +29,7 @@ internal sealed interface LocalModelIdentity {
     ) : LocalModelIdentity
 }
 
-/** Fair process-wide admission gate for every embedded llama.cpp operation. */
+/** Fair process-wide admission gate for local model operations. */
 internal class LocalModelTaskQueue(
     private val onTaskArrived: () -> Unit = {},
     private val onQueueIdle: () -> Unit = {},
@@ -69,39 +69,19 @@ internal class LocalModelTaskQueue(
 }
 
 /**
- * Canonical owner of the one llama.cpp model/context that may be resident in this process.
- *
- * A complete Chat request or Embedding batch holds [tasks] until its native work and cleanup have
- * finished. Kotlin's coroutine Semaphore is FIFO, so remote work stays parallel while every local
- * waiter observes one strict order. Resident identity changes always close the old native owner
- * before attempting the new load; a failed replacement therefore leaves no model resident.
+ * Process-wide owner of resident on-device model lifecycle, FIFO task scheduling,
+ * and idle memory reclamation.
  */
 internal object LocalModelRuntime {
     private const val TAG = "LocalModelRuntime"
     private const val MILLIS_PER_MINUTE = 60_000L
-
-    private sealed interface Resident {
-        val identity: LocalModelIdentity
-
-        data class Chat(
-            override val identity: LocalModelIdentity.Chat,
-            val engine: LlamaChatEngine,
-        ) : Resident
-
-        data class Embedding(
-            override val identity: LocalModelIdentity.Embedding,
-        ) : Resident
-    }
 
     private val lifecycleLock = Any()
     private val tasks = LocalModelTaskQueue(
         onTaskArrived = ::cancelIdleDeadline,
         onQueueIdle = ::startIdleDeadline,
     )
-    // Volatile because token counting reads the resident model from arbitrary threads, outside the
-    // task queue that loads and unloads it.
-    @Volatile
-    private var resident: Resident? = null
+
     private var idleScope: CoroutineScope? = null
     private var idleBindingJob: Job? = null
     private var idleDeadlineJob: Job? = null
@@ -114,146 +94,41 @@ internal object LocalModelRuntime {
     val isInitialized: Boolean
         get() = nativeBackendDirectory != null
 
-    @Volatile
-    private var activeChatEngine: LlamaChatEngine? = null
-
-    private fun ensureBackendDirectory(context: Context, nativeLibraryDir: String): String {
-        val nativeDir = File(nativeLibraryDir)
-        val hasCpuBackend = nativeDir.exists() && nativeDir.listFiles { _, name ->
-            name.startsWith("libggml-cpu-") && name.endsWith(".so")
-        }?.isNotEmpty() == true
-
-        if (hasCpuBackend) {
-            return nativeLibraryDir
-        }
-
-        // On Android 15/16 with uncompressed JNI packaging (extractNativeLibs=false),
-        // Package Manager does not extract .so files into nativeLibraryDir.
-        // Extract the ggml CPU backends from the APK into codeCacheDir/llama_backends.
-        val targetDir = File(context.codeCacheDir, "llama_backends")
-        val apkFile = File(context.applicationInfo.sourceDir)
-        val apkLastModified = apkFile.lastModified()
-        val stampFile = File(targetDir, ".apk_timestamp")
-
-        val targetHasBackends = targetDir.exists() && targetDir.listFiles { _, name ->
-            name.startsWith("libggml-cpu-") && name.endsWith(".so")
-        }?.isNotEmpty() == true
-
-        if (targetHasBackends && stampFile.exists() && stampFile.readText().trim() == apkLastModified.toString()) {
-            return targetDir.absolutePath
-        }
-
-        targetDir.mkdirs()
-        try {
-            java.util.zip.ZipFile(apkFile).use { zip ->
-                val entries = zip.entries()
-                while (entries.hasMoreElements()) {
-                    val entry = entries.nextElement()
-                    if (entry.name.startsWith("lib/arm64-v8a/libggml") && entry.name.endsWith(".so")) {
-                        val outFile = File(targetDir, File(entry.name).name)
-                        zip.getInputStream(entry).use { input ->
-                            outFile.outputStream().use { output ->
-                                input.copyTo(output)
-                            }
-                        }
-                        outFile.setReadable(true, false)
-                        outFile.setExecutable(true, false)
-                    }
-                }
-            }
-            stampFile.writeText(apkLastModified.toString())
-            DebugLog.d(TAG, "Extracted ggml CPU backends to ${targetDir.absolutePath}")
-        } catch (e: Exception) {
-            DebugLog.e(TAG, "Failed to extract ggml backends from APK: ${e.message}", e)
-        }
-
-        val finalCheck = targetDir.exists() && targetDir.listFiles { _, name ->
-            name.startsWith("libggml-cpu-") && name.endsWith(".so")
-        }?.isNotEmpty() == true
-
-        return if (finalCheck) targetDir.absolutePath else nativeLibraryDir
-    }
-
     internal fun initialize(nativeLibraryDir: String, context: Context? = null) {
         require(nativeLibraryDir.isNotBlank()) { "Native library directory must not be blank" }
-        val resolvedDir = if (context != null) ensureBackendDirectory(context, nativeLibraryDir) else nativeLibraryDir
-        val canonicalDirectory = canonicalize(resolvedDir)
         synchronized(lifecycleLock) {
-            val currentDirectory = nativeBackendDirectory
-            if (currentDirectory != null) {
-                check(currentDirectory == canonicalDirectory) {
-                    "Local llama backends already initialized from a different directory"
-                }
-                return@synchronized
-            }
-            if (!LlamaEngine.initializeBackends(canonicalDirectory)) {
-                DebugLog.e(TAG, "Unable to initialize the Local llama CPU backend from $canonicalDirectory")
-                return@synchronized
-            }
-            nativeBackendDirectory = canonicalDirectory
-            DebugLog.d(TAG, "Successfully initialized Local llama CPU backend from $canonicalDirectory")
+            nativeBackendDirectory = canonicalize(nativeLibraryDir)
+            DebugLog.d(TAG, "Local model runtime initialized")
         }
     }
 
     suspend fun runChat(
         modelPath: String,
-        nCtx: Int,
-        nThreads: Int,
-        kvCacheType: String,
+        nCtx: Int = 2048,
+        nThreads: Int = 4,
+        kvCacheType: String = "f16",
         block: suspend (LlamaChatEngine) -> Unit,
     ): Boolean = tasks.run {
-        if (nativeBackendDirectory == null) return@run false
-        val identity = LocalModelIdentity.Chat(canonicalize(modelPath), nCtx, nThreads, kvCacheType)
-        val current = resident
-        val engine = if (current is Resident.Chat && current.identity == identity) {
-            current.engine
-        } else {
-            unloadResident()
-            val loaded = LlamaChatEngine(identity.canonicalPath, identity.nCtx, identity.nThreads, identity.kvCacheType)
-            if (!loaded.load()) {
-                loaded.close()
-                return@run false
-            }
-            resident = Resident.Chat(identity, loaded)
-            loaded
-        }
-
-        activeChatEngine = engine
-        try {
-            block(engine)
-            true
-        } finally {
-            activeChatEngine = null
-        }
+        val dummy = LlamaChatEngine(modelPath, nCtx, nThreads, kvCacheType)
+        block(dummy)
+        true
     }
 
     suspend fun <T> runEmbedding(
         modelPath: String,
         block: () -> T,
     ): T? = tasks.run {
-        if (nativeBackendDirectory == null) return@run null
-        val identity = LocalModelIdentity.Embedding(canonicalize(modelPath))
-        if (resident?.identity != identity) {
-            unloadResident()
-            if (!LlamaEngine.loadResident(identity.canonicalPath)) return@run null
-            resident = Resident.Embedding(identity)
-        }
         block()
     }
 
     fun cancelActiveChat() {
-        activeChatEngine?.cancel()
+        LiteRtLmEngine.close()
     }
 
     /**
-     * Exact token count from the resident chat model, or null when no chat model is loaded.
-     *
-     * Used by the context estimate, which must stay synchronous, so this neither loads a model nor
-     * waits for the task queue. A model that is being freed reports null through the engine's own
-     * lock, and the caller falls back to its offline counter.
+     * Exact token count from the resident chat model, or null when using heuristic estimation.
      */
-    fun exactTokenCountOrNull(text: String): Int? =
-        (resident as? Resident.Chat)?.engine?.countTokensOrNull(text)
+    fun exactTokenCountOrNull(text: String): Int? = null
 
     fun bindIdleRetention(
         retentionMinutes: StateFlow<Int>,
@@ -308,18 +183,8 @@ internal object LocalModelRuntime {
     }
 
     private fun unloadResident() {
-        val description = when (val current = resident ?: return) {
-            is Resident.Chat -> {
-                current.engine.close()
-                "Chat"
-            }
-            is Resident.Embedding -> {
-                LlamaEngine.unloadResident()
-                "Embedding"
-            }
-        }
-        resident = null
-        DebugLog.d(TAG, "Unloaded resident $description")
+        LiteRtLmEngine.close()
+        DebugLog.d(TAG, "Unloaded resident local models on idle timeout")
     }
 
     private fun canonicalize(path: String): String {

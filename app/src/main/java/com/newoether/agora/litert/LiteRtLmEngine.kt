@@ -1,7 +1,7 @@
 package com.newoether.agora.litert
 
 import android.content.Context
-import android.util.Log
+
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
@@ -86,14 +86,14 @@ object LiteRtLmEngine {
 
         val format = com.newoether.agora.data.ModelFormatDetector.detect(modelFile)
         if (format == com.newoether.agora.data.ModelFormat.GGUF) {
-            val msg = "File '${modelFile.name}' is a GGUF model, not LiteRT-LM. Configure the model engine as GGUF in settings."
-            Log.e(TAG, msg)
+            val msg = "File '${modelFile.name}' is a GGUF model. This build uses LiteRT-LM for accelerated NPU/GPU inference. Please use a .litertlm or .bin model."
+            DebugLog.e(TAG, msg)
             lastErrorMessage = msg
             return null
         }
         if (format == com.newoether.agora.data.ModelFormat.SAFETENSORS) {
             val msg = "File '${modelFile.name}' is in Safetensors format. LiteRT-LM requires a compiled .litertlm model."
-            Log.e(TAG, msg)
+            DebugLog.e(TAG, msg)
             lastErrorMessage = msg
             return null
         }
@@ -110,7 +110,7 @@ object LiteRtLmEngine {
         try {
             val modelInfo = ModelInfo.from(canonical)
             val maxContext = modelInfo.maxContextTokens()
-            Log.i(TAG, "ModelInfo: type=${modelInfo.modelType}, maxContext=$maxContext, minRuntimeVersion=${modelInfo.minRuntimeVersion()}")
+            DebugLog.d(TAG, "ModelInfo: maxContext=$maxContext")
             if (maxContext > 0 && maxTokens > maxContext) {
                 contextLimit = maxContext
             }
@@ -119,18 +119,18 @@ object LiteRtLmEngine {
             if (modalities != null) {
                 hasVision = modalities.vision
                 hasAudio = modalities.audio
-                Log.i(TAG, "Model modalities: text=${modalities.text}, vision=$hasVision, audio=$hasAudio, video=${modalities.video}")
+                DebugLog.d(TAG, "Model modalities: vision=$hasVision, audio=$hasAudio")
             }
 
             val textBackends = runCatching { modelInfo.supportedBackends(Modality.TEXT) }.getOrNull()
             if (textBackends != null) {
                 supportsNpu = textBackends.any { it == BackendType.NPU }
                 supportsGpu = textBackends.any { it == BackendType.GPU }
-                Log.i(TAG, "Model supported text backends: $textBackends (supportsNpu=$supportsNpu, supportsGpu=$supportsGpu)")
+                DebugLog.d(TAG, "Model supported backends: supportsNpu=$supportsNpu, supportsGpu=$supportsGpu")
             }
             modelInfo.close()
         } catch (e: Throwable) {
-            Log.w(TAG, "ModelInfo read failed (non-fatal): ${e.message}")
+            DebugLog.w(TAG, "ModelInfo read failed (non-fatal)", e)
         }
 
         val backends: List<Pair<String, Backend>> = when (preferredBackend.uppercase()) {
@@ -199,7 +199,7 @@ object LiteRtLmEngine {
 
             for (attempt in attempts) {
                 try {
-                    Log.i(TAG, "Attempting to load LiteRT-LM on $name [${attempt.desc}]: ${modelFile.name}")
+                    DebugLog.d(TAG, "Attempting load on $name")
                     val config = EngineConfig(
                         modelPath = canonical,
                         backend = backend,
@@ -221,10 +221,10 @@ object LiteRtLmEngine {
                     activeBackendName = if (attempt.visionBackend == null && hasVision) "$name (text only)" else name
                     activeHasVision = attempt.visionBackend != null
                     activeHasAudio = attempt.audioBackend != null
-                    Log.i(TAG, "Successfully initialized LiteRT-LM on $name [${attempt.desc}]")
+                    DebugLog.d(TAG, "Successfully initialized LiteRT-LM on $name")
                     return newEngine
                 } catch (t: Throwable) {
-                    Log.w(TAG, "Init on $name [${attempt.desc}] failed: ${t.message}", t)
+                    DebugLog.w(TAG, "Init on $name failed", t)
                     errors.add("[$name ${attempt.desc}] ${t.javaClass.simpleName}: ${t.message}")
                     lastError = t
                 }
@@ -232,7 +232,12 @@ object LiteRtLmEngine {
         }
 
         lastErrorMessage = errors.joinToString("; ")
-        Log.e(TAG, "All LiteRT-LM backends failed for ${modelFile.name}: $lastErrorMessage", lastError)
+        val err = lastError
+        if (err != null) {
+            DebugLog.e(TAG, "All LiteRT-LM backends failed", err)
+        } else {
+            DebugLog.e(TAG, "All LiteRT-LM backends failed")
+        }
         return null
     }
 
@@ -253,7 +258,7 @@ object LiteRtLmEngine {
         }
         if (engine == null) {
             val detail = lastErrorMessage ?: "Unknown initialization error"
-            Log.e(TAG, "Failed to initialize LiteRT-LM engine for ${modelConfig.alias}: $detail")
+            DebugLog.e(TAG, "Failed to initialize LiteRT-LM engine")
             emit(StreamEvent.Error(GenerationError.LocalModel("Failed to initialize LiteRT-LM engine for ${modelConfig.alias}: $detail")))
             return@flow
         }
@@ -274,7 +279,7 @@ object LiteRtLmEngine {
                 }
                 tool(openApiTool)
             } catch (e: Exception) {
-                DebugLog.w(TAG, "Failed to adapt tool ${toolDef.function.name}: ${e.message}")
+                DebugLog.w(TAG, "Failed to adapt tool", e)
                 null
             }
         } ?: emptyList()
@@ -409,7 +414,7 @@ object LiteRtLmEngine {
                 outputTokenCount = outputTokens,
             )))
         } catch (t: Throwable) {
-            DebugLog.e(TAG, "Error during LiteRT generation: ${t.message}", t)
+            DebugLog.e(TAG, "Error during LiteRT generation", t)
             emit(StreamEvent.Error(GenerationError.LocalModel("LiteRT execution error: ${t.message}")))
         } finally {
             try {
@@ -436,7 +441,7 @@ object LiteRtLmEngine {
                 conv.close()
                 text.ifBlank { null }
             } catch (t: Throwable) {
-                DebugLog.e(TAG, "Audio transcription failed: ${t.message}", t)
+                DebugLog.e(TAG, "Audio transcription failed", t)
                 null
             }
         }

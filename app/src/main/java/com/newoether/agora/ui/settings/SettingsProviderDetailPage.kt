@@ -258,12 +258,6 @@ private fun LocalProviderSettingsList(
                             onClick = { onAddModel(LocalChatModelConfig.ENGINE_LITERT_LM) },
                         )
                     }
-                    add {
-                        SettingsAddItem(
-                            label = stringResource(R.string.import_model_gguf),
-                            onClick = { onAddModel(LocalChatModelConfig.ENGINE_GGUF) },
-                        )
-                    }
                 }
             )
             SettingsGroup(

@@ -200,8 +200,8 @@
     <string name="called_n_tools">Called %1$d tools</string>
     <string name="failed_to_generate">Generation failed</string>
     <string name="generation_stopped">Generation stopped</string>
-    <string name="import_invalid_gguf_title">Invalid GGUF File</string>
-    <string name="import_invalid_gguf_desc">The selected file is not a valid GGUF model.</string>
+    <string name="import_invalid_gguf_title">Unsupported Model Format</string>
+    <string name="import_invalid_gguf_desc">GGUF models are not supported on this device. Please select a LiteRT-LM model (.litertlm or .bin) compiled for hardware acceleration (NPU/GPU).</string>
     <string name="ok">OK</string>
     <string name="citation_sources">Sources</string>
     <string name="citation_source_accessibility">Source %1$d: %2$s</string>

@@ -40,16 +40,6 @@
 # Compose
 -dontwarn androidx.compose.**
 
-# JNI (llama): native code reads these classes' fields and constructors, and calls the
-# callback methods, by name.
--keep class com.newoether.agora.api.NativeChatCallback { *; }
--keep class * implements com.newoether.agora.api.NativeChatCallback { *; }
--keep class com.newoether.agora.api.ChatTemplateToolCall { *; }
--keep class com.newoether.agora.api.ChatTemplateMessage { *; }
--keep class com.newoether.agora.api.ChatTemplateTool { *; }
--keep class com.newoether.agora.api.LlamaChatTemplateRequest { *; }
--keep class com.newoether.agora.api.ChatTemplateGrammarTrigger { *; }
--keep class com.newoether.agora.api.LlamaChatTemplateResult { *; }
 -keepclasseswithmembernames class com.newoether.agora.** { native <methods>; }
 # JNI (sherpa-onnx): native code reads config fields and builds result objects by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }

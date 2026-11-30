@@ -1,7 +1,7 @@
 package com.newoether.agora.assistant
 
 import android.content.Context
-import android.util.Log
+import com.newoether.agora.util.DebugLog
 import com.newoether.agora.AgoraApplication
 import com.newoether.agora.automation.TaskExecutionEngine
 
@@ -35,7 +35,7 @@ class AssistantController(private val app: AgoraApplication) {
     ): String {
         val container = app.awaitContainer()
         if (container == null) {
-            Log.w(TAG, "container not ready (db gate)")
+            DebugLog.w(TAG, "container not ready (db gate)")
             return "Agora is not ready yet."
         }
 
@@ -67,7 +67,7 @@ class AssistantController(private val app: AgoraApplication) {
                 is TaskExecutionEngine.Result.Failure -> "Agora error: ${r.reason}"
             }
         } catch (e: Exception) {
-            Log.e(TAG, "assistant turn failed: ${e.message}", e)
+            DebugLog.e(TAG, "assistant turn failed", e)
             "Agora error: ${e.message}"
         }
     }

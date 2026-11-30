@@ -225,19 +225,23 @@ fun WelcomeScreen(
                     } else {
                         val (modelId, aliasName, path) = imported
                         val isGguf = path.endsWith(".gguf", ignoreCase = true)
-                        localChatModels.forEach { viewModel.modelManager.deleteLocalChatModel(it.id) }
-                        viewModel.modelManager.addLocalChatModel(
-                            LocalChatModelConfig(
-                                modelId = modelId,
-                                alias = aliasName,
-                                localFilePath = path,
-                                nCtx = 8192,
-                                temperature = 1.0f,
-                                topP = 0.95f,
-                                maxTokens = 4096,
-                                engineType = if (isGguf) LocalChatModelConfig.ENGINE_GGUF else LocalChatModelConfig.ENGINE_LITERT_LM,
+                        if (isGguf) {
+                            showGgufError = true
+                        } else {
+                            localChatModels.forEach { viewModel.modelManager.deleteLocalChatModel(it.id) }
+                            viewModel.modelManager.addLocalChatModel(
+                                LocalChatModelConfig(
+                                    modelId = modelId,
+                                    alias = aliasName,
+                                    localFilePath = path,
+                                    nCtx = 8192,
+                                    temperature = 1.0f,
+                                    topP = 0.95f,
+                                    maxTokens = 4096,
+                                    engineType = LocalChatModelConfig.ENGINE_LITERT_LM,
+                                )
                             )
-                        )
+                        }
                     }
                 } catch (_: Exception) {
                     showGgufError = true
