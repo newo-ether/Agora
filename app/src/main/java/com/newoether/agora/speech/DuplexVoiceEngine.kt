@@ -59,7 +59,10 @@ internal class StreamingVadStateMachine(
 ) {
     private val preRoll = ArrayDeque<ShortArray>(preRollFrames + 1)
     private val utterancePcm = ByteArrayOutputStream(SpeechAudioFormat.BYTES_PER_SECOND * 6)
-    private val utteranceFloats = ArrayList<Float>(SpeechAudioFormat.SAMPLE_RATE * 6)
+    // Unboxed samples: a boxed List<Float> costs ~16 bytes per sample, so two minutes of speech
+    // would pin ~30 MB. A hand-grown FloatArray holds the same utterance in under 8 MB.
+    private var utteranceSamples = FloatArray(INITIAL_SAMPLE_CAPACITY)
+    private var utteranceSampleCount = 0
 
     private var inSpeech = false
     private var onsetCounter = 0
@@ -79,13 +82,11 @@ internal class StreamingVadStateMachine(
      * The buffer already carries the pre-roll, so the opening of the interruption is included.
      */
     fun recentUtteranceSamples(durationMs: Long): FloatArray? {
-        if (!inSpeech || utteranceFloats.isEmpty()) return null
+        if (!inSpeech || utteranceSampleCount == 0) return null
         val want = (SpeechAudioFormat.SAMPLE_RATE * durationMs / 1000L).toInt()
         if (want < 2) return null
-        val from = (utteranceFloats.size - want).coerceAtLeast(0)
-        val out = FloatArray(utteranceFloats.size - from)
-        for (i in out.indices) out[i] = utteranceFloats[from + i]
-        return out
+        val from = (utteranceSampleCount - want).coerceAtLeast(0)
+        return utteranceSamples.copyOfRange(from, utteranceSampleCount)
     }
 
     fun reset() {
@@ -159,7 +160,7 @@ internal class StreamingVadStateMachine(
                 smartTurnRequestedForPause = true
                 events += VadStepEvent.EvaluateSmartTurn(
                     generation = generation,
-                    samples = utteranceFloats.toFloatArray(),
+                    samples = utteranceSamples.copyOf(utteranceSampleCount),
                 )
             }
         }
@@ -179,7 +180,7 @@ internal class StreamingVadStateMachine(
 
     private fun finalizeUtterance(): VadStepEvent.UtteranceReady {
         val pcm = utterancePcm.toByteArray()
-        val floats = utteranceFloats.toFloatArray()
+        val floats = utteranceSamples.copyOf(utteranceSampleCount)
         val duration = speechMs
         clearUtterance()
         return VadStepEvent.UtteranceReady(
@@ -201,18 +202,29 @@ internal class StreamingVadStateMachine(
         startedDuringPlayback = false
         generation++
         utterancePcm.reset()
-        utteranceFloats.clear()
+        utteranceSampleCount = 0
+        // Release a buffer grown by a long utterance instead of keeping it for the whole session.
+        if (utteranceSamples.size > RETAINED_SAMPLE_CAPACITY) utteranceSamples = FloatArray(INITIAL_SAMPLE_CAPACITY)
     }
 
     private fun appendFrame(frame: ShortArray) {
+        ensureSampleCapacity(utteranceSampleCount + frame.size)
         val byteBuf = ByteArray(frame.size * 2)
         for (i in frame.indices) {
             val s = frame[i].toInt()
             byteBuf[i * 2] = (s and 0xFF).toByte()
             byteBuf[i * 2 + 1] = ((s ushr 8) and 0xFF).toByte()
-            utteranceFloats.add(s / 32768f)
+            utteranceSamples[utteranceSampleCount + i] = s / 32768f
         }
+        utteranceSampleCount += frame.size
         utterancePcm.write(byteBuf)
+    }
+
+    private fun ensureSampleCapacity(required: Int) {
+        if (required <= utteranceSamples.size) return
+        var capacity = utteranceSamples.size
+        while (capacity < required) capacity *= 2
+        utteranceSamples = utteranceSamples.copyOf(capacity)
     }
 
     companion object {
@@ -223,7 +235,13 @@ internal class StreamingVadStateMachine(
         const val PLAYBACK_SPEECH_START_FRAMES = 8 // 256 ms, still inside the 320 ms pre-roll
         const val SMART_TURN_SILENCE_MS = 500L
         const val FALLBACK_SILENCE_MS = 1_600L
-        const val MAX_UTTERANCE_MS = 30_000L
+        // One utterance may run two minutes before the engine force-finalises it and sends what it
+        // has. Two minutes matches the single-request limit of the DeepSeek speech protocol;
+        // DashScope allows five, so this cap keeps both providers usable with one chunk.
+        const val MAX_UTTERANCE_MS = 120_000L
+        private const val INITIAL_SAMPLE_CAPACITY = SpeechAudioFormat.SAMPLE_RATE * 6
+        /** 32 s of audio; beyond this the buffer is rebuilt instead of kept for the session. */
+        private const val RETAINED_SAMPLE_CAPACITY = SpeechAudioFormat.SAMPLE_RATE * 32
     }
 }
 
