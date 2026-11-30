@@ -127,6 +127,10 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = false
+            // LiteRT 2.4.1's external GPU accelerator is for the standalone CompiledModel API
+            // (used by the embedding engine). LiteRT-LM 0.19.1 (chat) statically links its own
+            // GPU runtime; loading this mismatched 2.4.1 accelerator corrupts chat logits.
+            excludes += listOf("**/libLiteRtClGlAccelerator.so")
         }
         resources {
             // bcprov, bcutil and bcpkix each ship the same BouncyCastle (MIT) license text.
