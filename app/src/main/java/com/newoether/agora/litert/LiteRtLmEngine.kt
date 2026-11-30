@@ -84,6 +84,20 @@ object LiteRtLmEngine {
         lastErrorMessage = null
         lastError = null
 
+        val format = com.newoether.agora.data.ModelFormatDetector.detect(modelFile)
+        if (format == com.newoether.agora.data.ModelFormat.GGUF) {
+            val msg = "File '${modelFile.name}' is a GGUF model, not LiteRT-LM. Configure the model engine as GGUF in settings."
+            Log.e(TAG, msg)
+            lastErrorMessage = msg
+            return null
+        }
+        if (format == com.newoether.agora.data.ModelFormat.SAFETENSORS) {
+            val msg = "File '${modelFile.name}' is in Safetensors format. LiteRT-LM requires a compiled .litertlm model."
+            Log.e(TAG, msg)
+            lastErrorMessage = msg
+            return null
+        }
+
         val cachePath = context?.cacheDir?.absolutePath
 
         // Query model limits and modality capabilities if possible

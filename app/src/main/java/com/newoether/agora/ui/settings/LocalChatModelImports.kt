@@ -73,7 +73,25 @@ internal suspend fun importLocalChatGguf(
     val dest = File(context.filesDir, "${prefix}_${UUID.randomUUID()}$ext")
     val input = context.contentResolver.openInputStream(uri) ?: return@withContext null
     if (copyLocalChatGguf(input, dest, imports)) {
-        ImportedLocalChatFile(dest.absolutePath, name)
+        val finalFile = if (!projector) {
+            val format = com.newoether.agora.data.ModelFormatDetector.detect(dest)
+            if (format == com.newoether.agora.data.ModelFormat.GGUF && !dest.name.endsWith(".gguf")) {
+                val renamed = File(context.filesDir, "${prefix}_${UUID.randomUUID()}.gguf")
+                if (dest.renameTo(renamed)) {
+                    imports.transfer(dest.path)
+                    imports.accept(renamed)
+                    renamed
+                } else dest
+            } else if (format == com.newoether.agora.data.ModelFormat.LITERT_LM && !dest.name.endsWith(".litertlm")) {
+                val renamed = File(context.filesDir, "${prefix}_${UUID.randomUUID()}.litertlm")
+                if (dest.renameTo(renamed)) {
+                    imports.transfer(dest.path)
+                    imports.accept(renamed)
+                    renamed
+                } else dest
+            } else dest
+        } else dest
+        ImportedLocalChatFile(finalFile.absolutePath, name)
     } else null
 }
 

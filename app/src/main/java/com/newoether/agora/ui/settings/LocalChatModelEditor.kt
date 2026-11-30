@@ -103,7 +103,12 @@ internal fun LocalChatModelEditor(
                         error = null
                     } else {
                         imports.discard(draft.modelPath)
-                        draft = draft.copy(modelPath = file.path)
+                        val detectedEngine = when (com.newoether.agora.data.ModelFormatDetector.detect(java.io.File(file.path))) {
+                            com.newoether.agora.data.ModelFormat.GGUF -> LocalChatModelConfig.ENGINE_GGUF
+                            com.newoether.agora.data.ModelFormat.LITERT_LM -> LocalChatModelConfig.ENGINE_LITERT_LM
+                            else -> draft.engineType
+                        }
+                        draft = draft.copy(modelPath = file.path, engineType = detectedEngine)
                         error = null
                     }
                 }

@@ -76,13 +76,49 @@ class LocalProvider(
             return@flow
         }
 
-        val path = modelConfig.localFilePath.lowercase()
-        val isLiteRtModel = modelConfig.engineType == LocalChatModelConfig.ENGINE_LITERT_LM ||
-            path.endsWith(".bin") ||
-            path.endsWith(".litert") ||
-            path.endsWith(".litertlm") ||
-            path.endsWith(".tflite") ||
-            (!path.endsWith(".gguf") && modelConfig.engineType != LocalChatModelConfig.ENGINE_GGUF)
+        val modelFile = java.io.File(modelConfig.localFilePath)
+        val format = com.newoether.agora.data.ModelFormatDetector.detect(modelFile)
+
+        when (format) {
+            com.newoether.agora.data.ModelFormat.NON_EXISTENT -> {
+                emit(StreamEvent.Error(GenerationError.LocalModel("Local model file not found: ${modelConfig.localFilePath}")))
+                return@flow
+            }
+            com.newoether.agora.data.ModelFormat.EMPTY -> {
+                emit(StreamEvent.Error(GenerationError.LocalModel("Model file '${modelConfig.alias}' is empty (0 bytes). The download may have failed or was interrupted.")))
+                return@flow
+            }
+            com.newoether.agora.data.ModelFormat.HTML -> {
+                emit(StreamEvent.Error(GenerationError.LocalModel("Model file '${modelConfig.alias}' appears to be an HTML error page (e.g. 403 or 404 from a failed download), not a model binary.")))
+                return@flow
+            }
+            com.newoether.agora.data.ModelFormat.SAFETENSORS -> {
+                emit(StreamEvent.Error(GenerationError.LocalModel("Model '${modelConfig.alias}' is in Safetensors format. On-device inference requires a quantized GGUF (.gguf) or LiteRT-LM (.litertlm) file.")))
+                return@flow
+            }
+            com.newoether.agora.data.ModelFormat.ZIP_ARCHIVE -> {
+                if (!modelFile.name.endsWith(".litertlm", ignoreCase = true)) {
+                    emit(StreamEvent.Error(GenerationError.LocalModel("Model '${modelConfig.alias}' is a zip archive. Please extract the model file first.")))
+                    return@flow
+                }
+            }
+            else -> {}
+        }
+
+        val isLiteRtModel = when (format) {
+            com.newoether.agora.data.ModelFormat.GGUF -> false
+            com.newoether.agora.data.ModelFormat.LITERT_LM -> true
+            else -> {
+                val path = modelConfig.localFilePath.lowercase()
+                when {
+                    path.endsWith(".gguf") -> false
+                    path.endsWith(".litertlm") || path.endsWith(".litert") || path.endsWith(".tflite") -> true
+                    modelConfig.engineType == LocalChatModelConfig.ENGINE_GGUF -> false
+                    modelConfig.engineType == LocalChatModelConfig.ENGINE_LITERT_LM -> true
+                    else -> !path.endsWith(".gguf")
+                }
+            }
+        }
 
         if (isLiteRtModel) {
             com.newoether.agora.litert.LiteRtLmEngine.generateResponse(
