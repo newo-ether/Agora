@@ -200,18 +200,11 @@ internal fun RowScope.ComposerModelSelector(
                 softWrap = false,
             ).size.width.toDp()
         }
-        // A label of the form "Model (Provider)" drops the Provider suffix before it ellipsizes, so a
-        // narrow capsule shows a whole model name instead of a fragment like "… (Google Anti…".
-        fun fittedLabel(text: String): String {
-            if (!labelMaxWidth.isSpecified || measureLabelWidth(text) <= labelMaxWidth) return text
-            val modelName = text.substringBeforeLast(" (", missingDelimiterValue = "")
-            return modelName.takeIf { it.isNotEmpty() && measureLabelWidth(it) <= labelMaxWidth } ?: text
-        }
         // The final button width, measured on its own so that no animated value ever constrains the
         // button or its label: padding on both sides, the button's minimum width, and the space left
         // in the controls group.
         val targetWidth = with(density) {
-            (measureLabelWidth(fittedLabel(displayText)) + MODEL_SELECTOR_PADDING * 2)
+            (measureLabelWidth(displayText) + MODEL_SELECTOR_PADDING * 2)
                 .coerceAtLeast(ButtonDefaults.MinWidth)
                 .let { width -> if (availableWidth.isSpecified) width.coerceAtMost(availableWidth) else width }
         }
@@ -240,9 +233,9 @@ internal fun RowScope.ComposerModelSelector(
                 ) {
                     IdentityLabelCrossfade(targetState = displayText) { label ->
                         // Each label keeps its own width while it fades, so an outgoing longer name is
-                        // cut only by the moving clip; it sheds the Provider suffix, then ellipsizes.
+                        // cut only by the moving clip; it ellipsizes only past the space left.
                         Text(
-                            text = fittedLabel(label),
+                            text = label,
                             style = labelStyle,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
