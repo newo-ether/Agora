@@ -325,7 +325,9 @@ object LiteRtLmEngine {
             tools = toolProviders,
             samplerConfig = sampler,
             maxOutputToken = config.maxTokens ?: modelConfig.maxTokens,
-            thinkingConfig = if (config.thinkingEnabled) ThinkingConfig(true, config.thinkingBudgetTokens) else null,
+            // LFM2.5 has no thinking tokens; forcing ThinkingConfig on a non-thinking model
+            // corrupts generation (obs: "Thinking budget set but thinking_end_token_ids empty").
+            thinkingConfig = null,
         )
 
         val conversation = try {
