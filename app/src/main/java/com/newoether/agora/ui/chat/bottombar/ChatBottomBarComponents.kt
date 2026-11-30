@@ -90,6 +90,9 @@ internal fun RowScope.ComposerControlGroup(
     val progress = LocalComposerCapsuleProgress.current
     val shape = RoundedCornerShape(100)
     Box(Modifier.weight(1f).height(COMPOSER_CONTROL_HEIGHT)) {
+        // The microphone is not a Row child, so its footprint has to be held back from the idle
+        // contents: without it a long model name stretches the capsule underneath the mic.
+        val micReserve = if (voice != null) COMPOSER_CONTROL_HEIGHT + COMPOSER_MIC_CAPSULE_GAP else 0.dp
         Layout(
             modifier = Modifier.align(Alignment.CenterStart)
                 .height(COMPOSER_CONTROL_HEIGHT)
@@ -124,7 +127,14 @@ internal fun RowScope.ComposerControlGroup(
             // the microphone, and the capsule end keeps the same gap to send in every phase.
             val inset = (COMPOSER_CAPSULE_SEND_GAP - COMPOSER_MIC_SEND_GAP).roundToPx()
             val maxWidth = (constraints.maxWidth - inset).coerceAtLeast(0)
-            val idle = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val reserved = micReserve.roundToPx()
+            val idle = measurables.first().measure(
+                constraints.copy(
+                    minWidth = 0,
+                    minHeight = 0,
+                    maxWidth = (constraints.maxWidth - reserved).coerceAtLeast(0),
+                ),
+            )
             val overlay = measurables.getOrNull(1)?.measure(
                 Constraints.fixed(maxWidth, constraints.maxHeight),
             )
@@ -173,20 +183,35 @@ internal fun RowScope.ComposerModelSelector(
     val labelStyle = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp)
     BoxWithConstraints(modifier = Modifier.weight(1f, fill = false)) {
         val availableWidth = if (constraints.hasBoundedWidth) maxWidth else Dp.Unspecified
-        val labelMaxWidth = if (availableWidth.isSpecified) availableWidth - MODEL_SELECTOR_PADDING * 2 else Dp.Unspecified
+        // The capsule may run up to the microphone and not one dp further; the group's measurement
+        // already holds the mic's footprint back, so here only the group's leftover space matters.
+        val labelMaxWidth = if (availableWidth.isSpecified) {
+            (availableWidth - MODEL_SELECTOR_PADDING * 2).coerceAtLeast(0.dp)
+        } else {
+            Dp.Unspecified
+        }
         val textMeasurer = rememberTextMeasurer()
         val density = LocalDensity.current
-        // The final button width, measured on its own so that no animated value ever constrains the
-        // button or its label: 8 dp padding on each side, the button's minimum width, and the space
-        // left in the controls group.
-        val targetWidth = with(density) {
-            val labelWidth = textMeasurer.measure(
-                text = AnnotatedString(displayText),
+        fun measureLabelWidth(text: String): Dp = with(density) {
+            textMeasurer.measure(
+                text = AnnotatedString(text),
                 style = labelStyle,
                 maxLines = 1,
                 softWrap = false,
             ).size.width.toDp()
-            (labelWidth + MODEL_SELECTOR_PADDING * 2)
+        }
+        // A label of the form "Model (Provider)" drops the Provider suffix before it ellipsizes, so a
+        // narrow capsule shows a whole model name instead of a fragment like "… (Google Anti…".
+        fun fittedLabel(text: String): String {
+            if (!labelMaxWidth.isSpecified || measureLabelWidth(text) <= labelMaxWidth) return text
+            val modelName = text.substringBeforeLast(" (", missingDelimiterValue = "")
+            return modelName.takeIf { it.isNotEmpty() && measureLabelWidth(it) <= labelMaxWidth } ?: text
+        }
+        // The final button width, measured on its own so that no animated value ever constrains the
+        // button or its label: padding on both sides, the button's minimum width, and the space left
+        // in the controls group.
+        val targetWidth = with(density) {
+            (measureLabelWidth(fittedLabel(displayText)) + MODEL_SELECTOR_PADDING * 2)
                 .coerceAtLeast(ButtonDefaults.MinWidth)
                 .let { width -> if (availableWidth.isSpecified) width.coerceAtMost(availableWidth) else width }
         }
@@ -215,9 +240,9 @@ internal fun RowScope.ComposerModelSelector(
                 ) {
                     IdentityLabelCrossfade(targetState = displayText) { label ->
                         // Each label keeps its own width while it fades, so an outgoing longer name is
-                        // cut only by the moving clip; it ellipsizes only past the space left.
+                        // cut only by the moving clip; it sheds the Provider suffix, then ellipsizes.
                         Text(
-                            text = label,
+                            text = fittedLabel(label),
                             style = labelStyle,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

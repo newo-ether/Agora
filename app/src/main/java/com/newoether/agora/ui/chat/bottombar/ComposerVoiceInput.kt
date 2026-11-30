@@ -450,5 +450,8 @@ internal fun formatSpeechElapsed(ms: Long): String {
  */
 internal val COMPOSER_MIC_SEND_GAP = 2.dp
 
+/** Air between the capsule's right end and the microphone, so a long label never crowds the mic. */
+internal val COMPOSER_MIC_CAPSULE_GAP = 8.dp
+
 /** Gap from the stretched capsule's right edge to the send button. */
 internal val COMPOSER_CAPSULE_SEND_GAP = 14.dp
