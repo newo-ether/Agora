@@ -13,9 +13,9 @@ enum class VoiceBargeInSensitivity(
     /** Silero VAD probability required to count a frame as speech during AI playback. */
     val playbackVadThreshold: Float,
 ) {
-    LOW(0.80f),
-    MEDIUM(0.68f),
-    HIGH(0.56f),
+    LOW(0.88f),
+    MEDIUM(0.78f),
+    HIGH(0.66f),
 }
 
 /** How long Voice Chat waits after the user pauses before treating the turn as finished. */
