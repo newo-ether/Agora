@@ -107,13 +107,13 @@ class WebUiConversationMenuTest {
     @Test
     fun titleUsesTheCanonicalGeneratorWithTheNamedDrawerRowAndThisBrowserAsOrigin() = sync { send, _ ->
         send("""{"type":"conversation_title","conversationId":"b"}""")
-        verify(exactly = 1) { generation.generateTitle("b", session) }
+        verify(exactly = 1) { generation.generateTitle("b", session, true) }
         generating.value = setOf("b")
         send("""{"type":"conversation_title","conversationId":"b"}""")
         send("""{"type":"conversation_title"}""")
         send("""{"type":"conversation_title","conversationId":" "}""")
-        verify(exactly = 2) { generation.generateTitle("b", session) }
-        verify(exactly = 2) { generation.generateTitle(any(), any()) }
+        verify(exactly = 2) { generation.generateTitle("b", session, true) }
+        verify(exactly = 2) { generation.generateTitle(any(), any(), any()) }
     }
 
     @Test

@@ -10,9 +10,10 @@ internal suspend fun ConversationTitleGenerator.generateWithNotifications(
     settings: SettingsRepository,
     appContext: Context,
     runtimeSnapshot: ConversationGenerationSnapshot? = null,
+    includeReply: Boolean = false,
     onSnackbarSuspend: suspend (String) -> Unit,
 ) {
-    when (generateAndPersist(conversationId, runtimeSnapshot) {
+    when (generateAndPersist(conversationId, runtimeSnapshot, includeReply = includeReply) {
         if (settings.titleGenerationNotificationsEnabled.value) {
             onSnackbarSuspend(appContext.getString(R.string.snackbar_generating_title))
         }

@@ -25,6 +25,14 @@ private val TITLE_WHITESPACE = Regex("\\s+")
 
 private const val INITIAL_CONVERSATION_TITLE_MAX_CODE_POINTS = 32
 
+/** A reply can run to thousands of characters; the title prompt only needs its opening. */
+private const val TITLE_SOURCE_REPLY_MAX_CODE_POINTS = 1_200
+
+private fun String.excerptCodePoints(limit: Int): String {
+    if (codePointCount(0, length) <= limit) return this
+    return substring(0, offsetByCodePoints(0, limit - 1)).trimEnd() + "…"
+}
+
 internal fun initialConversationTitle(prompt: String, fallback: String): String {
     val normalized = prompt.replace(TITLE_WHITESPACE, " ").trim()
     if (normalized.isEmpty()) return fallback
@@ -99,13 +107,14 @@ class ConversationTitleGenerator(
     suspend fun generateAndPersist(
         conversationId: String,
         runtimeSnapshot: ConversationGenerationSnapshot? = null,
+        includeReply: Boolean = false,
         onStarted: suspend () -> Unit = {},
     ): Result {
         val key = conversations to conversationId
         val completion = CompletableDeferred<Result>()
         activeRequests.putIfAbsent(key, completion)?.let { return it.await() }
         try {
-            val result = generate(conversationId, runtimeSnapshot, onStarted)
+            val result = generate(conversationId, runtimeSnapshot, includeReply, onStarted)
             completion.complete(result)
             return result
         } catch (e: CancellationException) {
@@ -124,9 +133,11 @@ class ConversationTitleGenerator(
     private suspend fun generate(
         conversationId: String,
         runtimeSnapshot: ConversationGenerationSnapshot?,
+        includeReply: Boolean,
         onStarted: suspend () -> Unit,
     ): Result {
         var sourceEntity: com.newoether.agora.data.local.MessageEntity? = null
+        var replyEntity: com.newoether.agora.data.local.MessageEntity? = null
         var sourceModel: String? = null
         // Freeze the selected path and its first user payload in one Room read.
         // Settings, notifications and local-model admission must not delay this source capture.
@@ -154,13 +165,35 @@ class ConversationTitleGenerator(
             val firstUser = path.firstOrNull { it.participant == Participant.USER }
             if (firstUser != null) {
                 sourceEntity = reader.getMessage(firstUser.id)?.takeIf { it.conversationId == conversationId }
+                // A manual regenerate titles from the answering turn as well; the automatic title
+                // fires as soon as a new chat is sent, where the prompt is all there is to read.
+                // Only a finished reply counts: a streaming one would contribute whichever fragment
+                // happened to arrive first.
+                val reply = if (!includeReply) null else {
+                    path.dropWhile { it.id != firstUser.id }.drop(1)
+                        .firstOrNull {
+                            it.participant == Participant.MODEL && it.status == MessageStatus.SUCCESS
+                        }
+                }
+                replyEntity = reply?.let { reader.getMessage(it.id) }
+                    ?.takeIf { it.conversationId == conversationId }
             }
             target
         } ?: return Result.Failure("Conversation not found")
-        val summary = sourceEntity?.let { entity ->
+        val promptText = sourceEntity?.let { entity ->
             projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
                 .singleOrNull()?.let(::titleSourceText)
         }.orEmpty()
+        val replyText = replyEntity?.let { entity ->
+            projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
+                .singleOrNull()?.let(::titleSourceText)
+        }.orEmpty().excerptCodePoints(TITLE_SOURCE_REPLY_MAX_CODE_POINTS)
+        // A missing reply leaves the prompt to title the conversation on its own.
+        val summary = when {
+            replyText.isBlank() -> promptText
+            promptText.isBlank() -> "Assistant: $replyText"
+            else -> "User: $promptText\n\nAssistant: $replyText"
+        }
         if (summary.isBlank()) return Result.Failure("Conversation has no usable text")
 
         settings.awaitInitialLoad()

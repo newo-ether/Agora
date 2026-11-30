@@ -14,7 +14,7 @@ internal fun routeConversationMenu(
     val id = command.conversationId?.takeIf(String::isNotBlank) ?: return
     when (command.type) {
         "pin" -> command.enabled?.let { lifecycle.setPinned(id, it) }
-        "conversation_title" -> generation.generateTitle(id, session)
+        "conversation_title" -> generation.generateTitle(id, session, includeReply = true)
         "conversation_rename" -> command.text?.trim()?.takeIf(String::isNotEmpty)?.let { lifecycle.rename(id, it) }
         "conversation_delete" -> {
             if (command.actionId <= 0L) return

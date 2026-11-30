@@ -720,7 +720,7 @@ class ChatViewModel(
         chatRuntime.conversationLifecycle.setPinned(id, pinned)
 
     fun generateTitle(conversationId: String) =
-        generationController.generateTitle(conversationId, phoneClient)
+        generationController.generateTitle(conversationId, phoneClient, includeReply = true)
 
     fun setConversationSystemPrompt(id: String, promptId: String?) =
         conversationWorkspaces.setSystemPrompt(id, promptId)

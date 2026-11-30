@@ -230,4 +230,63 @@ class ConversationTitleGeneratorTest {
         assertTrue(source.contains("architecture.png"))
         assertTrue(source.contains("image/png"))
     }
+
+    @Test
+    fun manualTitleReadsTheFirstReplyWhileAutomaticTitleUsesThePrompt() = runTest {
+        val settings = mockk<SettingsRepository>(relaxed = true)
+        val dao = mockk<ChatDao>(relaxed = true)
+        val conversations = ConversationRepository(dao, database = null)
+        val registry = mockk<ProviderRegistry>(relaxed = true)
+        val provider = mockk<LlmProvider>()
+        val prompts = mutableListOf<List<ChatMessage>>()
+        val user = MessageEntity(
+            id = "user", conversationId = "conversation", text = "Hello",
+            participant = Participant.USER, status = MessageStatus.SUCCESS,
+            timestamp = 1L, runId = "run", runSequence = 0L,
+        )
+        val reply = MessageEntity(
+            id = "reply", conversationId = "conversation", text = "The reply body",
+            participant = Participant.MODEL, status = MessageStatus.SUCCESS,
+            timestamp = 2L, runId = "run", runSequence = 1L, parentId = user.id,
+        )
+        coEvery { dao.getConversation("conversation") } returns ChatEntity("conversation", "Old")
+        coEvery { dao.getMessageContextTopology("conversation") } returns listOf(
+            MessageContextTopology(
+                user.id, user.conversationId, null, user.status, user.participant,
+                user.timestamp, modelName = null, runId = user.runId,
+                runSequence = user.runSequence, consumedAtPass = null,
+            ),
+            MessageContextTopology(
+                reply.id, reply.conversationId, reply.parentId, reply.status, reply.participant,
+                reply.timestamp, modelName = "model", runId = reply.runId,
+                runSequence = reply.runSequence, consumedAtPass = null,
+            ),
+        )
+        coEvery { dao.getMessage("user") } returns user
+        coEvery { dao.getMessage("reply") } returns reply
+        coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any()) } returns 1
+        every { settings.titleGenerationModel } returns MutableStateFlow("Anthropic:model")
+        every { settings.titleGenerationPrompt } returns MutableStateFlow("Title prompt")
+        every { settings.anthropicCacheEnabled } returns MutableStateFlow(true)
+        every { settings.anthropicCacheTtl } returns MutableStateFlow("1h")
+        every { settings.customProviders } returns MutableStateFlow(emptyList())
+        every { registry.canonicalModelId(any()) } answers { firstArg() }
+        every { registry.providerForModel(any()) } returns "Anthropic"
+        every { registry.isConfigured(any(), any()) } returns true
+        every { registry.getInstanceOrNull(any()) } returns provider
+        every { registry.getEffectiveBaseUrl(any()) } returns null
+        every { provider.generateResponse(capture(prompts), any()) } returns
+            flowOf(StreamEvent.TextChunk("Title"))
+        val generator = ConversationTitleGenerator(conversations, settings, registry)
+
+        generator.generateAndPersist("conversation")
+        generator.generateAndPersist("conversation", includeReply = true)
+
+        val automatic = prompts[0].single().text
+        val manual = prompts[1].single().text
+        assertTrue(automatic.contains("Hello"))
+        assertTrue(!automatic.contains("Assistant:"))
+        assertTrue(manual.contains("User: Hello"))
+        assertTrue(manual.contains("Assistant: The reply body"))
+    }
 }
