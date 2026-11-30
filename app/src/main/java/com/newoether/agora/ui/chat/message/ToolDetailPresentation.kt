@@ -36,7 +36,7 @@ internal data class ToolDetailCodeArgument(
 )
 
 internal sealed interface ToolDetailBody {
-    data class Active(val text: String, val output: String?) : ToolDetailBody
+    data class Active(val text: String, val output: String?, val progress: Float? = null) : ToolDetailBody
     data class Failed(val text: String, val output: String?) : ToolDetailBody
     data class Stopped(val text: String) : ToolDetailBody
     data class Muted(val text: String) : ToolDetailBody
@@ -215,10 +215,11 @@ private fun Resources.toolDetailBody(presentation: ToolPresentation): ToolDetail
         )
     }
     return when (presentation.state) {
-        ToolPresentationState.CALLING -> ToolDetailBody.Active(toolSummary(presentation), presentation.liveOutput)
+        ToolPresentationState.CALLING -> ToolDetailBody.Active(toolSummary(presentation), presentation.liveOutput, presentation.liveFraction)
         ToolPresentationState.RUNNING,
         ToolPresentationState.BACKGROUND_RUNNING -> ToolDetailBody.Active(
             toolSummary(presentation), presentation.liveOutput ?: (presentation.result as? JsonObject).string("output"),
+            presentation.liveFraction,
         )
         ToolPresentationState.FAILED -> ToolDetailBody.Failed(
             presentation.errorMessage ?: if (presentation.kind == ToolKind.FILE_TRANSFER) fileTransferSummary(presentation)

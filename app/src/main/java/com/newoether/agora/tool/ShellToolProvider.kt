@@ -18,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -167,11 +168,30 @@ class ShellToolProvider(
         return when (BuiltInToolNames.canonical(name)) {
             "shell_exec" -> executeShellCommandEvents(arguments, ctx)
             "shell_job_wait" -> waitForShellJobEvents(arguments, ctx)
+            // A copy reports whole-percent progress from the IO dispatcher; bridging it through a
+            // channel keeps the flow's emission confined to its own collector.
+            "file_transfer" -> fileTransferEvents(arguments, ctx)
             "file_view_image" -> flow {
                 emit(ToolExecutionEvent.Completed(executeViewImage(arguments, ctx)))
             }
             else -> super<ToolProvider>.executeEvents(name, arguments, ctx)
         }
+    }
+
+    private fun fileTransferEvents(
+        arguments: String,
+        ctx: GenerationContext,
+    ): Flow<ToolExecutionEvent> = channelFlow {
+        send(ToolExecutionEvent.Progress("Copying file"))
+        var lastPercent = -1
+        val result = executeFileTransfer(arguments, ctx) { fraction ->
+            val percent = (fraction * 100).toInt()
+            if (percent != lastPercent) {
+                lastPercent = percent
+                trySend(ToolExecutionEvent.Progress("Copying file", fraction))
+            }
+        }
+        send(ToolExecutionEvent.Completed(result))
     }
 
     override fun handles(name: String): Boolean = BuiltInToolNames.canonical(name) in setOf(
@@ -577,10 +597,14 @@ class ShellToolProvider(
             missingServer = { server -> serverNotFoundMessage(server, ctx) },
         )
 
-    private suspend fun executeFileTransfer(arguments: String, ctx: GenerationContext): String =
-        executeShellFileTransfer(arguments, ctx, sandbox) { device, summary ->
+    private suspend fun executeFileTransfer(
+        arguments: String,
+        ctx: GenerationContext,
+        onProgress: (Float) -> Unit = {},
+    ): String =
+        executeShellFileTransfer(arguments, ctx, sandbox, confirm = { device, summary ->
             confirmTarget(ctx, device, summary)
-        }
+        }, onProgress = onProgress)
 
     private suspend fun executeFileWrite(arguments: String, ctx: GenerationContext): String {
         val args = parseToolArgs(arguments)

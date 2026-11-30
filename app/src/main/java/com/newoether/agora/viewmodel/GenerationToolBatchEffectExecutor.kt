@@ -262,7 +262,10 @@ internal class GenerationToolOverlay(
                 toolTarget = event.target,
                 toolDisplayName = event.displayName ?: current.toolDisplayName,
             )
-            is ToolExecutionEvent.Progress -> current.copy(toolState = ToolExecutionStates.RUNNING)
+            is ToolExecutionEvent.Progress -> current.copy(
+                toolState = ToolExecutionStates.RUNNING,
+                toolProgressFraction = event.fraction?.coerceIn(0f, 1f),
+            )
             is ToolExecutionEvent.Completed -> current
         }
     }
@@ -285,6 +288,7 @@ internal class GenerationToolOverlay(
             toolState = finalToolState(result, call.name),
             toolImages = result.images,
             toolTranscription = transcription,
+            toolProgressFraction = null,
         )
         segments[index] = completed
         return CompletedToolCall(

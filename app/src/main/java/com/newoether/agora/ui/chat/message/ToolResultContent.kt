@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BrokenImage
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -146,7 +147,7 @@ internal fun ToolDetailContent(
             Spacer(Modifier.height(8.dp))
         }
         when (body) {
-            is ToolDetailBody.Active -> ToolActiveContent(body.text, body.output)
+            is ToolDetailBody.Active -> ToolActiveContent(body.text, body.output, body.progress)
             is ToolDetailBody.Failed -> {
                 ToolErrorContent(body.text)
                 if (!body.output.isNullOrBlank()) {
@@ -357,13 +358,30 @@ private fun ToolSectionLabel(text: String) {
 }
 
 @Composable
-private fun ToolActiveContent(text: String, output: String?) {
+private fun ToolActiveContent(text: String, output: String?, progress: Float?) {
     Text(
         text = text,
         style = ChatType.metaNormal,
         color = MaterialTheme.colorScheme.primary,
     )
-    if (!output.isNullOrBlank()) {
+    if (progress != null) {
+        val clamped = progress.coerceIn(0f, 1f)
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LinearProgressIndicator(
+                progress = { clamped },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(4.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = "${(clamped * 100).toInt()}%",
+                style = ChatType.meta.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    } else if (!output.isNullOrBlank()) {
         Spacer(Modifier.height(8.dp))
         TerminalOutput(output)
     }

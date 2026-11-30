@@ -85,9 +85,14 @@ class GenerationToolBatchEffectExecutorTest {
         overlay.applyProgress("call", ToolExecutionEvent.OutputDelta("partial"))
         overlay.applyProgress("call", ToolExecutionEvent.OutputSnapshot("first\n"))
         overlay.applyProgress("call", ToolExecutionEvent.OutputSnapshot("first\nsecond\n"))
+        overlay.applyProgress("call", ToolExecutionEvent.Progress("Copying file", 0.42f))
         assertEquals(
             "first\nsecond\n",
             overlay.snapshot().single { it.type == "tool" }.toolProgress,
+        )
+        assertEquals(
+            42,
+            (overlay.snapshot().single { it.type == "tool" }.toolProgressFraction!! * 100).toInt(),
         )
         val completed = overlay.complete(
             call(),
@@ -98,6 +103,7 @@ class GenerationToolBatchEffectExecutorTest {
         assertEquals("Display tool", completed.data.displayName)
         assertEquals("resolved", completed.segment.toolTarget)
         assertEquals("first\nsecond\n", completed.segment.toolProgress)
+        assertNull(completed.segment.toolProgressFraction)
         assertEquals(ToolExecutionStates.SUCCEEDED, completed.segment.toolState)
         assertEquals("provider", completed.segment.signatureProvider)
 

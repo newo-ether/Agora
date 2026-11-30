@@ -17,7 +17,7 @@ sealed interface ToolExecutionEvent {
     data class TargetResolved(val target: String, val displayName: String? = null) : ToolExecutionEvent
 
     /** A low-volume lifecycle update. It is not command output. */
-    data class Progress(val message: String) : ToolExecutionEvent
+    data class Progress(val message: String, val fraction: Float? = null) : ToolExecutionEvent
 
     /** Exactly one authoritative model-facing result. */
     data class Completed(val result: ToolExecutionResult) : ToolExecutionEvent {

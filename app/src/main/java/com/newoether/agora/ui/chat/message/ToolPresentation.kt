@@ -86,6 +86,8 @@ internal data class ToolPresentation(
     val rawTextResult: String?,
     val rawStructuredResult: String?,
     val liveOutput: String?,
+    /** Live copy completion for long file transfers, 0..1; null outside a running transfer. */
+    val liveFraction: Float? = null,
     val subject: String?,
     val device: String?,
     /** Web-search backend that answered, as reported by the search tool's envelope. */
@@ -286,6 +288,7 @@ internal object ToolPresentationResolver {
             rawTextResult = segment.toolResultText,
             rawStructuredResult = segment.toolStructuredResult,
             liveOutput = segment.toolProgress,
+            liveFraction = segment.toolProgressFraction,
             subject = normalizeToolSummarySubject(
                 remoteShell?.codeArgument?.text ?: subject(kind, args, resultObject)
                     ?: subject(kind, args, resultEnvelope)

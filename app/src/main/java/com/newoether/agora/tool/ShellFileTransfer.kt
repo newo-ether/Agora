@@ -34,6 +34,7 @@ internal suspend fun transferShellFile(
     destination: FileTransferEndpoint,
     destinationPath: String,
     overwrite: Boolean,
+    onProgress: (Float) -> Unit = {},
 ): String = withContext(Dispatchers.IO) {
     source.checkSupport()
     destination.checkSupport()
@@ -43,6 +44,11 @@ internal suspend fun transferShellFile(
     val hash = info.transferString("sha256")
     require(size in 0..TRANSFER_MAX_BYTES && hash.matches(Regex("[a-fA-F0-9]{64}"))) {
         "Invalid transfer source metadata"
+    }
+    // Reading and publishing are two passes over the same bytes, so each contributes half.
+    val totalWork = (size * 2).coerceAtLeast(1L)
+    fun report(done: Long) {
+        onProgress((done.toDouble() / totalWork).toFloat().coerceIn(0f, 1f))
     }
     if (source.sameLocation(destination, actualSource, destinationPath)) {
         return@withContext buildJsonObject {
@@ -66,13 +72,16 @@ internal suspend fun transferShellFile(
                 output.write(chunk)
                 digest.update(chunk)
                 offset += chunk.size
+                report(offset)
             }
             output.fd.sync()
         }
         check(digest.digest().transferHex().equals(hash, ignoreCase = true)) {
             "Source changed during transfer; destination was not opened"
         }
-        val receipt = destination.publish(spool, destinationPath, size, hash, overwrite)
+        val receipt = destination.publish(spool, destinationPath, size, hash, overwrite) { written ->
+            report(size + written)
+        }
         check(receipt.transferString("state") == "committed" &&
             receipt.transferLong("size") == size && receipt.transferString("sha256").equals(hash, true)) {
             "Invalid destination transfer receipt; inspect destination before retrying"
@@ -165,8 +174,15 @@ internal class FileTransferEndpoint(
         }
     }
 
-    suspend fun publish(spool: File, path: String, size: Long, hash: String, overwrite: Boolean): JsonObject {
-        val remote = client ?: return publishLocal(spool, path, size, hash, overwrite)
+    suspend fun publish(
+        spool: File,
+        path: String,
+        size: Long,
+        hash: String,
+        overwrite: Boolean,
+        onWritten: (Long) -> Unit = {},
+    ): JsonObject {
+        val remote = client ?: return publishLocal(spool, path, size, hash, overwrite, onWritten)
         val id = UUID.randomUUID().toString().replace("-", "")
         var committed = false
         try {
@@ -199,6 +215,7 @@ internal class FileTransferEndpoint(
                     }
                     check(result.transferLong("offset") == next) { "Invalid accepted transfer offset" }
                     offset = next
+                    onWritten(offset)
                 }
             }
             val receipt = try {
@@ -233,7 +250,14 @@ internal class FileTransferEndpoint(
         }
     }
 
-    private suspend fun publishLocal(spool: File, path: String, size: Long, hash: String, overwrite: Boolean): JsonObject {
+    private suspend fun publishLocal(
+        spool: File,
+        path: String,
+        size: Long,
+        hash: String,
+        overwrite: Boolean,
+        onWritten: (Long) -> Unit,
+    ): JsonObject {
         val destination = localFile(path)
         require(destination.parentFile?.isDirectory == true) { "Destination parent must exist" }
         require(!destination.exists() || destination.isFile) { "Destination is not a regular file" }
@@ -251,6 +275,7 @@ internal class FileTransferEndpoint(
                         total += count
                         check(total <= size) { "Transfer spool size changed" }
                         output.write(buffer, 0, count)
+                        onWritten(total)
                     }
                 }
                 output.fd.sync()

@@ -32,6 +32,7 @@ internal suspend fun executeShellFileTransfer(
     ctx: GenerationContext,
     sandbox: SandboxManager?,
     confirm: suspend (ShellDeviceConfig?, String) -> Boolean,
+    onProgress: (Float) -> Unit = {},
 ): String {
     val args = parseToolArgs(arguments)
     val sourceName = arg(args, "source_server")
@@ -63,7 +64,7 @@ internal suspend fun executeShellFileTransfer(
         if (!confirm(device(destinationName), "copy $sourceName:$sourcePath to $destinationName:$destinationPath")) {
             return jsonError("file_transfer", "denied_by_user: the user declined this file transfer")
         }
-        transferShellFile(source, sourcePath, destination, destinationPath, boolArg(args, "overwrite"))
+        transferShellFile(source, sourcePath, destination, destinationPath, boolArg(args, "overwrite"), onProgress)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (failure: Exception) {

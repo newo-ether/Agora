@@ -74,6 +74,8 @@ data class MessageSegment(
     val toolState: String? = null,
     /** Bounded, display-only live output. The final model-facing result remains [toolResult]. */
     val toolProgress: String? = null,
+    /** Live completion of a long copy, 0..1. Display-only; cleared when the result settles. */
+    val toolProgressFraction: Float? = null,
     /** Resolved execution target for tool UI. Kept separate from lifecycle and output text. */
     val toolTarget: String? = null,
     /** Stable provider-supplied title. Internal protocol names remain in [toolName]. */
