@@ -421,7 +421,8 @@ class EmbeddingCacheWorker(
             candidate.message.text.take(Constants.MAX_EMBEDDING_TEXT_LENGTH)
         }
         val embeddings = if (model.type == EmbeddingModelType.LOCAL) {
-            com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbeddings(texts, model.localFilePath, model.backend)
+            val effectivePath = com.newoether.agora.litert.LiteRtEmbeddingEngine.resolveModelPath(model.localFilePath, applicationContext) ?: model.localFilePath
+            com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbeddings(texts, effectivePath, model.backend)
         } else {
             val (apiKey, baseUrl) = requireNotNull(remoteConfig)
             EmbeddingClient.computeEmbeddings(
@@ -494,8 +495,18 @@ class EmbeddingCacheWorker(
         settingsManager: SettingsManager,
     ): Pair<String, String>? {
         if (model.type == EmbeddingModelType.LOCAL) {
-            val ready = com.newoether.agora.litert.LiteRtEmbeddingEngine.isModelReady(model.localFilePath)
+            val resolvedFile = com.newoether.agora.litert.LiteRtEmbeddingEngine.resolveModelFile(model.localFilePath, applicationContext)
+            val ready = resolvedFile != null && com.newoether.agora.litert.LiteRtEmbeddingEngine.isValidModelFile(resolvedFile)
             check(ready) { "Local model file not found: ${model.localFilePath}" }
+            if (resolvedFile != null && resolvedFile.absolutePath != model.localFilePath) {
+                runCatching {
+                    val currentModels = settingsManager.embeddingModels.first()
+                    val updated = currentModels.map {
+                        if (it.id == model.id) it.copy(localFilePath = resolvedFile.absolutePath) else it
+                    }
+                    settingsManager.saveEmbeddingModels(updated)
+                }
+            }
             return null
         }
         val apiKey = model.remoteApiKey.ifBlank { resolveApiKey(settingsManager) ?: "" }

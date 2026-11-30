@@ -70,6 +70,8 @@ internal suspend fun importEmbeddingFile(
         val readyPath = com.newoether.agora.litert.LiteRtEmbeddingEngine.ensureLiteRtLmContainer(dest.absolutePath, context)
         if (readyPath != dest.absolutePath) {
             val readyFile = File(readyPath)
+            imports.transfer(dest.absolutePath)
+            dest.delete()
             imports.accept(readyFile)
             ImportedLocalChatFile(readyFile.absolutePath, displayName.ifBlank { dest.name })
         } else {

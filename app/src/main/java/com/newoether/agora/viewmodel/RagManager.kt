@@ -450,16 +450,21 @@ class RagManager(
         batchSize: Int? = null,
         remoteApiKey: String? = null,
         backend: String? = null,
+        localFilePath: String? = null,
     ) {
         scope.launch(Dispatchers.IO) {
             EmbeddingCacheLocks.forModel(id).withLock {
                 val models = settings.embeddingModels.value.map {
                     if (it.id == id) {
+                        if (localFilePath != null && localFilePath != it.localFilePath) {
+                            conversations.deleteSemanticModel(id)
+                        }
                         it.copy(
                             name = newName,
                             batchSize = batchSize ?: it.batchSize,
                             remoteApiKey = remoteApiKey ?: it.remoteApiKey,
                             backend = backend ?: it.backend,
+                            localFilePath = localFilePath ?: it.localFilePath,
                         )
                     } else {
                         it

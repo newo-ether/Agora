@@ -232,13 +232,25 @@ internal fun EmbeddingModelEditor(
         if (!isNew) {
             val keyChanged = isRemote && effectiveKey != initial.remoteApiKey
             val backendChanged = !isRemote && draft.backend != initial.backend
-            if (!keyChanged) {
+            val fileChanged = !isRemote && draft.localFilePath != initial.localFilePath
+            if (!keyChanged && !fileChanged) {
                 viewModel.ragManager.updateEmbeddingModel(
                     initial.id,
                     finalName,
                     batch,
                     backend = if (backendChanged) draft.backend else null,
                 )
+                leave()
+                return
+            } else if (!isRemote && fileChanged) {
+                viewModel.ragManager.updateEmbeddingModel(
+                    initial.id,
+                    finalName,
+                    batch,
+                    backend = draft.backend,
+                    localFilePath = draft.localFilePath,
+                )
+                lifecycle.imports.transfer(draft.localFilePath)
                 leave()
                 return
             }
@@ -582,17 +594,15 @@ internal fun EmbeddingModelEditor(
                                 },
                             )
                         }
-                        if (isNew) {
-                            add {
-                                ModelImportItem(
-                                    title = stringResource(R.string.local_litert_embedding_import_title),
-                                    filePath = draft.localFilePath,
-                                    description = stringResource(R.string.local_litert_embedding_import_desc),
-                                    icon = Icons.Rounded.Bolt,
-                                    importing = isImporting,
-                                    onClick = { filePicker.launch(arrayOf("*/*")) },
-                                )
-                            }
+                        add {
+                            ModelImportItem(
+                                title = stringResource(R.string.local_litert_embedding_import_title),
+                                filePath = draft.localFilePath,
+                                description = stringResource(R.string.local_litert_embedding_import_desc),
+                                icon = Icons.Rounded.Bolt,
+                                importing = isImporting,
+                                onClick = { filePicker.launch(arrayOf("*/*")) },
+                            )
                         }
                     },
                 )

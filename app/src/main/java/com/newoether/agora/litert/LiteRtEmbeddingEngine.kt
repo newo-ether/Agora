@@ -8,7 +8,9 @@ import com.google.ai.edge.litertlm.EmbeddingOptions
 import com.google.ai.edge.litertlm.InputData
 import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.util.DebugLog
+import java.io.BufferedInputStream
 import java.io.File
+import java.io.InputStream
 import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -50,9 +52,7 @@ object LiteRtEmbeddingEngine {
         }
     }
 
-    fun isModelReady(modelPath: String): Boolean {
-        if (modelPath.isBlank()) return false
-        val file = File(modelPath)
+    fun isValidModelFile(file: File): Boolean {
         if (!file.exists() || file.length() < 16L) return false
         return runCatching {
             file.inputStream().use { stream ->
@@ -71,13 +71,94 @@ object LiteRtEmbeddingEngine {
     }
 
     /**
+     * Resolves the actual File on disk for a given model path with multi-stage fallback:
+     * 1. Exact path
+     * 2. Path with .litertlm suffix
+     * 3. Path stripped of .litertlm suffix
+     * 4. Any embedding_* file in app filesDir
+     * 5. Download folder fallback (/sdcard/Download/embeddinggemma-*.tflite)
+     */
+    fun resolveModelFile(modelPath: String, context: Context? = null): File? {
+        if (modelPath.isNotBlank()) {
+            val primary = File(modelPath)
+            if (isValidModelFile(primary)) return primary
+
+            val litertlm = File("${modelPath}.litertlm")
+            if (isValidModelFile(litertlm)) return litertlm
+
+            val stripped = File(modelPath.removeSuffix(".litertlm"))
+            if (isValidModelFile(stripped)) return stripped
+        }
+
+        val ctx = context ?: appContext
+        if (ctx != null) {
+            val appFiles = ctx.filesDir.listFiles()?.filter {
+                it.name.startsWith("embedding_") && it.length() >= 16L
+            }.orEmpty()
+            val litertlmCandidate = appFiles.firstOrNull { it.name.endsWith(".litertlm") && isValidModelFile(it) }
+            if (litertlmCandidate != null) return litertlmCandidate
+
+            val tfliteCandidate = appFiles.firstOrNull { isValidModelFile(it) }
+            if (tfliteCandidate != null) return tfliteCandidate
+        }
+
+        val candidatePaths = listOf(
+            File("/sdcard/Download/embeddinggemma-300M_seq1024_mixed-precision.google.tensor_g5.tflite"),
+            File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "embeddinggemma-300M_seq1024_mixed-precision.google.tensor_g5.tflite")
+        )
+        for (candidate in candidatePaths) {
+            if (isValidModelFile(candidate)) {
+                if (ctx != null) {
+                    val dest = File(ctx.filesDir, "embedding_tensor_g5.tflite")
+                    if (!dest.exists() || dest.length() != candidate.length()) {
+                        runCatching {
+                            candidate.inputStream().use { inp ->
+                                dest.outputStream().use { outp ->
+                                    inp.copyTo(outp)
+                                }
+                            }
+                        }
+                    }
+                    if (isValidModelFile(dest)) return dest
+                }
+                return candidate
+            }
+        }
+        return null
+    }
+
+    fun resolveModelPath(modelPath: String, context: Context? = null): String? {
+        val file = resolveModelFile(modelPath, context) ?: return null
+        return ensureLiteRtLmContainer(file.canonicalPath, context)
+    }
+
+    fun isModelReady(modelPath: String, context: Context? = null): Boolean {
+        return resolveModelFile(modelPath, context) != null
+    }
+
+    private fun openPrefixAsset(ctx: Context): Pair<InputStream, Boolean> {
+        val stream = try {
+            ctx.assets.open("tokenizers/litert_embedding_container_prefix.bin")
+        } catch (_: Exception) {
+            ctx.assets.open(CONTAINER_PREFIX_ASSET)
+        }
+        val buffered = BufferedInputStream(stream)
+        buffered.mark(2)
+        val b1 = buffered.read()
+        val b2 = buffered.read()
+        buffered.reset()
+        val isGzip = (b1 == 0x1f && b2 == 0x8b)
+        return buffered to isGzip
+    }
+
+    /**
      * Ensures that the model file has the LiteRT-LM container structure (magic bytes 'LITERTLM').
      * If given a raw TensorFlow Lite flatbuffer ('TFL3'), dynamically packages it with the
      * required 'tf_lite_embedder' section header and Gemma SentencePiece tokenizer so
      * LiteRT-LM can load and run it directly.
      */
     fun ensureLiteRtLmContainer(modelPath: String, context: Context? = null): String {
-        val file = File(modelPath)
+        val file = resolveModelFile(modelPath, context) ?: File(modelPath)
         if (!file.exists() || file.length() < 8L) return modelPath
 
         val isLiteRtLm = runCatching {
@@ -118,14 +199,16 @@ object LiteRtEmbeddingEngine {
         android.util.Log.i(TAG, "Packaging raw TFLite into LiteRT-LM container: ${targetFile.name}")
         val tempFile = File("${targetFile.canonicalPath}.tmp")
         try {
-            ctx.assets.open(CONTAINER_PREFIX_ASSET).use { rawIn ->
-                GZIPInputStream(rawIn).use { gzIn ->
+            val (prefixStream, isGzip) = openPrefixAsset(ctx)
+            prefixStream.use { rawIn ->
+                val src = if (isGzip) GZIPInputStream(rawIn) else rawIn
+                src.use { stream ->
                     tempFile.outputStream().use { out ->
                         // 1. Read first 16KB header from decompressed prefix
                         val header16k = ByteArray(16384)
                         var headerRead = 0
                         while (headerRead < 16384) {
-                            val r = gzIn.read(header16k, headerRead, 16384 - headerRead)
+                            val r = stream.read(header16k, headerRead, 16384 - headerRead)
                             if (r < 0) break
                             headerRead += r
                         }
@@ -139,7 +222,7 @@ object LiteRtEmbeddingEngine {
                         // 3. Stream remainder of prefix (tokenizer, metadata, alignment padding)
                         val buffer = ByteArray(65536)
                         while (true) {
-                            val r = gzIn.read(buffer)
+                            val r = stream.read(buffer)
                             if (r < 0) break
                             out.write(buffer, 0, r)
                         }
