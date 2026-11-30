@@ -136,7 +136,7 @@ object LiteRtLmEngine {
         // DIAGNOSTIC: force CPU for LFM2.5 to test GPU-delegate logit corruption hypothesis
         val diagBackend = if (modelFile.name.contains("lfm2.5", ignoreCase = true)) "CPU" else preferredBackend
         val logNote = if (diagBackend != preferredBackend) " (DIAG forced CPU)" else ""
-        DebugLog.i(TAG, "load backend=$diagBackend$logNote")
+        DebugLog.d(TAG, "load backend=$diagBackend$logNote")
         val backends: List<Pair<String, Backend>> = when (diagBackend.uppercase()) {
             "TENSOR", "GOOGLE_TENSOR", "NPU" -> listOf(
                 "Pixel NPU (/vendor/lib64)" to Backend.NPU("/vendor/lib64"),
