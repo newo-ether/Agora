@@ -635,8 +635,7 @@ class ChatViewModel(
         update: (ConversationSettings) -> ConversationSettings,
     ) = conversationWorkspaces.updateConversationSettings(convId ?: NEW_CHAT_WORKSPACE_ID, update)
 
-    val switchingScrollRequest: StateFlow<SwitchingScrollRequest?> =
-        selectionController.switchingScrollRequest
+    val switchingScrollRequest: StateFlow<SwitchingScrollRequest?> = selectionController.switchingScrollRequest
 
     fun completeSwitchingScroll(requestId: Long): Boolean =
         selectionController.completeSwitchingScroll(requestId)
@@ -659,6 +658,7 @@ class ChatViewModel(
             stopGeneration = ::stopGeneration,
             emitSnackbar = { emitSnackbar(it) },
             callPreferences = VoiceCallPreferences(com.newoether.agora.data.VoiceCallSettingsStore(appContext.dataStore), viewModelScope),
+            appLanguage = { settings.appLanguage.value },
         )
     }
 
