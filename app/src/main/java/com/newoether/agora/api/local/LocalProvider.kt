@@ -132,6 +132,10 @@ class LocalProvider(
             return@flow
         }
 
+        if (!LocalModelRuntime.isInitialized) {
+            LocalModelRuntime.initialize(context.applicationInfo.nativeLibraryDir, context)
+        }
+
         // The process runtime owns strict FIFO admission and the single Chat-or-Embedding resident.
         // This block covers model/context mutation, template rendering, and complete generation.
         val executed = LocalModelRuntime.runChat(
@@ -379,6 +383,13 @@ class LocalProvider(
         terminalError?.let { emit(StreamEvent.Error(it)) }
         }
         if (!executed) {
+            if (format == com.newoether.agora.data.ModelFormat.GGUF) {
+                emit(StreamEvent.Error(GenerationError.LocalModel(
+                    "Failed to load or execute GGUF model '${modelConfig.alias}' in llama.cpp engine. " +
+                    "Please check that the model architecture is supported and context size is within memory limits."
+                )))
+                return@flow
+            }
             com.newoether.agora.litert.LiteRtLmEngine.generateResponse(
                 context = context,
                 modelConfig = modelConfig,

@@ -1,5 +1,6 @@
 package com.newoether.agora.api
 
+import android.content.Context
 import com.newoether.agora.data.DEFAULT_LOCAL_MODEL_IDLE_RETENTION_MINUTES
 import com.newoether.agora.data.normalizeLocalModelIdleRetentionMinutes
 import com.newoether.agora.util.DebugLog
@@ -110,25 +111,87 @@ internal object LocalModelRuntime {
     @Volatile
     private var nativeBackendDirectory: String? = null
 
+    val isInitialized: Boolean
+        get() = nativeBackendDirectory != null
+
     @Volatile
     private var activeChatEngine: LlamaChatEngine? = null
 
-    internal fun initialize(nativeLibraryDir: String) {
+    private fun ensureBackendDirectory(context: Context, nativeLibraryDir: String): String {
+        val nativeDir = File(nativeLibraryDir)
+        val hasCpuBackend = nativeDir.exists() && nativeDir.listFiles { _, name ->
+            name.startsWith("libggml-cpu-") && name.endsWith(".so")
+        }?.isNotEmpty() == true
+
+        if (hasCpuBackend) {
+            return nativeLibraryDir
+        }
+
+        // On Android 15/16 with uncompressed JNI packaging (extractNativeLibs=false),
+        // Package Manager does not extract .so files into nativeLibraryDir.
+        // Extract the ggml CPU backends from the APK into codeCacheDir/llama_backends.
+        val targetDir = File(context.codeCacheDir, "llama_backends")
+        val apkFile = File(context.applicationInfo.sourceDir)
+        val apkLastModified = apkFile.lastModified()
+        val stampFile = File(targetDir, ".apk_timestamp")
+
+        val targetHasBackends = targetDir.exists() && targetDir.listFiles { _, name ->
+            name.startsWith("libggml-cpu-") && name.endsWith(".so")
+        }?.isNotEmpty() == true
+
+        if (targetHasBackends && stampFile.exists() && stampFile.readText().trim() == apkLastModified.toString()) {
+            return targetDir.absolutePath
+        }
+
+        targetDir.mkdirs()
+        try {
+            java.util.zip.ZipFile(apkFile).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.name.startsWith("lib/arm64-v8a/libggml") && entry.name.endsWith(".so")) {
+                        val outFile = File(targetDir, File(entry.name).name)
+                        zip.getInputStream(entry).use { input ->
+                            outFile.outputStream().use { output ->
+                                input.copyTo(output)
+                            }
+                        }
+                        outFile.setReadable(true, false)
+                        outFile.setExecutable(true, false)
+                    }
+                }
+            }
+            stampFile.writeText(apkLastModified.toString())
+            DebugLog.d(TAG, "Extracted ggml CPU backends to ${targetDir.absolutePath}")
+        } catch (e: Exception) {
+            DebugLog.e(TAG, "Failed to extract ggml backends from APK: ${e.message}", e)
+        }
+
+        val finalCheck = targetDir.exists() && targetDir.listFiles { _, name ->
+            name.startsWith("libggml-cpu-") && name.endsWith(".so")
+        }?.isNotEmpty() == true
+
+        return if (finalCheck) targetDir.absolutePath else nativeLibraryDir
+    }
+
+    internal fun initialize(nativeLibraryDir: String, context: Context? = null) {
         require(nativeLibraryDir.isNotBlank()) { "Native library directory must not be blank" }
-        val canonicalDirectory = canonicalize(nativeLibraryDir)
+        val resolvedDir = if (context != null) ensureBackendDirectory(context, nativeLibraryDir) else nativeLibraryDir
+        val canonicalDirectory = canonicalize(resolvedDir)
         synchronized(lifecycleLock) {
             val currentDirectory = nativeBackendDirectory
             if (currentDirectory != null) {
                 check(currentDirectory == canonicalDirectory) {
                     "Local llama backends already initialized from a different directory"
                 }
-                return
+                return@synchronized
             }
             if (!LlamaEngine.initializeBackends(canonicalDirectory)) {
-                DebugLog.e(TAG, "Unable to initialize the Local llama CPU backend")
-                return
+                DebugLog.e(TAG, "Unable to initialize the Local llama CPU backend from $canonicalDirectory")
+                return@synchronized
             }
             nativeBackendDirectory = canonicalDirectory
+            DebugLog.d(TAG, "Successfully initialized Local llama CPU backend from $canonicalDirectory")
         }
     }
 
