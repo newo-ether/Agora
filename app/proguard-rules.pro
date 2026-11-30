@@ -55,7 +55,11 @@
 -dontwarn com.tom_roush.pdfbox.**
 -dontwarn com.gemalto.jp2.JP2Decoder
 
-# LiteRT-LM
+# LiteRT-LM & LiteRT CompiledModel (NPU/GPU/CPU)
 -keep class com.google.ai.edge.litertlm.** { *; }
 -dontwarn com.google.ai.edge.litertlm.**
+-keep class com.google.ai.edge.litert.** { *; }
+-dontwarn com.google.ai.edge.litert.**
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**
 
