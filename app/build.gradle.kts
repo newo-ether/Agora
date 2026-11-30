@@ -234,7 +234,7 @@ dependencies {
     implementation(libs.pdfbox.android) {
         exclude(group = "org.bouncycastle")
     }
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.0")
     implementation("com.google.ai.edge.litert:litert:2.4.1")
     implementation("com.google.ai.edge.litert:litert-gpu:2.4.1")
     implementation("com.google.ai.edge.litert:litert-npu-runtime-google-tensor:2.4.1")
