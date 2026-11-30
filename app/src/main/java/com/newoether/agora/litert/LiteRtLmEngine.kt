@@ -10,6 +10,9 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.BackendType
+import com.google.ai.edge.litertlm.Modality
+import com.google.ai.edge.litertlm.ModelInfo
 import com.google.ai.edge.litertlm.OpenApiTool
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.ThinkingConfig
@@ -75,6 +78,41 @@ object LiteRtLmEngine {
         lastErrorMessage = null
         lastError = null
 
+        val cachePath = context?.cacheDir?.absolutePath
+
+        // Query model limits and modality capabilities if possible
+        var contextLimit = maxTokens
+        var hasVision = false
+        var hasAudio = false
+        var supportsNpu = false
+        var supportsGpu = false
+
+        try {
+            val modelInfo = ModelInfo.from(canonical)
+            val maxContext = modelInfo.maxContextTokens()
+            Log.i(TAG, "ModelInfo: type=${modelInfo.modelType}, maxContext=$maxContext, minRuntimeVersion=${modelInfo.minRuntimeVersion()}")
+            if (maxContext > 0 && maxTokens > maxContext) {
+                contextLimit = maxContext
+            }
+
+            val modalities = runCatching { modelInfo.inputModalities() }.getOrNull()
+            if (modalities != null) {
+                hasVision = modalities.vision
+                hasAudio = modalities.audio
+                Log.i(TAG, "Model modalities: text=${modalities.text}, vision=$hasVision, audio=$hasAudio, video=${modalities.video}")
+            }
+
+            val textBackends = runCatching { modelInfo.supportedBackends(Modality.TEXT) }.getOrNull()
+            if (textBackends != null) {
+                supportsNpu = textBackends.any { it == BackendType.NPU }
+                supportsGpu = textBackends.any { it == BackendType.GPU }
+                Log.i(TAG, "Model supported text backends: $textBackends (supportsNpu=$supportsNpu, supportsGpu=$supportsGpu)")
+            }
+            modelInfo.close()
+        } catch (e: Throwable) {
+            Log.w(TAG, "ModelInfo read failed (non-fatal): ${e.message}")
+        }
+
         val backends: List<Pair<String, Backend>> = when (preferredBackend.uppercase()) {
             "TENSOR", "GOOGLE_TENSOR", "NPU" -> listOf(
                 "Pixel NPU (/vendor/lib64)" to Backend.NPU("/vendor/lib64"),
@@ -85,111 +123,86 @@ object LiteRtLmEngine {
             )
             "GPU" -> listOf(
                 "GPU" to Backend.GPU(),
-                "Pixel NPU (/vendor/lib64)" to Backend.NPU("/vendor/lib64"),
-                "Pixel NPU" to Backend.NPU(),
                 "CPU" to Backend.CPU(),
+                "Pixel NPU (/vendor/lib64)" to Backend.NPU("/vendor/lib64"),
             )
             "CPU" -> listOf(
                 "CPU" to Backend.CPU(),
             )
-            else -> listOf(
-                "Pixel NPU (/vendor/lib64)" to Backend.NPU("/vendor/lib64"),
-                "Pixel NPU" to Backend.NPU(),
-                "Google Tensor NPU" to Backend.GOOGLE_TENSOR(),
-                "GPU" to Backend.GPU(),
-                "CPU" to Backend.CPU(),
-            )
-        }
-
-        val cachePath = context?.cacheDir?.absolutePath
-
-        // Query model limits if possible
-        var contextLimit = maxTokens
-        try {
-            val modelInfo = com.google.ai.edge.litertlm.ModelInfo.from(canonical)
-            val maxContext = modelInfo.maxContextTokens()
-            Log.i(TAG, "ModelInfo: type=${modelInfo.modelType}, maxContext=$maxContext, minRuntimeVersion=${modelInfo.minRuntimeVersion()}")
-            if (maxContext > 0 && maxTokens > maxContext) {
-                contextLimit = maxContext
+            else -> { // AUTO
+                if (supportsNpu) {
+                    listOf(
+                        "Pixel NPU (/vendor/lib64)" to Backend.NPU("/vendor/lib64"),
+                        "Pixel NPU" to Backend.NPU(),
+                        "Google Tensor NPU" to Backend.GOOGLE_TENSOR(),
+                        "GPU" to Backend.GPU(),
+                        "CPU" to Backend.CPU(),
+                    )
+                } else if (supportsGpu) {
+                    listOf(
+                        "GPU" to Backend.GPU(),
+                        "CPU" to Backend.CPU(),
+                    )
+                } else {
+                    listOf(
+                        "GPU" to Backend.GPU(),
+                        "Pixel NPU (/vendor/lib64)" to Backend.NPU("/vendor/lib64"),
+                        "Pixel NPU" to Backend.NPU(),
+                        "CPU" to Backend.CPU(),
+                    )
+                }
             }
-            modelInfo.close()
-        } catch (e: Throwable) {
-            Log.w(TAG, "ModelInfo read failed (non-fatal): ${e.message}")
         }
 
         val errors = mutableListOf<String>()
 
         for ((name, backend) in backends) {
-            // Attempt 1: Full multimodal config (vision + audio on same backend)
-            try {
-                Log.i(TAG, "Attempting to load LiteRT-LM on $name (multimodal): ${modelFile.name}")
-                val config = EngineConfig(
-                    modelPath = canonical,
-                    backend = backend,
-                    visionBackend = backend,
-                    audioBackend = backend,
-                    maxNumTokens = contextLimit,
-                    maxNumImages = 1,
-                    cacheDir = cachePath,
-                )
-                val newEngine = Engine(config)
-                newEngine.initialize()
-                residentEngine = newEngine
-                residentPath = canonical
-                activeBackendName = name
-                Log.i(TAG, "Successfully initialized LiteRT-LM on $name")
-                return newEngine
-            } catch (t: Throwable) {
-                Log.w(TAG, "Multimodal init on $name failed: ${t.message}", t)
-                errors.add("[$name multimodal] ${t.javaClass.simpleName}: ${t.message}")
-                lastError = t
-            }
+            // Determine candidate config attempts based on model modality support
+            data class AttemptConfig(
+                val desc: String,
+                val visionBackend: Backend?,
+                val audioBackend: Backend?,
+                val maxImages: Int,
+            )
 
-            // Attempt 2: Vision-only multimodal config (no audio)
-            try {
-                Log.i(TAG, "Attempting to load LiteRT-LM on $name (vision only): ${modelFile.name}")
-                val config = EngineConfig(
-                    modelPath = canonical,
-                    backend = backend,
-                    visionBackend = backend,
-                    audioBackend = null,
-                    maxNumTokens = contextLimit,
-                    maxNumImages = 1,
-                    cacheDir = cachePath,
-                )
-                val newEngine = Engine(config)
-                newEngine.initialize()
-                residentEngine = newEngine
-                residentPath = canonical
-                activeBackendName = name
-                Log.i(TAG, "Successfully initialized LiteRT-LM on $name (vision only)")
-                return newEngine
-            } catch (t: Throwable) {
-                Log.w(TAG, "Vision init on $name failed: ${t.message}", t)
-                errors.add("[$name vision] ${t.javaClass.simpleName}: ${t.message}")
-                lastError = t
+            val attempts = mutableListOf<AttemptConfig>()
+            if (hasVision && hasAudio) {
+                attempts.add(AttemptConfig("multimodal (vision + audio)", backend, backend, 1))
             }
+            if (hasVision || (!hasAudio && !hasVision)) {
+                attempts.add(AttemptConfig("vision only", backend, null, 1))
+            }
+            attempts.add(AttemptConfig("minimal (text only)", null, null, 0))
 
-            // Attempt 3: Minimal config fallback
-            try {
-                Log.i(TAG, "Attempting to load LiteRT-LM on $name (minimal): ${modelFile.name}")
-                val config = EngineConfig(
-                    modelPath = canonical,
-                    backend = backend,
-                    maxNumTokens = contextLimit,
-                    cacheDir = cachePath,
-                )
-                val newEngine = Engine(config)
-                newEngine.initialize()
-                residentEngine = newEngine
-                residentPath = canonical
-                activeBackendName = name
-                Log.i(TAG, "Successfully initialized LiteRT-LM on $name (minimal)")
-                return newEngine
-            } catch (t: Throwable) {
-                Log.e(TAG, "Minimal init on $name failed: ${t.message}", t)
-                errors.add("[$name minimal] ${t.javaClass.simpleName}: ${t.message}")
-                lastError = t
+            for (attempt in attempts) {
+                try {
+                    Log.i(TAG, "Attempting to load LiteRT-LM on $name [${attempt.desc}]: ${modelFile.name}")
+                    val config = EngineConfig(
+                        modelPath = canonical,
+                        backend = backend,
+                        visionBackend = attempt.visionBackend,
+                        audioBackend = attempt.audioBackend,
+                        maxNumTokens = contextLimit,
+                        maxNumImages = attempt.maxImages,
+                        cacheDir = cachePath,
+                    )
+                    val newEngine = Engine(config)
+                    newEngine.initialize()
+
+                    // Validate conversation creation so missing submodels fail at load time
+                    val testConv = newEngine.createConversation(ConversationConfig())
+                    testConv.close()
+
+                    residentEngine = newEngine
+                    residentPath = canonical
+                    activeBackendName = name
+                    Log.i(TAG, "Successfully initialized LiteRT-LM on $name [${attempt.desc}]")
+                    return newEngine
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Init on $name [${attempt.desc}] failed: ${t.message}", t)
+                    errors.add("[$name ${attempt.desc}] ${t.javaClass.simpleName}: ${t.message}")
+                    lastError = t
+                }
             }
         }
 
@@ -232,7 +245,7 @@ object LiteRtLmEngine {
                         return root.toString()
                     }
 
-                    override fun execute(argsJson: String): String = ""
+                    override fun execute(paramsJsonString: String): String = ""
                 }
                 tool(openApiTool)
             } catch (e: Exception) {
