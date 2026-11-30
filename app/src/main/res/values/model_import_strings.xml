@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="embedding_import_title">Embedding Model (.gguf)</string>
-    <string name="embedding_import_desc">Import a GGUF embedding model for local semantic search</string>
+    <string name="embedding_import_title">Embedding Model (.litertlm, .tflite)</string>
+    <string name="embedding_import_desc">Import a LiteRT-LM or TFLite embedding model for local semantic search</string>
     <string name="local_litert_embedding_import_title">Embedding Model (.litertlm, .litert, .tflite, .bin)</string>
     <string name="local_litert_embedding_import_desc">Import a LiteRT-LM embedding model for accelerated local semantic search</string>
     <string name="embedding_type_litert_desc">Run an accelerated LiteRT-LM embedding model on this device</string>

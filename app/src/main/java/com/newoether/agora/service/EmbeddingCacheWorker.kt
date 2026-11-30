@@ -11,7 +11,6 @@ import androidx.work.await
 import androidx.work.workDataOf
 import com.newoether.agora.AgoraApplication
 import com.newoether.agora.api.EmbeddingClient
-import com.newoether.agora.api.LlamaEngine
 import com.newoether.agora.api.ProviderDefaults
 import com.newoether.agora.data.EmbeddingIndexer
 import com.newoether.agora.data.EmbeddingModelConfig
@@ -422,21 +421,7 @@ class EmbeddingCacheWorker(
             candidate.message.text.take(Constants.MAX_EMBEDDING_TEXT_LENGTH)
         }
         val embeddings = if (model.type == EmbeddingModelType.LOCAL) {
-            if (model.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM || !model.localFilePath.endsWith(".gguf", true)) {
-                val litertResults = com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbeddings(texts, model.localFilePath, model.backend)
-                if (litertResults.isNotEmpty() && litertResults.all { it != null }) {
-                    litertResults
-                } else {
-                    LlamaEngine.computeEmbeddings(texts, model.localFilePath)
-                }
-            } else {
-                val llamaResults = LlamaEngine.computeEmbeddings(texts, model.localFilePath)
-                if (llamaResults.isNotEmpty() && llamaResults.all { it != null }) {
-                    llamaResults
-                } else {
-                    com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbeddings(texts, model.localFilePath, model.backend)
-                }
-            }
+            com.newoether.agora.litert.LiteRtEmbeddingEngine.computeEmbeddings(texts, model.localFilePath, model.backend)
         } else {
             val (apiKey, baseUrl) = requireNotNull(remoteConfig)
             EmbeddingClient.computeEmbeddings(
@@ -509,11 +494,7 @@ class EmbeddingCacheWorker(
         settingsManager: SettingsManager,
     ): Pair<String, String>? {
         if (model.type == EmbeddingModelType.LOCAL) {
-            val ready = if (model.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM || !model.localFilePath.endsWith(".gguf", true)) {
-                com.newoether.agora.litert.LiteRtEmbeddingEngine.isModelReady(model.localFilePath)
-            } else {
-                LlamaEngine.isModelReady(model.localFilePath)
-            }
+            val ready = com.newoether.agora.litert.LiteRtEmbeddingEngine.isModelReady(model.localFilePath)
             check(ready) { "Local model file not found: ${model.localFilePath}" }
             return null
         }

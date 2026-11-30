@@ -164,11 +164,6 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     R.string.import_model_litert,
                     R.string.embedding_type_litert_desc,
                 ),
-                Triple(
-                    EmbeddingModelType.LOCAL to EmbeddingModelConfig.ENGINE_GGUF,
-                    R.string.import_model_gguf,
-                    R.string.embedding_type_local_desc,
-                ),
             ).forEach { (config, titleRes, descRes) ->
                 val (type, engine) = config
                 SettingsItem(
@@ -178,11 +173,7 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     },
                     leadingContent = {
                         Icon(
-                            when {
-                                type == EmbeddingModelType.REMOTE -> Icons.Rounded.Api
-                                engine == EmbeddingModelConfig.ENGINE_LITERT_LM -> Icons.Rounded.Bolt
-                                else -> LocalModelIcon
-                            },
+                            if (type == EmbeddingModelType.REMOTE) Icons.Rounded.Api else Icons.Rounded.Bolt,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -442,8 +433,6 @@ private fun SearchSettingsList(
                             val cacheRow = cacheRows[model.id]
                             val cachePhase = cacheRow.rowPhase()
                             val cacheActionEnabled = true
-                            val isLiteRt = model.type == EmbeddingModelType.LOCAL && model.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM
-                            val isGguf = model.type == EmbeddingModelType.LOCAL && model.engineType == EmbeddingModelConfig.ENGINE_GGUF
                             SettingsItem(
                                 headlineContent = { Text(model.name) },
                                 supportingContent = {
@@ -456,28 +445,26 @@ private fun SearchSettingsList(
                                             ) {
                                                 Surface(
                                                     shape = RoundedCornerShape(5.dp),
-                                                    color = if (isLiteRt) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-                                                    contentColor = if (isLiteRt) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 ) {
                                                     Text(
-                                                        text = if (isLiteRt) "LiteRT-LM" else "GGUF",
+                                                        text = "LiteRT-LM",
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         fontWeight = FontWeight.SemiBold,
                                                     )
                                                 }
-                                                if (isLiteRt) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(5.dp),
-                                                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    ) {
-                                                        Text(
-                                                            text = model.backend,
-                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                        )
-                                                    }
+                                                Surface(
+                                                    shape = RoundedCornerShape(5.dp),
+                                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                ) {
+                                                    Text(
+                                                        text = model.backend,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                    )
                                                 }
                                             }
                                         }

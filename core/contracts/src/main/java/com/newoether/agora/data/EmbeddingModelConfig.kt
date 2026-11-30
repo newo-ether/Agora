@@ -15,11 +15,10 @@ data class EmbeddingModelConfig(
     val remoteApiKey: String = "",
     val localFilePath: String = "",
     val batchSize: Int = 8,
-    val engineType: String = if (localFilePath.endsWith(".gguf", true)) ENGINE_GGUF else ENGINE_LITERT_LM,
+    val engineType: String = ENGINE_LITERT_LM,
     val backend: String = BACKEND_AUTO,
 ) {
     companion object {
-        const val ENGINE_GGUF = "GGUF"
         const val ENGINE_LITERT_LM = "LiteRT-LM"
 
         const val BACKEND_AUTO = "Auto"

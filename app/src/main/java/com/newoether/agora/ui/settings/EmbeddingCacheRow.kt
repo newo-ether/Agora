@@ -90,11 +90,7 @@ internal fun EmbeddingModelStatusText(model: EmbeddingModelConfig, cacheRow: Emb
     val typeLabel = if (model.type == EmbeddingModelType.REMOTE) {
         stringResource(R.string.embedding_type_remote)
     } else {
-        if (model.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM) {
-            "LiteRT-LM (${model.backend})"
-        } else {
-            "GGUF"
-        }
+        "LiteRT-LM (${model.backend})"
     }
     Crossfade(
         targetState = listOfNotNull(typeLabel, embeddingCacheLabel(cacheRow)).joinToString(" · "),

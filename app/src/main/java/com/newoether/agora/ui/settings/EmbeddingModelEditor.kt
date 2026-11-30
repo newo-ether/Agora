@@ -158,7 +158,7 @@ private fun initialDraft(
 
 /**
  * Full-page editor for one embedding model. New remote models pick a provider, key and model id;
- * new local models import a LiteRT-LM or GGUF file. Existing models keep their model id, endpoint and file,
+ * new local models import a LiteRT-LM or TFLite file. Existing models keep their model id, endpoint and file,
  * because cached vectors belong to that exact model; only name, batch size and key/backend change.
  */
 @Composable
@@ -180,7 +180,7 @@ internal fun EmbeddingModelEditor(
     val lifecycle = remember(initial.id) { EmbeddingEditorLifecycle() }
     var isTesting by remember(initial.id) { mutableStateOf(false) }
     var isImporting by remember(initial.id) { mutableStateOf(false) }
-    var showGgufError by remember(initial.id) { mutableStateOf(false) }
+    var showImportError by remember(initial.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources by rememberUpdatedState(LocalResources.current)
@@ -294,10 +294,10 @@ internal fun EmbeddingModelEditor(
         isImporting = true
         scope.launch {
             try {
-                val imported = importEmbeddingFile(context, uri, lifecycle.imports, draft.engineType)
+                val imported = importEmbeddingFile(context, uri, lifecycle.imports)
                 if (lifecycle.closed) return@launch
                 if (imported == null) {
-                    showGgufError = true
+                    showImportError = true
                 } else {
                     lifecycle.imports.discard(draft.localFilePath)
                     val cleanDisplayName = imported.displayName
@@ -315,7 +315,7 @@ internal fun EmbeddingModelEditor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                if (!lifecycle.closed) showGgufError = true
+                if (!lifecycle.closed) showImportError = true
             } finally {
                 if (!lifecycle.closed) isImporting = false
             }
@@ -499,169 +499,96 @@ internal fun EmbeddingModelEditor(
                 SettingsGroup(
                     title = stringResource(R.string.embedding_model_file),
                     items = buildList {
-                        if (isNew) {
-                            add {
-                                var showEngineMenu by remember { mutableStateOf(false) }
-                                SettingsItem(
-                                    modifier = Modifier.clickable { showEngineMenu = true },
-                                    headlineContent = { Text(stringResource(R.string.engine_type_label)) },
-                                    supportingContent = {
+                        add {
+                            var showBackendMenu by remember { mutableStateOf(false) }
+                            SettingsItem(
+                                modifier = Modifier.clickable { showBackendMenu = true },
+                                headlineContent = { Text(stringResource(R.string.backend_label)) },
+                                supportingContent = { Text(draft.backend) },
+                                leadingContent = {
+                                    Icon(Icons.Rounded.Memory, null, tint = MaterialTheme.colorScheme.primary)
+                                },
+                                trailingContent = {
+                                    Box {
                                         Text(
-                                            if (draft.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM)
-                                                stringResource(R.string.engine_litert_lm)
-                                            else
-                                                stringResource(R.string.engine_gguf)
+                                            draft.backend,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.primary,
                                         )
-                                    },
-                                    leadingContent = {
-                                        Icon(
-                                            if (draft.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM) Icons.Rounded.Bolt else LocalModelIcon,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    },
-                                    trailingContent = {
-                                        Box {
-                                            Text(
-                                                draft.engineType,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.primary,
-                                            )
-                                            AgoraDropdownMenu(
-                                                expanded = showEngineMenu,
-                                                onDismissRequest = { showEngineMenu = false },
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                tonalElevation = 16.dp,
-                                            ) {
-                                                AgoraDropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.engine_litert_lm)) },
-                                                    leadingIcon = {
-                                                        if (draft.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM) {
-                                                            Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
-                                                        }
-                                                    },
-                                                    onClick = {
-                                                        draft = draft.copy(engineType = EmbeddingModelConfig.ENGINE_LITERT_LM)
-                                                        showEngineMenu = false
-                                                    },
-                                                )
-                                                AgoraDropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.engine_gguf)) },
-                                                    leadingIcon = {
-                                                        if (draft.engineType == EmbeddingModelConfig.ENGINE_GGUF) {
-                                                            Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
-                                                        }
-                                                    },
-                                                    onClick = {
-                                                        draft = draft.copy(engineType = EmbeddingModelConfig.ENGINE_GGUF)
-                                                        showEngineMenu = false
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                        if (draft.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM) {
-                            add {
-                                var showBackendMenu by remember { mutableStateOf(false) }
-                                SettingsItem(
-                                    modifier = Modifier.clickable { showBackendMenu = true },
-                                    headlineContent = { Text(stringResource(R.string.backend_label)) },
-                                    supportingContent = { Text(draft.backend) },
-                                    leadingContent = {
-                                        Icon(Icons.Rounded.Memory, null, tint = MaterialTheme.colorScheme.primary)
-                                    },
-                                    trailingContent = {
-                                        Box {
-                                            Text(
-                                                draft.backend,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.primary,
-                                            )
-                                            AgoraDropdownMenu(
-                                                expanded = showBackendMenu,
-                                                onDismissRequest = { showBackendMenu = false },
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                tonalElevation = 16.dp,
-                                            ) {
-                                                listOf(
-                                                    EmbeddingModelConfig.BACKEND_AUTO,
-                                                    EmbeddingModelConfig.BACKEND_NPU,
-                                                    EmbeddingModelConfig.BACKEND_GPU,
-                                                    EmbeddingModelConfig.BACKEND_CPU,
-                                                ).forEach { backendName ->
-                                                    AgoraDropdownMenuItem(
-                                                        text = { Text(backendName) },
-                                                        leadingIcon = {
-                                                            if (draft.backend == backendName) {
-                                                                Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
-                                                            }
-                                                        },
-                                                        onClick = {
-                                                            draft = draft.copy(backend = backendName)
-                                                            showBackendMenu = false
-                                                        },
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    },
-                                )
-                            }
-                            add {
-                                val isTensor = android.os.Build.HARDWARE.contains("tensor", ignoreCase = true) ||
-                                    android.os.Build.SOC_MODEL.contains("tensor", ignoreCase = true)
-                                SettingsItem(
-                                    headlineContent = {
-                                        Text(stringResource(R.string.litert_acceleration_title), fontWeight = FontWeight.Medium)
-                                    },
-                                    supportingContent = {
-                                        Text(
-                                            if (isTensor) stringResource(R.string.litert_status_tensor_detected)
-                                            else stringResource(R.string.litert_acceleration_desc),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                        )
-                                    },
-                                    leadingContent = {
-                                        Icon(
-                                            Icons.Rounded.Bolt,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    },
-                                    trailingContent = {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        AgoraDropdownMenu(
+                                            expanded = showBackendMenu,
+                                            onDismissRequest = { showBackendMenu = false },
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                            tonalElevation = 16.dp,
                                         ) {
-                                            Text(
-                                                text = if (isTensor) "Tensor NPU" else "LiteRT-LM",
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                            )
+                                            listOf(
+                                                EmbeddingModelConfig.BACKEND_AUTO,
+                                                EmbeddingModelConfig.BACKEND_NPU,
+                                                EmbeddingModelConfig.BACKEND_GPU,
+                                                EmbeddingModelConfig.BACKEND_CPU,
+                                            ).forEach { backendName ->
+                                                AgoraDropdownMenuItem(
+                                                    text = { Text(backendName) },
+                                                    leadingIcon = {
+                                                        if (draft.backend == backendName) {
+                                                            Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                                                        }
+                                                    },
+                                                    onClick = {
+                                                        draft = draft.copy(backend = backendName)
+                                                        showBackendMenu = false
+                                                    },
+                                                )
+                                            }
                                         }
-                                    },
-                                )
-                            }
+                                    }
+                                },
+                            )
+                        }
+                        add {
+                            val isTensor = android.os.Build.HARDWARE.contains("tensor", ignoreCase = true) ||
+                                android.os.Build.SOC_MODEL.contains("tensor", ignoreCase = true)
+                            SettingsItem(
+                                headlineContent = {
+                                    Text(stringResource(R.string.litert_acceleration_title), fontWeight = FontWeight.Medium)
+                                },
+                                supportingContent = {
+                                    Text(
+                                        if (isTensor) stringResource(R.string.litert_status_tensor_detected)
+                                        else stringResource(R.string.litert_acceleration_desc),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                    )
+                                },
+                                leadingContent = {
+                                    Icon(
+                                        Icons.Rounded.Bolt,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                },
+                                trailingContent = {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    ) {
+                                        Text(
+                                            if (isTensor) "NPU Ready" else "GPU / CPU",
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                },
+                            )
                         }
                         if (isNew) {
                             add {
-                                val isLiteRt = draft.engineType == EmbeddingModelConfig.ENGINE_LITERT_LM
                                 ModelImportItem(
-                                    title = stringResource(
-                                        if (isLiteRt) R.string.local_litert_embedding_import_title
-                                        else R.string.embedding_import_title
-                                    ),
+                                    title = stringResource(R.string.local_litert_embedding_import_title),
                                     filePath = draft.localFilePath,
-                                    description = stringResource(
-                                        if (isLiteRt) R.string.local_litert_embedding_import_desc
-                                        else R.string.embedding_import_desc
-                                    ),
-                                    icon = if (isLiteRt) Icons.Rounded.Bolt else LocalModelIcon,
+                                    description = stringResource(R.string.local_litert_embedding_import_desc),
+                                    icon = Icons.Rounded.Bolt,
                                     importing = isImporting,
                                     onClick = { filePicker.launch(arrayOf("*/*")) },
                                 )
@@ -723,13 +650,13 @@ internal fun EmbeddingModelEditor(
         if (showDocFab) Spacer(modifier = Modifier.height(80.dp))
     }
 
-    if (showGgufError) {
+    if (showImportError) {
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            onDismissRequest = { showGgufError = false },
+            onDismissRequest = { showImportError = false },
             title = { Text(stringResource(R.string.import_invalid_gguf_title), fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.import_invalid_gguf_desc)) },
-            confirmButton = { TextButton(onClick = { showGgufError = false }) { Text(stringResource(R.string.ok)) } },
+            confirmButton = { TextButton(onClick = { showImportError = false }) { Text(stringResource(R.string.ok)) } },
         )
     }
 }

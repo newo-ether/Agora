@@ -48,7 +48,6 @@ internal suspend fun importEmbeddingFile(
     context: Context,
     uri: Uri,
     imports: LocalChatModelImports,
-    preferredEngine: String = com.newoether.agora.data.EmbeddingModelConfig.ENGINE_LITERT_LM,
 ): ImportedLocalChatFile? = withContext(Dispatchers.IO) {
     val displayName = runCatching {
         context.contentResolver.query(
@@ -63,24 +62,18 @@ internal suspend fun importEmbeddingFile(
         displayName.endsWith(".litert", ignoreCase = true) -> ".litert"
         displayName.endsWith(".tflite", ignoreCase = true) -> ".tflite"
         displayName.endsWith(".bin", ignoreCase = true) -> ".bin"
-        displayName.endsWith(".gguf", ignoreCase = true) -> ".gguf"
-        preferredEngine == com.newoether.agora.data.EmbeddingModelConfig.ENGINE_GGUF -> ".gguf"
         else -> ".litertlm"
     }
     val dest = File(context.filesDir, "embedding_${UUID.randomUUID()}$ext")
     val input = context.contentResolver.openInputStream(uri) ?: return@withContext null
     if (copyLocalChatGguf(input, dest, imports)) {
-        ImportedLocalChatFile(dest.absolutePath, displayName.ifBlank { dest.name })
+        val readyPath = com.newoether.agora.litert.LiteRtEmbeddingEngine.ensureLiteRtLmContainer(dest.absolutePath, context)
+        if (readyPath != dest.absolutePath) {
+            val readyFile = File(readyPath)
+            imports.accept(readyFile)
+            ImportedLocalChatFile(readyFile.absolutePath, displayName.ifBlank { dest.name })
+        } else {
+            ImportedLocalChatFile(dest.absolutePath, displayName.ifBlank { dest.name })
+        }
     } else null
 }
-
-internal suspend fun importEmbeddingGguf(
-    context: Context,
-    uri: Uri,
-    imports: LocalChatModelImports,
-): ImportedLocalChatFile? = importEmbeddingFile(
-    context,
-    uri,
-    imports,
-    com.newoether.agora.data.EmbeddingModelConfig.ENGINE_GGUF,
-)

@@ -247,7 +247,7 @@ class SemanticIndexMutationSourceContractTest {
 
         assertFalse(worker.contains("EmbeddingCacheLocks.forModel(modelId).withLock"))
         assertTrue(worker.contains("EmbeddingClient.computeEmbeddings("))
-        assertTrue(worker.contains("LlamaEngine.computeEmbeddings("))
+        assertTrue(worker.contains("LiteRtEmbeddingEngine.computeEmbeddings("))
         assertTrue(worker.contains("database.commitSemanticEmbedding("))
         assertTrue(worker.contains("expectedFingerprint = candidate.fingerprint"))
         assertTrue(worker.contains("ExistingWorkPolicy.APPEND_OR_REPLACE"))
@@ -282,7 +282,7 @@ class SemanticIndexMutationSourceContractTest {
             "EmbeddingCacheLocks.forModel(modelId).withLock",
             "settings.embeddingModels.value.none { it.id == modelId }",
             "conversations.getOrAdmitSemanticLedgerState(modelId)",
-            "scheduleCacheWork(modelId)",
+            "scheduleCacheWork(modelId",
         )
         val admission = rag.section(
             "private suspend fun admitActiveModel(",
@@ -293,7 +293,7 @@ class SemanticIndexMutationSourceContractTest {
             "EmbeddingCacheLocks.forModel(modelId).withLock",
             "settings.embeddingModels.value.none { it.id == modelId }",
             "conversations.getOrAdmitSemanticLedgerState(modelId)",
-            "scheduleCacheWork(modelId)",
+            "scheduleCacheWork(modelId",
         )
         val incremental = rag.section(
             "fun indexMessageForRag(",

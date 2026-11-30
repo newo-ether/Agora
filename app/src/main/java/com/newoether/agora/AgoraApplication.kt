@@ -60,6 +60,7 @@ class AgoraApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashReporter.install(this)
+        com.newoether.agora.litert.LiteRtEmbeddingEngine.init(this)
         if (PHONE_USE_SUPPORTED) {
             com.newoether.agora.phone.PhoneScreenTimeout.process(this).recoverOnAppEvents(this, startupScope)
         }

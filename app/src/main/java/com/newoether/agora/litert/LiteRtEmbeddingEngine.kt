@@ -1,5 +1,6 @@
 package com.newoether.agora.litert
 
+import android.content.Context
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.EmbeddingEngine
 import com.google.ai.edge.litertlm.EmbeddingEngineConfig
@@ -8,6 +9,7 @@ import com.google.ai.edge.litertlm.InputData
 import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.util.DebugLog
 import java.io.File
+import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,9 +25,13 @@ import kotlinx.coroutines.withContext
 object LiteRtEmbeddingEngine {
     private const val TAG = "LiteRtEmbeddingEngine"
 
+    const val CONTAINER_PREFIX_SIZE = 4734976L
+    private const val CONTAINER_PREFIX_ASSET = "tokenizers/litert_embedding_container_prefix.bin.gz"
+
     private val mutex = Mutex()
     private var residentPath: String? = null
     private var engine: EmbeddingEngine? = null
+    private var appContext: Context? = null
 
     var activeBackendName: String? = null
         private set
@@ -38,8 +44,11 @@ object LiteRtEmbeddingEngine {
         'R'.code.toByte(), 'T'.code.toByte(), 'L'.code.toByte(), 'M'.code.toByte()
     )
 
-    private const val HEADER_TEMPLATE_B64 =
-        "TElURVJUTE0BAAAABQAAAAAAAAAAAAAA2AEAAAAAAAAQAAAAAAAAAAgADAAIAAQACAAAAAgAAACEAAAAmv7//wQAAAABAAAAEAAAAAwAHAAYABAACAAHAAwAAAAAAAAD8GADAAAAAAAAQAAAAAAAAAQAAAABAAAABAAAAE7///8MAAAAAAAACSQAAADq/v//BAAAABAAAAB0Zl9saXRlX2VtYmVkZGVyAAAAAAoAAABtb2RlbF90eXBlAAAa////BAAAAAMAAADIAAAAbAAAAAQAAACm////DAAAAAAAAAk0AAAAQv///wQAAAAgAAAAMjAyNi0wNS0xMVQxNToxNjo0OC42MzQ2MTUrMDA6MDAAAAAAEgAAAGNyZWF0aW9uX3RpbWVzdGFtcAAAAAAKABAADAALAAQACgAAAAwAAAAAAAAJOAAAAKb///8EAAAAJAAAADlmNTYzNWMyLTY0NDMtNDIzMy04YjYzLWViZjBlOTQzZmY4YgAAAAAEAAAAdXVpZAAACgASAAwACwAEAAoAAAAUAAAAAAAACTAAAAAAAAYACAAEAAYAAAAEAAAAFgAAAEFJLUVkZ2UtUXVhbnRpemVyIHRlYW0AAAcAAABBdXRob3JzAA=="
+    fun init(context: Context) {
+        if (appContext == null) {
+            appContext = context.applicationContext
+        }
+    }
 
     fun isModelReady(modelPath: String): Boolean {
         if (modelPath.isBlank()) return false
@@ -53,6 +62,9 @@ object LiteRtEmbeddingEngine {
                 header.contentEquals(LITERTLM_MAGIC) || (
                     header[4] == 'T'.code.toByte() && header[5] == 'F'.code.toByte() &&
                     header[6] == 'L'.code.toByte() && header[7] == '3'.code.toByte()
+                ) || (
+                    header[0] == 'T'.code.toByte() && header[1] == 'F'.code.toByte() &&
+                    header[2] == 'L'.code.toByte() && header[3] == '3'.code.toByte()
                 )
             }
         }.getOrDefault(false)
@@ -61,9 +73,10 @@ object LiteRtEmbeddingEngine {
     /**
      * Ensures that the model file has the LiteRT-LM container structure (magic bytes 'LITERTLM').
      * If given a raw TensorFlow Lite flatbuffer ('TFL3'), dynamically packages it with the
-     * required 'tf_lite_embedder' section header so LiteRT-LM can load it directly.
+     * required 'tf_lite_embedder' section header and Gemma SentencePiece tokenizer so
+     * LiteRT-LM can load and run it directly.
      */
-    fun ensureLiteRtLmContainer(modelPath: String): String {
+    fun ensureLiteRtLmContainer(modelPath: String, context: Context? = null): String {
         val file = File(modelPath)
         if (!file.exists() || file.length() < 8L) return modelPath
 
@@ -80,32 +93,62 @@ object LiteRtEmbeddingEngine {
             file.inputStream().use { stream ->
                 val header = ByteArray(8)
                 val read = stream.read(header)
-                read == 8 && header[4] == 'T'.code.toByte() && header[5] == 'F'.code.toByte() &&
-                    header[6] == 'L'.code.toByte() && header[7] == '3'.code.toByte()
+                read == 8 && (
+                    (header[4] == 'T'.code.toByte() && header[5] == 'F'.code.toByte() &&
+                     header[6] == 'L'.code.toByte() && header[7] == '3'.code.toByte()) ||
+                    (header[0] == 'T'.code.toByte() && header[1] == 'F'.code.toByte() &&
+                     header[2] == 'L'.code.toByte() && header[3] == '3'.code.toByte())
+                )
             }
         }.getOrDefault(false)
         if (!isTflite) return file.canonicalPath
 
         val targetFile = File("${file.canonicalPath}.litertlm")
-        val expectedLength = 16384L + file.length()
+        val expectedLength = CONTAINER_PREFIX_SIZE + file.length()
         if (targetFile.exists() && targetFile.length() == expectedLength) {
             return targetFile.canonicalPath
         }
 
-        android.util.Log.i(TAG, "Packaging raw TFLite into LiteRT-LM container: ${targetFile.name}")
-        val rawHeader = android.util.Base64.decode(HEADER_TEMPLATE_B64, android.util.Base64.DEFAULT)
-        val header16k = ByteArray(16384)
-        System.arraycopy(rawHeader, 0, header16k, 0, rawHeader.size)
-        for (i in 0..7) {
-            header16k[96 + i] = ((expectedLength shr (i * 8)) and 0xFF).toByte()
+        val ctx = context ?: appContext
+        if (ctx == null) {
+            android.util.Log.w(TAG, "Application context unavailable to package TFLite into LiteRT-LM container")
+            return file.canonicalPath
         }
 
+        android.util.Log.i(TAG, "Packaging raw TFLite into LiteRT-LM container: ${targetFile.name}")
         val tempFile = File("${targetFile.canonicalPath}.tmp")
         try {
-            tempFile.outputStream().use { out ->
-                out.write(header16k)
-                file.inputStream().use { input ->
-                    input.copyTo(out)
+            ctx.assets.open(CONTAINER_PREFIX_ASSET).use { rawIn ->
+                GZIPInputStream(rawIn).use { gzIn ->
+                    tempFile.outputStream().use { out ->
+                        // 1. Read first 16KB header from decompressed prefix
+                        val header16k = ByteArray(16384)
+                        var headerRead = 0
+                        while (headerRead < 16384) {
+                            val r = gzIn.read(header16k, headerRead, 16384 - headerRead)
+                            if (r < 0) break
+                            headerRead += r
+                        }
+                        // 2. Patch offset 88..95 with (CONTAINER_PREFIX_SIZE + file.length()) in little-endian uint64
+                        val totalEndOffset = CONTAINER_PREFIX_SIZE + file.length()
+                        for (i in 0..7) {
+                            header16k[88 + i] = ((totalEndOffset shr (i * 8)) and 0xFF).toByte()
+                        }
+                        out.write(header16k, 0, headerRead)
+
+                        // 3. Stream remainder of prefix (tokenizer, metadata, alignment padding)
+                        val buffer = ByteArray(65536)
+                        while (true) {
+                            val r = gzIn.read(buffer)
+                            if (r < 0) break
+                            out.write(buffer, 0, r)
+                        }
+
+                        // 4. Stream original TFLite model weights
+                        file.inputStream().use { tfliteIn ->
+                            tfliteIn.copyTo(out)
+                        }
+                    }
                 }
             }
             if (tempFile.renameTo(targetFile)) {
@@ -214,14 +257,26 @@ object LiteRtEmbeddingEngine {
         close()
 
         val backends: List<Pair<String, Backend>> = when (preferredBackend.uppercase()) {
-            "TENSOR NPU", "NPU" -> listOf("Google Tensor NPU" to Backend.GOOGLE_TENSOR(), "CPU" to Backend.CPU())
-            "GPU" -> listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
-            "CPU" -> listOf("CPU" to Backend.CPU())
-            else -> listOf(
+            "TENSOR NPU", "NPU" -> listOf(
                 "Google Tensor NPU" to Backend.GOOGLE_TENSOR(),
+                "Pixel NPU (/vendor/lib64)" to Backend.NPU("/vendor/lib64"),
+                "CPU" to Backend.CPU(),
+            )
+            "GPU" -> listOf(
                 "GPU" to Backend.GPU(),
                 "CPU" to Backend.CPU(),
             )
+            "CPU" -> listOf("CPU" to Backend.CPU())
+            else -> listOf(
+                "Google Tensor NPU" to Backend.GOOGLE_TENSOR(),
+                "Pixel NPU (/vendor/lib64)" to Backend.NPU("/vendor/lib64"),
+                "GPU" to Backend.GPU(),
+                "CPU" to Backend.CPU(),
+            )
+        }
+
+        val cacheDir = appContext?.cacheDir?.let {
+            File(it, "litert_embedding").apply { mkdirs() }.canonicalPath
         }
 
         for ((name, backend) in backends) {
@@ -230,6 +285,7 @@ object LiteRtEmbeddingEngine {
                 val config = EmbeddingEngineConfig(
                     modelPath = canonical,
                     backend = backend,
+                    cacheDir = cacheDir,
                 )
                 val newEngine = EmbeddingEngine(config)
                 newEngine.initialize()
