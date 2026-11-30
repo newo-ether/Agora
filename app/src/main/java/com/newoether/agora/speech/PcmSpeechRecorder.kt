@@ -56,6 +56,17 @@ internal fun encodeWav(
     return header + pcm
 }
 
+/** Encodes float samples in [-1, 1] as little-endian 16-bit PCM, the inverse of `pcm16ToFloat`. */
+internal fun floatSamplesToPcm16(samples: FloatArray): ByteArray {
+    val pcm = ByteArray(samples.size * 2)
+    for (i in samples.indices) {
+        val s = (samples[i].coerceIn(-1f, 1f) * 32767f).toInt().coerceIn(-32768, 32767)
+        pcm[i * 2] = (s and 0xFF).toByte()
+        pcm[i * 2 + 1] = ((s ushr 8) and 0xFF).toByte()
+    }
+    return pcm
+}
+
 /**
  * Maps one frame of 16-bit samples to a 0..1 loudness for the waveform. dBFS is linear between
  * -60 dB (silence floor) and 0 dB, which reads closer to perceived loudness than raw RMS.

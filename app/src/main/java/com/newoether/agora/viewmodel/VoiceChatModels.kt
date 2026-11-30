@@ -10,9 +10,11 @@ import com.newoether.agora.model.AttachmentStorage
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.SelectedAttachment
 import com.newoether.agora.speech.CloudSpeechTranscriber
+import com.newoether.agora.speech.DuplexVoiceEngine
 import com.newoether.agora.speech.LiveVisionMode
 import com.newoether.agora.speech.VoiceSpectrumAnalyzer
 import com.newoether.agora.speech.encodeWav
+import com.newoether.agora.speech.floatSamplesToPcm16
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -143,4 +145,30 @@ internal suspend fun transcribeVoiceUtterance(
     }
     SpeechEngineType.LOCAL -> speechInput.localEngine.transcribe(sttConfig, floatSamples).trim()
     SpeechEngineType.SYSTEM -> ""
+}
+
+/**
+ * One-shot transcription of the live barge-in probe window. Returns an empty string when the
+ * engine has no utterance in progress, the recognizer is unavailable, or the request fails: the
+ * probe only ever decides whether to commit early, and a failed probe must stay a resume.
+ */
+internal suspend fun transcribeProbeWindow(
+    engine: DuplexVoiceEngine?,
+    sttConfig: SpeechRecognitionConfig?,
+    speechInput: SpeechInputController,
+    windowMs: Long,
+): String {
+    if (engine == null || sttConfig == null) return ""
+    if (sttConfig.type == SpeechEngineType.SYSTEM) return ""
+    val samples = engine.recentUtteranceSamples(windowMs) ?: return ""
+    if (samples.isEmpty()) return ""
+    return try {
+        val pcm = withContext(Dispatchers.Default) { floatSamplesToPcm16(samples) }
+        transcribeVoiceUtterance(sttConfig, speechInput, pcm, samples)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        DebugLog.w("VoiceChatController", "Barge-in probe transcription failed", t)
+        ""
+    }
 }

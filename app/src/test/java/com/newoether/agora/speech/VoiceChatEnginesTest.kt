@@ -215,11 +215,60 @@ class VoiceChatEnginesTest {
         val pause = (1..4).flatMap { sm.onFrame(frame, isSpeechFrame = false, duringPlayback = true) }
         assertTrue(pause.none { it is VadStepEvent.EvaluateSmartTurn })
 
-        // Speech resumes: 224 ms in total reaches the playback cutoff, then Smart Turn is allowed.
-        val resumed = (1..3).flatMap { sm.onFrame(frame, isSpeechFrame = true, duringPlayback = true) }
+        // The pause halved the score, so speech has to run on well past 224 ms of raw frames.
+        val resumed = (1..7).flatMap { sm.onFrame(frame, isSpeechFrame = true, duringPlayback = true) }
         assertEquals(1, resumed.count { it is VadStepEvent.HardBargeIn })
         val after = (1..3).flatMap { sm.onFrame(frame, isSpeechFrame = false) }
         assertTrue(after.any { it is VadStepEvent.EvaluateSmartTurn })
+    }
+
+    @Test
+    fun vadStateMachineDecaysTheCutoffScoreForIntermittentSpeech() {
+        val sm = StreamingVadStateMachine(
+            preRollFrames = 10,
+            speechStartFrames = 2,
+            playbackSpeechStartFrames = 4,
+            smartTurnSilenceMs = 500L,
+            fallbackSilenceMs = 1_600L,
+            playbackHardBargeInMs = 500L,
+        )
+        val speech = ShortArray(512) { 1200 }
+        val quiet = ShortArray(512) { 10 }
+
+        // Bursts of 5 speech frames followed by one silent frame (160 ms in, 32 ms out) keep
+        // halving: the score converges near 160 ms and 20 rounds never reach the 500 ms cutoff.
+        var hardEvents = 0
+        repeat(20) {
+            repeat(5) { hardEvents += sm.onFrame(speech, isSpeechFrame = true, duringPlayback = true).count { e -> e is VadStepEvent.HardBargeIn } }
+            hardEvents += sm.onFrame(quiet, isSpeechFrame = false, duringPlayback = true).count { e -> e is VadStepEvent.HardBargeIn }
+        }
+        assertTrue(sm.isSpeaking)
+        assertEquals(0, hardEvents)
+
+        // Sustained speech does reach it.
+        val sustained = (1..20).flatMap { sm.onFrame(speech, isSpeechFrame = true, duringPlayback = true) }
+        assertEquals(1, sustained.count { it is VadStepEvent.HardBargeIn })
+    }
+
+    @Test
+    fun vadStateMachineExposesTheLiveUtteranceTailForTheProbe() {
+        val sm = StreamingVadStateMachine(preRollFrames = 10, speechStartFrames = 2, playbackSpeechStartFrames = 2)
+        val frame = ShortArray(512) { 4000 }
+        assertNull(sm.recentUtteranceSamples(800L))
+
+        repeat(30) { sm.onFrame(frame, isSpeechFrame = true, duringPlayback = true) }
+        assertTrue(sm.isSpeaking)
+
+        // 800 ms at 16 kHz, capped by however much the utterance holds so far.
+        val tail = sm.recentUtteranceSamples(800L)
+        assertNotNull(tail)
+        assertEquals(16_000 * 800 / 1000, tail!!.size)
+        assertEquals(4000 / 32768f, tail.last(), 1e-6f)
+
+        // A shorter window keeps only the newest samples.
+        val shortTail = sm.recentUtteranceSamples(100L)
+        assertEquals(1_600, shortTail!!.size)
+        assertEquals(tail.last(), shortTail.last(), 0f)
     }
 
     // -------------------------------------------------------------------------
@@ -244,6 +293,18 @@ class VoiceChatEnginesTest {
         // Substantive user utterance interrupts and submits.
         assertEquals(BargeInAction.INTERRUPT_AND_SEND, VoiceBargeInClassifier.classify("等一下把第二个方案再讲细一点", 900L))
         assertEquals(BargeInAction.INTERRUPT_AND_SEND, VoiceBargeInClassifier.classify("Actually let's compare both options", 1_200L))
+    }
+
+    @Test
+    fun probeVerdictNeedsRealWordsRatherThanAcknowledgements() {
+        assertFalse(VoiceBargeInClassifier.hasSubstantiveSpeech(""))
+        assertFalse(VoiceBargeInClassifier.hasSubstantiveSpeech("   "))
+        assertFalse(VoiceBargeInClassifier.hasSubstantiveSpeech("..."))
+        assertFalse(VoiceBargeInClassifier.hasSubstantiveSpeech("嗯"))
+        assertFalse(VoiceBargeInClassifier.hasSubstantiveSpeech("嗯嗯。"))
+        assertFalse(VoiceBargeInClassifier.hasSubstantiveSpeech("Okay!"))
+        assertTrue(VoiceBargeInClassifier.hasSubstantiveSpeech("等一下"))
+        assertTrue(VoiceBargeInClassifier.hasSubstantiveSpeech("Not this one"))
     }
 
     @Test

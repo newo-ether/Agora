@@ -19,7 +19,7 @@ internal object VoiceBargeInClassifier {
     const val HARD_BARGE_IN_MS = 1_600L
 
     /** Cutoff for speech that started over playback; it already passed the stricter onset gate. */
-    const val PLAYBACK_HARD_BARGE_IN_MS = 700L
+    const val PLAYBACK_HARD_BARGE_IN_MS = 500L
     const val MIN_VALID_SPEECH_MS = 350L
 
     private val punctuationOrSpaces = Regex("[\\s\\p{P}\\p{S}]+")
@@ -45,6 +45,15 @@ internal object VoiceBargeInClassifier {
         if (durationMs < MIN_VALID_SPEECH_MS) return BargeInAction.RESUME
         if (normalized in BACKCHANNEL_WORDS) return BargeInAction.RESUME
         return BargeInAction.INTERRUPT_AND_SEND
+    }
+
+    /**
+     * Verdict for the sub-second barge-in probe: only words with content after noise stripping
+     * count as a real interruption. Anything shorter or nearer to a backchannel keeps playing.
+     */
+    fun hasSubstantiveSpeech(transcript: String): Boolean {
+        val normalized = normalize(transcript)
+        return normalized.length >= 2 && normalized !in BACKCHANNEL_WORDS
     }
 
     internal fun normalize(text: String): String =

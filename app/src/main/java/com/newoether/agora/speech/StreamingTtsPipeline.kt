@@ -43,6 +43,12 @@ internal class StreamingTtsPipeline(
     private var chunkChannel: Channel<String>? = null
     private var workerJob: Job? = null
     private var activeAbort: AtomicBoolean? = null
+    private var activeConfig: TextToSpeechConfig? = null
+    @Volatile
+    private var inputFinished = false
+    @Volatile
+    private var suspended = false
+    private val pendingChunks = ArrayDeque<String>()
     @Volatile
     private var speakingNow = false
     @Volatile
@@ -61,24 +67,88 @@ internal class StreamingTtsPipeline(
         setGainNow(1.0f)
         player.reset()
         synchronized(lock) {
+            activeConfig = config
             activeAbort = abort
             chunkChannel = channel
+            suspended = false
+            inputFinished = false
+            pendingChunks.clear()
             workerJob = scope.launch {
                 runTurnLoop(config, channel, abort)
             }
         }
     }
 
-    /** Enqueues one freshly chunked sentence for immediate synthesis and playback. */
+    /**
+     * Enqueues one freshly chunked sentence for immediate synthesis and playback. While playback is
+     * suspended the text waits here instead of being synthesized, so a hold stays cheap and the
+     * reply still reaches the user once playback resumes.
+     */
     fun enqueueChunk(text: String) {
         val clean = text.trim()
         if (clean.isEmpty()) return
-        synchronized(lock) { chunkChannel }?.trySend(clean)
+        synchronized(lock) {
+            if (suspended) {
+                pendingChunks.addLast(clean)
+                return
+            }
+            chunkChannel?.trySend(clean)
+        }
     }
 
     /** Signals that no more text will arrive for the current assistant turn. */
     fun finishInput() {
-        synchronized(lock) { chunkChannel }?.close()
+        synchronized(lock) {
+            inputFinished = true
+            if (!suspended) chunkChannel?.close()
+        }
+    }
+
+    /**
+     * Reversible stage of barge-in: the track pauses on the sample it is playing, already written
+     * frames stay buffered, and new reply text queues without being synthesized.
+     */
+    fun suspendPlayback() {
+        synchronized(lock) {
+            if (suspended) return
+            suspended = true
+        }
+        player.pause()
+        DebugLog.voiceStage("tts suspend speaking=$speakingNow")
+    }
+
+    /**
+     * Restores a suspended turn: queued text goes back into synthesis, the track continues from the
+     * buffered sample, and volume ramps back up. Safe to call when nothing is suspended.
+     */
+    fun resumePlayback() {
+        synchronized(lock) {
+            if (!suspended) return
+            suspended = false
+            val config = activeConfig
+            if (chunkChannel == null && config != null && (pendingChunks.isNotEmpty() || inputFinished)) {
+                val abort = AtomicBoolean(false)
+                val channel = Channel<String>(capacity = Channel.UNLIMITED)
+                activeAbort = abort
+                chunkChannel = channel
+                workerJob = scope.launch {
+                    runTurnLoop(config, channel, abort)
+                }
+            }
+            val channel = chunkChannel
+            if (channel == null) {
+                pendingChunks.clear()
+            } else {
+                while (pendingChunks.isNotEmpty()) {
+                    channel.trySend(pendingChunks.removeFirst())
+                }
+                if (inputFinished) channel.close()
+            }
+        }
+        player.resume()
+        ducked = false
+        rampTo(1.0f, UNDUCK_RAMP_MS)
+        DebugLog.voiceStage("tts resume speaking=$speakingNow")
     }
 
     /** Plays a short, soft thinking chime through the communication track while waiting for LLM. */
@@ -135,6 +205,10 @@ internal class StreamingTtsPipeline(
             activeAbort = null
             chunkChannel = null
             workerJob = null
+            activeConfig = null
+            suspended = false
+            inputFinished = false
+            pendingChunks.clear()
             triple
         }
         abort?.set(true)

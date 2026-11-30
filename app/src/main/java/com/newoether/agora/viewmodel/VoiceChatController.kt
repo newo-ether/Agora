@@ -10,6 +10,7 @@ import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.speech.BargeInAction
+import com.newoether.agora.speech.BargeInCoordinator
 import com.newoether.agora.speech.DuplexVoiceEngine
 import com.newoether.agora.speech.DuplexVoiceListener
 import com.newoether.agora.speech.LiveVisionController
@@ -19,7 +20,6 @@ import com.newoether.agora.speech.StreamingTtsChunker
 import com.newoether.agora.speech.StreamingTtsPipeline
 import com.newoether.agora.speech.SystemSpeechRecognizerSession
 import com.newoether.agora.speech.VoiceBargeInClassifier
-import com.newoether.agora.speech.VoiceScreenCaptureService
 import com.newoether.agora.speech.VoiceSpectrumAnalyzer
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.CancellationException
@@ -48,8 +48,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * - Full-duplex audio + hardware AEC/NS + frame-level Silero VAD + Smart Turn v3.2 endpointing
  *   ([DuplexVoiceEngine]) for Cloud and Local STT engines, with a graceful turn-based fallback on
  *   Android's [SystemSpeechRecognizerSession] when System STT is selected.
- * - Two-stage barge-in (instant volume ducking on speech onset -> backchannel/stop/interrupt
- *   classification or 1.6 s hard cutoff) plus `cutNote` injection into the next system prompt.
+ * - Reversible barge-in ([BargeInCoordinator]): speech over the reply only pauses playback and
+ *   queues text. A short probe transcription, or the full utterance, decides whether that hold
+ *   becomes a real cutoff; everything else resumes, and a 4 s watchdog caps the hold.
  * - Low-latency streaming TTS ([StreamingTtsPipeline] + [StreamingTtsChunker]) fed directly from
  *   the live assistant message stream, plus a gentle thinking chime after 1.2 s of silence.
  * - Live camera / screen sharing ([LiveVisionController]) that automatically snapshots the latest
@@ -108,6 +109,23 @@ class VoiceChatController internal constructor(
         },
     )
 
+    /** Reversible barge-in: speech only holds playback until it proves substantive. */
+    private val bargeIn = BargeInCoordinator(
+        scope = scope,
+        suspendPlayback = { ttsPipeline.suspendPlayback() },
+        resumePlayback = { ttsPipeline.resumePlayback() },
+        commitStop = { silenceAssistant() },
+        holdOffBargeIn = { ms -> duplexEngine?.holdOffBargeIn(ms) },
+        probeTranscript = {
+            transcribeProbeWindow(
+                engine = duplexEngine,
+                sttConfig = speechInput.settings.value.active,
+                speechInput = speechInput,
+                windowMs = BargeInCoordinator.PROBE_WINDOW_MS,
+            )
+        },
+    )
+
     private val sessionSeq = AtomicInteger(0)
     private var duplexEngine: DuplexVoiceEngine? = null
     private var systemSttJob: Job? = null
@@ -132,29 +150,7 @@ class VoiceChatController internal constructor(
 
     init {
         com.newoether.agora.speech.VoiceCallService.bind(appContext, scope, uiState, { stop() }, { toggleMute() })
-        // Mirror LiveVisionController state into VoiceChatUiState continuously.
-        visionSyncJob = scope.launch {
-            combine(
-                liveVision.mode,
-                liveVision.cameraFacingFront,
-                liveVision.screenPreview,
-                VoiceScreenCaptureService.active,
-                VoiceScreenCaptureService.pending,
-            ) { mode, front, preview, screenActive, screenPending ->
-                if (mode == LiveVisionMode.SCREEN && !screenActive && !screenPending) {
-                    liveVision.syncScreenShareStopped()
-                }
-                Triple(liveVision.mode.value, front, preview)
-            }.collect { (mode, front, preview) ->
-                _uiState.update {
-                    it.copy(
-                        liveVisionMode = mode,
-                        cameraFacingFront = front,
-                        screenPreview = if (mode == LiveVisionMode.SCREEN) preview else null,
-                    )
-                }
-            }
-        }
+        visionSyncJob = startVoiceVisionSync(scope, liveVision, _uiState)
     }
 
     /**
@@ -351,6 +347,7 @@ class VoiceChatController internal constructor(
             currentTurnCutExcerpt = null
             chunker.reset()
         }
+        bargeIn.reset()
     }
 
     private fun createDuplexListener(mySession: Int): DuplexVoiceListener = object : DuplexVoiceListener {
@@ -377,8 +374,9 @@ class VoiceChatController internal constructor(
                     hardInterruptedCurrentTurn = false
                 }
                 if (aiBusy) {
-                    // Stage 1 barge-in: duck the AI voice so the user hears themselves clearly.
+                    // Stage 1 barge-in: duck and hold playback in place so nothing is lost yet.
                     ttsPipeline.duck()
+                    bargeIn.beginHold()
                 }
                 _uiState.update { it.copy(phase = VoiceChatPhase.USER_SPEAKING) }
             }
@@ -388,10 +386,8 @@ class VoiceChatController internal constructor(
             if (sessionSeq.get() != mySession) return
             scope.launch(Dispatchers.Main.immediate) {
                 if (sessionSeq.get() != mySession) return@launch
-                val shouldCut = synchronized(turnLock) {
-                    (speechStartedDuringAi && !hardInterruptedCurrentTurn).also { if (it) hardInterruptedCurrentTurn = true }
-                }
-                if (shouldCut) silenceAssistant()
+                // 500 ms of net speech: transcribe the opening now instead of waiting for the turn to end.
+                bargeIn.startProbe()
             }
         }
 
@@ -426,13 +422,16 @@ class VoiceChatController internal constructor(
         val sttConfig = speechInput.settings.value.active
         if (sttConfig == null || sessionSeq.get() != mySession) {
             DebugLog.voiceStage("utterance dropped config=${sttConfig != null}")
+            bargeIn.resumeFromHold("no recognizer")
             restorePhaseAfterNoSend(mySession)
             return
         }
         val (wasDuringAi, alreadyHardCut) = synchronized(turnLock) { speechStartedDuringAi to hardInterruptedCurrentTurn }
+        // The whole utterance outranks the probe: drop any verdict still in flight.
+        bargeIn.cancelProbe()
 
-        if (speechDurationMs < 220L && pcm16Le.size < 6_400) {
-            if (wasDuringAi && !alreadyHardCut) resumeAssistantVolume("too short ${speechDurationMs}ms")
+        if (speechDurationMs < 220L) {
+            if (wasDuringAi && !alreadyHardCut) bargeIn.resumeFromHold("too short ${speechDurationMs}ms")
             restorePhaseAfterNoSend(mySession)
             return
         }
@@ -446,7 +445,7 @@ class VoiceChatController internal constructor(
             if (sessionSeq.get() == mySession) {
                 val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                 emitSnackbar(appContext.getString(R.string.speech_input_failed, detail))
-                if (wasDuringAi && !alreadyHardCut) resumeAssistantVolume("STT failed")
+                if (wasDuringAi && !alreadyHardCut) bargeIn.resumeFromHold("STT failed")
                 restorePhaseAfterNoSend(mySession)
             }
             return
@@ -460,17 +459,17 @@ class VoiceChatController internal constructor(
             DebugLog.voiceStage("barge-in $action")
             when (action) {
                 BargeInAction.RESUME -> {
-                    resumeAssistantVolume("backchannel or empty")
+                    bargeIn.resumeFromHold("backchannel or empty")
                     restorePhaseAfterNoSend(mySession)
                     return
                 }
                 BargeInAction.STOP_ONLY -> {
-                    silenceAssistant()
+                    bargeIn.commitHold("stop cue")
                     _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
                     return
                 }
                 BargeInAction.INTERRUPT_AND_SEND -> {
-                    silenceAssistant()
+                    bargeIn.commitHold("interrupt")
                     if (transcript.isNotBlank()) {
                         submitVoiceTurn(mySession, transcript)
                     } else {
@@ -493,6 +492,7 @@ class VoiceChatController internal constructor(
         thinkingChimeJob?.cancel()
         thinkingChimeJob = null
         synchronized(turnLock) {
+            hardInterruptedCurrentTurn = true
             val excerpt = chunker.spokenExcerpt()
             if (excerpt.isNotEmpty()) {
                 currentTurnCutExcerpt = excerpt
@@ -504,13 +504,6 @@ class VoiceChatController internal constructor(
         }
         ttsPipeline.stopNow()
         duplexEngine?.setAiPlaybackActive(false)
-    }
-
-    private fun resumeAssistantVolume(reason: String) {
-        DebugLog.voiceStage("barge-in resume reason=$reason")
-        // The restored voice's own echo is the likeliest next onset; ignoring it stops oscillation.
-        duplexEngine?.holdOffBargeIn(BARGE_IN_HOLD_OFF_MS)
-        ttsPipeline.unduck()
     }
 
     private fun restorePhaseAfterNoSend(mySession: Int) {
@@ -558,7 +551,7 @@ class VoiceChatController internal constructor(
             chunkerFlushedForTrackedMessage = false
             chunker.reset()
         }
-
+        bargeIn.reset()
         val accepted = composerSubmission.submit(
             ownerId = ownerId,
             text = transcript,
@@ -793,7 +786,6 @@ class VoiceChatController internal constructor(
     }
     private companion object {
         const val TAG = "VoiceChatController"
-        const val BARGE_IN_HOLD_OFF_MS = 1_000L
         const val THINKING_CHIME_DELAY_MS = 1_200L
         const val SYSTEM_STT_TURN_POLL_MS = 4_500L
     }

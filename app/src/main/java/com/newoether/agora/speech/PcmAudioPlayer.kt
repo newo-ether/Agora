@@ -134,6 +134,21 @@ internal class PcmAudioPlayer(
         }
     }
 
+    /**
+     * Holds playback exactly where it is. Already written frames stay buffered in the [AudioTrack]
+     * and the queued stream is untouched, so [resume] continues from the same sample.
+     */
+    fun pause() {
+        val active = synchronized(lock) { session } ?: return
+        active.pause()
+    }
+
+    /** Continues a stream paused by [pause] without rebuilding the track or dropping audio. */
+    fun resume() {
+        val active = synchronized(lock) { session } ?: return
+        active.resume()
+    }
+
     /** Waits until all queued PCM audio has finished playing out of [AudioTrack], then releases it. */
     suspend fun finishAndRelease() {
         val active = synchronized(lock) { session } ?: return
@@ -229,7 +244,19 @@ internal class PcmAudioPlayer(
         @Volatile
         private var aborted = false
         @Volatile
+        private var paused = false
+        @Volatile
         private var activeTrack: AudioTrack? = null
+
+        fun pause() {
+            paused = true
+            runCatching { activeTrack?.pause() }
+        }
+
+        fun resume() {
+            paused = false
+            runCatching { activeTrack?.play() }
+        }
 
         fun setVolume(gain: Float) {
             val t = activeTrack ?: return
@@ -314,6 +341,8 @@ internal class PcmAudioPlayer(
                         track = created
                         activeTrack = created
                         currentRate = chunk.sampleRate
+                        // A pause issued before this track existed must still hold it back.
+                        if (paused) runCatching { created.pause() }
                         val vol = currentVolume()
                         if (vol < 0.999f) runCatching { created.setVolume(vol) }
                     }
