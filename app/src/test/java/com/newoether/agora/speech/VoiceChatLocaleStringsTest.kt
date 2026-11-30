@@ -44,6 +44,10 @@ class VoiceChatLocaleStringsTest {
         "voice_chat_camera_permission_denied",
         "voice_chat_audio_error",
         "voice_chat_notification_title",
+        "voice_call_thinking_chime",
+        "voice_call_thinking_chime_desc",
+        "voice_call_thinking_filler",
+        "voice_call_thinking_filler_desc",
     )
 
     private val formattedKeys = listOf(

@@ -149,4 +149,6 @@
     <string name="voice_call_end_of_turn_patient">Dài</string>
     <string name="voice_call_thinking_chime">Âm báo đang nghĩ</string>
     <string name="voice_call_thinking_chime_desc">Phát âm báo nhẹ khi chờ câu trả lời</string>
+    <string name="voice_call_thinking_filler">Nói trong khi suy nghĩ</string>
+    <string name="voice_call_thinking_filler_desc">Nói một câu ngắn trước khi câu trả lời bắt đầu</string>
 </resources>

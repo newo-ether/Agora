@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WavingHand
@@ -127,6 +128,15 @@ fun SettingsVoiceCallPage(
                             icon = Icons.Rounded.MusicNote,
                             checked = settings.thinkingChime,
                             onCheckedChange = prefs::setThinkingChime,
+                        )
+                    },
+                    {
+                        SwitchItem(
+                            title = stringResource(R.string.voice_call_thinking_filler),
+                            description = stringResource(R.string.voice_call_thinking_filler_desc),
+                            icon = Icons.Rounded.RecordVoiceOver,
+                            checked = settings.thinkingFiller,
+                            onCheckedChange = prefs::setThinkingFiller,
                         )
                     },
                 ),

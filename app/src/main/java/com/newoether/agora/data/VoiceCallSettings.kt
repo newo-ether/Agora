@@ -35,12 +35,15 @@ data class VoiceCallSettings(
     val bargeInSensitivity: VoiceBargeInSensitivity = VoiceBargeInSensitivity.MEDIUM,
     val endOfTurnDelay: VoiceEndOfTurnDelay = VoiceEndOfTurnDelay.BALANCED,
     val thinkingChime: Boolean = true,
+    /** Speak one short line when the reply takes longer than 800 ms to start. */
+    val thinkingFiller: Boolean = true,
 )
 
 internal val VOICE_CALL_BARGE_IN_ENABLED = booleanPreferencesKey("voice_call_barge_in_enabled")
 internal val VOICE_CALL_BARGE_IN_SENSITIVITY = stringPreferencesKey("voice_call_barge_in_sensitivity")
 internal val VOICE_CALL_END_OF_TURN_DELAY = stringPreferencesKey("voice_call_end_of_turn_delay")
 internal val VOICE_CALL_THINKING_CHIME = booleanPreferencesKey("voice_call_thinking_chime")
+internal val VOICE_CALL_THINKING_FILLER = booleanPreferencesKey("voice_call_thinking_filler")
 
 class VoiceCallSettingsStore(private val dataStore: DataStore<Preferences>) {
     val settings: Flow<VoiceCallSettings> = dataStore.data.map { prefs ->
@@ -54,6 +57,7 @@ class VoiceCallSettingsStore(private val dataStore: DataStore<Preferences>) {
                 .firstOrNull { it.name == prefs[VOICE_CALL_END_OF_TURN_DELAY] }
                 ?: defaults.endOfTurnDelay,
             thinkingChime = prefs[VOICE_CALL_THINKING_CHIME] ?: defaults.thinkingChime,
+            thinkingFiller = prefs[VOICE_CALL_THINKING_FILLER] ?: defaults.thinkingFiller,
         )
     }
 
@@ -71,5 +75,9 @@ class VoiceCallSettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setThinkingChime(enabled: Boolean) {
         dataStore.edit { it[VOICE_CALL_THINKING_CHIME] = enabled }
+    }
+
+    suspend fun setThinkingFiller(enabled: Boolean) {
+        dataStore.edit { it[VOICE_CALL_THINKING_FILLER] = enabled }
     }
 }

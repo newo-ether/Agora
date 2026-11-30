@@ -273,7 +273,7 @@ internal object CloudTtsClient {
     suspend fun speak(
         config: TextToSpeechConfig,
         chunks: List<String>,
-        player: PcmAudioPlayer,
+        player: TtsAudioSink,
         aborted: AtomicBoolean,
         onFirstAudio: () -> Unit,
     ) = withContext(Dispatchers.IO) {
@@ -328,7 +328,7 @@ internal object CloudTtsClient {
     private suspend fun handleBinaryAudioResponse(
         contentType: String,
         stream: InputStream,
-        player: PcmAudioPlayer,
+        player: TtsAudioSink,
         aborted: AtomicBoolean,
         markStarted: () -> Unit,
     ) {
@@ -390,7 +390,7 @@ internal object CloudTtsClient {
         config: TextToSpeechConfig,
         contentType: String,
         stream: InputStream,
-        player: PcmAudioPlayer,
+        player: TtsAudioSink,
         aborted: AtomicBoolean,
         markStarted: () -> Unit,
     ) {
@@ -416,7 +416,7 @@ internal object CloudTtsClient {
 
     private suspend fun handleDashScopeResponse(
         stream: InputStream,
-        player: PcmAudioPlayer,
+        player: TtsAudioSink,
         aborted: AtomicBoolean,
         markStarted: () -> Unit,
     ) {
@@ -461,7 +461,7 @@ internal object CloudTtsClient {
         }
     }
 
-    private fun writePcmOrWav(bytes: ByteArray, player: PcmAudioPlayer, markStarted: () -> Unit) {
+    private fun writePcmOrWav(bytes: ByteArray, player: TtsAudioSink, markStarted: () -> Unit) {
         val wav = PcmAudioPlayer.parseWavHeader(bytes)
         markStarted()
         if (wav != null) {

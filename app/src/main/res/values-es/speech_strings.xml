@@ -149,4 +149,6 @@
     <string name="voice_call_end_of_turn_patient">Larga</string>
     <string name="voice_call_thinking_chime">Sonido de espera</string>
     <string name="voice_call_thinking_chime_desc">Reproduce un tono suave mientras esperas la respuesta</string>
+    <string name="voice_call_thinking_filler">Hablar mientras piensa</string>
+    <string name="voice_call_thinking_filler_desc">Dice una frase corta antes de que empiece la respuesta</string>
 </resources>

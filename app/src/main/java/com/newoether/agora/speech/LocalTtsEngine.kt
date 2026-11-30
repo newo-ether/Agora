@@ -54,7 +54,7 @@ internal class LocalTtsEngine(
     suspend fun speak(
         config: TextToSpeechConfig,
         chunks: List<String>,
-        player: PcmAudioPlayer,
+        player: TtsAudioSink,
         aborted: AtomicBoolean,
         onFirstAudio: () -> Unit,
     ) = withContext(Dispatchers.Default) {

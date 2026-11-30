@@ -22,6 +22,18 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
+ * Where streaming TTS engines put their audio. [PcmAudioPlayer] plays it; a capture sink can
+ * collect it instead, which is how the latency filler turns one utterance into a cache file.
+ */
+internal interface TtsAudioSink {
+    fun writePcm16(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size - offset, sampleRate: Int)
+
+    fun writeFloatPcm(samples: FloatArray, sampleRate: Int)
+
+    suspend fun playEncodedAudio(bytes: ByteArray, extension: String = "mp3")
+}
+
+/**
  * Streams 16-bit mono PCM audio through [AudioTrack] via a bounded asynchronous playback queue so
  * TTS engines (local ONNX or cloud chunked streams) can synthesize the next sentence while the
  * current one is still playing. Also supports playing fallback encoded files (MP3/OGG/AAC)
@@ -31,7 +43,7 @@ internal class PcmAudioPlayer(
     context: Context,
     private val communicationMode: Boolean = false,
     private val onPlaybackPcm: ((bytes: ByteArray, offset: Int, length: Int, sampleRate: Int) -> Unit)? = null,
-) {
+) : TtsAudioSink {
     private val appContext = context.applicationContext
     private val lock = Any()
     private var session: PlaybackSession? = null
@@ -60,7 +72,7 @@ internal class PcmAudioPlayer(
     }
 
     /** Enqueues raw 16-bit signed little-endian mono PCM bytes for asynchronous playback. */
-    fun writePcm16(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size - offset, sampleRate: Int) {
+    override fun writePcm16(bytes: ByteArray, offset: Int, length: Int, sampleRate: Int) {
         if (stopped || length <= 0) return
         val alignedLength = length and 1.inv()
         if (alignedLength <= 0) return
@@ -69,7 +81,7 @@ internal class PcmAudioPlayer(
     }
 
     /** Converts float samples in [-1, 1] to 16-bit LE PCM and enqueues them for playback. */
-    fun writeFloatPcm(samples: FloatArray, sampleRate: Int) {
+    override fun writeFloatPcm(samples: FloatArray, sampleRate: Int) {
         if (stopped || samples.isEmpty()) return
         val pcm = ByteArray(samples.size * 2)
         for (i in samples.indices) {
@@ -82,7 +94,7 @@ internal class PcmAudioPlayer(
     }
 
     /** Plays a complete encoded audio payload (MP3/AAC/OGG/WAV) via [MediaPlayer] as a fallback. */
-    suspend fun playEncodedAudio(bytes: ByteArray, extension: String = "mp3") {
+    override suspend fun playEncodedAudio(bytes: ByteArray, extension: String) {
         if (stopped || bytes.isEmpty()) return
         val tempFile = File.createTempFile("agora_tts_", ".$extension", appContext.cacheDir)
         try {

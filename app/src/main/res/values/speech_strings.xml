@@ -149,4 +149,6 @@
     <string name="voice_call_end_of_turn_patient">Long</string>
     <string name="voice_call_thinking_chime">Thinking Sound</string>
     <string name="voice_call_thinking_chime_desc">Play a soft tone while waiting for the reply</string>
+    <string name="voice_call_thinking_filler">Speak While Thinking</string>
+    <string name="voice_call_thinking_filler_desc">Say a short line when the reply takes a moment to start</string>
 </resources>

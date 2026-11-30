@@ -149,4 +149,6 @@
     <string name="voice_call_end_of_turn_patient">길게</string>
     <string name="voice_call_thinking_chime">생각 중 알림음</string>
     <string name="voice_call_thinking_chime_desc">답변을 기다리는 동안 작은 알림음을 재생합니다</string>
+    <string name="voice_call_thinking_filler">생각하는 동안 말하기</string>
+    <string name="voice_call_thinking_filler_desc">답변이 시작되기 전에 짧게 한마디 합니다</string>
 </resources>

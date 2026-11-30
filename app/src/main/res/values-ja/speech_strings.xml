@@ -149,4 +149,6 @@
     <string name="voice_call_end_of_turn_patient">長い</string>
     <string name="voice_call_thinking_chime">思考中の音</string>
     <string name="voice_call_thinking_chime_desc">返答を待つ間、控えめな音を鳴らします</string>
+    <string name="voice_call_thinking_filler">考える間に話す</string>
+    <string name="voice_call_thinking_filler_desc">返答が始まる前に短く一声かけます</string>
 </resources>

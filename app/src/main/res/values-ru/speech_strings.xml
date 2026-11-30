@@ -149,4 +149,6 @@
     <string name="voice_call_end_of_turn_patient">Длинная</string>
     <string name="voice_call_thinking_chime">Звук ожидания</string>
     <string name="voice_call_thinking_chime_desc">Тихий сигнал, пока вы ждёте ответа</string>
+    <string name="voice_call_thinking_filler">Говорить, пока думает</string>
+    <string name="voice_call_thinking_filler_desc">Короткая фраза, пока ответ ещё не начался</string>
 </resources>

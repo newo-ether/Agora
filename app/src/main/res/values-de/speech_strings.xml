@@ -149,4 +149,6 @@
     <string name="voice_call_end_of_turn_patient">Lang</string>
     <string name="voice_call_thinking_chime">Denkton</string>
     <string name="voice_call_thinking_chime_desc">Spielt beim Warten auf die Antwort einen leisen Ton</string>
+    <string name="voice_call_thinking_filler">Beim Denken sprechen</string>
+    <string name="voice_call_thinking_filler_desc">Sagt kurz etwas, bevor die Antwort beginnt</string>
 </resources>

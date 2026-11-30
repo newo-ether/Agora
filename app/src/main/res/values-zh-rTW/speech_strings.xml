@@ -149,4 +149,6 @@
     <string name="voice_call_end_of_turn_patient">長</string>
     <string name="voice_call_thinking_chime">思考提示音</string>
     <string name="voice_call_thinking_chime_desc">等待回覆時播放輕提示音</string>
+    <string name="voice_call_thinking_filler">思考時說話</string>
+    <string name="voice_call_thinking_filler_desc">回覆還沒開始前，先說一句短話</string>
 </resources>

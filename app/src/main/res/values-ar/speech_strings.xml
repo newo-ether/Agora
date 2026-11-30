@@ -149,4 +149,6 @@
     <string name="voice_call_end_of_turn_patient">طويل</string>
     <string name="voice_call_thinking_chime">صوت التفكير</string>
     <string name="voice_call_thinking_chime_desc">تشغيل نغمة خفيفة أثناء انتظار الرد</string>
+    <string name="voice_call_thinking_filler">التحدث أثناء التفكير</string>
+    <string name="voice_call_thinking_filler_desc">يقول عبارة قصيرة قبل أن يبدأ الرد</string>
 </resources>

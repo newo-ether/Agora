@@ -149,4 +149,6 @@
     <string name="voice_call_end_of_turn_patient">Longue</string>
     <string name="voice_call_thinking_chime">Son de réflexion</string>
     <string name="voice_call_thinking_chime_desc">Joue un son discret en attendant la réponse</string>
+    <string name="voice_call_thinking_filler">Parler pendant la réflexion</string>
+    <string name="voice_call_thinking_filler_desc">Dit une courte phrase avant le début de la réponse</string>
 </resources>

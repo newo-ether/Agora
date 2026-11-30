@@ -33,4 +33,8 @@ class VoiceCallPreferences internal constructor(
     fun setThinkingChime(enabled: Boolean) {
         scope.launch { store.setThinkingChime(enabled) }
     }
+
+    fun setThinkingFiller(enabled: Boolean) {
+        scope.launch { store.setThinkingFiller(enabled) }
+    }
 }
