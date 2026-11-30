@@ -23,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
@@ -472,35 +473,40 @@ private fun MediaActionsSheet(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { granted -> if (granted) doSave() else onMessage(failMsg) }
 
-    if (sheetVisible) {
-        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-            DialogWindowEdgeToEdge()
-            DialogWindowNoSystemDim()
-            Column(modifier = Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
-                ActionRow(Icons.Rounded.Download, saveLabel) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) collapseThen { doSave() }
-                    else permLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                }
-                ActionRow(Icons.Rounded.Share, stringResource(R.string.img_action_share)) {
-                    collapseThen { doShare() }
-                }
-                ActionRow(Icons.Rounded.Info, stringResource(R.string.info)) {
-                    collapseThen { showInfo = true }
+    // The sheet and Info dialog are separate windows. Message bodies host them inside a
+    // SelectionContainer, and their Text nodes must not register with it: sorting selectables from
+    // different window hierarchies throws "layouts are not part of the same hierarchy".
+    DisableSelection {
+        if (sheetVisible) {
+            ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                DialogWindowEdgeToEdge()
+                DialogWindowNoSystemDim()
+                Column(modifier = Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
+                    ActionRow(Icons.Rounded.Download, saveLabel) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) collapseThen { doSave() }
+                        else permLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    }
+                    ActionRow(Icons.Rounded.Share, stringResource(R.string.img_action_share)) {
+                        collapseThen { doShare() }
+                    }
+                    ActionRow(Icons.Rounded.Info, stringResource(R.string.info)) {
+                        collapseThen { showInfo = true }
+                    }
                 }
             }
         }
-    }
 
-    if (showInfo) {
-        StableImageInfoDialog(
-            kind = kind,
-            mediaInfo = mediaInfo,
-            loading = mediaInfoLoading,
-            onDismissed = {
-                showInfo = false
-                onDismiss()
-            },
-        )
+        if (showInfo) {
+            StableImageInfoDialog(
+                kind = kind,
+                mediaInfo = mediaInfo,
+                loading = mediaInfoLoading,
+                onDismissed = {
+                    showInfo = false
+                    onDismiss()
+                },
+            )
+        }
     }
 }
 

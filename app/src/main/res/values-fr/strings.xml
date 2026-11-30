@@ -908,6 +908,7 @@
     <string name="markdown_link_file_missing">Fichier introuvable</string>
     <string name="markdown_link_file_unavailable">Impossible d’ouvrir ce fichier</string>
     <string name="markdown_link_file_downloading">Téléchargement du fichier…</string>
+    <string name="markdown_audio_downloading">Téléchargement %1$d%%…</string>
     <string name="markdown_link_file_downloaded">Téléchargé</string>
     <string name="markdown_link_file_too_large">Le fichier dépasse 512 Mo</string>
     <string name="markdown_link_shared_storage_required">Accordez l’accès à tous les fichiers pour ouvrir les liens de stockage partagé</string>

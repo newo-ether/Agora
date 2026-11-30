@@ -148,6 +148,9 @@ internal fun resolveLocalFileTarget(context: Context, target: LocalFileTarget): 
 internal fun markdownLinkAt(content: AnnotatedString, offset: Int): String? {
     if (content.isEmpty()) return null
     val index = offset.coerceIn(0, content.length - 1)
+    // An inline image, video or audio card handles its own taps. Its placeholder's alternate text
+    // is the destination, so resolving it here would open the file before the card can play it.
+    if (content.getStringAnnotations(INLINE_CONTENT_ANNOTATION_TAG, index, index + 1).isNotEmpty()) return null
     content.getLinkAnnotations(index, index + 1).firstOrNull()?.let { range ->
         return when (val link = range.item) {
             is LinkAnnotation.Url -> link.url
@@ -157,6 +160,9 @@ internal fun markdownLinkAt(content: AnnotatedString, offset: Int): String? {
     }
     return markdownBarePathAt(content.text, index)
 }
+
+/** Annotation tag `appendInlineContent` writes; Compose keeps the constant internal. */
+internal const val INLINE_CONTENT_ANNOTATION_TAG = "androidx.compose.foundation.text.inlineContent"
 
 /** Sentence marks the GFM lexer leaves at the end of a bare URL, ASCII and full-width. */
 private const val LINK_TRAILING_PUNCTUATION = ".,:;!?\"'`…。，、；：！？》」』】”’"

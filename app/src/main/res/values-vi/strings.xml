@@ -914,6 +914,7 @@
     <string name="markdown_link_file_missing">Không tìm thấy tệp</string>
     <string name="markdown_link_file_unavailable">Không thể mở tệp này</string>
     <string name="markdown_link_file_downloading">Đang tải tệp…</string>
+    <string name="markdown_audio_downloading">Đang tải %1$d%%…</string>
     <string name="markdown_link_file_downloaded">Đã tải xuống</string>
     <string name="markdown_link_file_too_large">Tệp lớn hơn 512 MB</string>
     <string name="markdown_link_shared_storage_required">Cấp quyền truy cập tất cả tệp để mở liên kết bộ nhớ chia sẻ</string>

@@ -911,6 +911,7 @@
     <string name="markdown_link_file_missing">找不到檔案</string>
     <string name="markdown_link_file_unavailable">無法開啟此檔案</string>
     <string name="markdown_link_file_downloading">正在下載檔案…</string>
+    <string name="markdown_audio_downloading">正在下載 %1$d%%…</string>
     <string name="markdown_link_file_downloaded">已下載</string>
     <string name="markdown_link_file_too_large">檔案超過 512 MB</string>
     <string name="markdown_link_shared_storage_required">授予所有檔案存取權限以開啟共用儲存空間連結</string>

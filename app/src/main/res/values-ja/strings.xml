@@ -908,6 +908,7 @@
     <string name="markdown_link_file_missing">ファイルが見つかりません</string>
     <string name="markdown_link_file_unavailable">このファイルを開けません</string>
     <string name="markdown_link_file_downloading">ファイルをダウンロード中…</string>
+    <string name="markdown_audio_downloading">ダウンロード中 %1$d%%…</string>
     <string name="markdown_link_file_downloaded">ダウンロードしました</string>
     <string name="markdown_link_file_too_large">ファイルが 512 MB を超えています</string>
     <string name="markdown_link_shared_storage_required">共有ストレージのリンクを開くには、すべてのファイルへのアクセスを許可してください</string>

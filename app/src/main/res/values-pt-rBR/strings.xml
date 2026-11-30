@@ -908,6 +908,7 @@
     <string name="markdown_link_file_missing">Arquivo não encontrado</string>
     <string name="markdown_link_file_unavailable">Não é possível abrir este arquivo</string>
     <string name="markdown_link_file_downloading">Baixando arquivo…</string>
+    <string name="markdown_audio_downloading">Baixando %1$d%%…</string>
     <string name="markdown_link_file_downloaded">Baixado</string>
     <string name="markdown_link_file_too_large">O arquivo tem mais de 512 MB</string>
     <string name="markdown_link_shared_storage_required">Conceda acesso a todos os arquivos para abrir links de armazenamento compartilhado</string>

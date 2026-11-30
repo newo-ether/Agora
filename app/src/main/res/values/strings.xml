@@ -111,6 +111,7 @@
     <string name="markdown_link_file_missing">File not found</string>
     <string name="markdown_link_file_unavailable">Cannot open this file</string>
     <string name="markdown_link_file_downloading">Downloading file…</string>
+    <string name="markdown_audio_downloading">Downloading %1$d%%…</string>
     <string name="markdown_link_file_downloaded">Downloaded</string>
     <string name="markdown_link_file_too_large">File is larger than 512 MB</string>
     <string name="markdown_link_shared_storage_required">Grant all-files access to open shared storage links</string>

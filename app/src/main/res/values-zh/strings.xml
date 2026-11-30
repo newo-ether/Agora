@@ -901,6 +901,7 @@
     <string name="markdown_link_file_missing">未找到文件</string>
     <string name="markdown_link_file_unavailable">无法打开此文件</string>
     <string name="markdown_link_file_downloading">正在下载文件…</string>
+    <string name="markdown_audio_downloading">正在下载 %1$d%%…</string>
     <string name="markdown_link_file_downloaded">已下载</string>
     <string name="markdown_link_file_too_large">文件超过 512 MB</string>
     <string name="markdown_link_shared_storage_required">授予所有文件访问权限以打开共享存储链接</string>

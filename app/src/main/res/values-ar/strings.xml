@@ -908,6 +908,7 @@
     <string name="markdown_link_file_missing">لم يتم العثور على الملف</string>
     <string name="markdown_link_file_unavailable">لا يمكن فتح هذا الملف</string>
     <string name="markdown_link_file_downloading">جارٍ تنزيل الملف…</string>
+    <string name="markdown_audio_downloading">جارٍ التنزيل %1$d%%…</string>
     <string name="markdown_link_file_downloaded">تم التنزيل</string>
     <string name="markdown_link_file_too_large">حجم الملف أكبر من 512 ميغابايت</string>
     <string name="markdown_link_shared_storage_required">امنح إذن الوصول إلى جميع الملفات لفتح روابط وحدة التخزين المشتركة</string>

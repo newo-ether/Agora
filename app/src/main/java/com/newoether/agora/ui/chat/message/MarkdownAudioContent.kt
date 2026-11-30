@@ -8,9 +8,13 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -25,6 +29,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +43,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
@@ -46,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -80,6 +85,8 @@ import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.sin
 
 /** Where an inline Markdown audio track is played from. */
 internal sealed interface MarkdownAudioSource {
@@ -131,12 +138,23 @@ internal enum class AudioSubtitleMode {
  * interrupts playback. Tapping the play button quick-toggles playback; tapping the card body opens
  * the full player sheet.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun MarkdownAudioCard(
     link: String,
     title: String? = null,
     modifier: Modifier = Modifier,
+) {
+    // The card is a control, not message text: a long press opens its actions instead of starting a
+    // text selection on the title, and the actions sheet window stays out of the SelectionContainer.
+    DisableSelection { MarkdownAudioCardContent(link, title, modifier) }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MarkdownAudioCardContent(
+    link: String,
+    title: String?,
+    modifier: Modifier,
 ) {
     val context = LocalContext.current
     val notify = LocalSnackbarMessage.current
@@ -345,7 +363,12 @@ internal fun MarkdownAudioCard(
                 ) { mode ->
                     val modeText = when (mode) {
                         AudioSubtitleMode.DOWNLOADING -> downloading?.takeIf { it.total > 0 }
-                            ?.let { "${it.loaded * 100 / it.total}%" }.orEmpty()
+                            ?.let {
+                                stringResource(
+                                    R.string.markdown_audio_downloading,
+                                    (it.loaded * 100 / it.total).coerceIn(0, 100),
+                                )
+                            }.orEmpty()
                         AudioSubtitleMode.TIMECODE -> lastTimecodeText
                         AudioSubtitleMode.LOADING -> stringResource(R.string.loading_label)
                         AudioSubtitleMode.BADGE -> track?.extensionBadge.orEmpty()
@@ -418,11 +441,9 @@ internal fun MarkdownAudioCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.primary,
+                    AudioPlayingWaveform(
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(width = 22.dp, height = 20.dp),
                     )
                 }
             }
@@ -510,6 +531,57 @@ internal fun AudioPlayButtonGlyph(
                     tint = tint,
                 )
             }
+        }
+    }
+}
+
+private val AUDIO_WAVE_BAR_PROFILE = floatArrayOf(0.52f, 1f, 0.82f, 0.58f)
+private val AUDIO_WAVE_BAR_HARMONIC = intArrayOf(1, 2, 3, 2)
+private val AUDIO_WAVE_BAR_PHASE = floatArrayOf(0.35f, 1.72f, 3.05f, 4.6f)
+private const val AUDIO_WAVE_CYCLE_MILLIS = 1_400
+
+/**
+ * Four capsule bars riding one continuous sine phase. The harmonics are whole numbers so every
+ * bar meets its own loop point and the motion never visibly snaps back to the start.
+ */
+@Composable
+private fun AudioPlayingWaveform(
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val motionPolicy = LocalAgoraMotionPolicy.current
+    val phase: State<Float> = if (motionPolicy.allowContinuousMotion) {
+        rememberInfiniteTransition(label = "audioPlayingWave").animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(AUDIO_WAVE_CYCLE_MILLIS, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "audioPlayingWavePhase",
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
+    Canvas(modifier = modifier) {
+        val stroke = size.width / 9f
+        if (stroke <= 0f || size.height <= stroke) return@Canvas
+        val capRadius = stroke / 2f
+        val step = (size.width - stroke) / (AUDIO_WAVE_BAR_PROFILE.size - 1).coerceAtLeast(1)
+        val centerY = size.height / 2f
+        val maxHalf = (size.height - stroke) / 2f
+        val current = phase.value
+        AUDIO_WAVE_BAR_PROFILE.forEachIndexed { index, profile ->
+            val wave = 0.5f + 0.5f * sin(AUDIO_WAVE_BAR_HARMONIC[index] * current + AUDIO_WAVE_BAR_PHASE[index])
+            val half = maxHalf * profile * (0.26f + 0.74f * wave)
+            val x = capRadius + step * index
+            drawLine(
+                color = color,
+                start = Offset(x, centerY - half),
+                end = Offset(x, centerY + half),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
         }
     }
 }

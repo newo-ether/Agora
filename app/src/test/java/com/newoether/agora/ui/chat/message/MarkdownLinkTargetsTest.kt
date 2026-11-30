@@ -1,7 +1,9 @@
 package com.newoether.agora.ui.chat.message
 
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -107,6 +109,19 @@ class MarkdownLinkTargetsTest {
         )
         assertEquals("https://example.com", markdownLinkAt(text, 5))
         assertNull(markdownLinkAt(text, 0))
+    }
+
+    @Test
+    fun inlineMediaPlaceholderLeavesTapsToItsCard() {
+        val audio = "shell://Quantum/F:/out/a.wav"
+        val text = buildAnnotatedString {
+            append("听 ")
+            appendInlineContent("image_$audio", audio)
+            append(" /home/agora/b.png")
+        }
+        assertNull(markdownLinkAt(text, 2))
+        assertNull(markdownLinkAt(text, 2 + audio.indexOf("out")))
+        assertEquals("/home/agora/b.png", markdownLinkAt(text, text.text.indexOf("b.png")))
     }
 
     @Test

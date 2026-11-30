@@ -908,6 +908,7 @@
     <string name="markdown_link_file_missing">Файл не найден</string>
     <string name="markdown_link_file_unavailable">Не удалось открыть этот файл</string>
     <string name="markdown_link_file_downloading">Скачивание файла…</string>
+    <string name="markdown_audio_downloading">Загрузка %1$d%%…</string>
     <string name="markdown_link_file_downloaded">Загружено</string>
     <string name="markdown_link_file_too_large">Файл больше 512 МБ</string>
     <string name="markdown_link_shared_storage_required">Предоставьте доступ ко всем файлам, чтобы открывать ссылки на общее хранилище</string>
