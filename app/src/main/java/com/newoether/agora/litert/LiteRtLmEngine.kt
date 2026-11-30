@@ -57,6 +57,12 @@ object LiteRtLmEngine {
     var activeBackendName: String? = null
         private set
 
+    var activeHasVision: Boolean = false
+        private set
+
+    var activeHasAudio: Boolean = false
+        private set
+
     var lastErrorMessage: String? = null
         private set
 
@@ -162,17 +168,20 @@ object LiteRtLmEngine {
                 val desc: String,
                 val visionBackend: Backend?,
                 val audioBackend: Backend?,
-                val maxImages: Int,
+                val maxImages: Int?,
             )
 
             val attempts = mutableListOf<AttemptConfig>()
             if (hasVision && hasAudio) {
                 attempts.add(AttemptConfig("multimodal (vision + audio)", backend, backend, 1))
             }
-            if (hasVision || (!hasAudio && !hasVision)) {
+            if (hasVision) {
                 attempts.add(AttemptConfig("vision only", backend, null, 1))
+                if (name != "CPU") {
+                    attempts.add(AttemptConfig("vision CPU ($name text)", Backend.CPU(), null, 1))
+                }
             }
-            attempts.add(AttemptConfig("minimal (text only)", null, null, 0))
+            attempts.add(AttemptConfig("minimal (text only)", null, null, null))
 
             for (attempt in attempts) {
                 try {
@@ -195,7 +204,9 @@ object LiteRtLmEngine {
 
                     residentEngine = newEngine
                     residentPath = canonical
-                    activeBackendName = name
+                    activeBackendName = if (attempt.visionBackend == null && hasVision) "$name (text only)" else name
+                    activeHasVision = attempt.visionBackend != null
+                    activeHasAudio = attempt.audioBackend != null
                     Log.i(TAG, "Successfully initialized LiteRT-LM on $name [${attempt.desc}]")
                     return newEngine
                 } catch (t: Throwable) {
@@ -265,8 +276,10 @@ object LiteRtLmEngine {
                 Participant.USER -> {
                     val contents = mutableListOf<Content>()
                     if (chatMsg.text.isNotBlank()) contents.add(Content.Text(chatMsg.text))
-                    for (img in chatMsg.images) {
-                        if (File(img).exists()) contents.add(Content.ImageFile(img))
+                    if (activeHasVision) {
+                        for (img in chatMsg.images) {
+                            if (File(img).exists()) contents.add(Content.ImageFile(img))
+                        }
                     }
                     if (contents.isNotEmpty()) Message.user(Contents.of(contents)) else null
                 }
@@ -305,13 +318,26 @@ object LiteRtLmEngine {
 
         val lastMsgContent = mutableListOf<Content>()
         if (lastMessage != null) {
+            val textParts = mutableListOf<String>()
             if (lastMessage.text.isNotBlank()) {
-                lastMsgContent.add(Content.Text(lastMessage.text))
+                textParts.add(lastMessage.text)
             }
             if (config.includeImages) {
-                for (img in lastMessage.images) {
-                    if (File(img).exists()) lastMsgContent.add(Content.ImageFile(img))
+                if (activeHasVision) {
+                    for (img in lastMessage.images) {
+                        if (File(img).exists()) lastMsgContent.add(Content.ImageFile(img))
+                    }
+                } else if (lastMessage.images.isNotEmpty()) {
+                    for (img in lastMessage.images) {
+                        val imgFile = File(img)
+                        if (imgFile.exists()) {
+                            textParts.add("[Attached image: ${imgFile.name} (model running in text-only mode)]")
+                        }
+                    }
                 }
+            }
+            if (textParts.isNotEmpty()) {
+                lastMsgContent.add(0, Content.Text(textParts.joinToString("\n\n")))
             }
             val tc = lastMessage.toolCall
             if (tc != null) {
@@ -409,6 +435,8 @@ object LiteRtLmEngine {
             residentEngine = null
             residentPath = null
             activeBackendName = null
+            activeHasVision = false
+            activeHasAudio = false
         }
     }
 }
