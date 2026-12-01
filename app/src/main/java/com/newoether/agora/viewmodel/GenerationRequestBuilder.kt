@@ -261,6 +261,10 @@ class GenerationRequestBuilder(
         } else {
             buildEffectiveConversationSettings(conversationId)
         }
+        android.util.Log.d(
+            "GenReq",
+            "snapshot conv=$conversationId provider=$providerName model=$selectedModelId effLowContext=${effectiveSettings.lowContextModeEnabled}",
+        )
         val frozenKey = settings.awaitActiveKey(providerName).orEmpty()
         check(providerRegistry.isConfigured(providerName, frozenKey)) {
             "Provider is no longer configured: $providerName"
