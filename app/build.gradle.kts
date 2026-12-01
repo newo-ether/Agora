@@ -122,11 +122,18 @@ android {
         }
     }
 
-    // Extract .so files to disk for ProcessBuilder exec (Kai approach)
+    // Extract .so files to disk for ProcessBuilder exec (Kai approach).
+    // useLegacyPackaging=true extracts native libs into nativeLibraryDir at install,
+    // which is the exec-allowed SELinux context the PRoot sandbox needs. Flipping this
+    // to false (058b028a "16KB uncompressed JNI packaging") left nativeLibraryDir
+    // empty, so PRoot fell back to a files/bin copy that the device refuses to execve
+    // (error=13 EACCES): $ id -> Cannot run program .../files/bin/libproot_exec.so.
+    // The proot/litert ELF segments are already 16KB-aligned (p_align 0x4000), so
+    // extraction preserves the alignment the Tensor G5 NPU requires.
     @Suppress("UnstableApiUsage")
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            useLegacyPackaging = true
             // LiteRT 2.4.1's external GPU accelerator is for the standalone CompiledModel API
             // (used by the embedding engine). LiteRT-LM 0.19.1 (chat) statically links its own
             // GPU runtime; loading this mismatched 2.4.1 accelerator corrupts chat logits.
