@@ -1,0 +1,5 @@
+* Full-duplex Voice Chat: speak while Agora answers, share your camera live, and keep calls running in the background
+* Interrupting Agora mid-sentence now ignores room noise and Agora's own voice far better
+* Waiting sound gains an adjustable delay and a language choice for the spoken line
+* Replies that finish during a voice call no longer send duplicate notifications
+* Deleting a conversation now also cleans up its subagent conversations
