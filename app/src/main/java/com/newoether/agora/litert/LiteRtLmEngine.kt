@@ -331,12 +331,27 @@ object LiteRtLmEngine {
                 estimateTextTokens(lastMessage?.text) +
                 (if (config.includeImages && activeHasVision) (lastMessage?.images?.size ?: 0) * visionTokensPerImage else 0)
         var trimmedHistory = priorMessages
+        Log.d(
+            TAG,
+            "Trim probe: messages=${messages.size} prior=${priorMessages.size} " +
+                "totalChars=${priorMessages.sumOf { it.text.length }} " +
+                "lastChars=${lastMessage?.text?.length} sysChars=${config.systemPrompt?.length ?: 0} " +
+                "estimate(chars/2)=${chatPromptTokenEstimate(priorMessages)} budget=$inputBudget " +
+                "modelLimit=$modelLimit clampedOutput=$clampedOutput " +
+                "nonTextPrior=${priorMessages.count { it.toolCall != null }} imagesPrior=${priorMessages.sumOf { it.images.size }}",
+        )
+        // top-3 largest prior texts by char count (find where tokens hide)
+        priorMessages.sortedByDescending { it.text.length }.take(3).forEachIndexed { i, m ->
+            Log.d(TAG, "  Trim big[${i}]: ${m.text.length} chars participant=${m.participant} toolCall=${m.toolCall != null} imgs=${m.images.size}")
+        }
         while (chatPromptTokenEstimate(trimmedHistory) > inputBudget && trimmedHistory.isNotEmpty()) {
             trimmedHistory = trimmedHistory.drop(1)
         }
         val droppedCount = priorMessages.size - trimmedHistory.size
         if (droppedCount > 0) {
             Log.d(TAG, "Dropped $droppedCount oldest turn(s) to fit model context (input budget $inputBudget of limit $modelLimit, dropped ${priorMessages.size}->${trimmedHistory.size})")
+        } else {
+            Log.d(TAG, "Trim probe: no turns dropped; final estimate=${chatPromptTokenEstimate(trimmedHistory)} budget=$inputBudget kept=${trimmedHistory.size}")
         }
         var lastText = lastMessage?.text.orEmpty()
         val fixedPromptCost =
@@ -350,8 +365,11 @@ object LiteRtLmEngine {
             if (lastText.length > maxChars) {
                 Log.d(TAG, "Truncated last message ${lastText.length} chars -> $maxChars (input budget $inputBudget)")
                 lastText = lastText.take(maxChars)
+            } else {
+                Log.d(TAG, "No last-text truncation: len=${lastText.length} maxChars=$maxChars fixedPromptCost=$fixedPromptCost")
             }
         }
+        Log.d(TAG, "Trim result after sentinel: lastChars=${lastText.length} kept=${trimmedHistory.size} keptChars=${trimmedHistory.sumOf { it.text.length }} finalEstimate=${chatPromptTokenEstimate(trimmedHistory) - estimateTextTokens(lastMessage?.text) + estimateTextTokens(lastText)}")
 
         val historyMessages = trimmedHistory.mapNotNull { chatMsg ->
             when (chatMsg.participant) {
