@@ -313,15 +313,25 @@ object LiteRtLmEngine {
         // it only prices whatever definitions it received so the history trim and output
         // clamp account for their tokens.
         val toolDefs = config.tools ?: emptyList()
-        val toolTokenEstimate = toolDefs.sumOf { toolDef ->
+        var toolTokenEstimate = toolDefs.sumOf { toolDef ->
             (toolDef.function.parameters.toString().length +
                 toolDef.function.description.length + toolDef.function.name.length) / 2
         }
-        if (toolDefs.isNotEmpty()) {
-            Log.d(TAG, "Tools: ${toolDefs.size} defs, ~${toolTokenEstimate} tokens (Low Context Mode governs size)")
+        // Capacity guard (not a stub): if the tool catalog alone cannot fit the model's
+        // input window, sending it guarantees litertlm's "Input token ids are too long".
+        // Drop tools as a whole (logged) so the turn still runs; they are kept whenever
+        // they fit. Low Context Mode (the user toggle) is what normally keeps them small.
+        var providerToolDefs = toolDefs
+        if (toolTokenEstimate >= inputBudget) {
+            Log.d(TAG, "Tools dropped: ${toolDefs.size} defs (~$toolTokenEstimate tokens) exceed input window $inputBudget; continuing without tools")
+            providerToolDefs = emptyList()
+            toolTokenEstimate = 0
+        }
+        if (providerToolDefs.isNotEmpty()) {
+            Log.d(TAG, "Tools: ${providerToolDefs.size} defs, ~${toolTokenEstimate} tokens (Low Context Mode governs size)")
         }
 
-        val toolProviders = toolDefs.mapNotNull { toolDef ->
+        val toolProviders = providerToolDefs.mapNotNull { toolDef ->
             try {
                 val openApiTool = object : OpenApiTool {
                     override fun getToolDescriptionJsonString(): String {
@@ -475,7 +485,7 @@ object LiteRtLmEngine {
         )
 
         val conversation = try {
-            Log.d(TAG, "GEN[$genId] create conversation: fed=$engineFedEstimateTokens sendEst=$sentEstimate maxOutput=$clampedOutput tools=${toolDefs.size} toolTokens=$toolTokenEstimate messages=${historyMessages.size}")
+            Log.d(TAG, "GEN[$genId] create conversation: fed=$engineFedEstimateTokens sendEst=$sentEstimate maxOutput=$clampedOutput tools=${providerToolDefs.size} toolTokens=$toolTokenEstimate messages=${historyMessages.size}")
             engine.createConversation(convConfig)
         } catch (t: Throwable) {
             emit(StreamEvent.Error(GenerationError.LocalModel("Failed to create LiteRT conversation: ${t.message}")))
