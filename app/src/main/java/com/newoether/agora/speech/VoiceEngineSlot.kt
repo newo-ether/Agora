@@ -1,0 +1,56 @@
+package com.newoether.agora.speech
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Holds the live voice engine of a call and tears it down on a scope that does not belong to the UI.
+ *
+ * [com.newoether.agora.viewmodel.VoiceChatController] dies with its ViewModel, and `viewModelScope`
+ * is already cancelled by the time `onCleared()` runs. A release launched there never executes, so
+ * the microphone, speaker, AEC/NS effects, and endpointing threads stay open. This slot keeps its
+ * own scope and releases each engine exactly once, however often the exit path runs.
+ */
+internal class VoiceEngineSlot<T : Any>(
+    private val releaseEngine: (T) -> Unit,
+    private val teardownScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+) {
+    private val lock = Any()
+    private var engine: T? = null
+    private var teardown: Job? = null
+
+    fun attach(value: T) {
+        synchronized(lock) { engine = value }
+    }
+
+    fun current(): T? = synchronized(lock) { engine }
+
+    /** Detaches the live engine and releases it off the calling thread. Repeat calls do nothing. */
+    fun detachAndRelease() {
+        val held = synchronized(lock) {
+            val previous = engine
+            engine = null
+            previous
+        } ?: return
+        discard(held)
+    }
+
+    /** Releases an engine that never became live, e.g. a start that lost its session. */
+    fun discard(target: T) {
+        val job = teardownScope.launch {
+            withContext(NonCancellable) { runCatching { releaseEngine(target) } }
+        }
+        synchronized(lock) { teardown = job }
+    }
+
+    /** Waits for the last release, so a new call cannot race it for the microphone. */
+    suspend fun awaitTeardown() {
+        val pending = synchronized(lock) { teardown }
+        pending?.join()
+    }
+}

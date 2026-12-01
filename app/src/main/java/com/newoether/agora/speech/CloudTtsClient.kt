@@ -5,6 +5,7 @@ import com.newoether.agora.api.HttpClient
 import com.newoether.agora.data.TextToSpeechConfig
 import com.newoether.agora.data.TtsProtocols
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -287,6 +288,10 @@ internal object CloudTtsClient {
             if (aborted.get()) break
             val request = CloudTtsProtocol.buildRequest(config, chunk)
             val call = client.newCall(request)
+            // A hang-up cancels the worker while it is blocked inside execute()/read(), where
+            // cooperative cancellation cannot run. Cancelling the call closes the socket instead of
+            // leaving the SSE stream open until the 90 s read timeout.
+            val cancelOnAbort = currentCoroutineContext()[Job]?.invokeOnCompletion { call.cancel() }
             try {
                 call.execute().use { response ->
                     if (!response.isSuccessful) {
@@ -320,6 +325,7 @@ internal object CloudTtsClient {
                     }
                 }
             } finally {
+                cancelOnAbort?.dispose()
                 if (aborted.get()) call.cancel()
             }
         }
@@ -435,12 +441,18 @@ internal object CloudTtsClient {
         }
         if (!receivedPcm && !fallbackUrl.isNullOrBlank() && !aborted.get()) {
             val req = Request.Builder().url(fallbackUrl!!).get().build()
-            client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) throw TtsException("HTTP ${res.code} fetching audio")
-                val bytes = res.body?.bytes() ?: ByteArray(0)
-                if (bytes.isNotEmpty() && !aborted.get()) {
-                    writePcmOrWav(bytes, player, markStarted)
+            val call = client.newCall(req)
+            val cancelOnAbort = currentCoroutineContext()[Job]?.invokeOnCompletion { call.cancel() }
+            try {
+                call.execute().use { res ->
+                    if (!res.isSuccessful) throw TtsException("HTTP ${res.code} fetching audio")
+                    val bytes = res.body?.bytes() ?: ByteArray(0)
+                    if (bytes.isNotEmpty() && !aborted.get()) {
+                        writePcmOrWav(bytes, player, markStarted)
+                    }
                 }
+            } finally {
+                cancelOnAbort?.dispose()
             }
         }
     }

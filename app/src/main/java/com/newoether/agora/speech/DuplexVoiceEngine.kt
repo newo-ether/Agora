@@ -23,6 +23,7 @@ import com.newoether.agora.data.VoiceEndOfTurnDelay
 import com.newoether.agora.util.DebugLog
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -285,6 +286,10 @@ internal class DuplexVoiceEngine(
     }
 
     private val running = AtomicBoolean(false)
+    /** Set by the first [stop]; an engine instance is single-use, so later calls only observe it. */
+    private val stopped = AtomicBoolean(false)
+    /** Set by the first [release]; the Smart Turn session and its executor are closed once. */
+    private val released = AtomicBoolean(false)
     private val muted = AtomicBoolean(false)
     private val speechGateActive = AtomicBoolean(false)
     private val sessionGen = AtomicInteger(0)
@@ -333,7 +338,7 @@ internal class DuplexVoiceEngine(
      */
     @SuppressLint("MissingPermission")
     fun start() {
-        if (!running.compareAndSet(false, true)) return
+        if (stopped.get() || !running.compareAndSet(false, true)) return
         val myGen = sessionGen.incrementAndGet()
         try {
             configureCommunicationAudio()
@@ -398,7 +403,9 @@ internal class DuplexVoiceEngine(
         }
     }
 
+    /** Releases the microphone, effects, VAD, and audio routing. Safe to call repeatedly. */
     fun stop() {
+        if (!stopped.compareAndSet(false, true)) return
         running.set(false)
         sessionGen.incrementAndGet()
         val r = record
@@ -419,9 +426,18 @@ internal class DuplexVoiceEngine(
         restoreCommunicationAudio()
     }
 
+    /**
+     * [stop] plus the endpointing resources. Call this on every exit path: [stop] alone leaves the
+     * Smart Turn ONNX session and its thread alive, one more per call.
+     */
     fun release() {
         stop()
-        smartTurn.close()
+        if (!released.compareAndSet(false, true)) return
+        // Queued endpointing work is dropped; a prediction already inside ONNX still gets to finish
+        // before the native session is closed, because closing it mid-inference can crash.
+        smartTurnExecutor.shutdown()
+        runCatching { smartTurnExecutor.awaitTermination(SMART_TURN_DRAIN_MS, TimeUnit.MILLISECONDS) }
+        runCatching { smartTurn.close() }
         smartTurnExecutor.shutdownNow()
     }
 
@@ -621,6 +637,7 @@ internal class DuplexVoiceEngine(
         private const val TAG = "DuplexVoiceEngine"
         private const val VAD_ASSET = "speech/silero_vad.onnx"
         private const val VAD_THRESHOLD_IDLE = 0.60f
+        private const val SMART_TURN_DRAIN_MS = 400L
         private const val DIAGNOSTIC_WINDOW_FRAMES = 94 // about 3 s
     }
 }
