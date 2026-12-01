@@ -302,7 +302,54 @@ object LiteRtLmEngine {
         val priorMessages = if (nonSystemMessages.isNotEmpty()) nonSystemMessages.dropLast(1) else emptyList()
         val lastMessage = nonSystemMessages.lastOrNull()
 
-        val historyMessages = priorMessages.mapNotNull { chatMsg ->
+        // --- Fit the prompt into the model's real context window ------------------------
+        // The engine's maxNumTokens (activeOutputLimit) is the bundle's context limit,
+        // which can be far below the user's configured context window / max tokens.
+        // LiteRT-LM rejects prefill with "Input token ids are too long: N >= M" when the
+        // assembled input overflows it, so drop the oldest turns (and truncate the newest
+        // text) so the request always fits the model.
+        val rawOutput = config.maxTokens ?: modelConfig.maxTokens
+        val clampedOutput = minOf(rawOutput, activeOutputLimit.takeIf { it > 0 } ?: Int.MAX_VALUE)
+        if (clampedOutput != rawOutput) {
+            DebugLog.d(TAG, "Clamped max output tokens $rawOutput -> $clampedOutput (model limit $activeOutputLimit)")
+        }
+        val modelLimit = activeOutputLimit.coerceAtLeast(1)
+        val reservedForOutput = (clampedOutput / 2).coerceIn(128, (modelLimit / 4).coerceAtLeast(256))
+        val inputBudget = (modelLimit - reservedForOutput).coerceAtLeast(128)
+        val visionTokensPerImage = 256
+        fun estimateTextTokens(text: String?): Int = (text?.length ?: 0) / 4 + 8
+        fun chatPromptTokenEstimate(turns: List<ChatMessage>): Int =
+            estimateTextTokens(config.systemPrompt.orEmpty()) +
+                turns.sumOf { m ->
+                    estimateTextTokens(m.text) +
+                        (if (config.includeImages && activeHasVision) m.images.size * visionTokensPerImage else 0)
+                } +
+                estimateTextTokens(lastMessage?.text) +
+                (if (config.includeImages && activeHasVision) (lastMessage?.images?.size ?: 0) * visionTokensPerImage else 0)
+        var trimmedHistory = priorMessages
+        while (chatPromptTokenEstimate(trimmedHistory) > inputBudget && trimmedHistory.isNotEmpty()) {
+            trimmedHistory = trimmedHistory.drop(1)
+        }
+        val droppedCount = priorMessages.size - trimmedHistory.size
+        if (droppedCount > 0) {
+            DebugLog.d(TAG, "Dropped $droppedCount oldest turn(s) to fit model context (input budget $inputBudget of limit $modelLimit)")
+        }
+        var lastText = lastMessage?.text.orEmpty()
+        val fixedPromptCost =
+            estimateTextTokens(config.systemPrompt.orEmpty()) +
+                trimmedHistory.sumOf { m ->
+                    estimateTextTokens(m.text) +
+                        (if (config.includeImages && activeHasVision) m.images.size * visionTokensPerImage else 0)
+                } + 8
+        if (fixedPromptCost + estimateTextTokens(lastText) > inputBudget && lastText.isNotEmpty()) {
+            val maxChars = ((inputBudget - fixedPromptCost).coerceAtLeast(4)) * 4
+            if (lastText.length > maxChars) {
+                DebugLog.d(TAG, "Truncated last message ${lastText.length} chars -> $maxChars (input budget $inputBudget)")
+                lastText = lastText.take(maxChars)
+            }
+        }
+
+        val historyMessages = trimmedHistory.mapNotNull { chatMsg ->
             when (chatMsg.participant) {
                 Participant.USER -> {
                     val contents = mutableListOf<Content>()
@@ -336,14 +383,7 @@ object LiteRtLmEngine {
             initialMessages = historyMessages,
             tools = toolProviders,
             samplerConfig = sampler,
-            maxOutputToken = (config.maxTokens ?: modelConfig.maxTokens).let { raw ->
-                val limit = activeOutputLimit.takeIf { it > 0 } ?: Int.MAX_VALUE
-                val clamped = minOf(raw, limit)
-                if (clamped != raw) {
-                    DebugLog.d(TAG, "Clamped max output tokens $raw -> $clamped (model limit $limit)")
-                }
-                clamped
-            },
+            maxOutputToken = clampedOutput,
             // LFM2.5 has no thinking tokens; forcing ThinkingConfig on a non-thinking model
             // corrupts generation (obs: "Thinking budget set but thinking_end_token_ids empty").
             thinkingConfig = null,
@@ -359,8 +399,8 @@ object LiteRtLmEngine {
         val lastMsgContent = mutableListOf<Content>()
         if (lastMessage != null) {
             val textParts = mutableListOf<String>()
-            if (lastMessage.text.isNotBlank()) {
-                textParts.add(lastMessage.text)
+            if (lastText.isNotBlank()) {
+                textParts.add(lastText)
             }
             if (config.includeImages) {
                 if (activeHasVision) {
@@ -390,7 +430,7 @@ object LiteRtLmEngine {
         val currentMsg = Message.user(Contents.of(lastMsgContent))
 
         var outputTokens = 0
-        val inputTokens = (lastMessage?.text?.length ?: 0) / 4 + 10
+        val inputTokens = (lastText.length / 4) + 10 + (config.systemPrompt?.length ?: 0) / 4
 
         try {
             conversation.sendMessageAsync(currentMsg).collect { messageDelta ->
