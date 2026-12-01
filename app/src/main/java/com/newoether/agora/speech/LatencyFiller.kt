@@ -35,6 +35,9 @@ internal class LatencyFiller(
     private var delayJob: Job? = null
     private var fillJob: Job? = null
 
+    /** Last line spoken, so two fills in a row never repeat. Only touched by the fill coroutine. */
+    private var lastLine: String? = null
+
     /** True from the first written frame until the speaker is released, so the reply can wait. */
     @Volatile
     private var playing = false
@@ -126,7 +129,14 @@ internal class LatencyFiller(
 
     private fun selectText(languageTag: String): String {
         val lines = LatencyFillerAudio.linesFor(languageTag)
-        return lines[Random.nextInt(lines.size)]
+        if (lines.size == 1) return lines.first()
+        val previous = lastLine
+        // Switching language can put the previous line outside this list, so filter by text,
+        // never by index, and fall back to the full list if the filter would empty it.
+        val pool = if (previous == null) lines else lines.filter { it != previous }.ifEmpty { lines }
+        val picked = pool[Random.nextInt(pool.size)]
+        lastLine = picked
+        return picked
     }
 
     private suspend fun playWav(wav: ByteArray) {
