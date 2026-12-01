@@ -69,6 +69,10 @@ object LiteRtLmEngine {
      */
     private var engineFedEstimateTokens: Int = 0
 
+    /** Serializes conversation creation+send on the shared resident engine. */
+    private val generationMutex = Mutex()
+    private val generationRunId = java.util.concurrent.atomic.AtomicLong(0)
+
     val isReady: Boolean
         get() = residentEngine?.isInitialized() == true
 
@@ -307,6 +311,10 @@ object LiteRtLmEngine {
             }
         } ?: emptyList()
 
+        val genId = generationRunId.incrementAndGet()
+        val toolChars = config.tools?.sumOf { t -> t.function.parameters.toString().length + t.function.description.length + t.function.name.length } ?: 0
+        Log.d(TAG, "GEN[$genId] start: modelLimit=$activeOutputLimit residentReused=${residentPath == modelFile.canonicalPath} engineHash=${System.identityHashCode(engine)} cacheEntries=${context?.cacheDir?.listFiles()?.size} tools=${config.tools?.size} toolChars=$toolChars sysChars=${config.systemPrompt?.length}")
+
         val nonSystemMessages = messages.filter {
             it.text.isNotBlank() || it.images.isNotEmpty() || it.toolCall != null
         }
@@ -381,6 +389,10 @@ object LiteRtLmEngine {
         }
         Log.d(TAG, "Trim result after sentinel: lastChars=${lastText.length} kept=${trimmedHistory.size} keptChars=${trimmedHistory.sumOf { it.text.length }} finalEstimate=${chatPromptTokenEstimate(trimmedHistory) - estimateTextTokens(lastMessage?.text) + estimateTextTokens(lastText)}")
 
+        // --- Serialize engine use: LiteRT-LM sessions on one engine are not safe for
+        // concurrent senders; interleaved conversations were observed carrying a stale
+        // large input count ("Input token ids are too long" even for a tiny prompt).
+        generationMutex.withLock {
         // --- Recycle the engine before its accumulated KV overflows the model limit ----
         val sentEstimate = fixedPromptCost + estimateTextTokens(lastText)
         val fedLimit = (modelLimit * 0.8f).toInt().coerceAtLeast(256)
@@ -447,6 +459,7 @@ object LiteRtLmEngine {
         )
 
         val conversation = try {
+            Log.d(TAG, "GEN[$genId] create conversation: fed=$engineFedEstimateTokens sendEst=$sentEstimate maxOutput=$clampedOutput")
             engine.createConversation(convConfig)
         } catch (t: Throwable) {
             emit(StreamEvent.Error(GenerationError.LocalModel("Failed to create LiteRT conversation: ${t.message}")))
@@ -540,6 +553,7 @@ object LiteRtLmEngine {
             } catch (_: Throwable) {
             }
         }
+        } // generationMutex.withLock
     }.flowOn(Dispatchers.Default)
 
     suspend fun transcribeAudio(modelFile: File, audioFile: File): String? =
