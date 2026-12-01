@@ -1,6 +1,6 @@
 package com.newoether.agora.ui.chat
 
-import com.newoether.agora.presentation.advancedMaxTokensPresets
+import com.newoether.agora.presentation.advancedMaxTokensRange
 import com.newoether.agora.presentation.validGenerationParameters
 
 import androidx.compose.foundation.layout.*
@@ -78,7 +78,7 @@ fun AdvancedSettingsDialog(
                     label = stringResource(R.string.gen_max_tokens),
                     value = maxTokens,
                     defaultVal = gDefaults.maxTokens,
-                    presets = advancedMaxTokensPresets,
+                    valueRange = advancedMaxTokensRange,
                     format = { it.toString() },
                     onChange = { maxTokens = it },
                     onReset = { maxTokens = null }
@@ -210,15 +210,13 @@ private fun AdvancedParamRow(
     label: String,
     value: Int?,
     defaultVal: Int?,
-    presets: IntArray,
+    valueRange: IntRange,
     format: (Int) -> String,
     onChange: (Int) -> Unit,
     onReset: () -> Unit
 ) {
-    fun toIndex(v: Int) = presets.indices.minByOrNull { kotlin.math.abs(presets[it] - v) } ?: 3
     val hasDefault = defaultVal != null
-    val effective = value ?: defaultVal ?: 4096
-    val index = toIndex(effective)
+    val effective = (value ?: defaultVal ?: valueRange.first).coerceIn(valueRange)
     val isOverride = value != null
     Column(
         modifier = Modifier
@@ -262,14 +260,11 @@ private fun AdvancedParamRow(
             }
         }
         Slider(
-            value = index.toFloat(),
-            // Rounding, not truncation: a tick that lands on 2.999999 must still select preset 3,
-            // otherwise dragging skips presets.
-            onValueChange = {
-                onChange(presets[kotlin.math.round(it).toInt().coerceIn(0, presets.lastIndex)])
-            },
-            valueRange = 0f..(presets.size - 1).toFloat(),
-            steps = presets.size - 2,
+            value = effective.toFloat(),
+            // Continuous range: preserves the exact integer the user selects (no preset snap).
+            onValueChange = { onChange(Math.round(it).coerceIn(valueRange.first, valueRange.last)) },
+            valueRange = valueRange.first.toFloat()..valueRange.last.toFloat(),
+            steps = 0,
             modifier = Modifier.fillMaxWidth()
         )
     }

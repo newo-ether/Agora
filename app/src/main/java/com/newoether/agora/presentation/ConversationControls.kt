@@ -37,6 +37,15 @@ internal fun conversationSettingsOwnerId(
 
 internal val advancedMaxTokensPresets = intArrayOf(256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072)
 
+/**
+ * Continuous range equivalent of [advancedMaxTokensPresets] for the max-tokens
+ * pickers. The preset sliders snapped arbitrary values (e.g. 32000 -> 32768),
+ * which made exact user values appear to "not persist"; the continuous slider
+ * preserves whatever integer the user picks and the LiteRT engine clamps it to
+ * the model's real limit at runtime.
+ */
+internal val advancedMaxTokensRange: IntRange = advancedMaxTokensPresets.first()..advancedMaxTokensPresets.last()
+
 /** Applies only the editor's six fields to the current settings, not its opening tool snapshot. */
 internal fun ConversationSettings.withGenerationParameters(draft: ConversationSettings) = copy(
     contextWindow = draft.contextWindow?.let(ContextBudget::normalize),

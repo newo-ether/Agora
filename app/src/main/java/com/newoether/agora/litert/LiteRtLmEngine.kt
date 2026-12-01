@@ -51,6 +51,14 @@ object LiteRtLmEngine {
     private var residentEngine: Engine? = null
     private var residentPath: String? = null
 
+    /**
+     * Effective output-token budget for the loaded model, equal to the engine's
+     * maxNumTokens (already clamped to ModelInfo.maxContextTokens()). Conversation
+     * maxOutputToken is clamped to this so litertlm never rejects a UI-configured
+     * max tokens with an opaque "max number of tokens allowed" error.
+     */
+    private var activeOutputLimit: Int = 4096
+
     val isReady: Boolean
         get() = residentEngine?.isInitialized() == true
 
@@ -132,6 +140,10 @@ object LiteRtLmEngine {
         } catch (e: Throwable) {
             DebugLog.w(TAG, "ModelInfo read failed (non-fatal)", e)
         }
+
+        // The engine is created with maxNumTokens = contextLimit; keep the conversation
+        // output bound in sync so any maxTokens >= 0 slotted in the UI is safe here.
+        activeOutputLimit = contextLimit
 
         val backends: List<Pair<String, Backend>> = when (preferredBackend.uppercase()) {
             "TENSOR", "GOOGLE_TENSOR", "NPU" -> listOf(
@@ -324,7 +336,14 @@ object LiteRtLmEngine {
             initialMessages = historyMessages,
             tools = toolProviders,
             samplerConfig = sampler,
-            maxOutputToken = config.maxTokens ?: modelConfig.maxTokens,
+            maxOutputToken = (config.maxTokens ?: modelConfig.maxTokens).let { raw ->
+                val limit = activeOutputLimit.takeIf { it > 0 } ?: Int.MAX_VALUE
+                val clamped = minOf(raw, limit)
+                if (clamped != raw) {
+                    DebugLog.d(TAG, "Clamped max output tokens $raw -> $clamped (model limit $limit)")
+                }
+                clamped
+            },
             // LFM2.5 has no thinking tokens; forcing ThinkingConfig on a non-thinking model
             // corrupts generation (obs: "Thinking budget set but thinking_end_token_ids empty").
             thinkingConfig = null,

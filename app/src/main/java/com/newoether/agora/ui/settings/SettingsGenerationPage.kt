@@ -197,13 +197,11 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             )
                         },
                         {
-                            val maxTokensPresets =
-                                intArrayOf(256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072)
                             GenParamSlider(
                                 label = stringResource(R.string.gen_max_tokens),
                                 desc = stringResource(R.string.gen_max_tokens_desc),
                                 value = defaultMaxTokens,
-                                presets = maxTokensPresets,
+                                valueRange = com.newoether.agora.presentation.advancedMaxTokensRange,
                                 format = { it.toString() },
                                 onValueChange = { viewModel.settings.setDefaultMaxTokens(it) },
                                 onReset = { viewModel.settings.setDefaultMaxTokens(null) }
@@ -425,25 +423,22 @@ private fun GenParamSlider(
     }
 }
 
-/** Int slider variant with discrete preset values (used for max tokens). */
+/** Int slider variant over a continuous range (used for max tokens); preserves exact values. */
 @Composable
 private fun GenParamSlider(
     label: String,
     desc: String,
     value: Int?,
-    presets: IntArray,
+    valueRange: IntRange,
     format: (Int) -> String,
     onValueChange: (Int) -> Unit,
     onReset: () -> Unit
 ) {
-    fun toIndex(v: Int) = presets.indices.minByOrNull { kotlin.math.abs(presets[it] - v) } ?: 3
-    val defaultIndex = 3.coerceIn(0, presets.lastIndex)
-    val sliderGate = remember(presets) {
+    val defaultPos = (valueRange.first + valueRange.last) / 2f
+    val sliderGate = remember(valueRange) {
         PersistedSliderFeedbackGate(
             initialPersisted = value,
-            toDisplay = { persisted ->
-                (persisted?.let(::toIndex) ?: defaultIndex).toFloat()
-            },
+            toDisplay = { persisted -> (persisted ?: defaultPos.toInt()).toFloat() },
         )
     }
     // Reset is reflected synchronously; only the DataStore write is async (see float variant).
@@ -452,8 +447,8 @@ private fun GenParamSlider(
         if (sliderGate.reconcile(value)) justReset = false
     }
     val sliderPos = sliderGate.displayed
-    val draftIndex = sliderPos.roundToInt().coerceIn(0, presets.lastIndex)
-    val hasExplicitOrDraftValue = (value != null && !justReset) || draftIndex != defaultIndex
+    val draftValue = sliderPos.roundToInt().coerceIn(valueRange.first, valueRange.last)
+    val hasExplicitOrDraftValue = (value != null && !justReset) || draftValue != defaultPos.toInt()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -487,7 +482,7 @@ private fun GenParamSlider(
                         )
                     } else {
                         Text(
-                            text = format(presets[draftIndex]),
+                            text = format(draftValue),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold,
@@ -499,9 +494,9 @@ private fun GenParamSlider(
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
                             modifier = Modifier.clickable {
                                 if (value == null) {
-                                    sliderGate.settleWithoutWrite(null, defaultIndex.toFloat())
+                                    sliderGate.settleWithoutWrite(null, defaultPos)
                                 } else {
-                                    sliderGate.expectPersisted(null, defaultIndex.toFloat())
+                                    sliderGate.expectPersisted(null, defaultPos)
                                 }
                                 justReset = true
                                 onReset()
@@ -519,25 +514,21 @@ private fun GenParamSlider(
                     value = sliderPos,
                     onValueChange = sliderGate::updateFromGesture,
                     onValueChangeFinished = {
-                        val committedIndex = sliderPos.roundToInt().coerceIn(0, presets.lastIndex)
-                        val committedValue = presets[committedIndex]
-                        val shouldCommit = value != null || committedIndex != defaultIndex
+                        val committed = sliderPos.roundToInt().coerceIn(valueRange.first, valueRange.last)
+                        val shouldCommit = value != null || committed != defaultPos.toInt()
                         if (shouldCommit) {
-                            if (value != committedValue) {
-                                sliderGate.expectPersisted(
-                                    committedValue,
-                                    committedIndex.toFloat(),
-                                )
-                                onValueChange(committedValue)
+                            if (value != committed) {
+                                sliderGate.expectPersisted(committed, committed.toFloat())
+                                onValueChange(committed)
                             } else {
-                                sliderGate.settleWithoutWrite(value, committedIndex.toFloat())
+                                sliderGate.settleWithoutWrite(value, committed.toFloat())
                             }
                         } else {
-                            sliderGate.settleWithoutWrite(value, committedIndex.toFloat())
+                            sliderGate.settleWithoutWrite(value, committed.toFloat())
                         }
                     },
-                    valueRange = 0f..(presets.size - 1).toFloat(),
-                    steps = presets.size - 2,
+                    valueRange = valueRange.first.toFloat()..valueRange.last.toFloat(),
+                    steps = 0,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 )
             }

@@ -28,7 +28,11 @@ internal data class LocalChatModelDraft(
                 LocalChatModelDraftError.TEMPERATURE
             topP.toFloatOrNull()?.takeIf { it in 0f..1f } == null -> LocalChatModelDraftError.TOP_P
             maxTokens.toIntOrNull()?.takeIf { it > 0 } == null -> LocalChatModelDraftError.MAX_TOKENS
-            maxTokens.toInt() > nCtx.toInt() -> LocalChatModelDraftError.OUTPUT_EXCEEDS_CONTEXT
+            // GGUF windows are fixed by nCtx; LiteRT-LM bundles enforce their own context
+            // limit at runtime (see LiteRtLmEngine.activeOutputLimit), so a UI max tokens
+            // above nCtx must not block saving (nCtx is metadata for the LiteRT path).
+            maxTokens.toInt() > nCtx.toInt() && engineType == LocalChatModelConfig.ENGINE_GGUF ->
+                LocalChatModelDraftError.OUTPUT_EXCEEDS_CONTEXT
             else -> null
         }
     }
