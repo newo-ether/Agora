@@ -37,8 +37,6 @@ fun ConversationRepository.observeSubagents(parentId: String): Flow<List<Subagen
     }.distinctUntilChanged()
 fun ConversationRepository.observeParentConversationId(id: String): Flow<String?> =
     chatDao.observeParentConversationId(id)
-suspend fun ConversationRepository.getSubagentIds(parentId: String): List<String> =
-    chatDao.getSubagentIds(parentId)
 
 suspend fun ConversationRepository.requireSubagentToolOwner(identity: RunEffectIdentity) {
     check(chatDao.isSubagentToolOwnerActive(identity.conversationId, identity.runId, identity.pass)) {

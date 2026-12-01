@@ -203,6 +203,7 @@ class RunningConversationDeletionTest {
             }
             coEvery { repository.getLiveRun("conversation") } returns null
             coEvery { repository.getConversation("conversation") } returns null
+            coEvery { repository.getSubagentIds(any()) } returns emptyList()
             coEvery { repository.deleteConversation("conversation") } answers { deleted.set(true); Unit }
         }
     }

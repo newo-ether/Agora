@@ -15,8 +15,9 @@ import kotlinx.coroutines.withContext
  * Coordinates durable conversation metadata changes and deletion cleanup for every client.
  *
  * A deletion is issued by one [ChatClient] (its origin). The origin covers its own page while it
- * shows the conversation; clients still showing it return to its surviving parent, or New Chat
- * when no parent remains. Clients other than the origin are told why first.
+ * shows the conversation; clients still showing it, or one of the Subagent children deleted with
+ * it, return to their surviving parent, or New Chat when no parent remains. Clients other than the
+ * origin are told why first.
  */
 internal class ConversationLifecycleController(
     private val conversations: ConversationRepository,
@@ -64,7 +65,8 @@ internal class ConversationLifecycleController(
         val confirmedMessageIds = expectedMessageIds?.toSet()
         val job = scope.launch(ioDispatcher) {
             var deleted = false
-            var viewersAtCommit = emptyList<ChatClient>()
+            var viewersAtCommit = emptyList<DeletedViewer>()
+            var deletedConversationIds = emptyList<String>()
             var parentConversationId: String? = null
             val selectedAtDispatch = origin.openConversationId == conversationId
             var transitionRequestId: Long? = null
@@ -113,8 +115,19 @@ internal class ConversationLifecycleController(
                         return@tryWithConversationLock
                     }
                     parentConversationId = conversations.getConversation(conversationId)?.parentConversationId
-                    viewersAtCommit = clients.showing(conversationId)
+                    // Durable deletion also removes this conversation's Subagent children. Their
+                    // parent is gone with it, so a viewer of any child settles to New Chat instead
+                    // of keeping a selection whose row no longer exists.
+                    val childConversationIds = conversations.getSubagentIds(conversationId)
+                    viewersAtCommit = childConversationIds.flatMap { childId ->
+                        clients.showing(childId).map { viewer ->
+                            DeletedViewer(viewer, childId, parentConversationId = null)
+                        }
+                    } + clients.showing(conversationId).map { viewer ->
+                        DeletedViewer(viewer, conversationId, parentConversationId)
+                    }
                     conversations.deleteConversation(conversationId)
+                    deletedConversationIds = childConversationIds + conversationId
                     deleted = true
                 }
                 if (!lockAcquired) {
@@ -123,13 +136,16 @@ internal class ConversationLifecycleController(
                     }
                 }
                 if (deleted) {
-                    removeRuntime(conversationId)
+                    deletedConversationIds.forEach(removeRuntime)
                     if (viewersAtCommit.isNotEmpty()) {
                         withContext(mainDispatcher) {
                             viewersAtCommit.forEach { viewer ->
-                                if (viewer !== origin) viewer.showSnackbar(deletedElsewhereText())
+                                if (viewer.client !== origin) viewer.client.showSnackbar(deletedElsewhereText())
                                 // The selection owner rejects settlement over a newer selection.
-                                viewer.settleDeletedConversation(conversationId, parentConversationId)
+                                viewer.client.settleDeletedConversation(
+                                    viewer.conversationId,
+                                    viewer.parentConversationId,
+                                )
                             }
                         }
                     }
@@ -147,7 +163,7 @@ internal class ConversationLifecycleController(
             } finally {
                 withContext(NonCancellable + mainDispatcher) {
                     pendingDeletes.remove(conversationId, request)
-                    if (selectedAtDispatch && (!deleted || origin !in viewersAtCommit)) {
+                    if (selectedAtDispatch && (!deleted || viewersAtCommit.none { it.client === origin })) {
                         origin.failTreeMutation(transitionRequestId)
                     }
                     onResult(deleted)
@@ -204,3 +220,10 @@ internal class ConversationLifecycleController(
         expectedMessageIds == null || conversations.getMessageTopologySnapshot(conversationId)
             .mapTo(linkedSetOf()) { it.id } == expectedMessageIds
 }
+
+/** One client that kept showing a conversation removed by this transaction. */
+private data class DeletedViewer(
+    val client: ChatClient,
+    val conversationId: String,
+    val parentConversationId: String?,
+)

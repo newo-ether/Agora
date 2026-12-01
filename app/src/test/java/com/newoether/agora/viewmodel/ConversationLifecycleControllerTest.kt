@@ -169,6 +169,22 @@ class ConversationLifecycleControllerTest {
     }
 
     @Test
+    fun deletingAParentSettlesAViewerOfItsDeletedSubagentChild() = runTest {
+        val fixture = Fixture(this, currentConversationId = "child")
+        coEvery { fixture.conversations.getSubagentIds("conversation") } returns listOf("child")
+        coEvery { fixture.conversations.deleteConversation("conversation") } answers {
+            fixture.events += "delete"
+        }
+
+        fixture.controller.delete(fixture.origin, "conversation")
+        runCurrent()
+
+        assertEquals(listOf("child" to null), fixture.origin.deletedDestinations)
+        assertEquals(2, fixture.events.count { it == "remove" })
+        assertTrue(fixture.origin.snackbars.isEmpty())
+    }
+
+    @Test
     fun deletionDoesNotStopOrReplaceAnotherVisibleConversation() = runTest {
         val fixture = Fixture(this, currentConversationId = "other")
         coEvery { fixture.conversations.deleteConversation("conversation") } answers {
@@ -458,6 +474,7 @@ class ConversationLifecycleControllerTest {
         init {
             coEvery { conversations.getLiveRun(any()) } returns null
             coEvery { conversations.getConversation(any()) } returns null
+            coEvery { conversations.getSubagentIds(any()) } returns emptyList()
         }
         val controller = ConversationLifecycleController(
             conversations = conversations,

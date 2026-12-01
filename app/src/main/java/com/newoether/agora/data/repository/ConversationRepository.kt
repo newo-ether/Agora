@@ -193,6 +193,9 @@ class ConversationRepository(
 
     suspend fun deleteConversation(id: String) = deleteConversationWithChildren(id)
 
+    /** Direct Subagent children removed together with [parentId]. */
+    suspend fun getSubagentIds(parentId: String): List<String> = chatDao.getSubagentIds(parentId)
+
     // ── Messages ──────────────────────────────────────────────
 
     fun observeMessageTopology(
