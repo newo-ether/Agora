@@ -60,6 +60,15 @@ object LiteRtLmEngine {
      */
     private var activeOutputLimit: Int = 4096
 
+    /**
+     * Running estimate of tokens fed to the resident engine since its last load.
+     * LiteRT-LM engines accumulate KV context across created conversations (there
+     * is no reset API, only close()), so a long-lived engine eventually reports
+     * "Input token ids are too long" even for a small new prompt. We recycle the
+     * engine before its running context can exceed the model limit.
+     */
+    private var engineFedEstimateTokens: Int = 0
+
     val isReady: Boolean
         get() = residentEngine?.isInitialized() == true
 
@@ -145,6 +154,7 @@ object LiteRtLmEngine {
         // The engine is created with maxNumTokens = contextLimit; keep the conversation
         // output bound in sync so any maxTokens >= 0 slotted in the UI is safe here.
         activeOutputLimit = contextLimit
+        engineFedEstimateTokens = 0
 
         val backends: List<Pair<String, Backend>> = when (preferredBackend.uppercase()) {
             "TENSOR", "GOOGLE_TENSOR", "NPU" -> listOf(
@@ -266,7 +276,7 @@ object LiteRtLmEngine {
             return@flow
         }
 
-        val engine = engineMutex.withLock {
+        var engine = engineMutex.withLock {
             load(modelFile, modelConfig.maxTokens, modelConfig.backend, context)
         }
         if (engine == null) {
@@ -370,6 +380,31 @@ object LiteRtLmEngine {
             }
         }
         Log.d(TAG, "Trim result after sentinel: lastChars=${lastText.length} kept=${trimmedHistory.size} keptChars=${trimmedHistory.sumOf { it.text.length }} finalEstimate=${chatPromptTokenEstimate(trimmedHistory) - estimateTextTokens(lastMessage?.text) + estimateTextTokens(lastText)}")
+
+        // --- Recycle the engine before its accumulated KV overflows the model limit ----
+        val sentEstimate = fixedPromptCost + estimateTextTokens(lastText)
+        val fedLimit = (modelLimit * 0.8f).toInt().coerceAtLeast(256)
+        if (engineFedEstimateTokens + sentEstimate > fedLimit && engineFedEstimateTokens > 0) {
+            Log.d(TAG, "Resetting LiteRT engine: fed=$engineFedEstimateTokens + send=$sentEstimate >= 80% limit=$modelLimit")
+            engineMutex.withLock {
+                runCatching { residentEngine?.close() }
+                residentEngine = null
+                residentPath = null
+                activeHasVision = false
+                activeHasAudio = false
+            }
+            val freshEngine = engineMutex.withLock {
+                load(modelFile, modelConfig.maxTokens, modelConfig.backend, context)
+            }
+            if (freshEngine == null) {
+                val detail = lastErrorMessage ?: "Unknown initialization error"
+                emit(StreamEvent.Error(GenerationError.LocalModel("Failed to reload LiteRT engine (context reset): $detail")))
+                return@flow
+            }
+            engine = freshEngine
+            engineFedEstimateTokens = 0
+        }
+        engineFedEstimateTokens += sentEstimate
 
         val historyMessages = trimmedHistory.mapNotNull { chatMsg ->
             when (chatMsg.participant) {
