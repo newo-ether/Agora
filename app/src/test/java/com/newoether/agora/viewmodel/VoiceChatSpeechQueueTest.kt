@@ -1,9 +1,14 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.model.MessageSource
 import com.newoether.agora.model.MessageStatus
+import com.newoether.agora.model.ModelConstants
 import com.newoether.agora.model.Participant
 import com.newoether.agora.speech.StreamingTtsChunker
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,6 +25,19 @@ class VoiceChatSpeechQueueTest {
     private fun userRow(id: String, text: String) =
         ChatMessage(id = id, text = text, participant = Participant.USER, status = MessageStatus.SUCCESS)
 
+    /** A subagent receipt carries prose but is never the main model's own answer. */
+    private fun receipt(id: String, text: String) = ChatMessage(
+        id = id,
+        text = text,
+        participant = Participant.MODEL,
+        status = MessageStatus.SUCCESS,
+        source = MessageSource(
+            MessageSource.Kind.SUBAGENT,
+            subagentResults = mapOf("child-1" to "result-1"),
+            subagentResult = MessageSource.SubagentResult("子代理", "completed"),
+        ),
+    )
+
     private fun queue() = VoiceChatSpeechQueue(StreamingTtsChunker())
 
     private fun VoiceChatSpeechQueue.Update.spoken() = chunks.joinToString(" ")
@@ -29,7 +47,7 @@ class VoiceChatSpeechQueueTest {
         val speech = queue()
         speech.beginTurn(lastAssistantId = null)
         val reply = answer("m1", "第一条回复在这里。", MessageStatus.THINKING)
-        assertTrue(speech.onUpdate(listOf(reply), loading = true).spoken().isNotEmpty())
+        assertTrue(speech.onUpdate(listOf(reply), loading = true, idle = true).spoken().isNotEmpty())
 
         val withInsertions = listOf(
             reply,
@@ -37,52 +55,110 @@ class VoiceChatSpeechQueueTest {
             ChatMessage(id = "tool_round1", text = "", participant = Participant.MODEL),
             ChatMessage(id = "result_round1", text = "工具输出内容", participant = Participant.USER),
         )
-        val inert = speech.onUpdate(withInsertions, loading = true)
+        val inert = speech.onUpdate(withInsertions, loading = true, idle = false)
         assertEquals(emptyList<String>(), inert.chunks)
         assertFalse(inert.finishInput)
 
         val grown = withInsertions.map {
             if (it.id == "m1") it.copy(text = "第一条回复在这里。第二条接上来了。") else it
         }
-        val next = speech.onUpdate(grown, loading = true)
+        val next = speech.onUpdate(grown, loading = true, idle = false)
         assertEquals("第二条接上来了。", next.spoken())
     }
 
     @Test
-    fun readsTheNextAnswerOfTheSameTurnWithoutUserInput() {
+    fun readsTheNextAnswerOfTheSameRunWithoutUserInput() {
         val speech = queue()
-        speech.beginTurn(lastAssistantId = null)
+        speech.beginSession(emptyList())
         val first = answer("m1", "第一条回复在这里。")
-        val firstPass = speech.onUpdate(listOf(first), loading = true)
+        val firstPass = speech.onUpdate(listOf(first), loading = true, idle = true)
         assertTrue(firstPass.spoken().isNotEmpty())
         assertFalse(firstPass.finishInput)
 
+        // Still generating: the next row continues the open stream even on a busy line.
         val second = answer("m2", "第二条回复在这里。")
-        val secondPass = speech.onUpdate(listOf(first, userRow("subagent", "子代理完成"), second), loading = true)
+        val secondPass = speech.onUpdate(listOf(first, userRow("subagent", "子代理完成"), second), loading = true, idle = false)
         assertEquals("第二条回复在这里。", secondPass.spoken())
         assertFalse(secondPass.finishInput)
 
-        val ended = speech.onUpdate(listOf(first, userRow("subagent", "子代理完成"), second), loading = false)
+        val ended = speech.onUpdate(listOf(first, userRow("subagent", "子代理完成"), second), loading = false, idle = false)
         assertTrue(ended.finishInput)
+        assertTrue(ended.cleanlyFinished)
     }
 
     @Test
-    fun ignoresAnswersThatPredateTheTurn() {
+    fun readsABackgroundAnswerOnlyOnceTheLineIsIdle() {
+        val speech = queue()
+        val old = answer("m0", "上一轮的旧回答。")
+        speech.beginSession(listOf(old))
+
+        val background = answer("m1", "后台任务的新回答。")
+        val busy = speech.onUpdate(listOf(old, background), loading = false, idle = false)
+        assertEquals(emptyList<String>(), busy.chunks)
+
+        val quiet = speech.onUpdate(listOf(old, background), loading = false, idle = true)
+        assertEquals("后台任务的新回答。", quiet.spoken())
+        assertTrue(quiet.cleanlyFinished)
+        assertEquals("m1", speech.watermarkId)
+    }
+
+    @Test
+    fun neverRepeatsTextTheWatermarkAlreadyCovered() {
+        val speech = queue()
+        speech.beginSession(emptyList())
+        val partial = answer("m1", "第一句已经念过了。", MessageStatus.THINKING)
+        assertTrue(speech.onUpdate(listOf(partial), loading = true, idle = true).spoken().isNotEmpty())
+        val marked = speech.watermarkChars
+        assertTrue(marked > 0)
+
+        val grown = answer("m1", "第一句已经念过了。第二句是新的。", MessageStatus.THINKING)
+        val next = speech.onUpdate(listOf(grown), loading = true, idle = true)
+        assertEquals("第二句是新的。", next.spoken())
+        assertTrue(speech.watermarkChars > marked)
+
+        val unchanged = speech.onUpdate(listOf(grown), loading = true, idle = true)
+        assertEquals(emptyList<String>(), unchanged.chunks)
+    }
+
+    @Test
+    fun neverSpeaksSubagentReceiptsToolsOrSummaries() {
+        val speech = queue()
+        speech.beginSession(emptyList())
+        val foreign = listOf(
+            receipt("m1", "子代理返回了一大段自然语言，这行不是主模型的回答。"),
+            ChatMessage(id = "tool_round1", text = "工具调用参数说明", participant = Participant.MODEL),
+            ChatMessage(id = "result_round1", text = "工具结果里也有自然语言。", participant = Participant.USER),
+            ChatMessage(
+                id = ModelConstants.COMPACT_MSG_PREFIX + "1",
+                text = "压缩摘要正文。",
+                participant = Participant.MODEL,
+            ),
+        )
+        assertEquals(emptyList<String>(), speech.onUpdate(foreign, loading = true, idle = true).chunks)
+
+        val withReply = foreign + answer("m2", "主模型的回答。")
+        assertEquals("主模型的回答。", speech.onUpdate(withReply, loading = true, idle = true).spoken())
+    }
+
+    @Test
+    fun ignoresAnswersThatPredateTheUserTurn() {
         val speech = queue()
         val old = answer("m0", "上一轮的旧回答。", MessageStatus.SUCCESS)
         speech.beginTurn(lastAssistantId = "m0")
-        val pass = speech.onUpdate(listOf(old), loading = false)
+        val pass = speech.onUpdate(listOf(old), loading = false, idle = true)
         assertEquals(emptyList<String>(), pass.chunks)
         assertFalse(pass.finishInput)
     }
 
     @Test
-    fun finishesWhenGenerationEndsWithoutANewAnswer() {
+    fun closesTheStreamWhenGenerationEndsBetweenRows() {
         val speech = queue()
-        speech.beginTurn(lastAssistantId = null)
-        assertTrue(speech.onUpdate(emptyList(), loading = true).chunks.isEmpty())
-        val ended = speech.onUpdate(emptyList(), loading = false)
+        speech.beginSession(emptyList())
+        assertTrue(speech.onUpdate(listOf(answer("m1", "只有这一行。")), loading = true, idle = true).spoken().isNotEmpty())
+        assertTrue(speech.isReading)
+        val ended = speech.onUpdate(listOf(answer("m1", "只有这一行。")), loading = false, idle = false)
         assertTrue(ended.finishInput)
+        assertFalse(speech.isReading)
     }
 
     @Test
@@ -90,7 +166,7 @@ class VoiceChatSpeechQueueTest {
         val speech = queue()
         speech.beginTurn(lastAssistantId = null)
         val failed = answer("m1", "只说了半句。", MessageStatus.ERROR)
-        assertTrue(speech.onUpdate(listOf(failed), loading = true).finishInput)
+        assertTrue(speech.onUpdate(listOf(failed), loading = true, idle = true).finishInput)
         assertFalse(speech.isReading)
     }
 
@@ -99,19 +175,74 @@ class VoiceChatSpeechQueueTest {
         val speech = queue()
         speech.beginTurn(lastAssistantId = null)
         val rows = (1..12).map { answer("m$it", "第${it}条。") }
-        val pass = speech.onUpdate(rows, loading = false)
+        val pass = speech.onUpdate(rows, loading = false, idle = true)
         assertEquals(12, pass.spoken().split("条。").size - 1)
         assertTrue(pass.finishInput)
         assertTrue(pass.cleanlyFinished)
     }
 
     @Test
-    fun bargeInStopsReadingButNotBeforeTheCutExcerptIsTaken() {
+    fun bargeInDropsTheRestOfTheRowAndKeepsTheWatermark() {
         val speech = queue()
         speech.beginTurn(lastAssistantId = null)
-        speech.onUpdate(listOf(answer("m1", "第一句值得记住。")), loading = true)
+        speech.onUpdate(listOf(answer("m1", "第一句值得记住。")), loading = true, idle = true)
         speech.stopReading()
-        val late = speech.onUpdate(listOf(answer("m1", "第一句值得记住。后面还有。")), loading = false)
+        assertEquals("m1", speech.watermarkId)
+        val late = speech.onUpdate(listOf(answer("m1", "第一句值得记住。后面还有。")), loading = false, idle = true)
         assertEquals(emptyList<String>(), late.chunks)
+        // A later answer row is still read, from its own first word.
+        val next = speech.onUpdate(
+            listOf(answer("m1", "第一句值得记住。后面还有。"), answer("m2", "下一段回答。")),
+            loading = false,
+            idle = true,
+        )
+        assertEquals("下一段回答。", next.spoken())
+    }
+
+    @Test
+    fun idleGateWaitsTheWholeSilenceWindow() = runTest {
+        var opens = 0
+        val gate = AssistantSpeechGate(this, quiet = { true }, onQuiet = { opens++ })
+        gate.settle()
+        advanceTimeBy(AssistantSpeechGate.SILENCE_MS - 1)
+        runCurrent()
+        assertFalse(gate.isOpen)
+        assertEquals(0, opens)
+
+        advanceTimeBy(2)
+        runCurrent()
+        assertTrue(gate.isOpen)
+        assertEquals(1, opens)
+    }
+
+    @Test
+    fun aNewSoundCancelsTheOpenWindow() = runTest {
+        val gate = AssistantSpeechGate(this, quiet = { true }, onQuiet = {})
+        gate.settle()
+        advanceTimeBy(200)
+        gate.markActive()
+        advanceTimeBy(AssistantSpeechGate.SILENCE_MS * 2)
+        runCurrent()
+        assertFalse(gate.isOpen)
+
+        gate.settle()
+        advanceTimeBy(AssistantSpeechGate.SILENCE_MS)
+        runCurrent()
+        assertTrue(gate.isOpen)
+    }
+
+    @Test
+    fun aBusyRecheckNeverStartsSpeechButKeepsTheLatch() = runTest {
+        var quiet = false
+        var opens = 0
+        val gate = AssistantSpeechGate(this, quiet = { quiet }, onQuiet = { opens++ })
+        gate.settle()
+        advanceTimeBy(AssistantSpeechGate.SILENCE_MS * 2)
+        runCurrent()
+        assertFalse(gate.isOpen)
+        assertEquals(0, opens)
+
+        quiet = true
+        assertTrue(gate.isOpen)
     }
 }

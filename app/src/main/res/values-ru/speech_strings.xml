@@ -147,8 +147,17 @@
     <string name="voice_call_end_of_turn_fast">Короткая</string>
     <string name="voice_call_end_of_turn_balanced">Стандартная</string>
     <string name="voice_call_end_of_turn_patient">Длинная</string>
-    <string name="voice_call_thinking_chime">Звук ожидания</string>
-    <string name="voice_call_thinking_chime_desc">Тихий сигнал, пока вы ждёте ответа</string>
-    <string name="voice_call_thinking_filler">Говорить, пока думает</string>
-    <string name="voice_call_thinking_filler_desc">Короткая фраза, пока ответ ещё не начался</string>
+    <string name="voice_call_thinking_sound">Звук ожидания</string>
+    <string name="voice_call_thinking_sound_desc">Что звучит, пока готовится ответ</string>
+    <string name="voice_call_thinking_sound_off">Тишина</string>
+    <string name="voice_call_thinking_sound_chime">Мягкий сигнал</string>
+    <string name="voice_call_thinking_sound_sentence">Короткая фраза</string>
+    <string name="voice_call_filler_audio">Заполняющее аудио</string>
+    <string name="voice_call_filler_audio_not_generated">Нажмите, чтобы создать %1$d коротких фраз для мгновенного воспроизведения</string>
+    <string name="voice_call_filler_audio_partial">В кэше %1$d из %2$d фраз. Нажмите, чтобы продолжить</string>
+    <string name="voice_call_filler_audio_ready">Все %1$d фраз в кэше. Нажмите, чтобы прослушать одну</string>
+    <string name="voice_call_filler_audio_progress">Создание %1$d/%2$d</string>
+    <string name="voice_call_filler_audio_generate">Создать</string>
+    <string name="voice_call_filler_audio_preview">Прослушать</string>
+    <string name="voice_call_filler_audio_regenerate">Создать заново</string>
 </resources>

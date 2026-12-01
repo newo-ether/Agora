@@ -30,6 +30,8 @@ internal class StreamingTtsPipeline(
     private val onSpectrum: (List<Float>) -> Unit,
     private val onSpeakingChanged: (Boolean) -> Unit,
     private val onError: (String) -> Unit,
+    /** Awaited once per turn before the first audio frame, so a spoken filler can finish first. */
+    private val suspendBeforeFirstAudio: suspend () -> Unit = {},
 ) {
     private val player = PcmAudioPlayer(
         context = context.applicationContext,
@@ -226,6 +228,7 @@ internal class StreamingTtsPipeline(
         aborted: AtomicBoolean,
     ) {
         var anyAudioQueued = false
+        var awaitedFiller = false
         try {
             val onFirstAudio = {
                 if (!aborted.get()) {
@@ -235,6 +238,13 @@ internal class StreamingTtsPipeline(
             }
             for (chunk in channel) {
                 if (aborted.get()) break
+                if (!awaitedFiller) {
+                    awaitedFiller = true
+                    DebugLog.voiceStage("tts await filler begin")
+                    suspendBeforeFirstAudio()
+                    DebugLog.voiceStage("tts await filler end")
+                    if (aborted.get()) break
+                }
                 when (config.type) {
                     SpeechEngineType.CLOUD -> {
                         CloudTtsClient.speak(config, listOf(chunk), player, aborted, onFirstAudio)

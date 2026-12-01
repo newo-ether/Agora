@@ -30,18 +30,29 @@ enum class VoiceEndOfTurnDelay(
     PATIENT(800L, 2_400L),
 }
 
+/** What plays while the assistant is getting ready to speak. */
+enum class ThinkingSoundMode {
+    /** Stay silent. */
+    OFF,
+    /** One short tone after 1.2 s without reply text. */
+    CHIME,
+    /** One spoken line after 800 ms without reply text. */
+    SENTENCE,
+}
+
 data class VoiceCallSettings(
     val bargeInEnabled: Boolean = true,
     val bargeInSensitivity: VoiceBargeInSensitivity = VoiceBargeInSensitivity.MEDIUM,
     val endOfTurnDelay: VoiceEndOfTurnDelay = VoiceEndOfTurnDelay.BALANCED,
-    val thinkingChime: Boolean = true,
-    /** Speak one short line when the reply takes longer than 800 ms to start. */
-    val thinkingFiller: Boolean = true,
+    val thinkingSound: ThinkingSoundMode = ThinkingSoundMode.SENTENCE,
 )
 
 internal val VOICE_CALL_BARGE_IN_ENABLED = booleanPreferencesKey("voice_call_barge_in_enabled")
 internal val VOICE_CALL_BARGE_IN_SENSITIVITY = stringPreferencesKey("voice_call_barge_in_sensitivity")
 internal val VOICE_CALL_END_OF_TURN_DELAY = stringPreferencesKey("voice_call_end_of_turn_delay")
+internal val VOICE_CALL_THINKING_SOUND = stringPreferencesKey("voice_call_thinking_sound")
+
+/** Legacy switches replaced by [VOICE_CALL_THINKING_SOUND]. Read for migration, never written. */
 internal val VOICE_CALL_THINKING_CHIME = booleanPreferencesKey("voice_call_thinking_chime")
 internal val VOICE_CALL_THINKING_FILLER = booleanPreferencesKey("voice_call_thinking_filler")
 
@@ -56,8 +67,9 @@ class VoiceCallSettingsStore(private val dataStore: DataStore<Preferences>) {
             endOfTurnDelay = VoiceEndOfTurnDelay.entries
                 .firstOrNull { it.name == prefs[VOICE_CALL_END_OF_TURN_DELAY] }
                 ?: defaults.endOfTurnDelay,
-            thinkingChime = prefs[VOICE_CALL_THINKING_CHIME] ?: defaults.thinkingChime,
-            thinkingFiller = prefs[VOICE_CALL_THINKING_FILLER] ?: defaults.thinkingFiller,
+            thinkingSound = prefs[VOICE_CALL_THINKING_SOUND]
+                ?.let { name -> ThinkingSoundMode.entries.firstOrNull { it.name == name } }
+                ?: migrateThinkingSound(prefs, defaults.thinkingSound),
         )
     }
 
@@ -73,11 +85,23 @@ class VoiceCallSettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[VOICE_CALL_END_OF_TURN_DELAY] = value.name }
     }
 
-    suspend fun setThinkingChime(enabled: Boolean) {
-        dataStore.edit { it[VOICE_CALL_THINKING_CHIME] = enabled }
+    suspend fun setThinkingSound(value: ThinkingSoundMode) {
+        dataStore.edit { it[VOICE_CALL_THINKING_SOUND] = value.name }
     }
+}
 
-    suspend fun setThinkingFiller(enabled: Boolean) {
-        dataStore.edit { it[VOICE_CALL_THINKING_FILLER] = enabled }
+/**
+ * Old installs stored two switches that were effectively exclusive: the chime stayed quiet while
+ * the spoken filler was on. Filler therefore wins, and a lone chime means the chime mode. Neither
+ * key present is a fresh install, which keeps the default.
+ */
+private fun migrateThinkingSound(prefs: Preferences, default: ThinkingSoundMode): ThinkingSoundMode {
+    val legacyChime = prefs[VOICE_CALL_THINKING_CHIME]
+    val legacyFiller = prefs[VOICE_CALL_THINKING_FILLER]
+    if (legacyChime == null && legacyFiller == null) return default
+    return when {
+        legacyFiller == true -> ThinkingSoundMode.SENTENCE
+        legacyChime == true -> ThinkingSoundMode.CHIME
+        else -> ThinkingSoundMode.OFF
     }
 }

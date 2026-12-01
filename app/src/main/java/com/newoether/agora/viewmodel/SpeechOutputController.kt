@@ -12,6 +12,7 @@ import com.newoether.agora.data.TextToSpeechSettings
 import com.newoether.agora.data.TextToSpeechSettingsStore
 import com.newoether.agora.data.TtsProtocols
 import com.newoether.agora.speech.CloudTtsClient
+import com.newoether.agora.speech.LatencyFillerAudio
 import com.newoether.agora.speech.LocalTtsEngine
 import com.newoether.agora.speech.LocalTtsModelStore
 import com.newoether.agora.speech.PcmAudioPlayer
@@ -63,6 +64,8 @@ class SpeechOutputController internal constructor(
     /** On-device TTS model files; downloads outlive the settings page because they run on [scope]. */
     internal val localModels = LocalTtsModelStore(appContext, scope)
     internal val localEngine = LocalTtsEngine(localModels, scope)
+    /** Filler-audio cache shared by the live call and the Voice Call settings page. */
+    internal val fillerAudio = LatencyFillerAudio(appContext, localEngine, scope)
     internal val systemEngine = SystemTtsEngine(appContext)
     private val player = PcmAudioPlayer(appContext)
 

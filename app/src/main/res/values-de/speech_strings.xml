@@ -147,8 +147,17 @@
     <string name="voice_call_end_of_turn_fast">Kurz</string>
     <string name="voice_call_end_of_turn_balanced">Standard</string>
     <string name="voice_call_end_of_turn_patient">Lang</string>
-    <string name="voice_call_thinking_chime">Denkton</string>
-    <string name="voice_call_thinking_chime_desc">Spielt beim Warten auf die Antwort einen leisen Ton</string>
-    <string name="voice_call_thinking_filler">Beim Denken sprechen</string>
-    <string name="voice_call_thinking_filler_desc">Sagt kurz etwas, bevor die Antwort beginnt</string>
+    <string name="voice_call_thinking_sound">Warte-Signal</string>
+    <string name="voice_call_thinking_sound_desc">Was während der Vorbereitung der Antwort abgespielt wird</string>
+    <string name="voice_call_thinking_sound_off">Stumm</string>
+    <string name="voice_call_thinking_sound_chime">Sanfter Ton</string>
+    <string name="voice_call_thinking_sound_sentence">Kurzer Satz</string>
+    <string name="voice_call_filler_audio">Füllaudio</string>
+    <string name="voice_call_filler_audio_not_generated">Tippen, um %1$d kurze Sätze für sofortige Wiedergabe zu erzeugen</string>
+    <string name="voice_call_filler_audio_partial">%1$d von %2$d Sätzen gespeichert. Tippen, um fortzufahren</string>
+    <string name="voice_call_filler_audio_ready">Alle %1$d Sätze gespeichert. Tippen für eine Hörprobe</string>
+    <string name="voice_call_filler_audio_progress">Wird erzeugt %1$d/%2$d</string>
+    <string name="voice_call_filler_audio_generate">Erzeugen</string>
+    <string name="voice_call_filler_audio_preview">Anhören</string>
+    <string name="voice_call_filler_audio_regenerate">Neu erzeugen</string>
 </resources>

@@ -147,8 +147,17 @@
     <string name="voice_call_end_of_turn_fast">Curta</string>
     <string name="voice_call_end_of_turn_balanced">Padrão</string>
     <string name="voice_call_end_of_turn_patient">Longa</string>
-    <string name="voice_call_thinking_chime">Som de espera</string>
-    <string name="voice_call_thinking_chime_desc">Toca um som suave enquanto aguarda a resposta</string>
-    <string name="voice_call_thinking_filler">Falar enquanto pensa</string>
-    <string name="voice_call_thinking_filler_desc">Diz uma frase curta antes da resposta começar</string>
+    <string name="voice_call_thinking_sound">Som de espera</string>
+    <string name="voice_call_thinking_sound_desc">O que toca enquanto a resposta é preparada</string>
+    <string name="voice_call_thinking_sound_off">Silêncio</string>
+    <string name="voice_call_thinking_sound_chime">Tom suave</string>
+    <string name="voice_call_thinking_sound_sentence">Frase curta</string>
+    <string name="voice_call_filler_audio">Áudio de preenchimento</string>
+    <string name="voice_call_filler_audio_not_generated">Toque para gerar %1$d frases curtas e tocar na hora</string>
+    <string name="voice_call_filler_audio_partial">%1$d de %2$d frases em cache. Toque para continuar</string>
+    <string name="voice_call_filler_audio_ready">Todas as %1$d frases em cache. Toque para ouvir uma</string>
+    <string name="voice_call_filler_audio_progress">Gerando %1$d/%2$d</string>
+    <string name="voice_call_filler_audio_generate">Gerar</string>
+    <string name="voice_call_filler_audio_preview">Ouvir</string>
+    <string name="voice_call_filler_audio_regenerate">Gerar de novo</string>
 </resources>

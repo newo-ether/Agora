@@ -147,8 +147,17 @@
     <string name="voice_call_end_of_turn_fast">Courte</string>
     <string name="voice_call_end_of_turn_balanced">Standard</string>
     <string name="voice_call_end_of_turn_patient">Longue</string>
-    <string name="voice_call_thinking_chime">Son de réflexion</string>
-    <string name="voice_call_thinking_chime_desc">Joue un son discret en attendant la réponse</string>
-    <string name="voice_call_thinking_filler">Parler pendant la réflexion</string>
-    <string name="voice_call_thinking_filler_desc">Dit une courte phrase avant le début de la réponse</string>
+    <string name="voice_call_thinking_sound">Son d’attente</string>
+    <string name="voice_call_thinking_sound_desc">Ce qui est joué pendant la préparation de la réponse</string>
+    <string name="voice_call_thinking_sound_off">Silencieux</string>
+    <string name="voice_call_thinking_sound_chime">Tonalité douce</string>
+    <string name="voice_call_thinking_sound_sentence">Courte phrase</string>
+    <string name="voice_call_filler_audio">Audio de remplissage</string>
+    <string name="voice_call_filler_audio_not_generated">Touchez pour générer %1$d phrases courtes, lues instantanément</string>
+    <string name="voice_call_filler_audio_partial">%1$d phrases sur %2$d en cache. Touchez pour continuer</string>
+    <string name="voice_call_filler_audio_ready">Les %1$d phrases sont en cache. Touchez pour en écouter une</string>
+    <string name="voice_call_filler_audio_progress">Génération %1$d/%2$d</string>
+    <string name="voice_call_filler_audio_generate">Générer</string>
+    <string name="voice_call_filler_audio_preview">Écouter</string>
+    <string name="voice_call_filler_audio_regenerate">Régénérer</string>
 </resources>

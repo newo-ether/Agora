@@ -1,29 +1,51 @@
 package com.newoether.agora.ui.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WavingHand
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.data.SpeechEngineType
+import com.newoether.agora.data.TextToSpeechConfig
+import com.newoether.agora.data.ThinkingSoundMode
 import com.newoether.agora.data.VoiceBargeInSensitivity
 import com.newoether.agora.data.VoiceEndOfTurnDelay
+import com.newoether.agora.speech.LatencyFillerAudio
 import com.newoether.agora.ui.icons.AgoraMicFilledIcon
 import com.newoether.agora.viewmodel.ChatViewModel
+import java.util.Locale
 
 /**
  * Voice Call tuning. When Speech to Text or Text to Speech is not ready, a requirements group at
@@ -40,8 +62,25 @@ fun SettingsVoiceCallPage(
     val settings by prefs.settings.collectAsState()
     val sttSettings by viewModel.speechInput.settings.collectAsState()
     val ttsSettings by viewModel.speechOutput.settings.collectAsState()
+    val appLanguage by viewModel.settings.appLanguage.collectAsState()
     val sttReady = viewModel.speechInput.isReady(sttSettings)
     val ttsReady = viewModel.speechOutput.isReady(ttsSettings)
+    // Same resolution the live call uses, so pre-generated lines carry the signature it looks up.
+    val fillerLanguageTag = LatencyFillerAudio.resolveLanguageTag(
+        sttSettings.active?.language,
+        appLanguage,
+        Locale.getDefault(),
+    )
+    val fillerConfig = ttsSettings.active?.takeIf { it.type != SpeechEngineType.SYSTEM }
+    val fillerAudioItems: List<@Composable () -> Unit> = fillerConfig?.let { config ->
+        listOf<@Composable () -> Unit>({
+            FillerAudioItem(
+                audio = viewModel.speechOutput.fillerAudio,
+                config = config,
+                languageTag = fillerLanguageTag,
+            )
+        })
+    }.orEmpty()
 
     CollapsingSettingsScaffold(
         title = stringResource(R.string.voice_call_settings_title),
@@ -73,7 +112,7 @@ fun SettingsVoiceCallPage(
             }
             SettingsGroup(
                 title = stringResource(R.string.voice_call_group_conversation),
-                items = listOf(
+                items = listOf<@Composable () -> Unit>(
                     {
                         SwitchItem(
                             title = stringResource(R.string.voice_call_barge_in),
@@ -122,28 +161,139 @@ fun SettingsVoiceCallPage(
                         )
                     },
                     {
-                        SwitchItem(
-                            title = stringResource(R.string.voice_call_thinking_chime),
-                            description = stringResource(R.string.voice_call_thinking_chime_desc),
+                        val options = listOf(
+                            ThinkingSoundMode.OFF.name to stringResource(R.string.voice_call_thinking_sound_off),
+                            ThinkingSoundMode.CHIME.name to stringResource(R.string.voice_call_thinking_sound_chime),
+                            ThinkingSoundMode.SENTENCE.name to stringResource(R.string.voice_call_thinking_sound_sentence),
+                        )
+                        SpeechDropdownItem(
+                            title = stringResource(R.string.voice_call_thinking_sound),
+                            description = stringResource(R.string.voice_call_thinking_sound_desc),
                             icon = Icons.Rounded.MusicNote,
-                            checked = settings.thinkingChime,
-                            onCheckedChange = prefs::setThinkingChime,
+                            selectedLabel = options.first { it.first == settings.thinkingSound.name }.second,
+                            options = options,
+                            selectedKey = settings.thinkingSound.name,
+                            onSelect = { key ->
+                                ThinkingSoundMode.entries.firstOrNull { it.name == key }
+                                    ?.let(prefs::setThinkingSound)
+                            },
                         )
                     },
-                    {
-                        SwitchItem(
-                            title = stringResource(R.string.voice_call_thinking_filler),
-                            description = stringResource(R.string.voice_call_thinking_filler_desc),
-                            icon = Icons.Rounded.RecordVoiceOver,
-                            checked = settings.thinkingFiller,
-                            onCheckedChange = prefs::setThinkingFiller,
-                        )
-                    },
-                ),
+                ) + if (settings.thinkingSound == ThinkingSoundMode.SENTENCE) fillerAudioItems else emptyList(),
             )
         }
     }
 }
+
+@Composable
+private fun FillerAudioItem(
+    audio: LatencyFillerAudio,
+    config: TextToSpeechConfig,
+    languageTag: String,
+) {
+    val state by audio.state.collectAsState()
+    // Re-entry, a voice change or a language change each re-read the disk for the current signature.
+    LaunchedEffect(config, languageTag) { audio.refresh(config, languageTag) }
+    DisposableEffect(audio) { onDispose { audio.stopPreview() } }
+
+    val generating = state is LatencyFillerAudio.State.Generating
+    SettingsItem(
+        headlineContent = { Text(stringResource(R.string.voice_call_filler_audio)) },
+        supportingContent = {
+            Column {
+                when (val current = state) {
+                    is LatencyFillerAudio.State.NotGenerated -> {
+                        Text(
+                            if (current.cached > 0) {
+                                stringResource(
+                                    R.string.voice_call_filler_audio_partial,
+                                    current.cached,
+                                    current.total,
+                                )
+                            } else {
+                                stringResource(R.string.voice_call_filler_audio_not_generated, current.total)
+                            },
+                        )
+                    }
+                    is LatencyFillerAudio.State.Generating -> {
+                        val fraction = if (current.total > 0) {
+                            (current.completed.toFloat() / current.total).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        LinearProgressIndicator(
+                            progress = { fraction },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).height(4.dp),
+                        )
+                        Text(
+                            stringResource(
+                                R.string.voice_call_filler_audio_progress,
+                                current.completed,
+                                current.total,
+                            ),
+                        )
+                    }
+                    is LatencyFillerAudio.State.Ready -> {
+                        Text(stringResource(R.string.voice_call_filler_audio_ready, current.total))
+                    }
+                }
+            }
+        },
+        leadingContent = {
+            Icon(Icons.Rounded.VolumeUp, null, tint = MaterialTheme.colorScheme.primary)
+        },
+        trailingContent = {
+            // Every state carries a visible control, so the row never looks inert.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                when (state) {
+                    is LatencyFillerAudio.State.NotGenerated -> TextButton(
+                        onClick = { audio.generate(config, languageTag) },
+                        contentPadding = FILLER_BUTTON_PADDING,
+                    ) {
+                        Text(stringResource(R.string.voice_call_filler_audio_generate))
+                    }
+                    // Progress lives in the linear bar above; this slot stays empty on purpose.
+                    is LatencyFillerAudio.State.Generating -> Unit
+                    is LatencyFillerAudio.State.Ready -> {
+                        IconButton(
+                            onClick = { audio.preview(config, languageTag) },
+                            modifier = Modifier.size(FILLER_CONTROL_SIZE),
+                        ) {
+                            Icon(
+                                Icons.Rounded.PlayArrow,
+                                contentDescription = stringResource(R.string.voice_call_filler_audio_preview),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        IconButton(
+                            onClick = { audio.regenerate(config, languageTag) },
+                            modifier = Modifier.size(FILLER_CONTROL_SIZE),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Refresh,
+                                contentDescription = stringResource(R.string.voice_call_filler_audio_regenerate),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        modifier = Modifier.clickable(enabled = !generating) {
+            when (state) {
+                is LatencyFillerAudio.State.Ready -> audio.preview(config, languageTag)
+                else -> audio.generate(config, languageTag)
+            }
+        },
+    )
+}
+
+/** Compact padding so the generate control still fits the trailing slot on a narrow screen. */
+private val FILLER_BUTTON_PADDING = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+
+/** Shared 40 dp touch target for the preview and regenerate buttons. */
+private val FILLER_CONTROL_SIZE = 40.dp
 
 @Composable
 private fun SwitchItem(

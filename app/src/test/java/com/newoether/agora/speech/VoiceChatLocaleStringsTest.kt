@@ -44,15 +44,31 @@ class VoiceChatLocaleStringsTest {
         "voice_chat_camera_permission_denied",
         "voice_chat_audio_error",
         "voice_chat_notification_title",
-        "voice_call_thinking_chime",
-        "voice_call_thinking_chime_desc",
-        "voice_call_thinking_filler",
-        "voice_call_thinking_filler_desc",
+        "voice_call_thinking_sound",
+        "voice_call_thinking_sound_desc",
+        "voice_call_thinking_sound_off",
+        "voice_call_thinking_sound_chime",
+        "voice_call_thinking_sound_sentence",
+        "voice_call_filler_audio",
+        "voice_call_filler_audio_not_generated",
+        "voice_call_filler_audio_partial",
+        "voice_call_filler_audio_ready",
+        "voice_call_filler_audio_progress",
+        "voice_call_filler_audio_generate",
+        "voice_call_filler_audio_preview",
+        "voice_call_filler_audio_regenerate",
     )
 
     private val formattedKeys = listOf(
         "voice_chat_start_failed",
         "voice_chat_audio_error",
+    )
+
+    private val numericFormattedKeys = listOf(
+        "voice_call_filler_audio_not_generated",
+        "voice_call_filler_audio_partial",
+        "voice_call_filler_audio_ready",
+        "voice_call_filler_audio_progress",
     )
 
     @Test
@@ -73,6 +89,14 @@ class VoiceChatLocaleStringsTest {
                 assertTrue(
                     "Formatted string '$key' missing or malformed in $dirName/speech_strings.xml",
                     match != null && match.groupValues[1].contains("%1\$s"),
+                )
+            }
+            for (key in numericFormattedKeys) {
+                val pattern = Regex("<string\\s+name=\"$key\"[^>]*>([^<]*)</string>")
+                val match = pattern.find(content)
+                assertTrue(
+                    "Numeric string '$key' missing or malformed in $dirName/speech_strings.xml",
+                    match != null && match.groupValues[1].contains("%1\$d"),
                 )
             }
         }

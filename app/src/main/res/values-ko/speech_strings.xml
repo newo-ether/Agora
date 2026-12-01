@@ -147,8 +147,17 @@
     <string name="voice_call_end_of_turn_fast">짧게</string>
     <string name="voice_call_end_of_turn_balanced">표준</string>
     <string name="voice_call_end_of_turn_patient">길게</string>
-    <string name="voice_call_thinking_chime">생각 중 알림음</string>
-    <string name="voice_call_thinking_chime_desc">답변을 기다리는 동안 작은 알림음을 재생합니다</string>
-    <string name="voice_call_thinking_filler">생각하는 동안 말하기</string>
-    <string name="voice_call_thinking_filler_desc">답변이 시작되기 전에 짧게 한마디 합니다</string>
+    <string name="voice_call_thinking_sound">대기 중 소리</string>
+    <string name="voice_call_thinking_sound_desc">답변을 준비하는 동안 재생할 소리</string>
+    <string name="voice_call_thinking_sound_off">무음</string>
+    <string name="voice_call_thinking_sound_chime">알림음</string>
+    <string name="voice_call_thinking_sound_sentence">한마디</string>
+    <string name="voice_call_filler_audio">채움 음성</string>
+    <string name="voice_call_filler_audio_not_generated">탭하여 짧은 문장 %1$d개를 생성하면 통화 중 바로 재생됩니다</string>
+    <string name="voice_call_filler_audio_partial">%2$d개 중 %1$d개 캐시됨. 탭하여 나머지 생성</string>
+    <string name="voice_call_filler_audio_ready">%1$d개 모두 캐시됨. 탭하여 하나 미리 듣기</string>
+    <string name="voice_call_filler_audio_progress">생성 중 %1$d/%2$d</string>
+    <string name="voice_call_filler_audio_generate">생성</string>
+    <string name="voice_call_filler_audio_preview">미리 듣기</string>
+    <string name="voice_call_filler_audio_regenerate">다시 생성</string>
 </resources>

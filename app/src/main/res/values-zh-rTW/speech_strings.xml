@@ -147,8 +147,17 @@
     <string name="voice_call_end_of_turn_fast">短</string>
     <string name="voice_call_end_of_turn_balanced">標準</string>
     <string name="voice_call_end_of_turn_patient">長</string>
-    <string name="voice_call_thinking_chime">思考提示音</string>
-    <string name="voice_call_thinking_chime_desc">等待回覆時播放輕提示音</string>
-    <string name="voice_call_thinking_filler">思考時說話</string>
-    <string name="voice_call_thinking_filler_desc">回覆還沒開始前，先說一句短話</string>
+    <string name="voice_call_thinking_sound">等待提示</string>
+    <string name="voice_call_thinking_sound_desc">回覆準備期間的提示方式</string>
+    <string name="voice_call_thinking_sound_off">靜默</string>
+    <string name="voice_call_thinking_sound_chime">提示音</string>
+    <string name="voice_call_thinking_sound_sentence">一句短話</string>
+    <string name="voice_call_filler_audio">填充音</string>
+    <string name="voice_call_filler_audio_not_generated">點擊產生 %1$d 句短話，通話時直接播放</string>
+    <string name="voice_call_filler_audio_partial">已快取 %1$d/%2$d 句，點擊繼續產生</string>
+    <string name="voice_call_filler_audio_ready">%1$d 句已全部快取，點擊試聽一句</string>
+    <string name="voice_call_filler_audio_progress">產生中 %1$d/%2$d</string>
+    <string name="voice_call_filler_audio_generate">產生</string>
+    <string name="voice_call_filler_audio_preview">試聽</string>
+    <string name="voice_call_filler_audio_regenerate">重新產生</string>
 </resources>

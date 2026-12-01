@@ -6,18 +6,21 @@ import androidx.camera.core.ImageProxy
 import com.newoether.agora.R
 import com.newoether.agora.data.SpeechEngineType
 import com.newoether.agora.data.SpeechRecognitionConfig
+import com.newoether.agora.data.ThinkingSoundMode
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.speech.BargeInAction
 import com.newoether.agora.speech.BargeInCoordinator
 import com.newoether.agora.speech.DuplexVoiceEngine
 import com.newoether.agora.speech.DuplexVoiceListener
 import com.newoether.agora.speech.LatencyFiller
+import com.newoether.agora.speech.LatencyFillerAudio
 import com.newoether.agora.speech.LiveVisionController
 import com.newoether.agora.speech.LiveVisionMode
 import com.newoether.agora.speech.StreamingTtsChunker
 import com.newoether.agora.speech.StreamingTtsPipeline
 import com.newoether.agora.speech.SystemSpeechRecognizerSession
 import com.newoether.agora.speech.VoiceBargeInClassifier
+import com.newoether.agora.speech.VoiceEngineSlot
 import com.newoether.agora.speech.VoiceSpectrumAnalyzer
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.CancellationException
@@ -103,15 +106,15 @@ class VoiceChatController internal constructor(
         onSpeakingChanged = { speaking ->
             handleTtsSpeakingChanged(speaking)
         },
-        onError = { detail ->
-            emitSnackbar(appContext.getString(R.string.tts_failed, detail))
-        },
+        onError = { detail -> emitSnackbar(appContext.getString(R.string.tts_failed, detail)) },
+        suspendBeforeFirstAudio = { latencyFiller.awaitFinished() },
     )
 
     /** Speaks one short line into its own track while waiting for the reply's first word. */
-    private val latencyFiller = LatencyFiller(appContext, speechOutput.localEngine, scope) { playing ->
+    private val latencyFiller = LatencyFiller(appContext, speechOutput.fillerAudio, scope) { playing ->
         fillerAudioActive = playing
         refreshAiPlaybackActive()
+        if (playing) speechGate.markActive() else speechGate.settle()
     }
 
     /** Reversible barge-in: speech only holds playback until it proves substantive. */
@@ -120,10 +123,10 @@ class VoiceChatController internal constructor(
         suspendPlayback = { ttsPipeline.suspendPlayback() },
         resumePlayback = { ttsPipeline.resumePlayback() },
         commitStop = { silenceAssistant() },
-        holdOffBargeIn = { ms -> duplexEngine?.holdOffBargeIn(ms) },
+        holdOffBargeIn = { ms -> engineSlot.current()?.holdOffBargeIn(ms) },
         probeTranscript = {
             transcribeProbeWindow(
-                engine = duplexEngine,
+                engine = engineSlot.current(),
                 sttConfig = speechInput.settings.value.active,
                 speechInput = speechInput,
                 windowMs = BargeInCoordinator.PROBE_WINDOW_MS,
@@ -132,14 +135,15 @@ class VoiceChatController internal constructor(
     )
 
     private val sessionSeq = AtomicInteger(0)
-    private var duplexEngine: DuplexVoiceEngine? = null
+    /** Owns the live engine so an exit still closes it after the ViewModel scope is cancelled. */
+    private val engineSlot = VoiceEngineSlot<DuplexVoiceEngine>(DuplexVoiceEngine::release)
 
     /** Reply audio and filler audio share one VAD gate, so neither can clear the other's flag. */
     @Volatile private var replyAudioActive = false
     @Volatile private var fillerAudioActive = false
 
     private fun refreshAiPlaybackActive() {
-        duplexEngine?.setAiPlaybackActive(replyAudioActive || fillerAudioActive)
+        engineSlot.current()?.setAiPlaybackActive(replyAudioActive || fillerAudioActive)
     }
 
     private var systemSttJob: Job? = null
@@ -155,8 +159,23 @@ class VoiceChatController internal constructor(
     private var speechStartedDuringAi = false
     private var hardInterruptedCurrentTurn = false
 
-    /** Reads every answer row of the current turn aloud, ignoring everything that is not one. */
+    /** Reads every answer row the watermark has not covered, and only the main model's own rows. */
     private val speechQueue = VoiceChatSpeechQueue(chunker)
+    /** Opens the queue again once the line has been quiet for 300 ms. */
+    private val speechGate = AssistantSpeechGate(
+        scope, quiet = ::assistantLineQuiet,
+        onQuiet = { processAssistantStreamUpdate(sessionSeq.get(), messages.value, isLoading.value) },
+    )
+    /** The tone that marks an established call; it counts as reply audio so the VAD stays gated. */
+    private val connectChime = VoiceChatConnectChime(appContext, scope) { active ->
+        replyAudioActive = active
+        refreshAiPlaybackActive()
+        if (!active) speechGate.settle()
+    }
+    /** True while the pipeline holds a turn the queue has not put text into yet. */
+    private var replyPipelineArmed = false
+    /** True from the engine's speech onset to the end of that utterance. */
+    @Volatile private var userSpeechActive = false
     private var firstAssistantTextSeen = false
     private var currentTurnCutExcerpt: String? = null
     private val usingSystemStt = AtomicBoolean(false)
@@ -210,8 +229,12 @@ class VoiceChatController internal constructor(
             boundOwnerId = ownerId,
         )
 
+        val previousStart = startJob
         startJob?.cancel()
         startJob = scope.launch {
+            // A cancelled start may still be inside AudioRecord/ONNX init; serializing here keeps
+            // the next call from racing it for the microphone.
+            previousStart?.join()
             try {
                 if (sttConfig.type == SpeechEngineType.SYSTEM) {
                     usingSystemStt.set(true)
@@ -228,6 +251,10 @@ class VoiceChatController internal constructor(
                     if (sttConfig.type == SpeechEngineType.LOCAL) {
                         speechInput.localEngine.requireReady(sttConfig)
                     }
+                    // A previous hang-up may still be releasing the recorder; starting ahead of it
+                    // would fail with "microphone busy" and leave the new engine unowned.
+                    engineSlot.awaitTeardown()
+                    if (sessionSeq.get() != mySession) return@launch
                     val engine = DuplexVoiceEngine(
                         context = appContext,
                         inputDevice = sttSettings.inputDevice,
@@ -235,17 +262,22 @@ class VoiceChatController internal constructor(
                         listener = createDuplexListener(mySession),
                         endOfTurnDelay = callPreferences.settings.value.endOfTurnDelay,
                     )
-                    withContext(Dispatchers.IO) {
-                        engine.start()
+                    var live = false
+                    try {
+                        // AudioRecord and ONNX init cannot be interrupted, so a start cancelled mid-way
+                        // still has to finish and hand the engine over for release.
+                        withContext(NonCancellable + Dispatchers.IO) {
+                            engine.start()
+                        }
+                        if (sessionSeq.get() != mySession) return@launch
+                        engineSlot.attach(engine)
+                        live = true
+                        applyLiveCallSettings(callPreferences.settings.value)
+                        _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
+                        startSessionObservers(mySession)
+                    } finally {
+                        if (!live) engineSlot.discard(engine)
                     }
-                    if (sessionSeq.get() != mySession) {
-                        withContext(NonCancellable + Dispatchers.IO) { engine.stop() }
-                        return@launch
-                    }
-                    duplexEngine = engine
-                    applyLiveCallSettings(callPreferences.settings.value)
-                    _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
-                    startSessionObservers(mySession)
                 }
                 DebugLog.voiceStage("session started stt=${sttConfig.type} tts=${ttsConfig.type}")
             } catch (e: CancellationException) {
@@ -276,7 +308,7 @@ class VoiceChatController internal constructor(
                 },
             )
         }
-        duplexEngine?.setMuted(nextMuted)
+        engineSlot.current()?.setMuted(nextMuted)
         if (nextMuted && usingSystemStt.get()) {
             systemSttSession?.cancel()
             systemSttSession = null
@@ -324,18 +356,13 @@ class VoiceChatController internal constructor(
         transcribeJob = null
         thinkingChimeJob?.cancel()
         thinkingChimeJob = null
+        connectChime.stop()
         systemSttJob?.cancel()
         systemSttJob = null
         systemSttSession?.cancel()
         systemSttSession = null
 
-        val engine = duplexEngine
-        duplexEngine = null
-        if (engine != null) {
-            scope.launch(Dispatchers.IO) {
-                runCatching { engine.stop() }
-            }
-        }
+        engineSlot.detachAndRelease()
         ttsPipeline.stopNow()
         latencyFiller.cancel()
         liveVision.stop()
@@ -343,6 +370,8 @@ class VoiceChatController internal constructor(
         micSpectrum.reset()
         ttsSpectrum.reset()
         usingSystemStt.set(false)
+        userSpeechActive = false
+        replyAudioActive = false
         _uiState.value = VoiceChatUiState()
         if (!emitStopReason.isNullOrBlank()) {
             emitSnackbar(emitStopReason)
@@ -356,6 +385,8 @@ class VoiceChatController internal constructor(
             firstAssistantTextSeen = false
             currentTurnCutExcerpt = null
             speechQueue.clear()
+            speechGate.clear()
+            replyPipelineArmed = false
         }
         bargeIn.reset()
     }
@@ -374,6 +405,8 @@ class VoiceChatController internal constructor(
             if (sessionSeq.get() != mySession) return
             scope.launch(Dispatchers.Main.immediate) {
                 if (sessionSeq.get() != mySession || _uiState.value.isMuted) return@launch
+                userSpeechActive = true
+                speechGate.markActive()
                 val currentPhase = _uiState.value.phase
                 val aiBusy = currentPhase == VoiceChatPhase.AI_SPEAKING ||
                     currentPhase == VoiceChatPhase.THINKING ||
@@ -408,6 +441,8 @@ class VoiceChatController internal constructor(
             speechDurationMs: Long,
         ) {
             if (sessionSeq.get() != mySession) return
+            userSpeechActive = false
+            speechGate.settle()
             transcribeJob?.cancel()
             transcribeJob = scope.launch {
                 handleCapturedUtterance(mySession, pcm16Le, floatSamples, speechDurationMs)
@@ -503,6 +538,7 @@ class VoiceChatController internal constructor(
         thinkingChimeJob?.cancel()
         thinkingChimeJob = null
         latencyFiller.cancel()
+        replyPipelineArmed = false
         synchronized(turnLock) {
             hardInterruptedCurrentTurn = true
             val excerpt = chunker.spokenExcerpt()
@@ -525,6 +561,7 @@ class VoiceChatController internal constructor(
             else -> VoiceChatPhase.LISTENING
         }
         _uiState.update { it.copy(phase = nextPhase) }
+        speechGate.settle()
     }
 
     private suspend fun submitVoiceTurn(
@@ -572,16 +609,16 @@ class VoiceChatController internal constructor(
 
         _uiState.update { it.copy(phase = VoiceChatPhase.THINKING) }
         if (ttsConfig != null) {
-            ttsPipeline.startTurn(ttsConfig)
-            // One short line if the reply stays silent past 800 ms; dropping it the moment any
-            // reply text or audio arrives.
+            armReplyPipeline()
+            // One short line if the reply stays silent past 800 ms. Reply text only drops it while
+            // it is still waiting; once it speaks, the reply waits for the line to finish.
             val sttLanguage = speechInput.settings.value.active?.language
             latencyFiller.startAfter(
                 ttsConfig,
-                LatencyFiller.resolveLanguageTag(sttLanguage, appLanguage()),
+                LatencyFillerAudio.resolveLanguageTag(sttLanguage, appLanguage()),
             ) {
                 sessionSeq.get() == mySession &&
-                    callPreferences.settings.value.thinkingFiller &&
+                    callPreferences.settings.value.thinkingSound == ThinkingSoundMode.SENTENCE &&
                     _uiState.value.phase == VoiceChatPhase.THINKING &&
                     !ttsPipeline.isSpeaking &&
                     !firstAssistantTextSeen
@@ -594,9 +631,9 @@ class VoiceChatController internal constructor(
         thinkingChimeJob?.cancel()
         thinkingChimeJob = scope.launch {
             delay(THINKING_CHIME_DELAY_MS)
-            if (sessionSeq.get() != mySession || !callPreferences.settings.value.thinkingChime) return@launch
-            // The spoken filler already covers this wait, so the chime stays silent while it is on.
-            if (callPreferences.settings.value.thinkingFiller) return@launch
+            // The three modes are exclusive by construction, so only CHIME reaches the tone.
+            val mode = callPreferences.settings.value.thinkingSound
+            if (sessionSeq.get() != mySession || mode != ThinkingSoundMode.CHIME) return@launch
             if (_uiState.value.phase == VoiceChatPhase.THINKING && !ttsPipeline.isSpeaking) {
                 withContext(Dispatchers.IO) {
                     ttsPipeline.playThinkingChime()
@@ -607,6 +644,9 @@ class VoiceChatController internal constructor(
 
     private fun startSessionObservers(mySession: Int) {
         observerJob?.cancel()
+        synchronized(turnLock) { speechQueue.beginSession(messages.value) }
+        connectChime.play { sessionSeq.get() == mySession }
+        speechGate.settle()
         observerJob = scope.launch {
             // 1. Track conversation migration (New Chat -> persisted conversationId) and auto-hangup on switch.
             launch {
@@ -645,61 +685,65 @@ class VoiceChatController internal constructor(
     }
 
     /**
-     * Feeds the current turn's assistant rows into TTS. Non-assistant rows (task or loop prompts,
-     * subagent receipts, tool results, errors) are invisible here: [VoiceChatSpeechQueue] never
-     * tracks them, so they cannot interrupt, flush or reset reading. A settled row hands over to the
-     * next answer row of the same turn instead of ending playback.
+     * Feeds every assistant row the watermark has not covered into TTS; tool results, subagent
+     * receipts and task prompts are invisible here. Only a quiet line may start a stream.
      */
     private fun processAssistantStreamUpdate(
         mySession: Int,
         msgList: List<ChatMessage>,
         loading: Boolean,
     ) {
-        val update = synchronized(turnLock) { speechQueue.onUpdate(msgList, loading) }
-        if (update.firstTextSeen) {
-            // First text increment landed: the turn is alive, so no filler should start now.
-            firstAssistantTextSeen = true
-        }
+        if (sessionSeq.get() != mySession) return
+        val update = synchronized(turnLock) { speechQueue.onUpdate(msgList, loading, speechGate.isOpen) }
+        if (update.firstTextSeen) firstAssistantTextSeen = true
 
         if (update.chunks.isNotEmpty()) {
             thinkingChimeJob?.cancel()
             thinkingChimeJob = null
-            for (chunk in update.chunks) {
-                ttsPipeline.enqueueChunk(chunk)
-            }
+            if (!replyPipelineArmed) armReplyPipeline()
+            update.chunks.forEach(ttsPipeline::enqueueChunk)
         }
         if (update.finishInput) {
             thinkingChimeJob?.cancel()
             thinkingChimeJob = null
-            latencyFiller.cancel()
+            latencyFiller.dropPending()
+            replyPipelineArmed = false
             ttsPipeline.finishInput()
-            if (!ttsPipeline.isSpeaking && sessionSeq.get() == mySession) {
-                val cur = _uiState.value.phase
-                if (cur == VoiceChatPhase.THINKING) {
-                    _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
-                }
+            if (!ttsPipeline.isSpeaking && sessionSeq.get() == mySession &&
+                _uiState.value.phase == VoiceChatPhase.THINKING
+            ) {
+                _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
             }
         }
         if (update.cleanlyFinished) {
-            synchronized(turnLock) {
-                // Previous cutNote has been consumed by this completed reply.
-                currentTurnCutExcerpt = null
-            }
+            synchronized(turnLock) { currentTurnCutExcerpt = null }
         }
     }
 
+    /** Opens a pipeline turn for whoever is about to speak: a submitted reply or a background one. */
+    private fun armReplyPipeline() {
+        ttsPipeline.startTurn(speechOutput.settings.value.active ?: return)
+        replyPipelineArmed = true
+    }
+
+    /** Idle gate input: nothing of the call is talking, and the session is past CONNECTING. */
+    private fun assistantLineQuiet(): Boolean {
+        val state = _uiState.value
+        if (!state.isActive || state.phase == VoiceChatPhase.USER_SPEAKING || userSpeechActive) return false
+        return !ttsPipeline.isSpeaking && !replyAudioActive && !fillerAudioActive
+    }
+
     private fun applyLiveCallSettings(settings: com.newoether.agora.data.VoiceCallSettings) {
-        duplexEngine?.apply { bargeInEnabled = settings.bargeInEnabled; bargeInSensitivity = settings.bargeInSensitivity }
+        engineSlot.current()?.apply { bargeInEnabled = settings.bargeInEnabled; bargeInSensitivity = settings.bargeInSensitivity }
     }
 
     private fun handleTtsSpeakingChanged(speaking: Boolean) {
         replyAudioActive = speaking
         refreshAiPlaybackActive()
         if (speaking) {
+            speechGate.markActive()
             thinkingChimeJob?.cancel()
             thinkingChimeJob = null
-            // The reply's first audio block preempts the filler mid-word.
-            latencyFiller.cancel()
             _uiState.update {
                 if (it.isActive && it.phase != VoiceChatPhase.USER_SPEAKING) {
                     it.copy(phase = VoiceChatPhase.AI_SPEAKING)
@@ -709,6 +753,9 @@ class VoiceChatController internal constructor(
             }
         } else {
             ttsSpectrum.reset()
+            speechGate.settle()
+            // The turn is over, so a later row must be able to open a fresh one.
+            replyPipelineArmed = false
             _uiState.update {
                 if (it.phase == VoiceChatPhase.AI_SPEAKING) {
                     it.copy(

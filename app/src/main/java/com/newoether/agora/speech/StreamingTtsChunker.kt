@@ -22,6 +22,9 @@ internal class StreamingTtsChunker(
     private val emittedChunks = mutableListOf<String>()
     private var lastFullMarkdown = ""
 
+    /** Characters of the cleaned reply text already handed out as speech chunks. */
+    val consumedLength: Int get() = emittedCleanLength
+
     /**
      * Feeds the latest cumulative assistant [fullMarkdown] and returns zero or more newly ready
      * speech chunks. Pass [tailClosed] = true when the text so far is followed by something that is

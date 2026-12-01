@@ -147,8 +147,17 @@
     <string name="voice_call_end_of_turn_fast">Short</string>
     <string name="voice_call_end_of_turn_balanced">Standard</string>
     <string name="voice_call_end_of_turn_patient">Long</string>
-    <string name="voice_call_thinking_chime">Thinking Sound</string>
-    <string name="voice_call_thinking_chime_desc">Play a soft tone while waiting for the reply</string>
-    <string name="voice_call_thinking_filler">Speak While Thinking</string>
-    <string name="voice_call_thinking_filler_desc">Say a short line when the reply takes a moment to start</string>
+    <string name="voice_call_thinking_sound">Waiting Sound</string>
+    <string name="voice_call_thinking_sound_desc">What plays while the reply is being prepared</string>
+    <string name="voice_call_thinking_sound_off">Silent</string>
+    <string name="voice_call_thinking_sound_chime">Soft tone</string>
+    <string name="voice_call_thinking_sound_sentence">Short spoken line</string>
+    <string name="voice_call_filler_audio">Filler Audio</string>
+    <string name="voice_call_filler_audio_not_generated">Tap to generate %1$d short lines for instant playback</string>
+    <string name="voice_call_filler_audio_partial">%1$d of %2$d lines cached. Tap to finish generating</string>
+    <string name="voice_call_filler_audio_ready">All %1$d lines cached. Tap to preview one</string>
+    <string name="voice_call_filler_audio_progress">Generating %1$d/%2$d</string>
+    <string name="voice_call_filler_audio_generate">Generate</string>
+    <string name="voice_call_filler_audio_preview">Preview</string>
+    <string name="voice_call_filler_audio_regenerate">Regenerate</string>
 </resources>

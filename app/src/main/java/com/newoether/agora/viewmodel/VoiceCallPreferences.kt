@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.ThinkingSoundMode
 import com.newoether.agora.data.VoiceBargeInSensitivity
 import com.newoether.agora.data.VoiceCallSettings
 import com.newoether.agora.data.VoiceCallSettingsStore
@@ -30,11 +31,7 @@ class VoiceCallPreferences internal constructor(
         scope.launch { store.setEndOfTurnDelay(value) }
     }
 
-    fun setThinkingChime(enabled: Boolean) {
-        scope.launch { store.setThinkingChime(enabled) }
-    }
-
-    fun setThinkingFiller(enabled: Boolean) {
-        scope.launch { store.setThinkingFiller(enabled) }
+    fun setThinkingSound(value: ThinkingSoundMode) {
+        scope.launch { store.setThinkingSound(value) }
     }
 }
