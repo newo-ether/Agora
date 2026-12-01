@@ -61,6 +61,10 @@ internal class GenerationApiPathBuilder(
             } else {
                 toolDefinitions.definitions(request.context)
             }
+            android.util.Log.d(
+                "GenApiPath",
+                "build: provider=${config.providerName} lowContext=${config.lowContextModeEnabled} tools=${definitions.size}",
+            )
             val includeAssistantReasoning =
                 config.replayReasoningInHistory || (
                     !config.responsesApiEnabled &&
