@@ -394,6 +394,7 @@ class ProotSandboxManager internal constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            android.util.Log.e("ProotSandboxManager", "executeRaw failed: ${error.message}", error)
             SandboxManager.SandboxResult("", error.message ?: "proot failed", -1)
         }
     }
