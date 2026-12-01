@@ -269,3 +269,73 @@ private fun AdvancedParamRow(
         )
     }
 }
+
+@Composable
+private fun AdvancedParamRow(
+    label: String,
+    value: Int?,
+    defaultVal: Int?,
+    presets: IntArray,
+    format: (Int) -> String,
+    onChange: (Int) -> Unit,
+    onReset: () -> Unit
+) {
+    fun toIndex(v: Int) = presets.indices.minByOrNull { kotlin.math.abs(presets[it] - v) } ?: 3
+    val hasDefault = defaultVal != null
+    val effective = value ?: defaultVal ?: 4096
+    val index = toIndex(effective)
+    val isOverride = value != null
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+            if (isOverride) {
+                Text(
+                    text = format(value!!),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Text(
+                    text = stringResource(R.string.gen_reset),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                    modifier = Modifier.optionClickable(onClick = onReset)
+                )
+            } else if (hasDefault) {
+                Text(
+                    text = format(effective),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Normal
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.gen_not_specified),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Slider(
+            value = index.toFloat(),
+            // Rounding, not truncation: a tick that lands on 2.999999 must still select preset 3,
+            // otherwise dragging skips presets.
+            onValueChange = {
+                onChange(presets[kotlin.math.round(it).toInt().coerceIn(0, presets.lastIndex)])
+            },
+            valueRange = 0f..(presets.size - 1).toFloat(),
+            steps = presets.size - 2,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
