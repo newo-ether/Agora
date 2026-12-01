@@ -152,6 +152,9 @@
     <string name="voice_call_thinking_sound_off">Тишина</string>
     <string name="voice_call_thinking_sound_chime">Мягкий сигнал</string>
     <string name="voice_call_thinking_sound_sentence">Короткая фраза</string>
+    <string name="voice_call_thinking_sound_delay">Задержка перед воспроизведением</string>
+    <string name="voice_call_thinking_sound_delay_desc">Действует и для мягкого сигнала, и для короткой фразы</string>
+    <string name="voice_call_thinking_sound_delay_value">%1$d мс</string>
     <string name="voice_call_filler_audio">Заполняющее аудио</string>
     <string name="voice_call_filler_audio_not_generated">Нажмите, чтобы создать %1$d коротких фраз для мгновенного воспроизведения</string>
     <string name="voice_call_filler_audio_partial">В кэше %1$d из %2$d фраз. Нажмите, чтобы продолжить</string>
@@ -160,4 +163,7 @@
     <string name="voice_call_filler_audio_generate">Создать</string>
     <string name="voice_call_filler_audio_preview">Прослушать</string>
     <string name="voice_call_filler_audio_regenerate">Создать заново</string>
+    <string name="voice_call_thinking_sound_language">Язык короткой фразы</string>
+    <string name="voice_call_thinking_sound_language_desc">Язык короткой произносимой фразы. Если для выбранного языка фраз нет, звучат английские</string>
+    <string name="voice_call_thinking_sound_language_auto">Как в системе</string>
 </resources>

@@ -3,6 +3,7 @@ package com.newoether.agora.speech
 import android.content.Context
 import com.newoether.agora.data.SpeechEngineType
 import com.newoether.agora.data.TextToSpeechConfig
+import com.newoether.agora.data.ThinkingSoundLanguage
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.util.appLocaleFor
 import kotlinx.coroutines.CancellationException
@@ -380,6 +381,19 @@ internal class LatencyFillerAudio(
         /** Fixed lines for [languageTag]. Only Chinese and English ship; everything else uses English. */
         internal fun linesFor(languageTag: String): List<String> =
             if (languageTag.startsWith("zh", ignoreCase = true)) CHINESE_LINES else ENGLISH_LINES
+
+        /**
+         * An explicit setting wins outright. [ThinkingSoundLanguage.AUTO] keeps the recognizer, app
+         * language, device default order, so an install that never touched the setting sounds
+         * exactly as it did before it existed.
+         */
+        internal fun resolveLanguageTag(
+            language: ThinkingSoundLanguage,
+            recognitionLanguage: String?,
+            appLanguage: String?,
+            systemLocale: Locale = Locale.getDefault(),
+        ): String = language.languageTag
+            ?: resolveLanguageTag(recognitionLanguage, appLanguage, systemLocale)
 
         /**
          * The recognizer's language wins, then the app-language setting, then the device default.

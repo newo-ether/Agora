@@ -10,6 +10,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.random.Random
 
 class VoiceChatEnginesTest {
 
@@ -269,6 +270,282 @@ class VoiceChatEnginesTest {
         val shortTail = sm.recentUtteranceSamples(100L)
         assertEquals(1_600, shortTail!!.size)
         assertEquals(tail.last(), shortTail.last(), 0f)
+    }
+
+    @Test
+    fun vadStateMachineKeepsALatePlaybackOnsetInsideThePlaybackPreRoll() {
+        val sm = StreamingVadStateMachine(
+            frameSamples = 512,
+            frameDurationMs = 32L,
+            preRollFrames = 10,
+            playbackPreRollFrames = 47,
+            speechStartFrames = 2,
+            playbackSpeechStartFrames = 8,
+            smartTurnSilenceMs = 500L,
+            fallbackSilenceMs = 1_600L,
+            hardBargeInMs = 1_600L,
+            playbackHardBargeInMs = 500L,
+        )
+        val echo = ShortArray(512) { 10 }
+        val voiced = ShortArray(512) { 700 }
+        val confirmed = ShortArray(512) { 800 }
+
+        // The assistant's tail: nothing the idle threshold would call speech either.
+        repeat(30) { assertTrue(sm.onFrame(echo, isSpeechFrame = false, duringPlayback = true).isEmpty()) }
+        // The user's opening words: audible over playback, still below the stricter threshold.
+        repeat(40) {
+            assertTrue(
+                sm.onFrame(voiced, isSpeechFrame = false, duringPlayback = true, softSpeechFrame = true).isEmpty(),
+            )
+        }
+        assertFalse(sm.isSpeaking)
+
+        // Only the next 8 frames confirm the interruption, 1.28 s after that first word began.
+        val onset = (1..8).flatMap {
+            sm.onFrame(confirmed, isSpeechFrame = true, duringPlayback = true, softSpeechFrame = true)
+        }
+        assertTrue(VadStepEvent.SpeechStarted in onset)
+
+        val utterance = finalizeBySilence(sm, echo)
+        // The whole 1.5 s playback window survived instead of the 320 ms idle one.
+        assertEquals((47 + 50) * 512 * 2, utterance.pcm16Le.size)
+        assertPcmSample(utterance.pcm16Le, 0, 700)
+    }
+
+    @Test
+    fun vadStateMachineTrimsThePlaybackPreRollBackToTheSoftOnset() {
+        val sm = StreamingVadStateMachine(
+            frameSamples = 512,
+            frameDurationMs = 32L,
+            preRollFrames = 10,
+            playbackPreRollFrames = 47,
+            speechStartFrames = 2,
+            playbackSpeechStartFrames = 8,
+            smartTurnSilenceMs = 500L,
+            fallbackSilenceMs = 1_600L,
+            hardBargeInMs = 1_600L,
+            playbackHardBargeInMs = 500L,
+        )
+        val echo = ShortArray(512) { 10 }
+        val voiced = ShortArray(512) { 700 }
+        val confirmed = ShortArray(512) { 800 }
+
+        repeat(30) { sm.onFrame(echo, isSpeechFrame = false, duringPlayback = true) }
+        repeat(6) { sm.onFrame(voiced, isSpeechFrame = false, duringPlayback = true, softSpeechFrame = true) }
+        val onset = (1..8).flatMap {
+            sm.onFrame(confirmed, isSpeechFrame = true, duringPlayback = true, softSpeechFrame = true)
+        }
+        assertTrue(VadStepEvent.SpeechStarted in onset)
+
+        val utterance = finalizeBySilence(sm, echo)
+        // 6 soft frames + 8 confirming frames + the 3-frame guard in front of the soft onset.
+        assertEquals((17 + 50) * 512 * 2, utterance.pcm16Le.size)
+        assertPcmSample(utterance.pcm16Le, 0, 10)
+        assertPcmSample(utterance.pcm16Le, 3 * 512, 700)
+    }
+
+    /** Feeds silence until the state machine force-finalises, dropping any Smart Turn request. */
+    private fun finalizeBySilence(
+        sm: StreamingVadStateMachine,
+        quiet: ShortArray,
+    ): VadStepEvent.UtteranceReady {
+        repeat(60) {
+            val ready = sm.onFrame(quiet, isSpeechFrame = false)
+                .filterIsInstance<VadStepEvent.UtteranceReady>()
+                .firstOrNull()
+            if (ready != null) return ready
+        }
+        throw AssertionError("utterance never finalised")
+    }
+
+    /** Reads one 16-bit little-endian sample out of the captured PCM. */
+    private fun assertPcmSample(pcm: ByteArray, index: Int, expected: Int) {
+        val lo = pcm[index * 2].toInt() and 0xFF
+        val hi = pcm[index * 2 + 1].toInt() and 0xFF
+        assertEquals(expected, (hi shl 8) or lo)
+    }
+
+    // -------------------------------------------------------------------------
+    // AdaptiveVoiceActivityDetector
+    // -------------------------------------------------------------------------
+
+    /** A frame that sits at one constant 16-bit level, i.e. a given dBFS. */
+    private fun constantFrame(amplitude: Int): ShortArray = ShortArray(512) { amplitude.toShort() }
+
+    /** Uniform noise of the given peak amplitude, deterministic per seed. */
+    private fun noiseFrame(amplitude: Float, random: Random): ShortArray =
+        ShortArray(512) { ((random.nextFloat() * 2f - 1f) * amplitude).toInt().toShort() }
+
+    /** Little-endian 16-bit PCM at one constant level, for the playback reference. */
+    private fun pcm16(amplitude: Int, samples: Int = 512): ByteArray {
+        val out = ByteArray(samples * 2)
+        for (i in 0 until samples) {
+            out[i * 2] = (amplitude and 0xFF).toByte()
+            out[i * 2 + 1] = ((amplitude ushr 8) and 0xFF).toByte()
+        }
+        return out
+    }
+
+    /** Feeds one frame through the detector and on into the state machine, as the engine does. */
+    private fun driveFrame(
+        sm: StreamingVadStateMachine,
+        detector: AdaptiveVoiceActivityDetector,
+        frame: ShortArray,
+        duringPlayback: Boolean,
+        referenceLevelDb: Float?,
+    ): List<VadStepEvent> {
+        val activity = detector.process(frame, duringPlayback, referenceLevelDb)
+        return sm.onFrame(frame, activity.voiced, duringPlayback, activity.soft)
+    }
+
+    @Test
+    fun adaptiveDetectorPlacesTheSoftOnsetOnTheFirstSpeechFrameOverSteadyNoise() {
+        val detector = AdaptiveVoiceActivityDetector()
+        val random = Random(11)
+        repeat(60) { index ->
+            val activity = detector.process(noiseFrame(300f, random), duringPlayback = false)
+            assertFalse("noise frame $index read as speech", activity.voiced)
+            assertFalse("noise frame $index moved the soft marker", activity.soft)
+        }
+        val noiseFloorDb = detector.noiseFloorDb
+
+        val first = detector.process(constantFrame(6_000), duringPlayback = false)
+        assertTrue("the first speech frame carries the soft marker", first.soft)
+        assertFalse("onset still waits for its confirmation frame", first.voiced)
+        assertTrue("speech should sit far above the room: ${first.excessDb} dB", first.excessDb > 20f)
+
+        val second = detector.process(constantFrame(6_000), duringPlayback = false)
+        assertTrue(second.voiced)
+        // Two frames of speech must not teach the detector that the room got louder.
+        assertTrue("floor moved ${detector.noiseFloorDb - noiseFloorDb} dB", detector.noiseFloorDb < noiseFloorDb + 1f)
+
+        // One dip inside a word is not the end of it; two in a row are.
+        assertTrue(detector.process(constantFrame(80), duringPlayback = false).voiced)
+        assertFalse(detector.process(constantFrame(80), duringPlayback = false).voiced)
+    }
+
+    @Test
+    fun adaptiveDetectorIgnoresAFanThatSlowlyGetsLouder() {
+        val detector = AdaptiveVoiceActivityDetector()
+        val random = Random(5)
+        // 16 dB of drift over 150 frames (4.8 s): a slowly rising air conditioner.
+        for (index in 0 until 150) {
+            val amplitude = 60f + 340f * index / 149f
+            val activity = detector.process(noiseFrame(amplitude, random), duringPlayback = false)
+            assertFalse("rising noise frame $index read as speech (${activity.excessDb} dB)", activity.voiced)
+            assertFalse("rising noise frame $index moved the soft marker", activity.soft)
+        }
+        // The floor followed the drift instead of letting it ladder into an onset.
+        assertTrue("floor never followed the drift: ${detector.noiseFloorDb}", detector.noiseFloorDb > -46f)
+    }
+
+    @Test
+    fun adaptiveDetectorIgnoresSteadyResidualEchoDuringPlayback() {
+        val detector = AdaptiveVoiceActivityDetector()
+        val random = Random(3)
+        // Ambient room first, so the floor starts well below the echo.
+        repeat(40) { detector.process(noiseFrame(120f, random), duringPlayback = false) }
+        // The reply comes back 20 dB down from what was written, with syllable-sized swings.
+        val echoSyllables = intArrayOf(400, 900, 700, 500, 800, 600)
+        repeat(180) { index ->
+            val activity = detector.process(
+                constantFrame(echoSyllables[index % echoSyllables.size]),
+                duringPlayback = true,
+                referenceLevelDb = -14f,
+            )
+            assertFalse("echo frame $index read as speech (${activity.excessDb} dB)", activity.voiced)
+            assertFalse("echo frame $index moved the soft marker", activity.soft)
+        }
+        // The learned echo path is what keeps the reply out of the gate, not a raised floor.
+        assertTrue("floor drifted up to ${detector.noiseFloorDb}", detector.noiseFloorDb < -45f)
+    }
+
+    @Test
+    fun adaptiveDetectorHearsTheUserOverResidualEcho() {
+        val detector = AdaptiveVoiceActivityDetector()
+        repeat(60) { detector.process(constantFrame(600), duringPlayback = true, referenceLevelDb = -14f) }
+
+        // 16 dB above the echo path: unmistakably a person, not the assistant.
+        val first = detector.process(constantFrame(4_000), duringPlayback = true, referenceLevelDb = -14f)
+        assertTrue("the soft marker lands on the first frame over the echo", first.soft)
+        assertTrue("expected a clear margin over the echo, got ${first.excessDb} dB", first.excessDb > 12f)
+        assertFalse(first.voiced)
+
+        val second = detector.process(constantFrame(4_000), duringPlayback = true, referenceLevelDb = -14f)
+        assertTrue(second.voiced)
+    }
+
+    @Test
+    fun vadStateMachineStaysQuietWhileResidualEchoPlays() {
+        val detector = AdaptiveVoiceActivityDetector()
+        val sm = StreamingVadStateMachine(
+            preRollFrames = 10,
+            playbackPreRollFrames = 47,
+            speechStartFrames = 2,
+            playbackSpeechStartFrames = 8,
+            smartTurnSilenceMs = 500L,
+            fallbackSilenceMs = 1_600L,
+            hardBargeInMs = 1_600L,
+            playbackHardBargeInMs = 500L,
+        )
+        val echoSyllables = intArrayOf(900, 420, 780, 300, 640, 520)
+        // Seven and a half seconds of reply echo with no user anywhere near the microphone.
+        repeat(240) { index ->
+            val events = driveFrame(sm, detector, constantFrame(echoSyllables[index % echoSyllables.size]), true, -14f)
+            assertTrue("echo frame $index produced $events", events.isEmpty())
+            assertFalse(sm.isSpeaking)
+        }
+    }
+
+    @Test
+    fun vadStateMachineTrimsThePlaybackPreRollToTheDetectorSoftOnset() {
+        val detector = AdaptiveVoiceActivityDetector()
+        val sm = StreamingVadStateMachine(
+            preRollFrames = 10,
+            playbackPreRollFrames = 47,
+            speechStartFrames = 2,
+            playbackSpeechStartFrames = 8,
+            smartTurnSilenceMs = 500L,
+            fallbackSilenceMs = 1_600L,
+            hardBargeInMs = 1_600L,
+            playbackHardBargeInMs = 500L,
+        )
+        val echo = constantFrame(700)
+        repeat(30) { driveFrame(sm, detector, echo, true, -14f) }
+
+        // The user starts speaking over the reply: 16 dB above the echo path.
+        val voice = constantFrame(6_000)
+        repeat(8) { index ->
+            val events = driveFrame(sm, detector, voice, true, -14f)
+            assertTrue("onset fired at frame $index instead of after 8 confirmations", events.none { it is VadStepEvent.SpeechStarted })
+        }
+        assertTrue(VadStepEvent.SpeechStarted in driveFrame(sm, detector, voice, true, -14f))
+
+        // The pre-roll stops three frames before the first word instead of at the top of the window.
+        val utterance = finalizeBySilence(sm, constantFrame(200))
+        assertPcmSample(utterance.pcm16Le, 0, 700)
+        assertPcmSample(utterance.pcm16Le, 3 * 512, 6_000)
+    }
+
+    @Test
+    fun playbackEchoReferenceKeepsOnlyTheRecentWriteWindow() {
+        var now = 1_000L
+        val reference = PlaybackEchoReference { now }
+        val loud = pcm16(8_000)
+        val quiet = pcm16(400)
+
+        reference.pushPcm16Le(loud)
+        now += 40
+        reference.pushPcm16Le(quiet)
+        assertEquals(-12.2f, reference.recentLevelDb()!!, 0.5f)
+
+        now += PlaybackEchoReference.WINDOW_MS + 1
+        assertNull(reference.recentLevelDb())
+
+        reference.pushPcm16Le(quiet)
+        assertEquals(-38.2f, reference.recentLevelDb()!!, 0.5f)
+        reference.clear()
+        assertNull(reference.recentLevelDb())
     }
 
     // -------------------------------------------------------------------------

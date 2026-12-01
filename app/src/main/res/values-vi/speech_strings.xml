@@ -152,6 +152,9 @@
     <string name="voice_call_thinking_sound_off">Im lặng</string>
     <string name="voice_call_thinking_sound_chime">Âm báo nhẹ</string>
     <string name="voice_call_thinking_sound_sentence">Một câu ngắn</string>
+    <string name="voice_call_thinking_sound_delay">Độ trễ trước khi phát</string>
+    <string name="voice_call_thinking_sound_delay_desc">Áp dụng cho cả âm báo nhẹ và câu ngắn</string>
+    <string name="voice_call_thinking_sound_delay_value">%1$d ms</string>
     <string name="voice_call_filler_audio">Âm thanh lấp khoảng lặng</string>
     <string name="voice_call_filler_audio_not_generated">Chạm để tạo %1$d câu ngắn, phát ngay khi gọi</string>
     <string name="voice_call_filler_audio_partial">Đã lưu đệm %1$d/%2$d câu. Chạm để tạo tiếp</string>
@@ -160,4 +163,7 @@
     <string name="voice_call_filler_audio_generate">Tạo</string>
     <string name="voice_call_filler_audio_preview">Nghe thử</string>
     <string name="voice_call_filler_audio_regenerate">Tạo lại</string>
+    <string name="voice_call_thinking_sound_language">Ngôn ngữ câu nói</string>
+    <string name="voice_call_thinking_sound_language_desc">Ngôn ngữ của câu nói ngắn. Nếu ngôn ngữ đã chọn không có câu nào, ứng dụng dùng câu tiếng Anh</string>
+    <string name="voice_call_thinking_sound_language_auto">Theo hệ thống</string>
 </resources>

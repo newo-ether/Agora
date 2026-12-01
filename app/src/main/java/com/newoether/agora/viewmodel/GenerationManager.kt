@@ -20,6 +20,7 @@ import com.newoether.agora.model.ToolCallData
 import com.newoether.agora.R
 import com.newoether.agora.service.AgoraForegroundService
 import com.newoether.agora.service.AppForegroundTracker
+import com.newoether.agora.speech.VoiceCallService
 import com.newoether.agora.api.util.tokens.FixedContextComposition
 import com.newoether.agora.tool.ToolProvider
 import com.newoether.agora.util.Constants
@@ -95,6 +96,7 @@ class GenerationManager(
         isAppInForeground = { AppForegroundTracker.isInForeground },
         releaseForegroundLease = AgoraForegroundService::release,
         notify = ::showTerminalNotification,
+        isVoiceCallActive = { VoiceCallService.isCallActive },
     )
 
     /** Semantic message search — delegates to the RAG tool provider, which owns the

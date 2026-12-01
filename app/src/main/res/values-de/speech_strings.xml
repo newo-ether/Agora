@@ -152,6 +152,9 @@
     <string name="voice_call_thinking_sound_off">Stumm</string>
     <string name="voice_call_thinking_sound_chime">Sanfter Ton</string>
     <string name="voice_call_thinking_sound_sentence">Kurzer Satz</string>
+    <string name="voice_call_thinking_sound_delay">Verzögerung vor der Wiedergabe</string>
+    <string name="voice_call_thinking_sound_delay_desc">Gilt für den sanften Ton und den kurzen Satz</string>
+    <string name="voice_call_thinking_sound_delay_value">%1$d ms</string>
     <string name="voice_call_filler_audio">Füllaudio</string>
     <string name="voice_call_filler_audio_not_generated">Tippen, um %1$d kurze Sätze für sofortige Wiedergabe zu erzeugen</string>
     <string name="voice_call_filler_audio_partial">%1$d von %2$d Sätzen gespeichert. Tippen, um fortzufahren</string>
@@ -160,4 +163,7 @@
     <string name="voice_call_filler_audio_generate">Erzeugen</string>
     <string name="voice_call_filler_audio_preview">Anhören</string>
     <string name="voice_call_filler_audio_regenerate">Neu erzeugen</string>
+    <string name="voice_call_thinking_sound_language">Sprache der Ansage</string>
+    <string name="voice_call_thinking_sound_language_desc">Sprache des kurzen gesprochenen Satzes. Fehlen Sätze in dieser Sprache, wird Englisch gesprochen</string>
+    <string name="voice_call_thinking_sound_language_auto">Systemsprache</string>
 </resources>

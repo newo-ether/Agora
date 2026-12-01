@@ -152,6 +152,9 @@
     <string name="voice_call_thinking_sound_off">静默</string>
     <string name="voice_call_thinking_sound_chime">提示音</string>
     <string name="voice_call_thinking_sound_sentence">一句短话</string>
+    <string name="voice_call_thinking_sound_delay">提示音等待时长</string>
+    <string name="voice_call_thinking_sound_delay_desc">提示音和短话都按这个时长等待</string>
+    <string name="voice_call_thinking_sound_delay_value">%1$d 毫秒</string>
     <string name="voice_call_filler_audio">填充音</string>
     <string name="voice_call_filler_audio_not_generated">点击生成 %1$d 句短话，通话时直接播放</string>
     <string name="voice_call_filler_audio_partial">已缓存 %1$d/%2$d 句，点击继续生成</string>
@@ -160,4 +163,7 @@
     <string name="voice_call_filler_audio_generate">生成</string>
     <string name="voice_call_filler_audio_preview">试听</string>
     <string name="voice_call_filler_audio_regenerate">重新生成</string>
+    <string name="voice_call_thinking_sound_language">短句语言</string>
+    <string name="voice_call_thinking_sound_language_desc">短句用哪种语言说。所选语言没有短句时播英文</string>
+    <string name="voice_call_thinking_sound_language_auto">跟随系统</string>
 </resources>

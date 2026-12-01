@@ -36,6 +36,8 @@ internal class GenerationCompletionEffectsExecutor(
     private val isAppInForeground: () -> Boolean,
     private val releaseForegroundLease: (modelMessageId: String) -> Unit,
     private val notify: (text: String, conversationId: String, status: MessageStatus) -> Unit,
+    /** Whether a voice call is open; a finished reply stays silent while one is. */
+    private val isVoiceCallActive: () -> Boolean = { false },
 ) {
     fun execute(
         request: GenerationCompletionEffectsRequest,
@@ -72,6 +74,7 @@ internal class GenerationCompletionEffectsExecutor(
                 isContextCompact = request.isContextCompact,
                 appInForeground = appInForeground,
                 conversationVisible = request.conversationVisible,
+                voiceCallActive = isVoiceCallActive(),
             )
         ) {
             notify(request.notificationText, request.conversationId, request.status)

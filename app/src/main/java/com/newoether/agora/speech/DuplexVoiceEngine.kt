@@ -42,14 +42,19 @@ internal sealed interface VadStepEvent {
 }
 
 /**
- * Pure frame-driven streaming VAD state machine with a 300 ms pre-roll ring buffer, a decaying
- * hard barge-in score (500 ms of net speech over playback), and asynchronous Smart Turn v3.2
- * endpointing.
+ * Pure frame-driven streaming VAD state machine with a pre-roll ring buffer (320 ms while idle,
+ * 1.5 s while the assistant speaks), a decaying hard barge-in score (500 ms of net speech over
+ * playback), and asynchronous Smart Turn v3.2 endpointing.
+ *
+ * The playback window is long because a barge-in onset has to clear the stricter playback
+ * threshold for several consecutive frames, so confirmation lands well after the user's first
+ * word. Keeping only 320 ms there threw that opening away; the longer window reaches back to it.
  */
 internal class StreamingVadStateMachine(
     private val frameSamples: Int = VAD_WINDOW_SAMPLES,
     private val frameDurationMs: Long = FRAME_DURATION_MS,
     private val preRollFrames: Int = PRE_ROLL_FRAMES,
+    private val playbackPreRollFrames: Int = PLAYBACK_PRE_ROLL_FRAMES,
     private val speechStartFrames: Int = SPEECH_START_MIN_FRAMES,
     private val smartTurnSilenceMs: Long = SMART_TURN_SILENCE_MS,
     private val fallbackSilenceMs: Long = FALLBACK_SILENCE_MS,
@@ -58,7 +63,10 @@ internal class StreamingVadStateMachine(
     private val playbackSpeechStartFrames: Int = PLAYBACK_SPEECH_START_FRAMES,
     private val playbackHardBargeInMs: Long = VoiceBargeInClassifier.PLAYBACK_HARD_BARGE_IN_MS,
 ) {
-    private val preRoll = ArrayDeque<ShortArray>(preRollFrames + 1)
+    private val preRollCapacity = maxOf(preRollFrames, playbackPreRollFrames)
+    private val preRoll = ArrayDeque<ShortArray>(preRollCapacity + 1)
+    /** Consecutive frames that cleared the idle VAD threshold, used to place the playback onset. */
+    private var softRunFrames = 0
     private val utterancePcm = ByteArrayOutputStream(SpeechAudioFormat.BYTES_PER_SECOND * 6)
     // Unboxed samples: a boxed List<Float> costs ~16 bytes per sample, so two minutes of speech
     // would pin ~30 MB. A hand-grown FloatArray holds the same utterance in under 8 MB.
@@ -98,6 +106,9 @@ internal class StreamingVadStateMachine(
     /**
      * Advances the state machine by one 32 ms frame.
      * [isSpeechFrame] comes from Silero VAD (`compute(frame) >= threshold`).
+     * [softSpeechFrame] is the same frame measured against the idle threshold instead of the
+     * stricter playback one. It never starts an utterance on its own; it only marks how far back
+     * the interruption began.
      *
      * [duringPlayback] marks frames captured while the assistant's voice plays. Onset then needs a
      * longer run of speech, because residual echo arrives in short bursts. An utterance that starts
@@ -105,14 +116,20 @@ internal class StreamingVadStateMachine(
      * voice is partly cancelled with the echo, and a pause there must not split the interruption
      * into fragments that each fall short of the cutoff.
      */
-    fun onFrame(frame: ShortArray, isSpeechFrame: Boolean, duringPlayback: Boolean = false): List<VadStepEvent> {
+    fun onFrame(
+        frame: ShortArray,
+        isSpeechFrame: Boolean,
+        duringPlayback: Boolean = false,
+        softSpeechFrame: Boolean = isSpeechFrame,
+    ): List<VadStepEvent> {
         val events = mutableListOf<VadStepEvent>()
         // Net speech energy with per-frame decay: isolated bursts are worth a fraction of the frames
         // they lasted, so only a sustained interruption can reach the cutoff.
         cutoffScoreMs = if (isSpeechFrame) cutoffScoreMs + frameDurationMs else cutoffScoreMs / 2L
         if (!inSpeech) {
-            if (preRoll.size >= preRollFrames) preRoll.removeFirst()
+            if (preRoll.size >= preRollCapacity) preRoll.removeFirst()
             preRoll.addLast(frame.copyOf())
+            softRunFrames = if (softSpeechFrame) softRunFrames + 1 else 0
             if (isSpeechFrame) {
                 onsetCounter++
                 if (onsetCounter >= if (duringPlayback) playbackSpeechStartFrames else speechStartFrames) {
@@ -126,10 +143,12 @@ internal class StreamingVadStateMachine(
                     hardBargeInFired = false
                     smartTurnRequestedForPause = false
                     // Flush pre-roll into the utterance so the opening syllable is never clipped.
-                    for (buffered in preRoll) {
-                        appendFrame(buffered)
-                    }
-                    preRoll.clear()
+                    // Over playback the window is the long one, trimmed to where the idle
+                    // threshold first heard the user instead of the later confirmed onset.
+                    flushPreRoll(
+                        windowFrames = if (duringPlayback) playbackPreRollFrames else preRollFrames,
+                        trimToSoftOnset = duringPlayback,
+                    )
                     events += VadStepEvent.SpeechStarted
                 }
             } else {
@@ -179,6 +198,30 @@ internal class StreamingVadStateMachine(
         return finalizeUtterance()
     }
 
+    /**
+     * Moves the retained pre-roll into the utterance, keeping at most [windowFrames] of it.
+     * With [trimToSoftOnset] the window also stops at the first frame of the contiguous run that
+     * already cleared the idle threshold, so the ASR request opens near the user's first word
+     * rather than a second and a half of the assistant's own tail. It never keeps less than the
+     * idle window, which is what a short, unambiguous onset produces anyway.
+     */
+    private fun flushPreRoll(windowFrames: Int, trimToSoftOnset: Boolean) {
+        val keep = if (trimToSoftOnset) {
+            (softRunFrames + PRE_ROLL_GUARD_FRAMES)
+                .coerceAtLeast(preRollFrames)
+                .coerceAtMost(windowFrames)
+        } else {
+            windowFrames
+        }
+        val skip = (preRoll.size - keep).coerceAtLeast(0)
+        for ((index, buffered) in preRoll.withIndex()) {
+            if (index < skip) continue
+            appendFrame(buffered)
+        }
+        preRoll.clear()
+        softRunFrames = 0
+    }
+
     private fun finalizeUtterance(): VadStepEvent.UtteranceReady {
         val pcm = utterancePcm.toByteArray()
         val floats = utteranceSamples.copyOf(utteranceSampleCount)
@@ -194,6 +237,7 @@ internal class StreamingVadStateMachine(
     private fun clearUtterance() {
         inSpeech = false
         onsetCounter = 0
+        softRunFrames = 0
         speechMs = 0L
         cutoffScoreMs = 0L
         silenceMs = 0L
@@ -232,8 +276,13 @@ internal class StreamingVadStateMachine(
         const val VAD_WINDOW_SAMPLES = 512
         const val FRAME_DURATION_MS = 32L // 512 / 16000 = 32 ms
         const val PRE_ROLL_FRAMES = 10 // 320 ms pre-roll
+        /** Pre-roll retained while the assistant speaks; tunable without touching the logic. */
+        const val PLAYBACK_PRE_ROLL_MS = 1_500L
+        val PLAYBACK_PRE_ROLL_FRAMES = ((PLAYBACK_PRE_ROLL_MS + FRAME_DURATION_MS - 1) / FRAME_DURATION_MS).toInt()
+        /** Frames kept in front of the soft onset so a rising syllable is not cut short. */
+        private const val PRE_ROLL_GUARD_FRAMES = 3 // 96 ms
         const val SPEECH_START_MIN_FRAMES = 2 // 64 ms
-        const val PLAYBACK_SPEECH_START_FRAMES = 8 // 256 ms, still inside the 320 ms pre-roll
+        const val PLAYBACK_SPEECH_START_FRAMES = 8 // 256 ms, well inside the playback pre-roll
         const val SMART_TURN_SILENCE_MS = 500L
         const val FALLBACK_SILENCE_MS = 1_600L
         // One utterance may run two minutes before the engine force-finalises it and sends what it
@@ -259,7 +308,9 @@ internal interface DuplexVoiceListener {
  * Full-duplex voice communication capture engine:
  * - Configures `AudioManager.MODE_IN_COMMUNICATION`, speakerphone/headset routing, and audio focus.
  * - Opens `AudioRecord(VOICE_COMMUNICATION)` with hardware `AcousticEchoCanceler` and `NoiseSuppressor`.
- * - Runs frame-level Silero VAD (`silero_vad.onnx`) + 320 ms pre-roll + Smart Turn v3.2 endpointing.
+ * - Runs frame-level adaptive voice activity detection (energy above a tracked noise floor and
+ *   above the modelled residual echo) + 320 ms/1.5 s pre-roll + Smart Turn v3.2 endpointing.
+ * - Keeps Silero VAD running as a diagnostic comparator only; see [captureLoop].
  */
 internal class DuplexVoiceEngine(
     context: Context,
@@ -267,6 +318,8 @@ internal class DuplexVoiceEngine(
     private val spectrumAnalyzer: VoiceSpectrumAnalyzer,
     private val listener: DuplexVoiceListener,
     endOfTurnDelay: VoiceEndOfTurnDelay = VoiceEndOfTurnDelay.BALANCED,
+    /** Envelope of the audio the assistant writes to the speaker, used to model residual echo. */
+    private val echoReference: PlaybackEchoReference? = null,
 ) {
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(AudioManager::class.java)
@@ -279,7 +332,16 @@ internal class DuplexVoiceEngine(
     /** When false, microphone speech is ignored while AI audio plays, so the user cannot cut in. */
     @Volatile var bargeInEnabled: Boolean = true
 
+    /** Judgment is relative to the noise floor, so the sensitivity now scales a dB margin. */
     @Volatile var bargeInSensitivity: VoiceBargeInSensitivity = VoiceBargeInSensitivity.MEDIUM
+        set(value) {
+            field = value
+            vadDetector.playbackEnterMarginDb = value.playbackMarginDb
+        }
+
+    private val vadDetector = AdaptiveVoiceActivityDetector(
+        playbackEnterMarginDb = bargeInSensitivity.playbackMarginDb,
+    )
     private val smartTurn = SmartTurnDetector(appContext)
     private val smartTurnExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "agora-smart-turn").apply { isDaemon = true }
@@ -349,7 +411,7 @@ internal class DuplexVoiceEngine(
                 config = VadModelConfig(
                     sileroVadModelConfig = SileroVadModelConfig(
                         model = VAD_ASSET,
-                        threshold = VAD_THRESHOLD_IDLE,
+                        threshold = SILERO_MODEL_THRESHOLD,
                         minSilenceDuration = 0.35f,
                         minSpeechDuration = 0.15f,
                         windowSize = StreamingVadStateMachine.VAD_WINDOW_SAMPLES,
@@ -390,7 +452,11 @@ internal class DuplexVoiceEngine(
                 throw SpeechRecognitionException("Microphone is busy")
             }
             record = audio
-            synchronized(stateMachineLock) { stateMachine.reset() }
+            synchronized(stateMachineLock) {
+                stateMachine.reset()
+                vadDetector.reset()
+            }
+            echoReference?.clear()
 
             worker = thread(name = "agora-voice-duplex", isDaemon = true) {
                 runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
@@ -447,6 +513,8 @@ internal class DuplexVoiceEngine(
         val floatFrame = FloatArray(frameSize)
         var windowFrames = 0
         var windowMaxProb = 0f
+        var windowMinExcessDb = Float.MAX_VALUE
+        var windowMaxExcessDb = -Float.MAX_VALUE
         try {
             while (running.get() && sessionGen.get() == myGen) {
                 var readTotal = 0
@@ -469,15 +537,23 @@ internal class DuplexVoiceEngine(
                     floatFrame[i] = frame[i] / 32768f
                 }
 
+                // Silero is kept only as a diagnostic signal: the gate itself is the energy
+                // difference to the tracked floor, which does not collapse on the quiet opening of
+                // a word spoken under the assistant's voice.
                 val prob = runCatching { activeVad.compute(floatFrame) }.getOrDefault(0f)
                 val playback = speechGateActive.get()
                 val userSpeaking = synchronized(stateMachineLock) { stateMachine.isSpeaking }
-                // Playback keeps the strict threshold for the whole utterance, onset included: the
-                // user's own voice still overlaps the assistant's buffered tail, and a dip back to
-                // the idle threshold here would let echo frames inflate the cutoff score.
-                val threshold = if (playback) bargeInSensitivity.playbackVadThreshold else VAD_THRESHOLD_IDLE
+                val referenceLevelDb = if (playback) echoReference?.recentLevelDb() else null
+                val activity = vadDetector.process(frame, playback, referenceLevelDb)
                 val heldOff = playback && !userSpeaking && SystemClock.elapsedRealtime() < bargeInHoldUntilMs
-                val isSpeech = prob >= threshold && (!playback || bargeInEnabled) && !heldOff
+                // Playback keeps the stricter relative margin for the whole utterance, onset
+                // included: the user's own voice still overlaps the assistant's buffered tail, and
+                // echo frames judged by the idle margin would inflate the cutoff score.
+                val isSpeech = activity.voiced && (!playback || bargeInEnabled) && !heldOff
+                // A far lower margin than the trigger, without confirmation. It never starts an
+                // utterance on its own; it only tells the state machine how far back the
+                // interruption began, so the recording can include the first word.
+                val softSpeech = activity.soft && (!playback || bargeInEnabled) && !heldOff
 
                 // While AI is speaking and user is not interrupting, let playback audio drive the
                 // spectrum instead of microphone background noise.
@@ -486,21 +562,41 @@ internal class DuplexVoiceEngine(
                 }
 
                 val events = synchronized(stateMachineLock) {
-                    stateMachine.onFrame(frame, isSpeech, duringPlayback = playback)
+                    stateMachine.onFrame(
+                        frame,
+                        isSpeech,
+                        duringPlayback = playback,
+                        softSpeechFrame = softSpeech,
+                    )
                 }
                 windowMaxProb = maxOf(windowMaxProb, prob)
+                windowMinExcessDb = if (windowMinExcessDb == Float.MAX_VALUE) {
+                    activity.excessDb
+                } else {
+                    minOf(windowMinExcessDb, activity.excessDb)
+                }
+                windowMaxExcessDb = maxOf(windowMaxExcessDb, activity.excessDb)
                 if (++windowFrames >= DIAGNOSTIC_WINDOW_FRAMES) {
                     if (windowMaxProb >= 0.2f) {
-                        DebugLog.voiceStage("vad window max=${"%.2f".format(windowMaxProb)} playback=$playback speaking=$userSpeaking")
+                        DebugLog.voiceStage(
+                            "vad window silero=${"%.2f".format(windowMaxProb)} " +
+                                "excess=${"%.1f".format(windowMinExcessDb)}..${"%.1f".format(windowMaxExcessDb)}dB " +
+                                "floor=${"%.1f".format(vadDetector.noiseFloorDb)} playback=$playback speaking=$userSpeaking",
+                        )
                     }
                     windowFrames = 0
                     windowMaxProb = 0f
+                    windowMinExcessDb = Float.MAX_VALUE
+                    windowMaxExcessDb = -Float.MAX_VALUE
                 }
                 if (VadStepEvent.SpeechStarted in events) {
-                    DebugLog.voiceStage("speech onset prob=${"%.2f".format(prob)} playback=$playback")
+                    DebugLog.voiceStage(
+                        "speech onset excess=${"%.1f".format(activity.excessDb)}dB " +
+                            "floor=${"%.1f".format(vadDetector.noiseFloorDb)} playback=$playback",
+                    )
                 }
                 if (VadStepEvent.HardBargeIn in events) {
-                    DebugLog.voiceStage("hard barge-in prob=${"%.2f".format(prob)}")
+                    DebugLog.voiceStage("hard barge-in excess=${"%.1f".format(activity.excessDb)}dB")
                 }
                 for (event in events) {
                     dispatchEvent(event, myGen)
@@ -636,7 +732,8 @@ internal class DuplexVoiceEngine(
     companion object {
         private const val TAG = "DuplexVoiceEngine"
         private const val VAD_ASSET = "speech/silero_vad.onnx"
-        private const val VAD_THRESHOLD_IDLE = 0.60f
+        /** Silero's own model threshold; only diagnostics read the probability now. */
+        private const val SILERO_MODEL_THRESHOLD = 0.60f
         private const val SMART_TURN_DRAIN_MS = 400L
         private const val DIAGNOSTIC_WINDOW_FRAMES = 94 // about 3 s
     }

@@ -63,4 +63,30 @@ class GenerationTerminalNotificationPolicyTest {
             ))
         }
     }
+
+    @Test fun voiceCallSilencesFinishedRepliesButKeepsFailures() {
+        fun shouldNotify(status: MessageStatus, voiceCallActive: Boolean) =
+            shouldPostGenerationTerminalNotification(
+                messageStatus = status,
+                hasPendingGuidance = false,
+                isContextCompact = false,
+                appInForeground = false,
+                conversationVisible = false,
+                voiceCallActive = voiceCallActive,
+            )
+        // The call screen is not the chat screen, so a finished reply used to notify on every turn.
+        assertTrue(shouldNotify(MessageStatus.SUCCESS, voiceCallActive = false))
+        assertFalse(shouldNotify(MessageStatus.SUCCESS, voiceCallActive = true))
+        // A failure still needs the notification the audio cannot deliver.
+        assertTrue(shouldNotify(MessageStatus.ERROR, voiceCallActive = true))
+        // Headless edge: the background rule still runs, minus the finished-reply case.
+        assertFalse(shouldPostGenerationTerminalNotification(
+            messageStatus = MessageStatus.SUCCESS,
+            hasPendingGuidance = false,
+            isContextCompact = false,
+            appInForeground = false,
+            conversationVisible = null,
+            voiceCallActive = true,
+        ))
+    }
 }

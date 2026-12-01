@@ -28,7 +28,14 @@ internal fun shouldPostGenerationTerminalNotification(
     isContextCompact: Boolean,
     appInForeground: Boolean,
     conversationVisible: Boolean?,
+    /**
+     * A finished reply needs no notification while the user is in a voice call: the call screen is
+     * not the chat screen, so the usual "conversation not visible" rule would fire on every turn.
+     * Failures still notify, because they need attention the audio does not deliver.
+     */
+    voiceCallActive: Boolean = false,
 ): Boolean {
+    if (voiceCallActive && messageStatus == MessageStatus.SUCCESS) return false
     if (conversationVisible == null) {
         return !appInForeground &&
             messageStatus == MessageStatus.SUCCESS &&

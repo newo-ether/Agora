@@ -86,15 +86,38 @@ class GenerationCompletionEffectsExecutorTest {
         assertEquals(listOf("index", "clear", "loading:false", "release:model", "queue"), events)
     }
 
+    @Test
+    fun `voice call drops the finished reply notification but keeps failures`() {
+        val events = mutableListOf<String>()
+        val executor = executor(events, appInForeground = false, voiceCallActive = true)
+
+        executor.execute(request(conversationVisible = false), callbacks(events))
+        executor.execute(
+            request(
+                status = MessageStatus.ERROR,
+                notificationText = "Error: detail",
+                conversationVisible = false,
+            ),
+            callbacks(events),
+        )
+
+        assertEquals(
+            listOf("notify:conversation:ERROR:Error: detail"),
+            events.filter { it.startsWith("notify:") },
+        )
+    }
+
     private fun executor(
         events: MutableList<String>,
         appInForeground: Boolean,
+        voiceCallActive: Boolean = false,
     ) = GenerationCompletionEffectsExecutor(
         isAppInForeground = { events += "foreground"; appInForeground },
         releaseForegroundLease = { events += "release:$it" },
         notify = { text, conversationId, status ->
             events += "notify:$conversationId:$status:$text"
         },
+        isVoiceCallActive = { voiceCallActive },
     )
 
     private fun request(

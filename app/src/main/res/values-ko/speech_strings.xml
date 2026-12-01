@@ -152,6 +152,9 @@
     <string name="voice_call_thinking_sound_off">무음</string>
     <string name="voice_call_thinking_sound_chime">알림음</string>
     <string name="voice_call_thinking_sound_sentence">한마디</string>
+    <string name="voice_call_thinking_sound_delay">재생 전 대기 시간</string>
+    <string name="voice_call_thinking_sound_delay_desc">알림음과 한마디 모두에 적용됩니다</string>
+    <string name="voice_call_thinking_sound_delay_value">%1$d밀리초</string>
     <string name="voice_call_filler_audio">채움 음성</string>
     <string name="voice_call_filler_audio_not_generated">탭하여 짧은 문장 %1$d개를 생성하면 통화 중 바로 재생됩니다</string>
     <string name="voice_call_filler_audio_partial">%2$d개 중 %1$d개 캐시됨. 탭하여 나머지 생성</string>
@@ -160,4 +163,7 @@
     <string name="voice_call_filler_audio_generate">생성</string>
     <string name="voice_call_filler_audio_preview">미리 듣기</string>
     <string name="voice_call_filler_audio_regenerate">다시 생성</string>
+    <string name="voice_call_thinking_sound_language">한마디 언어</string>
+    <string name="voice_call_thinking_sound_language_desc">짧게 말하는 한마디의 언어입니다. 선택한 언어에 한마디가 없으면 영어로 재생합니다</string>
+    <string name="voice_call_thinking_sound_language_auto">시스템 설정</string>
 </resources>

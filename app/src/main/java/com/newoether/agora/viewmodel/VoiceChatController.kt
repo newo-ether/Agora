@@ -13,7 +13,6 @@ import com.newoether.agora.speech.BargeInCoordinator
 import com.newoether.agora.speech.DuplexVoiceEngine
 import com.newoether.agora.speech.DuplexVoiceListener
 import com.newoether.agora.speech.LatencyFiller
-import com.newoether.agora.speech.LatencyFillerAudio
 import com.newoether.agora.speech.LiveVisionController
 import com.newoether.agora.speech.LiveVisionMode
 import com.newoether.agora.speech.StreamingTtsChunker
@@ -261,6 +260,7 @@ class VoiceChatController internal constructor(
                         spectrumAnalyzer = micSpectrum,
                         listener = createDuplexListener(mySession),
                         endOfTurnDelay = callPreferences.settings.value.endOfTurnDelay,
+                        echoReference = ttsPipeline.playbackReference,
                     )
                     var live = false
                     try {
@@ -610,12 +610,13 @@ class VoiceChatController internal constructor(
         _uiState.update { it.copy(phase = VoiceChatPhase.THINKING) }
         if (ttsConfig != null) {
             armReplyPipeline()
-            // One short line if the reply stays silent past 800 ms. Reply text only drops it while
-            // it is still waiting; once it speaks, the reply waits for the line to finish.
+            // One short line if the reply stays silent past the configured wait. Reply text only drops
+            // it while it is still waiting; once it speaks, the reply waits for the line to finish.
             val sttLanguage = speechInput.settings.value.active?.language
             latencyFiller.startAfter(
                 ttsConfig,
-                LatencyFillerAudio.resolveLanguageTag(sttLanguage, appLanguage()),
+                callPreferences.waitingLineLanguageTag(sttLanguage, appLanguage()),
+                callPreferences.settings.value.thinkingSoundDelayMs.toLong(),
             ) {
                 sessionSeq.get() == mySession &&
                     callPreferences.settings.value.thinkingSound == ThinkingSoundMode.SENTENCE &&
@@ -630,7 +631,8 @@ class VoiceChatController internal constructor(
     private fun scheduleThinkingChime(mySession: Int) {
         thinkingChimeJob?.cancel()
         thinkingChimeJob = scope.launch {
-            delay(THINKING_CHIME_DELAY_MS)
+            // The same configured wait as the spoken filler drives the tone.
+            delay(callPreferences.settings.value.thinkingSoundDelayMs.toLong())
             // The three modes are exclusive by construction, so only CHIME reaches the tone.
             val mode = callPreferences.settings.value.thinkingSound
             if (sessionSeq.get() != mySession || mode != ThinkingSoundMode.CHIME) return@launch
@@ -792,6 +794,5 @@ class VoiceChatController internal constructor(
 
     private companion object {
         const val TAG = "VoiceChatController"
-        const val THINKING_CHIME_DELAY_MS = 1_200L
     }
 }

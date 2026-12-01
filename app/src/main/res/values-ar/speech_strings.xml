@@ -152,6 +152,9 @@
     <string name="voice_call_thinking_sound_off">صامت</string>
     <string name="voice_call_thinking_sound_chime">نغمة خفيفة</string>
     <string name="voice_call_thinking_sound_sentence">جملة قصيرة</string>
+    <string name="voice_call_thinking_sound_delay">مدة الانتظار قبل التشغيل</string>
+    <string name="voice_call_thinking_sound_delay_desc">ينطبق على النغمة الخفيفة والجملة القصيرة معًا</string>
+    <string name="voice_call_thinking_sound_delay_value">%1$d مللي ثانية</string>
     <string name="voice_call_filler_audio">صوت التعبئة</string>
     <string name="voice_call_filler_audio_not_generated">اضغط لإنشاء %1$d عبارات قصيرة تُشغَّل فورًا أثناء المكالمة</string>
     <string name="voice_call_filler_audio_partial">%1$d من %2$d عبارات مخزّنة. اضغط لإكمال الإنشاء</string>
@@ -160,4 +163,7 @@
     <string name="voice_call_filler_audio_generate">توليد</string>
     <string name="voice_call_filler_audio_preview">استماع</string>
     <string name="voice_call_filler_audio_regenerate">إعادة التوليد</string>
+    <string name="voice_call_thinking_sound_language">لغة الجملة المنطوقة</string>
+    <string name="voice_call_thinking_sound_language_desc">لغة الجملة القصيرة المنطوقة. وإذا لم تكن للغة المختارة جمل، تُشغَّل الجمل الإنجليزية</string>
+    <string name="voice_call_thinking_sound_language_auto">حسب النظام</string>
 </resources>

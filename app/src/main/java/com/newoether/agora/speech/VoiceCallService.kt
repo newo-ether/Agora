@@ -163,6 +163,12 @@ class VoiceCallService : Service() {
         /** Null while no call is open; the running service stops itself when it sees null. */
         private val notificationState = MutableStateFlow<NotificationState?>(null)
 
+        /**
+         * True while a Voice Chat session is open. Mirrors the call notification, so code that only
+         * needs the fact (not the UI state) can ask without holding the ViewModel.
+         */
+        val isCallActive: Boolean get() = notificationState.value != null
+
         @Volatile
         private var handlers: Handlers? = null
 

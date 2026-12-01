@@ -33,11 +33,18 @@ internal class StreamingTtsPipeline(
     /** Awaited once per turn before the first audio frame, so a spoken filler can finish first. */
     private val suspendBeforeFirstAudio: suspend () -> Unit = {},
 ) {
+    /**
+     * Envelope of what this pipeline writes to the speaker. The duplex engine reads it to tell the
+     * user's voice from residual echo; declaring it before the player keeps the write callback valid.
+     */
+    internal val playbackReference = PlaybackEchoReference()
+
     private val player = PcmAudioPlayer(
         context = context.applicationContext,
         communicationMode = true,
         onPlaybackPcm = { bytes, offset, length, sampleRate ->
             onSpectrum(spectrumAnalyzer.processPcm16Bytes(bytes, offset, length, sampleRate))
+            playbackReference.pushPcm16Le(bytes, offset, length)
         },
     )
 
@@ -217,6 +224,7 @@ internal class StreamingTtsPipeline(
         channel?.close()
         job?.cancel()
         player.stopNow()
+        playbackReference.clear()
         systemEngine.stop()
         setGainNow(1.0f)
         setSpeaking(false)

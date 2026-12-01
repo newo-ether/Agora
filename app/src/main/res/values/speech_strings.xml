@@ -152,6 +152,9 @@
     <string name="voice_call_thinking_sound_off">Silent</string>
     <string name="voice_call_thinking_sound_chime">Soft tone</string>
     <string name="voice_call_thinking_sound_sentence">Short spoken line</string>
+    <string name="voice_call_thinking_sound_delay">Wait Before It Plays</string>
+    <string name="voice_call_thinking_sound_delay_desc">Applies to both the soft tone and the spoken line</string>
+    <string name="voice_call_thinking_sound_delay_value">%1$d ms</string>
     <string name="voice_call_filler_audio">Filler Audio</string>
     <string name="voice_call_filler_audio_not_generated">Tap to generate %1$d short lines for instant playback</string>
     <string name="voice_call_filler_audio_partial">%1$d of %2$d lines cached. Tap to finish generating</string>
@@ -160,4 +163,7 @@
     <string name="voice_call_filler_audio_generate">Generate</string>
     <string name="voice_call_filler_audio_preview">Preview</string>
     <string name="voice_call_filler_audio_regenerate">Regenerate</string>
+    <string name="voice_call_thinking_sound_language">Spoken Line Language</string>
+    <string name="voice_call_thinking_sound_language_desc">Language of the short spoken line. A language without lines plays the English ones</string>
+    <string name="voice_call_thinking_sound_language_auto">Follow System</string>
 </resources>

@@ -12,7 +12,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.random.Random
 
 /**
  * Fills the silence between "request sent" and "first spoken word" with one short spoken
@@ -35,19 +34,27 @@ internal class LatencyFiller(
     private var delayJob: Job? = null
     private var fillJob: Job? = null
 
-    /** Last line spoken, so two fills in a row never repeat. Only touched by the fill coroutine. */
-    private var lastLine: String? = null
+    /**
+     * Cursor into the current language's line list, so successive fills walk the list in order and
+     * return to the first line after the last one. Only touched by the fill coroutine.
+     */
+    private var lineCursor = 0
 
     /** True from the first written frame until the speaker is released, so the reply can wait. */
     @Volatile
     private var playing = false
 
-    /** Waits 800 ms, then fills once if [gate] still says the user is really waiting. */
-    fun startAfter(config: TextToSpeechConfig, languageTag: String, gate: () -> Boolean) {
+    /** Waits [delayMs], then fills once if [gate] still says the user is really waiting. */
+    fun startAfter(
+        config: TextToSpeechConfig,
+        languageTag: String,
+        delayMs: Long,
+        gate: () -> Boolean,
+    ) {
         synchronized(lock) {
             delayJob?.cancel()
             delayJob = scope.launch {
-                delay(FILL_DELAY_MS)
+                delay(delayMs)
                 if (gate()) start(config, languageTag)
             }
         }
@@ -55,7 +62,7 @@ internal class LatencyFiller(
 
     /**
      * Returns once the current fill has left the speaker, so the reply does not start on top of it.
-     * A fill that never got past the 800 ms wait is dropped first, so early reply text costs nothing.
+     * A fill that never got past the configured wait is dropped first, so early reply text costs nothing.
      * Bounded so a fill that never ends costs a short silence, never a reply that cannot start.
      */
     suspend fun awaitFinished() {
@@ -68,7 +75,7 @@ internal class LatencyFiller(
         }
     }
     /**
-     * Drops the 800 ms wait when it has not started yet; a fill already beginning its line is left to finish.
+     * Drops the configured wait when it has not started yet; a fill already beginning its line is left to finish.
      */
     fun dropPending() {
         val pending = synchronized(lock) {
@@ -129,14 +136,13 @@ internal class LatencyFiller(
 
     private fun selectText(languageTag: String): String {
         val lines = LatencyFillerAudio.linesFor(languageTag)
-        if (lines.size == 1) return lines.first()
-        val previous = lastLine
-        // Switching language can put the previous line outside this list, so filter by text,
-        // never by index, and fall back to the full list if the filter would empty it.
-        val pool = if (previous == null) lines else lines.filter { it != previous }.ifEmpty { lines }
-        val picked = pool[Random.nextInt(pool.size)]
-        lastLine = picked
-        return picked
+        // Lines are served in list order, never at random. The cursor is taken modulo the current
+        // list, so a language switch (the lists differ in length and text) cannot push it out of
+        // range: it keeps counting from wherever it was. Serving in order also satisfies the older
+        // rule that two fills in a row never repeat a line, since the previous one came a step back.
+        val index = lineCursor % lines.size
+        lineCursor = if (index + 1 == lines.size) 0 else index + 1
+        return lines[index]
     }
 
     private suspend fun playWav(wav: ByteArray) {
@@ -175,7 +181,6 @@ internal class LatencyFiller(
 
     private companion object {
         private const val TAG = "LatencyFiller"
-        private const val FILL_DELAY_MS = 800L
         private const val AWAIT_POLL_MS = 20L
 
         /** Longest the reply ever yields to a filler; no real filler line comes close. */

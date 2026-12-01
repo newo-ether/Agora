@@ -4,18 +4,23 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /** How readily the user's voice cuts off the assistant while it is speaking. */
 enum class VoiceBargeInSensitivity(
-    /** Silero VAD probability required to count a frame as speech during AI playback. */
-    val playbackVadThreshold: Float,
+    /**
+     * dB the microphone frame must rise above the tracked noise floor (and above the modelled
+     * residual echo) to count as the user, instead of the old Silero probability threshold. Lower
+     * is more sensitive.
+     */
+    val playbackMarginDb: Float,
 ) {
-    LOW(0.88f),
-    MEDIUM(0.78f),
-    HIGH(0.66f),
+    LOW(13f),
+    MEDIUM(10f),
+    HIGH(7f),
 }
 
 /** How long Voice Chat waits after the user pauses before treating the turn as finished. */
@@ -34,23 +39,51 @@ enum class VoiceEndOfTurnDelay(
 enum class ThinkingSoundMode {
     /** Stay silent. */
     OFF,
-    /** One short tone after 1.2 s without reply text. */
+    /** One short tone after [VoiceCallSettings.thinkingSoundDelayMs] without reply text. */
     CHIME,
-    /** One spoken line after 800 ms without reply text. */
+    /** One spoken line after [VoiceCallSettings.thinkingSoundDelayMs] without reply text. */
     SENTENCE,
 }
+
+/**
+ * Language of the spoken waiting line ([ThinkingSoundMode.SENTENCE]). [AUTO] keeps the resolution
+ * every earlier build used: the recognizer's language, then the app language, then the device's.
+ */
+enum class ThinkingSoundLanguage(
+    /** Tag the line set and its audio cache are keyed by; null resolves it at call time. */
+    val languageTag: String?,
+) {
+    AUTO(null),
+    CHINESE("zh-CN"),
+    ENGLISH("en-US"),
+}
+
+/** Range the settings slider offers for [VoiceCallSettings.thinkingSoundDelayMs]. */
+internal val THINKING_SOUND_DELAY_MS_RANGE = 200..2_000
+
+/** Slider granularity inside [THINKING_SOUND_DELAY_MS_RANGE]. */
+internal const val THINKING_SOUND_DELAY_MS_STEP = 100
+
+/** Fresh installs wait this long; earlier builds hard-coded 800 ms here. */
+internal const val DEFAULT_THINKING_SOUND_DELAY_MS = 1_500
 
 data class VoiceCallSettings(
     val bargeInEnabled: Boolean = true,
     val bargeInSensitivity: VoiceBargeInSensitivity = VoiceBargeInSensitivity.MEDIUM,
     val endOfTurnDelay: VoiceEndOfTurnDelay = VoiceEndOfTurnDelay.BALANCED,
     val thinkingSound: ThinkingSoundMode = ThinkingSoundMode.SENTENCE,
+    /** Wait before the thinking sound, shared by [ThinkingSoundMode.CHIME] and [ThinkingSoundMode.SENTENCE]. */
+    val thinkingSoundDelayMs: Int = DEFAULT_THINKING_SOUND_DELAY_MS,
+    /** Language of the spoken line. The tone carries no words, so only SENTENCE reads this. */
+    val thinkingSoundLanguage: ThinkingSoundLanguage = ThinkingSoundLanguage.AUTO,
 )
 
 internal val VOICE_CALL_BARGE_IN_ENABLED = booleanPreferencesKey("voice_call_barge_in_enabled")
 internal val VOICE_CALL_BARGE_IN_SENSITIVITY = stringPreferencesKey("voice_call_barge_in_sensitivity")
 internal val VOICE_CALL_END_OF_TURN_DELAY = stringPreferencesKey("voice_call_end_of_turn_delay")
 internal val VOICE_CALL_THINKING_SOUND = stringPreferencesKey("voice_call_thinking_sound")
+internal val VOICE_CALL_THINKING_SOUND_DELAY_MS = intPreferencesKey("voice_call_thinking_sound_delay_ms")
+internal val VOICE_CALL_THINKING_SOUND_LANGUAGE = stringPreferencesKey("voice_call_thinking_sound_language")
 
 /** Legacy switches replaced by [VOICE_CALL_THINKING_SOUND]. Read for migration, never written. */
 internal val VOICE_CALL_THINKING_CHIME = booleanPreferencesKey("voice_call_thinking_chime")
@@ -70,6 +103,13 @@ class VoiceCallSettingsStore(private val dataStore: DataStore<Preferences>) {
             thinkingSound = prefs[VOICE_CALL_THINKING_SOUND]
                 ?.let { name -> ThinkingSoundMode.entries.firstOrNull { it.name == name } }
                 ?: migrateThinkingSound(prefs, defaults.thinkingSound),
+            // Clamped on read so a value written by another build can never stall or rush the tone.
+            thinkingSoundDelayMs = (prefs[VOICE_CALL_THINKING_SOUND_DELAY_MS] ?: defaults.thinkingSoundDelayMs)
+                .coerceIn(THINKING_SOUND_DELAY_MS_RANGE),
+            // An unknown name (another build, a hand-edited file) keeps the automatic resolution.
+            thinkingSoundLanguage = prefs[VOICE_CALL_THINKING_SOUND_LANGUAGE]
+                ?.let { name -> ThinkingSoundLanguage.entries.firstOrNull { it.name == name } }
+                ?: defaults.thinkingSoundLanguage,
         )
     }
 
@@ -87,6 +127,14 @@ class VoiceCallSettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setThinkingSound(value: ThinkingSoundMode) {
         dataStore.edit { it[VOICE_CALL_THINKING_SOUND] = value.name }
+    }
+
+    suspend fun setThinkingSoundDelayMs(value: Int) {
+        dataStore.edit { it[VOICE_CALL_THINKING_SOUND_DELAY_MS] = value.coerceIn(THINKING_SOUND_DELAY_MS_RANGE) }
+    }
+
+    suspend fun setThinkingSoundLanguage(value: ThinkingSoundLanguage) {
+        dataStore.edit { it[VOICE_CALL_THINKING_SOUND_LANGUAGE] = value.name }
     }
 }
 

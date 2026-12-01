@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Hearing
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -23,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,6 +33,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,14 +41,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.SpeechEngineType
+import com.newoether.agora.data.THINKING_SOUND_DELAY_MS_RANGE
+import com.newoether.agora.data.THINKING_SOUND_DELAY_MS_STEP
 import com.newoether.agora.data.TextToSpeechConfig
+import com.newoether.agora.data.ThinkingSoundLanguage
 import com.newoether.agora.data.ThinkingSoundMode
 import com.newoether.agora.data.VoiceBargeInSensitivity
 import com.newoether.agora.data.VoiceEndOfTurnDelay
 import com.newoether.agora.speech.LatencyFillerAudio
+import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
 import com.newoether.agora.ui.icons.AgoraMicFilledIcon
 import com.newoether.agora.viewmodel.ChatViewModel
-import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Voice Call tuning. When Speech to Text or Text to Speech is not ready, a requirements group at
@@ -66,11 +73,7 @@ fun SettingsVoiceCallPage(
     val sttReady = viewModel.speechInput.isReady(sttSettings)
     val ttsReady = viewModel.speechOutput.isReady(ttsSettings)
     // Same resolution the live call uses, so pre-generated lines carry the signature it looks up.
-    val fillerLanguageTag = LatencyFillerAudio.resolveLanguageTag(
-        sttSettings.active?.language,
-        appLanguage,
-        Locale.getDefault(),
-    )
+    val fillerLanguageTag = prefs.waitingLineLanguageTag(sttSettings.active?.language, appLanguage)
     val fillerConfig = ttsSettings.active?.takeIf { it.type != SpeechEngineType.SYSTEM }
     val fillerAudioItems: List<@Composable () -> Unit> = fillerConfig?.let { config ->
         listOf<@Composable () -> Unit>({
@@ -81,6 +84,46 @@ fun SettingsVoiceCallPage(
             )
         })
     }.orEmpty()
+    // The wait drives both the tone and the spoken line, so one slider covers both modes.
+    val thinkingSoundDelayItems: List<@Composable () -> Unit> =
+        if (settings.thinkingSound == ThinkingSoundMode.OFF) {
+            emptyList()
+        } else {
+            listOf<@Composable () -> Unit>({
+                ThinkingSoundDelaySlider(
+                    value = settings.thinkingSoundDelayMs,
+                    onValueChange = prefs::setThinkingSoundDelayMs,
+                )
+            })
+        }
+
+    // The language only reaches the spoken line: the tone carries no words.
+    val thinkingSoundLanguageItems: List<@Composable () -> Unit> =
+        if (settings.thinkingSound != ThinkingSoundMode.SENTENCE) {
+            emptyList()
+        } else {
+            listOf<@Composable () -> Unit>({
+                val systemLabel = stringResource(R.string.voice_call_thinking_sound_language_auto)
+                val options = listOf(
+                    ThinkingSoundLanguage.AUTO.name to systemLabel,
+                    // Language names keep their own spelling, as the app language picker does.
+                    ThinkingSoundLanguage.CHINESE.name to "简体中文",
+                    ThinkingSoundLanguage.ENGLISH.name to "English",
+                )
+                SpeechDropdownItem(
+                    title = stringResource(R.string.voice_call_thinking_sound_language),
+                    description = stringResource(R.string.voice_call_thinking_sound_language_desc),
+                    icon = Icons.Rounded.Language,
+                    selectedLabel = options.first { it.first == settings.thinkingSoundLanguage.name }.second,
+                    options = options,
+                    selectedKey = settings.thinkingSoundLanguage.name,
+                    onSelect = { key ->
+                        ThinkingSoundLanguage.entries.firstOrNull { it.name == key }
+                            ?.let(prefs::setThinkingSoundLanguage)
+                    },
+                )
+            })
+        }
 
     CollapsingSettingsScaffold(
         title = stringResource(R.string.voice_call_settings_title),
@@ -179,7 +222,8 @@ fun SettingsVoiceCallPage(
                             },
                         )
                     },
-                ) + if (settings.thinkingSound == ThinkingSoundMode.SENTENCE) fillerAudioItems else emptyList(),
+                ) + thinkingSoundDelayItems + thinkingSoundLanguageItems +
+                    if (settings.thinkingSound == ThinkingSoundMode.SENTENCE) fillerAudioItems else emptyList(),
             )
         }
     }
@@ -309,6 +353,62 @@ private fun SwitchItem(
         leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = { Switch(checked = checked, onCheckedChange = onCheckedChange) },
         modifier = Modifier.clickable { onCheckedChange(!checked) },
+    )
+}
+
+/**
+ * How long Voice Chat waits before the thinking sound. The same value drives the tone and the
+ * spoken line, so this row sits right under the mode picker and persists on release.
+ */
+@Composable
+private fun ThinkingSoundDelaySlider(
+    value: Int,
+    onValueChange: (Int) -> Unit,
+) {
+    val range = THINKING_SOUND_DELAY_MS_RANGE
+    val persisted = value.coerceIn(range)
+    val sliderGate = remember(range) {
+        PersistedSliderFeedbackGate(initialPersisted = persisted, toDisplay = { it.toFloat() })
+    }
+    LaunchedEffect(persisted) { sliderGate.reconcile(persisted) }
+    val selected = sliderGate.displayed.roundToInt().coerceIn(range)
+
+    SettingsItem(
+        headlineContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.voice_call_thinking_sound_delay),
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(R.string.voice_call_thinking_sound_delay_value, selected),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        },
+        supportingContent = {
+            Column {
+                Text(stringResource(R.string.voice_call_thinking_sound_delay_desc))
+                Slider(
+                    value = selected.toFloat(),
+                    onValueChange = sliderGate::updateFromGesture,
+                    onValueChangeFinished = {
+                        val committed = sliderGate.displayed.roundToInt().coerceIn(range)
+                        if (committed != persisted) {
+                            sliderGate.expectPersisted(committed, committed.toFloat())
+                            onValueChange(committed)
+                        } else {
+                            sliderGate.settleWithoutWrite(persisted)
+                        }
+                    },
+                    valueRange = range.first.toFloat()..range.last.toFloat(),
+                    steps = (range.last - range.first) / THINKING_SOUND_DELAY_MS_STEP - 1,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+            }
+        },
+        leadingContent = { Icon(Icons.Rounded.Timer, null, tint = MaterialTheme.colorScheme.primary) },
     )
 }
 

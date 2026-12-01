@@ -2,6 +2,7 @@ package com.newoether.agora.speech
 
 import com.newoether.agora.data.SpeechEngineType
 import com.newoether.agora.data.TextToSpeechConfig
+import com.newoether.agora.data.ThinkingSoundLanguage
 import com.newoether.agora.data.TtsProtocols
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -12,6 +13,21 @@ import java.nio.file.Files
 import java.util.Locale
 
 class LatencyFillerAudioTest {
+    @Test
+    fun explicitLanguageSettingOverridesEveryAutomaticSource() {
+        val system = Locale.forLanguageTag("en-US")
+        val chinese = ThinkingSoundLanguage.CHINESE
+        val english = ThinkingSoundLanguage.ENGLISH
+        // The setting wins over the recognizer, the app language and the device.
+        assertEquals("zh-CN", LatencyFillerAudio.resolveLanguageTag(chinese, "en-US", "en", system))
+        assertEquals("en-US", LatencyFillerAudio.resolveLanguageTag(english, "zh-CN", "zh", system))
+        // AUTO keeps the old order, so an untouched setting sounds exactly as it did before.
+        assertEquals("ja", LatencyFillerAudio.resolveLanguageTag(ThinkingSoundLanguage.AUTO, "ja", "zh", system))
+        // Each choice reaches its own line set, which is what actually gets spoken.
+        assertEquals(LatencyFillerAudio.linesFor("zh"), LatencyFillerAudio.linesFor(chinese.languageTag!!))
+        assertEquals(LatencyFillerAudio.linesFor("en"), LatencyFillerAudio.linesFor(english.languageTag!!))
+    }
+
     private fun cloudConfig(
         voice: String = "alloy",
         speed: Float = 1.0f,

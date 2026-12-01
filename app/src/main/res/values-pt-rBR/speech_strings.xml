@@ -152,6 +152,9 @@
     <string name="voice_call_thinking_sound_off">Silêncio</string>
     <string name="voice_call_thinking_sound_chime">Tom suave</string>
     <string name="voice_call_thinking_sound_sentence">Frase curta</string>
+    <string name="voice_call_thinking_sound_delay">Atraso antes de tocar</string>
+    <string name="voice_call_thinking_sound_delay_desc">Vale para o tom suave e para a frase curta</string>
+    <string name="voice_call_thinking_sound_delay_value">%1$d ms</string>
     <string name="voice_call_filler_audio">Áudio de preenchimento</string>
     <string name="voice_call_filler_audio_not_generated">Toque para gerar %1$d frases curtas e tocar na hora</string>
     <string name="voice_call_filler_audio_partial">%1$d de %2$d frases em cache. Toque para continuar</string>
@@ -160,4 +163,7 @@
     <string name="voice_call_filler_audio_generate">Gerar</string>
     <string name="voice_call_filler_audio_preview">Ouvir</string>
     <string name="voice_call_filler_audio_regenerate">Gerar de novo</string>
+    <string name="voice_call_thinking_sound_language">Idioma da frase</string>
+    <string name="voice_call_thinking_sound_language_desc">Idioma da frase curta falada. Sem frases no idioma escolhido, as frases em inglês são usadas</string>
+    <string name="voice_call_thinking_sound_language_auto">Seguir o sistema</string>
 </resources>

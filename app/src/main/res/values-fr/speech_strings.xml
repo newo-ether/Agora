@@ -152,6 +152,9 @@
     <string name="voice_call_thinking_sound_off">Silencieux</string>
     <string name="voice_call_thinking_sound_chime">Tonalité douce</string>
     <string name="voice_call_thinking_sound_sentence">Courte phrase</string>
+    <string name="voice_call_thinking_sound_delay">Délai avant la lecture</string>
+    <string name="voice_call_thinking_sound_delay_desc">S’applique à la tonalité douce et à la courte phrase</string>
+    <string name="voice_call_thinking_sound_delay_value">%1$d ms</string>
     <string name="voice_call_filler_audio">Audio de remplissage</string>
     <string name="voice_call_filler_audio_not_generated">Touchez pour générer %1$d phrases courtes, lues instantanément</string>
     <string name="voice_call_filler_audio_partial">%1$d phrases sur %2$d en cache. Touchez pour continuer</string>
@@ -160,4 +163,7 @@
     <string name="voice_call_filler_audio_generate">Générer</string>
     <string name="voice_call_filler_audio_preview">Écouter</string>
     <string name="voice_call_filler_audio_regenerate">Régénérer</string>
+    <string name="voice_call_thinking_sound_language">Langue de la phrase</string>
+    <string name="voice_call_thinking_sound_language_desc">Langue de la courte phrase parlée. À défaut de phrases dans la langue choisie, ce sont les phrases anglaises qui sont lues</string>
+    <string name="voice_call_thinking_sound_language_auto">Langue du système</string>
 </resources>

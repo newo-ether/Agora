@@ -152,6 +152,9 @@
     <string name="voice_call_thinking_sound_off">無音</string>
     <string name="voice_call_thinking_sound_chime">通知音</string>
     <string name="voice_call_thinking_sound_sentence">ひとこと</string>
+    <string name="voice_call_thinking_sound_delay">再生までの待機時間</string>
+    <string name="voice_call_thinking_sound_delay_desc">通知音とひとことの両方に適用されます</string>
+    <string name="voice_call_thinking_sound_delay_value">%1$d ミリ秒</string>
     <string name="voice_call_filler_audio">つなぎ音声</string>
     <string name="voice_call_filler_audio_not_generated">タップすると短い %1$d 文を生成し、通話中にすぐ再生します</string>
     <string name="voice_call_filler_audio_partial">%2$d 文中 %1$d 文をキャッシュ済み。タップで残りを生成</string>
@@ -160,4 +163,7 @@
     <string name="voice_call_filler_audio_generate">生成</string>
     <string name="voice_call_filler_audio_preview">試聴</string>
     <string name="voice_call_filler_audio_regenerate">再生成</string>
+    <string name="voice_call_thinking_sound_language">ひとことの言語</string>
+    <string name="voice_call_thinking_sound_language_desc">短く話すひとことの言語。選んだ言語にひとことがなければ英語で話します</string>
+    <string name="voice_call_thinking_sound_language_auto">システムに合わせる</string>
 </resources>
