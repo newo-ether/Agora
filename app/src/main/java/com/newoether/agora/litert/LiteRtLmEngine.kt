@@ -1,6 +1,7 @@
 package com.newoether.agora.litert
 
 import android.content.Context
+import android.util.Log
 
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
@@ -311,13 +312,16 @@ object LiteRtLmEngine {
         val rawOutput = config.maxTokens ?: modelConfig.maxTokens
         val clampedOutput = minOf(rawOutput, activeOutputLimit.takeIf { it > 0 } ?: Int.MAX_VALUE)
         if (clampedOutput != rawOutput) {
-            DebugLog.d(TAG, "Clamped max output tokens $rawOutput -> $clampedOutput (model limit $activeOutputLimit)")
+            Log.d(TAG, "Clamped max output tokens $rawOutput -> $clampedOutput (model limit $activeOutputLimit)")
         }
         val modelLimit = activeOutputLimit.coerceAtLeast(1)
         val reservedForOutput = (clampedOutput / 2).coerceIn(128, (modelLimit / 4).coerceAtLeast(256))
         val inputBudget = (modelLimit - reservedForOutput).coerceAtLeast(128)
         val visionTokensPerImage = 256
-        fun estimateTextTokens(text: String?): Int = (text?.length ?: 0) / 4 + 8
+        // Conservative estimator: token-dense content (tool calls, JSON schemas,
+        // punctuation-heavy text) tokenizes ~2.5x denser than the old chars/4 rule,
+        // which let an overflowing prompt slip through as "within budget".
+        fun estimateTextTokens(text: String?): Int = (text?.length ?: 0) / 2 + 8
         fun chatPromptTokenEstimate(turns: List<ChatMessage>): Int =
             estimateTextTokens(config.systemPrompt.orEmpty()) +
                 turns.sumOf { m ->
@@ -332,7 +336,7 @@ object LiteRtLmEngine {
         }
         val droppedCount = priorMessages.size - trimmedHistory.size
         if (droppedCount > 0) {
-            DebugLog.d(TAG, "Dropped $droppedCount oldest turn(s) to fit model context (input budget $inputBudget of limit $modelLimit)")
+            Log.d(TAG, "Dropped $droppedCount oldest turn(s) to fit model context (input budget $inputBudget of limit $modelLimit, dropped ${priorMessages.size}->${trimmedHistory.size})")
         }
         var lastText = lastMessage?.text.orEmpty()
         val fixedPromptCost =
@@ -344,7 +348,7 @@ object LiteRtLmEngine {
         if (fixedPromptCost + estimateTextTokens(lastText) > inputBudget && lastText.isNotEmpty()) {
             val maxChars = ((inputBudget - fixedPromptCost).coerceAtLeast(4)) * 4
             if (lastText.length > maxChars) {
-                DebugLog.d(TAG, "Truncated last message ${lastText.length} chars -> $maxChars (input budget $inputBudget)")
+                Log.d(TAG, "Truncated last message ${lastText.length} chars -> $maxChars (input budget $inputBudget)")
                 lastText = lastText.take(maxChars)
             }
         }
