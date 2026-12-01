@@ -3,6 +3,7 @@ package com.newoether.agora.sandbox
 import android.content.Context
 import android.system.Os
 import android.system.OsConstants
+import android.util.Log
 import java.io.File
 import kotlinx.coroutines.delay
 
@@ -13,6 +14,9 @@ internal class ProotProcessRunner(
     private val homeMountDir: File,
     private val sharedStorageHostDir: () -> File?,
 ) {
+    private companion object {
+        const val TAG = "ProotProcessRunner"
+    }
     fun builder(command: String, workdir: String): ProcessBuilder {
         val home = "/home/agora"
         // Preserve native library extraction before constructing the executable command.
@@ -52,18 +56,25 @@ internal class ProotProcessRunner(
         if (systemLib.exists() && systemLib.canExecute()) return systemLib
         val binDir = File(context.filesDir, "bin").apply { mkdirs() }
         val target = File(binDir, name)
-        if (!target.exists() || target.length() == 0L) {
+        if (!target.exists() || target.length() == 0L || !target.canExecute()) {
             extractFromApk(name, target)
         }
         if (!target.canExecute()) {
-            target.setExecutable(true, false)
+            // Self-heal: a stale non-executable copy (e.g. left behind by an in-place
+            // update) must be replaced, not just chmodded — some storage mounts refuse
+            // toggling the exec bit on an existing file. Re-extract from the APK.
+            Log.d(TAG, "resolveBinary: $name not executable after extract; replacing copy")
+            target.delete()
+            extractFromApk(name, target)
         }
+        Log.d(TAG, "resolveBinary: $name -> ${target.absolutePath} exists=${target.exists()} size=${if (target.exists()) target.length() else -1} exec=${target.canExecute()}")
         return target
     }
 
     private fun extractFromApk(name: String, target: File) {
         val apkPath = context.applicationInfo.sourceDir ?: return
         try {
+            target.parentFile?.mkdirs()
             java.util.zip.ZipFile(File(apkPath)).use { zip ->
                 val entry = zip.getEntry("lib/arm64-v8a/$name")
                     ?: zip.entries().asSequence().firstOrNull { it.name.endsWith("/$name") }
@@ -74,8 +85,14 @@ internal class ProotProcessRunner(
                     }
                 }
             }
-            target.setExecutable(true, false)
-        } catch (_: Throwable) {}
+            target.setReadable(true, false)
+            val chmodOk = target.setExecutable(true, false)
+            if (!chmodOk) {
+                Log.w(TAG, "extractFromApk: setExecutable($name) returned false")
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "extractFromApk($name) failed: ${t.message}")
+        }
     }
 
     /** Do not signal a recycled PID. SIGTERM lets PRoot's handler kill its traced descendants. */
