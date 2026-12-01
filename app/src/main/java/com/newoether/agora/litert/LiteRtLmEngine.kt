@@ -290,7 +290,40 @@ object LiteRtLmEngine {
             return@flow
         }
 
-        val toolProviders = config.tools?.mapNotNull { toolDef ->
+        // LiteRT-LM tokenizes tool schemas into the prompt. The full tool catalog (43 defs,
+        // ~37K chars) alone is ~7.4K tokens — over the 4096-token window of these
+        // bundles, and the actual cause of "Input token ids are too long: 7442 >= 4096"
+        // (the message history being sent was only ~200 chars). Budget the tools against
+        // the input window and keep the most important definitions.
+        val rawOutput = config.maxTokens ?: modelConfig.maxTokens
+        val clampedOutput = minOf(rawOutput, activeOutputLimit.takeIf { it > 0 } ?: Int.MAX_VALUE)
+        if (clampedOutput != rawOutput) {
+            Log.d(TAG, "Clamped max output tokens $rawOutput -> $clampedOutput (model limit $activeOutputLimit)")
+        }
+        val modelLimit = activeOutputLimit.coerceAtLeast(1)
+        val reservedForOutput = (clampedOutput / 2).coerceIn(128, (modelLimit / 4).coerceAtLeast(256))
+        val inputBudget = (modelLimit - reservedForOutput).coerceAtLeast(128)
+        val visionTokensPerImage = 256
+        // Conservative estimator: token-dense content (tool JSON, schemas) tokenizes
+        // ~2-2.5x denser than the old chars/4 rule.
+        fun estimateTextTokens(text: String?): Int = (text?.length ?: 0) / 2 + 8
+
+        val maxToolChars = 2048
+        val toolDefs = config.tools ?: emptyList()
+        var toolCharsUsed = 0
+        val selectedToolDefs = toolDefs.filter { toolDef ->
+            val size = toolDef.function.parameters.toString().length +
+                toolDef.function.description.length + toolDef.function.name.length
+            val keep = toolCharsUsed == 0 || toolCharsUsed + size <= maxToolChars
+            if (keep) toolCharsUsed += size
+            keep
+        }
+        if (selectedToolDefs.size != toolDefs.size) {
+            Log.d(TAG, "Trimmed tools ${toolDefs.size} -> ${selectedToolDefs.size} (chars ${toolCharsUsed} of budget $maxToolChars)")
+        }
+        val toolTokenEstimate = toolCharsUsed / 2
+
+        val toolProviders = selectedToolDefs.mapNotNull { toolDef ->
             try {
                 val openApiTool = object : OpenApiTool {
                     override fun getToolDescriptionJsonString(): String {
@@ -309,7 +342,7 @@ object LiteRtLmEngine {
                 DebugLog.w(TAG, "Failed to adapt tool", e)
                 null
             }
-        } ?: emptyList()
+        }
 
         val genId = generationRunId.incrementAndGet()
         val toolChars = config.tools?.sumOf { t -> t.function.parameters.toString().length + t.function.description.length + t.function.name.length } ?: 0
@@ -322,26 +355,11 @@ object LiteRtLmEngine {
         val lastMessage = nonSystemMessages.lastOrNull()
 
         // --- Fit the prompt into the model's real context window ------------------------
-        // The engine's maxNumTokens (activeOutputLimit) is the bundle's context limit,
-        // which can be far below the user's configured context window / max tokens.
-        // LiteRT-LM rejects prefill with "Input token ids are too long: N >= M" when the
-        // assembled input overflows it, so drop the oldest turns (and truncate the newest
-        // text) so the request always fits the model.
-        val rawOutput = config.maxTokens ?: modelConfig.maxTokens
-        val clampedOutput = minOf(rawOutput, activeOutputLimit.takeIf { it > 0 } ?: Int.MAX_VALUE)
-        if (clampedOutput != rawOutput) {
-            Log.d(TAG, "Clamped max output tokens $rawOutput -> $clampedOutput (model limit $activeOutputLimit)")
-        }
-        val modelLimit = activeOutputLimit.coerceAtLeast(1)
-        val reservedForOutput = (clampedOutput / 2).coerceIn(128, (modelLimit / 4).coerceAtLeast(256))
-        val inputBudget = (modelLimit - reservedForOutput).coerceAtLeast(128)
-        val visionTokensPerImage = 256
-        // Conservative estimator: token-dense content (tool calls, JSON schemas,
-        // punctuation-heavy text) tokenizes ~2.5x denser than the old chars/4 rule,
-        // which let an overflowing prompt slip through as "within budget".
-        fun estimateTextTokens(text: String?): Int = (text?.length ?: 0) / 2 + 8
+        // inputBudget / modelLimit / estimateTextTokens are computed before tool
+        // selection above; trim the history against the remaining window (tools have
+        // already claimed toolTokenEstimate of it).
         fun chatPromptTokenEstimate(turns: List<ChatMessage>): Int =
-            estimateTextTokens(config.systemPrompt.orEmpty()) +
+            estimateTextTokens(config.systemPrompt.orEmpty()) + toolTokenEstimate +
                 turns.sumOf { m ->
                     estimateTextTokens(m.text) +
                         (if (config.includeImages && activeHasVision) m.images.size * visionTokensPerImage else 0)
@@ -373,7 +391,7 @@ object LiteRtLmEngine {
         }
         var lastText = lastMessage?.text.orEmpty()
         val fixedPromptCost =
-            estimateTextTokens(config.systemPrompt.orEmpty()) +
+            estimateTextTokens(config.systemPrompt.orEmpty()) + toolTokenEstimate +
                 trimmedHistory.sumOf { m ->
                     estimateTextTokens(m.text) +
                         (if (config.includeImages && activeHasVision) m.images.size * visionTokensPerImage else 0)
@@ -459,7 +477,7 @@ object LiteRtLmEngine {
         )
 
         val conversation = try {
-            Log.d(TAG, "GEN[$genId] create conversation: fed=$engineFedEstimateTokens sendEst=$sentEstimate maxOutput=$clampedOutput")
+            Log.d(TAG, "GEN[$genId] create conversation: fed=$engineFedEstimateTokens sendEst=$sentEstimate maxOutput=$clampedOutput tools=${selectedToolDefs.size} toolChars=$toolCharsUsed messages=${historyMessages.size}")
             engine.createConversation(convConfig)
         } catch (t: Throwable) {
             emit(StreamEvent.Error(GenerationError.LocalModel("Failed to create LiteRT conversation: ${t.message}")))
