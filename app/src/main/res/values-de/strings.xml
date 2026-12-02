@@ -417,7 +417,7 @@
     <string name="external_import_replace_confirm_title">Vorhandene Unterhaltungen ersetzen?</string>
     <string name="external_import_replace_confirm_message">Dadurch werden alle vorhandenen Unterhaltungen gelöscht und nur die ausgewählten importierten Unterhaltungen behalten.</string>
     <string name="external_import_replace_confirm_button">Unterhaltungen ersetzen</string>
-    <string name="import_api_keys_warning">Diese Sicherung enthält Zugangsdaten und Geheimnisse. Sie werden im Klartext importiert. Fahre nur fort, wenn du der Quelle vertraust.</string>
+    <string name="import_api_keys_warning">Dieser Export enthält Zugangsdaten und Geheimnisse im Klartext. Fahre nur fort, wenn du der Quelle vertraust.</string>
     <string name="import_button">Importieren</string>
     <string name="importing_label">Importieren…</string>
     <string name="loading_label">Wird geladen…</string>
@@ -824,7 +824,7 @@
     <string name="local_kv_cache_type_desc">Q8_0 halbiert den Cache-Speicher bei nahezu keinem Qualitätsverlust; Q4_0 spart mehr, kann aber die Qualität bei langem Kontext verschlechtern. Gilt ab dem nächsten Laden des Modells</string>
     <string name="learn_more">Mehr erfahren...</string>
     <string name="local_model_limitations_title">Einschränkungen lokaler Modelle</string>
-    <string name="local_model_limitations_body">Lokale Modelle sind durch den auf Mobilgeräten verfügbaren Arbeitsspeicher begrenzt. Die Kontextgröße ist eine der wichtigsten Einschränkungen. Der Kontext enthält häufig den System-Prompt, Werkzeug- oder Funktionsdefinitionen und Skills. Um den anfänglichen Kontextverbrauch zu verringern, öffnen Sie das Drei-Punkte-Menü neben der Modellauswahl und aktivieren Sie den Modus mit kleinem Kontext.</string>
+    <string name="local_model_limitations_body">Lokale Modelle sind durch den auf Mobilgeräten verfügbaren Arbeitsspeicher begrenzt. Die Kontextgröße ist eine der wichtigsten Einschränkungen. Der Kontext enthält häufig den System-Prompt, Werkzeug- oder Funktionsdefinitionen und Skills. Um den anfänglichen Kontextverbrauch zu verringern, öffne das Drei-Punkte-Menü neben der Modellauswahl und aktiviere den Modus mit kleinem Kontext.</string>
     <string name="delete_conversation_title">Unterhaltung löschen?</string>
     <string name="delete_conversation_from_message_confirm">Durch das Löschen dieser Nachricht wird die gesamte Unterhaltung entfernt. Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="composer_clear_failed">Nachricht gesendet, aber der Entwurf konnte nicht gelöscht werden.</string>
