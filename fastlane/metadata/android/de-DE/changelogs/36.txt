@@ -1,0 +1,5 @@
+* Sprachchat in beide Richtungen: Sprich, während Agora antwortet, zeig die Kamera live und lass Anrufe im Hintergrund laufen
+* Unterbrechen ignoriert Raumgeräusche und Agoras eigene Stimme jetzt deutlich besser
+* Warte-Signal mit einstellbarer Verzögerung und wählbarer Sprache für den gesprochenen Satz
+* Antworten, die während eines Sprachchats fertig werden, lösen keine doppelten Benachrichtigungen mehr aus
+* Löschen einer Unterhaltung räumt jetzt auch ihre Subagent-Unterhaltungen auf
