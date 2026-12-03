@@ -124,6 +124,7 @@ fun SettingsMcpPage(
                         editorRoute = null
                     },
                     onRefresh = { viewModel.refreshMcpServer(target.id) },
+                    onSignIn = { viewModel.signInMcpServer(target.id) },
                     showDocFab = showDocFab,
                 )
             }
@@ -230,6 +231,19 @@ fun SettingsMcpPage(
                                             },
                                             trailingContent = {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    if (snapshot?.authRequired == true) {
+                                                        TextButton(
+                                                            onClick = {
+                                                                viewModel.signInMcpServer(server.id)
+                                                            },
+                                                        ) {
+                                                            Text(
+                                                                stringResource(
+                                                                    R.string.provider_account_sign_in,
+                                                                ),
+                                                            )
+                                                        }
+                                                    }
                                                     Switch(
                                                         checked = server.enabled,
                                                         onCheckedChange = {
@@ -373,6 +387,7 @@ private fun McpServerEditor(
     onBack: () -> Unit,
     onSave: (McpServerConfig) -> Unit,
     onRefresh: () -> Unit,
+    onSignIn: () -> Unit,
     showDocFab: Boolean,
 ) {
     var draft by remember(initial.id) { mutableStateOf(initial) }
@@ -546,8 +561,17 @@ private fun McpServerEditor(
                                 McpStatusIcon(snapshot?.status ?: McpConnectionStatus.IDLE)
                             },
                             trailingContent = {
-                                IconButton(onClick = onRefresh) {
-                                    Icon(Icons.Rounded.Refresh, stringResource(R.string.mcp_refresh))
+                                if (snapshot?.authRequired == true) {
+                                    TextButton(onClick = onSignIn) {
+                                        Text(stringResource(R.string.provider_account_sign_in))
+                                    }
+                                } else {
+                                    IconButton(onClick = onRefresh) {
+                                        Icon(
+                                            Icons.Rounded.Refresh,
+                                            stringResource(R.string.mcp_refresh),
+                                        )
+                                    }
                                 }
                             },
                         )

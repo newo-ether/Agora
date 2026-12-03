@@ -26,6 +26,10 @@ Search is global by default; listing first is optional. Search supports keywords
 
 Directory reads, searches and calls use Agora's normal tool pipeline and their results remain in conversation history. Changing servers or their tool lists does not rewrite the three entry definitions or earlier results, preserving prompt-cache reuse eligibility. Adding the list entry changes that prefix once; actual hits still depend on the provider, model, system prompt, context window and cache lifetime.
 
+## Servers That Require Sign-In
+
+Some remote servers use OAuth instead of static headers. When such a server answers `401`, Agora shows a **Sign in** action instead of retrying forever. Tap it to finish authorization in the browser; the server connects again automatically when the tokens arrive. Access tokens are refreshed in the background when they expire. Tokens are stored encrypted on this device and are never uploaded or included in backups.
+
 ## Edit or Remove a Server
 
 Tap a server to edit its transport, name, URL, custom headers, connection status, and enabled tools. Use the server's overflow menu to reconnect or delete it.

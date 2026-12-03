@@ -63,17 +63,25 @@ internal fun createMcpClientTransport(
     endpoint: String,
     customHeaders: Map<String, String>,
     protocolVersion: String,
+    oauth: McpOAuthProvider? = null,
 ): McpClientTransport = when (type) {
     McpTransportType.STREAMABLE_HTTP -> StreamableHttpMcpTransport(
         endpoint = endpoint,
         customHeaders = customHeaders,
         protocolVersion = protocolVersion,
+        oauth = oauth,
     )
     McpTransportType.SSE -> LegacySseMcpTransport(
         endpoint = endpoint,
         customHeaders = customHeaders,
         protocolVersion = protocolVersion,
+        oauth = oauth,
     )
+}
+
+private fun mcpAuthorizationRequired(response: Response): McpAuthRequiredException {
+    val challenge = parseOAuthChallenge(response.header("WWW-Authenticate"))
+    return McpAuthRequiredException(challenge.resourceMetadataUrl, challenge.scope)
 }
 
 internal class McpSessionExpiredException(
@@ -183,6 +191,7 @@ private class StreamableHttpMcpTransport(
     endpoint: String,
     customHeaders: Map<String, String>,
     protocolVersion: String,
+    private val oauth: McpOAuthProvider?,
 ) : McpClientTransport {
     @Volatile
     private var protocolVersion: String = protocolVersion
@@ -219,38 +228,61 @@ private class StreamableHttpMcpTransport(
         progress: com.newoether.agora.util.NetworkRequestProgress?,
     ): JsonObject? {
         check(!closed) { "MCP transport is closed" }
-        guardMcpCredentials(endpoint.toString(), headers)
-        val request = Request.Builder()
-            .url(endpoint)
-            .header("Accept", "application/json, text/event-stream")
-            .header("Content-Type", "application/json")
-            .header("MCP-Protocol-Version", protocolVersion)
-            .applyMcpHeaders(headers)
-            .apply { sessionId?.let { header("Mcp-Session-Id", it) } }
-            .post(envelope.toString().toRequestBody(JSON_MEDIA_TYPE))
-            .tag(com.newoether.agora.util.NetworkRequestProgress::class.java, progress)
-            .build()
-        val call = client.newCall(request).also {
-            it.timeout().timeout(callTimeoutMillis, TimeUnit.MILLISECONDS)
-        }
-        return withContext(Dispatchers.IO) {
-            call.awaitResponse(activeCalls).use { response ->
-                if ((response.code == 404 || response.code == 410) && sessionId != null) {
-                    throw McpSessionExpiredException()
+        var reauthorized = false
+        while (true) {
+            val bearer = oauth?.authorizationHeader()
+            if (bearer != null) {
+                // A token is a credential: never present it over cleartext to a remote host.
+                HttpClient.guardCleartextCredentials(
+                    endpoint.toString(),
+                    mapOf("Authorization" to "<oauth>"),
+                )
+            }
+            guardMcpCredentials(endpoint.toString(), headers)
+            val request = Request.Builder()
+                .url(endpoint)
+                .header("Accept", "application/json, text/event-stream")
+                .header("Content-Type", "application/json")
+                .header("MCP-Protocol-Version", protocolVersion)
+                .applyMcpHeaders(headers)
+                .apply { bearer?.let { header("Authorization", it) } }
+                .apply { sessionId?.let { header("Mcp-Session-Id", it) } }
+                .post(envelope.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .tag(com.newoether.agora.util.NetworkRequestProgress::class.java, progress)
+                .build()
+            val call = client.newCall(request).also {
+                it.timeout().timeout(callTimeoutMillis, TimeUnit.MILLISECONDS)
+            }
+            try {
+                return withContext(Dispatchers.IO) {
+                    call.awaitResponse(activeCalls).use { response ->
+                        if (response.code == 401) throw mcpAuthorizationRequired(response)
+                        if ((response.code == 404 || response.code == 410) && sessionId != null) {
+                            throw McpSessionExpiredException()
+                        }
+                        if (!response.isSuccessful) {
+                            throw mcpHttpException(response)
+                        }
+                        response.header("Mcp-Session-Id")
+                            ?.takeIf(String::isNotBlank)
+                            ?.let { sessionId = it }
+                        if (!expectResponse || response.code == 202) return@use null
+                        val body = response.body ?: throw IOException("MCP response body is empty")
+                        if (
+                            response.header("Content-Type").orEmpty()
+                                .contains("text/event-stream", true)
+                        ) {
+                            parseFiniteSseResponse(body.source(), json)
+                        } else {
+                            parseJsonRpcEnvelope(body.string(), json)
+                        }
+                    }
                 }
-                if (!response.isSuccessful) {
-                    throw mcpHttpException(response)
-                }
-                response.header("Mcp-Session-Id")
-                    ?.takeIf(String::isNotBlank)
-                    ?.let { sessionId = it }
-                if (!expectResponse || response.code == 202) return@use null
-                val body = response.body ?: throw IOException("MCP response body is empty")
-                if (response.header("Content-Type").orEmpty().contains("text/event-stream", true)) {
-                    parseFiniteSseResponse(body.source(), json)
-                } else {
-                    parseJsonRpcEnvelope(body.string(), json)
-                }
+            } catch (error: McpAuthRequiredException) {
+                // One replay with a refreshed token; without a usable refresh token the sign-in
+                // flow belongs to the UI, not a background retry loop.
+                if (reauthorized || oauth == null || !oauth.reauthorize()) throw error
+                reauthorized = true
             }
         }
     }
@@ -282,6 +314,7 @@ private class LegacySseMcpTransport(
     endpoint: String,
     customHeaders: Map<String, String>,
     protocolVersion: String,
+    private val oauth: McpOAuthProvider?,
 ) : McpClientTransport {
     @Volatile
     private var protocolVersion: String = protocolVersion
@@ -461,9 +494,16 @@ private class LegacySseMcpTransport(
         return created
     }
 
-    private fun runEventStream(active: Connection) {
+    private suspend fun runEventStream(active: Connection) {
         var terminalError: Throwable? = null
         try {
+            val bearer = oauth?.authorizationHeader()
+            if (bearer != null) {
+                HttpClient.guardCleartextCredentials(
+                    streamEndpoint.toString(),
+                    mapOf("Authorization" to "<oauth>"),
+                )
+            }
             guardMcpCredentials(streamEndpoint.toString(), headers)
             val request = Request.Builder()
                 .url(streamEndpoint)
@@ -471,6 +511,7 @@ private class LegacySseMcpTransport(
                 .header("Cache-Control", "no-cache")
                 .header("MCP-Protocol-Version", protocolVersion)
                 .applyMcpHeaders(headers)
+                .apply { bearer?.let { header("Authorization", it) } }
                 .get()
                 .build()
             val call = streamClient.newCall(request)
@@ -482,6 +523,7 @@ private class LegacySseMcpTransport(
                 }
             }
             call.execute().use { response ->
+                if (response.code == 401) throw mcpAuthorizationRequired(response)
                 if (!response.isSuccessful) throw mcpHttpException(response)
                 if (!response.header("Content-Type").orEmpty().contains("text/event-stream", true)) {
                     throw IOException("MCP SSE endpoint did not return text/event-stream")
@@ -540,6 +582,13 @@ private class LegacySseMcpTransport(
         callTimeoutMillis: Long,
         progress: com.newoether.agora.util.NetworkRequestProgress?,
     ): JsonObject? {
+        val bearer = oauth?.authorizationHeader()
+        if (bearer != null) {
+            HttpClient.guardCleartextCredentials(
+                endpoint.toString(),
+                mapOf("Authorization" to "<oauth>"),
+            )
+        }
         guardMcpCredentials(endpoint.toString(), headers)
         val request = Request.Builder()
             .url(endpoint)
@@ -547,6 +596,7 @@ private class LegacySseMcpTransport(
             .header("Content-Type", "application/json")
             .header("MCP-Protocol-Version", protocolVersion)
             .applyMcpHeaders(headers)
+            .apply { bearer?.let { header("Authorization", it) } }
             .post(envelope.toString().toRequestBody(JSON_MEDIA_TYPE))
             .tag(com.newoether.agora.util.NetworkRequestProgress::class.java, progress)
             .build()
@@ -555,6 +605,7 @@ private class LegacySseMcpTransport(
         }
         return withContext(Dispatchers.IO) {
             call.awaitResponse(activePostCalls).use { response ->
+                if (response.code == 401) throw mcpAuthorizationRequired(response)
                 if (response.code == 404 || response.code == 410) {
                     throw McpSessionExpiredException()
                 }

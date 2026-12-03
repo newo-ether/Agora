@@ -51,6 +51,8 @@ data class McpServerSnapshot(
     val tools: List<McpToolDescriptor> = emptyList(),
     val error: String? = null,
     val lastSyncedAt: Long? = null,
+    /** The server answered 401; the settings page offers a browser sign-in instead of a retry. */
+    val authRequired: Boolean = false,
 )
 
 data class McpImagePayload(
