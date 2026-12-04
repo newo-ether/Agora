@@ -79,11 +79,13 @@ fi
 # GitHub CI and the F-Droid buildserver would produce different files. The NDK
 # legacy toolchain overrides env CXXFLAGS, so inject -ffile-prefix-map into
 # the sherpa build scripts' cmake invocation instead (the commit is pinned,
-# the pattern is stable).
+# the pattern is stable). --build-id=none drops the .note.gnu.build-id section:
+# it hashes the pre-strip linker output, which is not byte-stable across
+# build locations even when the final stripped .so is.
 PMAP="-ffile-prefix-map=$SRC=sherpa-onnx"
 for abi_script in build-android-arm64-v8a.sh build-android-x86-64.sh; do
   if ! grep -q 'ffile-prefix-map' "$SRC/$abi_script"; then
-    sed -i "s|-DCMAKE_BUILD_TYPE=Release|-DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=$PMAP -DCMAKE_CXX_FLAGS=$PMAP|" \
+    sed -i "s|-DCMAKE_BUILD_TYPE=Release|-DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=$PMAP -DCMAKE_CXX_FLAGS=$PMAP -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--build-id=none|" \
       "$SRC/$abi_script"
   fi
 done
