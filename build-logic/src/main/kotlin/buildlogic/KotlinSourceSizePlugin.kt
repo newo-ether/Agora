@@ -131,6 +131,7 @@ class KotlinSourceSizePlugin : Plugin<Project> {
                             include("**/*.kt")
                             exclude(
                                 "**/.build-proot/**",
+                                "**/.build-sherpa-aar/**",
                                 "**/.git/**",
                                 "**/.gradle/**",
                                 "**/.harness/**",

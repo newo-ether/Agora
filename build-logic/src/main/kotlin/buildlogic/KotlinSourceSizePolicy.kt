@@ -27,6 +27,7 @@ internal data class KotlinSourceSizeViolation(
 internal object KotlinSourceSizePolicy {
     private val excludedSegments = setOf(
         ".build-proot",
+        ".build-sherpa-aar",
         ".git",
         ".gradle",
         ".harness",
