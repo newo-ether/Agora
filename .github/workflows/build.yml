@@ -105,11 +105,20 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Fetch sherpa-onnx AAR
-        run: bash ./.github/fetch-sherpa-aar.sh
+      - name: Build sherpa-onnx AAR from source
+        # F-Droid does not accept the prebuilt static-link AAR; the release APK
+        # must ship the source-built one (the F-Droid recipe runs this same
+        # script with SHERPA_ONNX_SRC pointing at its srclibs checkout).
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash ./.github/build-sherpa-aar.sh
 
       - name: Build PRoot runtime
+        # Pin the NDK explicitly: runners predefine ANDROID_NDK_HOME pointing
+        # at a different NDK, which would make the F-Droid reproduction build
+        # diverge.
         run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           chmod +x ./build-proot.sh
           ./build-proot.sh
 
