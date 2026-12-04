@@ -74,6 +74,19 @@ else
 fi
 
 # ── Build libsherpa-onnx-jni.so per ABI against the Maven ORT ──────────────
+# kaldi/kaldifst asserts embed absolute __FILE__ paths in .rodata (they stay
+# enabled in Release), so the .so bytes depend on the checkout location and
+# GitHub CI and the F-Droid buildserver would produce different files. The NDK
+# legacy toolchain overrides env CXXFLAGS, so inject -ffile-prefix-map into
+# the sherpa build scripts' cmake invocation instead (the commit is pinned,
+# the pattern is stable).
+PMAP="-ffile-prefix-map=$SRC=sherpa-onnx"
+for abi_script in build-android-arm64-v8a.sh build-android-x86-64.sh; do
+  if ! grep -q 'ffile-prefix-map' "$SRC/$abi_script"; then
+    sed -i "s|-DCMAKE_BUILD_TYPE=Release|-DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=$PMAP -DCMAKE_CXX_FLAGS=$PMAP|" \
+      "$SRC/$abi_script"
+  fi
+done
 export SHERPA_ONNX_ENABLE_JNI=ON
 export SHERPA_ONNX_ENABLE_C_API=OFF
 export BUILD_SHARED_LIBS=ON
