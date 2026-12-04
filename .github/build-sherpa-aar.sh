@@ -93,15 +93,13 @@ for abi in $ABIS; do
 done
 
 # ── Assemble the AAR ───────────────────────────────────────────────────────
-# F-Droid provides a system gradle (used by the antivocale recipe the same
-# way); elsewhere fall back to the project's pinned wrapper.
+# Always use the project's pinned wrapper (gradle 8.6): system gradle on CI
+# runners is far newer and incompatible with the SherpaOnnxAar AGP, and using
+# the same gradle version everywhere keeps the AAR reproducible between
+# GitHub CI and the F-Droid buildserver (both have network access).
 AAR_PROJ="$SRC/android/SherpaOnnxAar"
-if command -v gradle >/dev/null 2>&1; then
-  gradle -p "$AAR_PROJ" :sherpa_onnx:assembleRelease
-else
-  chmod +x "$AAR_PROJ/gradlew"
-  (cd "$AAR_PROJ" && ./gradlew :sherpa_onnx:assembleRelease --no-daemon)
-fi
+chmod +x "$AAR_PROJ/gradlew"
+(cd "$AAR_PROJ" && ./gradlew :sherpa_onnx:assembleRelease --no-daemon)
 
 TARGET="app/libs/sherpa-onnx-$SHERPA_VERSION.aar"
 mkdir -p app/libs
