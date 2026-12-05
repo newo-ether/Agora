@@ -982,4 +982,26 @@
     <string name="session_tools_off_empty">Aucun outil disponible</string>
     <string name="session_tools_off_low_context">Non envoyé en mode à faible contexte</string>
     <string name="session_tools_failed">Impossible de lire la liste des outils</string>
+
+    <string name="chat_sync_title">Synchronisation Drive</string>
+    <string name="chat_sync_subtitle">Conserver les discussions dans un dossier partagé sur Google Drive</string>
+    <string name="chat_sync_folder_label">Dossier de synchronisation</string>
+    <string name="chat_sync_folder_unset">Choisir un dossier</string>
+    <string name="chat_sync_now">Synchroniser maintenant</string>
+    <string name="chat_sync_status_never">Pas encore synchronisé</string>
+    <string name="chat_sync_status_last">Dernière synchronisation : %1$s</string>
+    <string name="chat_sync_status_syncing">Synchronisation…</string>
+    <string name="chat_sync_issue_folder">Dossier indisponible. Sélectionnez-le à nouveau.</string>
+    <string name="chat_sync_issue_passphrase_required">Ce dossier contient des sauvegardes chiffrées. Saisissez la phrase secrète.</string>
+    <string name="chat_sync_issue_passphrase_invalid">Phrase secrète incorrecte pour le fichier chiffré.</string>
+    <string name="chat_sync_issue_unsealed">Ce dossier contient une archive non chiffrée. Utilisez la même phrase secrète sur tous les appareils.</string>
+    <string name="chat_sync_issue_failed">Échec de la synchronisation. Vérifiez le dossier et la connexion.</string>
+    <string name="chat_sync_passphrase_title">Phrase secrète de chiffrement</string>
+    <string name="chat_sync_passphrase_set">Chiffré</string>
+    <string name="chat_sync_passphrase_unset">Non chiffré</string>
+    <string name="chat_sync_passphrase_hint">Phrase secrète</string>
+    <string name="chat_sync_passphrase_warning">Sans phrase secrète, l’archive est stockée en clair dans votre dossier Drive.</string>
+    <string name="chat_sync_secrets_note">Les clés d’API ne sont jamais envoyées.</string>
+    <string name="chat_sync_passphrase_remove">Supprimer</string>
+    <string name="chat_sync_running_notification">Synchronisation des discussions</string>
 </resources>

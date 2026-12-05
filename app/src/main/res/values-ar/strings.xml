@@ -994,4 +994,26 @@
     <string name="session_tools_off_empty">لا توجد أدوات متاحة</string>
     <string name="session_tools_off_low_context">لا يُرسَل في وضع السياق المنخفض</string>
     <string name="session_tools_failed">تعذّرت قراءة قائمة الأدوات</string>
+
+    <string name="chat_sync_title">مزامنة Drive</string>
+    <string name="chat_sync_subtitle">احفظ المحادثات في مجلد مشترك على Google Drive</string>
+    <string name="chat_sync_folder_label">مجلد المزامنة</string>
+    <string name="chat_sync_folder_unset">اختيار مجلد</string>
+    <string name="chat_sync_now">مزامنة الآن</string>
+    <string name="chat_sync_status_never">لم تتم المزامنة بعد</string>
+    <string name="chat_sync_status_last">آخر مزامنة: %1$s</string>
+    <string name="chat_sync_status_syncing">جارٍ المزامنة…</string>
+    <string name="chat_sync_issue_folder">المجلد غير متاح. اختره مرة أخرى.</string>
+    <string name="chat_sync_issue_passphrase_required">يحتوي هذا المجلد على نسخ احتياطية مشفرة. أدخل عبارة المرور.</string>
+    <string name="chat_sync_issue_passphrase_invalid">عبارة المرور غير صحيحة للملف المشفر.</string>
+    <string name="chat_sync_issue_unsealed">يحتوي هذا المجلد على أرشيف غير مشفّر. عيّن العبارة السرية نفسها على كل الأجهزة.</string>
+    <string name="chat_sync_issue_failed">فشلت المزامنة. تحقق من المجلد والاتصال.</string>
+    <string name="chat_sync_passphrase_title">عبارة مرور التشفير</string>
+    <string name="chat_sync_passphrase_set">مشفر</string>
+    <string name="chat_sync_passphrase_unset">غير مشفر</string>
+    <string name="chat_sync_passphrase_hint">عبارة المرور</string>
+    <string name="chat_sync_passphrase_warning">بدون عبارة مرور، يُحفظ الأرشيف كملفات عادية في مجلد Drive.</string>
+    <string name="chat_sync_secrets_note">لا يتم رفع مفاتيح API أبدًا.</string>
+    <string name="chat_sync_passphrase_remove">إزالة</string>
+    <string name="chat_sync_running_notification">جارٍ مزامنة المحادثات</string>
 </resources>

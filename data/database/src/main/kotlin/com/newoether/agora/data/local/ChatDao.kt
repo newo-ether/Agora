@@ -30,6 +30,12 @@ data class DrawerConversationRow(
     val isPinned: Boolean,
 )
 
+/** Only what folder sync compares before deciding whether a remote conversation is newer. */
+data class ConversationSyncRow(
+    val id: String,
+    val dataChangedAt: Long,
+)
+
 @Dao
 interface ChatDao :
     ChatProviderIdentityDao,
@@ -47,6 +53,10 @@ interface ChatDao :
     fun observeDrawerConversations(limit: Int): Flow<List<DrawerConversationRow>>
     @Query("SELECT id, title, hasUnreadGeneration, isPinned FROM conversations WHERE taskId IS NULL AND parentConversationId IS NULL AND id IN (:ids)")
     suspend fun getDrawerConversations(ids: List<String>): List<DrawerConversationRow>
+
+    /** Task execution runs; the drawer shows them behind the Tasks filter, not in the chat list. */
+    @Query("SELECT id, title, systemPromptId, modelId, taskId, origin, graduated, hasUnreadGeneration, isPinned, NULL AS selectedBranchesJson, parentConversationId FROM conversations WHERE taskId IS NOT NULL ORDER BY lastUpdated DESC")
+    fun getTaskRuns(): Flow<List<ChatConversation>>
 
     @Query("SELECT * FROM conversations WHERE taskId = :taskId ORDER BY lastUpdated DESC")
     fun getExecutionsForTask(taskId: String): Flow<List<ChatEntity>>
@@ -204,6 +214,10 @@ interface ChatDao :
     // Runs
     @Upsert
     suspend fun upsertRun(run: RunEntity)
+
+    /** Folder sync refuses to import while any Run is live; activeSlot is the durable fence. */
+    @Query("SELECT COUNT(*) FROM runs WHERE activeSlot IS NOT NULL")
+    suspend fun getActiveRunCount(): Int
 
     @Query("SELECT * FROM runs WHERE conversationId = :conversationId ORDER BY startedAt, id")
     fun getRunsForConversation(conversationId: String): Flow<List<RunEntity>>
@@ -678,6 +692,13 @@ interface ChatDao :
 
     @Query("SELECT id FROM conversations")
     suspend fun getAllConversationIds(): List<String>
+
+    /** Sync projection: identity and watermark only, never conversation payloads. */
+    @Query("SELECT id, dataChangedAt FROM conversations")
+    suspend fun getConversationSyncRows(): List<ConversationSyncRow>
+
+    @Query("SELECT MAX(dataChangedAt) FROM conversations")
+    suspend fun getLatestConversationChangeAt(): Long?
 
     @Query("SELECT id FROM tasks")
     suspend fun getAllTaskIds(): List<String>

@@ -70,6 +70,8 @@ class ChatViewModel(
     private val mcpRegistry: com.newoether.agora.mcp.McpRegistry,
     // Process-scoped chat runtime shared by every client (see [ChatRuntime]).
     private val chatRuntime: ChatRuntime,
+    /** Folder sync shared by the settings page and the background worker. */
+    val chatSync: com.newoether.agora.data.sync.ChatSyncManager,
 ) : AndroidViewModel(application) {
 
     val settings: SettingsRepository = settingsRepository
@@ -218,6 +220,9 @@ class ChatViewModel(
             proxySettingsSynchronizer.start()
             startupMaintenance.start()
             localModelCatalogSynchronizer.start()
+            // One startup occurrence plus the hourly worker; the manager applies its own
+            // minimum interval, so repeated launches do not re-upload.
+            com.newoether.agora.service.ChatSyncWorker.schedule(getApplication<Application>())
         }
     }
 
@@ -297,6 +302,9 @@ class ChatViewModel(
 
     val conversations: StateFlow<List<ChatConversation>?> = convRepo.getAllConversations()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** Task execution runs, shown in the drawer behind its Tasks filter. Subscribed on demand. */
+    val taskRuns: StateFlow<List<ChatConversation>?> = convRepo.getTaskRuns()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val currentConversationId: StateFlow<String?> get() = selectionController.currentConversationId
     internal val currentSubagentFamily = observeSelectedSubagentFamily(
         selectedConversationId = currentConversationId,

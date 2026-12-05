@@ -447,6 +447,10 @@ SDK.
 
 `.agora` export/import supports selective categories. Third-party importers support
 ChatGPT and Claude exports. Auto backup uses WorkManager and configurable retention.
+Folder sync (`data/sync`, `ChatSyncManager`) keeps devices on one Storage Access Framework tree:
+each device uploads its own archive, and a pull imports only conversations whose
+`dataChangedAt` is newer than the local row through a filtered copy of that archive. Deletions
+travel as tombstones; media travels inside the archive; an optional passphrase seals the upload.
 
 Recovery rules:
 

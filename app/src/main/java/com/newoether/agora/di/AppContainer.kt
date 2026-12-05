@@ -14,6 +14,10 @@ import com.newoether.agora.data.repository.ConversationSettingsTransferCoordinat
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.data.repository.TaskRepository
 import com.newoether.agora.data.AutoBackupManager
+import com.newoether.agora.data.DataExporter
+import com.newoether.agora.data.DataImporter
+import com.newoether.agora.data.sync.ChatSyncManager
+import com.newoether.agora.data.sync.ChatSyncPreferenceStore
 import com.newoether.agora.api.LocalModelRuntime
 import com.newoether.agora.api.local.LocalProvider
 import com.newoether.agora.automation.AutomationScheduler
@@ -446,6 +450,32 @@ class AppContainer(
         AutoBackupManager(appContext, settingsManager, memoryManager, skillManager)
     }
 
+    // ── Folder Sync ───────────────────────────────────────────
+
+    val chatSyncManager: ChatSyncManager by lazy {
+        ChatSyncManager(
+            context = appContext,
+            settingsManager = settingsManager,
+            preferences = ChatSyncPreferenceStore(appContext.dataStore),
+            conversations = conversationRepository,
+            chatDao = chatDao,
+            exporter = DataExporter(appContext, settingsManager, memoryManager, skillManager),
+            importer = DataImporter(
+                appContext,
+                database,
+                chatDao,
+                settingsManager,
+                memoryManager,
+                skillManager,
+                conversationSettingsTransfers,
+            ),
+            scope = appScope,
+        ).also { manager ->
+            // Every user deletion becomes a tombstone so other devices converge on it.
+            conversationRepository.recordSyncedDeletions = manager::recordDeletions
+        }
+    }
+
     // Process-scoped chat runtime shared by every client (phone UI now, WebUI later).
     val chatRuntime: ChatRuntime by lazy {
         ChatRuntime(
@@ -679,6 +709,6 @@ class AppContainer(
             taskManager, loopManager, conversationExecutionCoordinator,
             automationExecutionGate, conversationStateRegistry, shellConfirmationController,
             askUserController,
-            mcpRegistry, chatRuntime,
+            mcpRegistry, chatRuntime, chatSyncManager,
         )
 }
