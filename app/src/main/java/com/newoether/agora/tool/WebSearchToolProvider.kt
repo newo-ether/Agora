@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -290,6 +291,83 @@ private fun normalizeExaRestPayload(root: JsonObject, numResults: Int): ExaSearc
     }
 }
 
+/** SpecStream answers a GET with the results inside `data.sources`, behind a Bearer key. */
+internal const val SPECSTREAM_SEARCH_URL = "https://api.specstream.ai/v1/web-search"
+
+/** `speed=fast` selects SpecStream's cheaper fast tier. */
+internal fun specstreamSearchUrl(query: String, numResults: Int): String {
+    val encodedQuery = java.net.URLEncoder.encode(query, Charsets.UTF_8.name())
+    return "$SPECSTREAM_SEARCH_URL?q=$encodedQuery&num=${numResults.coerceIn(1, 10)}&speed=fast"
+}
+
+/** The `error.message` of a SpecStream error body, or null when the body has none. */
+internal fun specstreamErrorMessage(responseBody: String): String? {
+    val root = runCatching { Json.parseToJsonElement(responseBody) as? JsonObject }.getOrNull()
+    val error = root?.get("error") as? JsonObject ?: return null
+    return (error["message"] as? JsonPrimitive)?.content?.takeIf(String::isNotBlank)
+}
+
+/**
+ * Results sit under `data.sources`, not at the top level. The description is `snippet`, or the
+ * page highlights joined when a source has no snippet. Sources without a URL are skipped.
+ */
+internal fun normalizeSpecStreamSearchResponse(
+    responseBody: String,
+    query: String,
+    numResults: Int,
+): String {
+    val root = Json.parseToJsonElement(responseBody) as? JsonObject
+    val data = root?.get("data") as? JsonObject
+    val sources = data?.get("sources") as? JsonArray
+        ?: return buildJsonObject {
+            put("type", "web_search")
+            put("query", query)
+            put("error", "no_results")
+        }.toString()
+
+    // A JSON null is a JsonPrimitive whose content is "null", so only string values count.
+    fun JsonElement?.text(): String =
+        (this as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty()
+
+    val seenUrls = HashSet<String>()
+    val normalizedResults = buildJsonArray {
+        var added = 0
+        for (element in sources) {
+            if (added >= numResults.coerceIn(1, 10)) break
+            val source = element as? JsonObject ?: continue
+            val url = source["url"].text()
+            if (url.isBlank() || !seenUrls.add(url)) continue
+            val snippet = source["snippet"].text()
+            val description = snippet.ifEmpty {
+                (source["highlights"] as? JsonArray)
+                    .orEmpty()
+                    .map { it.text() }
+                    .filter(String::isNotEmpty)
+                    .joinToString(" ")
+            }
+            add(buildJsonObject {
+                put("title", source["title"].text())
+                put("url", url)
+                put("description", description)
+            })
+            added++
+        }
+    }
+    if (normalizedResults.isEmpty()) {
+        return buildJsonObject {
+            put("type", "web_search")
+            put("query", query)
+            put("error", "no_results")
+        }.toString()
+    }
+
+    return buildJsonObject {
+        put("type", "web_search")
+        put("query", query)
+        put("results", normalizedResults)
+    }.toString()
+}
+
 internal fun kagiSearchRequestBody(query: String, numResults: Int): String =
     Json.encodeToString(
         buildJsonObject {
@@ -437,6 +515,7 @@ internal fun webSearchProviderDisplayName(provider: String): String = when (prov
     "serper" -> "Serper"
     "tavily" -> "Tavily"
     "exa" -> "Exa"
+    "specstream" -> "SpecStream"
     "searxng" -> "SearXNG"
     "duckduckgo" -> "DuckDuckGo"
     else -> "Brave Search"
@@ -570,6 +649,26 @@ class WebSearchToolProvider : ToolProvider {
                     }.toString()
                 }
                 return exaOutcomeToToolJson(normalizeExaSearchResponse(response.body, numResults), query)
+            }
+
+            if (provider == "specstream") {
+                val response = HttpClient.fetchModelsResponse(
+                    specstreamSearchUrl(query, numResults),
+                    mapOf(
+                        "Accept" to "application/json",
+                        "Authorization" to "Bearer $apiKey",
+                    ),
+                    callTimeoutMillis = Constants.NETWORK_TOOL_TIMEOUT_MS,
+                )
+                if (!response.isSuccessful) {
+                    return buildJsonObject {
+                        put("type", "web_search")
+                        put("query", query)
+                        put("error", "search_error")
+                        put("message", specstreamErrorMessage(response.body) ?: "HTTP ${response.code}")
+                    }.toString()
+                }
+                return normalizeSpecStreamSearchResponse(response.body, query, numResults)
             }
 
             val body = when (provider) {
