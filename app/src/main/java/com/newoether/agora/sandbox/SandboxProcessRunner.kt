@@ -1,5 +1,6 @@
 package com.newoether.agora.sandbox
 
+import com.newoether.agora.util.DebugLog
 import com.newoether.agora.util.SHELL_COMMAND_OUTPUT_MAX_BYTES
 import com.newoether.agora.util.readBoundedShellOutput
 import java.io.File
@@ -35,6 +36,10 @@ internal data class SandboxProcessIdentity(val pid: Int, val startTicks: String,
         }.getOrNull()
     }
 }
+
+/** How long a SIGKILLed process may take to reap before it is abandoned. */
+private const val TERMINATE_GRACE_MS = 5_000L
+private const val TERMINATE_LOG_TAG = "SandboxProcessRunner"
 
 /** Owns process teardown and output draining for both package commands and retained jobs. */
 internal object SandboxProcessRunner {
@@ -156,7 +161,14 @@ internal object SandboxProcessRunner {
         process.destroy()
         if (withTimeoutOrNull(2_000) { waitForExit(process) } == null) {
             process.destroyForcibly()
-            waitForExit(process)
+            // SIGKILL is not instantaneous, but it must never be waited for without a bound.
+            // A tracee stuck in uninterruptible IO never reaps, and terminate() runs under
+            // NonCancellable while the caller holds the shared mutation lock, so waiting here
+            // wedges every later command until the app is restarted. Give it a grace period,
+            // then abandon the corpse and let the caller report a timeout.
+            if (withTimeoutOrNull(TERMINATE_GRACE_MS) { waitForExit(process) } == null) {
+                DebugLog.w(TERMINATE_LOG_TAG, "Sandbox process did not reap after SIGKILL; abandoning it")
+            }
         }
     }
 }
