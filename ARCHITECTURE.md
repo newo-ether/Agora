@@ -394,7 +394,8 @@ The local persistence declarations are split by responsibility without creating 
 - `ChatAutomationDao.kt` owns the inherited Task and Loop row declarations;
 - `ChatDatabase.kt` is only the v22 Room composition root and migration chain.
 
-DataStore holds user settings, provider/model configuration, API-key references, appearance,
+DataStore holds user settings, provider/model configuration, per-model native context windows
+discovered during provider sync, API-key references, appearance,
 generation defaults, tool toggles, backup settings, and per-conversation overrides. `SecretCrypto`
 normally wraps secrets with an Android Keystore AES-256-GCM key, but legacy plaintext is accepted
 and encryption failure deliberately falls back to plaintext to avoid data loss; security/privacy

@@ -947,6 +947,19 @@ The shared default is `262,144` tokens (`256K`, using 1,024 tokens per K). It ap
 context budget is stored; explicit global/conversation values and legacy normalization remain
 authoritative. This default does not increase an embedded Local model's configured `nCtx`.
 
+The selected model's native context window is the effective ceiling. Model discovery carries
+optional provider-reported context metadata (`DiscoveredModel`); the sync persists it per fully
+qualified model ID atomically with the model catalog, and unknown stays unknown — it is never
+guessed from model names. The effective budget is `min(stored budget, native window)`: an unset
+budget follows the model's native window, an explicit global or conversation budget acts as the
+user's cap and is never overwritten by model switching, and when no metadata is available the
+stored budget is capped by the legacy `1,048,576` fallback ceiling with the shared default for an
+unset budget. A model's native window wins even when it is below `4,096`, which remains a UI
+selection floor only. Embedded Local models resolve their configured `nCtx` as the native window,
+and the dispatch-time clamp against `nCtx` stays the hard guarantee. Sliders and WebUI presets are
+derived from the native window (`ContextBudget.presetsFor`), including its exact maximum, and no
+preset above it is offered.
+
 Fixed request cost consists of the system prompt, complete enabled tool schemas, and the optional
 API-only initial USER prompt. MCP uses the three fixed entries in [mcp-tools.md](mcp-tools.md);
 directory data and discovered schemas are history result cost. Fixed cost is subtracted exactly once before

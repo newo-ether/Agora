@@ -4,9 +4,11 @@ Context settings control how much conversation history is available to each gene
 
 ## Context Window
 
-**Default Context Window** is a token budget, not a message count. Available presets range from **4K** to **1M** tokens; the default is **32K**.
+**Default Context Window** is a token budget, not a message count. The available range depends on the **selected model**: Agora reads each model's native context window from provider metadata where the provider reports one (for example OpenRouter's `context_length`, Gemini's `inputTokenLimit`, or OpenCode Go's `limit.context`), and the model's exact maximum becomes a selectable value even when it is not a standard preset. Models without metadata fall back to the previous **4K–1M** range with a **256K** default.
 
-The budget includes the provider-visible request: system instructions, enabled tool definitions, attachment text or stored image transcription, and the selected conversation branch. Agora estimates those costs locally, then keeps the newest complete messages that fit. A complete tool-call round is never split.
+A budget you configure is never raised automatically and is never overwritten by model switching: the effective budget is `min(configured budget, model's native context window)`. If you never configure one, the budget simply follows the selected model. Switching to a smaller model lowers the effective budget; switching back restores your earlier preference.
+
+The budget includes the provider-visible request: system instructions, enabled tool definitions, attachment text or stored image transcription, and the selected conversation branch. Agora estimates those costs locally, then keeps the newest complete messages that fit. A complete tool-call round is never split. Embedded local (llama.cpp) models always stay within their configured `nCtx` regardless of any metadata.
 
 The context indicator in the chat bottom bar shows estimated usage. The estimate can differ from the provider's final token accounting because tokenizers and provider-side formatting vary.
 
