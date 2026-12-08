@@ -76,6 +76,7 @@ internal class ProviderModelSyncController(
                     if (!providers.isConfigured(name, settings.resolveActiveKey(name) ?: "")) {
                         skippedProviderCount++
                         settings.saveAvailableModels(name, emptyList())
+                        settings.clearModelContextWindowsForProvider(name)
                         return@forEach
                     }
 

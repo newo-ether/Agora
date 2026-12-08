@@ -120,6 +120,7 @@ internal fun clearPortableSettings(prefs: MutablePreferences) {
     // Derived fetch state is never restored. Invalidate it when portable provider/model
     // configuration is replaced so stale results cannot masquerade as imported data.
     prefs.remove(AVAILABLE_MODELS_JSON)
+    prefs.remove(MODEL_CONTEXT_WINDOWS_JSON)
     prefs.remove(CUSTOM_ENDPOINT_RESOLUTIONS_JSON)
     prefs.remove(LAST_MODELS_FETCH_FINGERPRINT)
 }

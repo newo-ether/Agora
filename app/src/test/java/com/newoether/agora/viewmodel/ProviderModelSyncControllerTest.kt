@@ -218,6 +218,7 @@ class ProviderModelSyncControllerTest {
         every { settings.enabledModels } returns MutableStateFlow(enabled)
         coEvery { settings.getAvailableModels() } returns available
         coEvery { settings.saveAvailableModels(any(), any()) } returns Unit
+        coEvery { settings.clearModelContextWindowsForProvider(any()) } returns Unit
         coEvery { settings.saveLastModelsFetchFingerprint(any()) } returns Unit
         every { settings.setEnabledModels(any()) } just Runs
     }

@@ -31,6 +31,9 @@ import com.newoether.agora.data.providerNameShownByDefault
 import com.newoether.agora.data.PromptTemplateItem
 import com.newoether.agora.data.ProviderEditorDraft
 import com.newoether.agora.data.SettingsManager
+import com.newoether.agora.data.SettingsModelContextWindowStore
+import com.newoether.agora.data.contextBudgetSetting
+import com.newoether.agora.data.dataStore
 import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.data.McpServerConfig
 import com.newoether.agora.data.SystemPromptEntry
@@ -38,15 +41,10 @@ import com.newoether.agora.model.ModelId
 import com.newoether.agora.model.OpenAiServiceTiers
 import com.newoether.agora.model.ToolCallDisplayModes
 import com.newoether.agora.util.Constants
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 /**
  * Repository wrapping DataStore-backed SettingsManager.
@@ -67,8 +65,15 @@ class SettingsRepository(
 ) {
     internal val publication = SettingsFlowPublication(scope)
 
-    private val conversationSettingsState = ConversationSettingsState()
-    private val conversationSettingsWriteMutex = Mutex()
+    /** Per-model context-window cache; owned here because only the repository reads and writes it. */
+    private val modelContextWindowStore =
+        SettingsModelContextWindowStore(settingsManager.context.dataStore)
+
+    private val conversationSettingsPersistence = ConversationSettingsPersistence(
+        settingsManager = settingsManager,
+        scope = scope,
+        touchConversationData = touchConversationData,
+    )
 
     /**
      * Suspends until every settings StateFlow has received its first on-disk DataStore value.
@@ -110,6 +115,15 @@ class SettingsRepository(
     val activeSystemPromptId: StateFlow<String?> = publication.hot(settingsManager.activeSystemPromptId, null)
     val maxContextWindow: StateFlow<Int> =
         publication.hot(settingsManager.maxContextWindow, ContextBudget.DEFAULT_TOKENS)
+    /**
+     * Raw stored context budget; `null` means the user never configured one and the budget
+     * follows the selected model's native context window automatically. `maxContextWindow`
+     * keeps exposing the normalized value (default when unset) for existing consumers.
+     */
+    val contextBudgetSetting: StateFlow<Int?> = publication.hot(settingsManager.contextBudgetSetting, null)
+    /** Native context windows per fully qualified model id, from provider model sync. */
+    val modelContextWindows: StateFlow<Map<String, Int>> =
+        publication.hot(modelContextWindowStore.modelContextWindows, emptyMap())
     val visualizeContextRollout: StateFlow<Boolean> = publication.hot(settingsManager.visualizeContextRollout, false)
     val contextCompactEnabled: StateFlow<Boolean> = publication.hot(
         settingsManager.contextCompactEnabled,
@@ -226,7 +240,8 @@ class SettingsRepository(
     val defaultTopP: StateFlow<Float?> = publication.hot(settingsManager.defaultTopP, null)
     val defaultFrequencyPenalty: StateFlow<Float?> = publication.hot(settingsManager.defaultFrequencyPenalty, null)
     val defaultPresencePenalty: StateFlow<Float?> = publication.hot(settingsManager.defaultPresencePenalty, null)
-    val conversationSettings: StateFlow<Map<String, ConversationSettings>> = publication.conversationSettings(settingsManager, conversationSettingsState)
+    val conversationSettings: StateFlow<Map<String, ConversationSettings>> =
+        publication.conversationSettings(settingsManager, conversationSettingsPersistence.state)
     val themeMode: StateFlow<String> = publication.hot(settingsManager.themeMode, "FOLLOW_DEVICE")
     val amoledEnabled: StateFlow<Boolean> = publication.hot(settingsManager.amoledEnabled, false)
     val colorScheme: StateFlow<String> = publication.hot(settingsManager.colorScheme, DEFAULT_COLOR_SCHEME)
@@ -481,6 +496,9 @@ class SettingsRepository(
             settingsManager.saveCustomProviders(customProviders.value.filter { it.name != name })
             settingsManager.saveCustomEndpointResolution(name, null)
             settingsManager.saveAvailableModels(name, emptyList())
+            // Context metadata is keyed by the immutable provider ID, so it clears by that
+            // namespace even though the catalog key was the (mutable) provider name.
+            modelContextWindowStore.clearModelContextWindows(providerId)
             settingsManager.saveCustomModels(
                 customModels.value.filterTo(linkedSetOf()) {
                     ModelId.parse(it).providerName != providerId
@@ -506,78 +524,28 @@ class SettingsRepository(
         scope.launch { settingsManager.saveMcpServers(mcpServers.value.filter { it.id != serverId }) }
 
     fun setConversationSettings(convId: String, settings: ConversationSettings?) {
-        persistConversationSettings(conversationSettingsState.set(convId, settings))
+        conversationSettingsPersistence.set(convId, settings)
     }
 
     suspend fun setConversationSettingsAndAwait(
         convId: String,
         settings: ConversationSettings?,
     ) {
-        persistConversationSettingsWrite(conversationSettingsState.set(convId, settings))
+        conversationSettingsPersistence.setAndAwait(convId, settings)
     }
 
     suspend fun applyConversationSettingsImportAndAwait(
         imported: Map<String, ConversationSettings>,
         replace: Boolean,
     ) {
-        conversationSettingsWriteMutex.withLock {
-            val updated = conversationSettingsState.applyImport(imported, replace)
-            try {
-                settingsManager.saveConversationSettingsMap(updated)
-                conversationSettingsState.acceptPersisted(updated)
-            } catch (cancelled: CancellationException) {
-                val persisted = withContext(NonCancellable) {
-                    runCatching { settingsManager.conversationSettings.first() }.getOrNull()
-                }
-                persisted?.let(conversationSettingsState::acceptPersisted)
-                throw cancelled
-            } catch (error: Exception) {
-                runCatching { settingsManager.conversationSettings.first() }
-                    .getOrNull()
-                    ?.let(conversationSettingsState::acceptPersisted)
-                throw error
-            }
-        }
+        conversationSettingsPersistence.applyImportAndAwait(imported, replace)
     }
+
     fun updateConversationSettings(
         convId: String,
         update: (ConversationSettings) -> ConversationSettings,
     ) {
-        persistConversationSettings(conversationSettingsState.update(convId, update))
-    }
-
-    private fun persistConversationSettings(write: ConversationSettingsWrite) {
-        scope.launch {
-            try {
-                persistConversationSettingsWrite(write)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // The optimistic state is reconciled by persistConversationSettingsWrite.
-            }
-        }
-    }
-
-    private suspend fun persistConversationSettingsWrite(write: ConversationSettingsWrite) {
-        conversationSettingsWriteMutex.withLock {
-            if (!conversationSettingsState.isLatest(write)) return@withLock
-            try {
-                val persisted = settingsManager.saveConversationSettings(
-                    conversationId = write.conversationId,
-                    settings = write.settings,
-                )
-                touchConversationData(write.conversationId)
-                conversationSettingsState.complete(write, persisted)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                val persisted = runCatching {
-                    settingsManager.conversationSettings.first()
-                }.getOrNull()
-                conversationSettingsState.fail(write, persisted)
-                throw error
-            }
-        }
+        conversationSettingsPersistence.update(convId, update)
     }
 
     // ── Simple setting toggles ────────────────────────────────
@@ -759,6 +727,30 @@ class SettingsRepository(
     ) = settingsManager.clearLegacyCustomProviderNames(completed)
 
     suspend fun saveAvailableModels(provider: String, models: List<String>) = settingsManager.saveAvailableModels(provider, models)
+
+    /**
+     * Stable model-ID namespace prefix owned by [providerName]: a custom provider's models carry
+     * its immutable ID, every other provider's carry its own name. Used both to key per-model
+     * context-window metadata and to clear a provider's entries without touching others.
+     */
+    internal fun modelContextNamespace(providerName: String): String =
+        customProviders.value.firstOrNull { it.name == providerName }?.providerId ?: providerName
+
+    /** Atomic catalog + context-window metadata write used by provider model synchronization. */
+    suspend fun saveAvailableModelCatalog(
+        provider: String,
+        models: List<String>,
+        contextWindows: Map<String, Int>,
+    ) = modelContextWindowStore.saveAvailableModelCatalog(
+        provider = provider,
+        models = models,
+        contextWindows = contextWindows,
+        namespace = modelContextNamespace(provider),
+    )
+
+    /** Clears one provider's context-window metadata together with its catalog. */
+    suspend fun clearModelContextWindowsForProvider(providerName: String) =
+        modelContextWindowStore.clearModelContextWindows(modelContextNamespace(providerName))
     suspend fun saveCustomModels(models: Set<String>) = settingsManager.saveCustomModels(models)
     suspend fun saveModelAliases(aliases: Map<String, String>) = settingsManager.saveModelAliases(aliases)
     suspend fun updateStoredModelAlias(modelId: String, alias: String) =
