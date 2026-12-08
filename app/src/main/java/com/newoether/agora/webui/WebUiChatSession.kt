@@ -8,8 +8,6 @@ import com.newoether.agora.data.repository.updateConversationModel
 import com.newoether.agora.data.modelDisplayName
 import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.thinkingCapabilityForSelectedModel
-import com.newoether.agora.presentation.EffectiveConversationControls
-import com.newoether.agora.presentation.resolveEffectiveConversationControls
 import com.newoether.agora.presentation.withGenerationParameters
 import com.newoether.agora.presentation.validGenerationParameters
 import com.newoether.agora.viewmodel.CompactRequest
@@ -100,7 +98,9 @@ internal class WebUiChatSession(
     private val conversations: ConversationRepository,
     private val registry: ConversationStateRegistry,
     private val executionCoordinator: ConversationExecutionCoordinator,
-    private val settings: SettingsRepository,
+    internal val settings: SettingsRepository,
+    /** Resolves the selected model's native context window from provider metadata. */
+    internal val contextWindowForModel: (String) -> Int?,
     private val transfers: ConversationSettingsTransferCoordinator,
     attachmentProcessor: AttachmentImportProcessor,
     private val scope: CoroutineScope,
@@ -153,7 +153,7 @@ internal class WebUiChatSession(
 
     /** Model chosen on this browser's New Chat page; null follows the default model. */
     private val newChatModelId = MutableStateFlow<String?>(null)
-    private val newChatSettings = MutableStateFlow<ConversationSettings?>(null)
+    internal val newChatSettings = MutableStateFlow<ConversationSettings?>(null)
     private val newChatSystemPromptId = MutableStateFlow<String?>(null)
     private val selectedSystemPrompt = openId.flatMapLatest { id ->
         (if (id == null) newChatSystemPromptId else conversations.observeConversation(id).map { it?.systemPromptId })
@@ -169,7 +169,7 @@ internal class WebUiChatSession(
             { ModelId.parse(it).apiModelName.lowercase() },
         )).associateWith { modelDisplayName(it, aliases, providers, showProvider[it] != false) }
     }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
-    private val activeModel: StateFlow<Pair<String?, String>?> = openId.flatMapLatest { id ->
+    internal val activeModel: StateFlow<Pair<String?, String>?> = openId.flatMapLatest { id ->
         combine(
             if (id == null) newChatModelId else conversations.observeConversation(id).map { it?.modelId },
             settings.selectedModel,
@@ -182,31 +182,16 @@ internal class WebUiChatSession(
         settings.conversationSettings, newChatSettings, settings.codeExecutionEnabled, settings.googleSearchEnabled,
         settings.thinkingEnabled, settings.thinkingLevel, settings.thinkingBudgetEnabled, settings.thinkingBudgetTokens,
         settings.openAiServiceTierEnabled, settings.openAiServiceTier, settings.openAiResponsesApiEnabled,
-        settings.webSearchEnabled, settings.shellEnabled, settings.localLowContextModeEnabled, settings.maxContextWindow,
+        settings.webSearchEnabled, settings.shellEnabled, settings.localLowContextModeEnabled,
+        // The effective context budget follows the raw stored preference (null = automatic) and
+        // the selected model's metadata, so both must re-render the composer controls.
+        settings.contextBudgetSetting, settings.modelContextWindows, settings.localChatModels,
         settings.customProviders, settings.sandboxEnabled,
         settings.defaultTemperature, settings.defaultMaxTokens, settings.defaultTopP,
         settings.defaultFrequencyPenalty, settings.defaultPresencePenalty,
         settings.contextCompactModel, settings.contextCompactPrompt, settings.contextCompactRetainCount,
         selectedSystemPrompt, settings.systemPrompts, settings.activeSystemPromptId,
     )) { Unit }
-    private fun selectedProvider(id: String?): String {
-        val model = activeModel.value?.takeIf { it.first == id }?.second.orEmpty()
-        val reference = ModelId.parse(model).providerName
-        return providerDisplayName(reference, settings.customProviders.value)
-    }
-    private fun effectiveControls(id: String?): EffectiveConversationControls = resolveEffectiveConversationControls(
-        id, if (id == null) newChatSettings.value else settings.conversationSettings.value[id],
-        ConversationSettings(
-            contextWindow = settings.maxContextWindow.value, codeExecutionEnabled = settings.codeExecutionEnabled.value,
-            googleSearchEnabled = settings.googleSearchEnabled.value, thinkingEnabled = settings.thinkingEnabled.value,
-            thinkingLevel = settings.thinkingLevel.value, thinkingBudgetEnabled = settings.thinkingBudgetEnabled.value,
-            thinkingBudgetTokens = settings.thinkingBudgetTokens.value, webSearchEnabled = settings.webSearchEnabled.value,
-            shellEnabled = settings.shellEnabled.value, lowContextModeEnabled = settings.localLowContextModeEnabled.value,
-            openAiServiceTierEnabled = settings.openAiServiceTierEnabled.value, openAiServiceTier = settings.openAiServiceTier.value,
-        ),
-        selectedProvider(id),
-        settings.openAiResponsesApiEnabled.value, settings.customProviders.value,
-    )
 
     private val submission = ConversationComposerSubmissionController(
         scope = scope,
@@ -295,10 +280,16 @@ internal class WebUiChatSession(
                             draft.value.pdfPreviewProgress,
                             effectiveControls(selected.conversationId),
                             (if (selected.conversationId == null) newChatSettings.value else settings.conversationSettings.value[selected.conversationId]) ?: ConversationSettings(),
-                            ConversationSettings(contextWindow = settings.maxContextWindow.value,
-                                temperature = settings.defaultTemperature.value, maxTokens = settings.defaultMaxTokens.value,
-                                topP = settings.defaultTopP.value, frequencyPenalty = settings.defaultFrequencyPenalty.value,
-                                presencePenalty = settings.defaultPresencePenalty.value),
+                            ConversationSettings(
+                                contextWindow = effectiveGlobalContextBudget(
+                                    activeModel.value?.takeIf { it.first == selected.conversationId }?.second.orEmpty(),
+                                ),
+                                temperature = settings.defaultTemperature.value,
+                                maxTokens = settings.defaultMaxTokens.value,
+                                topP = settings.defaultTopP.value,
+                                frequencyPenalty = settings.defaultFrequencyPenalty.value,
+                                presencePenalty = settings.defaultPresencePenalty.value,
+                            ),
                             // Preserve Context pins the compact model to the conversation model,
                             // matching ChatManualCompactDialog.
                             CompactRequest(

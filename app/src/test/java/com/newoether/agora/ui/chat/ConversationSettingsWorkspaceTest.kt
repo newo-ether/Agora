@@ -19,7 +19,7 @@ class ConversationSettingsWorkspaceTest {
     fun pureProjectionPreservesOverridesProviderAvailabilityAndGlobalFeatureGates() {
         val override = ConversationSettings(thinkingEnabled = false, thinkingLevel = "high", thinkingBudgetTokens = 8192,
             webSearchEnabled = false, shellEnabled = true, openAiWebSearchEnabled = false, contextWindow = 65536)
-        val openai = resolveEffectiveConversationControls("a", override, global, Constants.PROVIDER_OPENAI, true, emptyList())
+        val openai = resolveEffectiveConversationControls("a", override, global, Constants.PROVIDER_OPENAI, true, emptyList(), nativeContextWindow = 1_048_576)
         assertEquals("a", openai.settingsOwnerId)
         assertEquals(false, openai.thinkingEnabled)
         assertEquals("high", openai.thinkingLevel)
@@ -30,13 +30,30 @@ class ConversationSettingsWorkspaceTest {
         assertEquals(false, openai.webSearchEnabled)
         assertEquals(false, openai.shellEnabled)
         assertEquals(false, openai.showLowContextMode)
+        // An explicit budget below the model's native window stays exactly as configured.
         assertEquals(65536, openai.contextWindow)
-        val local = resolveEffectiveConversationControls(null, null, global, Constants.PROVIDER_LOCAL, false, emptyList())
+        val local = resolveEffectiveConversationControls(null, null, global, Constants.PROVIDER_LOCAL, false, emptyList(), null)
         assertNull(local.settingsOwnerId)
         assertEquals(true, local.showLowContextMode)
         assertEquals(true, local.lowContextModeEnabled)
         assertEquals(false, local.openAiWebSearchAvailable)
         assertEquals(true, local.googleSearchEnabled)
+        // Unknown metadata keeps the stored preference as the effective budget.
+        assertEquals(32768, local.contextWindow)
+    }
+
+    @Test
+    fun effectiveBudgetFollowsTheModelWhenNoBudgetIsConfiguredAndClampsOversizedOnes() {
+        // Automatic: the model's native window is the budget, including non-power-of-two windows.
+        val automaticGlobal = global.copy(contextWindow = null)
+        assertEquals(278_528, resolveEffectiveConversationControls(
+            null, null, automaticGlobal, Constants.PROVIDER_OPENAI, true, emptyList(), 278_528,
+        ).contextWindow)
+        // A stored preference above the native window is effectively clamped to the model.
+        assertEquals(278_528, resolveEffectiveConversationControls(
+            null, ConversationSettings(contextWindow = 1_048_576), global,
+            Constants.PROVIDER_OPENAI, true, emptyList(), 278_528,
+        ).contextWindow)
     }
     @Test
     fun generationParameterTransformNormalizesLegacyContextAndPreservesCurrentToolValues() {

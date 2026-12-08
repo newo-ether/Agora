@@ -64,6 +64,13 @@ object UpdateChecker {
     }
 
     /**
+     * Own-app update probe: resolves the installed version and checks GitHub. Split from
+     * ChatViewModel so the version lookup lives with the checker that consumes it.
+     */
+    suspend fun checkForUpdates(context: android.content.Context): UpdateInfo? =
+        check(context.currentAppVersionName())
+
+    /**
      * Compare two semver strings (e.g. "1.0.10" vs "1.0.9").
      * Returns positive if [a] > [b], negative if [a] < [b], 0 if equal.
      */
@@ -79,3 +86,11 @@ object UpdateChecker {
         return 0
     }
 }
+
+/** The installed version name, or "?" when the package manager cannot answer. */
+internal fun android.content.Context.currentAppVersionName(): String =
+    try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+    } catch (_: Exception) {
+        "?"
+    }

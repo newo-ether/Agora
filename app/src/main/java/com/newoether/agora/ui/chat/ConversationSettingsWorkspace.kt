@@ -34,14 +34,19 @@ internal fun effectiveConversationControls(
     val openAiResponsesApiEnabled by viewModel.settings.openAiResponsesApiEnabled.collectAsState()
     val globalWebSearch by viewModel.settings.webSearchEnabled.collectAsState()
     val globalShell by viewModel.settings.shellEnabled.collectAsState()
-    val maxContextWindow by viewModel.settings.maxContextWindow.collectAsState()
+    // Raw stored budget (null = automatic). The two flow subscriptions below exist only so
+    // recomposition follows every source contextWindowForModel reads for its current values.
+    val contextBudgetSetting by viewModel.settings.contextBudgetSetting.collectAsState()
+    viewModel.settings.modelContextWindows.collectAsState().value
+    viewModel.settings.localChatModels.collectAsState().value
     val selectedProviderName = viewModel.getProviderForModel(selectedModel)
+    val nativeContextWindow = viewModel.contextWindowForModel(selectedModel)
     val globalTierEnabled by viewModel.settings.openAiServiceTierEnabled.collectAsState()
     val globalTier by viewModel.settings.openAiServiceTier.collectAsState()
     return resolveEffectiveConversationControls(
         settingsOwnerId, conversationOverride,
         ConversationSettings(
-            contextWindow = maxContextWindow, codeExecutionEnabled = globalCodeExecution,
+            contextWindow = contextBudgetSetting, codeExecutionEnabled = globalCodeExecution,
             googleSearchEnabled = globalGoogleSearch, thinkingEnabled = globalThinkingEnabled,
             thinkingLevel = globalThinkingLevel, thinkingBudgetEnabled = globalThinkingBudgetEnabled,
             thinkingBudgetTokens = globalThinkingBudgetTokens, webSearchEnabled = globalWebSearch,
@@ -49,5 +54,6 @@ internal fun effectiveConversationControls(
             openAiServiceTierEnabled = globalTierEnabled, openAiServiceTier = globalTier,
         ),
         selectedProviderName, openAiResponsesApiEnabled, customProviders,
+        nativeContextWindow,
     )
 }
