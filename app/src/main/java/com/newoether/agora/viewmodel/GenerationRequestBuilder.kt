@@ -204,13 +204,18 @@ class GenerationRequestBuilder(
             ?: ConversationSettings()
         return resolveEffectiveConversationSettings(overrides)
     }
+
+    /**
+     * Resolves the user-configured generation settings for one conversation. `contextWindow`
+     * stays null while the user has not configured a budget, which is the automatic mode that
+     * follows the selected model's native window; it is resolved to an effective budget only
+     * where the model is known ([buildGenerationPair], UI controls) — not here.
+     */
     private fun resolveEffectiveConversationSettings(
         overrides: ConversationSettings,
     ): ConversationSettings {
         return ConversationSettings(
-            contextWindow = ContextBudget.normalize(
-                overrides.contextWindow ?: settings.maxContextWindow.value
-            ),
+            contextWindow = overrides.contextWindow ?: settings.contextBudgetSetting.value,
             temperature = overrides.temperature ?: settings.defaultTemperature.value,
             maxTokens = overrides.maxTokens ?: settings.defaultMaxTokens.value,
             topP = overrides.topP ?: settings.defaultTopP.value,
@@ -521,8 +526,12 @@ class GenerationRequestBuilder(
             modelId = apiModelId,
             apiKey = activeKey,
             effectiveSystemPrompt = resolvedSystemPrompt,
-            maxContextWindow = ContextBudget.normalize(
-                effectiveSettings.contextWindow ?: settings.maxContextWindow.value
+            // The selected model's native context window is the ceiling; the stored budget is
+            // the user's deliberate cap (null = follow the model). Resolved here — the one
+            // place that owns provider-visible request budgeting — and frozen for the Run.
+            maxContextWindow = ContextBudget.effectiveTokens(
+                userBudget = effectiveSettings.contextWindow,
+                nativeWindow = providerRegistry.contextWindowForModel(modelId),
             ),
             codeExecutionEnabled = if (lowContextModeEnabled) false
             else effectiveSettings.codeExecutionEnabled ?: settings.codeExecutionEnabled.value,
