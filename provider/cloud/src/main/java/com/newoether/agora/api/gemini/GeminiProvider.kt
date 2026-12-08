@@ -240,7 +240,7 @@ class GeminiProvider(
     override val name: String = Constants.PROVIDER_GOOGLE,
     override val defaultBaseUrl: String = "https://generativelanguage.googleapis.com/v1beta",
 ) : LlmProvider {
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
+    internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
 
     override fun generateResponse(
         messages: List<ChatMessage>,
@@ -768,25 +768,9 @@ class GeminiProvider(
         }
     }.flowOn(Dispatchers.IO)
 
-    override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> = kotlinx.coroutines.withContext(Dispatchers.IO) {
-        val effectiveBaseUrl = baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
-        val finalUrlString = if (effectiveBaseUrl.contains("/v1") || effectiveBaseUrl.contains("/v1beta")) {
-            "$effectiveBaseUrl/models"
-        } else {
-            "$effectiveBaseUrl/v1beta/models"
-        }
+    override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> =
+        fetchGeminiModelsWithMetadata(apiKey, baseUrl).map { it.id }
 
-        val responseText = HttpClient.fetchModelsResponse(
-            finalUrlString,
-            mapOf("x-goog-api-key" to apiKey),
-        ).requireModelFetchBody()
-        val models = decodeModelFetchResponse {
-            json.decodeFromString<ModelListResponse>(responseText)
-                .models
-                .filter { it.supportedGenerationMethods.contains("generateContent") }
-                .map { it.name.removePrefix("models/") }
-        }
-        if (models.isEmpty()) throw ModelFetchEmptyResultException()
-        models
-    }
+    override suspend fun fetchModelsWithMetadata(apiKey: String, baseUrl: String?): List<DiscoveredModel> =
+        fetchGeminiModelsWithMetadata(apiKey, baseUrl)
 }

@@ -368,7 +368,30 @@ data class OpenAiModelListResponse(
 )
 
 @Serializable
-data class OpenAiModelInfo(val id: String)
+data class OpenAiModelInfo(
+    val id: String,
+    /**
+     * OpenRouter and several compatible endpoints report the native context window as
+     * `context_length`; plain OpenAI lists omit it. Decoded leniently as raw JSON so a
+     * non-numeric or malformed value cannot fail whole-model parsing; see
+     * [asReportedContextWindowTokens].
+     */
+    @SerialName("context_length") val contextLength: JsonElement? = null,
+    /**
+     * OpenCode Go and compatible endpoints report the native window as `limit.context` (with
+     * `limit.output` kept separate from the input budget). Read leniently like [contextLength];
+     * a top-level [contextLength] wins when both are present.
+     */
+    val limit: JsonElement? = null,
+)
+
+/**
+ * Native context window reported by one OpenAI-compatible model entry, read leniently from every
+ * field spelling in use: `context_length` first, then `limit.context`. Null stays unknown.
+ */
+internal fun OpenAiModelInfo.contextWindowTokens(): Int? =
+    contextLength.asReportedContextWindowTokens()
+        ?: (limit as? JsonObject)?.get("context").asReportedContextWindowTokens()
 
 @Serializable
 data class OpenAiErrorResponse(val error: OpenAiError)

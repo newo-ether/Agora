@@ -171,6 +171,18 @@ data class ToolProperty(
     val required: List<String>? = null,
 )
 
+/**
+ * One model returned by provider model discovery, with optional reliable metadata.
+ *
+ * [contextWindowTokens] is the model's native context window exactly as the provider reports it;
+ * `null` stays unknown. It is never guessed from the model name, its generation, or external
+ * assumptions, so a model without metadata must not inherit another model's window.
+ */
+data class DiscoveredModel(
+    val id: String,
+    val contextWindowTokens: Int? = null,
+)
+
 interface LlmProvider {
     val name: String
     val defaultBaseUrl: String
@@ -185,4 +197,12 @@ interface LlmProvider {
     ): Flow<StreamEvent>
 
     suspend fun fetchModels(apiKey: String, baseUrl: String? = null): List<String>
+
+    /**
+     * Backward-compatible model discovery that also carries optional native context windows.
+     * The default implementation reuses [fetchModels] with no metadata, so providers whose
+     * list endpoint exposes nothing reliable keep working unchanged.
+     */
+    suspend fun fetchModelsWithMetadata(apiKey: String, baseUrl: String? = null): List<DiscoveredModel> =
+        fetchModels(apiKey, baseUrl).map { DiscoveredModel(it) }
 }
