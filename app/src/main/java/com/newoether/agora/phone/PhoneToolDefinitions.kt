@@ -35,7 +35,7 @@ internal fun phoneDefinitions(ctx: GenerationContext): List<ToolDefinition> {
         ), listOf("x", "y", "end_x", "end_y")),
         definition("phone_type", "Enter text into the focused field. Replaces the field's text with ACTION_SET_TEXT. Privileged modes fall back to key input for ASCII, or a paste that restores the previous clipboard, when the field rejects it.",
             screenshot + ("text" to ToolProperty("string", "Text to enter.")), listOf("text")),
-        definition("phone_key", "Press a navigation key.", screenshot + ("key" to ToolProperty("string", "back, home, or recents.")), listOf("key")),
+        definition("phone_key", "Press a navigation or Enter key.", screenshot + ("key" to ToolProperty("string", "back, home, recents, or enter.")), listOf("key")),
         definition("phone_app_launch", "Launch an allowed app by package name.", screenshot + ("package" to ToolProperty("string", "Installed package name.")), listOf("package")),
         definition("phone_app_list", "List launchable apps with labels and package names, filtered by app access control."),
     )

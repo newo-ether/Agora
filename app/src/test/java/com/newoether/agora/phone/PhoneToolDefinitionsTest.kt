@@ -35,6 +35,12 @@ class PhoneToolDefinitionsTest {
     }
 
     @Test
+    fun enterIsAdvertisedAsASupportedKey() {
+        val key = definitions().getValue("phone_key").function.parameters.properties.getValue("key")
+        assertEquals("back, home, recents, or enter.", key.description)
+    }
+
+    @Test
     fun captureAndTreeLimitsFollowTheSelectedMode() {
         val accessibility = definitions("accessibility")
         assertTrue(accessibility.getValue("phone_screenshot").function.description.contains("rate limited"))

@@ -102,7 +102,13 @@ internal class AndroidPhoneDevice(
         else command("input text ${phoneShellQuote(text.replace(" ", "%s"))}")
     }
     override suspend fun key(key: String) {
-        val code = when (key) { "back" -> 4; "home" -> 3; "recents" -> 187; else -> throw PhoneFailure("invalid_key") }
+        val code = when (key) {
+            "back" -> 4
+            "home" -> 3
+            "recents" -> 187
+            "enter" -> 66
+            else -> throw PhoneFailure("invalid_key")
+        }
         if (mode == "accessibility") accessibility().globalKey(key) else command("input keyevent $code")
     }
     override suspend fun launch(packageName: String) {

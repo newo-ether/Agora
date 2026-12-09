@@ -105,7 +105,21 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
     }
 
+    internal fun imeEnter() {
+        if (Build.VERSION.SDK_INT < 30) throw PhoneFailure("enter_requires_api_30")
+        val root = rootInActiveWindow ?: throw PhoneFailure("no_focused_field")
+        try {
+            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                ?: throw PhoneFailure("no_focused_field")
+            try {
+                val enter = AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER
+                if (!focused.performAction(enter.id)) throw PhoneFailure("key_failed")
+            } finally { focused.recycle() }
+        } finally { root.recycle() }
+    }
+
     internal fun globalKey(key: String) {
+        if (key == "enter") return imeEnter()
         val action = when (key) {
             "back" -> GLOBAL_ACTION_BACK
             "home" -> GLOBAL_ACTION_HOME

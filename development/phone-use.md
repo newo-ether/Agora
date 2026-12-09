@@ -104,7 +104,7 @@ Naming follows the built-in rule: domain prefix first, detail after (`phone_*`).
 | `phone_long_press` | Same targeting as tap, optional duration. |
 | `phone_swipe` | Start/end coordinates and duration. |
 | `phone_type` | Input text into the focused field. |
-| `phone_key` | `back`, `home`, `recents`. |
+| `phone_key` | `back`, `home`, `recents`, `enter`. |
 | `phone_app_launch` | Launch by package name. Subject to section 6. |
 | `phone_app_list` | Launchable apps (label + package), filtered by section 6. |
 
@@ -138,6 +138,9 @@ Rules:
 - Text input: Accessibility uses `ACTION_SET_TEXT` on the focused node. Shizuku/Root `input text`
   cannot carry non-ASCII; non-ASCII text uses clipboard set + paste, then restores the previous
   clipboard content.
+- Enter: Shizuku/Root and background displays inject `KEYCODE_ENTER` (66). Accessibility performs
+  `ACTION_IME_ENTER` on the focused input on Android 11/API 30+; older versions return
+  `enter_requires_api_30` instead of modifying the field's text.
 - Any `phone_*` call other than `phone_claim` without a lease held by the caller fails with
   `not_claimed` and performs no side effect.
 - For each Provider request, the shared immutable message projection retains at most the configured

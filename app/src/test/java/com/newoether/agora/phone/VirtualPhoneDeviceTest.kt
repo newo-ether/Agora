@@ -179,6 +179,17 @@ class VirtualPhoneDeviceTest {
         assertEquals("background_display_missing", pasteMissing.code)
     }
 
+    @Test fun virtualEnterTargetsTheBackgroundDisplay() = runTest {
+        val screen = mockk<PhoneVirtualScreen>()
+        val privileged = mockk<PhonePrivilegedConnection>()
+        coEvery { screen.ensureOpen() } returns 7
+        coEvery { privileged.command("shizuku", "input -d 7 keyevent 66") } returns byteArrayOf()
+
+        VirtualPhoneDevice(context, screen, privileged).key("enter")
+
+        coVerify(exactly = 1) { privileged.command("shizuku", "input -d 7 keyevent 66") }
+    }
+
     @Test fun phonePasteKeyCommandTargetsDisplayOnlyForVirtualDisplays() {
         assertEquals(listOf("input", "keyevent", "279"), phonePasteKeyCommand(Display.DEFAULT_DISPLAY))
         assertEquals(listOf("input", "-d", "7", "keyevent", "279"), phonePasteKeyCommand(7))
