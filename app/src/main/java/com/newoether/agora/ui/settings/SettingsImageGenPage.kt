@@ -62,6 +62,8 @@ private val IMAGE_MODEL_KEYWORDS = listOf(
     "hunyuan-image", "hunyuan-dit", "hunyuandit",
     // Zhipu
     "cogview",
+    // MiniMax
+    "minimax-h3-image", "h3-image",
     // Kuaishou
     "kolors",
     // Other vendors

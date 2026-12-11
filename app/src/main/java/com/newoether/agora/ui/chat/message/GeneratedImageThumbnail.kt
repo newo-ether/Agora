@@ -105,7 +105,7 @@ internal fun GeneratedImageThumbnail(
     LaunchedEffect(targetState) {
         presentedState = targetState
     }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(16.dp)
 
     Box(
         modifier = Modifier.fillMaxWidth(),
