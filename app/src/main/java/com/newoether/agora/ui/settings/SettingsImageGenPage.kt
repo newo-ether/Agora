@@ -64,8 +64,6 @@ private val IMAGE_MODEL_KEYWORDS = listOf(
     "cogview",
     // MiniMax
     "minimax-h3-image", "h3-image",
-    // OpenBMB (MiniCPM family)
-    "minicpm",
     // Kuaishou
     "kolors",
     // Other vendors
