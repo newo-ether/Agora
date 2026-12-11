@@ -71,10 +71,14 @@ class GenerationRetryErrorPersistenceTest {
         assertEquals("Partial answer", reopened.text)
         assertEquals(error, reopened.segments!!.single { it.type == "error" })
         assertEquals(error.content, assistantErrorContent(reopened, reopened.segments!!, "Fallback")?.errorText)
-        val projected = projectGenerationStatusesForApi(listOf(reopened)) { "display:$it" }.single()
-        assertEquals(Participant.MODEL, projected.participant)
-        assertEquals("Partial answer\n\n<generation_interrupted reason=\"stopped\">\n" +
-            "display:${error.content}\n</generation_interrupted>", projected.text)
+        val projected = projectGenerationStatusesForApi(listOf(reopened)) { "display:$it" }
+        assertEquals(2, projected.size)
+        assertEquals(Participant.MODEL, projected[0].participant)
+        assertEquals("Partial answer", projected[0].text)
+        val notice = projected[1]
+        assertEquals(Participant.USER, notice.participant)
+        assertEquals("<generation_interrupted reason=\"stopped\">\n" +
+            "display:${error.content}\n</generation_interrupted>", notice.text)
         assertEquals(MessageStatus.STOPPED, database.chatDao().getMessage("model")!!.status)
     }
 }

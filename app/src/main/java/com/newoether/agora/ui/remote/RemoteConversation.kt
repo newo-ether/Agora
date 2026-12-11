@@ -50,6 +50,7 @@ import com.newoether.agora.ui.components.AgoraExposedDropdownMenu
 internal fun RemoteConversation(
     state: RemoteState, vm: RemoteViewModel, settings: SettingsRepository, active: Boolean, onBack: () -> Unit,
     onMediaClick: (List<String>, Int) -> Unit,
+    onSnackbarOffsetChanged: (androidx.compose.ui.unit.Dp?) -> Unit = {},
 ) {
     val owner = state.owner ?: return
     val payloadOwner = state.payloadOwner ?: return
@@ -119,6 +120,10 @@ internal fun RemoteConversation(
             activeMenu = null
             showThinkingSheet = false
             showOpenAiServiceTierSheet = false
+            // Release the snackbar anchor the moment the page stops being current. Waiting for
+            // dispose would keep the composer-height padding through the whole exit transition,
+            // because GuardedAnimatedContent keeps outgoing pages composed until it finishes.
+            onSnackbarOffsetChanged(null)
         }
     }
     LaunchedEffect(owner, field) { snapshotFlow { field.text.toString() }.collect { vm.editDraft(owner, it) } }
@@ -174,6 +179,21 @@ internal fun RemoteConversation(
     val animatedScrollRequest by vm.animatedScrollRequest.collectAsState()
     var barHeightPx by remember { mutableFloatStateOf(0f) }
     val barHeight = with(density) { barHeightPx.toDp() }
+    // Publish the snackbar anchor to the app root with the same effect chat uses, so the
+    // snackbar floats above the chat bottom bar instead of covering it. Leaving the page
+    // clears the value (see the LaunchedEffect(active) above, which fires as soon as the
+    // back navigation starts); non-conversation Remote pages keep the nav-bar-inset placement.
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    SnackbarOffsetEffect(
+        drawerProgress = 0f,
+        isExpanded = expanded,
+        bottomBarHeight = barHeight,
+        settingsButtonTopDp = 80f,
+        bottomInset = maxOf(navBarBottom, with(density) { ime.toDp() }),
+        active = active,
+        onOffsetChanged = { onSnackbarOffsetChanged(it) },
+    )
+    DisposableEffect(Unit) { onDispose { onSnackbarOffsetChanged(null) } }
     val topBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
     var initiallyPositioned by remember(owner) { mutableStateOf(state.isDraft) }
     val switching = !initiallyPositioned
@@ -522,7 +542,6 @@ internal fun RemoteConversation(
                         voice.finishAndSend { vm.editDraft(owner, field.text.toString()); vm.send() }
                     } else
                     ComposerSendButton(isActionable = active && !stopping && !state.controlling && !state.controlPending && (showStop || !state.settingsPending) && !submitting &&
-                        !(attempt?.delivery == RemoteDelivery.UNKNOWN && attempt.receiptKind == "submitted_observed" && !showStop) &&
                         (if (showStop) state.canStop else state.canSend && (field.text.isNotBlank() || attachments.isNotEmpty())),
                         isBusy = submitting || stopping, showStop = showStop,
                         onBusyShown = { shownBusyAttempt = attempt?.clientId }) {

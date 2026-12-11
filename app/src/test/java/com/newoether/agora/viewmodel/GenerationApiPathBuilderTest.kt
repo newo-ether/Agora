@@ -243,7 +243,7 @@ class GenerationApiPathBuilderTest {
     }
 
     @Test
-    fun `stopped run remains an assistant before queued guidance in first openai request`() = runTest {
+    fun `stopped run keeps its partial answer on the assistant and moves the annotation to the user side`() = runTest {
         val repository = mockk<ConversationRepository>(relaxed = true)
         val builder = GenerationApiPathBuilder(
             conversations = repository,
@@ -268,10 +268,15 @@ class GenerationApiPathBuilderTest {
             ),
         )
 
-        assertEquals(listOf(oldUser.id, stoppedModel.id, queuedUser.id), path.messages.map { it.id })
+        assertEquals(
+            listOf(oldUser.id, stoppedModel.id, "api_interrupt_notice_stopped-model", queuedUser.id),
+            path.messages.map { it.id },
+        )
         assertEquals(Participant.MODEL, path.messages[1].participant)
-        assertTrue(path.messages[1].text.startsWith("partial answer"))
-        assertTrue(path.messages[1].text.contains("<generation_interrupted reason=\"stopped\" />"))
+        assertEquals("partial answer", path.messages[1].text)
+        assertFalse(path.messages[1].text.contains("<generation_interrupted"))
+        assertEquals(Participant.USER, path.messages[2].participant)
+        assertEquals("<generation_interrupted reason=\"stopped\" />", path.messages[2].text)
         val projected = projectGenerationInputMessages(
             messages = path.messages,
             includeImages = true,
@@ -287,7 +292,7 @@ class GenerationApiPathBuilderTest {
         val wire = Json.decodeFromJsonElement<List<OpenAiMessage>>(request.getValue("messages"))
         val wireText = wire.flatMap { it.content.orEmpty() }.mapNotNull { it.text }.joinToString("\n")
 
-        assertEquals(listOf("user", "assistant", "user"), wire.map { it.role })
+        assertEquals(listOf("user", "assistant", "user", "user"), wire.map { it.role })
         assertEquals(1, Regex(Regex.escape("partial answer")).findAll(wireText).count())
         assertEquals(1, Regex(Regex.escape("first guidance")).findAll(wireText).count())
         assertEquals(1, Regex(Regex.escape("second guidance")).findAll(wireText).count())
@@ -295,10 +300,15 @@ class GenerationApiPathBuilderTest {
             1,
             Regex(Regex.escape("<generation_interrupted reason=\"stopped\" />")).findAll(wireText).count(),
         )
+        // The annotation rides on a user turn; the assistant answer stays free of it.
+        val tagged = wire.filter { msg ->
+            msg.content.orEmpty().any { it.text.orEmpty().contains("<generation_interrupted") }
+        }
+        assertEquals(listOf("user"), tagged.map { it.role })
     }
 
     @Test
-    fun `failed run sends the formatted error once on the same assistant turn`() = runTest {
+    fun `failed run sends the formatted error once on a user-side notice`() = runTest {
         val repository = mockk<ConversationRepository>(relaxed = true)
         val displayedError = "Displayed provider failure"
         val builder = GenerationApiPathBuilder(
@@ -331,11 +341,20 @@ class GenerationApiPathBuilderTest {
             ),
         )
 
-        val failed = path.messages.single { it.id == failedModel.id }
-        assertEquals(Participant.MODEL, failed.participant)
-        assertEquals(MessageStatus.SUCCESS, failed.status)
-        assertEquals(1, Regex(Regex.escape(displayedError)).findAll(failed.text).count())
-        assertFalse(failed.text.contains(rawError))
+        // The failed row had no visible answer, so only its user-side notice remains.
+        assertTrue(path.messages.none { it.id == failedModel.id })
+        assertEquals(
+            listOf(oldUser.id, "api_interrupt_notice_failed-model", followUp.id),
+            path.messages.map { it.id },
+        )
+        val notice = path.messages[1]
+        assertEquals(Participant.USER, notice.participant)
+        assertEquals(1, Regex(Regex.escape(displayedError)).findAll(notice.text).count())
+        assertFalse(notice.text.contains(rawError))
+        assertEquals(
+            1,
+            Regex(Regex.escape("<generation_interrupted reason=\"error\">")).findAll(notice.text).count(),
+        )
         val request = captureProviderRequest(
             provider = CustomOpenAiProvider("provider", "https://example.test/v1"),
             messages = prepareMessages(path.messages, path.providerConfig.maxContextWindow),
@@ -343,7 +362,7 @@ class GenerationApiPathBuilderTest {
             config = path.providerConfig.copy(systemPrompt = null),
         )
         val wire = Json.decodeFromJsonElement<List<OpenAiMessage>>(request.getValue("messages"))
-        assertEquals(listOf("user", "assistant", "user"), wire.map { it.role })
+        assertEquals(listOf("user", "user", "user"), wire.map { it.role })
         val wireText = wire.flatMap { it.content.orEmpty() }.mapNotNull { it.text }.joinToString("\n")
         assertEquals(1, Regex(Regex.escape(displayedError)).findAll(wireText).count())
         assertFalse(wireText.contains(rawError))

@@ -313,19 +313,26 @@ class DurableSelectedContextLoaderTest {
             )
 
             assertEquals(
-                listOf(root.id, tool.id, result.id, failed.id, followUp.id),
+                listOf(
+                    root.id, tool.id, result.id, failed.id,
+                    "api_interrupt_notice_failed", followUp.id,
+                ),
                 loaded.messages.map { it.id },
             )
             val projectedFailure = loaded.messages.single { it.id == failed.id }
             assertEquals(Participant.MODEL, projectedFailure.participant)
             assertEquals(MessageStatus.SUCCESS, projectedFailure.status)
-            assertTrue(projectedFailure.text.startsWith("partial answer"))
+            assertEquals("partial answer", projectedFailure.text)
+            assertFalse(projectedFailure.text.contains("<generation_interrupted"))
+            assertFalse(projectedFailure.text.contains(rawErrorDetail))
+            val notice = loaded.messages.single { it.id == "api_interrupt_notice_failed" }
+            assertEquals(Participant.USER, notice.participant)
+            assertTrue(notice.text.contains("<generation_interrupted reason=\"error\">"))
             assertEquals(
                 1,
-                Regex(Regex.escape(displayedErrorDetail)).findAll(projectedFailure.text).count(),
+                Regex(Regex.escape(displayedErrorDetail)).findAll(notice.text).count(),
             )
-            assertFalse(projectedFailure.text.contains(rawErrorDetail))
-            assertTrue(projectedFailure.text.contains("<generation_interrupted reason=\"error\">"))
+            assertFalse(notice.text.contains(rawErrorDetail))
             val retainedSegments = Json.decodeFromString<List<MessageSegment>>(
                 requireNotNull(loaded.entities.single { it.id == failed.id }.toolCallJson),
             )
@@ -425,7 +432,12 @@ class DurableSelectedContextLoaderTest {
             ),
         )
         assertTrue(formatted)
-        assertTrue(loaded.messages.single().text.contains("formatted failure"))
+        assertEquals(
+            listOf(entity.id, "api_interrupt_notice_failed"),
+            loaded.messages.map { it.id },
+        )
+        assertEquals("partial", loaded.messages[0].text)
+        assertTrue(loaded.messages[1].text.contains("formatted failure"))
         assertEquals(entity.id, loaded.entities.single().id)
     }
 

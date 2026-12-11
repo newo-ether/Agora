@@ -772,7 +772,7 @@ class ShellClient(
         shellJobStartBody(command, timeoutMs, workdir, description),
     )
 
-    suspend fun listJobs(offset: Int = 0, limit: Int = 100): String =
+    suspend fun listJobs(offset: Int = 0, limit: Int = 10): String =
         encryptedPost("/jobs/list", shellJobListBody(offset, limit))
 
     suspend fun getJob(jobId: String): String =

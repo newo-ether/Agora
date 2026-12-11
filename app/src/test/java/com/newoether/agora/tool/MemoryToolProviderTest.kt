@@ -297,6 +297,55 @@ class MemoryToolProviderTest {
     }
 
     @Test
+    fun editOperationsRejectMissingKeysWithoutTouchingTheManager() = runTest {
+        // patch without new_string must not silently delete the matched text.
+        assertTrue(
+            provider.execute(
+                "memory_edit", """{"name":"notes.md","operation":"patch","old_string":"abc"}""", enabled,
+            ).contains("patch requires new_string"),
+        )
+        // JSON null counts as missing; a stray content key gets an explicit pointer.
+        assertTrue(
+            provider.execute(
+                "memory_edit", """{"name":"notes.md","operation":"patch","content":"x","old_string":"abc","new_string":null}""", enabled,
+            ).contains("patch requires new_string; content is only used by replace"),
+        )
+        assertTrue(
+            provider.execute("memory_edit", """{"name":"notes.md","operation":"replace"}""", enabled)
+                .contains("replace requires content"),
+        )
+        assertTrue(
+            provider.execute("memory_edit", """{"name":"notes.md","operation":"describe"}""", enabled)
+                .contains("describe requires description"),
+        )
+        assertTrue(
+            provider.execute("memory_edit", """{"name":"notes.md","operation":"rename"}""", enabled)
+                .contains("new_name"),
+        )
+        verify(exactly = 0) { memoryManager.editFile(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun patchWithExplicitEmptyNewStringStillDeletes() = runTest {
+        assertEquals(
+            "Edited",
+            provider.execute(
+                "memory_edit", """{"name":"notes.md","operation":"patch","old_string":"abc","new_string":""}""", enabled,
+            ),
+        )
+        verify {
+            memoryManager.editFile(
+                name = "notes.md",
+                content = null,
+                newName = null,
+                description = null,
+                oldString = "abc",
+                newString = "",
+            )
+        }
+    }
+
+    @Test
     fun activeMemoryUpdateRequiresAValidExplicitModeWithoutWritingOnFailure() = runTest {
         listOf(
             """{"content":"all"}""",
@@ -329,6 +378,39 @@ class MemoryToolProviderTest {
             ),
         )
         verify { memoryManager.updateActiveMemory("placeholder", "patch", "foo", "bar") }
+    }
+
+    @Test
+    fun activeMemoryUpdateRejectsMissingKeysWithoutWriting() = runTest {
+        assertTrue(
+            provider.execute("active_memory_update", """{"mode":"patch","old_string":"foo"}""", enabled)
+                .contains("patch requires new_string"),
+        )
+        assertTrue(
+            provider.execute(
+                "active_memory_update", """{"mode":"patch","content":"x","old_string":"foo"}""", enabled,
+            ).contains("content is only used by the replace, append and prepend modes"),
+        )
+        assertTrue(
+            provider.execute("active_memory_update", """{"mode":"replace"}""", enabled)
+                .contains("'content' is required"),
+        )
+        assertTrue(
+            provider.execute("active_memory_update", """{"mode":"replace","content":null}""", enabled)
+                .contains("'content' is required"),
+        )
+        verify(exactly = 0) { memoryManager.updateActiveMemory(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun activeMemoryPatchWithExplicitEmptyNewStringStillDeletes() = runTest {
+        assertEquals(
+            "Updated",
+            provider.execute(
+                "active_memory_update", """{"mode":"patch","old_string":"foo","new_string":""}""", enabled,
+            ),
+        )
+        verify { memoryManager.updateActiveMemory("", "patch", "foo", "") }
     }
 
     @Test

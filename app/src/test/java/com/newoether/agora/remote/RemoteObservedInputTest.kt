@@ -43,8 +43,9 @@ class RemoteObservedInputTest {
             submission.send()
             runCurrent()
             coVerify(exactly = 1) { client.sendReceipt("session", "original input", any(), emptyList()) }
-            assertEquals(RemoteDelivery.ACCEPTED, state.value.attempts[owner]?.delivery)
-            assertEquals("original input", state.value.drafts[owner])
+            // The native queue accepted the prompt like a terminal Enter press.
+            assertEquals(RemoteDelivery.DELIVERED, state.value.attempts[owner]?.delivery)
+            assertNull(state.value.drafts[owner])
             assertEquals(runtime, state.value.runtime)
         }
     }
@@ -69,7 +70,7 @@ class RemoteObservedInputTest {
         }
     }
 
-    @Test fun submittedKeepsDraftAndObservedClearsOnlyUnchangedText() = runTest {
+    @Test fun submittedSettlesAsDeliveredAndClearsOnlyTheUnchangedDraft() = runTest {
         for (editDraft in listOf(false, true)) {
             val state = MutableStateFlow(initial())
             val client = mockk<FiloClient>()
@@ -81,25 +82,21 @@ class RemoteObservedInputTest {
             val owner = state.value.owner!!
             submission.send()
             runCurrent()
-            val accepted = state.value.attempts[owner]!!
-            assertEquals(RemoteDelivery.ACCEPTED, accepted.delivery)
-            assertEquals("original input", state.value.drafts[owner])
-            submission.send()
-            runCurrent()
-            coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
+            val queued = state.value.attempts[owner]!!
+            assertEquals(RemoteDelivery.DELIVERED, queued.delivery)
             if (editDraft) state.value = state.value.copy(drafts = mapOf(owner to "later edit"))
-            submission.confirm(owner, accepted, listOf(RemoteInputReceipt(accepted.clientId,
+            submission.confirm(owner, queued, listOf(RemoteInputReceipt(queued.clientId,
                 messageId = "native-user", kind = "submitted_observed", state = "observed")))
             assertEquals(RemoteDelivery.DELIVERED, state.value.attempts[owner]?.delivery)
             assertEquals(if (editDraft) "later edit" else null, state.value.drafts[owner])
             val settled = state.value
-            submission.confirm(owner, accepted, listOf(RemoteInputReceipt(accepted.clientId,
+            submission.confirm(owner, queued, listOf(RemoteInputReceipt(queued.clientId,
                 kind = "submitted_observed", state = "unconfirmed")))
             assertEquals(settled, state.value)
         }
     }
 
-    @Test fun unknownBlocksFreshClientAndLateSubmittedCannotDowngradeUncertainty() = runTest {
+    @Test fun unknownTransportErrorKeepsDraftAndAllowsAnExplicitFreshSend() = runTest {
         val state = MutableStateFlow(initial())
         val client = mockk<FiloClient>()
         coEvery { client.sendReceipt(any(), any(), any(), any()) } throws IOException("response lost")
@@ -111,19 +108,45 @@ class RemoteObservedInputTest {
         val unknown = state.value.attempts[owner]!!
         assertEquals(RemoteDelivery.UNKNOWN, unknown.delivery)
         assertEquals("submitted_observed", unknown.receiptKind)
-        submission.confirm(owner, unknown, listOf(RemoteInputReceipt(unknown.clientId,
-            kind = "submitted_observed", state = "submitted")))
-        assertEquals(RemoteDelivery.UNKNOWN, state.value.attempts[owner]?.delivery)
+        assertEquals("original input", state.value.drafts[owner])
+        // An uncertain send never blocks the next explicit user send; each one
+        // carries its own fresh client identity and nothing replays automatically.
         submission.send()
         runCurrent()
-        coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
+        coVerify(exactly = 2) { client.sendReceipt(any(), any(), any(), any()) }
+        assertEquals(RemoteDelivery.UNKNOWN, state.value.attempts[owner]?.delivery)
+        assertEquals("original input", state.value.drafts[owner])
+        // A late receipt proving the first prompt entered the native queue no
+        // longer matches the newer attempt, so it cannot rewrite the composer.
+        val settled = state.value
         submission.confirm(owner, unknown, listOf(RemoteInputReceipt(unknown.clientId,
             turnId = "native-turn", kind = "submitted_observed", state = "observed")))
-        assertEquals(RemoteDelivery.DELIVERED, state.value.attempts[owner]?.delivery)
-        assertNull(state.value.drafts[owner])
+        assertEquals(settled, state.value)
     }
 
-    @Test fun encryptedTransportErrorsKeepSubmissionUnknownAndBlockBlindResend() = runTest {
+    @Test fun lateNativeQueueReceiptSettlesAnUncertainSendAsDelivered() = runTest {
+        val state = MutableStateFlow(initial())
+        val client = mockk<FiloClient>()
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } throws IOException("response lost")
+        val submission = RemoteSubmission(backgroundScope, state, { client }, { _, _ -> true }, { 1 },
+            { true }, {}, null, ScrollRequestCoordinator(), { _, _, _ -> RemoteFailure.NETWORK }, {}, { false })
+        val owner = state.value.owner!!
+        submission.send()
+        runCurrent()
+        val unknown = state.value.attempts[owner]!!
+        assertEquals(RemoteDelivery.UNKNOWN, unknown.delivery)
+        // Polling evidence that the prompt sits in the native queue is delivery.
+        submission.confirm(owner, unknown, listOf(RemoteInputReceipt(unknown.clientId,
+            kind = "submitted_observed", state = "submitted")))
+        assertEquals(RemoteDelivery.DELIVERED, state.value.attempts[owner]?.delivery)
+        assertNull(state.value.drafts[owner])
+        val settled = state.value
+        submission.confirm(owner, unknown, listOf(RemoteInputReceipt(unknown.clientId,
+            kind = "submitted_observed", state = "unconfirmed")))
+        assertEquals(settled, state.value)
+    }
+
+    @Test fun encryptedTransportErrorsKeepSubmissionUnknownAndNeverResendOnTheirOwn() = runTest {
         for (error in listOf(com.newoether.agora.util.ConchAuthenticationException("token"),
             com.newoether.agora.util.ConchServiceException("gateway"))) {
             val state = MutableStateFlow(initial())
@@ -140,9 +163,14 @@ class RemoteObservedInputTest {
             assertEquals("original input", state.value.drafts[owner])
             assertEquals(classifyRemoteFailure(error), notices.single().failure)
             assertEquals("delivery_unconfirmed", notices.single().code)
+            // Nothing retries on its own; only the next explicit send re-dispatches.
+            runCurrent()
+            assertEquals(1, notices.size)
             submission.send()
             runCurrent()
-            coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
+            coVerify(exactly = 2) { client.sendReceipt(any(), any(), any(), any()) }
+            assertEquals(RemoteDelivery.UNKNOWN, state.value.attempts[owner]?.delivery)
+            assertEquals("original input", state.value.drafts[owner])
         }
     }
 

@@ -14,14 +14,6 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -33,7 +25,6 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.util.withAppLocale
 import kotlinx.coroutines.CoroutineScope
@@ -81,8 +72,8 @@ internal class PhoneOverlay(
     private var removed = false
     val capturing = androidx.compose.runtime.mutableStateOf(false)
     val visible = androidx.compose.runtime.mutableStateOf(true)
-    /** True while the status strip draws on the background screen rather than the phone. */
-    private val stripOnDisplay = androidx.compose.runtime.mutableStateOf(false)
+    /** True while phone use runs on the background screen: no strip on the phone, touches pass through. */
+    private val backgroundMode = androidx.compose.runtime.mutableStateOf(false)
     private var questionWaiting = false
 
     init {
@@ -97,23 +88,13 @@ internal class PhoneOverlay(
         setViewTreeViewModelStoreOwner(this@PhoneOverlay)
     }
 
-    private fun addEffect(windows: WindowManager, viewContext: Context, keepScreenOn: Boolean, onDisplay: Boolean = false) {
+    private fun addEffect(windows: WindowManager, viewContext: Context, keepScreenOn: Boolean) {
         val effectView = composeView(viewContext)
         effectView.setContent { PhoneOverlayTheme(runtime.settings) {
+            // Border and cursor only. The background small window mirrors this display, so a status
+            // strip drawn here would look like content the phone itself rendered; the full-screen
+            // view carries its own top bar with the same status.
             PhoneEffect(runtime, this)
-            // The strip reports status where the AI acts; Stop lives in the notification and the
-            // chat. It vanishes in the same frame a capture starts, so no screenshot shows it. Full
-            // screen has its own bar with the same status, so the strip fades out there.
-            if (onDisplay) {
-                val fullscreen by runtime.fullscreen.collectAsState()
-                val motion = LocalAgoraMotionPolicy.current
-                val fade = if (motion.systemAnimationsDisabled) 0 else PHONE_CONTROL_FADE_MS
-                val shown by animateFloatAsState(if (fullscreen) 0f else 1f, tween(fade), label = "stripFullscreen")
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (capturing.value) 0f else shown }) {
-                    PhoneControls(runtime, epoch, {}, { _, _ -> }, visible = visible.value,
-                        questionsShown = false, interactive = false, animateThinking = false)
-                }
-            }
         } }
         val effectParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, effectType,
@@ -157,15 +138,15 @@ internal class PhoneOverlay(
                 } else displayContext
                 addEffect(windowContext.getSystemService(WindowManager::class.java),
                     windowContext.withAppLocale(runtime.settings.appLanguage.value),
-                    keepScreenOn = false, onDisplay = true)
+                    keepScreenOn = false)
             }.isSuccess
             if (placed) {
                 effectDisplayId = display.displayId
-                placeStrip(onDisplay = true)
+                setBackgroundMode(true)
                 return true
             }
         }
-        placeStrip(onDisplay = false)
+        setBackgroundMode(false)
         val windows = manager ?: return false
         runCatching { addEffect(windows, mainContext ?: context, keepScreenOn = true) }
         return false
@@ -187,12 +168,12 @@ internal class PhoneOverlay(
                 .maximumObscuringOpacityForTouch)
         } else 1f
         effectAlpha = windowAlpha
-        // The strip waits for the background screen instead of flashing on the phone until it opens.
-        stripOnDisplay.value = !effectOnPhone
+        // Background mode answers in chat, so the phone's own window carries no strip.
+        backgroundMode.value = !effectOnPhone
         val controls = composeView(localizedContext).also { control = it }
         controls.setContent { PhoneOverlayTheme(runtime.settings) {
             PhoneControls(runtime, epoch, ::focusable, ::bounds, visible = visible.value,
-                strip = !stripOnDisplay.value, questionsShown = !stripOnDisplay.value)
+                strip = !backgroundMode.value, questionsShown = !backgroundMode.value)
         } }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, type,
@@ -217,7 +198,7 @@ internal class PhoneOverlay(
             if (effectOnPhone) addEffect(windows, localizedContext, keepScreenOn = true)
             windows.addView(controls, params)
             controlWindow = PhoneControlWindow(controls, params, windows, operationAlpha = windowAlpha,
-                inputAllowed = touchRegion != null).also { it.idlePassThrough = stripOnDisplay.value }
+                inputAllowed = touchRegion != null).also { it.idlePassThrough = backgroundMode.value }
             controlScope.launch {
                 combine(runtime.lease.held.map { it?.takeIf { current -> current.epoch == epoch }?.owner }
                     .distinctUntilChanged(), runtime.askUser.requests) { owner, requests ->
@@ -234,16 +215,16 @@ internal class PhoneOverlay(
         } catch (error: Exception) { remove(); throw error }
     }
 
-    /** With the strip on the background screen the phone is the user's, so the control window lets touches through. */
-    private fun placeStrip(onDisplay: Boolean) {
-        stripOnDisplay.value = onDisplay
-        controlWindow?.idlePassThrough = onDisplay
+    /** In background mode the phone belongs to the user, so the control window lets touches through. */
+    private fun setBackgroundMode(background: Boolean) {
+        backgroundMode.value = background
+        controlWindow?.idlePassThrough = background
         updateQuestionPriority()
     }
 
     /** Background mode answers in chat; a question must never make the phone's window opaque or touchable. */
     private fun updateQuestionPriority() {
-        controlWindow?.showForUser(questionWaiting && !stripOnDisplay.value)
+        controlWindow?.showForUser(questionWaiting && !backgroundMode.value)
     }
 
     private fun bounds(key: String, value: ComposeRect?) {
@@ -337,8 +318,8 @@ internal class PhoneOverlay(
         }
 
     /**
-     * Capture for the background screen while the effect draws on it. The border stays; the cursor and
-     * the status strip are hidden, and a newer frame is awaited so the model never sees them.
+     * Capture for the background screen while the effect draws on it. The border stays; the cursor is
+     * hidden and a newer frame is awaited so the model never sees it.
      */
     suspend fun captureOnDisplay(
         screen: PhoneVirtualScreen,
@@ -349,7 +330,7 @@ internal class PhoneOverlay(
         try {
             val before = screen.frames.value
             capturing.value = true
-            if (cursorShown || stripOnDisplay.value) {
+            if (cursorShown || backgroundMode.value) {
                 frame()
                 frame()
                 screen.awaitFrameAfter(before, CURSOR_FRAME_TIMEOUT_MS)

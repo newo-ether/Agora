@@ -94,7 +94,7 @@ internal class PhoneUseRuntime(
         persist = { source -> withContext(Dispatchers.IO) {
             images.persistBitmap(source, "phone")
         } },
-        // On the background screen the controls stay on the phone; only the cursor is hidden.
+        // Background capture hides the cursor and awaits a fresh frame; the border stays.
         captured = { capture ->
             val screen = virtual
             val active = overlay

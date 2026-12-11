@@ -153,23 +153,39 @@ class SkillToolProvider(
             "skill_edit" -> {
                 val fileName = arg("name")
                 when (arg("operation").trim().lowercase()) {
-                    "replace" -> skillManager.editFile(
-                        name = fileName,
-                        content = arg("content"),
-                    )
+                    "replace" -> {
+                        val content = argOrNull(args, "content")
+                        if (content == null) {
+                            return@withContext ToolExecutionResult(
+                                "Error: replace requires content. " +
+                                    "Retry with the complete replacement text; an explicit empty string clears the file.",
+                                isError = true,
+                            )
+                        }
+                        skillManager.editFile(
+                            name = fileName,
+                            content = content,
+                        )
+                    }
                     "patch" -> {
                         val oldString = arg("old_string")
                         if (oldString.isEmpty()) {
                             return@withContext ToolExecutionResult(
                                 "Error: patch requires a non-empty old_string.", isError = true,
                             )
-                        } else {
-                            skillManager.editFile(
-                                name = fileName,
-                                oldString = oldString,
-                                newString = arg("new_string"),
+                        }
+                        val newString = argOrNull(args, "new_string")
+                        if (newString == null) {
+                            return@withContext ToolExecutionResult(
+                                missingNewStringError(args.containsKey("content"), "replace"),
+                                isError = true,
                             )
                         }
+                        skillManager.editFile(
+                            name = fileName,
+                            oldString = oldString,
+                            newString = newString,
+                        )
                     }
                     "rename" -> {
                         val newName = arg("new_name").takeIf(String::isNotBlank)
@@ -184,10 +200,20 @@ class SkillToolProvider(
                             )
                         }
                     }
-                    "describe" -> skillManager.editFile(
-                        name = fileName,
-                        description = arg("description"),
-                    )
+                    "describe" -> {
+                        val description = argOrNull(args, "description")
+                        if (description == null) {
+                            return@withContext ToolExecutionResult(
+                                "Error: describe requires description. " +
+                                    "Retry with the new description; an explicit empty string removes it.",
+                                isError = true,
+                            )
+                        }
+                        skillManager.editFile(
+                            name = fileName,
+                            description = description,
+                        )
+                    }
                     else -> return@withContext ToolExecutionResult(
                         "Error: operation must be replace, patch, rename, or describe.", isError = true,
                     )

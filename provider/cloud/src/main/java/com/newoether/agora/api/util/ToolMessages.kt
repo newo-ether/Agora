@@ -56,27 +56,59 @@ fun expandSelectedToolProtocolRows(
     return result
 }
 
+/** id prefix of the API-only user-side notice carrying terminal generation annotations. */
+const val INTERRUPT_NOTICE_ID_PREFIX = "api_interrupt_notice_"
+
 /**
- * Projects a durable terminal generation row as complete text on that same assistant turn.
+ * Projects durable terminal generation rows onto the Provider path.
  *
- * Room and UI state remain untouched. The API-only copy keeps any partial answer first, appends one
- * terminal annotation, and formats the selected persisted error detail through the same explicit
- * presentation function used by the gray error bar. Clearing UI/protocol-only payload from the
- * aggregate is safe because ApiPathAssembler emits durable tool protocol rows separately before
- * this visible model row.
+ * Room and UI state remain untouched. A stopped or failed row keeps any partial answer as a plain
+ * assistant turn. Its terminal annotation never rides along in that assistant text: a marker at the
+ * end of an assistant turn is read as something the assistant wrote and gets imitated at the end of
+ * later answers. Instead the annotations travel on one API-only USER notice per run of consecutive
+ * terminal rows ([INTERRUPT_NOTICE_ID_PREFIX]), placed immediately before the next USER turn, or
+ * appended at the end when no USER turn follows. The notice id prefix keeps it out of the user
+ * templates, so providers that merge consecutive user messages see the annotation as the prefix of
+ * the next user turn, outside the `<agora_user_message>` wrapper.
+ *
+ * The selected persisted error detail is formatted through the same explicit presentation function
+ * used by the gray error bar. A terminal row whose projection leaves no visible text is dropped:
+ * the notice already carries the annotation, and a whitespace-only assistant turn would be
+ * rejected by Anthropic's non-whitespace text rule. Clearing UI/protocol-only payload from the
+ * aggregate stays safe because ApiPathAssembler emits durable tool protocol rows separately
+ * before this visible model row.
  */
 fun projectGenerationStatusesForApi(
     messages: List<ChatMessage>,
     generationErrorFormatter: (String) -> String,
 ): List<ChatMessage> {
     if (messages.none(ChatMessage::isGenerationStatusMessage)) return messages
-    return messages.map { message ->
-        if (message.isGenerationStatusMessage()) {
-            message.asTerminalAssistantMessage(generationErrorFormatter)
-        } else {
-            message
+    val result = ArrayList<ChatMessage>(messages.size + 1)
+    val notices = mutableListOf<String>()
+    var noticeSource: ChatMessage? = null
+    fun flushNotices() {
+        val source = noticeSource ?: return
+        result += interruptedNoticeMessage(notices, source)
+        notices.clear()
+        noticeSource = null
+    }
+    for (message in messages) {
+        if (!message.isGenerationStatusMessage()) {
+            if (message.participant == Participant.USER && !message.isToolProtocolMessage()) {
+                flushNotices()
+            }
+            result += message
+            continue
+        }
+        val projection = message.terminalProjection(generationErrorFormatter)
+        notices += projection.notice
+        noticeSource = noticeSource ?: message
+        projection.visibleText?.let { visible ->
+            result += message.withTerminalProjection(visible)
         }
     }
+    flushNotices()
+    return result
 }
 
 private fun ChatMessage.isGenerationStatusMessage(): Boolean =
@@ -85,9 +117,14 @@ private fun ChatMessage.isGenerationStatusMessage(): Boolean =
             status == MessageStatus.ERROR ||
             status == MessageStatus.STOPPED)
 
-private fun ChatMessage.asTerminalAssistantMessage(
+private class TerminalProjection(
+    val notice: String,
+    val visibleText: String?,
+)
+
+private fun ChatMessage.terminalProjection(
     generationErrorFormatter: (String) -> String,
-): ChatMessage {
+): TerminalProjection {
     val isError = participant == Participant.ERROR || status == MessageStatus.ERROR
     val persistedError = segments
         ?.lastOrNull { it.type == "error" && it.content.isNotBlank() }
@@ -105,38 +142,53 @@ private fun ChatMessage.asTerminalAssistantMessage(
         persistedError != null && text.trim() == persistedError.trim() -> ""
         else -> text
     }
-    val terminalText = generationStatusEventText(
-        isError = isError,
-        errorDetail = errorDetail,
-    )
-    return copy(
-        text = listOf(partialAnswer, terminalText)
-            .filter(String::isNotBlank)
-            .joinToString("\n\n"),
-        images = emptyList(),
-        imageArtifacts = emptyMap(),
-        thoughts = null,
-        thoughtTitle = null,
-        tokenCount = 0,
-        tokenUsage = null,
-        status = MessageStatus.SUCCESS,
-        participant = Participant.MODEL,
-        thoughtTimeMs = null,
-        modelName = null,
-        toolCall = null,
-        segments = null,
-        attachmentMeta = null,
-        retryText = null,
+    return TerminalProjection(
+        notice = generationStatusEventText(isError = isError, errorDetail = errorDetail),
+        visibleText = partialAnswer.takeIf(String::isNotBlank),
     )
 }
+
+private fun ChatMessage.withTerminalProjection(visibleText: String): ChatMessage = copy(
+    text = visibleText,
+    images = emptyList(),
+    imageArtifacts = emptyMap(),
+    thoughts = null,
+    thoughtTitle = null,
+    tokenCount = 0,
+    tokenUsage = null,
+    status = MessageStatus.SUCCESS,
+    participant = Participant.MODEL,
+    thoughtTimeMs = null,
+    modelName = null,
+    toolCall = null,
+    segments = null,
+    attachmentMeta = null,
+    retryText = null,
+)
+
+/**
+ * The API-only USER message carrying [notices] for one run of consecutive terminal rows. It is
+ * never persisted, never templated, and never a tool-protocol row, so it only ever appears between
+ * an interrupted assistant turn and the next user input, or at the end of the path.
+ */
+internal fun interruptedNoticeMessage(notices: List<String>, source: ChatMessage): ChatMessage =
+    ChatMessage(
+        id = "$INTERRUPT_NOTICE_ID_PREFIX${source.id}",
+        parentId = source.parentId,
+        text = notices.joinToString("\n\n"),
+        participant = Participant.USER,
+        status = MessageStatus.SUCCESS,
+        timestamp = source.timestamp,
+    )
 
 private fun generationStatusEventText(
     isError: Boolean,
     errorDetail: String?,
 ): String {
-    // Deliberately machine-shaped rather than a sentence. The annotation sits at the end of an
-    // assistant turn, so prose here reads as something the assistant wrote and gets imitated at the
-    // end of later answers. A tag cannot be mistaken for the assistant's own wording.
+    // Deliberately machine-shaped rather than a sentence. Riding on the user side keeps the tag
+    // readable as application-generated state instead of conversation: the interrupted assistant
+    // never wrote it, and the model answering the next turn has no assistant-authored marker of
+    // its own to imitate.
     val reason = if (isError) "error" else "stopped"
     val detail = errorDetail?.takeIf(String::isNotBlank)
     return if (detail == null) {

@@ -610,9 +610,9 @@ class ShellToolProvider(
         val args = parseToolArgs(arguments)
         val path = arg(args, "path")
         if (path.isBlank()) return jsonError("file_write", "path is required")
-        val content = arg(args, "content")
-        // Whitespace-only content is legitimate; only a missing field is an error.
-        if (args["content"] !is JsonPrimitive) return jsonError("file_write", "content is required")
+        // Whitespace-only content is legitimate; a missing or JSON-null field is an error.
+        val content = argOrNull(args, "content")
+            ?: return jsonError("file_write", "content is required")
         if (content.toByteArray(Charsets.UTF_8).size > SHELL_FILE_WRITE_MAX_BYTES) {
             return jsonError("file_write", "content exceeds 1MB limit")
         }

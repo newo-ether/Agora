@@ -376,6 +376,7 @@ internal fun SnackbarOffsetEffect(
     bottomBarHeight: Dp,
     settingsButtonTopDp: Float,
     bottomInset: Dp,
+    active: Boolean = true,
     onOffsetChanged: (Dp) -> Unit,
 ) {
     val expandedCapsuleOffset = bottomInset + 74.dp
@@ -385,7 +386,10 @@ internal fun SnackbarOffsetEffect(
         val t = ((drawerProgress - 0.5f) * 2f).coerceIn(0f, 1f)
         (bottomBarHeight.value + (settingsButtonTopDp - bottomBarHeight.value) * t).dp
     }
-    LaunchedEffect(targetSnackbarOffset) { onOffsetChanged(targetSnackbarOffset) }
+    // An inactive page must not publish. Remote clears its anchor as soon as the back
+    // navigation starts and re-publishes when the page becomes current again, so `active`
+    // belongs to the effect key.
+    LaunchedEffect(active, targetSnackbarOffset) { if (active) onOffsetChanged(targetSnackbarOffset) }
 }
 
 internal fun answeringHapticEligible(

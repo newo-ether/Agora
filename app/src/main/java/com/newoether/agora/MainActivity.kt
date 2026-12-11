@@ -442,14 +442,16 @@ fun MainNavigation(
     var snackbarVersion by snackbarVersionState
     val accessibilityManager = LocalAccessibilityManager.current
     var chatSnackbarOffset by remember { mutableStateOf(0.dp) }
+    // The Remote conversation reports its composer height through the same effect as chat;
+    // other Remote pages keep the nav-bar-inset-only placement (null resets on leave).
+    var remoteSnackbarOffset by remember { mutableStateOf<androidx.compose.ui.unit.Dp?>(null) }
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // Full-screen media and text viewers, Settings, Tasks and Remote sit at the bottom (nav-bar
-    // inset only), like the Settings pages; in chat the snackbar floats above the bottom bar. The
-    // animateDpAsState below turns the change into a rise/fall animation.
-    val targetSnackbarPadding = if (showSettings || mediaPreviewTarget != null || textPreviewOpen || showTasks || showRemote) {
-        navBarPadding
-    } else {
-        chatSnackbarOffset
+    // Full-screen viewers, Settings and Tasks sit at the bottom (nav-bar inset only);
+    // chat and the Remote conversation float the snackbar above their bottom bar.
+    val targetSnackbarPadding = when {
+        showSettings || mediaPreviewTarget != null || textPreviewOpen || showTasks -> navBarPadding
+        showRemote -> remoteSnackbarOffset ?: navBarPadding
+        else -> chatSnackbarOffset
     }
     val snackbarBottomPadding by animateDpAsState(
         targetValue = targetSnackbarPadding,
@@ -609,6 +611,7 @@ fun MainNavigation(
                     onExitFinished = { topLevelPresentation.release(TopLevelPresentation.REMOTE) },
                     onMessage = viewModel::emitSnackbar,
                     onMediaClick = openMediaPreview,
+                    onSnackbarOffsetChanged = { remoteSnackbarOffset = it },
                 )
             }
 

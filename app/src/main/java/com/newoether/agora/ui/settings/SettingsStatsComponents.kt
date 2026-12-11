@@ -111,15 +111,25 @@ internal fun statsStaleAlpha(stale: Boolean): Float {
     return alpha
 }
 
+/** Solid capsule that shimmers while content is still arriving; the shared placeholder fill. */
+@Composable
+private fun Modifier.shimmerCapsule(height: Dp): Modifier =
+    clip(RoundedCornerShape(height / 2)).background(statsShimmerBrush())
+
 /** Grey block that stands in for a figure before the first count of this install finishes. */
 @Composable
 internal fun StatsPlaceholder(width: Dp, height: Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .size(width, height)
-            .clip(RoundedCornerShape(height / 2))
-            .background(statsShimmerBrush()),
-    )
+    Box(modifier.size(width, height).shimmerCapsule(height))
+}
+
+/**
+ * Fraction of the available width a shimmer capsule covers, for skeleton rows that stand in for
+ * text lines. The capsule height must match the line box it replaces so swapping in real content
+ * never moves the layout.
+ */
+@Composable
+internal fun ShimmerCapsule(fraction: Float, height: Dp, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth(fraction).height(height).shimmerCapsule(height))
 }
 
 /**

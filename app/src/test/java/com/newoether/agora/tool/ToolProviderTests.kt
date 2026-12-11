@@ -274,6 +274,30 @@ class ShellToolProviderTest {
         }
 
     @Test
+    fun fileWriteRejectsMissingOrNullContentBeforeBackendResolution() =
+        kotlinx.coroutines.test.runTest {
+            val ctx = GenerationContext(shellEnabled = true)
+            // An unknown server keeps the check side-effect free; the content error must still come first.
+            listOf(
+                """{"path":"/home/agora/a.txt","server":"no-such-server"}""",
+                """{"path":"/home/agora/a.txt","server":"no-such-server","content":null}""",
+                """{"path":"/home/agora/a.txt","server":"no-such-server","content":{"x":1}}""",
+            ).forEach { arguments ->
+                assertTrue(
+                    provider.execute("file_write", arguments, ctx).contains("content is required"),
+                )
+            }
+            // An explicit empty string is a legitimate write, so it passes the content check.
+            assertFalse(
+                provider.execute(
+                    "file_write",
+                    """{"path":"/home/agora/a.txt","server":"no-such-server","content":""}""",
+                    ctx,
+                ).contains("content is required"),
+            )
+        }
+
+    @Test
     fun conchFileEditSendsBooleanReplaceAllAndMapsResponse() = runBlocking {
         mockkStatic(Log::class)
         every { Log.isLoggable(any(), any()) } returns false

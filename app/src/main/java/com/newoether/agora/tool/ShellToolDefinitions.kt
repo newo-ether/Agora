@@ -93,7 +93,7 @@ internal object ShellToolDefinitions {
                             "description" to ToolProperty("string", SHELL_DESCRIPTION),
                             "server" to ToolProperty("string", standardServerDescription),
                             "offset" to ToolProperty("integer", "Zero-based page offset (default 0)."),
-                            "limit" to ToolProperty("integer", "Max jobs per page (default and max 100)."),
+                            "limit" to ToolProperty("integer", "Max jobs per page (default 10, max 100)."),
                         ),
                         required = jobRequired,
                     ),

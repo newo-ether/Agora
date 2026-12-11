@@ -13,7 +13,10 @@ fun projectAssistantImagesToLatestUserMessage(
 ): List<ChatMessage> {
     if (messages.isEmpty()) return messages
     val latestUserIndex = messages.indexOfLast {
-        it.participant == Participant.USER && !it.isToolProtocolMessage()
+        it.participant == Participant.USER && !it.isToolProtocolMessage() &&
+            // The terminal-generation notice is app-generated state, not a user turn; generated
+            // images still belong to the last real user message even when the notice trails it.
+            !it.id.startsWith(INTERRUPT_NOTICE_ID_PREFIX)
     }
     val generated = if (includeImages && latestUserIndex >= 0) {
         messages.asSequence().take(latestUserIndex)

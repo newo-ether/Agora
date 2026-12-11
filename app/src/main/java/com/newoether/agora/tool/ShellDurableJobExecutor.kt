@@ -168,7 +168,7 @@ internal class ShellDurableJobExecutor(
             )
         return try {
             val offset = (arg(args, "offset").toIntOrNull() ?: 0).coerceAtLeast(0)
-            val limit = arg(args, "limit").toIntOrNull()?.takeIf { it > 0 }?.coerceAtMost(100) ?: 100
+            val limit = arg(args, "limit").toIntOrNull()?.takeIf { it > 0 }?.coerceAtMost(100) ?: 10
             backend.listJobs(offset, limit)
         } catch (cancelled: CancellationException) {
             throw cancelled

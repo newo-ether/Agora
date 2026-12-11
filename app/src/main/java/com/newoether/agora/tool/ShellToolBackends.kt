@@ -81,7 +81,7 @@ internal sealed interface Backend {
     val supportsStandardTools: Boolean get() = device?.type != "ssh"
     suspend fun startJob(cmd: String, workdir: String, timeoutMs: Int, description: String = ""): String =
         error("Durable jobs are not supported on $serverName")
-    suspend fun listJobs(offset: Int = 0, limit: Int = 100): String =
+    suspend fun listJobs(offset: Int = 0, limit: Int = 10): String =
         error("Durable jobs are not supported on $serverName")
     suspend fun getJob(jobId: String): String = error("Durable jobs are not supported on $serverName")
     suspend fun stopJob(jobId: String, callTimeoutMillis: Long? = null): String =

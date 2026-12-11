@@ -33,14 +33,27 @@ class RemoteConversationSettingsTest {
             SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
     }
 
-    @Test fun unknownThinkingKeepsOriginalSliderAndUltraUsesNativeReadBack() {
+    @Test fun thinkingDisplayMappingPrefersCatalogDefaultThenMediumThenMiddle() {
+        assertNull(remoteThinkingDisplayLevel(emptyList(), "high"))
+        assertEquals("high", remoteThinkingDisplayLevel(listOf("none", "high", "ultra"), "high"))
+        // A catalog default the choices do not offer falls through to "medium", then to the middle tick.
+        assertEquals("high", remoteThinkingDisplayLevel(listOf("none", "high", "ultra"), "retired"))
+        assertEquals("medium", remoteThinkingDisplayLevel(listOf("low", "medium", "high"), "ultra"))
+        assertEquals("medium", remoteThinkingDisplayLevel(listOf("low", "medium", "high"), null))
+        assertEquals("high", remoteThinkingDisplayLevel(listOf("none", "high", "ultra"), null))
+    }
+
+    @Test fun nullEffortSitsOnTheMappedTickAndDragStillWritesExplicitValues() {
         var state by mutableStateOf(state())
         val changes = mutableListOf<String>()
         compose.setContent {
             MaterialTheme { Column { RemoteThinkingControl(state, true) { changes += it } } }
         }
-        assertUnknown()
+        // No catalog default and no "medium" among the choices, so the middle tick ("high") shows.
+        compose.onNodeWithText("High").assertExists()
         compose.onNodeWithText("Ultra").assertDoesNotExist()
+        compose.onNode(slider).assert(SemanticsMatcher.expectValue(
+            SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(1f, 0f..2f, 1)))
         compose.onNode(slider).performTouchInput { click(Offset(width * 0.9f, height * 0.5f)) }
         compose.runOnIdle { assertEquals(listOf("ultra"), changes); assertNull(state.selectedEffort) }
         compose.onNodeWithText("Ultra").assertExists()
@@ -50,7 +63,7 @@ class RemoteConversationSettingsTest {
         compose.onNodeWithText("Ultra").assertExists()
     }
 
-    @Test fun unknownTierAllowsExplicitDefaultThenFailureRestoresUnselectedPanel() {
+    @Test fun nullTierSitsOnDefaultAndGesturesStillWriteExplicitValues() {
         var state by mutableStateOf(state())
         val changes = mutableListOf<String?>()
         compose.setContent {
@@ -58,15 +71,16 @@ class RemoteConversationSettingsTest {
                 RemoteServiceTierControl(state, true, mapOf("priority" to "Priority")) { changes += it }
             } }
         }
-        assertUnknown()
-        compose.onNodeWithText("Default").assertDoesNotExist()
+        // The null tier already means the leading "Default" entry, so the slider sits on it.
+        compose.onNodeWithText("Default").assertExists()
+        compose.onNode(slider).assert(SemanticsMatcher.expectValue(
+            SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0f, 0f..1f, 0)))
+        // Dragging back onto the tick the null value already displays is a no-op, not a write.
         compose.onNode(slider).performTouchInput { click(Offset(width * 0.1f, height * 0.5f)) }
-        compose.runOnIdle { assertEquals(listOf<String?>(null), changes); assertFalse(state.serviceTierKnown) }
-        compose.runOnIdle { state = state.copy(settingsRevision = 1) }
-        assertUnknown()
-        compose.onNodeWithText("Default").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(changes.isEmpty()); assertFalse(state.serviceTierKnown) }
         compose.onNode(slider).performTouchInput { click(Offset(width * 0.9f, height * 0.5f)) }
-        compose.runOnIdle { assertEquals(listOf(null, "priority"), changes); assertNull(state.selectedServiceTier) }
+        compose.runOnIdle { assertEquals(listOf("priority"), changes); assertNull(state.selectedServiceTier) }
+        compose.onNodeWithText("Priority").assertExists()
         compose.runOnIdle {
             state = state.copy(runtime = state.runtime!!.copy(serviceTier = "priority", serviceTierKnown = true), settingsRevision = 2)
         }
@@ -75,79 +89,49 @@ class RemoteConversationSettingsTest {
             SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(1f, 0f..1f, 0)))
     }
 
-    @Test fun unknownSingletonThinkingAllowsGestureAndAccessibilityWithoutInventingCurrentValue() {
+    @Test fun singletonThinkingMapsNullToTheOnlyTickAndStaysReadOnly() {
         var state by mutableStateOf(state().copy(models = listOf(model.copy(reasoningEfforts = listOf("ultra")))))
         val changes = mutableListOf<String>()
         compose.setContent {
             MaterialTheme { Column { RemoteThinkingControl(state, true) { changes += it } } }
         }
-        assertUnknown()
-        compose.onNode(slider).assertIsEnabled()
-        compose.onNodeWithText("Ultra").assertDoesNotExist()
-        compose.runOnIdle { assertTrue(changes.isEmpty()); assertNull(state.selectedEffort) }
-        compose.onNode(slider).performTouchInput {
-            down(Offset(width * 0.9f, height * 0.5f))
-            moveTo(Offset(width * 0.6f, height * 0.5f))
-        }
-        compose.runOnIdle { assertTrue(changes.isEmpty()); assertNull(state.selectedEffort) }
+        // The single tick is both the mapped value and the only choice, so the panel follows its
+        // existing rule and locks the slider instead of leaving it blank.
         compose.onNodeWithText("Ultra").assertExists()
-        compose.onNode(slider).assert(SemanticsMatcher.expectValue(
-            SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0f, 0f..1f, 0)))
-        compose.onNode(slider).performTouchInput { up() }
-        compose.runOnIdle { assertEquals(listOf("ultra"), changes); assertNull(state.selectedEffort) }
-        compose.runOnIdle { state = state.copy(settingsRevision = 1) }
-        assertUnknown()
-        compose.onNodeWithText("Ultra").assertDoesNotExist()
-        compose.onNode(slider).performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(1f)) }
-        compose.runOnIdle { assertEquals(listOf("ultra", "ultra"), changes); assertNull(state.selectedEffort) }
-        compose.onNodeWithText("Ultra").assertExists()
-        compose.onNode(slider).assert(SemanticsMatcher.expectValue(
-            SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0f, 0f..1f, 0)))
-        compose.runOnIdle { state = state.copy(runtime = state.runtime!!.copy(effort = "ultra"), settingsRevision = 2) }
         compose.onNode(slider).assertIsNotEnabled()
-        compose.onNodeWithText("Ultra").assertExists()
+        compose.onNode(slider).assert(SemanticsMatcher.expectValue(
+            SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0f, 0f..1f, 0)))
         compose.onNode(slider).performTouchInput { click(Offset(width * 0.9f, height * 0.5f)) }
-        compose.runOnIdle { assertEquals(listOf("ultra", "ultra"), changes) }
+        compose.runOnIdle { assertTrue(changes.isEmpty()); assertNull(state.selectedEffort) }
+        compose.runOnIdle { state = state.copy(runtime = state.runtime!!.copy(effort = "ultra"), settingsRevision = 1) }
+        compose.runOnIdle { assertTrue(changes.isEmpty()); assertEquals("ultra", state.selectedEffort) }
+        compose.onNodeWithText("Ultra").assertExists()
+        compose.onNode(slider).assertIsNotEnabled()
     }
 
-    @Test fun unknownDefaultOnlyTierAllowsGestureAndAccessibilityUntilNativeReadBack() {
+    @Test fun defaultOnlyTierMapsNullToTheDefaultTickAndStaysReadOnly() {
         var state by mutableStateOf(state().copy(models = listOf(model.copy(serviceTiers = emptyList()))))
         val changes = mutableListOf<String?>()
         compose.setContent {
-            MaterialTheme { Column { RemoteServiceTierControl(state, true, emptyMap()) { changes += it } } }
+            MaterialTheme { Column {
+                RemoteServiceTierControl(state, true, emptyMap()) { changes += it }
+            } }
         }
-        assertUnknown()
-        compose.onNode(slider).assertIsEnabled()
-        compose.onNodeWithText("Default").assertDoesNotExist()
-        compose.runOnIdle { assertTrue(changes.isEmpty()); assertFalse(state.serviceTierKnown) }
-        compose.onNode(slider).performTouchInput {
-            down(Offset(width * 0.9f, height * 0.5f))
-            moveTo(Offset(width * 0.6f, height * 0.5f))
-        }
-        compose.runOnIdle { assertTrue(changes.isEmpty()); assertFalse(state.serviceTierKnown) }
         compose.onNodeWithText("Default").assertExists()
-        compose.onNode(slider).assert(SemanticsMatcher.expectValue(
-            SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0f, 0f..1f, 0)))
-        compose.onNode(slider).performTouchInput { up() }
-        compose.runOnIdle { assertEquals(listOf<String?>(null), changes); assertFalse(state.serviceTierKnown) }
-        compose.runOnIdle { state = state.copy(settingsRevision = 1) }
-        assertUnknown()
-        compose.onNodeWithText("Default").assertDoesNotExist()
-        compose.onNode(slider).performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(1f)) }
-        compose.runOnIdle { assertEquals(listOf<String?>(null, null), changes); assertFalse(state.serviceTierKnown) }
-        compose.onNodeWithText("Default").assertExists()
-        compose.onNode(slider).assert(SemanticsMatcher.expectValue(
-            SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0f, 0f..1f, 0)))
-        compose.runOnIdle {
-            state = state.copy(runtime = state.runtime!!.copy(serviceTierKnown = true), settingsRevision = 2)
-        }
         compose.onNode(slider).assertIsNotEnabled()
-        compose.onNodeWithText("Default").assertExists()
+        compose.onNode(slider).assert(SemanticsMatcher.expectValue(
+            SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0f, 0f..1f, 0)))
         compose.onNode(slider).performTouchInput { click(Offset(width * 0.9f, height * 0.5f)) }
-        compose.runOnIdle { assertEquals(listOf<String?>(null, null), changes) }
+        compose.runOnIdle { assertTrue(changes.isEmpty()) }
+        compose.runOnIdle {
+            state = state.copy(runtime = state.runtime!!.copy(serviceTierKnown = true), settingsRevision = 1)
+        }
+        compose.onNodeWithText("Default").assertExists()
+        compose.onNode(slider).assertIsNotEnabled()
+        compose.runOnIdle { assertTrue(changes.isEmpty()) }
     }
 
-    @Test fun disabledUnknownSingletonControlsCannotWrite() {
+    @Test fun disabledControlsMapNullToTicksButCannotWrite() {
         val state = state().copy(models = listOf(model.copy(
             reasoningEfforts = listOf("ultra"), serviceTiers = emptyList(),
         )))
@@ -163,12 +147,12 @@ class RemoteConversationSettingsTest {
         sliders.assertCountEquals(2)
         for (index in 0..1) {
             sliders[index].assertIsNotEnabled().assert(SemanticsMatcher.expectValue(
-                SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
+                SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0f, 0f..1f, 0)))
                 .performTouchInput { click(Offset(width * 0.9f, height * 0.5f)) }
         }
         compose.runOnIdle { assertTrue(effortChanges.isEmpty()); assertTrue(tierChanges.isEmpty()) }
-        compose.onNodeWithText("Ultra").assertDoesNotExist()
-        compose.onNodeWithText("Default").assertDoesNotExist()
+        compose.onNodeWithText("Ultra").assertExists()
+        compose.onNodeWithText("Default").assertExists()
     }
 
     @Test fun optimisticChoicesRemainEditableAndFailureRestoresConfirmedValues() {

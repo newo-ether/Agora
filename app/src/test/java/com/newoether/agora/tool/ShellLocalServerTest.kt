@@ -416,14 +416,14 @@ class ShellLocalServerTest {
     fun sharedStorageJobReadsDoNotRequireMutationConfirmation() = runTest {
         val sharedContext = context.copy(sandboxSharedStorageEnabled = true)
         provider.confirm = { _, _, _, _, _ -> error("Read-only job observation must not request confirmation") }
-        coEvery { manager.listJobs(0, 100) } returns """{"jobs":[]}"""
+        coEvery { manager.listJobs(0, 10) } returns """{"jobs":[]}"""
         coEvery { manager.getJob("local-job") } returns job("local-job", "succeeded")
         invoke(Entry.ONE_SHOT, "shell_job_list", "{}", sharedContext)
         val fetched = invoke(Entry.ONE_SHOT, "shell_job_get", jobArguments(), sharedContext)
         val waited = invoke(Entry.EVENTS, "shell_job_wait", jobArguments(wait = true), sharedContext)
         assertEquals("succeeded", envelope(fetched).value("state"))
         assertEquals("succeeded", envelope(waited).getValue("result").jsonObject.value("state"))
-        coVerify(exactly = 1) { manager.listJobs(0, 100) }
+        coVerify(exactly = 1) { manager.listJobs(0, 10) }
         coVerify(exactly = 2) { manager.getJob("local-job") }
     }
 
@@ -458,7 +458,7 @@ class ShellLocalServerTest {
     @Test
     fun standardToolsExcludeSshAndCanResolveTheSoleLocalStandardServer() = runTest {
         val mixed = context.copy(shellDevices = listOf(ShellDeviceConfig(name = "ssh-only", type = "ssh", sshHost = "unused")))
-        coEvery { manager.listJobs(0, 100) } returns """{"jobs":[],"local_fixture":true}"""
+        coEvery { manager.listJobs(0, 10) } returns """{"jobs":[],"local_fixture":true}"""
         for (entry in Entry.entries) {
             assertEquals("true", envelope(invoke(entry, "shell_job_list", "{}", mixed)).value("local_fixture"))
             val image = invoke(entry, "file_view_image", imageArguments("relative.png"), mixed)
@@ -482,7 +482,7 @@ class ShellLocalServerTest {
                 assertTrue(result.text, result.text.contains("Unknown or unsupported server"))
             }
         }
-        coVerify(exactly = 2) { manager.listJobs(0, 100) }
+        coVerify(exactly = 2) { manager.listJobs(0, 10) }
         coVerify(exactly = 0) { manager.startJob(any(), any(), any(), any()) }
         coVerify(exactly = 0) { manager.getJob(any()) }
         coVerify(exactly = 0) { manager.stopJob(any()) }
