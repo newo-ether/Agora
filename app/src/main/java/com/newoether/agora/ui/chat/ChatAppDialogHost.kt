@@ -198,7 +198,7 @@ internal fun ChatAppDialogHost(
     }
 
     if (state.advancedVisible) {
-        ChatAdvancedSettingsDialog(viewModel = viewModel, onDismiss = state::dismissAdvanced)
+        ChatAdvancedSettingsDialog(viewModel = viewModel, selectedModel = selectedModel, onDismiss = state::dismissAdvanced)
     }
 
     if (state.toolsVisible) {

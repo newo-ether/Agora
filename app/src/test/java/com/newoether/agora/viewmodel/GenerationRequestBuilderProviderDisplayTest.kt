@@ -371,7 +371,7 @@ class GenerationRequestBuilderProviderDisplayTest {
                 )
             )
         )
-        every { settings.maxContextWindow } returns MutableStateFlow(128_000)
+        every { settings.contextBudgetSetting } returns MutableStateFlow(null)
         every { settings.defaultTemperature } returns MutableStateFlow(null)
         every { settings.defaultMaxTokens } returns MutableStateFlow(null)
         every { settings.defaultTopP } returns MutableStateFlow(null)
@@ -702,7 +702,9 @@ internal class RequestBuilderFixture(
         every { settings.enabledModels } returns MutableStateFlow(setOf(modelId))
         every { settings.subagentEnabledModels } returns MutableStateFlow(setOf(modelId))
         every { settings.subagentRecommendedModel } returns MutableStateFlow(null)
-        every { settings.maxContextWindow } returns MutableStateFlow(32_768)
+        // No configured budget and no model metadata: the legacy fallback behavior.
+        every { settings.contextBudgetSetting } returns MutableStateFlow(null)
+        every { providerRegistry.contextWindowForModel(any()) } returns null
         every { settings.defaultTemperature } returns MutableStateFlow(null)
         every { settings.defaultMaxTokens } returns MutableStateFlow(null)
         every { settings.defaultTopP } returns MutableStateFlow(null)

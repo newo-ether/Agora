@@ -32,6 +32,7 @@ import com.newoether.agora.service.AppForegroundTracker
 import com.newoether.agora.util.SnackbarEvent
 import com.newoether.agora.util.UpdateChecker
 import com.newoether.agora.util.UpdateInfo
+import com.newoether.agora.util.currentAppVersionName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -203,7 +204,7 @@ class ChatViewModel(
         StartupMaintenanceCoordinator(
             settings = settings,
             scope = viewModelScope,
-            currentVersion = ::getCurrentVersion,
+            currentVersion = { appContext.currentAppVersionName() },
             checkUpdate = UpdateChecker::check,
             onUpdateFound = { _updateDialogData.value = it },
             startAutoBackup = dataControl::startAutoBackup,
@@ -292,6 +293,9 @@ class ChatViewModel(
     val currentActiveModel: StateFlow<String> get() = selectionController.currentActiveModel
 
     fun getProviderForModel(modelId: String): String = providerRegistry.providerForModel(modelId)
+
+    /** Native context window of the model from provider metadata; null stays unknown. */
+    fun contextWindowForModel(modelId: String): Int? = providerRegistry.contextWindowForModel(modelId)
 
     // ── Auto Backup ───────────────────────────────────────────
 
@@ -672,14 +676,8 @@ class ChatViewModel(
         conversationUi.start()
     }
 
-    fun getCurrentVersion(): String {
-        return try { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }
-    }
-    suspend fun checkForUpdates(): UpdateInfo? {
-        return withContext(Dispatchers.IO) {
-            UpdateChecker.check(getCurrentVersion())
-        }
-    }
+    suspend fun checkForUpdates(): UpdateInfo? =
+        UpdateChecker.checkForUpdates(appContext)
     suspend fun semanticSearch(query: String, limit: Int = 20) =
         semanticSearchService.search(query, limit)
     suspend fun searchMessages(query: String, limit: Int = 20) = convRepo.searchMessages(query, limit)

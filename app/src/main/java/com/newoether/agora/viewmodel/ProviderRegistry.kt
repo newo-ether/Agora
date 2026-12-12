@@ -2,6 +2,7 @@ package com.newoether.agora.viewmodel
 import com.newoether.agora.data.repository.renameConfiguredProviderModelReferences
 
 import com.newoether.agora.api.DebugProvider
+import com.newoether.agora.api.DiscoveredModel
 import com.newoether.agora.api.LlmProvider
 import com.newoether.agora.api.ModelFetchEmptyResultException
 import com.newoether.agora.api.ModelFetchTimeoutException
@@ -53,13 +54,29 @@ internal fun createCustomProvider(
     }
 }
 
-internal fun prefixFetchedModels(
+/** One fetched model mapped to its stored catalog identity plus its optional native window. */
+internal data class PrefixedDiscoveredModel(
+    val modelId: String,
+    val contextWindowTokens: Int?,
+)
+
+/**
+ * Maps discovered models onto the fully qualified IDs Agora stores (custom providers carry their
+ * immutable ID, every other provider its own name; Gemini's "models/" prefix is dropped) and keeps
+ * each model's context metadata bound to that exact ID.
+ */
+internal fun prefixDiscoveredModels(
     providerName: String,
     customConfig: CustomProviderConfig?,
-    modelNames: List<String>,
-): List<String> {
+    models: List<DiscoveredModel>,
+): List<PrefixedDiscoveredModel> {
     val providerReference = customConfig?.providerId ?: providerName
-    return modelNames.map { "$providerReference:${it.removePrefix("models/")}" }
+    return models.map { model ->
+        PrefixedDiscoveredModel(
+            modelId = "$providerReference:${model.id.removePrefix("models/")}",
+            contextWindowTokens = model.contextWindowTokens,
+        )
+    }
 }
 
 internal fun customEndpointBaseUrlCandidates(
@@ -238,6 +255,25 @@ class ProviderRegistry(
     fun canonicalModelId(modelId: String): String =
         canonicalCustomModelId(modelId, settings.customProviders.value)
 
+    /**
+     * The selected model's native context window from reliable metadata, or null while unknown.
+     *
+     * Embedded Local models resolve their configured `nCtx` — the one context limit a local
+     * template actually holds; the dispatch-time clamp against it remains the hard guarantee.
+     * Cloud models read the provider-synced metadata by exact fully qualified model ID, so a
+     * lookup can never inherit another model's (or provider's) window.
+     */
+    fun contextWindowForModel(modelId: String): Int? {
+        val canonical = canonicalModelId(modelId)
+        if (ModelId.parse(canonical).providerName == Constants.PROVIDER_LOCAL) {
+            return settings.localChatModels.value
+                .firstOrNull { it.modelId == canonical.substringAfter("${Constants.PROVIDER_LOCAL}:") }
+                ?.nCtx
+                ?.takeIf { it > 0 }
+        }
+        return settings.modelContextWindows.value[canonical]
+    }
+
     // ── Custom provider CRUD ──────────────────────────────────
     // Settings persists the config; the callbacks keep the live `providers` map in sync.
 
@@ -408,10 +444,10 @@ class ProviderRegistry(
         var lastFailure: Exception? = null
         for (candidate in candidates) {
             try {
-                val raw = withTimeout(Constants.MODEL_FETCH_TIMEOUT_MS) {
-                    provider.fetchModels(activeKey, candidate)
+                val discovered = withTimeout(Constants.MODEL_FETCH_TIMEOUT_MS) {
+                    provider.fetchModelsWithMetadata(activeKey, candidate)
                 }
-                if (raw.isEmpty()) throw ModelFetchEmptyResultException()
+                if (discovered.isEmpty()) throw ModelFetchEmptyResultException()
                 if (customConfig != null && candidate != null && baseUrl != null) {
                     val resolution = CustomEndpointResolution(
                         protocol = customConfig.protocol,
@@ -421,8 +457,14 @@ class ProviderRegistry(
                     runtimeEndpointResolutions[name] = resolution
                     settings.saveCustomEndpointResolution(name, resolution)
                 }
-                val prefixed = prefixFetchedModels(name, customConfig, raw)
-                settings.saveAvailableModels(name, prefixed)
+                // Model IDs and their context windows share one namespace and one atomic write,
+                // so a refreshed catalog can never pair with the previous metadata generation.
+                val prefixedWithWindow = prefixDiscoveredModels(name, customConfig, discovered)
+                val prefixed = prefixedWithWindow.map { it.modelId }
+                val contextWindows = prefixedWithWindow
+                    .mapNotNull { it.contextWindowTokens?.let { window -> it.modelId to window } }
+                    .toMap()
+                settings.saveAvailableModelCatalog(name, prefixed, contextWindows)
                 return prefixed
             } catch (error: TimeoutCancellationException) {
                 lastFailure = ModelFetchTimeoutException()
@@ -510,6 +552,7 @@ class ProviderRegistry(
         if (provider.tokenSource.signedIn) return fetchModelsForProvider(name)
         if (!settings.getAvailableModels()[name].isNullOrEmpty()) {
             settings.saveAvailableModels(name, emptyList())
+            settings.clearModelContextWindowsForProvider(name)
             val known = settings.getAvailableModels().values.flatten().toSet() + settings.customModels.value
             val enabled = settings.enabledModels.value.intersect(known)
             if (enabled != settings.enabledModels.value) settings.setEnabledModels(enabled)
@@ -544,6 +587,7 @@ class ProviderRegistry(
                         val existing = settings.getAvailableModels()[name]
                         if (!existing.isNullOrEmpty()) {
                             settings.saveAvailableModels(name, emptyList())
+                            settings.clearModelContextWindowsForProvider(name)
                             changed = true
                         }
                     }

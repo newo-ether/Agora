@@ -1,7 +1,6 @@
 package com.newoether.agora.data
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.DataMigration
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.edit
@@ -11,26 +10,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-
-/** Preserve the old presentation once, before any settings read or edit is admitted. */
-internal val modelProviderNamesMigration = object : DataMigration<Preferences> {
-    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
-        currentData[MODEL_PROVIDER_NAMES_JSON] == null
-
-    override suspend fun migrate(currentData: Preferences): Preferences {
-        if (!shouldMigrate(currentData)) return currentData
-        val aliases = runCatching {
-            Json.decodeFromString<Map<String, String>>(currentData[MODEL_ALIASES_JSON] ?: "{}")
-        }.getOrDefault(emptyMap())
-        return currentData.toMutablePreferences().apply {
-            this[MODEL_PROVIDER_NAMES_JSON] = Json.encodeToString(
-                aliases.filterValues(String::isNotBlank).mapValues { false },
-            )
-        }
-    }
-
-    override suspend fun cleanUp() = Unit
-}
 
 internal class SettingsModelPreferenceStore(
     private val dataStore: DataStore<Preferences>,
@@ -744,6 +723,7 @@ internal class SettingsModelPreferenceStore(
     suspend fun invalidatePortableModelCaches() {
         dataStore.edit { prefs ->
             prefs.remove(AVAILABLE_MODELS_JSON)
+            prefs.remove(MODEL_CONTEXT_WINDOWS_JSON)
             prefs.remove(CUSTOM_ENDPOINT_RESOLUTIONS_JSON)
             prefs.remove(LAST_MODELS_FETCH_FINGERPRINT)
         }

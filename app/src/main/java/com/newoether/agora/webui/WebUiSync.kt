@@ -87,6 +87,8 @@ internal class WebUiSync(
     private val executionCoordinator: ConversationExecutionCoordinator,
     private val hydration: ConversationMessagePayloadHydration,
     private val customProviders: StateFlow<List<CustomProviderConfig>>,
+    /** Resolves the selected model's native context window from provider metadata. */
+    private val contextWindowForModel: (String) -> Int?,
     private val display: Flow<WebDisplayContext>,
     /** Builds the [WebUiChatSession] of one connection inside that connection's scope. */
     private val openChatSession: (CoroutineScope) -> WebUiChatSession,
@@ -331,11 +333,17 @@ internal class WebUiSync(
                                             },
                                             buildJsonObject {
                                                 put("overrides", json.encodeToJsonElement(com.newoether.agora.data.ConversationSettings.serializer(), it.generationParameters.copy(contextWindow = it.generationParameters.contextWindow?.let(com.newoether.agora.model.ContextBudget::normalize))))
-                                                put("defaults", json.encodeToJsonElement(com.newoether.agora.data.ConversationSettings.serializer(), it.generationDefaults.copy(contextWindow = it.generationDefaults.contextWindow?.let(com.newoether.agora.model.ContextBudget::normalize))))
-                                                put("contextPresets", JsonArray(com.newoether.agora.model.ContextBudget.PRESETS.map(::JsonPrimitive)))
-                                                put("contextLabels", JsonArray(com.newoether.agora.model.ContextBudget.PRESETS.map { value -> JsonPrimitive(com.newoether.agora.model.ContextBudget.compactLabel(value)) }))
+                                                // Defaults already carry the effective budget for this
+                                                // model; only raw user overrides need normalization.
+                                                put("defaults", json.encodeToJsonElement(com.newoether.agora.data.ConversationSettings.serializer(), it.generationDefaults))
+                                                // The slider follows the conversation model: its exact
+                                                // native maximum is selectable, nothing above it.
+                                                val contextPresets = com.newoether.agora.model.ContextBudget
+                                                    .presetsFor(contextWindowForModel(it.modelId))
+                                                put("contextPresets", JsonArray(contextPresets.map(::JsonPrimitive)))
+                                                put("contextLabels", JsonArray(contextPresets.map { value -> JsonPrimitive(com.newoether.agora.model.ContextBudget.compactLabel(value)) }))
                                                 put("contextOverrideLabel", it.generationParameters.contextWindow?.let { value -> com.newoether.agora.model.ContextBudget.compactLabel(com.newoether.agora.model.ContextBudget.normalize(value)) })
-                                                put("contextDefaultLabel", com.newoether.agora.model.ContextBudget.compactLabel(com.newoether.agora.model.ContextBudget.normalize(it.generationDefaults.contextWindow)))
+                                                put("contextDefaultLabel", it.generationDefaults.contextWindow?.let(com.newoether.agora.model.ContextBudget::compactLabel))
                                                 put("maxTokensPresets", JsonArray(com.newoether.agora.presentation.advancedMaxTokensPresets.map(::JsonPrimitive)))
                                             },
                                             it.compactDefaults?.let { request -> buildJsonObject {
