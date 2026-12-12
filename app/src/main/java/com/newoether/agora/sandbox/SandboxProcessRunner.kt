@@ -156,6 +156,34 @@ internal object SandboxProcessRunner {
         }
     }
 
+
+    /** SIGKILL every descendant of [rootPid], leaves first. Best effort: failures are ignored. */
+    private fun killDescendants(rootPid: Long) {
+        if (rootPid <= 0L) return
+        val children = HashMap<Long, MutableList<Long>>()
+        val dirs = File("/proc").listFiles() ?: return
+        for (dir in dirs) {
+            val pid = dir.name.toLongOrNull() ?: continue
+            val stat = runCatching { File(dir, "stat").readText() }.getOrNull() ?: continue
+            val close = stat.lastIndexOf(')')
+            if (close < 0 || close + 2 >= stat.length) continue
+            val ppid = stat.substring(close + 2).trim().split(Regex("\\s+")).getOrNull(1)?.toLongOrNull() ?: continue
+            children.getOrPut(ppid) { ArrayList() }.add(pid)
+        }
+        val order = ArrayList<Long>()
+        fun walk(pid: Long, depth: Int) {
+            if (depth > 8) return
+            children[pid]?.forEach { child -> walk(child, depth + 1); order.add(child) }
+        }
+        walk(rootPid, 0)
+        for (pid in order.asReversed()) {
+            runCatching {
+                val killer = ProcessBuilder("kill", "-9", pid.toString()).start()
+                killer.waitFor()
+            }
+        }
+    }
+
     private suspend fun terminate(process: Process) = withContext(NonCancellable + Dispatchers.IO) {
         if (runCatching { process.exitValue() }.isSuccess) return@withContext
         process.destroy()
@@ -168,6 +196,10 @@ internal object SandboxProcessRunner {
             // then abandon the corpse and let the caller report a timeout.
             if (withTimeoutOrNull(TERMINATE_GRACE_MS) { waitForExit(process) } == null) {
                 DebugLog.w(TERMINATE_LOG_TAG, "Sandbox process did not reap after SIGKILL; abandoning it")
+                // A setsid'd child leaves the process group, so the group kill above cannot reach it.
+                // Walk /proc and SIGKILL the whole descendant tree, deepest first: an abandoned corpse
+                // that still holds the rootfs is what turns one timeout into a dead sandbox.
+                killDescendants(process.pid())
             }
         }
     }
