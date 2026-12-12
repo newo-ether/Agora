@@ -572,8 +572,9 @@ internal fun ChatTopBar(
 
                 Spacer(modifier = Modifier.width(16.dp))
 
-                // Actions capsule: optional in-call voice audio switcher, new chat, options menu.
-                val actionButtonCount = if (voiceAudioControl != null) 3 else 2
+                // Actions capsule: new chat, options menu; the new-chat slot crossfades into the
+                // in-call voice audio switcher while a Voice Chat session is open.
+                val actionButtonCount = 2
                 ChatTopBarCapsule(
                     modifier = Modifier
                         .fillMaxHeight()
@@ -585,8 +586,17 @@ internal fun ChatTopBar(
                     ) {
                         Spacer(modifier = Modifier.width(chatTopBarButtonInset))
                         if (trailingActions != null) trailingActions() else {
-                        IconButton(onClick = onNewChat, enabled = newChatEnabled, modifier = Modifier.size(chatTopBarButtonSize)) {
-                            Icon(Icons.Rounded.Add, contentDescription = newChatDescription ?: stringResource(R.string.new_chat), modifier = Modifier.size(30.dp))
+                        Crossfade(
+                            targetState = voiceAudioControl != null,
+                            label = "topBarVoiceSlot",
+                        ) { showVoiceSlot ->
+                            if (showVoiceSlot) {
+                                voiceAudioControl?.invoke()
+                            } else {
+                                IconButton(onClick = onNewChat, enabled = newChatEnabled, modifier = Modifier.size(chatTopBarButtonSize)) {
+                                    Icon(Icons.Rounded.Add, contentDescription = newChatDescription ?: stringResource(R.string.new_chat), modifier = Modifier.size(30.dp))
+                                }
+                            }
                         }
                         Box {
                             IconButton(
@@ -689,7 +699,6 @@ internal fun ChatTopBar(
                             }
                         }
                         }
-                        voiceAudioControl?.invoke()
                         Spacer(modifier = Modifier.width(chatTopBarButtonInset))
                     }
                 }

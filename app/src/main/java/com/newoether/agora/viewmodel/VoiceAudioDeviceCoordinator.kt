@@ -82,7 +82,9 @@ internal class VoiceAudioDeviceCoordinator(
             it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
                 it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
         }
-        val headset = outputs.any {
+        // Speech-to-text treats "headset mic" as anything but the phone's own mic, so a
+        // connected Bluetooth headset counts here too and the row stays available.
+        val headset = bluetooth || outputs.any {
             it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                 it.type == AudioDeviceInfo.TYPE_USB_HEADSET
         }

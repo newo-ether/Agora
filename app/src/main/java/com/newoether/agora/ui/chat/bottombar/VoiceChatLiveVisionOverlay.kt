@@ -154,6 +154,7 @@ internal fun ChatComposerWithVoiceChatHost(
         voiceChatDebugLabel = if (voicePhaseLabelEnabled && voiceChatState.isSessionOpen) {
             buildString {
                 append(voiceChatState.phase.name)
+                voiceChatState.turnDetail?.let { append(" / ${it.name.lowercase()}") }
                 if (voiceChatState.isMuted) append(" / muted")
             }
         } else null,

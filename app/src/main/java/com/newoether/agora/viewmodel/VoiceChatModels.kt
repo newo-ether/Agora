@@ -36,6 +36,14 @@ enum class VoiceChatPhase {
     AI_SPEAKING,
 }
 
+/** Finer sub-states of one captured voice turn, surfaced in the developer phase label. */
+enum class VoiceTurnDetail {
+    /** The end-of-turn detector captured a complete sentence; transcription is running. */
+    TRANSCRIBING,
+    /** The transcript is being submitted as a conversation message. */
+    SUBMITTING,
+}
+
 /** UI-facing snapshot of Voice Chat for the bottom bar capsule and live vision overlays. */
 data class VoiceChatUiState(
     val phase: VoiceChatPhase = VoiceChatPhase.IDLE,
@@ -45,6 +53,7 @@ data class VoiceChatUiState(
     val cameraFacingFront: Boolean = false,
     val screenPreview: Bitmap? = null,
     val boundOwnerId: String? = null,
+    val turnDetail: VoiceTurnDetail? = null,
 ) {
     val isConnecting: Boolean get() = phase == VoiceChatPhase.CONNECTING
     val isActive: Boolean get() = phase != VoiceChatPhase.IDLE && phase != VoiceChatPhase.CONNECTING

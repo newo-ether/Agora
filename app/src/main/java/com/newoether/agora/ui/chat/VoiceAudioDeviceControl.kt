@@ -69,10 +69,7 @@ internal fun VoiceAudioDeviceControl(
 
     Box {
         IconButton(
-            onClick = {
-                expanded = true
-                haptics.selection()
-            },
+            onClick = { expanded = true },
             modifier = Modifier.size(buttonSize),
         ) {
             Icon(

@@ -423,7 +423,7 @@ class VoiceChatController internal constructor(
                     latencyFiller.cancel()
                     bargeIn.beginHold()
                 }
-                _uiState.update { it.copy(phase = VoiceChatPhase.USER_SPEAKING) }
+                _uiState.update { it.copy(phase = VoiceChatPhase.USER_SPEAKING, turnDetail = null) }
             }
         }
 
@@ -444,6 +444,7 @@ class VoiceChatController internal constructor(
             if (sessionSeq.get() != mySession) return
             userSpeechActive = false
             speechGate.settle()
+            _uiState.update { it.copy(turnDetail = VoiceTurnDetail.TRANSCRIBING) }
             transcribeJob?.cancel()
             transcribeJob = scope.launch {
                 handleCapturedUtterance(mySession, pcm16Le, floatSamples, speechDurationMs)
@@ -512,7 +513,7 @@ class VoiceChatController internal constructor(
                 }
                 BargeInAction.STOP_ONLY -> {
                     bargeIn.commitHold("stop cue")
-                    _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
+                    _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING, turnDetail = null) }
                     return
                 }
                 BargeInAction.INTERRUPT_AND_SEND -> {
@@ -520,7 +521,7 @@ class VoiceChatController internal constructor(
                     if (transcript.isNotBlank()) {
                         submitVoiceTurn(mySession, transcript)
                     } else {
-                        _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
+                        _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING, turnDetail = null) }
                     }
                     return
                 }
@@ -561,7 +562,7 @@ class VoiceChatController internal constructor(
             isLoading.value -> VoiceChatPhase.THINKING
             else -> VoiceChatPhase.LISTENING
         }
-        _uiState.update { it.copy(phase = nextPhase) }
+        _uiState.update { it.copy(phase = nextPhase, turnDetail = null) }
         speechGate.settle()
     }
 
@@ -570,6 +571,7 @@ class VoiceChatController internal constructor(
         transcript: String,
     ) {
         if (sessionSeq.get() != mySession) return
+        _uiState.update { it.copy(turnDetail = VoiceTurnDetail.SUBMITTING) }
         if (isLoading.value) {
             // Sending a new turn is what interrupts the previous generation.
             stopGeneration()
@@ -606,11 +608,11 @@ class VoiceChatController internal constructor(
         if (!accepted) {
             prepared.discardFrame()
             synchronized(turnLock) { speechQueue.abandon() }
-            _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
+            _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING, turnDetail = null) }
             return
         }
 
-        _uiState.update { it.copy(phase = VoiceChatPhase.THINKING) }
+        _uiState.update { it.copy(phase = VoiceChatPhase.THINKING, turnDetail = null) }
         if (ttsConfig != null) {
             armReplyPipeline()
             // One short line if the reply stays silent past the configured wait. Reply text only drops
@@ -750,11 +752,7 @@ class VoiceChatController internal constructor(
             thinkingChimeJob?.cancel()
             thinkingChimeJob = null
             _uiState.update {
-                if (it.isActive && it.phase != VoiceChatPhase.USER_SPEAKING) {
-                    it.copy(phase = VoiceChatPhase.AI_SPEAKING)
-                } else {
-                    it
-                }
+                if (it.isActive && it.phase != VoiceChatPhase.USER_SPEAKING) it.copy(phase = VoiceChatPhase.AI_SPEAKING) else it
             }
         } else {
             ttsSpectrum.reset()
