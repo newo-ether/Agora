@@ -199,7 +199,10 @@ internal object SandboxProcessRunner {
                 // A setsid'd child leaves the process group, so the group kill above cannot reach it.
                 // Walk /proc and SIGKILL the whole descendant tree, deepest first: an abandoned corpse
                 // that still holds the rootfs is what turns one timeout into a dead sandbox.
-                killDescendants(process.pid())
+                val rootPid = runCatching {
+                    (Process::class.java.getMethod("pid").invoke(process) as? Long) ?: -1L
+                }.getOrDefault(-1L)
+                killDescendants(rootPid)
             }
         }
     }
