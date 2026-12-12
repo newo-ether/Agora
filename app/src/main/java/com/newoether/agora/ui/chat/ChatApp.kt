@@ -129,6 +129,7 @@ fun ChatApp(
     val enabledModels by viewModel.settings.enabledModels.collectAsState()
     val developerOptionsEnabled by viewModel.settings.developerOptionsEnabled.collectAsState()
     val debugModelEnabled by viewModel.settings.debugModelEnabled.collectAsState()
+    val voicePhaseLabelEnabled by viewModel.settings.voicePhaseLabelEnabled.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
     val chatEnabledModels = validChatModels(
@@ -684,6 +685,7 @@ fun ChatApp(
                 extraBackdrop = {
                     LoopStatusBackdrop(loop = currentLoop, isRunning = currentConversationId in runningLoopIds, onStop = { viewModel.stopCurrentLoop() })
                 },
+                voicePhaseLabelEnabled = voicePhaseLabelEnabled,
             ) { attachmentIngress, voiceChatEntry ->
                 ChatBottomBar(
                         submissionController = viewModel.conversationComposerSubmission,

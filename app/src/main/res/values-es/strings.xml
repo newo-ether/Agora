@@ -982,4 +982,14 @@
     <string name="session_tools_off_empty">No hay herramientas disponibles</string>
     <string name="session_tools_off_low_context">No se envía en el modo de contexto reducido</string>
     <string name="session_tools_failed">No se pudo leer la lista de herramientas</string>
+    <string name="developer_options_voice_phase_label">Etiqueta de fase de voz</string>
+    <string name="developer_options_voice_phase_label_description">Muestra la fase de voz en vivo encima de la cápsula del espectro durante las llamadas.</string>
+    <string name="voice_audio_devices">Dispositivos de audio</string>
+    <string name="voice_audio_output">Salida</string>
+    <string name="voice_audio_input">Micrófono</string>
+    <string name="voice_audio_earpiece">Auricular</string>
+    <string name="voice_audio_speaker">Altavoz</string>
+    <string name="voice_audio_bluetooth">Bluetooth</string>
+    <string name="voice_audio_phone_mic">Micrófono del teléfono</string>
+    <string name="voice_audio_headset_mic">Micrófono del auricular</string>
 </resources>

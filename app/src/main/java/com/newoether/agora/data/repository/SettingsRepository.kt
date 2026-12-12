@@ -185,6 +185,7 @@ class SettingsRepository(
         publication.hot(settingsManager.developerOptionsEnabled, false)
     val debugModelEnabled: StateFlow<Boolean> =
         publication.hot(settingsManager.debugModelEnabled, false)
+    val voicePhaseLabelEnabled: StateFlow<Boolean> = publication.hot(settingsManager.voicePhaseLabelEnabled, false)
     val shellEnabled: StateFlow<Boolean> = publication.hot(settingsManager.shellEnabled, false)
     val automationToolsEnabled: StateFlow<Boolean> = publication.hot(settingsManager.automationToolsEnabled, false)
     val exactExecutionEnabled: StateFlow<Boolean> = publication.hot(settingsManager.exactExecutionEnabled, false)
@@ -647,6 +648,7 @@ class SettingsRepository(
         scope.launch { settingsManager.saveDeveloperOptionsEnabled(enabled) }
     fun setDebugModelEnabled(enabled: Boolean) =
         scope.launch { settingsManager.saveDebugModelEnabled(enabled) }
+    fun setVoicePhaseLabelEnabled(enabled: Boolean) = scope.launch { settingsManager.saveVoicePhaseLabelEnabled(enabled) }
     fun setShellEnabled(enabled: Boolean) = scope.launch { settingsManager.saveShellEnabled(enabled) }
     fun setAutomationToolsEnabled(enabled: Boolean) = scope.launch { settingsManager.saveAutomationToolsEnabled(enabled) }
     fun setExactExecutionEnabled(enabled: Boolean) = scope.launch { settingsManager.saveExactExecutionEnabled(enabled) }

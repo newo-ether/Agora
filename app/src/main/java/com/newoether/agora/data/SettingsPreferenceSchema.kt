@@ -156,6 +156,7 @@ internal val SHOW_DOCUMENTATION_FAB = booleanPreferencesKey("show_documentation_
 /** Device-local Developer feature gates. Intentionally excluded from portable settings archives. */
 internal val DEVELOPER_OPTIONS_ENABLED = booleanPreferencesKey("developer_options_enabled")
 internal val DEBUG_MODEL_ENABLED = booleanPreferencesKey("debug_model_enabled")
+internal val VOICE_PHASE_LABEL_ENABLED = booleanPreferencesKey("voice_phase_label_enabled")
 internal val TOTAL_MESSAGES_SENT = intPreferencesKey("total_messages_sent")
 internal val DEFAULT_TEMPERATURE = stringPreferencesKey("default_temperature")
 internal val DEFAULT_MAX_TOKENS = intPreferencesKey("default_max_tokens")

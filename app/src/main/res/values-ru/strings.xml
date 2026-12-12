@@ -988,4 +988,14 @@
     <string name="session_tools_off_empty">Нет доступных инструментов</string>
     <string name="session_tools_off_low_context">Не отправляется в режиме малого контекста</string>
     <string name="session_tools_failed">Не удалось прочитать список инструментов</string>
+    <string name="developer_options_voice_phase_label">Метка фазы речи</string>
+    <string name="developer_options_voice_phase_label_description">Показывает текущую фазу речевого вызова над спектральной капсулой во время звонка.</string>
+    <string name="voice_audio_devices">Аудиоустройства</string>
+    <string name="voice_audio_output">Вывод</string>
+    <string name="voice_audio_input">Микрофон</string>
+    <string name="voice_audio_earpiece">Разговорный динамик</string>
+    <string name="voice_audio_speaker">Динамик</string>
+    <string name="voice_audio_bluetooth">Bluetooth</string>
+    <string name="voice_audio_phone_mic">Микрофон телефона</string>
+    <string name="voice_audio_headset_mic">Микрофон гарнитуры</string>
 </resources>

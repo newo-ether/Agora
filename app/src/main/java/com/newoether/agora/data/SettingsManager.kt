@@ -177,11 +177,13 @@ class SettingsManager(internal val context: Context) {
 
     val showDocumentationFab: Flow<Boolean> = context.dataStore.data.map { it[SHOW_DOCUMENTATION_FAB] ?: true }
     /** Release-build feature gate kept local to this installation. */
-    val developerOptionsEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[DEVELOPER_OPTIONS_ENABLED] ?: false }
+    val developerOptionsEnabled: Flow<Boolean> = context.dataStore.data.map { it[DEVELOPER_OPTIONS_ENABLED] ?: false }
     val debugModelEnabled: Flow<Boolean> = context.dataStore.data.map { preferences ->
         (preferences[DEVELOPER_OPTIONS_ENABLED] ?: false) &&
             (preferences[DEBUG_MODEL_ENABLED] ?: false)
+    }
+    val voicePhaseLabelEnabled: Flow<Boolean> = context.dataStore.data.map {
+        (it[DEVELOPER_OPTIONS_ENABLED] ?: false) && (it[VOICE_PHASE_LABEL_ENABLED] ?: false)
     }
 
     val shellEnabled: Flow<Boolean> = context.dataStore.data.map { it[SHELL_ENABLED] ?: true }
@@ -621,21 +623,18 @@ class SettingsManager(internal val context: Context) {
             it[DEVELOPER_OPTIONS_ENABLED] = enabled
             if (!enabled) {
                 it[DEBUG_MODEL_ENABLED] = false
+                it[VOICE_PHASE_LABEL_ENABLED] = false
             }
         }
     }
     suspend fun saveDebugModelEnabled(enabled: Boolean) {
-        context.dataStore.edit {
-            it[DEBUG_MODEL_ENABLED] =
-                enabled && (it[DEVELOPER_OPTIONS_ENABLED] ?: false)
-        }
+        context.dataStore.edit { it[DEBUG_MODEL_ENABLED] = enabled && (it[DEVELOPER_OPTIONS_ENABLED] ?: false) }
     }
-    suspend fun saveShellEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[SHELL_ENABLED] = enabled }
+    suspend fun saveVoicePhaseLabelEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[VOICE_PHASE_LABEL_ENABLED] = enabled && (it[DEVELOPER_OPTIONS_ENABLED] ?: false) }
     }
-    suspend fun saveAutomationToolsEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[AUTOMATION_TOOLS_ENABLED] = enabled }
-    }
+    suspend fun saveShellEnabled(enabled: Boolean) { context.dataStore.edit { it[SHELL_ENABLED] = enabled } }
+    suspend fun saveAutomationToolsEnabled(enabled: Boolean) { context.dataStore.edit { it[AUTOMATION_TOOLS_ENABLED] = enabled } }
     suspend fun saveExactExecutionEnabled(enabled: Boolean) {
         context.dataStore.edit { it[EXACT_EXECUTION_ENABLED] = enabled }
     }

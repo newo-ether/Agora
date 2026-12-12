@@ -979,4 +979,14 @@
     <string name="session_tools_off_empty">사용할 수 있는 도구 없음</string>
     <string name="session_tools_off_low_context">낮은 컨텍스트 모드에서는 전송되지 않음</string>
     <string name="session_tools_failed">도구 목록을 읽을 수 없습니다</string>
+    <string name="developer_options_voice_phase_label">음성 단계 레이블</string>
+    <string name="developer_options_voice_phase_label_description">통화 중 스펙트럼 캡슐 위에 실시간 음성 단계를 표시합니다.</string>
+    <string name="voice_audio_devices">오디오 장치</string>
+    <string name="voice_audio_output">출력</string>
+    <string name="voice_audio_input">마이크</string>
+    <string name="voice_audio_earpiece">수화부</string>
+    <string name="voice_audio_speaker">스피커</string>
+    <string name="voice_audio_bluetooth">블루투스</string>
+    <string name="voice_audio_phone_mic">휴대폰 마이크</string>
+    <string name="voice_audio_headset_mic">헤드셋 마이크</string>
 </resources>

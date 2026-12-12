@@ -982,4 +982,14 @@
     <string name="session_tools_off_empty">Keine Werkzeuge verfügbar</string>
     <string name="session_tools_off_low_context">Wird im Modus mit kleinem Kontext nicht gesendet</string>
     <string name="session_tools_failed">Werkzeugliste konnte nicht gelesen werden</string>
+    <string name="developer_options_voice_phase_label">Phasenlabel für Sprache</string>
+    <string name="developer_options_voice_phase_label_description">Zeigt während des Calls die aktuelle Sprachphase über der Spektrum-Kapsel an.</string>
+    <string name="voice_audio_devices">Audiogeräte</string>
+    <string name="voice_audio_output">Ausgabe</string>
+    <string name="voice_audio_input">Mikrofon</string>
+    <string name="voice_audio_earpiece">Ohrhörer</string>
+    <string name="voice_audio_speaker">Lautsprecher</string>
+    <string name="voice_audio_bluetooth">Bluetooth</string>
+    <string name="voice_audio_phone_mic">Telefon-Mikrofon</string>
+    <string name="voice_audio_headset_mic">Headset-Mikrofon</string>
 </resources>

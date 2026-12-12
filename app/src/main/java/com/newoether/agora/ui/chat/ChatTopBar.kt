@@ -106,6 +106,10 @@ internal fun ChatTopBar(
     val isLoading by viewModel.isLoading.collectAsState()
     val submittingOwnerIds by viewModel.conversationComposerSubmission.activeOwnerIds.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
+    val voiceChatController = viewModel.voiceChat
+    val audioCoordinator = voiceChatController.audioCoordinator
+    val voiceCallActive by audioCoordinator.isActive.collectAsState()
+    val voiceAudioDevices by audioCoordinator.devices.collectAsState()
     val focusManager = LocalFocusManager.current
     val haptics = LocalAgoraHaptics.current
     val metadataEnabled = !isNewChatMode && currentConversationId != null &&
@@ -168,6 +172,16 @@ internal fun ChatTopBar(
             }
         },
         onNewChat = onNewChat,
+        voiceAudioControl = if (voiceCallActive) {
+            {
+                VoiceAudioDeviceControl(
+                    state = voiceAudioDevices,
+                    buttonSize = chatTopBarButtonSize,
+                    onOutputRoute = audioCoordinator::setOutputRoute,
+                    onInputRoute = audioCoordinator::setInputRoute,
+                )
+            }
+        } else null,
     )
 }
 
@@ -212,6 +226,7 @@ internal fun ChatTopBar(
     newChatEnabled: Boolean = true,
     newChatDescription: String? = null,
     moreMenuContent: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
+    voiceAudioControl: (@Composable () -> Unit)? = null,
 ) {
     var moreMenuOpen by remember(
         if (moreMenuContent == null) currentConversationId else null,
@@ -557,11 +572,12 @@ internal fun ChatTopBar(
 
                 Spacer(modifier = Modifier.width(16.dp))
 
-                // Actions capsule: system prompt + new chat
+                // Actions capsule: optional in-call voice audio switcher, new chat, options menu.
+                val actionButtonCount = if (voiceAudioControl != null) 3 else 2
                 ChatTopBarCapsule(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width(chatTopBarButtonSize * 2 + chatTopBarButtonInset * 2)
+                        .width(chatTopBarButtonSize * actionButtonCount + chatTopBarButtonInset * 2)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxHeight(),
@@ -673,6 +689,7 @@ internal fun ChatTopBar(
                             }
                         }
                         }
+                        voiceAudioControl?.invoke()
                         Spacer(modifier = Modifier.width(chatTopBarButtonInset))
                     }
                 }

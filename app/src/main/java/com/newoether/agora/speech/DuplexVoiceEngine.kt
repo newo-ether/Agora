@@ -323,6 +323,8 @@ internal class DuplexVoiceEngine(
 ) {
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(AudioManager::class.java)
+    /** Per-call audio device routing for the in-call device switcher. */
+    private val audioRouter = VoiceCallAudioRouter(audioManager)
     private val stateMachineLock = Any()
     private val stateMachine = StreamingVadStateMachine(
         smartTurnSilenceMs = endOfTurnDelay.smartTurnSilenceMs,
@@ -373,6 +375,18 @@ internal class DuplexVoiceEngine(
             synchronized(stateMachineLock) { stateMachine.reset() }
             listener.onSpectrum(spectrumAnalyzer.reset())
         }
+    }
+
+    /** Switches where call audio plays for the rest of this call. */
+    fun setOutputRoute(route: VoiceCallOutputRoute) {
+        audioRouter.outputRoute = route
+        if (audioConfigured) audioRouter.applyOutput()
+    }
+
+    /** Switches which microphone captures for the rest of this call. */
+    fun setInputRoute(route: VoiceCallInputRoute) {
+        audioRouter.inputRoute = route
+        audioRouter.applyInput(record)
     }
 
     /**
@@ -452,6 +466,7 @@ internal class DuplexVoiceEngine(
                 throw SpeechRecognitionException("Microphone is busy")
             }
             record = audio
+            audioRouter.applyInput(audio)
             synchronized(stateMachineLock) {
                 stateMachine.reset()
                 vadDetector.reset()
@@ -699,6 +714,9 @@ internal class DuplexVoiceEngine(
                 runCatching { am.isSpeakerphoneOn = true }
             }
         }
+        // A device switch made while the call was still connecting lands before the engine exists;
+        // re-apply it now that communication mode is active.
+        if (audioRouter.outputRoute != VoiceCallOutputRoute.AUTO) audioRouter.applyOutput()
     }
 
     @Suppress("DEPRECATION")

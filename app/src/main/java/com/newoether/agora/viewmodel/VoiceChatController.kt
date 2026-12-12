@@ -136,6 +136,7 @@ class VoiceChatController internal constructor(
     private val sessionSeq = AtomicInteger(0)
     /** Owns the live engine so an exit still closes it after the ViewModel scope is cancelled. */
     private val engineSlot = VoiceEngineSlot<DuplexVoiceEngine>(DuplexVoiceEngine::release)
+    internal val audioCoordinator = VoiceAudioDeviceCoordinator(appContext, engineSlot, _uiState, scope)
 
     /** Reply audio and filler audio share one VAD gate, so neither can clear the other's flag. */
     @Volatile private var replyAudioActive = false
@@ -227,6 +228,7 @@ class VoiceChatController internal constructor(
             liveVisionMode = LiveVisionMode.OFF,
             boundOwnerId = ownerId,
         )
+        audioCoordinator.begin()
 
         val previousStart = startJob
         startJob?.cancel()
@@ -332,11 +334,9 @@ class VoiceChatController internal constructor(
     /** Feeds the latest CameraX analysis frame into [LiveVisionController]. */
     fun onCameraAnalysisFrame(image: ImageProxy) = liveVision.updateCameraFrame(image)
 
-    fun reportPermissionDenied() =
-        emitSnackbar(appContext.getString(R.string.speech_input_permission_denied))
+    fun reportPermissionDenied() = emitSnackbar(appContext.getString(R.string.speech_input_permission_denied))
 
-    fun reportCameraPermissionDenied() =
-        emitSnackbar(appContext.getString(R.string.voice_chat_camera_permission_denied))
+    fun reportCameraPermissionDenied() = emitSnackbar(appContext.getString(R.string.voice_chat_camera_permission_denied))
 
     fun stop() = stopInternal(emitStopReason = null)
 
@@ -373,6 +373,7 @@ class VoiceChatController internal constructor(
         userSpeechActive = false
         replyAudioActive = false
         _uiState.value = VoiceChatUiState()
+        audioCoordinator.end()
         if (!emitStopReason.isNullOrBlank()) {
             emitSnackbar(emitStopReason)
         }
@@ -578,7 +579,7 @@ class VoiceChatController internal constructor(
 
         val ownerId = currentConversationId.value ?: NEW_CHAT_WORKSPACE_ID
         val frameJpeg = liveVision.captureLatestFrameJpeg()
-        val attachmentIds = prepareVoiceTurnAttachments(
+        val prepared = prepareVoiceTurnAttachments(
             appContext = appContext,
             composer = composer,
             ownerId = ownerId,
@@ -599,9 +600,11 @@ class VoiceChatController internal constructor(
         val accepted = composerSubmission.submit(
             ownerId = ownerId,
             text = transcript,
-            attachmentIds = attachmentIds,
+            attachmentIds = prepared.draftAttachmentIds,
+            inlineAttachments = listOfNotNull(prepared.frame),
         )
         if (!accepted) {
+            prepared.discardFrame()
             synchronized(turnLock) { speechQueue.abandon() }
             _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
             return
@@ -792,7 +795,5 @@ class VoiceChatController internal constructor(
         systemSttJob = scope.launch(Dispatchers.Main.immediate) { loop.run() }
     }
 
-    private companion object {
-        const val TAG = "VoiceChatController"
-    }
+    private companion object { const val TAG = "VoiceChatController" }
 }

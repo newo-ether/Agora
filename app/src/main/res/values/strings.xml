@@ -738,6 +738,16 @@
     <string name="developer_options_mode_description">Turning this off stops capture, deletes retained diagnostics, and disables Debug Model.</string>
     <string name="developer_options_capture_description">Record credential-sanitized request, stream, and runtime diagnostics, then export them.</string>
     <string name="developer_options_debug_model_description">Add the local deterministic Debug model only to the Chat model picker.</string>
+    <string name="developer_options_voice_phase_label">Voice Phase Label</string>
+    <string name="developer_options_voice_phase_label_description">Show the live voice-chat phase above the spectrum capsule during calls.</string>
+    <string name="voice_audio_devices">Audio devices</string>
+    <string name="voice_audio_output">Output</string>
+    <string name="voice_audio_input">Microphone</string>
+    <string name="voice_audio_earpiece">Earpiece</string>
+    <string name="voice_audio_speaker">Speaker</string>
+    <string name="voice_audio_bluetooth">Bluetooth</string>
+    <string name="voice_audio_phone_mic">Phone mic</string>
+    <string name="voice_audio_headset_mic">Headset mic</string>
     <string name="developer_options_capture_summary">Summary</string>
     <string name="developer_options_capture_raw">Raw</string>
     <string name="developer_options_capture_play">Start or resume capture</string>

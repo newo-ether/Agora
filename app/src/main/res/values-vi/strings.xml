@@ -985,4 +985,14 @@
     <string name="session_tools_off_empty">Không có công cụ khả dụng</string>
     <string name="session_tools_off_low_context">Không được gửi trong chế độ ngữ cảnh thấp</string>
     <string name="session_tools_failed">Không đọc được danh sách công cụ</string>
+    <string name="developer_options_voice_phase_label">Nhãn pha giọng nói</string>
+    <string name="developer_options_voice_phase_label_description">Hiển thị pha giọng nói trực tiếp phía trên viên phổ trong khi gọi.</string>
+    <string name="voice_audio_devices">Thiết bị âm thanh</string>
+    <string name="voice_audio_output">Đầu ra</string>
+    <string name="voice_audio_input">Micro</string>
+    <string name="voice_audio_earpiece">Ống nghe</string>
+    <string name="voice_audio_speaker">Loa ngoài</string>
+    <string name="voice_audio_bluetooth">Bluetooth</string>
+    <string name="voice_audio_phone_mic">Micro điện thoại</string>
+    <string name="voice_audio_headset_mic">Micro tai nghe</string>
 </resources>

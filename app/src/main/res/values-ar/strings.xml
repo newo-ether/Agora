@@ -994,4 +994,14 @@
     <string name="session_tools_off_empty">لا توجد أدوات متاحة</string>
     <string name="session_tools_off_low_context">لا يُرسَل في وضع السياق المنخفض</string>
     <string name="session_tools_failed">تعذّرت قراءة قائمة الأدوات</string>
+    <string name="developer_options_voice_phase_label">تسمية طور الصوت</string>
+    <string name="developer_options_voice_phase_label_description">عرض طور المحادثة الصوتية المباشر فوق كبسولة الطيف أثناء المكالمات.</string>
+    <string name="voice_audio_devices">أجهزة الصوت</string>
+    <string name="voice_audio_output">الإخراج</string>
+    <string name="voice_audio_input">الميكروفون</string>
+    <string name="voice_audio_earpiece">سماعة المحادثة</string>
+    <string name="voice_audio_speaker">مكبر الصوت</string>
+    <string name="voice_audio_bluetooth">بلوتوث</string>
+    <string name="voice_audio_phone_mic">ميكروفون الهاتف</string>
+    <string name="voice_audio_headset_mic">ميكروفون سماعة الرأس</string>
 </resources>
