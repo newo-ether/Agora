@@ -3,6 +3,7 @@ package com.newoether.agora.sandbox
 import android.content.Context
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import com.newoether.agora.R
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.util.ShellFileEdit
@@ -24,6 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +44,9 @@ class ProotSandboxManager internal constructor(
     constructor(context: Context, settings: SettingsRepository) : this(context, settings, ProotRootfsInstaller())
     // One authority serializes rootfs selection, commands and filesystem/package mutations.
     private val mutationMutex = Mutex()
+
+    /** How long a command waits for the shared rootfs lock before reporting the sandbox busy. */
+    private val queueWaitMs = 30_000L
     private val operationLock = Any()
     private var resetting = false
     private var sandboxScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -407,12 +412,36 @@ class ProotSandboxManager internal constructor(
     override suspend fun stopJob(jobId: String): String = shellJobs.stop(jobId)
     override suspend fun acknowledgeJob(jobId: String): String = shellJobs.acknowledge(jobId)
 
+    /** Bounded acquisition: poll tryLock instead of suspending on the mutex forever. */
+    private suspend fun acquireMutationLock(timeoutMs: Long): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (mutationMutex.tryLock()) return true
+            delay(25)
+        }
+        return mutationMutex.tryLock()
+    }
+
     override suspend fun executeCommand(command: String, workdir: String, timeoutMs: Int): SandboxManager.SandboxResult =
         withContext(Dispatchers.IO) {
             shellJobs.recover()
-            mutationMutex.withLock {
-                if (!prepareAvailability()) return@withLock SandboxManager.SandboxResult("", "Sandbox not installed", -1)
+            // The mutation lock is held for the whole life of a command. Waiting for it without
+            // a bound turns one slow command into an unrecoverable sandbox: later callers never
+            // start, so their own timeouts never fire either, and nothing ever releases the lock.
+            if (!acquireMutationLock(queueWaitMs)) {
+                return@withContext SandboxManager.SandboxResult(
+                    stdout = "",
+                    stderr = "Sandbox busy: another command is still running",
+                    exitCode = -1,
+                )
+            }
+            try {
+                if (!prepareAvailability()) {
+                    return@withContext SandboxManager.SandboxResult("", "Sandbox not installed", -1)
+                }
                 executeRaw(command, workdir.ifBlank { homeMountPath }, timeoutMs)
+            } finally {
+                mutationMutex.unlock()
             }
         }
 
