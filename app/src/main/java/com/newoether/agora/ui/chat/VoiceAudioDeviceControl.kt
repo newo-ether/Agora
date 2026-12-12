@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.HeadsetMic
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.SurroundSound
@@ -131,7 +132,7 @@ internal fun VoiceAudioDeviceControl(
                 },
             )
             AudioDeviceRow(
-                icon = Icons.Rounded.Mic,
+                icon = Icons.Rounded.HeadsetMic,
                 label = stringResource(R.string.voice_audio_headset_mic),
                 selected = effectiveInput == VoiceCallInputRoute.HEADSET_MIC,
                 enabled = state.headsetConnected,
