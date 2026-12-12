@@ -972,4 +972,26 @@
     <string name="session_tools_off_empty">没有可用工具</string>
     <string name="session_tools_off_low_context">低上下文模式不发送</string>
     <string name="session_tools_failed">无法读取工具列表</string>
+
+    <string name="chat_sync_title">云端文件夹同步</string>
+    <string name="chat_sync_subtitle">将聊天保存在 Google Drive 的共享文件夹中</string>
+    <string name="chat_sync_folder_label">同步文件夹</string>
+    <string name="chat_sync_folder_unset">选择文件夹</string>
+    <string name="chat_sync_now">立即同步</string>
+    <string name="chat_sync_status_never">尚未同步</string>
+    <string name="chat_sync_status_last">上次同步：%1$s</string>
+    <string name="chat_sync_status_syncing">正在同步…</string>
+    <string name="chat_sync_issue_folder">文件夹不可用，请重新选择。</string>
+    <string name="chat_sync_issue_passphrase_required">此文件夹包含加密备份，请输入口令。</string>
+    <string name="chat_sync_issue_passphrase_invalid">加密同步文件的口令不正确。</string>
+    <string name="chat_sync_issue_unsealed">此文件夹中有未加密的归档。请在每台设备上设置相同的口令。</string>
+    <string name="chat_sync_issue_failed">同步失败，请检查文件夹和网络连接。</string>
+    <string name="chat_sync_passphrase_title">加密口令</string>
+    <string name="chat_sync_passphrase_set">已加密</string>
+    <string name="chat_sync_passphrase_unset">未加密</string>
+    <string name="chat_sync_passphrase_hint">口令</string>
+    <string name="chat_sync_passphrase_warning">未设置口令时，归档会以明文文件保存在 Drive 文件夹中。</string>
+    <string name="chat_sync_secrets_note">API 密钥绝不会上传。</string>
+    <string name="chat_sync_passphrase_remove">移除</string>
+    <string name="chat_sync_running_notification">正在同步聊天</string>
 </resources>

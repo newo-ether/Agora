@@ -44,6 +44,7 @@ class ChatViewModelFactory(
     private val askUserController: AskUserController,
     private val mcpRegistry: McpRegistry,
     private val chatRuntime: ChatRuntime,
+    private val chatSync: com.newoether.agora.data.sync.ChatSyncManager,
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(ChatViewModel::class.java)) {
@@ -55,7 +56,7 @@ class ChatViewModelFactory(
                 taskManager, loopManager, conversationExecutionCoordinator,
                 automationExecutionGate, conversationStateRegistry, shellConfirmationController,
                 askUserController,
-                mcpRegistry, chatRuntime,
+                mcpRegistry, chatRuntime, chatSync,
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")

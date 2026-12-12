@@ -253,6 +253,11 @@ private fun DataControlRootPage(viewModel: ChatViewModel, onBack: () -> Unit, on
                 // Auto Backup group
                 // ═══════════════════════════════════════════════
                 AutoBackupSection(viewModel)
+
+                // ═══════════════════════════════════════════════
+                // Folder Sync group
+                // ═══════════════════════════════════════════════
+                ChatSyncSection(viewModel)
                 }
 
                 // Show Claude import dialog when preview is loaded

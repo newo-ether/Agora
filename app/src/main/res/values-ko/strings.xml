@@ -979,4 +979,26 @@
     <string name="session_tools_off_empty">사용할 수 있는 도구 없음</string>
     <string name="session_tools_off_low_context">낮은 컨텍스트 모드에서는 전송되지 않음</string>
     <string name="session_tools_failed">도구 목록을 읽을 수 없습니다</string>
+
+    <string name="chat_sync_title">드라이브 동기화</string>
+    <string name="chat_sync_subtitle">Google 드라이브의 공유 폴더에 채팅을 보관합니다</string>
+    <string name="chat_sync_folder_label">동기화 폴더</string>
+    <string name="chat_sync_folder_unset">폴더 선택</string>
+    <string name="chat_sync_now">지금 동기화</string>
+    <string name="chat_sync_status_never">아직 동기화되지 않음</string>
+    <string name="chat_sync_status_last">마지막 동기화: %1$s</string>
+    <string name="chat_sync_status_syncing">동기화 중…</string>
+    <string name="chat_sync_issue_folder">폴더를 사용할 수 없습니다. 다시 선택하세요.</string>
+    <string name="chat_sync_issue_passphrase_required">이 폴더에는 암호화된 백업이 있습니다. 암호 문구를 입력하세요.</string>
+    <string name="chat_sync_issue_passphrase_invalid">암호화된 동기화 파일의 암호 문구가 올바르지 않습니다.</string>
+    <string name="chat_sync_issue_unsealed">이 폴더에 암호화되지 않은 아카이브가 있습니다. 모든 기기에서 같은 암호를 설정하세요.</string>
+    <string name="chat_sync_issue_failed">동기화에 실패했습니다. 폴더와 연결을 확인하세요.</string>
+    <string name="chat_sync_passphrase_title">암호화 암호 문구</string>
+    <string name="chat_sync_passphrase_set">암호화됨</string>
+    <string name="chat_sync_passphrase_unset">암호화되지 않음</string>
+    <string name="chat_sync_passphrase_hint">암호 문구</string>
+    <string name="chat_sync_passphrase_warning">암호 문구가 없으면 보관 파일이 Drive 폴더에 암호화되지 않은 채 저장됩니다.</string>
+    <string name="chat_sync_secrets_note">API 키는 업로드되지 않습니다.</string>
+    <string name="chat_sync_passphrase_remove">제거</string>
+    <string name="chat_sync_running_notification">채팅 동기화 중</string>
 </resources>

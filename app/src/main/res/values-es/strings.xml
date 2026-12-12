@@ -982,4 +982,26 @@
     <string name="session_tools_off_empty">No hay herramientas disponibles</string>
     <string name="session_tools_off_low_context">No se envía en el modo de contexto reducido</string>
     <string name="session_tools_failed">No se pudo leer la lista de herramientas</string>
+
+    <string name="chat_sync_title">Sincronización con Drive</string>
+    <string name="chat_sync_subtitle">Guarda los chats en una carpeta compartida de Google Drive</string>
+    <string name="chat_sync_folder_label">Carpeta de sincronización</string>
+    <string name="chat_sync_folder_unset">Seleccionar una carpeta</string>
+    <string name="chat_sync_now">Sincronizar ahora</string>
+    <string name="chat_sync_status_never">Aún no sincronizado</string>
+    <string name="chat_sync_status_last">Última sincronización: %1$s</string>
+    <string name="chat_sync_status_syncing">Sincronizando…</string>
+    <string name="chat_sync_issue_folder">La carpeta no está disponible. Selecciónala de nuevo.</string>
+    <string name="chat_sync_issue_passphrase_required">Esta carpeta contiene copias cifradas. Introduce la frase de contraseña.</string>
+    <string name="chat_sync_issue_passphrase_invalid">Frase de contraseña incorrecta para el archivo cifrado.</string>
+    <string name="chat_sync_issue_unsealed">Esta carpeta contiene un archivo sin cifrar. Usa la misma frase de contraseña en todos los dispositivos.</string>
+    <string name="chat_sync_issue_failed">Error de sincronización. Comprueba la carpeta y la conexión.</string>
+    <string name="chat_sync_passphrase_title">Frase de contraseña de cifrado</string>
+    <string name="chat_sync_passphrase_set">Cifrado</string>
+    <string name="chat_sync_passphrase_unset">Sin cifrar</string>
+    <string name="chat_sync_passphrase_hint">Frase de contraseña</string>
+    <string name="chat_sync_passphrase_warning">Sin frase de contraseña, el archivo se guarda sin cifrar en tu carpeta de Drive.</string>
+    <string name="chat_sync_secrets_note">Las claves de API nunca se suben.</string>
+    <string name="chat_sync_passphrase_remove">Quitar</string>
+    <string name="chat_sync_running_notification">Sincronizando chats</string>
 </resources>

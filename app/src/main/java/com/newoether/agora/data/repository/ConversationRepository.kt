@@ -66,6 +66,7 @@ class ConversationRepository(
     // ── Conversations ─────────────────────────────────────────
 
     fun getAllConversations(): Flow<List<ChatConversation>> = chatDao.getAllConversations()
+    fun getTaskRuns(): Flow<List<ChatConversation>> = chatDao.getTaskRuns()
     fun observeDrawerConversations(limit: Int): Flow<List<DrawerConversationRow>> =
         chatDao.observeDrawerConversations(limit)
     suspend fun getDrawerConversations(ids: List<String>): List<DrawerConversationRow> =
@@ -190,6 +191,9 @@ class ConversationRepository(
         chatDao.touchConversationData(conversationId, System.currentTimeMillis()) == 1
 
     var prepareConversationDeletion: suspend (String) -> Unit = {}
+
+    /** Folder sync records a tombstone for every removed row; empty until sync is constructed. */
+    internal var recordSyncedDeletions: suspend (List<String>) -> Unit = {}
 
     suspend fun deleteConversation(id: String) = deleteConversationWithChildren(id)
 

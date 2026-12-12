@@ -26,6 +26,8 @@ Crash reports are never uploaded automatically and do not contain conversation t
 
 A `.agora` export is a ZIP archive. If you explicitly include API keys/secrets, those values are unencrypted inside the archive. Keep that file private and delete copies you no longer need.
 
+Folder sync uploads a per-device archive to the folder you pick when you enable it. The transfer is performed by your storage provider (for example the Google Drive app through Android's Storage Access Framework); Agora sends it no credentials and never uploads API keys. Without an encryption passphrase the archive holds your chats, settings, and attachments as readable files in that folder; with one, only devices holding the same passphrase can read it.
+
 ## Proxy and transport
 
 The configured network proxy covers shared HTTP-client traffic, not direct SSH, on-device inference, or sandbox process networking. TLS and endpoint trust still matter. Conch application-layer encryption requires an API key; blank-key Conch uses plain JSON and relies on HTTPS for transport confidentiality.

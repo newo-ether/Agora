@@ -33,7 +33,7 @@ private fun categoryLabelRes(key: String): Int = when (key) {
 }
 
 /** Decode a SAF content:// URI into a human-readable path. */
-private fun resolveDisplayPath(uri: String): String {
+internal fun resolveDisplayPath(uri: String): String {
     if (!uri.startsWith("content://")) {
         return uri.ifBlank { "Download/Agora/Backup" }
     }

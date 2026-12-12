@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +38,9 @@ import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,15 +55,17 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -84,8 +88,6 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
-import com.newoether.agora.ui.chat.search.DrawerSearchBar
-import com.newoether.agora.ui.chat.search.SearchResultItem
 import com.newoether.agora.ui.chat.search.rememberDrawerSearchState
 import com.newoether.agora.ui.components.clearFocusOnTap
 import com.newoether.agora.ui.common.LocalAgoraHaptics
@@ -101,20 +103,6 @@ internal val DrawerEdgeFadeTolerance = 2.dp
 
 /** Tonal elevation of the drawer sheet; the header gradient starts from the same colour. */
 private val DrawerTonalElevation = 1.dp
-
-/** 12 dp above the bar, then the 56 dp search bar itself. */
-private val DrawerHeaderTopPadding = 12.dp
-private val DrawerHeaderBarHeight = 56.dp
-private val DrawerHeaderContentTop = DrawerHeaderTopPadding + DrawerHeaderBarHeight
-
-/** How far the gradient fades the list once the list has scrolled away from its top. */
-private val DrawerHeaderFadeHeight = 40.dp
-
-/** How far the floating header paints; the list scrolls under it and fades out inside it. */
-private val DrawerHeaderScrimHeight = DrawerHeaderContentTop + DrawerHeaderFadeHeight
-
-/** 8 dp of breathing room below the bar before the first row. */
-private val DrawerListTopInset = DrawerHeaderBarHeight + 8.dp
 
 /** Tasks / Remote / New Chat own the first list row, so every list index moves by this much. */
 private const val DrawerActionRows = 1
@@ -178,13 +166,29 @@ internal fun ChatDrawerContent(
     val density = LocalDensity.current
     val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
 
+    // 0 = user chats, 1 = task execution runs. Kept across drawer sessions and rotation.
+    var drawerFilter by rememberSaveable { mutableIntStateOf(0) }
+    val showingTaskRuns = drawerFilter == 1
     val conversationList by viewModel.conversations.collectAsState()
-    val conversations = conversationList.orEmpty()
-    val conversationKeys = remember(conversations) { drawerConversationKeys(conversations) }
-    val conversationsByKey = remember(conversations) {
-        conversations.associateBy { "conversation:${it.id}" }
+    // Task runs are a second, narrow projection; subscribe only while that filter is selected so
+    // the ordinary startup list never pays for another query.
+    val taskRunList by produceState<List<ChatConversation>?>(null, showingTaskRuns) {
+        if (showingTaskRuns) viewModel.taskRuns.collect { value = it }
     }
-    val isConversationListLoading = conversationList == null
+    val conversations = conversationList.orEmpty()
+    val activeConversations = if (showingTaskRuns) taskRunList.orEmpty() else conversations
+    val activeConversationList = if (showingTaskRuns) taskRunList else conversationList
+    val conversationKeys = remember(activeConversations) {
+        drawerConversationKeys(activeConversations)
+    }
+    val conversationsByKey = remember(activeConversations) {
+        activeConversations.associateBy { "conversation:${it.id}" }
+    }
+    // Search covers chats and task runs regardless of the selected filter.
+    val searchableConversationsByKey = remember(conversations, taskRunList) {
+        (conversations + taskRunList.orEmpty()).associateBy { "conversation:${it.id}" }
+    }
+    val isConversationListLoading = activeConversationList == null
     val currentConversationId by viewModel.currentConversationId.collectAsState()
     val selectedConversation by viewModel.currentConversation.collectAsState()
     val drawerConversationId = selectedConversation?.takeIf { it.id == currentConversationId }
@@ -194,6 +198,7 @@ internal fun ChatDrawerContent(
     val drawerInteractions by viewModel.drawerInteractions.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val search = rememberDrawerSearchState(viewModel)
+    val syncState by viewModel.chatSync.state.collectAsState()
 
     // What the sheet actually paints: surface raised by its tonal elevation. The header gradient uses
     // the same value, so its solid end matches the list background without changing the drawer tone.
@@ -211,6 +216,7 @@ internal fun ChatDrawerContent(
     ) {
         val conversationListState = rememberLazyListState()
         val searchListState = rememberLazyListState()
+        LaunchedEffect(showingTaskRuns) { conversationListState.scrollToItem(0) }
         val activeListState = if (search.isActive) searchListState else conversationListState
         val edgeFadeTolerancePx = with(density) { DrawerEdgeFadeTolerance.roundToPx() }
         val latestConversations by rememberUpdatedState(conversations)
@@ -242,7 +248,7 @@ internal fun ChatDrawerContent(
         }
         val requestPinScroll = rememberDrawerPinScroll(
             listState = conversationListState,
-            conversations = conversations,
+            conversations = activeConversations,
             itemCount = conversationKeys.size + DrawerActionRows,
             searchActive = search.isActive,
         )
@@ -310,7 +316,7 @@ internal fun ChatDrawerContent(
         ) {
             Crossfade(
                 targetState = search.results.takeIf { search.isActive }
-                    ?.filter { "conversation:${it.first.conversationId}" in conversationsByKey },
+                    ?.filter { "conversation:${it.first.conversationId}" in searchableConversationsByKey },
                 animationSpec = tween(180),
                 label = "DrawerConversationContentTransition",
                 modifier = Modifier.weight(1f),
@@ -324,6 +330,20 @@ internal fun ChatDrawerContent(
                                 enter = fadeIn(tween(180)),
                                 exit = fadeOut(tween(180)),
                             ) {
+                                val refreshState = rememberPullToRefreshState()
+                                PullToRefreshBox(
+                                    isRefreshing = syncState.syncing,
+                                    onRefresh = { viewModel.chatSync.requestSync() },
+                                    state = refreshState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    indicator = {
+                                        PullToRefreshDefaults.Indicator(
+                                            state = refreshState,
+                                            isRefreshing = syncState.syncing,
+                                            modifier = Modifier.align(Alignment.TopCenter),
+                                        )
+                                    },
+                                ) {
                                 LazyColumn(
                                     state = conversationListState,
                                     contentPadding = PaddingValues(top = DrawerListTopInset),
@@ -358,6 +378,19 @@ internal fun ChatDrawerContent(
                                             }
                                         },
                                     )
+                                }
+                                if (showingTaskRuns && activeConversations.isEmpty()) {
+                                    item(key = "drawer:task-runs-empty") {
+                                        Text(
+                                            stringResource(R.string.task_no_executions),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 24.dp),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        )
+                                    }
                                 }
                                 items(
                                     conversationKeys,
@@ -534,30 +567,34 @@ internal fun ChatDrawerContent(
                                             onDismissRequest = { showMenu = false },
                                             offset = pressOffset
                                         ) {
-                                            AgoraDropdownMenuItem(
-                                                text = { Text(stringResource(if (conversation.isPinned) {
-                                                    R.string.unpin_conversation
-                                                } else {
-                                                    R.string.pin_conversation
-                                                })) },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        if (conversation.isPinned) Icons.Outlined.PushPin
-                                                        else Icons.Rounded.PushPin,
-                                                        contentDescription = null,
-                                                    )
-                                                },
-                                                enabled = menuEnabled,
-                                                onClick = {
-                                                    showMenu = false
-                                                    if (!conversation.isPinned) {
-                                                        requestPinScroll(conversation.id)
-                                                    }
-                                                    viewModel.setConversationPinned(
-                                                        conversation.id, !conversation.isPinned,
-                                                    )
-                                                },
-                                            )
+                                            // Pin is a chat-list preference; the DAO refuses it for
+                                            // task execution runs, so the action is not offered there.
+                                            if (conversation.taskId == null) {
+                                                AgoraDropdownMenuItem(
+                                                    text = { Text(stringResource(if (conversation.isPinned) {
+                                                        R.string.unpin_conversation
+                                                    } else {
+                                                        R.string.pin_conversation
+                                                    })) },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            if (conversation.isPinned) Icons.Outlined.PushPin
+                                                            else Icons.Rounded.PushPin,
+                                                            contentDescription = null,
+                                                        )
+                                                    },
+                                                    enabled = menuEnabled,
+                                                    onClick = {
+                                                        showMenu = false
+                                                        if (!conversation.isPinned) {
+                                                            requestPinScroll(conversation.id)
+                                                        }
+                                                        viewModel.setConversationPinned(
+                                                            conversation.id, !conversation.isPinned,
+                                                        )
+                                                    },
+                                                )
+                                            }
                                             AgoraDropdownMenuItem(
                                                 text = {
                                                     Text(stringResource(R.string.generate_title))
@@ -627,6 +664,7 @@ internal fun ChatDrawerContent(
                                     }
                                 }
                             }
+                                }
                             }
 
                             androidx.compose.animation.AnimatedVisibility(
@@ -648,58 +686,23 @@ internal fun ChatDrawerContent(
                         }
                     }
                 } else {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        if (targetResults.isEmpty()) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.TopCenter,
-                            ) {
-                                Text(
-                                    stringResource(R.string.search_no_results),
-                                    modifier = Modifier.padding(vertical = 24.dp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
+                    DrawerSearchResults(
+                        results = targetResults,
+                        titleById = searchableConversationsByKey.values
+                            .associate { it.id to it.title },
+                        query = search.query,
+                        customProviders = customProviders,
+                        drawerConversationId = drawerConversationId,
+                        listState = searchListState,
+                        topFadeWeight = stw,
+                        bottomFadeWeight = sbw,
+                        onSelect = { convId ->
+                            if (convId != drawerConversationId) {
+                                viewModel.selectConversation(convId)
                             }
-                        } else {
-                            val grouped = targetResults.groupBy { it.first.conversationId }
-                            val titleMap = conversations.associate { it.id to it.title }
-                            LazyColumn(
-                                state = searchListState,
-                                contentPadding = PaddingValues(top = DrawerListTopInset),
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalEdgeFade(
-                                        edgeFadeDp = 40f,
-                                        topWeight = stw,
-                                        bottomWeight = sbw,
-                                    ),
-                            ) {
-                                items(
-                                    grouped.entries.toList(),
-                                    key = { "search:${it.key}" },
-                                ) { (convId, entries) ->
-                                    val bestScore = entries.maxOfOrNull { it.second } ?: 0f
-                                    Box(modifier = Modifier.fillMaxWidth()) {
-                                        SearchResultItem(
-                                            title = titleMap[convId]
-                                                ?: stringResource(R.string.unknown),
-                                            messages = entries.map { it.first },
-                                            score = bestScore,
-                                            query = search.query,
-                                            customProviders = customProviders,
-                                            onClick = {
-                                                if (convId != drawerConversationId) viewModel.selectConversation(convId)
-                                                scope.launch {
-                                                    onRequestClose()
-                                                }
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                            scope.launch { onRequestClose() }
+                        },
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -724,40 +727,16 @@ internal fun ChatDrawerContent(
                 Text(stringResource(R.string.settings), style = ChatType.drawerButton)
             }
         }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(DrawerHeaderScrimHeight)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(DrawerHeaderContentTop)
-                    .background(drawerSurface)
-            ) {
-                Spacer(modifier = Modifier.height(DrawerHeaderTopPadding))
-                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    DrawerSearchBar(
-                        query = search.query,
-                        onQueryChange = { search.query = it },
-                        searching = search.isSearching,
-                        drawerVisible = drawerVisible,
-                    )
-                }
-            }
-            // Only once the content has scrolled up under the bar does the fade band appear.
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(DrawerHeaderFadeHeight)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to drawerSurface.copy(alpha = stw),
-                            1f to drawerSurface.copy(alpha = 0f),
-                        )
-                    )
-            )
-        }
+        ChatDrawerHeader(
+            drawerSurface = drawerSurface,
+            drawerVisible = drawerVisible,
+            searchQuery = search.query,
+            onSearchQueryChange = { search.query = it },
+            searching = search.isSearching,
+            filterIndex = drawerFilter,
+            onFilterSelect = { drawerFilter = it },
+            scrolledFromTop = stw,
+        )
         }
     }
 }
