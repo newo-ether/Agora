@@ -37,13 +37,16 @@ internal class SandboxJobStore(
     private val directory: File,
     private val mutationMutex: Mutex,
     private val processBuilder: (String, String) -> ProcessBuilder,
+    /** 0 keeps the old unbounded wait (unit tests); production passes 30_000. */
+    private val queueWaitMs: Long = 0L,
     private val recoverProcess: suspend (SandboxProcessIdentity) -> Unit = {},
 ) {
-    /** How long a job waits for the shared rootfs lock before failing as busy. */
-    private val queueWaitMs = 30_000L
-
     /** Bounded acquisition: poll tryLock instead of suspending on the mutex forever. */
     private suspend fun acquireMutationLock(timeoutMs: Long): Boolean {
+        if (timeoutMs <= 0L) {
+            mutationMutex.lock()
+            return true
+        }
         val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
         while (android.os.SystemClock.elapsedRealtime() < deadline) {
             if (mutationMutex.tryLock()) return true

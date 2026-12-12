@@ -90,6 +90,7 @@ class ProotSandboxManager internal constructor(
                 check(prepareAvailability()) { lastError ?: "Sandbox not installed" }
                 runner().builder(command, workdir)
             },
+            queueWaitMs = queueWaitMs,
             recoverProcess = { identity -> runner().interruptOrphan(identity) },
         )
     }
