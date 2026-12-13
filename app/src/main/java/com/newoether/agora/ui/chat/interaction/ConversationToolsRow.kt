@@ -109,6 +109,7 @@ internal fun ConversationToolsRow(
     interactionExpansion: Float = 0f,
     contentReady: Boolean = true,
     subagentCapsuleDisplayMode: String = SubagentCapsuleDisplayModes.INDIVIDUAL,
+    goal: ConversationGoal? = null,
     interaction: @Composable (
         Modifier, (Float) -> Unit, (Float) -> Unit, Boolean, Boolean, (String?, Boolean) -> Unit,
     ) -> Unit = { _, _, _, _, _, _ -> },
@@ -120,12 +121,17 @@ internal fun ConversationToolsRow(
     var interactionHeight by remember { mutableFloatStateOf(0f) }
     var interactionInset by remember { mutableFloatStateOf(0f) }
     var todoHeight by remember { mutableFloatStateOf(0f) }
+    var goalHeight by remember { mutableFloatStateOf(0f) }
     var todoInset by remember { mutableFloatStateOf(0f) }
+    var goalInset by remember { mutableFloatStateOf(0f) }
     var todoPresent by remember { mutableStateOf(false) }
+    var goalPresent by remember { mutableStateOf(false) }
     var todoReady by remember { mutableStateOf<Pair<String?, Boolean>>(null to false) }
+    var goalReady by remember { mutableStateOf<Pair<String?, Boolean>>(null to false) }
     var interactionReady by remember { mutableStateOf(false) }
     var interactionTransition by remember { mutableStateOf<Pair<String?, Boolean>>(null to false) }
     var todoTransition by remember { mutableStateOf<Pair<String?, Boolean>>(null to false) }
+    var goalTransition by remember { mutableStateOf<Pair<String?, Boolean>>(null to false) }
     val destination = conversationId to familyId
     var layoutOwner by remember { mutableStateOf(destination) }
     var enteringRow by remember { mutableStateOf(true) }
@@ -167,12 +173,15 @@ internal fun ConversationToolsRow(
     val appearanceReady = !replacingOwner && contentReady &&
         (!hasInteraction || interactionReady) &&
         (items.isEmpty() || todoReady == (conversationId to true)) &&
+        (goal == null || goalReady == (conversationId to true)) &&
         (desired == null || active && if (grouped) agentReady["subagents:$familyId"] == true
         else agents.all { agentReady["subagent:$familyId:${it.id}"] == true })
     val latestInteractionVisible by rememberUpdatedState(interactionTransition == (conversationId to true))
     val latestTodoVisible by rememberUpdatedState(todoTransition == (conversationId to true))
+    val latestGoalVisible by rememberUpdatedState(goalTransition == (conversationId to true))
     val latestHasInteraction by rememberUpdatedState(hasInteraction)
     val latestHasTodo by rememberUpdatedState(items.isNotEmpty())
+    val latestHasGoal by rememberUpdatedState(goal != null)
     val latestAgentKeys by rememberUpdatedState(agentKeys)
     val latestHasAgents by rememberUpdatedState(desired != null)
     val latestAppearanceReady by rememberUpdatedState(appearanceReady)
@@ -194,9 +203,11 @@ internal fun ConversationToolsRow(
     var openedFamily by remember(sheetFamily) { mutableStateOf<String?>(null) }
     val interactionPresent = hasInteraction || interactionHeight > 0f
     val todoVisible = conversationId != null && items.isNotEmpty() || todoPresent
+    val goalVisible = conversationId != null && goal != null || goalPresent
     val keys = buildList {
         if (interactionPresent) add("interaction")
         if (todoVisible) add("todo")
+        if (goalVisible) add("goal")
         addAll(agentKeys)
     }
     LaunchedEffect(motion.allowSpatialTransitions, clearance) {
@@ -218,8 +229,8 @@ internal fun ConversationToolsRow(
                 }
             }
             val fraction = if (motion.allowSpatialTransitions) rowProgress.value else 1f
-            maxOf(interactionHeight, todoHeight, agentHeight) * fraction to
-                maxOf(interactionInset, todoInset, agentInset) * fraction
+            maxOf(interactionHeight, todoHeight, goalHeight, agentHeight) * fraction to
+                maxOf(interactionInset, todoInset, goalInset, agentInset) * fraction
         }.collect { (height, inset) ->
             latestHeightChanged(height)
             latestMessageInsetChanged(inset)
@@ -249,7 +260,7 @@ internal fun ConversationToolsRow(
         val dragged by scroll.interactionSource.collectIsDraggedAsState()
         val widths = remember { mutableStateMapOf<String, Int>() }
         val occupied = remember { mutableStateMapOf<String, Int>() }
-        val slotKeys = listOf("interaction", "todo") + agentKeys
+        val slotKeys = listOf("interaction", "todo", "goal") + agentKeys
         SideEffect {
             widths.keys.retainAll(slotKeys.toSet())
             occupied.keys.retainAll(slotKeys.toSet())
@@ -258,6 +269,8 @@ internal fun ConversationToolsRow(
         val outgoingVisible = interactionTransition.let { (owner, visible) ->
             visible && owner != conversationId
         } || todoTransition.let { (owner, visible) ->
+            visible && owner != conversationId
+        } || goalTransition.let { (owner, visible) ->
             visible && owner != conversationId
         } || shownAgents?.let { (owner, _) -> owner != familyId && agentProgress.value > 0f } == true
         val snapLayout = replacingOwner && !outgoingVisible
@@ -278,9 +291,11 @@ internal fun ConversationToolsRow(
         val latestLayoutReady by rememberUpdatedState(
             (!hasInteraction || interactionTransition.first == conversationId && interactionReady) &&
                 (items.isEmpty() || todoReady == (conversationId to true)) &&
+                (goal == null || goalReady == (conversationId to true)) &&
                 (desired == null || shownAgents?.first == familyId) &&
                 (interactionTransition.first == null || interactionTransition.first == conversationId) &&
                 (todoTransition.first == null || todoTransition.first == conversationId) &&
+                (goalTransition.first == null || goalTransition.first == conversationId) &&
                 (shownAgents == null || shownAgents?.first == familyId) &&
                 slotKeys.all { (occupied[it] ?: 0) == (widths[it] ?: 0) },
         )
@@ -351,6 +366,7 @@ internal fun ConversationToolsRow(
                 latestAppearanceReady && latestLayoutReady &&
                     (!latestHasInteraction || latestInteractionVisible && interactionHeight > 0f) &&
                     (!latestHasTodo || latestTodoVisible) &&
+                    (!latestHasGoal || latestGoalVisible) &&
                     (!latestHasAgents || agentProgress.value == 1f && latestAgentKeys.all {
                         agentProgresses[it]?.value == 1f
                     })
@@ -363,7 +379,7 @@ internal fun ConversationToolsRow(
                 settled = geometry == latestGeometry && latestAppearanceReady && latestLayoutReady
                 geometry = latestGeometry
             } while (!settled)
-            if (!latestHasInteraction && !latestHasTodo && !latestHasAgents) rowProgress.snapTo(1f)
+            if (!latestHasInteraction && !latestHasTodo && !latestHasGoal && !latestHasAgents) rowProgress.snapTo(1f)
             else rowProgress.animateTo(1f, tween(180))
             enteringRow = false
         }
@@ -447,6 +463,21 @@ internal fun ConversationToolsRow(
                     onMessageInsetChanged = { todoInset = it }, appearanceReady = appearanceReady,
                     animateEntry = !enteringRow,
                     onTransitionChanged = { owner, visible -> todoTransition = owner to visible },
+                )
+            }
+            val measuredGoalOwner = goalTransition.first
+            SharedToolSlot("goal", goalVisible && keys.lastOrNull() != "goal", gap,
+                { widths["goal"] = it }, visible = goalVisible, preserveContentWidth = true,
+                contentVisible = goalPresent,
+                freezeWidth = replacingOwner && !snapLayout, snapWidth = snapLayout || enteringRow && !replacingOwner,
+                onReadyChanged = { goalReady = measuredGoalOwner to it },
+                onOccupiedWidth = { occupied["goal"] = it }) { slot ->
+                ConversationTodoBar(
+                    conversationId, listOfNotNull(goal?.item), { goalHeight = it }, slot.widthIn(max = itemMaxWidth),
+                    goal = goal, inSharedRow = true, onPresenceChanged = { goalPresent = it },
+                    onMessageInsetChanged = { goalInset = it }, appearanceReady = appearanceReady,
+                    animateEntry = !enteringRow,
+                    onTransitionChanged = { owner, visible -> goalTransition = owner to visible },
                 )
             }
             displayedAgents.take(agentKeys.size).forEachIndexed { index, agent ->

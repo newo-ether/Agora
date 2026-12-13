@@ -669,6 +669,12 @@ The admitted active owner may supply a structured plan and thread goal on runtim
 Show Todo and Goal as separate adjacent pills above the composer. Keep them read-only,
 scoped to the verified thread, and absent when unsupported. Treat async native agent
 questions like other Ask User cards, with answers bound to the exact active turn.
+Use the main chat interaction host, floating tools row and Todo sheet. Fade the chosen
+Send or Skip label into a spinner until the request settles. Decode complete Codex
+question replies only after joining fragments, and retain malformed records verbatim.
+Native imageGeneration activities use the generated image card. Resolve their output
+through the same owner and revision checks as other tool images, never a path from text.
+Render Claude PowerShell commands as PowerShell code, keeping output separate.
 
 ## Raw attachments and delivery gate (2026-09-12)
 Remote picks photos and files with the shared attachment menu and preview row.

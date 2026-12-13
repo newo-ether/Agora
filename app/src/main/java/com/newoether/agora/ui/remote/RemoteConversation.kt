@@ -178,6 +178,10 @@ internal fun RemoteConversation(
     }
     val animatedScrollRequest by vm.animatedScrollRequest.collectAsState()
     var barHeightPx by remember { mutableFloatStateOf(0f) }
+    val toolsOwner = state.accessOwner.takeIf { active && state.verifiedSessionAccess && state.runtime != null }
+    var toolsHeight by remember(toolsOwner) { mutableFloatStateOf(0f) }
+    var toolsInset by remember(toolsOwner) { mutableFloatStateOf(0f) }
+    val messageInset = with(density) { toolsInset.toDp() }
     val barHeight = with(density) { barHeightPx.toDp() }
     // Publish the snackbar anchor to the app root with the same effect chat uses, so the
     // snackbar floats above the chat bottom bar instead of covering it. Leaving the page
@@ -308,7 +312,7 @@ internal fun RemoteConversation(
                     autoExpandActiveGroup = autoExpandActiveGroup,
                     modifier = Modifier.fillMaxSize().gradientBlur(blurAtTopDp = if (blur) 8f else 0f,
                         blurAtBottomDp = 0f, fadeHeightDp = 40f, bottomOverlayHeight = barHeight + with(density) { spacer.outerHeightPx.toDp() } + 12.dp),
-                    bottomBarHeight = barHeight, viewportHeight = scroll.viewportHeightPx,
+                    bottomBarHeight = barHeight + messageInset, viewportHeight = scroll.viewportHeightPx,
                     messageHeights = scroll.messageHeights, observeMessage = observe, initialMessage = initialMessage,
                     programmaticScrollActive = animatedScrollRequest?.conversationId == owner,
                     onMessageHydrated = scroll::recordMessageHydrated,
@@ -332,11 +336,11 @@ internal fun RemoteConversation(
                             }
                         }
                     },
-                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 140.dp + leadingSpace.dp, bottom = barHeight + 8.dp))
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 140.dp + leadingSpace.dp, bottom = barHeight + messageInset + 8.dp))
                 }
                 ChatBottomScrollButton(
                     showBottomButton,
-                    barHeight,
+                    barHeight + with(density) { toolsHeight.toDp() },
                 ) {
                     scroll.requestAbsoluteBottomScroll()
                 }
@@ -363,6 +367,13 @@ internal fun RemoteConversation(
             }
         }
         val voice = rememberComposerVoice(owner, enabled = active && !submitting) { field.insertTranscript(it) }
+        if (toolsOwner != null) {
+            RemoteConversationTools(
+                state, vm, Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight),
+                onHeightChanged = { toolsHeight = it },
+                onMessageInsetChanged = { toolsInset = it },
+            )
+        }
         ChatComposerSurface(expanded, { barHeightPx = it }, Modifier.align(Alignment.BottomCenter), spacer.outerHeightPx) {
             RemoteImagePaste(
                 owner, vm, active && state.capabilities.uploads && !submitting &&
@@ -372,10 +383,6 @@ internal fun RemoteConversation(
                     onExpand = { expanded = true }, onCollapse = { expanded = false },
                     inputModifier = pasteModifier,
                     statusContent = {
-                        if (active) {
-                            RemoteTaskProgress(state)
-                            RemoteQuestionBar(state, vm)
-                        }
                         ComposerStatusColumn(state.queued, { it.id }) { QueuedMessageRow(text = it.text) }
                     },
                     attachmentContent = {

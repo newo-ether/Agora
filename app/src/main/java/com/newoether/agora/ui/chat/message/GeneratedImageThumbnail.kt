@@ -1,5 +1,7 @@
 package com.newoether.agora.ui.chat.message
 
+import com.newoether.agora.model.ToolImageAttachment
+import kotlinx.coroutines.CancellationException
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -68,8 +70,24 @@ internal fun GeneratedImageThumbnail(
         durationMillis = SEGMENT_ENTER_DURATION_MS,
         initialScale = SEGMENT_ENTER_INITIAL_SCALE,
     )
-    val images = remember(segment.toolImages) {
-        segment.toolImages.filter { it.path.isNotBlank() || it.unavailable }
+    val loader = LocalToolImageLoader.current
+    val id = segment.toolCallId
+    val revision = segment.toolImageRequestKey.takeIf { segment.toolImages.isEmpty() }
+    var fetched by remember(loader, id, revision) { mutableStateOf<ToolImageAttachment?>(null) }
+    var failed by remember(loader, id, revision) { mutableStateOf(false) }
+    LaunchedEffect(loader, id, revision) {
+        if (loader != null && id != null && revision != null) {
+            try {
+                fetched = loader(id, revision)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                failed = true
+            }
+        }
+    }
+    val images = remember(segment.toolImages, fetched) {
+        (segment.toolImages + listOfNotNull(fetched)).filter { it.path.isNotBlank() || it.unavailable }
     }
     val paths = remember(images) { projectToolImageOccurrences(images).urls }
     val thumbnail = images.firstOrNull()
@@ -93,6 +111,7 @@ internal fun GeneratedImageThumbnail(
         presentation.isActive -> MediaLoadPresentation.LOADING
         presentation.state != ToolPresentationState.COMPLETED ->
             MediaLoadPresentation.FAILED
+        image == null && !failed && loader != null && id != null && revision != null -> MediaLoadPresentation.LOADING
         image == null -> MediaLoadPresentation.FAILED
         else -> imagePainter.state.toMediaLoadPresentation()
     }

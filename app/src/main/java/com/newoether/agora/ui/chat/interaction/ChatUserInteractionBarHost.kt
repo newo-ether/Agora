@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.newoether.agora.service.AppForegroundTracker
 import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.AskUserController
 
 /** Request drafts, fold and page state stay outside the shared scrolling presentation. */
 @Composable
@@ -35,11 +36,37 @@ internal fun ChatUserInteractionBarHost(
         AppForegroundTracker.setPresentedConversation(conversationId)
         onDispose { AppForegroundTracker.setPresentedConversation(null) }
     }
-    var minimizedIn by rememberSaveable(saver = MinimizedSaver) { mutableStateOf(emptySet<String>()) }
+    ConversationInteractionHost(
+        conversationId, interactions, questions, autoWrapCodeBlocks,
+        onSubmitQuestions = { answers -> viewModel.askUser.submitAll(answers) },
+        onSkipQuestion = { id -> viewModel.askUser.dismiss(id) },
+        onShellDecision = { id, allow, alwaysAllowServer ->
+            viewModel.shellConfirmation.resolve(id, allow, alwaysAllowServer)
+        },
+        content = content,
+    )
+}
+
+@Composable
+internal fun ConversationInteractionHost(
+    conversationId: String?,
+    interactions: List<UserInteraction>,
+    questions: List<AskUserController.Request>,
+    autoWrapCodeBlocks: Boolean,
+    onSubmitQuestions: (List<Pair<Long, AskUserController.Answer>>) -> Unit,
+    onSkipQuestion: (Long) -> Unit,
+    onShellDecision: (Long, Boolean, Boolean) -> Unit,
+    submission: QuestionSubmission? = null,
+    requestKey: String? = null,
+    content: @Composable (Boolean, Any?, Boolean, Float, @Composable (
+        Modifier, (Float) -> Unit, (Float) -> Unit, Boolean, Boolean, (String?, Boolean) -> Unit,
+    ) -> Unit) -> Unit,
+) {
+    var minimizedIn by rememberSaveable(requestKey, saver = MinimizedSaver) { mutableStateOf(emptySet<String>()) }
     val minimizedKey = conversationId.orEmpty()
-    val drafts = rememberSaveable(saver = QuestionDrafts.Saver) { QuestionDrafts() }
+    val drafts = rememberSaveable(requestKey, saver = QuestionDrafts.Saver) { QuestionDrafts() }
     drafts.retainOnly(questions)
-    var pageIn by rememberSaveable(saver = PageSaver) { mutableStateOf(emptyMap<String, String>()) }
+    var pageIn by rememberSaveable(requestKey, saver = PageSaver) { mutableStateOf(emptyMap<String, String>()) }
     var observedOwner by remember { mutableStateOf(conversationId) }
     var seenRequests by remember { mutableStateOf(emptySet<Pair<String?, String>>()) }
     var revealSerial by remember { mutableLongStateOf(0L) }
@@ -48,7 +75,7 @@ internal fun ChatUserInteractionBarHost(
         interactions.forEach { interaction ->
             when (interaction) {
                 is UserInteraction.Question -> interaction.requests.forEach { request ->
-                    add(request.conversationId to "question:${request.id}")
+                    add(request.conversationId to "question:$requestKey:${request.id}")
                 }
                 is UserInteraction.ShellCommand -> {
                     add(interaction.pending.conversationId to interaction.key)
@@ -95,11 +122,10 @@ internal fun ChatUserInteractionBarHost(
                     pageIn = pageIn - owner
                 }
             },
-            onSubmitQuestions = { answers -> viewModel.askUser.submitAll(answers) },
-            onSkipQuestion = { id -> viewModel.askUser.dismiss(id) },
-            onShellDecision = { id, allow, alwaysAllowServer ->
-                viewModel.shellConfirmation.resolve(id, allow, alwaysAllowServer)
-            },
+            onSubmitQuestions = onSubmitQuestions,
+            onSkipQuestion = onSkipQuestion,
+            onShellDecision = onShellDecision,
+            submission = submission,
             onHeightChanged = onHeightChanged,
             onMessageInsetChanged = onMessageInsetChanged,
             modifier = modifier,

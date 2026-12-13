@@ -80,9 +80,9 @@ private fun parseRemoteToolDetail(
                 output = match?.groupValues?.get(3) ?: literalResult
                 match?.groupValues?.get(1)?.let { supplemental += it }
             }
-            if (state == "failed" && exit == null) return null
+            if (state == "failed" && exit == null && tool != "PowerShell") return null
             detail(ToolKind.SHELL_EXECUTE, ToolDetailBody.Shell(exit?.toString().orEmpty(), "", null, output),
-                ToolDetailCodeArgument(commandKey, command, null))
+                ToolDetailCodeArgument(commandKey, command, null, "powershell".takeIf { tool == "PowerShell" }))
         }
         "Read", "read_file", "file_read" -> {
             val path = path() ?: return null
@@ -209,7 +209,7 @@ private fun parseRemoteToolDetail(
     }
 }
 
-private val remoteShellTools = setOf("Bash", "shell", "exec_command", "shell_command", "execute_shell_command")
+private val remoteShellTools = setOf("Bash", "PowerShell", "shell", "exec_command", "shell_command", "execute_shell_command")
 internal fun isRemoteShellTool(name: String): Boolean =
     name.removePrefix("functions/").removePrefix("functions.") in remoteShellTools
 internal fun JsonObject.remoteString(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content

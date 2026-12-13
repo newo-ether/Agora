@@ -53,7 +53,7 @@ internal fun shellExecutionSummary(presentation: ToolPresentation): String =
 internal fun Resources.toolDisplayName(segment: MessageSegment): String {
     val toolName = if (segment.remoteToolSource == null) {
         com.newoether.agora.tool.BuiltInToolNames.canonical(segment.toolName.orEmpty())
-    } else segment.toolName.orEmpty()
+    } else if (segment.isImageGenerationSegment()) "image_generate" else segment.toolName.orEmpty()
     val kind = ToolPresentationResolver.kindForToolName(toolName)
     if (kind == ToolKind.MCP) {
         return mcpToolDisplayName(

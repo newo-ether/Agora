@@ -1,5 +1,9 @@
 package com.newoether.agora.ui.chat.interaction
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.alpha
+import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -169,6 +173,19 @@ internal fun QuestionBody(
  * page hands all of them over in one [onSubmit], marking any left blank. Skip declines every
  * question on the card.
  */
+internal enum class QuestionSubmission { SEND, SKIP }
+
+@Composable
+private fun QuestionActionLabel(label: String, loading: Boolean) {
+    val alpha by animateFloatAsState(if (loading) 0f else 1f, tween(150), label = "questionAction")
+    Box(contentAlignment = Alignment.Center) {
+        Text(label, Modifier.alpha(alpha))
+        AnimatedVisibility(loading, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
+            MotionAwareCircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        }
+    }
+}
+
 @Composable
 internal fun QuestionActions(
     requests: List<AskUserController.Request>,
@@ -178,6 +195,7 @@ internal fun QuestionActions(
     onSubmit: (List<Pair<Long, AskUserController.Answer>>) -> Unit,
     onSkip: (Long) -> Unit,
     enabled: Boolean = true,
+    submission: QuestionSubmission? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -185,7 +203,7 @@ internal fun QuestionActions(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TextButton(onClick = { if (enabled) requests.forEach { onSkip(it.id) } }, enabled = enabled) {
-            Text(stringResource(R.string.ask_user_skip))
+            QuestionActionLabel(stringResource(R.string.ask_user_skip), submission == QuestionSubmission.SKIP)
         }
         Spacer(Modifier.weight(1f))
         onBack?.let {
@@ -199,7 +217,7 @@ internal fun QuestionActions(
                 // A question left blank on an earlier page is marked unanswered, not invented.
                 onClick = { if (enabled) onSubmit(requests.map { it.id to draftOf(it).answerFor(it) }) },
                 enabled = enabled && requests.any { draftOf(it).answered },
-            ) { Text(stringResource(R.string.ask_user_send)) }
+            ) { QuestionActionLabel(stringResource(R.string.ask_user_send), submission == QuestionSubmission.SEND) }
         }
     }
 }

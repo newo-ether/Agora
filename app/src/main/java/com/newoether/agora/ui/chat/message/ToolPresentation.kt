@@ -166,7 +166,7 @@ internal object ToolPresentationResolver {
     private fun compute(segment: MessageSegment): ToolPresentation {
         val toolName = if (segment.remoteToolSource == null) {
             com.newoether.agora.tool.BuiltInToolNames.canonical(segment.toolName.orEmpty())
-        } else segment.toolName.orEmpty()
+        } else if (segment.isImageGenerationSegment()) "image_generate" else segment.toolName.orEmpty()
         val remoteShell = if (segment.remoteToolSource != null && isRemoteShellTool(toolName)) {
             mapRemoteToolDetail(segment.remoteToolSource, toolName, segment.toolArgs,
                 segment.toolResult ?: segment.toolProgress, segment.toolState)

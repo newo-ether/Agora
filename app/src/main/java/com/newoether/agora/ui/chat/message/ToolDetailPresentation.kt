@@ -33,6 +33,7 @@ internal data class ToolDetailCodeArgument(
     val name: String,
     val text: String,
     val rows: List<ToolDetailCodeRow.Line>?,
+    val language: String? = null,
 )
 
 internal sealed interface ToolDetailBody {

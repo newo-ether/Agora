@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.HorizontalDivider
@@ -63,6 +64,8 @@ import kotlin.math.roundToInt
 private val TodoFirstLineCenter = HorizontalAlignmentLine { first, second -> minOf(first, second) }
 
 /** Read-only progress; only the outgoing capsule retains an invalidated owner's payload. */
+internal data class ConversationGoal(val item: ConversationTodoItem, val statusLabel: String)
+
 @Composable
 internal fun ConversationTodoBar(
     conversationId: String?,
@@ -74,9 +77,10 @@ internal fun ConversationTodoBar(
     onMessageInsetChanged: (Float) -> Unit = {},
     appearanceReady: Boolean = true,
     animateEntry: Boolean = true,
+    goal: ConversationGoal? = null,
     onTransitionChanged: (String?, Boolean) -> Unit = { _, _ -> },
 ) {
-    val desired = (conversationId to items).takeIf { conversationId != null && items.isNotEmpty() }
+    val desired = (conversationId to (items to goal)).takeIf { conversationId != null && items.isNotEmpty() }
     var shown by remember { mutableStateOf(desired) }
     val progress = remember { Animatable(0f) }
     val motion = LocalAgoraMotionPolicy.current
@@ -95,7 +99,8 @@ internal fun ConversationTodoBar(
     var measuredHeight by remember { mutableFloatStateOf(0f) }
     var opened by remember(conversationId) { mutableStateOf(false) }
     val active = desired != null && shown?.first == conversationId
-    val displayedItems = if (active) items else shown?.second.orEmpty()
+    val displayedItems = if (active) items else shown?.second?.first.orEmpty()
+    val displayedGoal = if (active) goal else shown?.second?.second
     LaunchedEffect(conversationId, desired != null) {
         opened = false
         if (shown != null && !active) {
@@ -126,9 +131,9 @@ internal fun ConversationTodoBar(
     DisposableEffect(Unit) {
         onDispose { latestHeightChanged(0f); latestMessageInsetChanged(0f); latestPresenceChanged(false) }
     }
-    val title = stringResource(R.string.todo_title)
+    val title = stringResource(if (displayedGoal == null) R.string.todo_title else R.string.remote_goal)
     val completed = displayedItems.count { it.status == "completed" }
-    val count = stringResource(R.string.todo_progress, completed, displayedItems.size)
+    val count = displayedGoal?.statusLabel ?: stringResource(R.string.todo_progress, completed, displayedItems.size)
     if (shown != null) {
         Column(
             modifier.then(if (inSharedRow) Modifier else Modifier.fillMaxWidth().padding(horizontal = 12.dp))
@@ -153,7 +158,7 @@ internal fun ConversationTodoBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Rounded.Checklist, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Icon(if (displayedGoal == null) Icons.Rounded.Checklist else Icons.Rounded.Flag, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(
                         title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -210,7 +215,7 @@ internal fun ConversationTodoBar(
                                 "completed" -> Icons.Rounded.CheckCircle
                                 "in_progress" -> Icons.Rounded.Schedule
                                 else -> Icons.Rounded.RadioButtonUnchecked
-                            }, stringResource(status), Modifier.size(20.dp).alignBy { it.measuredHeight / 2 },
+                            }, displayedGoal?.statusLabel ?: stringResource(status), Modifier.size(20.dp).alignBy { it.measuredHeight / 2 },
                             tint = if (item.status == "in_progress") MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
