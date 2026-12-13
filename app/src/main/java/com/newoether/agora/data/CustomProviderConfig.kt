@@ -101,9 +101,8 @@ fun supportsPromptCacheSetting(
 }
 
 /**
- * Whether OpenAI-protocol requests carry prompt_cache_key. Without it, OpenAI and relays such
- * as sub2api route identical prefixes to arbitrary cache shards, so hits become random.
- * The official provider always sends it; custom OpenAI endpoints follow their cache switch.
+ * Official providers use a conversation key. Custom endpoints follow their cache switch.
+ * Older models use this hint for routing. Newer models can use it for separate accounting.
  */
 fun isPromptCacheKeyEnabledForProvider(
     providerName: String,

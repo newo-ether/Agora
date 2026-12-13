@@ -133,6 +133,8 @@ abstract class BaseOpenAiProvider : LlmProvider {
         // A prose-only model or a model that rejects reasoning fields must not fail forever:
         // retry the same request once with the rejected part removed.
         val recovery = ProviderControlRecovery(config.modelId)
+        val caching = ResponsesPromptCaching(this@BaseOpenAiProvider)
+        var requestedTier: String? = null
         try {
             if (config.openAiWebSearchEnabled && !responses && this@BaseOpenAiProvider !is DeepSeekProvider) {
                 throw RequestFormatException(
@@ -145,10 +147,12 @@ abstract class BaseOpenAiProvider : LlmProvider {
                 base64Files: Base64FileRegistry,
             ): Pair<String, StreamingJsonRequest?> {
                 val requestBodyJson = if (responses) {
-                    val request = customizeResponsesRequest(
+                    val adapted = customizeResponsesRequest(
                         buildOpenAiResponsesRequest(config, apiMessages, name, thinkingProviderFamily),
                         config,
                     )
+                    val request = caching.prepare(adapted)
+                    requestedTier = request.serviceTier
                     request.requireValidWireFormat(name)
                     json.encodeToString(OpenAiResponsesRequest.serializer(), request)
                 } else {
@@ -270,7 +274,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                             // cuts the stream at a content-block boundary can no longer pass as a
                             // finished answer.
                             val termination = if (responses) {
-                                consumeResponsesStream(handle, config) { emit(it) }
+                                consumeResponsesStream(handle, config, requestedTier) { emit(it) }
                             } else {
                                 consumeSuccessfulStream(handle, config) { emit(it) }
                             }
@@ -309,7 +313,9 @@ abstract class BaseOpenAiProvider : LlmProvider {
                                 retryScheduled = true
                                 continue
                             }
-                            if (recovery.recoveredByDropping(handle.code, errorRaw, name)) {
+                            if (caching.retryWithoutOptions(handle.code, errorRaw) ||
+                                recovery.recoveredByDropping(handle.code, errorRaw, name)
+                            ) {
                                 retryScheduled = true
                                 continue
                             }
@@ -383,9 +389,10 @@ abstract class BaseOpenAiProvider : LlmProvider {
     private suspend fun consumeResponsesStream(
         handle: HttpClient.StreamHandle,
         config: ProviderConfig,
+        requestedTier: String?,
         emit: suspend (StreamEvent) -> Unit,
     ): StreamTermination {
-        val router = OpenAiResponsesEventRouter(json, config.tools.orEmpty())
+        val router = OpenAiResponsesEventRouter(json, config.tools.orEmpty(), requestedTier)
         var producedContent = false
         var producedAnswer = false
         var reportedError = false

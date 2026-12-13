@@ -199,6 +199,7 @@ object ToolCallTextParser {
 internal class OpenAiResponsesEventRouter(
     private val json: Json,
     tools: List<ToolDefinition> = emptyList(),
+    private val requestedTier: String? = null,
 ) {
     private val parameters = tools.associate { it.function.name to it.function.parameters }
 
@@ -611,7 +612,12 @@ internal class OpenAiResponsesEventRouter(
         val output = mutableListOf<StreamEvent>()
         if (calls.size == 1) output += calls.single()
         if (calls.size > 1) output += StreamEvent.ToolCallsRequest(calls)
-        response.usage?.let { output += StreamEvent.UsageUpdate(it.toTokenUsage()) }
+        response.usage?.let { usage ->
+            val details = com.newoether.agora.model.ResponseDetails.fromWire(
+                requestedTier, response.serviceTier, response.promptCacheRetention,
+            )
+            output += StreamEvent.UsageUpdate(usage.toTokenUsage().copy(responseDetails = details))
+        }
         return output
     }
 

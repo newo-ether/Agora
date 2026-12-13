@@ -7,11 +7,13 @@ import com.newoether.agora.api.ProviderConfig
 // https://developers.openai.com/api/docs/guides/prompt-caching
 private val gptVersion = Regex("""^gpt-(\d+)(?:[.-](\d{1,2}))?(?:-|$)""", RegexOption.IGNORE_CASE)
 
-internal fun usesInstructionSuffix(model: String): Boolean {
+internal fun usesInstructionSuffix(model: String) = modelAtLeast(model, 6, 2)
+
+internal fun modelAtLeast(model: String, requiredMajor: Int, requiredMinor: Int): Boolean {
     val parts = gptVersion.find(model)?.groupValues ?: return false
     val major = parts[1].toIntOrNull() ?: return false
     val minor = parts[2].toIntOrNull() ?: 0
-    return major > 6 || (major == 6 && minor >= 2)
+    return major > requiredMajor || (major == requiredMajor && minor >= requiredMinor)
 }
 
 /** Keep guidance in the prefix on both transports. Preserve relay IDs and opt-outs. */

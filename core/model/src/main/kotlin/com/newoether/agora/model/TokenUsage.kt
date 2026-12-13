@@ -24,6 +24,7 @@ data class TokenUsage(
     val reasoningTokenCount: Int? = null,
     /** Sum of observed generation intervals; excludes first-content wait and tool execution. */
     val generationDurationMs: Long? = null,
+    val responseDetails: ResponseDetails? = null,
 ) {
     fun plusRequest(other: TokenUsage): TokenUsage = TokenUsage(
         totalTokenCount = addCounts(totalTokenCount, other.totalTokenCount),
@@ -34,6 +35,7 @@ data class TokenUsage(
             addReported(cacheWriteInputTokenCount, other.cacheWriteInputTokenCount),
         uncachedInputTokenCount =
             addReported(uncachedInputTokenCount, other.uncachedInputTokenCount),
+        responseDetails = other.responseDetails?.let { responseDetails?.combine(it) },
         outputTokenCount = addReported(outputTokenCount, other.outputTokenCount),
         reasoningTokenCount =
             addReported(reasoningTokenCount, other.reasoningTokenCount),
@@ -52,6 +54,7 @@ data class TokenUsage(
             outputTokenCount: Int?,
             reasoningTokenCount: Int?,
             generationDurationMs: Long? = null,
+            responseDetailsJson: String? = null,
         ): TokenUsage? {
             if (
                 totalTokenCount <= 0 &&
@@ -73,6 +76,7 @@ data class TokenUsage(
                 outputTokenCount = outputTokenCount.nonNegativeOrNull(),
                 reasoningTokenCount = reasoningTokenCount.nonNegativeOrNull(),
                 generationDurationMs = generationDurationMs?.takeIf { it > 0 },
+                responseDetails = ResponseDetails.decode(responseDetailsJson),
             )
         }
 
