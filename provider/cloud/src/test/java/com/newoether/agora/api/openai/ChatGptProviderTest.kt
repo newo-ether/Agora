@@ -66,6 +66,29 @@ class ChatGptProviderTest {
     }
 
     @Test
+    fun reusableGuidanceKeepsContentOrderExactlyOnceOnModelsWithInstructionSuffix() {
+        val system = obj(
+            """{"type":"message","role":"system","content":[
+                {"type":"input_text","text":"a"},
+                {"type":"input_text","text":"b"}
+            ]}""",
+        )
+        val user = obj("""{"type":"message","role":"user","content":[{"type":"input_text","text":"question"}]}""")
+        val request = OpenAiResponsesRequest(model = "gpt-6.1-sol", input = listOf(system, user))
+        for (model in listOf("gpt-6.1-sol", "gpt-6-2026-01-01")) {
+            val legacy = chatGptResponsesRequest(request.copy(model = model))
+            assertEquals("a\nb", legacy.instructions)
+            assertEquals(listOf(user), legacy.input)
+        }
+        for (model in listOf("gpt-6.2-sol", "gpt-6.2-astra-2026-10-01", "gpt-6.3-astra")) {
+            val out = chatGptResponsesRequest(request.copy(model = model))
+            out.requireValidWireFormat("ChatGPT Account")
+            assertNull(out.instructions)
+            assertEquals(listOf(JsonObject(system + ("role" to JsonPrimitive("developer"))), user), out.input)
+        }
+    }
+
+    @Test
     fun statelessContinuationKeepsBothHostedSearchIdsAlongsideLocalToolOutput() {
         val searches = listOf(
             obj("""{"type":"web_search_call","id":"ws_1","status":"completed","action":{"type":"search","query":"one"}}"""),

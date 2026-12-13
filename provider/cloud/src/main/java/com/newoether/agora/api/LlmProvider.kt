@@ -176,6 +176,7 @@ data class OpenAiResponseUsage(
 @Serializable
 data class OpenAiResponseInputTokenDetails(
     @SerialName("cached_tokens") val cachedTokens: Int? = null,
+    @SerialName("cache_write_tokens") val cacheWriteTokens: Int? = null,
 )
 
 @Serializable
@@ -191,7 +192,7 @@ internal fun OpenAiResponseUsage.toTokenUsage(): TokenUsage {
         totalTokenCount = (totalTokens ?: listOfNotNull(input, output).sum()).coerceAtLeast(0),
         inputTokenCount = input,
         cachedInputTokenCount = cached,
-        cacheWriteInputTokenCount = cacheWriteTokens?.coerceAtLeast(0),
+        cacheWriteInputTokenCount = (inputTokensDetails?.cacheWriteTokens ?: cacheWriteTokens)?.coerceAtLeast(0),
         uncachedInputTokenCount = if (input != null && cached != null) {
             (input - cached).coerceAtLeast(0)
         } else null,

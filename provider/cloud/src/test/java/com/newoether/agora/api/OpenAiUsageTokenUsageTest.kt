@@ -1,9 +1,25 @@
 package com.newoether.agora.api
 
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class OpenAiUsageTokenUsageTest {
+    @Test
+    fun responsesNestedCacheWritesAreSeparateFromReadsAndOverrideLegacyCounter() {
+        val usage = Json { ignoreUnknownKeys = true }.decodeFromString<OpenAiResponseUsage>(
+            """{
+                "input_tokens":20000,
+                "input_tokens_details":{"cached_tokens":3840,"cache_write_tokens":15000},
+                "cache_write_tokens":1
+            }""",
+        ).toTokenUsage()
+        assertEquals(3840, usage.cachedInputTokenCount)
+        assertEquals(15000, usage.cacheWriteInputTokenCount)
+        assertEquals(16160, usage.uncachedInputTokenCount)
+        assertEquals(20000, usage.totalTokenCount)
+    }
+
     @Test
     fun standardOpenAiUsageDerivesCacheMissAndKeepsReasoningInsideOutput() {
         val usage = OpenAiUsage(

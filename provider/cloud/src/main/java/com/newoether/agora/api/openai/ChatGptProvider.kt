@@ -61,13 +61,28 @@ class ChatGptProvider(
 
 internal const val CHATGPT_TOOL_NAMESPACE = "agora"
 
+// GPT-6.2+ renders top-level instructions after all cacheable input.
+// https://developers.openai.com/api/docs/guides/prompt-caching
+private val gptVersion = Regex("""^gpt-(\d+)(?:[.-](\d{1,2}))?(?:-|$)""", RegexOption.IGNORE_CASE)
+
+private fun usesInstructionSuffix(model: String): Boolean {
+    val parts = gptVersion.find(model)?.groupValues ?: return false
+    val major = parts[1].toIntOrNull() ?: return false
+    val minor = parts[2].toIntOrNull() ?: 0
+    return major > 6 || (major == 6 && minor >= 2)
+}
+
 /** Applies the ChatGPT-plan constraints to a request built by the shared Responses builder. */
 internal fun chatGptResponsesRequest(request: OpenAiResponsesRequest): OpenAiResponsesRequest {
+    val useDeveloperPrefix = usesInstructionSuffix(request.model)
     val instructions = mutableListOf<String>()
     val input = request.input.mapNotNull { item ->
         val type = item.string("type")
         when {
             type == "message" && item.string("role") == "system" -> {
+                if (useDeveloperPrefix) {
+                    return@mapNotNull JsonObject(item - "id" + ("role" to JsonPrimitive("developer")))
+                }
                 instructions += (item["content"] as? JsonArray).orEmpty()
                     .mapNotNull { (it as? JsonObject)?.string("text") }
                     .joinToString("\n")
