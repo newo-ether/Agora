@@ -57,13 +57,13 @@ internal class RemoteViewModel(
     private val historyMutation = kotlinx.coroutines.sync.Mutex()
     private fun payloadOwner(owner: String): String = state.value.takeIf { it.owner == owner }?.payloadOwner
         ?: throw CancellationException()
-    fun cachedMessage(owner: String, id: String) = state.value.messageGroups.firstOrNull { it.stub.id == id }
-        ?.let { hydration.cachedMessage(payloadOwner(owner), it) }
-    fun observeMessage(owner: String, id: String) = hydration.observeMessage(payloadOwner(owner), id)
-    suspend fun loadToolImage(owner: String, id: String, revision: String) =
-        hydration.loadToolImage(payloadOwner(owner), id, revision)
-    suspend fun searchMessages(owner: String, ids: List<String>) = try {
-        hydration.loadMessages(payloadOwner(owner), ids)
+    fun cachedMessage(payloadOwner: String, id: String) = state.value.messageGroups.firstOrNull { it.stub.id == id }
+        ?.let { hydration.cachedMessage(payloadOwner, it) }
+    fun observeMessage(payloadOwner: String, id: String) = hydration.observeMessage(payloadOwner, id)
+    suspend fun loadToolImage(payloadOwner: String, id: String, revision: String) =
+        hydration.loadToolImage(payloadOwner, id, revision)
+    suspend fun searchMessages(payloadOwner: String, ids: List<String>) = try {
+        hydration.loadMessages(payloadOwner, ids)
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (error: Exception) { trace("payload_failed", error); emptyList() }
     private val scrollRequests = ScrollRequestCoordinator()

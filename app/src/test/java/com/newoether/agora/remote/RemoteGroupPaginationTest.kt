@@ -46,6 +46,26 @@ class RemoteGroupPaginationTest {
         return vm
     }
 
+    @Test fun outgoingRowsCanStillBeMeasuredAfterBackAndAfterSwitchingSessions() = runTest(dispatcher) {
+        coEvery { client.conversation(any(), null) } returns packet(1..2, null, null, "tail")
+        val vm = open()
+        val oldOwner = requireNotNull(vm.state.value.payloadOwner)
+        val id = vm.state.value.messageGroups.last().stub.id
+        vm.selectSession(null)
+        assertNull(vm.observeMessage(oldOwner, id).first())
+        assertNull(vm.cachedMessage(oldOwner, id))
+
+        vm.selectSession(session.copy(id = "other"))
+        runCurrent()
+        val current = requireNotNull(vm.state.value.payloadOwner)
+        assertNotEquals(oldOwner, current)
+        assertNotNull(vm.cachedMessage(current, id))
+        assertNull(vm.cachedMessage(oldOwner, id))
+        assertNull(vm.observeMessage(oldOwner, id).first())
+        assertNotNull(vm.cachedMessage(current, id))
+        vm.setVisible(false)
+    }
+
     @Test fun initialPacketDisplaysImmediatelyAndIgnoresLegacyGroupContinuationUntilPaging() = runTest(dispatcher) {
         val prefix = CompletableDeferred<RemoteConversationPage>()
         coEvery { client.conversation("history", null) } returns packet(128..255, "prefix", "prefix", "tail-bookmark")

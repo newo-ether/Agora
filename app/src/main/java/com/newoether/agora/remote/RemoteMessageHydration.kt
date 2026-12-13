@@ -103,7 +103,8 @@ internal class RemoteMessageHydration(
     }
 
     fun cachedMessage(owner: String, group: RemoteMessageGroup): ChatMessage? = synchronized(cacheLock) {
-        checkOwner(owner)
+        // A synchronous Compose read must never cancel, evict, or rebind another screen.
+        if (state.value.payloadOwner != owner || cacheOwner != owner) return@synchronized null
         cache[group.stub.id]?.takeIf { revisions[group.stub.id] == group.revision }
             ?.copy(status = group.stub.status, parentId = group.stub.parentId, displayPageId = group.stub.displayPageId)
     }

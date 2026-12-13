@@ -150,18 +150,18 @@ internal fun RemoteConversation(
                 !showThinkingSheet && !showOpenAiServiceTierSheet) haptics.confirm()
         }
     }
-    val observe = remember(owner, payloadOwner) { { id: String -> vm.observeMessage(owner, id) } }
+    // The outgoing LazyColumn can measure rows after a different session is selected.
+    // Bind every read to this frame's source and session, independently of the shared draft.
+    val observe = remember(vm, payloadOwner) { { id: String -> vm.observeMessage(payloadOwner, id) } }
     val loadToolImage: suspend (String, String) -> com.newoether.agora.model.ToolImageAttachment = remember(owner, payloadOwner, vm) {
-        { id, revision -> vm.loadToolImage(owner, id, revision) }
+        { id, revision -> vm.loadToolImage(payloadOwner, id, revision) }
     }
-    val initialMessage = remember(owner, payloadOwner) { { id: String ->
-        if (vm.state.value.owner == owner) vm.cachedMessage(owner, id) else null
-    } }
+    val initialMessage = remember(vm, payloadOwner) { { id: String -> vm.cachedMessage(payloadOwner, id) } }
     val streaming = tail?.let { message ->
         key(payloadOwner, message.id) {
             // A suspended observer does not delete the body already shown during navigation.
-            val flow = remember(payloadOwner, message.id) { vm.observeMessage(owner, message.id).filterNotNull() }
-            val payload by flow.collectAsState(initial = vm.cachedMessage(owner, message.id))
+            val flow = remember(observe, message.id) { observe(message.id).filterNotNull() }
+            val payload by flow.collectAsState(initial = initialMessage(message.id))
             payload
         }
     }
@@ -171,7 +171,7 @@ internal fun RemoteConversation(
     val historyOverscroll = rememberRemoteHistoryOverscroll(scroll.listState)
     val focusManager = LocalFocusManager.current
     val searchMessages: suspend (String, List<String>) -> List<com.newoether.agora.model.ChatMessage> =
-        remember(owner, payloadOwner, state.hydrationRevision) { { _, ids -> vm.searchMessages(owner, ids) } }
+        remember(owner, payloadOwner, state.hydrationRevision) { { _, ids -> vm.searchMessages(payloadOwner, ids) } }
     val searchAllMessages = remember(owner, payloadOwner, vm, state.hydrationEnabled) {
         { query: String -> vm.searchHistory(query) }
     }
