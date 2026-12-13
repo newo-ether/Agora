@@ -71,6 +71,7 @@ internal data class RemoteRuntime(
     val serviceTierKnown: Boolean = false, val activeTurnHasUserMessage: Boolean = false,
     val settingsChange: RemoteSettingsChange? = null,
     val title: String? = null,
+    val question: RemoteQuestion? = null,
 ) { val isRunning: Boolean get() = status == "active" || status == "running" }
 @Serializable
 internal data class RemoteModel(

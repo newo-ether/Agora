@@ -667,6 +667,7 @@ internal class RemoteViewModel(
     fun setServiceTierEnabled(enabled: Boolean) = settingsMutation.setServiceTierEnabled(enabled)
     fun setServiceTier(tier: String?) = settingsMutation.setServiceTier(tier)
 
+    fun answer(owner: String, reply: RemoteQuestionReply) = controls.answer(owner, reply)
     fun stop() {
         val snapshot = state.value
         val session = snapshot.session ?: return

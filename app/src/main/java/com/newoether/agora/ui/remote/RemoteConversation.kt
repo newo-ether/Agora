@@ -390,6 +390,7 @@ internal fun RemoteConversation(
                     })
                 } else Modifier,
                 statusContent = {
+                    if (active) RemoteQuestionBar(state, vm)
                     ComposerStatusColumn(state.queued, { it.id }) { QueuedMessageRow(text = it.text) }
                 },
                 attachmentContent = {

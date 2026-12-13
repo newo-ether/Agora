@@ -330,6 +330,10 @@ internal class FiloClient(
     suspend fun updateSettings(id: String, settings: RemoteSettings) {
         request("v1/sessions/${sessionId(id)}/settings", body = settings.body())
     }
+    suspend fun answer(id: String, reply: RemoteQuestionReply) {
+        request("v1/sessions/${sessionId(id)}/answer", body = json.encodeToString(reply))
+    }
+
     suspend fun stop(id: String, turnId: String) {
         request("v1/sessions/${sessionId(id)}/stop", body = json.encodeToString(mapOf("turnId" to turnId)))
     }

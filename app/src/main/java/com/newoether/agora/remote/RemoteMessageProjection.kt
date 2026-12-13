@@ -24,8 +24,10 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
         val answerText = StringBuilder()
         val inlineImages = mutableMapOf<String, com.newoether.agora.model.MarkdownImage>()
         var previousAnswerId: String? = null
+        val userImages = mutableListOf<String>()
         var userText = first.displayText()
         if (first.role == "user") {
+            inlineImages.putAll(first.inlineImages)
             val nativeId = first.nativeId ?: first.id
             while (messages.getOrNull(index)?.let {
                 it.role == "user" && (it.nativeId ?: it.id) == nativeId
@@ -85,10 +87,20 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
         add(ChatMessage(
             id = first.groupId ?: first.nativeId ?: first.id, parentId = lastOrNull()?.id,
             attachmentMeta = first.attachmentNames.takeIf { first.role == "user" && it.isNotEmpty() }?.let { names ->
-                com.newoether.agora.model.AttachmentMeta(names.map { name ->
-                    com.newoether.agora.model.AttachmentItem(type = "file", fileName = name)
+                com.newoether.agora.model.AttachmentMeta(names.mapIndexed { slot, name ->
+                    val link = first.imageLinks.firstOrNull { it.startsWith("attachment:$slot:") }
+                    val image = first.inlineImages[link]?.attachment
+                    if (image == null) {
+                        com.newoether.agora.model.AttachmentItem(type = "file", fileName = name)
+                    } else {
+                        userImages.add(image.path)
+                        com.newoether.agora.model.AttachmentItem(
+                            type = "image", fileName = name, imageIndex = userImages.lastIndex,
+                        )
+                    }
                 })
             },
+            images = userImages,
             text = if (segments == null) userText else answerText.toString(),
             participant = if (first.role == "user") Participant.USER else Participant.MODEL,
             timestamp = first.timestamp ?: 0L, modelName = "Codex", runId = first.turnId,
