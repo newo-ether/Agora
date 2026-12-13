@@ -33,7 +33,7 @@ internal class RemoteViewModel(
     private val attachmentDrafts = RemoteAttachmentDrafts(attachmentStore, viewModelScope, mutableState) { owner, error ->
         if (state.value.owner == owner) trace("attachment_failed", error)
     }
-    fun addAttachments(owner: String, uris: List<android.net.Uri>) = attachmentDrafts.add(owner, uris)
+    fun addAttachments(owner: String, uris: List<android.net.Uri>): kotlinx.coroutines.Job? = attachmentDrafts.add(owner, uris)
     fun removeAttachment(owner: String, id: String) = attachmentDrafts.remove(owner, id)
     fun retryAttachment(owner: String, id: String) = attachmentDrafts.retry(owner, id)
     val state = mutableState.asStateFlow()
