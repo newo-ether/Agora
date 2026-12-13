@@ -19,6 +19,8 @@ Data leaves the device only through features you use:
 - search queries go to the selected web-search service;
 - MCP calls go to enabled MCP servers;
 - Conch and SSH operations go to configured remote devices;
+- Remote sends session requests, answers and selected uploads to the configured Filo computer. History and requested images travel back to the device;
+- OpenAI and ChatGPT Account receive the conversation ID as a prompt cache key. Custom OpenAI-compatible endpoints receive it when their cache switch is on;
 - release metadata can be checked when the app starts, at most once per day;
 - the optional rating form sends only the rating, name, email, and comment you explicitly submit to `https://newoether.com/api/rating`;
 - after a crash, one pending report is stored locally and the next launch asks whether to send it to `https://newoether.com/crash`. It contains the stack trace, app/Android version, device manufacturer/model, timestamp, and bounded diagnostic event tags, but no conversation text, credentials, or device identifiers.

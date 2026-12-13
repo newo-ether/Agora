@@ -1,6 +1,6 @@
 # Agora User Manual
 
-Agora is an Android BYOK client for provider-hosted and on-device language models. Conversations are stored locally, while configured providers and tools are contacted directly from the device.
+Agora is an Android client for hosted and on-device models. Use an API key, a supported account sign-in or a local model. Regular conversations are stored on the device. [Remote sessions](conversations.md#remote) connect to a computer running Filo.
 
 ## Start here
 

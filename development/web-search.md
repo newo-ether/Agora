@@ -11,9 +11,9 @@ Agora has two distinct capabilities:
 
 - Generic Web Search is a tool executed by `WebSearchToolProvider` using the provider selected on
   the Web Search settings page.
-- Native provider-hosted web search is owned by the selected model Provider: OpenAI-compatible
-  Responses `web_search` or Gemini Google Search grounding, executed through that Provider's normal
-  transport.
+- Native provider-hosted search uses the selected model provider's transport.
+  OpenAI, ChatGPT Account and compatible Responses endpoints use `web_search`.
+  DeepSeek and DeepSeek Account use `deepseek_web_search`. Gemini uses Google Search grounding.
 
 Native provider-hosted search is not a generic Web Search provider. It must not gain a second
 standalone provider row, credential, base URL, request adapter, or compatibility path.

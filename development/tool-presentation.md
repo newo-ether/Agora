@@ -150,9 +150,15 @@ Native and WebUI use the same resource-backed summary and ordinary JSON/image de
 
 Remote tool payloads keep their native name, arguments, results and running state. A transient
 Remote hint admits a pure, read-only format mapper at the shared detail boundary. Complete supported
-Bash/shell, Read/Write/Edit/MultiEdit, Codex fileChange/apply_patch, Glob/LS/Grep and structured web
+Bash/shell/PowerShell, Read/Write/Edit/MultiEdit, Codex fileChange/apply_patch, Glob/LS/Grep and structured web
 results reuse the existing terminal, file, diff, path, match and search components. Unknown tools,
 missing required fields, wrong types and incomplete patches retain the original JSON/plain view.
+Use the `powershell` language for the command block of a native PowerShell call. Keep
+newlines and indentation intact and preserve the separate shell output and lifecycle.
+Filo `imageGeneration` ends a group at the same boundary as a local generated image.
+Load its thumbnail through the revision-bound tool image loader. A failed or missing
+output must leave a stable preview area. See [Remote sessions](remote-sessions.md).
+
 Unconsumed arguments and result metadata remain visible; mapping never mutates the Remote cache,
 native execution, Room history or Filo protocol. Running calls may show a complete command, write
 content or proposed diff before a result arrives. Native recorded lifecycle remains authoritative:

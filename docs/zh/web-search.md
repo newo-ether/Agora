@@ -2,6 +2,8 @@
 
 打开**设置 → 网络搜索**选择后端和结果数。
 
+输入框菜单也会根据模型显示提供商托管的搜索。**OpenAI Search** 使用 Responses，支持 ChatGPT Account。**DeepSeek Search** 支持 DeepSeek 和 DeepSeek Account。**Google Search** 使用 Gemini 的搜索接地功能。带提供商标签的开关与通用的**网络搜索**工具分别控制。
+
 支持 Brave、Kagi、Serper、Tavily、Exa、SearXNG 与 DuckDuckGo。多数服务需要凭据；SearXNG 需要实例 URL。DuckDuckGo 与 Exa 不需要 API Key：DuckDuckGo 是默认的尽力而为抓取，Exa 走公开的 MCP 端点。
 
 网络搜索默认开启，结果数默认 5，可设置 1–10。

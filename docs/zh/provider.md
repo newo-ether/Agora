@@ -8,11 +8,21 @@ Agora 包含 OpenAI、Anthropic、Google Gemini、DeepSeek、DashScope/通义千
 
 对于远程提供商，未保存覆盖值时，Base URL 输入框会显示当前生效的内置默认值。没有内置端点的提供商可能只显示占位提示；留空时会在存在默认值的情况下回到提供商默认地址。Base URL 编辑会在停止输入 500 ms 后自动保存，没有单独的保存操作。
 
+### 账号登录
+
+选择 **ChatGPT Account** 或 **DeepSeek Account**，按提示登录相应服务。ChatGPT Account 始终使用 Responses API。可用模型、思考强度和服务档位取决于提供商和模型。**Fast** 调整服务档位，思考强度单独设置。
+
 ## 自定义提供商
 
 自定义端点可选择 OpenAI 兼容、Google 或 Anthropic 协议。请配置与服务器匹配的 Base URL 和协议。模型同步按所选协议执行；无法发现时仍可手动添加模型。
 
 **Responses API**会从 Chat Completions 切换到提供商的 `/responses` 端点。它仅用于内置 OpenAI 提供商，以及使用 OpenAI 兼容协议的自定义提供商。
+
+## OpenAI 提示词缓存
+
+OpenAI 和 ChatGPT Account 会在同一对话的普通轮次和工具调用中，将相同的对话 ID 作为 `prompt_cache_key` 发送。自定义 OpenAI 兼容端点可以在**高级 → 缓存**中控制这个字段。关闭时省略该字段，保留端点原有的系统消息格式。
+
+对于 GPT-6.2 及更高版本，Agora 会把可复用的提示词放在开头的开发者消息中。OpenAI 和开启缓存的自定义端点在两种 API 下都使用这一布局。能复用多少输入由服务端决定，更换模型、调整工具或修改开头的指令都可能减少缓存命中。参见 [OpenAI 提示词缓存说明](https://developers.openai.com/api/docs/guides/prompt-caching)。
 
 ## API Key
 

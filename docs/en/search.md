@@ -27,6 +27,8 @@ Add remote embedding endpoints or import local GGUF embedding models. One model 
 
 Use **Cache** to fill missing embeddings. A queued cache with no trustworthy total shows **Loading**. Once work starts, the row shows one generation's remaining count and determinate progress until the final count and ledger refresh completes. A failed worker keeps its last reliable remaining count and offers **Retry**. Successful completion settles directly to **Re-cache**, which asks for confirmation before rebuilding that model's cache. Changing the active model can also fill missing entries when Auto-Cache is enabled.
 
+To pause indexing, choose **Stop** from the model's three-dot menu or its cache section. This keeps existing vectors and pauses automatic work for that model on this device. Other models and the global Auto-Cache preference are unchanged. Use **Cache** to resume or **Re-cache** to rebuild.
+
 Remote embedding models receive the text that must be embedded. The index and cache metadata are stored locally.
 
 ## Advanced Retrieval

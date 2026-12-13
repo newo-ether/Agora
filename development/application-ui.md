@@ -97,15 +97,25 @@ icons/images in every menu row, matching the Material default size used by the u
 long-press dropdown. Their trigger icons are 18 dp. Menu shape, row geometry, 12 dp
 icon-label gap, labels, badges, switches, ordering, enablement, and click behavior remain unchanged.
 
-The monochrome Google Search and OpenAI Search provider icons inherit the dropdown's current Compose
+The monochrome Google Search, DeepSeek Search and OpenAI Search icons inherit the dropdown's current Compose
 content color. They therefore remain legible across light and dark themes and retain inherited
-disabled-state alpha; neither row hard-codes a light or dark tint. Provider artwork, icon size,
+disabled-state alpha. Compose `ProviderBadge` uses `secondaryContainer` and
+`onSecondaryContainer` for Gemini, OpenAI and DeepSeek. Provider artwork, icon size,
 spacing, labels, badges, switches, availability, ordering, and interaction remain unchanged.
 WebUI mirrors the native text-slot color for the Code Execution, Google Search and OpenAI Search
 leading glyphs, including disabled and pending states. Their provider badges use primaryContainer
 with onPrimaryContainer in both light and dark themes. Code Execution and Google Search show Gemini;
 OpenAI Search shows OpenAI. These labels identify the Provider and do not indicate toggle state.
 The WebUI fix changes presentation only, without changing capability availability or setting writes.
+
+### Conversation progress and questions
+
+Main chat and Remote place the shared tools row above the composer. Keep the measured
+message inset separate from the height used to position the bottom scroll button.
+Render Todo and Goal as adjacent, independently optional capsules with the same sheet.
+Allow the row to scroll when Ask User takes the available width. Preserve drafts through
+a failed submission and scope them to the session and request. Only the selected Send
+or Skip button shows progress. Respect the app's reduced-motion policy.
 
 ## 5. Chat bottom-bar answer fade
 

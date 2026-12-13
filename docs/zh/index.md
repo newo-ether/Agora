@@ -1,6 +1,6 @@
 # Agora 用户手册
 
-Agora 是 Android BYOK 客户端，支持远程提供商和设备端语言模型。对话保存在本地，已配置的提供商与工具由设备直接访问。
+Agora 是 Android 客户端，可以使用 API Key、受支持的账号登录方式或本地模型。普通对话保存在设备上。[远程会话](conversations.md#remote)连接运行 Filo 的电脑。
 
 ## 开始使用
 

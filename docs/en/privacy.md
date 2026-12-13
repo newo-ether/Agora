@@ -16,6 +16,8 @@ Only features you use create their corresponding traffic:
 - web queries go to the selected search provider
 - MCP calls go to enabled MCP servers
 - Conch or SSH operations go to configured devices
+- Remote sends requests, answers and selected uploads to the configured Filo computer and receives history and requested images
+- OpenAI and ChatGPT Account receive the conversation ID as a prompt cache key. Custom OpenAI endpoints receive it when caching is enabled
 - update checks retrieve release metadata at app startup, at most once per day
 - the optional rating form sends only the rating, name, email, and comment you submit to `https://newoether.com/api/rating`
 - after a crash, one report is stored locally; on next launch you may explicitly send its stack trace, app/Android version, device manufacturer/model, timestamp, and bounded diagnostic tags to `https://newoether.com/crash`
