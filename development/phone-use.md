@@ -113,7 +113,9 @@ Rules:
 - Coordinates in tool arguments are in the space of the latest returned screenshot (long edge
   ≤ 2048 per the existing media limit). The tool layer converts to physical pixels. Node index
   targeting is preferred in tool descriptions because it survives scaling. For `phone_tap` and
-  `phone_long_press`, a supplied node index takes priority and `x`/`y` are ignored, including optional
+  `phone_long_press`, strict Responses tools expose one required `target` with nested `anyOf`
+  branches for exactly `{node}` or `{x,y}`. Reject incomplete or conflicting targets before
+  dispatch. For legacy flat calls outside that adapter, a supplied node index takes priority and `x`/`y` are ignored, including optional
   coordinate defaults filled by the model. A stale snapshot or invalid node still fails explicitly;
   it never falls back to those coordinates. A valid snapshot may be reused for consecutive actions;
   an action does not invalidate it solely because an action occurred. Epoch, display dimensions,

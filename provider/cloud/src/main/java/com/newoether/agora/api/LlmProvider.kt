@@ -105,6 +105,7 @@ data class OpenAiResponseTool(
     val name: String? = null,
     val description: String? = null,
     val parameters: ToolParameters? = null,
+    val strict: Boolean? = null,
     /** Members of a `namespace` tool group. */
     val tools: List<OpenAiResponseTool>? = null,
 )

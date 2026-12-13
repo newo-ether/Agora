@@ -385,7 +385,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
         config: ProviderConfig,
         emit: suspend (StreamEvent) -> Unit,
     ): StreamTermination {
-        val router = OpenAiResponsesEventRouter(json)
+        val router = OpenAiResponsesEventRouter(json, config.tools.orEmpty())
         var producedContent = false
         var producedAnswer = false
         var reportedError = false

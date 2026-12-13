@@ -2,6 +2,7 @@ package com.newoether.agora.phone
 
 import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.api.ToolFunction
+import com.newoether.agora.api.ToolParameterChoice
 import com.newoether.agora.api.ToolParameters
 import com.newoether.agora.api.ToolProperty
 import com.newoether.agora.viewmodel.GenerationContext
@@ -19,7 +20,13 @@ internal fun phoneDefinitions(ctx: GenerationContext): List<ToolDefinition> {
     )
     val screenshot = mapOf("screenshot" to ToolProperty("boolean", "Return a post-action screenshot after settling. Default false."))
     fun definition(name: String, text: String, properties: Map<String, ToolProperty> = emptyMap(), required: List<String> = emptyList()) =
-        ToolDefinition(function = ToolFunction(name, text, ToolParameters(properties = properties, required = required)))
+        ToolDefinition(function = ToolFunction(name, text, ToolParameters(
+            properties = properties,
+            required = required,
+            choice = if (properties.keys.containsAll(point.keys)) {
+                ToolParameterChoice("target", listOf(setOf("node"), setOf("x", "y")))
+            } else null,
+        )))
     return listOf(
         definition("phone_claim", "Acquire exclusive device control for this conversation and Run. Required before every other phone_* tool. Fails while locked or occupied. Idle lease is 300 seconds. A thin colored border indicates active control."),
         definition("phone_release", "Release your device control lease."),

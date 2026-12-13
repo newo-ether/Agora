@@ -240,10 +240,13 @@ private fun JsonObject.hasAnyNonNull(vararg names: String): Boolean =
     names.any(::hasNonNull)
 
 internal fun List<ToolDefinition>.toResponsesTools(): List<OpenAiResponseTool> = map { tool ->
+    val parameters = tool.function.parameters
+    val schema = parameters.strictResponsesSchema()
     OpenAiResponseTool(
         name = tool.function.name,
         description = tool.function.description,
-        parameters = tool.function.parameters,
+        parameters = if (schema == null) parameters else parameters.copy(schema = schema),
+        strict = schema != null,
     )
 }
 

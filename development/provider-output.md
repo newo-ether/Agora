@@ -84,6 +84,17 @@ restricted choices. Offering `ultrafast` for a model does not establish account 
 warns that permission may be required. Chat Completions omits this Responses-only field. The
 ordinary Provider owns request serialization; UI visibility must not create a second request path.
 
+### Responses tool arguments
+
+OpenAI and ChatGPT Account share one strict schema projection for closed, typed tools. Require every
+declared key, close objects recursively, and include null in the type of each optional value.
+Group mutually exclusive parameter sets in a required property with disjoint nested `anyOf`
+branches. A single `ask_user` question uses a one-element `questions` array. The execution parser
+still accepts historical single-question calls. Keep original output items for continuation.
+Only the execution copy flattens a selected branch and drops declared optional nulls.
+Pass external schemas and open maps unchanged with explicit `strict: false`. Hosted tools and
+namespace wrappers carry no function strictness flag.
+
 Every OpenAI-compatible Chat request forwards captured non-null `temperature`, `max_tokens`,
 `top_p`, `frequency_penalty`, and `presence_penalty`, except the documented current Claude models
 below, which omit sampling parameters. Thinking resolution is shared by UI and every request
