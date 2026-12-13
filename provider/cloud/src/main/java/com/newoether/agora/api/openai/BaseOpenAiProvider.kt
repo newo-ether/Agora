@@ -219,7 +219,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                         requireReasoningField = config.replayReasoningInHistory,
                     )
                     val (requestBodyJson, streamingRequest) = buildRequestBody(
-                        apiMessages,
+                        withCacheableGuidance(apiMessages, config),
                         base64Files,
                     )
                     DebugLog.d(

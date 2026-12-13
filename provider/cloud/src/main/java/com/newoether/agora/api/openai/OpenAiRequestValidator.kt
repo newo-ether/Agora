@@ -34,13 +34,13 @@ internal fun OpenAiChatRequest.requireValidWireFormat(provider: String) {
 
     messages.forEachIndexed { index, message ->
         val location = "messages[$index]"
-        if (message.role !in setOf("system", "user", "assistant", "tool")) {
+        if (message.role !in setOf("system", "developer", "user", "assistant", "tool")) {
             violations += "$location has invalid role ${message.role}"
         }
         validateContent(message.content, location, violations)
 
         when (message.role) {
-            "system" -> {
+            "system", "developer" -> {
                 if (sawNonSystem) violations += "$location system role is not at the beginning"
                 if (message.content.isNullOrEmpty() || !message.content.any(::isSubstantivePart)) {
                     violations += "$location system content is empty"

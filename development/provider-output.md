@@ -84,13 +84,15 @@ restricted choices. Offering `ultrafast` for a model does not establish account 
 warns that permission may be required. Chat Completions omits this Responses-only field. The
 ordinary Provider owns request serialization; UI visibility must not create a second request path.
 
-### ChatGPT Account prompt caching
+### OpenAI, ChatGPT Account and custom OpenAI prompt caching
 
 Ordinary requests use the conversation ID as `prompt_cache_key` across turns and tool rounds.
 On GPT-6.2 and later, project the compiled system messages as leading `developer` messages,
 preserving their content once and in order. Top-level `instructions` on these models are
 outside the [cacheable prefix](https://developers.openai.com/api/docs/guides/prompt-caching).
-Older account models keep the existing `instructions` mapping. Never freeze late-bound prompt
+Older account models keep the existing `instructions` mapping. OpenAI and cache-enabled
+custom OpenAI use the developer prefix on both Responses and Chat Completions. Preserve
+custom model IDs on the wire and respect the endpoint cache switch. Never freeze late-bound prompt
 values to increase reuse. In Responses usage, `input_tokens_details.cached_tokens` counts reads.
 Read writes separately from `input_tokens_details.cache_write_tokens`, falling back to the
 legacy top-level counter. Writes are part of input and must never inflate hits or totals.

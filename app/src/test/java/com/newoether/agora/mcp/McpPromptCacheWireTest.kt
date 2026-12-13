@@ -100,6 +100,38 @@ class McpPromptCacheWireTest {
         assertStableWire(Transport.ACCOUNT)
 
     @Test
+    fun openAiAndCustomUseDeveloperPrefixOnBothTransportsAndRespectRelayOptOut() {
+        for (transport in listOf(Transport.CHAT, Transport.RESPONSES)) {
+            RecordingServer(transport).use { server ->
+                val relay = com.newoether.agora.api.openai.CustomOpenAiProvider("Relay", server.baseUrl)
+                val history = listOf(ChatMessage(id = "u", text = "hello", participant = Participant.USER))
+                for (provider in listOf(OpenAiProvider(), relay)) {
+                    val config = ProviderConfig(
+                        apiKey = "", modelId = if (provider === relay) "openai/gpt-6.3-astra" else "gpt-6.2",
+                        baseUrl = server.baseUrl, systemPrompt = SYSTEM_PROMPT, maxContextWindow = 32_768,
+                        thinkingEnabled = false, responsesApiEnabled = transport == Transport.RESPONSES,
+                        promptCacheKey = CACHE_KEY,
+                    )
+                    fun body(request: ProviderConfig) = Json.parseToJsonElement(
+                        capture(server, transport, request, history, provider).decodeToString(),
+                    ).jsonObject
+                    val enabled = body(config)
+                    val input = enabled.getValue(transport.historyField).jsonArray
+                    assertEquals("developer", input.first().jsonObject.getValue("role").jsonPrimitive.content)
+                    assertTrue(input.first().toString().contains(SYSTEM_PROMPT))
+                    assertFalse(enabled.containsKey("instructions"))
+                    assertEquals(CACHE_KEY, enabled.getValue("prompt_cache_key").jsonPrimitive.content)
+                    if (provider === relay) {
+                        val disabled = body(config.copy(promptCacheKey = null))
+                        assertFalse(disabled.containsKey("prompt_cache_key"))
+                        assertTrue(systemProjection(transport, disabled).contains(SYSTEM_PROMPT))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun anthropicKeepsWirePrefixAndSelectedCacheTtlAcrossServerChangesAndDiscovery() {
         for (ttl in listOf("5m", "1h")) assertStableWire(Transport.ANTHROPIC, ttl = ttl)
     }
@@ -324,12 +356,13 @@ class McpPromptCacheWireTest {
         transport: Transport,
         config: ProviderConfig,
         history: List<ChatMessage>,
+        provider: LlmProvider = transport.provider(),
     ): ByteArray {
         val definitions = mcp.definitions(context)
         assertEntryDefinitions(definitions)
         val events = runBlocking {
             withTimeout(5_000L) {
-                transport.provider().generateResponse(history, config.copy(tools = definitions)).toList()
+                provider.generateResponse(history, config.copy(tools = definitions)).toList()
             }
         }
         assertTrue("${transport.name}: $events", events.none { it is StreamEvent.Error })
