@@ -135,12 +135,13 @@ class RagManagerTest {
     }
 
     @Test
-    fun legacyInspectionPayloadIsIgnoredAndExactProgressDoesNotReplaceCounts() = runBlocking {
+    fun bothWorkKindsProjectProgressWithoutReplacingCounts() = runBlocking {
         val observed = recordWorkObservations()
         openPage()
         awaitRow { it.cached == 4 }
         publishWork(listOf(info(WorkInfo.State.RUNNING, progress("RECONCILE"))), observed)
-        assertNull(row().progress)
+        assertEquals(7, row().progress?.processed)
+        assertEquals("RECONCILE", row().progress?.kind)
         publishWork(listOf(info(WorkInfo.State.RUNNING, progress("EXACT"))), observed)
         val running = row()
         assertEquals(7, running.progress?.processed)

@@ -60,14 +60,15 @@ internal data class EmbeddingCacheRowSnapshot(
      * Cached messages to show while the worker runs, or null when no count snapshot exists.
      *
      * The aggregate snapshot is taken when the run starts and is not re-queried while it runs, so
-     * an exact run's own processed count advances the displayed number. A reconciliation run only
-     * inspects and fingerprint-validates existing rows, so it must never move it.
+     * the run's own embedded count advances the displayed number. Both work kinds publish that
+     * count on one monotonic counter: reconciliation embeds vectors for a fresh model just like
+     * exact work does, so its progress must move the number too.
      */
     val cachingCached: Int?
         get() {
             val known = cached ?: return null
             val total = indexableTotal ?: return null
-            val embedded = progress?.takeIf { it.kind == EXACT_WORK_KIND }?.processed ?: 0
+            val embedded = progress?.processed ?: 0
             return (known + embedded).coerceAtMost(total)
         }
 
@@ -81,11 +82,6 @@ internal data class EmbeddingCacheRowSnapshot(
             val shown = cachingCached ?: return null
             return (shown.toFloat() / total).coerceIn(0f, 1f)
         }
-
-    private companion object {
-        /** Mirrors `EmbeddingCacheWorkKind.EXACT`, which the service layer owns. */
-        const val EXACT_WORK_KIND = "EXACT"
-    }
 }
 /**
  * A model whose counts have not been resolved yet is still loading them, so an absent snapshot

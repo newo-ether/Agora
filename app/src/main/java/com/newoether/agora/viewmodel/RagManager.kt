@@ -362,7 +362,6 @@ class RagManager(
 
     private fun androidx.work.WorkInfo.cacheProgressOrNull(): EmbeddingCacheWorkSnapshot? {
         val data = progress
-        if (data.getString(EmbeddingCacheWorker.KEY_GENERATION_KIND) != "EXACT") return null
         return embeddingCacheWorkSnapshotOrNull(
             generationRevision = data.getLong(EmbeddingCacheWorker.KEY_GENERATION_REVISION, -1L),
             kind = data.getString(EmbeddingCacheWorker.KEY_GENERATION_KIND),

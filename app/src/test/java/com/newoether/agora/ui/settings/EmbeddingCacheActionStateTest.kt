@@ -95,8 +95,9 @@ class EmbeddingCacheActionStateTest {
             true,
             progress(3, 12, kind = "RECONCILE"),
         )
-        assertEquals(15, reconcile.cachingCached)
-        assertEquals(0.75f, requireNotNull(reconcile.cachingFraction), 0.0001f)
+        // Reconciliation embeds vectors for a fresh model, so its progress moves the number too.
+        assertEquals(18, reconcile.cachingCached)
+        assertEquals(0.9f, requireNotNull(reconcile.cachingFraction), 0.0001f)
 
         val nearlyDone = EmbeddingCacheRowReducer.workChanged(
             EmbeddingCacheRowReducer.refreshed(null, 19, 20),

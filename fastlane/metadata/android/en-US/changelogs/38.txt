@@ -5,3 +5,4 @@
 * Remote sessions: cached catalogs and skeleton loading make switching between remote conversations feel instant
 * Phone control: the Enter key is now supported
 * Local inference: upgraded the on-device engine, so newer local models including the latest embedding models now load and run on the phone
+* Conversation Search: the cache row now counts up live while a model indexes your messages, instead of staying at zero until the run finishes

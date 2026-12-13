@@ -86,6 +86,9 @@ class EmbeddingCacheWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
 
+    /** Vectors written by this run across both work kinds, so the projected count never regresses. */
+    private var runEmbedded = 0
+
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val modelId = inputData.getString(KEY_MODEL_ID)
         if (modelId.isNullOrBlank()) {
@@ -172,7 +175,7 @@ class EmbeddingCacheWorker(
                 EmbeddingCacheProgress(
                     generationRevision = admittedRevision,
                     kind = EmbeddingCacheWorkKind.EXACT,
-                    processed = processed,
+                    processed = runEmbedded,
                     total = workTotal,
                 ),
             )
@@ -227,13 +230,15 @@ class EmbeddingCacheWorker(
                 )
             ) {
                 complete = false
+            } else {
+                runEmbedded += candidates.size
             }
             processed += page.size
             publishProgress(
                 EmbeddingCacheProgress(
                     generationRevision = admittedRevision,
                     kind = EmbeddingCacheWorkKind.EXACT,
-                    processed = processed.coerceAtMost(workTotal),
+                    processed = runEmbedded.coerceAtMost(workTotal),
                     total = workTotal,
                 ),
             )
@@ -358,7 +363,17 @@ class EmbeddingCacheWorker(
                             )
                         ) {
                             conversationComplete = false
+                        } else {
+                            runEmbedded += batch.size
                         }
+                        publishProgress(
+                            EmbeddingCacheProgress(
+                                generationRevision = admittedRevision,
+                                kind = EmbeddingCacheWorkKind.RECONCILE,
+                                processed = runEmbedded,
+                                total = runEmbedded.coerceAtLeast(1),
+                            ),
+                        )
                     }
                     yield()
                 }
