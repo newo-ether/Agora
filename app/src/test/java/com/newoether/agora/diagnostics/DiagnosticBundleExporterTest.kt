@@ -10,6 +10,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DiagnosticBundleExporterTest {
+    @Test fun summaryComparesHistoryWithoutExportingKeysOrMessages() {
+        val ctx = DiagnosticRequestContext(requestKind = "chat", requestId = "q1", conversationIdHash = "fixture")
+        fun request(n: Long, input: String) = DiagnosticEvent(
+            n, 1L, ctx, DiagnosticEventPayload.HttpRequest(
+                "POST", DiagnosticRedactor.captureUrl("https://example.org"), emptyMap(),
+                DiagnosticRedactor.captureJson("""{"input":[$input],"prompt_cache_key":"private-key"}"""),
+            ),
+        )
+        val snapshot = DiagnosticSnapshot(events = listOf(
+            request(1, """"private-message""""),
+            request(2, """"private-message","new""""),
+            request(3, """"private-message","changed""""),
+            DiagnosticEvent(4, 1L, ctx, DiagnosticEventPayload.WireLine(1, DiagnosticRedactor.captureWireLine(
+                """data: {"type":"response.completed","response":{"prompt_cache_key":"private-response"}}""",
+            ))),
+        ))
+        val summary = DiagnosticBundleExporter.export(snapshot, DiagnosticExportFormat.SUMMARY_TEXT)
+        assertTrue(summary.contains("cacheKeyStable=true"))
+        assertTrue(summary.contains("inputPrefixStable=true"))
+        assertTrue(summary.contains("firstChangedInput=1"))
+        assertTrue(summary.contains("responseKeyMatchesRequest=false"))
+        assertFalse(summary.contains("private-"))
+    }
+
     @Test
     fun `export names use local date time with milliseconds for both formats`() {
         val generatedAtMillis = Instant.parse("2026-10-08T11:50:00.123Z").toEpochMilli()
