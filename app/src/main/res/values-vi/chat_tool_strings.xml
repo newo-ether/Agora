@@ -276,4 +276,10 @@
     <string name="conversation_read_page">Trang: tin nhắn từ %1$d-%2$d</string>
     <string name="conversation_read_more">Sử dụng giá trị offset lớn hơn để xem thêm tin nhắn.</string>
 
+    <string name="message_cache_hit">Tỷ lệ trúng bộ nhớ đệm: %1$s</string>
+    <string name="message_uncached_input">Đầu vào chưa lưu đệm: %1$d</string>
+    <string name="message_cache_retention">Thời gian lưu đệm: %1$s</string>
+    <string name="message_tier_requested">Cấp dịch vụ yêu cầu: %1$s</string>
+    <string name="message_tier_actual">Cấp dịch vụ thực tế: %1$s</string>
+    <string name="message_tier_mixed">Nhiều giá trị</string>
 </resources>

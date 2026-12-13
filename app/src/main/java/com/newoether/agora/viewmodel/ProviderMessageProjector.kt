@@ -109,6 +109,7 @@ internal fun projectProviderMessages(
                 outputTokenCount = entity.outputTokenCount,
                 reasoningTokenCount = entity.reasoningTokenCount,
                 generationDurationMs = entity.generationDurationMs,
+                responseDetailsJson = entity.responseDetailsJson,
             ),
             status = entity.status,
             participant = entity.participant,

@@ -273,4 +273,10 @@
     <string name="conversation_read_page">الصفحة: الرسائل %1$d-%2$d</string>
     <string name="conversation_read_more">استخدم إزاحة أكبر لعرض المزيد من الرسائل.</string>
 
+    <string name="message_cache_hit">نسبة إصابات ذاكرة التخزين المؤقت: %1$s</string>
+    <string name="message_uncached_input">الإدخال غير المخزّن مؤقتًا: %1$d</string>
+    <string name="message_cache_retention">مدة الاحتفاظ بذاكرة التخزين المؤقت: %1$s</string>
+    <string name="message_tier_requested">مستوى الخدمة المطلوب: %1$s</string>
+    <string name="message_tier_actual">مستوى الخدمة الفعلي: %1$s</string>
+    <string name="message_tier_mixed">قيم متعددة</string>
 </resources>

@@ -273,4 +273,10 @@
     <string name="conversation_read_page">Страница: сообщения %1$d-%2$d</string>
     <string name="conversation_read_more">Используйте больший сдвиг, чтобы увидеть больше сообщений.</string>
 
+    <string name="message_cache_hit">Попадания в кэш: %1$s</string>
+    <string name="message_uncached_input">Ввод вне кэша: %1$d</string>
+    <string name="message_cache_retention">Срок хранения кэша: %1$s</string>
+    <string name="message_tier_requested">Запрошенный уровень: %1$s</string>
+    <string name="message_tier_actual">Фактический уровень: %1$s</string>
+    <string name="message_tier_mixed">Разные значения</string>
 </resources>

@@ -273,4 +273,10 @@
     <string name="conversation_read_page">페이지: 메시지 %1$d-%2$d</string>
     <string name="conversation_read_more">더 많은 메시지를 보려면 더 큰 오프셋을 사용하세요.</string>
 
+    <string name="message_cache_hit">캐시 적중률: %1$s</string>
+    <string name="message_uncached_input">캐시되지 않은 입력: %1$d</string>
+    <string name="message_cache_retention">캐시 보존 기간: %1$s</string>
+    <string name="message_tier_requested">요청한 서비스 등급: %1$s</string>
+    <string name="message_tier_actual">실제 서비스 등급: %1$s</string>
+    <string name="message_tier_mixed">여러 값</string>
 </resources>

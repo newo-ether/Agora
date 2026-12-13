@@ -67,6 +67,7 @@ internal suspend fun ChatDao.executeRuntimeRecovery(
                         outputTokenCount = message.outputTokenCount,
                         reasoningTokenCount = message.reasoningTokenCount,
                         generationDurationMs = message.generationDurationMs,
+                        responseDetailsJson = message.responseDetailsJson,
                         status = recoveredStatus,
                         thoughtTimeMs = message.thoughtTimeMs,
                         toolCallJson = recoveredToolJson,

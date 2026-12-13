@@ -273,4 +273,10 @@
     <string name="conversation_read_page">Page : messages %1$d-%2$d</string>
     <string name="conversation_read_more">Utilisez un décalage plus élevé pour voir plus de messages.</string>
 
+    <string name="message_cache_hit">Taux de succès du cache : %1$s</string>
+    <string name="message_uncached_input">Entrée hors cache : %1$d</string>
+    <string name="message_cache_retention">Durée du cache : %1$s</string>
+    <string name="message_tier_requested">Niveau demandé : %1$s</string>
+    <string name="message_tier_actual">Niveau effectif : %1$s</string>
+    <string name="message_tier_mixed">Plusieurs valeurs</string>
 </resources>

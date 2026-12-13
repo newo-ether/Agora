@@ -79,6 +79,13 @@ class Migration48To49Test {
             val database = ChatDatabase.build(context)
             try {
                 assertEquals(ChatDatabase.CURRENT_VERSION, database.openHelper.writableDatabase.version)
+                database.openHelper.readableDatabase.query(
+                    "SELECT inputTokenCount, responseDetailsJson FROM messages WHERE id = 'm1'",
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals(80, cursor.getInt(0))
+                    assertTrue(cursor.isNull(1))
+                }
                 val rows = database.usageLedgerDao().all().associateBy { it.bucket to it.source }
                 assertEquals(rows.keys.toString(), 4, rows.size)
 

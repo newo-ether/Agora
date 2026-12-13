@@ -336,4 +336,10 @@
     <string name="conversation_prompt">對話指令</string>
     <string name="global_default_format">全域預設（%1$s）</string>
 
+    <string name="message_cache_hit">快取命中率：%1$s</string>
+    <string name="message_uncached_input">未快取輸入：%1$d</string>
+    <string name="message_cache_retention">快取保留時間：%1$s</string>
+    <string name="message_tier_requested">要求的服務層級：%1$s</string>
+    <string name="message_tier_actual">實際服務層級：%1$s</string>
+    <string name="message_tier_mixed">多個值</string>
 </resources>

@@ -7,7 +7,12 @@ internal data class TokenUsagePresentation(
     val cachedInput: Int?,
     val output: Int?,
     val generationTokensPerSecond: Double? = null,
-)
+) {
+    val cacheHitFraction: Double?
+        get() = if (input != null && input > 0 && cachedInput != null && cachedInput in 0..input) {
+            cachedInput.toDouble() / input
+        } else null
+}
 
 internal fun tokenUsagePresentation(
     usage: TokenUsage?,

@@ -343,4 +343,10 @@
     <string name="conversation_prompt">对话指令</string>
     <string name="global_default_format">全局默认（%1$s）</string>
 
+    <string name="message_cache_hit">缓存命中率：%1$s</string>
+    <string name="message_uncached_input">未缓存输入：%1$d</string>
+    <string name="message_cache_retention">缓存保留时间：%1$s</string>
+    <string name="message_tier_requested">请求服务档位：%1$s</string>
+    <string name="message_tier_actual">实际服务档位：%1$s</string>
+    <string name="message_tier_mixed">多个值</string>
 </resources>

@@ -5,6 +5,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TokenUsagePresentationTest {
+    @Test fun cacheRateAndTierReflectTheCompleteRun() {
+        val receipt = com.newoether.agora.model.ResponseDetails.fromWire("priority", "default", "24h")!!
+        val first = TokenUsage(100, 100, 25, responseDetails = receipt)
+        val next = TokenUsage(300, 300, 175, responseDetails = receipt.copy(actualTier = "priority"))
+        val combined = first.plusRequest(next)
+        assertEquals(0.5, tokenUsagePresentation(combined).cacheHitFraction)
+        assertEquals("mixed", combined.responseDetails?.actualTier)
+        assertEquals("priority", combined.responseDetails?.requestedTier)
+        assertEquals("24h", combined.responseDetails?.retention)
+        assertEquals(null, first.plusRequest(TokenUsage(100)).responseDetails)
+        assertEquals(null, tokenUsagePresentation(TokenUsage(0, 0, 0)).cacheHitFraction)
+        assertEquals(null, tokenUsagePresentation(TokenUsage(5, 5, 6)).cacheHitFraction)
+        assertEquals(receipt, com.newoether.agora.model.ResponseDetails.decode(receipt.encode()))
+        assertEquals(null, com.newoether.agora.model.ResponseDetails.decode("""{"actualTier":"untrusted"}"""))
+    }
+
     @Test
     fun completeBreakdown_presentsInputCachedSubsetAndOutput() {
         val presentation = tokenUsagePresentation(

@@ -273,4 +273,10 @@
     <string name="conversation_read_page">ページ: メッセージ %1$d-%2$d</string>
     <string name="conversation_read_more">さらにメッセージを表示するには、より大きいオフセットを使用してください。</string>
 
+    <string name="message_cache_hit">キャッシュヒット率：%1$s</string>
+    <string name="message_uncached_input">未キャッシュ入力：%1$d</string>
+    <string name="message_cache_retention">キャッシュ保持期間：%1$s</string>
+    <string name="message_tier_requested">要求したサービス階層：%1$s</string>
+    <string name="message_tier_actual">実際のサービス階層：%1$s</string>
+    <string name="message_tier_mixed">混在</string>
 </resources>

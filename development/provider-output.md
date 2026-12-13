@@ -97,6 +97,19 @@ values to increase reuse. In Responses usage, `input_tokens_details.cached_token
 Read writes separately from `input_tokens_details.cache_write_tokens`, falling back to the
 legacy top-level counter. Writes are part of input and must never inflate hits or totals.
 
+On GPT-5.6+ Responses with a conversation cache key, keep implicit lookup for
+growing history and add one explicit breakpoint to the last input text of the
+leading developer messages. Leave lifetime selection to the service. For an HTTP
+400 or 422 naming one of these new cache fields before streaming, the existing
+attempt budget permits one compatibility fallback without those fields. Preserve
+the key, tools, history and tier. Other errors follow normal handling.
+
+Message Info shows the wire tier separately from the tier reported on completion.
+The reported tier can differ from the selection. Never substitute the requested tier
+for an unknown result. Preserve unknown and mixed states when aggregating tool rounds.
+Summary capture compares adjacent complete input prefixes for the same conversation
+without including message content or cache keys in the comparison.
+
 ### Persistent reasoning
 
 ChatGPT Account preserves the original ID and payload of each inline Responses

@@ -397,8 +397,10 @@ and malformed or duplicate completed tool metadata cannot authorize execution.
 for OpenAI and ChatGPT Account. A custom OpenAI endpoint follows its cache switch.
 For GPT-6.2 and later, OpenAI and opted-in relays use a leading developer message
 on Chat Completions and Responses. ChatGPT Account applies its own stateless
-Responses adapter. Keep guidance once, preserve tool order and count reported
-cache reads separately from writes. See [provider output](development/provider-output.md)
+Responses adapter. GPT-5.6+ Responses requests keep automatic history reuse
+and mark the end of the leading developer block. Room stores the requested and
+reported service tiers and retention alongside usage when available. Keep
+guidance once, preserve tool order and count reported cache reads separately from writes. See [provider output](development/provider-output.md)
 and the request captures in `McpPromptCacheWireTest`.
 
 Tool providers are capability-oriented:
@@ -416,8 +418,8 @@ provider, and signatures must never be replayed into another provider protocol.
 
 ## 7. Persistence
 
-The [Room schema](app/schemas/com.newoether.agora.data.local.ChatDatabase/49.json)
-at version 49 covers chat and automation, settings transfer, semantic indexing,
+The [Room schema](app/schemas/com.newoether.agora.data.local.ChatDatabase/50.json)
+at version 50 covers chat and automation, settings transfer, semantic indexing,
 attachment ownership, maintenance work and usage accounting.
 
 Room stores Run ancestry/status/pass state, the conversation graph, selected message and Run

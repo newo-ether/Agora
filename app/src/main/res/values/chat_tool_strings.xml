@@ -319,4 +319,10 @@
     <string name="conversation_read_page">Page: messages %1$d-%2$d</string>
     <string name="conversation_read_more">Use a higher offset to see more messages.</string>
 
+    <string name="message_cache_hit">Cache hit rate: %1$s</string>
+    <string name="message_uncached_input">Uncached input: %1$d</string>
+    <string name="message_cache_retention">Cache retention: %1$s</string>
+    <string name="message_tier_requested">Requested tier: %1$s</string>
+    <string name="message_tier_actual">Actual tier: %1$s</string>
+    <string name="message_tier_mixed">Mixed</string>
 </resources>
