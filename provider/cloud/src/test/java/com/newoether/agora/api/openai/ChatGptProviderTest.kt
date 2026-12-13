@@ -21,6 +21,18 @@ class ChatGptProviderTest {
     }
 
     @Test
+    fun accountUsesCodexFastWireNameAndPreservesDisabledOrExplicitTiers() {
+        val req = OpenAiResponsesRequest(model = "gpt-6.3-astra", input = emptyList())
+        for (tier in listOf(null, "auto", "default", "flex", "fast", "priority", "ultrafast")) {
+            val adapted = chatGptResponsesRequest(req.copy(serviceTier = tier))
+            val body = Json.encodeToString(OpenAiResponsesRequest.serializer(), adapted)
+            val wire = obj(body)["service_tier"]
+            if (tier == null) assertNull(wire)
+            else assertEquals(JsonPrimitive(if (tier == "fast") "priority" else tier), wire)
+        }
+    }
+
+    @Test
     fun requestBecomesStatelessAndDropsUnsupportedFields() {
         val request = OpenAiResponsesRequest(
             model = "gpt-5",

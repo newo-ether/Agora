@@ -98,6 +98,9 @@ internal fun chatGptResponsesRequest(request: OpenAiResponsesRequest): OpenAiRes
     }
     return request.copy(
         input = input,
+        // Match Codex ServiceTier::Fast.request_value(). The subscription endpoint
+        // can reject the public API alias "fast" even though both mean Fast.
+        serviceTier = if (request.serviceTier == "fast") "priority" else request.serviceTier,
         tools = grouped.ifEmpty { null },
         store = false,
         stream = true,

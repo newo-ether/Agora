@@ -86,6 +86,11 @@ ordinary Provider owns request serialization; UI visibility must not create a se
 
 ### Persistent reasoning
 
+ChatGPT Account alone sends normalized Fast as `service_tier=priority`, matching
+[Codex](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/config_types.rs).
+Keep the stored selection and UI label Fast. Disabled tiers remain absent. This alias fix
+does not grant plan access or silently retry with another tier.
+
 GPT-6.3 Astra on built-in OpenAI Responses and ChatGPT Account offers Persistent alongside the
 fixed thinking settings. Resolve this mode only when the endpoint supports Responses. Preserve the
 user's selection across model switches. Never place it in the fixed effort list, service tier,
