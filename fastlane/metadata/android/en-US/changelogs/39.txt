@@ -1,0 +1,2 @@
+* ChatGPT Account can reuse more of the system prompt on GPT-6.2 and later, including active memory and skill instructions.
+* Fixed how Agora records cache writes reported by the Responses API. Cache reads and writes are counted separately.
