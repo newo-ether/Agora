@@ -4,3 +4,4 @@
 * Image generation: recognizes MiniCPM and MiniMax H3-Image models, with cleaner inline image thumbnails
 * Remote sessions: cached catalogs and skeleton loading make switching between remote conversations feel instant
 * Phone control: the Enter key is now supported
+* Local inference: upgraded the on-device engine, so newer local models including the latest embedding models now load and run on the phone

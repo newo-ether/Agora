@@ -170,6 +170,10 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
     if (!read_template_metadata(env, template_result, metadata)) {
         return report_error(env, callback, callbacks, "Unable to read chat template", 0, 0);
     }
+    {
+        std::lock_guard<std::mutex> guard(handle->parser_mutex);
+        metadata.parser = handle->last_parser;
+    }
     const std::string & prompt_text = metadata.prompt;
 
     if (prompt_text.empty()) {
@@ -484,6 +488,10 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerateWithImages(
     if (!read_template_metadata(env, template_result, metadata)) {
         return report_error(env, callback, callbacks, "Unable to read chat template", 0, 0);
     }
+    {
+        std::lock_guard<std::mutex> guard(handle->parser_mutex);
+        metadata.parser = handle->last_parser;
+    }
     const std::string & prompt_text = metadata.prompt;
     if (prompt_text.empty()) {
         return report_error(env, callback, callbacks, "Prompt is empty", 0, 0);
@@ -495,6 +503,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerateWithImages(
     jint n_images = env->GetArrayLength(image_paths);
     std::vector<mtmd_bitmap *> bitmaps(n_images, nullptr);
     std::vector<std::string> image_path_storage(n_images);
+    const mtmd_helper_init_opt init_opt = mtmd_helper_init_opt_default();
 
     for (jint i = 0; i < n_images; i++) {
         jstring jpath = (jstring)env->GetObjectArrayElement(image_paths, i);
@@ -515,9 +524,10 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerateWithImages(
         }
         env->DeleteLocalRef(jpath);
 
-        bitmaps[i] = mtmd_helper_bitmap_init_from_file(handle->mtmd_ctx,
-                                                       image_path_storage[i].c_str());
-        if (!bitmaps[i]) {
+        const mtmd_helper_bitmap_wrapper loaded = mtmd_helper_bitmap_init_from_file(
+            handle->mtmd_ctx, image_path_storage[i].c_str(), false, init_opt
+        );
+        if (!loaded.bitmap) {
             LOGE("Failed to load image at index %d of %d", i, n_images);
             // Clean up already-loaded bitmaps
             for (jint j = 0; j < i; j++) {
@@ -527,6 +537,9 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerateWithImages(
                 env, callback, callbacks, "Failed to load image for multimodal input.", 0, 0
             );
         }
+        // Still-image input never produces a video context; free defensively if one appears.
+        if (loaded.video_ctx) mtmd_helper_video_free(loaded.video_ctx);
+        bitmaps[i] = loaded.bitmap;
     }
 
     // --- Tokenize prompt with image markers ---
