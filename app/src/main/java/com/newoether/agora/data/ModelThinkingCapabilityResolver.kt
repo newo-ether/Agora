@@ -14,6 +14,7 @@ import com.newoether.agora.model.ModelThinkingCapability
 fun thinkingCapabilityForSelectedModel(
     selectedModel: String,
     customProviders: List<CustomProviderConfig>,
+    responsesApi: Boolean = false,
 ): ModelThinkingCapability {
     val parsed = ModelId.parse(selectedModel)
     val custom = customProviders.firstOrNull {
@@ -21,6 +22,7 @@ fun thinkingCapabilityForSelectedModel(
     }
     return ModelThinkingCapabilities.forProvider(
         providerName = parsed.providerName,
+        responsesApi = responsesApi,
         modelId = parsed.modelName,
         customProtocolWireValue = custom?.protocol?.wireValue,
     )

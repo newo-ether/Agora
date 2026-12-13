@@ -148,7 +148,15 @@ object ModelThinkingCapabilityDefaults {
      * Documented per-model refinements plus the owner's explicit compatible-endpoint policy.
      * Unlisted IDs keep the family default.
      */
-    fun forModel(family: ThinkingProviderFamily, modelId: String): ModelThinkingCapability {
+    fun forModel(
+        family: ThinkingProviderFamily,
+        modelId: String,
+        responsesApi: Boolean = false,
+    ): ModelThinkingCapability {
+        // Persistent is a Responses mode, never a value for reasoning.effort.
+        if (responsesApi && family == ThinkingProviderFamily.OPENAI &&
+            normalizeThinkingModelId(modelId).matchesSnapshot("gpt-6-3-astra")
+        ) return gpt6Astra.copy(supportedEfforts = gpt6Astra.supportedEfforts + ThinkingLevels.Persistent)
         val model = modelId.trim().lowercase(java.util.Locale.ROOT)
         if (family in setOf(
                 ThinkingProviderFamily.OPENAI_COMPATIBLE,

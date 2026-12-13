@@ -170,8 +170,8 @@ internal fun ChatBottomBar(
     BackHandler(enabled = isExpanded) { onCollapse() }
     val isModelValid = selectedModel.isNotBlank() && enabledModels.contains(selectedModel)
     val modelId = ModelId.parse(selectedModel)
-    val thinkingCapability = remember(selectedModel, customProviders) {
-        thinkingCapabilityForSelectedModel(selectedModel, customProviders)
+    val thinkingCapability = remember(selectedModel, customProviders, openAiServiceTierAvailable) {
+        thinkingCapabilityForSelectedModel(selectedModel, customProviders, responsesApi = openAiServiceTierAvailable)
     }
     val displayedThinking = ThinkingResolution.resolve(
         thinkingCapability,

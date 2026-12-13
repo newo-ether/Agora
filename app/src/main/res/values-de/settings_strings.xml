@@ -180,6 +180,7 @@
     <string name="gen_thinking_level_high">Hoch</string>
     <string name="gen_thinking_level_minimal">Sehr niedrig</string>
     <string name="gen_thinking_level_xhigh">Sehr hoch</string>
+    <string name="gen_thinking_level_persistent">Ausdauernd (24 h)</string>
     <string name="gen_thinking_level_max">Maximum</string>
     <string name="thinking_effort_label">Nachdenkaufwand</string>
     <string name="thinking_effort_desc">Steuert, wie gründlich das Modell vor der Antwort nachdenkt</string>

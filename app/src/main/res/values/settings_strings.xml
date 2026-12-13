@@ -193,6 +193,7 @@
     <string name="gen_thinking_level_medium">Medium</string>
     <string name="gen_thinking_level_high">High</string>
     <string name="gen_thinking_level_xhigh">xHigh</string>
+    <string name="gen_thinking_level_persistent">Persistent (24h)</string>
     <string name="gen_thinking_level_max">Max</string>
     <string name="thinking_effort_label">Thinking Effort</string>
     <string name="thinking_effort_desc">Controls how thoroughly the model reasons before answering</string>

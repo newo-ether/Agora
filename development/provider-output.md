@@ -84,6 +84,21 @@ restricted choices. Offering `ultrafast` for a model does not establish account 
 warns that permission may be required. Chat Completions omits this Responses-only field. The
 ordinary Provider owns request serialization; UI visibility must not create a second request path.
 
+### Persistent reasoning
+
+GPT-6.3 Astra on built-in OpenAI Responses and ChatGPT Account offers Persistent alongside the
+fixed thinking settings. Resolve this mode only when the endpoint supports Responses. Preserve the
+user's selection across model switches. Never place it in the fixed effort list, service tier,
+Chat Completions or generic compatible endpoints. Codex Remote uses the host catalog verbatim,
+including a native `persistent` effort only when it is advertised.
+
+Use [OpenAI's beta contract](https://developers.openai.com/api/docs/guides/persistent-reasoning).
+Every persistent request supplies `reasoning.experimental.persistent.deadline` set to `24h` and
+a hosted `clock` with fixed effort omitted. Keep `store` false and request encrypted reasoning.
+Preserve clock pairs, timing items and phased messages in order on stateless tool continuations.
+A timing item needs no local tool result. Never automatically renew a deadline. The deadline
+does not extend app lifecycle, transport timeouts or local execution budgets.
+
 ### Responses tool arguments
 
 OpenAI and ChatGPT Account share one strict schema projection for closed, typed tools. Require every

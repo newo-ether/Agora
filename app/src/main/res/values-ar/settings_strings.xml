@@ -180,6 +180,7 @@
     <string name="gen_thinking_level_high">عالٍ</string>
     <string name="gen_thinking_level_minimal">منخفض جدًا</string>
     <string name="gen_thinking_level_xhigh">عالٍ جدًا</string>
+    <string name="gen_thinking_level_persistent">مستمر (24 ساعة)</string>
     <string name="gen_thinking_level_max">الحد الأقصى</string>
     <string name="thinking_effort_label">جهد التفكير</string>
     <string name="thinking_effort_desc">يتحكم في مدى تعمق النموذج في التفكير قبل الإجابة</string>

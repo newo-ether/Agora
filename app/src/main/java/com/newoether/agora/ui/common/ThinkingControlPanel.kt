@@ -413,6 +413,7 @@ internal fun effortLabel(effort: String): String = when (effort) {
     "high" -> stringResource(R.string.gen_thinking_level_high)
     "xhigh" -> stringResource(R.string.gen_thinking_level_xhigh)
     "max" -> stringResource(R.string.gen_thinking_level_max)
+    ThinkingLevels.Persistent -> stringResource(R.string.gen_thinking_level_persistent)
     "ultra" -> "Ultra"
     else -> effort
 }

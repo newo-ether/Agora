@@ -180,6 +180,7 @@
     <string name="gen_thinking_level_medium">Trung bình</string>
     <string name="gen_thinking_level_high">Cao</string>
     <string name="gen_thinking_level_xhigh">Rất cao</string>
+    <string name="gen_thinking_level_persistent">Liên tục (24 giờ)</string>
     <string name="gen_thinking_level_max">Tối đa</string>
     <string name="thinking_effort_label">Nỗ lực suy nghĩ</string>
     <string name="thinking_effort_desc">Điều khiển mức độ mô hình suy luận kỹ càng trước khi trả lời</string>

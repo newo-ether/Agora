@@ -474,7 +474,7 @@ internal class WebUiChatSession(
             val current = effectiveControls(openId.value)
             val model = activeModel.value?.takeIf { it.first == openId.value }?.second.orEmpty()
             if (command.modelId != null && command.modelId != model) return@withLock
-            val capability = thinkingCapabilityForSelectedModel(model, settings.customProviders.value)
+            val capability = thinkingCapabilityForSelectedModel(model, settings.customProviders.value, current.openAiServiceTierState.available)
             val thinking = ThinkingResolution.resolve(capability, current.thinkingEnabled, current.thinkingLevel,
                 current.thinkingBudgetEnabled, current.thinkingBudgetTokens)
             val modelId = ModelId.parse(model)

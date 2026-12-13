@@ -48,7 +48,8 @@ data class OpenAiReasoning(
     val effort: String? = null,
     val summary: String? = null,
     @SerialName("max_tokens") val maxTokens: Int? = null,
-    val enabled: Boolean? = null
+    val enabled: Boolean? = null,
+    val experimental: JsonObject? = null,
 )
 
 @Serializable

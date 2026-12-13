@@ -33,13 +33,17 @@ object ModelThinkingCapabilities {
         }
     }
 
-    fun forModel(family: ThinkingProviderFamily, modelId: String): ModelThinkingCapability =
-        ModelThinkingCapabilityDefaults.forModel(family, modelId)
+    fun forModel(
+        family: ThinkingProviderFamily,
+        modelId: String,
+        responsesApi: Boolean = false,
+    ): ModelThinkingCapability = ModelThinkingCapabilityDefaults.forModel(family, modelId, responsesApi)
 
     fun forProvider(
         providerName: String?,
         modelId: String,
         customProtocolWireValue: String? = null,
+        responsesApi: Boolean = false,
     ): ModelThinkingCapability =
-        forModel(familyFor(providerName, customProtocolWireValue), modelId)
+        forModel(familyFor(providerName, customProtocolWireValue), modelId, responsesApi)
 }

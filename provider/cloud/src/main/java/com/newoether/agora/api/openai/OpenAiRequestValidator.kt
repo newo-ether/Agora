@@ -164,15 +164,6 @@ internal fun List<OpenAiMessage>.toResponsesInput(
                 )
             }
         }
-        if (content.isNotEmpty()) {
-            add(
-                OpenAiResponseInputItem(
-                    type = "message",
-                    role = message.role,
-                    content = content,
-                ).toResponseInputJson(),
-            )
-        }
         val storedItemModel = message.responseOutputItemModel?.trim()?.takeIf(String::isNotEmpty)
         val wantedModel = targetModel?.trim()?.takeIf(String::isNotEmpty)
         val replayedResponseItems = if (
@@ -186,6 +177,16 @@ internal fun List<OpenAiMessage>.toResponsesInput(
             message.responseOutputItems.orEmpty()
         } else {
             emptyList()
+        }
+        // Native assistant messages include their phase and are replayed in output order.
+        if (content.isNotEmpty() && replayedResponseItems.none { it["type"] == JsonPrimitive("message") }) {
+            add(
+                OpenAiResponseInputItem(
+                    type = "message",
+                    role = message.role,
+                    content = content,
+                ).toResponseInputJson(),
+            )
         }
         // Older persisted streams omitted empty summaries. Responses requires the array on replay.
         replayedResponseItems.forEach { item ->
@@ -260,7 +261,7 @@ internal fun OpenAiResponsesRequest.requireValidWireFormat(provider: String) {
     if (topP != null && topP !in 0f..1f) violations += "top_p is outside 0..1"
     tools.orEmpty().forEachIndexed { index, tool ->
         when (tool.type) {
-            "web_search" -> if (tool.name != null || tool.description != null || tool.parameters != null) {
+            "clock", "web_search" -> if (tool.name != null || tool.description != null || tool.parameters != null) {
                 violations += "tools[$index] hosted web search has function fields"
             }
             "function" -> if (!tool.name.orEmpty().matches(safeWireToolName)) {
@@ -282,6 +283,7 @@ internal fun OpenAiResponsesRequest.requireValidWireFormat(provider: String) {
 
     val pending = linkedSetOf<String>()
     val seen = mutableSetOf<String>()
+    val clockCalls = mutableSetOf<String>()
     input.forEachIndexed { index, rawItem ->
         val item = runCatching { rawItem.toResponseInputItem() }.getOrElse { error ->
             violations += "input[$index] is not a supported Responses item: ${error.message}"
@@ -310,6 +312,21 @@ internal fun OpenAiResponsesRequest.requireValidWireFormat(provider: String) {
                     item.output != null
                 ) {
                     violations += "$location message carries unrelated fields"
+                }
+            }
+            "reasoning_deadline", "current_time_reminder" -> {
+                val field = if (item.type == "reasoning_deadline") "deadline" else "current_time"
+                if (rawItem.stringField(field).isNullOrBlank()) violations += "$location missing $field"
+            }
+            "clock_call", "clock_call_output" -> {
+                // Hosted clock outputs are replayed by the provider, never dispatched to local tools.
+                val id = item.callId
+                if (id.isNullOrBlank() || !id.matches(safeWireToolCallId)) {
+                    violations += "$location clock call_id is not wire-safe"
+                } else if (item.type == "clock_call") {
+                    if (!clockCalls.add(id)) violations += "$location duplicate clock call"
+                } else if (!clockCalls.remove(id) || item.output == null) {
+                    violations += "$location unmatched or missing clock result"
                 }
             }
             "reasoning" -> {
@@ -373,6 +390,7 @@ internal fun OpenAiResponsesRequest.requireValidWireFormat(provider: String) {
             }
         }
     }
+    if (clockCalls.isNotEmpty()) violations += "clock calls are missing outputs"
     if (pending.isNotEmpty()) violations += "function calls are missing outputs"
     val lastItem = input.lastOrNull()?.let { raw ->
         runCatching { raw.toResponseInputItem() }.getOrNull()

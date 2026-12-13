@@ -193,6 +193,7 @@
     <string name="gen_thinking_level_medium">中</string>
     <string name="gen_thinking_level_high">高</string>
     <string name="gen_thinking_level_xhigh">超高</string>
+    <string name="gen_thinking_level_persistent">持续思考（24 小时）</string>
     <string name="gen_thinking_level_max">最大</string>
     <string name="thinking_effort_label">思考深度</string>
     <string name="thinking_effort_desc">控制模型回答前推理的彻底程度</string>

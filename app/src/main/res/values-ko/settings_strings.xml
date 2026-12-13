@@ -180,6 +180,7 @@
     <string name="gen_thinking_level_high">높음</string>
     <string name="gen_thinking_level_minimal">매우 낮음</string>
     <string name="gen_thinking_level_xhigh">매우 높음</string>
+    <string name="gen_thinking_level_persistent">지속적 사고(24시간)</string>
     <string name="gen_thinking_level_max">최대</string>
     <string name="thinking_effort_label">사고 강도</string>
     <string name="thinking_effort_desc">모델이 답변 전에 얼마나 철저히 추론할지 제어합니다</string>

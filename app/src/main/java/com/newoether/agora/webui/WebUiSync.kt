@@ -294,7 +294,7 @@ internal class WebUiSync(
                                             },
                                             it.controls?.let { controls ->
                                                 val model = ModelId.parse(it.modelId)
-                                                val capability = thinkingCapabilityForSelectedModel(it.modelId, customProviders.value)
+                                                val capability = thinkingCapabilityForSelectedModel(it.modelId, customProviders.value, controls.openAiServiceTierState.available)
                                                 val thinking = ThinkingResolution.resolve(capability, controls.thinkingEnabled,
                                                     controls.thinkingLevel, controls.thinkingBudgetEnabled, controls.thinkingBudgetTokens)
                                                 buildJsonObject {

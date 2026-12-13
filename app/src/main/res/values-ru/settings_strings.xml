@@ -180,6 +180,7 @@
     <string name="gen_thinking_level_high">Высокий</string>
     <string name="gen_thinking_level_minimal">Очень низкий</string>
     <string name="gen_thinking_level_xhigh">Очень высокий</string>
+    <string name="gen_thinking_level_persistent">Длительный (24 ч)</string>
     <string name="gen_thinking_level_max">Максимум</string>
     <string name="thinking_effort_label">Глубина размышления</string>
     <string name="thinking_effort_desc">Управляет тем, насколько тщательно модель рассуждает перед ответом</string>
