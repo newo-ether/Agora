@@ -131,6 +131,9 @@ shared device read/cache/stream/upload limits never multiply with configured sou
 Unsupported create/settings/send/Stop/manage controls stay hidden or disabled by explicit capability;
 history remains readable and drafts editable. Read-only sources subscribe only when their explicit
 live capability permits native observation; read-only history alone never starts a live subscription.
+A visible active Codex Desktop session missing live control refreshes the latest history snapshot
+on the existing three-second loop until terminal evidence or a fresh grant arrives. A status
+hint cannot dispatch a draft, subscribe to events or authorize a second writer.
 A successful initial detail read may supply a fresh, identity-validated session grant for idle Send
 or settings even when `live:false`. Preserve that snapshot's runtime for those explicitly granted
 controls; model metadata, catalog grants and a missing detail grant cannot establish control.
@@ -282,6 +285,8 @@ source/native scope. Outgoing transitions cannot overwrite the current page's re
 Local drawer rows already use the eager ViewModel snapshot and retained drawer composition;
 no second local cache or scroll owner is introduced.
 
+Every Codex Desktop session has a More menu. Info shows the selectable title, working directory and
+session ID from the listed row, including for read-only sessions. Only granted actions appear.
 Sessions keeps row detail/More menus and read-only navigation available while rename, archive
 or another native mutation is pending. Busy admission belongs to the conflicting mutation,
 not the menu trigger or unrelated read-only controls. Opening a menu never submits a mutation.

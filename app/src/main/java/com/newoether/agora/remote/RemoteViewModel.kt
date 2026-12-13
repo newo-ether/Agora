@@ -399,9 +399,9 @@ internal class RemoteViewModel(
                             applyPage(client, session.id, generation, page, controlReady = controlsAvailable)
                             if (generation != epoch) return@launch
                             liveSubscription = state.value.capabilities.live
-                            if (!liveSubscription) break
+                            if (!liveSubscription && !state.value.awaitingDesktopAccess(session.id)) break
                         }
-                        client.events(session.id).collect { page ->
+                        if (liveSubscription) client.events(session.id).collect { page ->
                             if (generation == epoch) {
                                 applyPage(client, session.id, generation, page)
                                 consecutiveFailures = 0

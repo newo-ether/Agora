@@ -6,6 +6,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import com.newoether.agora.remote.RemoteAdapter
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.remote.RemoteDevice
 import com.newoether.agora.remote.RemoteSession
@@ -62,6 +67,21 @@ class RemoteSessionSkeletonTest {
             .onFirst().fetchSemanticsNode().boundsInRoot.height
         // The swap must not move the layout: skeleton row and real row share one height.
         assertEquals(skeletonHeight, rowHeight)
+    }
+
+    @Test fun readOnlyActiveSessionStillHasSelectableDetails() {
+        val adapter = RemoteAdapter("codex-desktop", "codex", "desktop", "connected")
+        val device = state.value.devices.single().copy(multiAdapter = true, adapters = listOf(adapter))
+        state.value = state.value.copy(
+            loading = false, devices = listOf(device),
+            sessions = listOf(session.copy(status = "active")),
+        )
+        showScreen()
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Rename").assertDoesNotExist()
+        compose.onNodeWithText("Info").performClick()
+        compose.onNodeWithText(session.id).assertExists()
+        compose.onAllNodesWithText(session.cwd).assertCountEquals(2)
     }
 
     @Test fun skeletonCountFollowsTheLastRenderedRows() {

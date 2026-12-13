@@ -9,6 +9,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -235,8 +238,9 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                             var action by remember { mutableStateOf<String?>(null) }
                                             val actionsEnabled = current && active && !displayed.controlling
                                             val capabilities = displayed.capabilitiesFor(session)
-                                            LaunchedEffect(capabilities.rename, capabilities.archive) {
-                                                if (!capabilities.rename && !capabilities.archive) showMenu = false
+                                            val hasInfo = displayed.selectedAdapter.id == "codex-desktop"
+                                            LaunchedEffect(hasInfo, capabilities.rename, capabilities.archive) {
+                                                if (!hasInfo && !capabilities.rename && !capabilities.archive) showMenu = false
                                                 if ((action == "rename" && !capabilities.rename) ||
                                                     (action == "archive" && !capabilities.archive)) action = null
                                             }
@@ -261,7 +265,7 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                             isSelected = false,
                                                             hasUnreadGeneration = displayed.hasUnreadGeneration(session.id),
                                                         ))
-                                                        if (capabilities.rename || capabilities.archive) Box {
+                                                        if (hasInfo || capabilities.rename || capabilities.archive) Box {
                                                             IconButton(onClick = { showMenu = true }, enabled = current && active) {
                                                                 Icon(Icons.Rounded.MoreVert, stringResource(R.string.more))
                                                             }
@@ -270,6 +274,11 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                                 tonalElevation = 16.dp,
                                                                 expanded = showMenu, onDismissRequest = { showMenu = false },
                                                             ) {
+                                                                if (hasInfo) AgoraDropdownMenuItem(
+                                                                    text = { Text(stringResource(R.string.info)) },
+                                                                    leadingIcon = { Icon(Icons.Rounded.Info, null) },
+                                                                    onClick = { showMenu = false; action = "info" },
+                                                                )
                                                                 if (capabilities.rename) AgoraDropdownMenuItem(
                                                                     text = { Text(stringResource(R.string.rename)) },
                                                                     leadingIcon = { Icon(Icons.Rounded.Edit, null) },
@@ -287,6 +296,7 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                     }
                                                 },
                                             )
+                                            if (action == "info") RemoteSessionInfoDialog(session) { action = null }
                                             if (action == "rename") ChatRenameDialog(
                                                 initialName = session.title,
                                                 initialDisplayName = session.displayTitle(stringResource(R.string.new_chat)),
@@ -328,6 +338,27 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
     }
     }
     }
+}
+
+@Composable
+private fun RemoteSessionInfoDialog(session: RemoteSession, dismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.info)) },
+        text = {
+            SelectionContainer {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(session.displayTitle(stringResource(R.string.new_chat)), style = MaterialTheme.typography.titleMedium)
+                    if (session.cwd.isNotBlank()) Text(session.cwd)
+                    Text(session.id, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.ok)) } },
+    )
 }
 
 /** One rendered session list; the fading-out frame keeps its own source's rows. */

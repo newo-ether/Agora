@@ -1,5 +1,15 @@
 package com.newoether.agora.remote
 
+// An open turn can outlive its original Desktop connection. Re-read the latest
+// snapshot while visible until the original host grants control or the turn ends.
+// The catalog hint never authorizes a write, a subscription or an automatic send.
+internal fun RemoteState.awaitingDesktopAccess(id: String): Boolean {
+    val selected = session ?: return false
+    if (selected.id != id || selectedAdapter.id != "codex-desktop" || canSend) return false
+    val status = sessionStatuses[sessionKey(id)]?.status ?: selected.status
+    return status == "active" || status == "running"
+}
+
 /** Unknown reads retain confirmed presentation; an exact terminal identity can settle it. */
 internal fun RemoteState.mergeListedSessionStatuses(
     address: String, page: RemoteSessionPage,
