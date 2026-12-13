@@ -77,6 +77,7 @@ target_compile_definitions(ggml-base PRIVATE GGML_COMMIT="unknown")
 add_library(agora_llama SHARED
     llama_jni.cpp
     llama_chat_jni.cpp
+    llama_chat_vision_jni.cpp
     llama_chat_callbacks.cpp
     llama_chat_template.cpp
     llama_chat_generation.cpp

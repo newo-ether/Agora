@@ -16,7 +16,7 @@ import org.junit.Test
 class LocalLlamaOwnershipSourceContractTest {
     @Test
     fun nativeTextAndFilesystemInputsUseTheStandardUtf8Boundary() {
-        val chat = mainCppSource("llama_chat_jni.cpp")
+        val chat = chatJniSources()
         val template = mainCppSource("llama_chat_template.cpp")
         val embedding = mainCppSource("llama_jni.cpp")
         listOf(chat, template, embedding).forEach { native ->
@@ -69,7 +69,7 @@ class LocalLlamaOwnershipSourceContractTest {
     @Test
     fun `stream delivery blocks for capacity and native cancellation is atomic`() {
         val engine = mainSource("com/newoether/agora/api/LlamaChatEngine.kt")
-        val native = mainCppSource("llama_chat_jni.cpp")
+        val native = chatJniSources()
 
         assertTrue(engine.contains("trySendBlocking(LlamaGenerationEvent.Text(text)).isSuccess"))
         assertTrue(engine.contains("trySendBlocking(LlamaGenerationEvent.Thought(thought)).isSuccess"))
@@ -82,7 +82,7 @@ class LocalLlamaOwnershipSourceContractTest {
     @Test
     fun `chat templates use the official structured tool owner and fail closed by capability`() {
         val cmake = mainCppSource("CMakeLists.txt")
-        val native = mainCppSource("llama_chat_jni.cpp")
+        val native = chatJniSources()
         val template = mainCppSource("llama_chat_template.cpp")
         val engine = mainSource("com/newoether/agora/api/LlamaChatEngine.kt")
         val provider = mainSource("com/newoether/agora/api/local/LocalProvider.kt")
@@ -122,7 +122,7 @@ class LocalLlamaOwnershipSourceContractTest {
     fun `template grammar and penalties reach the shared native sampler`() {
         val provider = mainSource("com/newoether/agora/api/local/LocalProvider.kt")
         val engine = mainSource("com/newoether/agora/api/LlamaChatEngine.kt")
-        val native = mainCppSource("llama_chat_jni.cpp")
+        val native = chatJniSources()
         val generation = mainCppSource("llama_chat_generation.cpp")
         val sampler = generation
             .substringAfter("common_sampler * init_chat_sampler(")
@@ -157,7 +157,7 @@ class LocalLlamaOwnershipSourceContractTest {
 
     @Test
     fun `text and multimodal loops accept template sampling before lossless delivery`() {
-        val native = mainCppSource("llama_chat_jni.cpp")
+        val native = chatJniSources()
         val generationHeader = mainCppSource("llama_chat_generation.h")
         val generation = mainCppSource("llama_chat_generation.cpp")
 
@@ -201,7 +201,7 @@ class LocalLlamaOwnershipSourceContractTest {
 
     @Test
     fun `local output uses the template parser as the typed stream authority`() {
-        val native = mainCppSource("llama_chat_jni.cpp")
+        val native = chatJniSources()
         val callbacks = mainCppSource("llama_chat_callbacks.cpp")
         val engine = mainSource("com/newoether/agora/api/LlamaChatEngine.kt")
         val providerContract = contractsSource("com/newoether/agora/api/LlmProvider.kt")
@@ -262,7 +262,7 @@ class LocalLlamaOwnershipSourceContractTest {
 
     @Test
     fun `native performance logs contain counts and timings but no private paths`() {
-        val native = mainCppSource("llama_chat_jni.cpp")
+        val native = chatJniSources()
 
         assertTrue(native.contains("Chat load: model_ms="))
         assertTrue(native.contains("Text prefill: input_tokens="))
@@ -317,7 +317,7 @@ class LocalLlamaOwnershipSourceContractTest {
     @Test
     fun `same chat identity reuses only proven native token prefixes`() {
         val runtime = mainSource("com/newoether/agora/api/LocalModelRuntime.kt")
-        val native = mainCppSource("llama_chat_jni.cpp")
+        val native = chatJniSources()
         val text = nativeFunctionSection(native, "nativeChatGenerate")
         val prepare = mainCppSource("llama_chat_generation.cpp")
             .substringAfter("size_t prepare_text_cache(")
@@ -360,7 +360,7 @@ class LocalLlamaOwnershipSourceContractTest {
 
     @Test
     fun `multimodal evaluation invalidates text cache on every terminal path`() {
-        val native = mainCppSource("llama_chat_jni.cpp")
+        val native = chatJniSources()
         val multimodal = nativeFunctionSection(native, "nativeChatGenerateWithImages")
         val evaluation = multimodal.indexOf("mtmd_helper_eval_chunks(")
         val invalidation = multimodal.lastIndexOf("clear_text_cache(handle);", evaluation)
@@ -379,7 +379,7 @@ class LocalLlamaOwnershipSourceContractTest {
         val runtime = mainSource("com/newoether/agora/api/LocalModelRuntime.kt")
         val engine = mainSource("com/newoether/agora/api/LlamaEngine.kt")
         val embeddingNative = mainCppSource("llama_jni.cpp")
-        val chatNative = mainCppSource("llama_chat_jni.cpp")
+        val chatNative = chatJniSources()
 
         listOf(
             "set(BUILD_SHARED_LIBS ON CACHE BOOL \"\" FORCE)",
@@ -544,7 +544,7 @@ class LocalLlamaOwnershipSourceContractTest {
         val provider = mainSource("com/newoether/agora/api/local/LocalProvider.kt")
         val settings = mainSource("com/newoether/agora/ui/settings/LocalChatModelEditor.kt")
         val onboarding = mainSource("com/newoether/agora/ui/onboarding/WelcomeScreen.kt")
-        val native = mainCppSource("llama_chat_jni.cpp")
+        val native = chatJniSources()
         val legacyDefaults = LocalChatModelConfig(modelId = "model", alias = "Model")
 
         assertEquals(2048, legacyDefaults.nCtx)
@@ -598,6 +598,9 @@ class LocalLlamaOwnershipSourceContractTest {
     private fun mainSource(relativePath: String): String = locateSourceRoot("java")
         .resolve(relativePath)
         .readText()
+
+    private fun chatJniSources(): String =
+        mainCppSource("llama_chat_jni.cpp") + "\n" + mainCppSource("llama_chat_vision_jni.cpp")
 
     private fun mainCppSource(fileName: String): String = locateSourceRoot("cpp")
         .resolve(fileName)

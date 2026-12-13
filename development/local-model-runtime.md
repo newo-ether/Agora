@@ -206,8 +206,8 @@ required; build success alone does not prove real-device memory release or model
 
 ## 10. Native module boundaries
 
-`llama_chat_jni.cpp` owns the existing model lifetime, cancellation entry, text generation and
-multimodal generation entry points. `llama_chat_handle.h` declares their shared per-model state;
+`llama_chat_jni.cpp` owns model lifetime, cancellation, text generation and token counting.
+`llama_chat_vision_jni.cpp` owns projector access and multimodal generation. `llama_chat_handle.h` declares their shared per-model state;
 moving that declaration does not create another runtime owner. Template request/result conversion
 and get/apply entry points live in `llama_chat_template.cpp`.
 
