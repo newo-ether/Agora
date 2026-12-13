@@ -182,6 +182,8 @@ internal class GenerationToolOverlay(
         val current = segments[index]
         segments[index] = current.copy(
             toolResult = event.result,
+            responseOutputItems = event.responseOutputItems,
+            responseOutputItemProvider = providerName.takeIf { event.responseOutputItems.isNotEmpty() },
             toolState = when {
                 event.result == null -> ToolExecutionStates.RUNNING
                 event.isError -> ToolExecutionStates.FAILED

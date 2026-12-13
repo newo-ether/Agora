@@ -48,6 +48,6 @@ internal fun effectiveConversationControls(
             shellEnabled = globalShell, lowContextModeEnabled = globalLocalLowContextModeEnabled,
             openAiServiceTierEnabled = globalTierEnabled, openAiServiceTier = globalTier,
         ),
-        selectedProviderName, openAiResponsesApiEnabled, customProviders,
+        selectedProviderName, openAiResponsesApiEnabled, customProviders, selectedModel,
     )
 }

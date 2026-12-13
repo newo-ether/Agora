@@ -1,5 +1,7 @@
 package com.newoether.agora.api.openai
 
+import com.newoether.agora.model.ModelId
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -26,6 +28,7 @@ open class DeepSeekProvider : BaseOpenAiProvider() {
         config: ProviderConfig,
     ): OpenAiChatRequest =
         request.withDeepSeekThinking(config.resolvedThinking(ThinkingProviderFamily.DEEPSEEK))
+            .restoreSearchHistory(name)
 
     /** A thinking-mode DeepSeek request with tools fails with 400 unless earlier turns replay CoT. */
     override fun forwardsAssistantReasoningContent(config: ProviderConfig): Boolean =
@@ -51,6 +54,35 @@ internal fun OpenAiChatRequest.withDeepSeekThinking(
         thinking = OpenAiThinking(type = "enabled"),
         reasoningEffort = resolved.effort,
     )
+}
+
+fun supportsDeepSeekWebSearch(model: String): Boolean = model == "deepseek-flash"
+
+/** Check the final tool list after any request recovery. Never enable thinking on the user's behalf. */
+internal fun Json.encodeChatRequest(request: OpenAiChatRequest, search: Boolean): String {
+    val allowSearch = search && supportsDeepSeekWebSearch(request.model) &&
+        (request.tools.isNullOrEmpty() || request.thinking?.type == "enabled")
+    if (!allowSearch) return encodeToString(OpenAiChatRequest.serializer(), request)
+    val body = encodeToJsonElement(OpenAiChatRequest.serializer(), request) as JsonObject
+    return body.withDeepSeekSearch().toString()
+}
+
+private fun OpenAiChatRequest.restoreSearchHistory(provider: String): OpenAiChatRequest {
+    if (!supportsDeepSeekWebSearch(model)) return this
+    return copy(messages = messages.map { message ->
+        val state = message.responseOutputItems?.singleOrNull() ?: return@map message
+        if (message.role != "assistant" || message.responseOutputItemProvider != provider ||
+            message.responseOutputItemModel?.let { ModelId.parse(it).modelName } != model
+        ) return@map message
+        val steps = state["server_tool_calls"] as? JsonArray ?: return@map message
+        message.copy(
+            serverToolCalls = steps.filterIsInstance<JsonObject>(),
+            // Step thoughts are already inside server_tool_calls. Replay only the answer tail here.
+            reasoningContent = if (thinking?.type == "enabled") {
+                (state["reasoning_content"] as? JsonPrimitive)?.content.orEmpty()
+            } else null,
+        )
+    })
 }
 
 /** Server tools are type-only declarations, never client callable functions. */

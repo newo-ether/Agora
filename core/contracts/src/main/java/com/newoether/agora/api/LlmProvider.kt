@@ -57,6 +57,7 @@ sealed class StreamEvent {
         val arguments: String,
         val result: String? = null,
         val isError: Boolean = false,
+        val responseOutputItems: List<JsonObject> = emptyList(),
     ) : StreamEvent()
 
     data class ToolCallRequest(

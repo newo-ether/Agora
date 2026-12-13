@@ -387,6 +387,7 @@ fun Modifier.verticalScrollbar(
 internal fun NativeSearchMenuItem(
     checked: Boolean,
     provider: String,
+    hint: String? = null,
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
@@ -400,7 +401,11 @@ internal fun NativeSearchMenuItem(
                     modifier = Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp),
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(stringResource(if (provider == "DeepSeek") R.string.deepseek_search else R.string.openai_search))
+                Column {
+                    val label = if (provider == "DeepSeek") R.string.deepseek_search else R.string.openai_search
+                    Text(stringResource(label))
+                    if (hint != null) Text(hint, style = ChatType.micro)
+                }
                 Spacer(modifier = Modifier.width(10.dp))
                 ProviderBadge(provider)
             }

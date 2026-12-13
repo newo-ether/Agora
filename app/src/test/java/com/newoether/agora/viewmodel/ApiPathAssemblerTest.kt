@@ -354,7 +354,7 @@ class ApiPathAssemblerTest {
 
     @Test
     fun hostedSegments_surviveEndedRecoveryAndPersistedClientDeduplication() {
-        val hosted = listOf("openai_search", "google_search", "code_execution")
+        val hosted = listOf("openai_search", "deepseek_search", "google_search", "code_execution")
             .mapIndexed { index, name ->
                 MessageSegment(
                     type = "tool",

@@ -46,6 +46,7 @@ class GenerationToolRoundBuilderTest {
             completedSegments = emptyList(),
         )
 
+        assertEquals("model", round.pathMessages.first().modelName)
         val durablePath = ApiPathAssembler.assemble(round.entities, round.entities)
         val request = captureProviderRequest(
             provider = CustomOpenAiProvider("OpenAI", "https://example.test/v1"),

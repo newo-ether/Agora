@@ -139,6 +139,7 @@ private fun Resources.toolBaseDisplayName(
     ToolKind.SKILL_DELETE -> getString(R.string.tool_delete_skill)
     ToolKind.WEB_SEARCH -> when (toolName) {
         "openai_search" -> getString(R.string.openai_search)
+        "deepseek_search" -> getString(R.string.deepseek_search)
         "google_search" -> getString(R.string.google_search)
         else -> getString(R.string.tool_web_search)
     }

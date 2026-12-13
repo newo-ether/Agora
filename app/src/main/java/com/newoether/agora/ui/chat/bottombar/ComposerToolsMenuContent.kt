@@ -218,10 +218,12 @@ internal fun ComposerToolsMenuContent(
         )
     }
     if (openAiWebSearchAvailable && isModelValid) {
+        val needsThinking = deepSeekSearch && !thinkingEnabled
         NativeSearchMenuItem(
-            checked = openAiWebSearchEnabled,
+            checked = openAiWebSearchEnabled && !needsThinking,
             provider = if (deepSeekSearch) "DeepSeek" else "OpenAI",
-            enabled = capabilityControlsEnabled,
+            hint = if (needsThinking) stringResource(R.string.deepseek_search_requires_thinking) else null,
+            enabled = capabilityControlsEnabled && !needsThinking,
             onCheckedChange = onOpenAiWebSearchToggle,
         )
     }

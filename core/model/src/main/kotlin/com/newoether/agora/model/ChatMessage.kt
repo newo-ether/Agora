@@ -114,7 +114,7 @@ data class MessageSegment(
     /** Provider-native segments keep their own replay format, not client function results. */
     val isProviderHostedTool: Boolean
         get() = type == "tool" && when (toolName) {
-            "openai_search", "google_search", "code_execution" -> true
+            "openai_search", "deepseek_search", "google_search", "code_execution" -> true
             else -> false
         }
 }

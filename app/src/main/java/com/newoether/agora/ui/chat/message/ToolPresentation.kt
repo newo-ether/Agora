@@ -356,7 +356,7 @@ internal object ToolPresentationResolver {
         "skill_create" -> ToolKind.SKILL_CREATE
         "skill_edit" -> ToolKind.SKILL_EDIT
         "skill_delete" -> ToolKind.SKILL_DELETE
-        "web_search", "openai_search", "google_search" -> ToolKind.WEB_SEARCH
+        "web_search", "openai_search", "deepseek_search", "google_search" -> ToolKind.WEB_SEARCH
         "web_fetch" -> ToolKind.WEB_FETCH
         "conversation_search" -> ToolKind.CONVERSATION_SEARCH
         "conversation_list" -> ToolKind.CONVERSATION_LIST

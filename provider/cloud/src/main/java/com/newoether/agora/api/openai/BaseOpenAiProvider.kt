@@ -177,10 +177,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                             frequencyPenalty = null, presencePenalty = null)
                     }
                     request.requireValidWireFormat(name)
-                    if (this@BaseOpenAiProvider is DeepSeekProvider && config.openAiWebSearchEnabled) {
-                        val body = json.encodeToJsonElement(OpenAiChatRequest.serializer(), request)
-                        (body as kotlinx.serialization.json.JsonObject).withDeepSeekSearch().toString()
-                    } else json.encodeToString(OpenAiChatRequest.serializer(), request)
+                    json.encodeChatRequest(request, this@BaseOpenAiProvider is DeepSeekProvider && config.openAiWebSearchEnabled)
                 }
                 requireValidSerializedRequest(
                     provider = name,
@@ -481,6 +478,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
         config: ProviderConfig,
         emit: suspend (StreamEvent) -> Unit
     ): StreamTermination {
+        val search = if (this is DeepSeekProvider && config.openAiWebSearchEnabled) DeepSeekSearchStream() else null
         val pendingToolCalls = mutableMapOf<Int, PendingToolCall>()
         var producedContent = false
         var producedAnswer = false
@@ -502,7 +500,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
             val pending = pendingToolCalls.values.toList()
             pendingToolCalls.clear()
             val seenIds = mutableSetOf<String>()
-            val calls = pending.map { candidate ->
+            val calls = pending.mapIndexed { index, candidate ->
                 val callId = candidate.id.ifBlank { candidate.streamKey }
                 val arguments = candidate.args.toString().ifBlank { "{}" }
                 val argumentsAreObject = runCatching {
@@ -525,6 +523,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                         name = candidate.name,
                         arguments = arguments,
                         streamKey = candidate.streamKey,
+                        responseOutputItems = if (index == 0) search?.replay.orEmpty() else emptyList(),
                     )
                 } else {
                     malformedToolCallRequest(cause, candidate.name, arguments, candidate.streamKey)
@@ -603,6 +602,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                 }
 
                 val choice = response.choices?.firstOrNull()
+                if (choice != null) search?.accept(choice, emitTracked)
 
                 choice?.delta?.let { delta ->
                     parseDeltaContent(delta, config, emitTracked)

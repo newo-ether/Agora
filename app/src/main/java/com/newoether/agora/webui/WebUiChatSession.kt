@@ -206,6 +206,7 @@ internal class WebUiChatSession(
         ),
         selectedProvider(id),
         settings.openAiResponsesApiEnabled.value, settings.customProviders.value,
+        selectedModel = activeModel.value?.takeIf { it.first == id }?.second.orEmpty(),
     )
 
     private val submission = ConversationComposerSubmissionController(

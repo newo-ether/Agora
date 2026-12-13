@@ -61,16 +61,7 @@ internal class GenerationApiPathBuilder(
             } else {
                 toolDefinitions.definitions(request.context)
             }
-            val includeAssistantReasoning =
-                config.replayReasoningInHistory || (
-                    !config.responsesApiEnabled &&
-                        config.thinkingEnabled &&
-                        (
-                            config.providerName == Constants.PROVIDER_DEEPSEEK ||
-                                com.newoether.agora.api.openai.isDeepSeekModel(config.modelId)
-                            ) &&
-                        definitions.isNotEmpty()
-                    )
+            val includeAssistantReasoning = config.includesAssistantReasoning { definitions.isNotEmpty() }
             val fixedTokenCost = if (config.requestResolver == null) {
                 ContextTokenEstimator.forModel(
                     config.modelId, com.newoether.agora.api.LocalModelRuntime::exactTokenCountOrNull,

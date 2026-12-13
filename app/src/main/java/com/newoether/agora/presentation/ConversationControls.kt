@@ -64,25 +64,32 @@ internal fun resolveEffectiveConversationControls(
     selectedProviderName: String,
     openAiResponsesApiEnabled: Boolean,
     customProviders: List<CustomProviderConfig>,
+    selectedModel: String = "",
 ): EffectiveConversationControls {
     val isEmbeddedLocalModel = selectedProviderName == Constants.PROVIDER_LOCAL
+    val thinking = conversationOverride?.thinkingEnabled ?: requireNotNull(global.thinkingEnabled)
+    val deepSeek = supportsDeepSeekSearch(selectedProviderName)
+    val flash = deepSeek && com.newoether.agora.api.openai.supportsDeepSeekWebSearch(
+        com.newoether.agora.model.ModelId.parse(selectedModel).modelName,
+    )
 
     return EffectiveConversationControls(
         settingsOwnerId = settingsOwnerId,
         codeExecutionEnabled = conversationOverride?.codeExecutionEnabled ?: requireNotNull(global.codeExecutionEnabled),
         googleSearchEnabled = conversationOverride?.googleSearchEnabled ?: requireNotNull(global.googleSearchEnabled),
-        thinkingEnabled = conversationOverride?.thinkingEnabled ?: requireNotNull(global.thinkingEnabled),
+        thinkingEnabled = thinking,
         thinkingLevel = conversationOverride?.thinkingLevel ?: requireNotNull(global.thinkingLevel),
         thinkingBudgetEnabled =
             conversationOverride?.thinkingBudgetEnabled ?: requireNotNull(global.thinkingBudgetEnabled),
         thinkingBudgetTokens =
             conversationOverride?.thinkingBudgetTokens ?: requireNotNull(global.thinkingBudgetTokens),
-        openAiWebSearchAvailable = resolveOpenAiNativeSearchAvailability(
+        openAiWebSearchAvailable = if (deepSeek) flash else isResponsesApiEnabledForProvider(
             selectedProviderName,
             openAiResponsesApiEnabled,
             customProviders,
         ),
-        openAiWebSearchEnabled = conversationOverride?.openAiWebSearchEnabled ?: true,
+        openAiWebSearchEnabled = (conversationOverride?.openAiWebSearchEnabled ?: true) &&
+            (!deepSeek || (flash && thinking)),
         openAiServiceTierState = resolveOpenAiConversationServiceTier(
             requireNotNull(global.openAiServiceTierEnabled),
             requireNotNull(global.openAiServiceTier),
@@ -126,14 +133,4 @@ internal fun resolveOpenAiConversationServiceTier(
     tier = OpenAiServiceTiers.normalize(
         conversationOverride?.openAiServiceTier ?: globalTier,
     ),
-)
-
-internal fun resolveOpenAiNativeSearchAvailability(
-    providerName: String,
-    builtInOpenAiEnabled: Boolean,
-    customProviders: List<CustomProviderConfig>,
-): Boolean = supportsDeepSeekSearch(providerName) || isResponsesApiEnabledForProvider(
-    providerName = providerName,
-    builtInOpenAiEnabled = builtInOpenAiEnabled,
-    customProviders = customProviders,
 )

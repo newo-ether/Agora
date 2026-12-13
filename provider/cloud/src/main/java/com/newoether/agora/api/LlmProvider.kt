@@ -211,7 +211,8 @@ data class OpenAiMessage(
     @SerialName("tool_calls") val toolCalls: List<OpenAiRequestToolCall>? = null,
     @SerialName("tool_call_id") val toolCallId: String? = null,
     @SerialName("reasoning_content") val reasoningContent: String? = null,
-    /** Provider-scoped raw Responses output items restored only by the Responses transport. */
+    @SerialName("server_tool_calls") val serverToolCalls: List<JsonObject>? = null,
+    /** Raw provider protocol state. Only the originating transport and model may restore it. */
     @Transient val responseOutputItems: List<JsonObject>? = null,
     @Transient val responseOutputItemProvider: String? = null,
     /** Model that produced [responseOutputItems]; another model cannot read them back. */
@@ -276,7 +277,8 @@ data class OpenAiStreamResponse(
 data class OpenAiChoice(
     val index: Int,
     val delta: OpenAiDelta? = null,
-    @SerialName("finish_reason") val finishReason: String? = null
+    @SerialName("finish_reason") val finishReason: String? = null,
+    @SerialName("server_tool_event") val serverToolEvent: JsonElement? = null,
 )
 
 @Serializable
@@ -289,7 +291,9 @@ data class OpenAiDelta(
     // non-standard endpoint's thinking is never silently dropped.
     val reasoning: String? = null,
     @SerialName("reasoning_details") val reasoningDetails: List<OpenAiReasoningDetail>? = null,
-    @SerialName("tool_calls") val toolCalls: List<OpenAiToolCall>? = null
+    @SerialName("tool_calls") val toolCalls: List<OpenAiToolCall>? = null,
+    @SerialName("server_tool_calls") val serverToolCalls: JsonElement? = null,
+    val annotations: JsonElement? = null,
 )
 
 @Serializable

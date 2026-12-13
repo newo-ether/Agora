@@ -514,6 +514,9 @@ class GenerationRequestBuilder(
         )
         val apiModelId = ModelId.parse(providerRegistry.canonicalModelId(modelId)).modelName
         val phoneConfig = settings.phoneUse.value
+        val thinking = effectiveSettings.thinkingEnabled ?: settings.thinkingEnabled.value
+        val deepSeekSearch = supportsDeepSeekSearch(providerName) && thinking &&
+            com.newoether.agora.api.openai.supportsDeepSeekWebSearch(apiModelId)
         val config = GenerationConfig(
             anthropicCacheEnabled = isAnthropicCacheEnabledForProvider(providerName, cacheEnabled, cacheProviders),
             anthropicCacheTtl = anthropicCacheTtlForProvider(providerName, cacheTtl, cacheProviders),
@@ -529,7 +532,7 @@ class GenerationRequestBuilder(
             else effectiveSettings.codeExecutionEnabled ?: settings.codeExecutionEnabled.value,
             googleSearchEnabled = if (lowContextModeEnabled) false
             else effectiveSettings.googleSearchEnabled ?: settings.googleSearchEnabled.value,
-            thinkingEnabled = effectiveSettings.thinkingEnabled ?: settings.thinkingEnabled.value,
+            thinkingEnabled = thinking,
             thinkingLevel = effectiveSettings.thinkingLevel ?: settings.thinkingLevel.value,
             thinkingBudgetEnabled = effectiveSettings.thinkingBudgetEnabled ?: settings.thinkingBudgetEnabled.value,
             thinkingBudgetTokens = effectiveSettings.thinkingBudgetTokens ?: settings.thinkingBudgetTokens.value,
@@ -543,7 +546,7 @@ class GenerationRequestBuilder(
             responsesApiEnabled = responsesApiEnabled,
             openAiWebSearchEnabled =
                 !lowContextModeEnabled &&
-                    effectiveSettings.openAiWebSearchEnabled == true && (responsesApiEnabled || supportsDeepSeekSearch(providerName)),
+                    effectiveSettings.openAiWebSearchEnabled == true && (responsesApiEnabled || deepSeekSearch),
             baseUrl = providerRegistry.getEffectiveBaseUrl(providerName),
             userPrepend = resolvedUserPrepend,
             userPostpend = resolvedUserPostpend,

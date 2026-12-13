@@ -14,6 +14,7 @@
     <string name="code_execution">代码执行</string>
     <string name="google_search">Google 搜索</string>
     <string name="deepseek_search">DeepSeek 搜索</string>
+    <string name="deepseek_search_requires_thinking">请先开启思考</string>
     <string name="openai_search">OpenAI 搜索</string>
     <string name="thinking">思考</string>
     <string name="web_search">网页搜索</string>

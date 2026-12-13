@@ -14,6 +14,7 @@
     <string name="code_execution">تنفيذ التعليمات البرمجية</string>
     <string name="google_search">بحث Google</string>
     <string name="deepseek_search">بحث DeepSeek</string>
+    <string name="deepseek_search_requires_thinking">فعّل التفكير أولاً</string>
     <string name="openai_search">بحث OpenAI</string>
     <string name="thinking">التفكير</string>
     <string name="web_search">بحث الويب</string>
