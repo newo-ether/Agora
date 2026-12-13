@@ -39,6 +39,7 @@ data class OAuthAccountState(
     val error: String? = null,
     /** Account facts shown under the sign-in row; empty until known. */
     val details: List<AccountDetail> = emptyList(),
+    val planAccessGranted: Boolean = false,
 )
 
 /** One labelled account fact; the settings page localizes [kind]. */

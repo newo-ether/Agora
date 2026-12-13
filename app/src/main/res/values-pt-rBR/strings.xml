@@ -562,6 +562,7 @@
     <string name="provider_account_signed_in">Conectado</string>
     <string name="provider_account_signed_out">Não conectado</string>
     <string name="provider_account_info">Informações da conta</string>
+    <string name="provider_plan_access_granted">Acesso autorizado · Plano não informado</string>
     <string name="provider_account_plan">Plano</string>
     <string name="provider_account_balance">Saldo recarregado</string>
     <string name="provider_account_bonus_balance">Saldo concedido</string>

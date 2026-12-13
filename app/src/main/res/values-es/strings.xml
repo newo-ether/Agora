@@ -562,6 +562,7 @@
     <string name="provider_account_signed_in">Sesión iniciada</string>
     <string name="provider_account_signed_out">Sin iniciar sesión</string>
     <string name="provider_account_info">Información de la cuenta</string>
+    <string name="provider_plan_access_granted">Acceso concedido · Plan no indicado</string>
     <string name="provider_account_plan">Plan</string>
     <string name="provider_account_balance">Saldo recargado</string>
     <string name="provider_account_bonus_balance">Saldo concedido</string>

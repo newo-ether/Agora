@@ -485,6 +485,7 @@
     <string name="provider_account_signed_in">已登录</string>
     <string name="provider_account_signed_out">未登录</string>
     <string name="provider_account_info">账号信息</string>
+    <string name="provider_plan_access_granted">已授权使用，未提供套餐名称</string>
     <string name="provider_account_plan">套餐</string>
     <string name="provider_account_balance">充值余额</string>
     <string name="provider_account_bonus_balance">赠金余额</string>

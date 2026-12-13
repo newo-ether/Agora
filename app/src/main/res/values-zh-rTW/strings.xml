@@ -502,6 +502,7 @@
     <string name="provider_account_signed_in">已登入</string>
     <string name="provider_account_signed_out">未登入</string>
     <string name="provider_account_info">帳號資訊</string>
+    <string name="provider_plan_access_granted">已授權使用，未提供方案名稱</string>
     <string name="provider_account_plan">方案</string>
     <string name="provider_account_balance">儲值餘額</string>
     <string name="provider_account_bonus_balance">贈金餘額</string>

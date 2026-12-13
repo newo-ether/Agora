@@ -565,6 +565,7 @@
     <string name="provider_account_signed_in">Đã đăng nhập</string>
     <string name="provider_account_signed_out">Chưa đăng nhập</string>
     <string name="provider_account_info">Thông tin tài khoản</string>
+    <string name="provider_plan_access_granted">Đã cấp quyền · Không cung cấp tên gói</string>
     <string name="provider_account_plan">Gói</string>
     <string name="provider_account_balance">Số dư đã nạp</string>
     <string name="provider_account_bonus_balance">Số dư được tặng</string>

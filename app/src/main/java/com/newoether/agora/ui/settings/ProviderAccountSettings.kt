@@ -73,7 +73,7 @@ internal fun ProviderAccountSettings(
                     if (error != null) {
                         Text(error, color = MaterialTheme.colorScheme.error)
                     } else {
-                        Text(stringResource(R.string.provider_account_desc))
+                        Text(stringResource(if (state.signedIn) R.string.provider_account_signed_in else R.string.provider_account_desc))
                     }
                 },
                 leadingContent = {
@@ -117,9 +117,11 @@ internal fun ProviderAccountSettings(
                                 loading = detailsRefreshing && value == null,
                                 placeholderWidth = 88.dp,
                                 placeholderHeight = 20.dp,
-                                text = value ?: if (kind == AccountDetail.Kind.PLAN) {
-                                    stringResource(R.string.unknown)
-                                } else "—",
+                                text = value ?: when {
+                                    kind != AccountDetail.Kind.PLAN -> "—"
+                                    state.planAccessGranted -> stringResource(R.string.provider_plan_access_granted)
+                                    else -> stringResource(R.string.unknown)
+                                },
                                 alignment = Alignment.CenterStart,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface,

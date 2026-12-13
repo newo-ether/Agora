@@ -562,6 +562,7 @@
     <string name="provider_account_signed_in">Angemeldet</string>
     <string name="provider_account_signed_out">Nicht angemeldet</string>
     <string name="provider_account_info">Kontoinformationen</string>
+    <string name="provider_plan_access_granted">Zugriff gewährt · Tarif nicht mitgeteilt</string>
     <string name="provider_account_plan">Tarif</string>
     <string name="provider_account_balance">Aufgeladenes Guthaben</string>
     <string name="provider_account_bonus_balance">Bonusguthaben</string>

@@ -562,6 +562,7 @@
     <string name="provider_account_signed_in">로그인됨</string>
     <string name="provider_account_signed_out">로그인 안 됨</string>
     <string name="provider_account_info">계정 정보</string>
+    <string name="provider_plan_access_granted">사용 승인됨 · 요금제 이름 미제공</string>
     <string name="provider_account_plan">요금제</string>
     <string name="provider_account_balance">충전 잔액</string>
     <string name="provider_account_bonus_balance">지급 잔액</string>
