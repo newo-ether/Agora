@@ -21,7 +21,7 @@ internal data class SmartTurnResult(
  * intentional end-of-turn pause from a mid-sentence hesitation.
  *
  * If the native runtime or asset fails to load on a device, every call degrades cleanly to
- * `completed = true` so Voice Chat falls back to Silero VAD silence timing rather than stalling.
+ * `completed = false` so Voice Chat falls back to Silero VAD silence timing rather than stalling.
  */
 internal class SmartTurnDetector(
     context: Context,
@@ -49,7 +49,7 @@ internal class SmartTurnDetector(
             val activeSession = ensureSessionLocked()
             val activeEnv = env
             if (activeSession == null || activeEnv == null) {
-                return@synchronized SmartTurnResult(probability = 1f, completed = true, fallback = true)
+                return@synchronized SmartTurnResult(probability = 0f, completed = false, fallback = true)
             }
             try {
                 val shape = longArrayOf(
@@ -70,7 +70,7 @@ internal class SmartTurnDetector(
                 }
             } catch (t: Throwable) {
                 DebugLog.w(TAG, "Smart Turn inference failed, falling back to VAD silence", t)
-                SmartTurnResult(probability = 1f, completed = true, fallback = true)
+                SmartTurnResult(probability = 0f, completed = false, fallback = true)
             }
         }
     }
@@ -114,7 +114,7 @@ internal class SmartTurnDetector(
         private const val TAG = "SmartTurnDetector"
 
         internal fun normalizeProbability(raw: Float): Float {
-            if (!raw.isFinite()) return 1f
+            if (!raw.isFinite()) return 0f
             // Smart Turn v3.2 ONNX already outputs a sigmoid probability in [0, 1]; guard against
             // logit exports just in case.
             return if (raw in 0f..1f) raw else (1.0 / (1.0 + exp(-raw.toDouble()))).toFloat()
@@ -123,10 +123,10 @@ internal class SmartTurnDetector(
         internal fun extractScalar(value: Any?): Float = when (value) {
             is Float -> value
             is Double -> value.toFloat()
-            is FloatArray -> value.firstOrNull() ?: 1f
-            is DoubleArray -> value.firstOrNull()?.toFloat() ?: 1f
+            is FloatArray -> value.firstOrNull() ?: 0f
+            is DoubleArray -> value.firstOrNull()?.toFloat() ?: 0f
             is Array<*> -> extractScalar(value.firstOrNull())
-            else -> 1f
+            else -> 0f
         }
     }
 }
