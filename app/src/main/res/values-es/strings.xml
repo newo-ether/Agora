@@ -992,4 +992,14 @@
     <string name="voice_audio_bluetooth">Bluetooth</string>
     <string name="voice_audio_phone_mic">Micrófono del teléfono</string>
     <string name="voice_audio_headset_mic">Micrófono del auricular</string>
+    <string name="auto_backup_channel_name">Copia de seguridad automática</string>
+    <string name="auto_backup_channel_description">Estado de la copia de seguridad automática</string>
+    <string name="auto_backup_failed_title">La copia de seguridad automática falló</string>
+    <string name="foreground_generation_channel_name">Generación</string>
+    <string name="foreground_generation_channel_description">Notificación en curso mientras Agora genera</string>
+    <string name="response_ready_channel_name">Respuesta lista</string>
+    <string name="response_ready_channel_description">Se muestra cuando termina de generarse una respuesta</string>
+    <string name="automation_channel_name">Automatización</string>
+    <string name="media_play_content_description">Reproducir</string>
+    <string name="provider_api_key_label">Clave de API de %1$s</string>
 </resources>

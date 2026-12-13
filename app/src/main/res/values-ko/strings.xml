@@ -989,4 +989,14 @@
     <string name="voice_audio_bluetooth">블루투스</string>
     <string name="voice_audio_phone_mic">휴대폰 마이크</string>
     <string name="voice_audio_headset_mic">헤드셋 마이크</string>
+    <string name="auto_backup_channel_name">자동 백업</string>
+    <string name="auto_backup_channel_description">자동 백업 상태</string>
+    <string name="auto_backup_failed_title">자동 백업 실패</string>
+    <string name="foreground_generation_channel_name">생성</string>
+    <string name="foreground_generation_channel_description">Agora가 생성하는 동안의 알림</string>
+    <string name="response_ready_channel_name">응답 준비 완료</string>
+    <string name="response_ready_channel_description">응답 생성이 끝났을 때 표시</string>
+    <string name="automation_channel_name">자동화</string>
+    <string name="media_play_content_description">재생</string>
+    <string name="provider_api_key_label">%1$s API 키</string>
 </resources>

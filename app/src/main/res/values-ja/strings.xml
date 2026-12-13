@@ -989,4 +989,14 @@
     <string name="voice_audio_bluetooth">Bluetooth</string>
     <string name="voice_audio_phone_mic">本体マイク</string>
     <string name="voice_audio_headset_mic">ヘッドセットマイク</string>
+    <string name="auto_backup_channel_name">自動バックアップ</string>
+    <string name="auto_backup_channel_description">自動バックアップの状態</string>
+    <string name="auto_backup_failed_title">自動バックアップに失敗しました</string>
+    <string name="foreground_generation_channel_name">生成</string>
+    <string name="foreground_generation_channel_description">Agora の生成中の通知</string>
+    <string name="response_ready_channel_name">応答の準備完了</string>
+    <string name="response_ready_channel_description">応答の生成が完了したときに表示</string>
+    <string name="automation_channel_name">自動化</string>
+    <string name="media_play_content_description">再生</string>
+    <string name="provider_api_key_label">%1$s APIキー</string>
 </resources>

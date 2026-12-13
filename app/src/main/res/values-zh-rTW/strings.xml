@@ -992,4 +992,14 @@
     <string name="voice_audio_bluetooth">藍牙</string>
     <string name="voice_audio_phone_mic">手機麥克風</string>
     <string name="voice_audio_headset_mic">耳機麥克風</string>
+    <string name="auto_backup_channel_name">自動備份</string>
+    <string name="auto_backup_channel_description">自動備份狀態</string>
+    <string name="auto_backup_failed_title">自動備份失敗</string>
+    <string name="foreground_generation_channel_name">生成</string>
+    <string name="foreground_generation_channel_description">Agora 生成期間的持續通知</string>
+    <string name="response_ready_channel_name">回覆已就緒</string>
+    <string name="response_ready_channel_description">回覆生成完成時顯示</string>
+    <string name="automation_channel_name">自動化</string>
+    <string name="media_play_content_description">播放</string>
+    <string name="provider_api_key_label">%1$s API 金鑰</string>
 </resources>

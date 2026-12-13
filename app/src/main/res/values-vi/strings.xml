@@ -995,4 +995,14 @@
     <string name="voice_audio_bluetooth">Bluetooth</string>
     <string name="voice_audio_phone_mic">Micro điện thoại</string>
     <string name="voice_audio_headset_mic">Micro tai nghe</string>
+    <string name="auto_backup_channel_name">Sao lưu tự động</string>
+    <string name="auto_backup_channel_description">Trạng thái sao lưu tự động</string>
+    <string name="auto_backup_failed_title">Sao lưu tự động thất bại</string>
+    <string name="foreground_generation_channel_name">Đang tạo</string>
+    <string name="foreground_generation_channel_description">Thông báo đang chạy trong khi Agora tạo</string>
+    <string name="response_ready_channel_name">Câu trả lời đã sẵn sàng</string>
+    <string name="response_ready_channel_description">Hiện khi câu trả lời tạo xong</string>
+    <string name="automation_channel_name">Tự động hóa</string>
+    <string name="media_play_content_description">Phát</string>
+    <string name="provider_api_key_label">Khóa API %1$s</string>
 </resources>

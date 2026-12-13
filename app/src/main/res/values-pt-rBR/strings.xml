@@ -992,4 +992,14 @@
     <string name="voice_audio_bluetooth">Bluetooth</string>
     <string name="voice_audio_phone_mic">Microfone do telefone</string>
     <string name="voice_audio_headset_mic">Microfone do fone</string>
+    <string name="auto_backup_channel_name">Backup automático</string>
+    <string name="auto_backup_channel_description">Status do backup automático</string>
+    <string name="auto_backup_failed_title">Falha no backup automático</string>
+    <string name="foreground_generation_channel_name">Geração</string>
+    <string name="foreground_generation_channel_description">Notificação em andamento enquanto o Agora gera</string>
+    <string name="response_ready_channel_name">Resposta pronta</string>
+    <string name="response_ready_channel_description">Exibida quando a resposta termina de ser gerada</string>
+    <string name="automation_channel_name">Automação</string>
+    <string name="media_play_content_description">Reproduzir</string>
+    <string name="provider_api_key_label">Chave de API do %1$s</string>
 </resources>

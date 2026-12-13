@@ -1004,4 +1004,14 @@
     <string name="voice_audio_bluetooth">بلوتوث</string>
     <string name="voice_audio_phone_mic">ميكروفون الهاتف</string>
     <string name="voice_audio_headset_mic">ميكروفون سماعة الرأس</string>
+    <string name="auto_backup_channel_name">النسخ الاحتياطي التلقائي</string>
+    <string name="auto_backup_channel_description">حالة النسخ الاحتياطي التلقائي</string>
+    <string name="auto_backup_failed_title">فشل النسخ الاحتياطي التلقائي</string>
+    <string name="foreground_generation_channel_name">التوليد</string>
+    <string name="foreground_generation_channel_description">إشعار جارٍ أثناء توليد Agora</string>
+    <string name="response_ready_channel_name">الرد جاهز</string>
+    <string name="response_ready_channel_description">يظهر عند انتهاء توليد الرد</string>
+    <string name="automation_channel_name">الأتمتة</string>
+    <string name="media_play_content_description">تشغيل</string>
+    <string name="provider_api_key_label">مفتاح API لـ %1$s</string>
 </resources>

@@ -973,4 +973,14 @@
     <string name="session_tools_off_empty">No tools available</string>
     <string name="session_tools_off_low_context">Not sent in Low Context Mode</string>
     <string name="session_tools_failed">Could not read the tool list</string>
+    <string name="auto_backup_channel_name">Auto Backup</string>
+    <string name="auto_backup_channel_description">Auto backup status</string>
+    <string name="auto_backup_failed_title">Auto backup failed</string>
+    <string name="foreground_generation_channel_name">Generation</string>
+    <string name="foreground_generation_channel_description">Ongoing notification while Agora is generating</string>
+    <string name="response_ready_channel_name">Response Ready</string>
+    <string name="response_ready_channel_description">Shown when a response finishes generating</string>
+    <string name="automation_channel_name">Automation</string>
+    <string name="media_play_content_description">Play</string>
+    <string name="provider_api_key_label">%1$s API Key</string>
 </resources>

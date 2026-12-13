@@ -488,7 +488,7 @@ private fun ApiKeyDialog(
                     OutlinedTextField(
                         value = key,
                         onValueChange = { key = it },
-                        label = { Text("$providerName API Key") },
+                        label = { Text(stringResource(R.string.provider_api_key_label, providerName)) },
                         visualTransformation = secretVisualTransformation(keyVisible),
                         trailingIcon = { SecretVisibilityToggle(keyVisible) { keyVisible = !keyVisible } },
                         shape = RoundedCornerShape(16.dp),

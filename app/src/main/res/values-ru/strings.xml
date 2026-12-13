@@ -998,4 +998,14 @@
     <string name="voice_audio_bluetooth">Bluetooth</string>
     <string name="voice_audio_phone_mic">Микрофон телефона</string>
     <string name="voice_audio_headset_mic">Микрофон гарнитуры</string>
+    <string name="auto_backup_channel_name">Автокопирование</string>
+    <string name="auto_backup_channel_description">Состояние автокопирования</string>
+    <string name="auto_backup_failed_title">Сбой автокопирования</string>
+    <string name="foreground_generation_channel_name">Генерация</string>
+    <string name="foreground_generation_channel_description">Уведомление во время генерации в Agora</string>
+    <string name="response_ready_channel_name">Ответ готов</string>
+    <string name="response_ready_channel_description">Показано, когда генерация ответа завершена</string>
+    <string name="automation_channel_name">Автоматизация</string>
+    <string name="media_play_content_description">Воспроизвести</string>
+    <string name="provider_api_key_label">Ключ API %1$s</string>
 </resources>
