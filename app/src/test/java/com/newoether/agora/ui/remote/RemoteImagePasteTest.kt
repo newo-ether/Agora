@@ -21,7 +21,10 @@ class RemoteImagePasteTest {
         val clip = ClipData("photo", arrayOf("image/png"), ClipData.Item(uri))
         clip.addItem(ClipData.Item("text"))
         clip.addItem(ClipData.Item(Uri.parse("file:///not-a-grant.jpg")))
-        assertEquals(listOf(uri), imageUris(clip, RuntimeEnvironment.getApplication().contentResolver))
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        assertEquals(listOf(uri), (0 until clip.itemCount).mapNotNull {
+            clip.getItemAt(it).imageUri(resolver, clip.description.hasMimeType("image/*"))
+        })
         assertEquals("text", clip.getItemAt(1).text)
     }
 

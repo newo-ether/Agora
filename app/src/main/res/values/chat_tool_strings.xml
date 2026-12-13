@@ -1,7 +1,5 @@
 <resources>
     <!-- Chat Bottom Bar -->
-    <string name="paste_image">Paste image</string>
-    <string name="no_clipboard_image">No image on the clipboard</string>
     <string name="add_attachment">Add Attachment</string>
     <string name="camera">Camera</string>
     <string name="photos">Photos</string>

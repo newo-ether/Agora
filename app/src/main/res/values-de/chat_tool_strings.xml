@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?><resources>
     <!-- Chat Bottom Bar -->
-    <string name="paste_image">Bild einfügen</string>
-    <string name="no_clipboard_image">Kein Bild in der Zwischenablage</string>
     <string name="add_attachment">Anhang hinzufügen</string>
     <string name="camera">Kamera</string>
     <string name="photos">Fotos</string>

@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?><resources>
     <!-- Chat Bottom Bar -->
-    <string name="paste_image">لصق صورة</string>
-    <string name="no_clipboard_image">لا توجد صورة في الحافظة</string>
     <string name="add_attachment">إضافة مرفق</string>
     <string name="camera">الكاميرا</string>
     <string name="photos">الصور</string>

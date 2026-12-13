@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?><resources>
     <!-- Chat Bottom Bar -->
-    <string name="paste_image">Dán hình ảnh</string>
-    <string name="no_clipboard_image">Không có hình ảnh trong bảng nhớ tạm</string>
     <string name="add_attachment">Thêm tệp đính kèm</string>
     <string name="camera">Máy ảnh</string>
     <string name="photos">Ảnh</string>

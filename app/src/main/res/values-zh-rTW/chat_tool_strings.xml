@@ -1,7 +1,5 @@
 <resources>
     <!-- Chat Bottom Bar -->
-    <string name="paste_image">貼上圖片</string>
-    <string name="no_clipboard_image">剪貼簿中沒有圖片</string>
     <string name="add_attachment">新增附件</string>
     <string name="camera">相機</string>
     <string name="photos">照片</string>

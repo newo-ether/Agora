@@ -65,12 +65,7 @@ internal fun RemoteImagePaste(
     InterceptPlatformTextInput(interceptor) { content(Modifier.contentReceiver(receiver)) }
 }
 
-internal fun imageUris(clip: ClipData, resolver: ContentResolver): List<Uri> {
-    val advertised = clip.description.hasMimeType("image/*")
-    return (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).imageUri(resolver, advertised) }
-}
-
-private fun ClipData.Item.imageUri(resolver: ContentResolver, advertised: Boolean): Uri? {
+internal fun ClipData.Item.imageUri(resolver: ContentResolver, advertised: Boolean): Uri? {
     val source = uri?.takeIf { it.scheme == "content" } ?: return null
     val mime = runCatching { resolver.getType(source) }.getOrNull()
     return source.takeIf { mime?.startsWith("image/") ?: advertised }

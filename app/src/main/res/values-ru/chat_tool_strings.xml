@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?><resources>
     <!-- Chat Bottom Bar -->
-    <string name="paste_image">Вставить изображение</string>
-    <string name="no_clipboard_image">В буфере обмена нет изображения</string>
     <string name="add_attachment">Добавить вложение</string>
     <string name="camera">Камера</string>
     <string name="photos">Фото</string>
