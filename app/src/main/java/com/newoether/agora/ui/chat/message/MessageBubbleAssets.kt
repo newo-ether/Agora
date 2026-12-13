@@ -118,7 +118,7 @@ internal fun buildCitationAwareMarkdownAnnotatedString(
         AnnotatedString(literalText)
     } else {
         content.buildMarkdownAnnotatedString(
-            textNode = textNode,
+            textNode = imageAnnotationNode(textNode),
             style = style,
             annotatorSettings = annotatorSettings,
         )

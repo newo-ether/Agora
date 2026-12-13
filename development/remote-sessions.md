@@ -384,7 +384,10 @@ decoded image without resizing. Reuse ToolImageStore streaming validation/atomic
 and the existing root media preview. Image files live only in the private disposable Remote
 cache (128MiB/64files, two concurrent image reads). Inline answer images use server-parsed
 message/revision/index references and the original Markdown transformer with authenticated
-private files; retain original Markdown text for copy/search and reuse root image preview.
+private files. Retain original Markdown text for copy/search and reuse root image preview.
+For angle-wrapped image paths such as `![view](<E:/模型/01.png>)`, the annotation
+pass projects a direct GFM autolink destination as a link destination. Resolve it through
+the same message-owned image map. Ordinary links and code do not create image slots.
 Inline images reserve the original generated-image300dp square viewport before download,
 with8dp corners and centered Crop. Publish each completed image independently. The overlay
 uses the original motion-aware28dp/3dp circular indicator and200ms opacity crossfade on
