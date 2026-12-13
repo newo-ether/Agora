@@ -5,4 +5,9 @@
     <string name="todo_pending">Pendiente</string>
     <string name="todo_in_progress">En curso</string>
     <string name="todo_completed">Completada</string>
+    <string name="remote_goal">Objetivo</string>
+    <string name="remote_goal_paused">En pausa</string>
+    <string name="remote_goal_blocked">Bloqueado</string>
+    <string name="remote_goal_usage">Límite de uso</string>
+    <string name="remote_goal_budget">Límite de presupuesto</string>
 </resources>

@@ -663,6 +663,13 @@ a row only after confirmed native success; failures use Snackbar and never hide 
 Permanent deletion, local record deletion and stopping a writer are prohibited. Cancel stale list reads before a mutation;
 late results cannot alter another selected device and repeated pending clicks do not resend.
 
+## Codex progress and questions
+
+The admitted active owner may supply a structured plan and thread goal on runtime snapshots.
+Show Todo and Goal as separate adjacent pills above the composer. Keep them read-only,
+scoped to the verified thread, and absent when unsupported. Treat async native agent
+questions like other Ask User cards, with answers bound to the exact active turn.
+
 ## Raw attachments and delivery gate (2026-09-12)
 Remote picks photos and files with the shared attachment menu and preview row.
 IME image commits, clipboard paste and explicit Paste image use the same draft import.

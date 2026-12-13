@@ -5,4 +5,9 @@
     <string name="todo_pending">Đang chờ</string>
     <string name="todo_in_progress">Đang thực hiện</string>
     <string name="todo_completed">Đã hoàn thành</string>
+    <string name="remote_goal">Mục tiêu</string>
+    <string name="remote_goal_paused">Tạm dừng</string>
+    <string name="remote_goal_blocked">Bị chặn</string>
+    <string name="remote_goal_usage">Giới hạn sử dụng</string>
+    <string name="remote_goal_budget">Giới hạn ngân sách</string>
 </resources>

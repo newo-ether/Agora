@@ -372,7 +372,10 @@ internal fun RemoteConversation(
                     onExpand = { expanded = true }, onCollapse = { expanded = false },
                     inputModifier = pasteModifier,
                     statusContent = {
-                        if (active) RemoteQuestionBar(state, vm)
+                        if (active) {
+                            RemoteTaskProgress(state)
+                            RemoteQuestionBar(state, vm)
+                        }
                         ComposerStatusColumn(state.queued, { it.id }) { QueuedMessageRow(text = it.text) }
                     },
                     attachmentContent = {
