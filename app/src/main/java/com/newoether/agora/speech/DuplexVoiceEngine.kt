@@ -175,7 +175,8 @@ internal class StreamingVadStateMachine(
             }
         } else {
             silenceMs += frameDurationMs
-            val smartTurnAllowed = !startedDuringPlayback || hardBargeInFired
+            val smartTurnAllowed = !startedDuringPlayback || hardBargeInFired ||
+                speechMs >= VoiceBargeInClassifier.MIN_VALID_SPEECH_MS
             if (smartTurnAllowed && !smartTurnRequestedForPause && silenceMs >= smartTurnSilenceMs) {
                 smartTurnRequestedForPause = true
                 events += VadStepEvent.EvaluateSmartTurn(
@@ -283,7 +284,7 @@ internal class StreamingVadStateMachine(
         private const val PRE_ROLL_GUARD_FRAMES = 3 // 96 ms
         const val SPEECH_START_MIN_FRAMES = 2 // 64 ms
         const val PLAYBACK_SPEECH_START_FRAMES = 8 // 256 ms, well inside the playback pre-roll
-        const val SMART_TURN_SILENCE_MS = 500L
+        const val SMART_TURN_SILENCE_MS = 384L
         const val FALLBACK_SILENCE_MS = 1_600L
         // One utterance may run two minutes before the engine force-finalises it and sends what it
         // has. Two minutes matches the single-request limit of the DeepSeek speech protocol;

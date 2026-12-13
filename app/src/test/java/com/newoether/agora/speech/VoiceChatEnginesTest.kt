@@ -224,6 +224,16 @@ class VoiceChatEnginesTest {
     }
 
     @Test
+    fun shortPlaybackInterruptionCanFinishWithoutHardCut() {
+        val sm = StreamingVadStateMachine()
+        val frame = ShortArray(512)
+        val speech = (1..12).flatMap { sm.onFrame(frame, isSpeechFrame = true, duringPlayback = true) }
+        assertTrue(VadStepEvent.HardBargeIn !in speech)
+        val pause = (1..12).flatMap { sm.onFrame(frame, isSpeechFrame = false) }
+        assertEquals(1, pause.count { it is VadStepEvent.EvaluateSmartTurn })
+    }
+
+    @Test
     fun vadStateMachineDecaysTheCutoffScoreForIntermittentSpeech() {
         val sm = StreamingVadStateMachine(
             preRollFrames = 10,

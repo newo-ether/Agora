@@ -53,7 +53,7 @@ internal class BargeInCoordinator(
             watchdogJob?.cancel()
             watchdogJob = scope.launch {
                 delay(HOLD_TIMEOUT_MS)
-                finish(commit = false, reason = "hold timeout")
+                finish(commit = false, reason = "hold timeout", source = coroutineContext[Job])
             }
         }
         suspendPlayback()
@@ -72,6 +72,7 @@ internal class BargeInCoordinator(
                     null
                 }
                 finish(
+                    source = coroutineContext[Job],
                     commit = transcript != null && VoiceBargeInClassifier.hasSubstantiveSpeech(transcript),
                     reason = if (transcript == null) "probe failed" else "probe",
                 )
@@ -112,8 +113,10 @@ internal class BargeInCoordinator(
      * Single exit for both outcomes. Cancelling [probeJob] here can cancel the probe coroutine
      * itself; nothing below suspends, so its own commit or resume still completes.
      */
-    private fun finish(commit: Boolean, reason: String): Boolean {
+    private fun finish(commit: Boolean, reason: String, source: Job? = null): Boolean {
         synchronized(lock) {
+            // A cancelled recognizer may still return after the next hold has begun.
+            if (source != null && !source.isActive) return false
             if (state == BargeInState.Committed) return false
             if (!commit && state != BargeInState.Holding) return false
             state = if (commit) BargeInState.Committed else BargeInState.Idle
