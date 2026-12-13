@@ -127,12 +127,21 @@ fun WelcomeScreen(
     // ── Onboarding state ──
     val builtInProviders = listOf(
         Constants.PROVIDER_GOOGLE, Constants.PROVIDER_OPENAI, Constants.PROVIDER_ANTHROPIC,
+        Constants.PROVIDER_CHATGPT, Constants.PROVIDER_DEEPSEEK_ACCOUNT,
         Constants.PROVIDER_DEEPSEEK, Constants.PROVIDER_QWEN, Constants.PROVIDER_GROQ,
         Constants.PROVIDER_OLLAMA, Constants.PROVIDER_OPEN_ROUTER, Constants.PROVIDER_OPENCODE_GO
     )
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val allProviders = (builtInProviders + customProviders.map { it.name } + "Custom" + Constants.PROVIDER_LOCAL).distinct()
     var selectedProvider by remember { mutableStateOf<String?>(null) }
+    val container = remember { (context.applicationContext as com.newoether.agora.AgoraApplication).requireContainer() }
+    val accountProviders = remember {
+        listOf(Constants.PROVIDER_CHATGPT, Constants.PROVIDER_DEEPSEEK_ACCOUNT)
+            .associateWith { requireNotNull(container.oauthAccount(it)) }
+    }
+    val configuredAccounts = accountProviders.filterValues { it.state.collectAsState().value.signedIn }.keys
+    val providerName = selectedProvider.orEmpty()
+    val account = accountProviders[providerName]
     // True for any user-defined endpoint (the "Custom" slot or an already-created
     // provider). Its selected wire protocol determines request and response handling.
     val isCustomProvider = selectedProvider != null &&
@@ -303,6 +312,7 @@ fun WelcomeScreen(
     val saveProviderCredentials: () -> Unit = save@{
         val p = selectedProvider ?: return@save
         when {
+            p in accountProviders -> if (p in configuredAccounts) viewModel.settings.addBuiltInProvider(p)
             p == Constants.PROVIDER_LOCAL -> { /* handled by GGUF import */ }
             p == Constants.PROVIDER_OLLAMA -> if (apiKeyText.isNotBlank()) {
                 viewModel.settings.setProviderBaseUrl(Constants.PROVIDER_OLLAMA, apiKeyText)
@@ -422,9 +432,26 @@ fun WelcomeScreen(
                                     selected = selectedProvider,
                                     onSelect = { selectedProvider = it; apiKeyText = ""; baseUrlText = "" },
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 36.dp).alpha(contentAlpha),
-                                    configuredProviders = existingApiKeys.map { it.provider }.toSet() + existingProviderUrls.filter { it.value.isNotBlank() }.keys
+                                    configuredProviders = configuredAccounts + existingApiKeys.map { it.provider }.toSet() + existingProviderUrls.filter { it.value.isNotBlank() }.keys
                                 )
-                                PAGE_API_KEY -> ApiKeyPage(
+                                PAGE_API_KEY -> if (account != null) {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+                                            .alpha(contentAlpha).verticalScroll(rememberScrollState())
+                                    ) {
+                                        androidx.compose.runtime.key(providerName) {
+                                            com.newoether.agora.ui.settings.ProviderAccountSettings(
+                                                account = account,
+                                                onSignIn = {
+                                                    viewModel.settings.addBuiltInProvider(providerName)
+                                                    container.launchAccountAction(providerName, signIn = true)
+                                                },
+                                                onSignOut = { container.launchAccountAction(providerName, signIn = false) },
+                                                onCancel = { container.cancelAccountAction(providerName) },
+                                            )
+                                        }
+                                    }
+                                } else ApiKeyPage(
                                     provider = selectedProvider,
                                     isCustom = isCustomProvider,
                                     apiKeyText = apiKeyText,
@@ -486,12 +513,14 @@ fun WelcomeScreen(
                         Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp).alpha(contentAlpha)) {
                             val page = pages[index]
                             val title = when {
+                                index == PAGE_API_KEY && account != null -> providerName
                                 index == PAGE_API_KEY && selectedProvider == Constants.PROVIDER_LOCAL -> stringResource(R.string.onboarding_gguf_title)
                                 index == PAGE_API_KEY && selectedProvider == Constants.PROVIDER_OLLAMA -> stringResource(R.string.onboarding_server_url_title)
                                 index == PAGE_API_KEY && isCustomProvider -> stringResource(R.string.onboarding_custom_title)
                                 else -> page.title
                             }
                             val desc = when {
+                                index == PAGE_API_KEY && account != null -> stringResource(R.string.provider_account_desc)
                                 index == PAGE_API_KEY && selectedProvider == Constants.PROVIDER_LOCAL -> stringResource(R.string.onboarding_gguf_desc)
                                 index == PAGE_API_KEY && selectedProvider == Constants.PROVIDER_OLLAMA -> stringResource(R.string.onboarding_ollama_desc)
                                 index == PAGE_API_KEY && isCustomProvider -> stringResource(R.string.onboarding_custom_desc)
