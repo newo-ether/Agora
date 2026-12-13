@@ -70,6 +70,9 @@ class EmbeddingCacheActionStateTest {
         val known = EmbeddingCacheRowReducer.refreshed(running, 15, 20)
         assertEquals(EmbeddingCacheRowPhase.CACHING, known.phase)
         assertEquals(15, known.cached)
+        // An enqueued retry publishes no progress until a worker runs; the last published count
+        // must survive instead of dropping the number back to the baseline.
+        assertEquals(7, EmbeddingCacheRowReducer.workChanged(known, true).progress?.processed)
         val stopped = EmbeddingCacheRowReducer.workChanged(known, false)
         assertEquals(EmbeddingCacheRowPhase.CACHE, stopped.phase)
         assertNull(stopped.progress)

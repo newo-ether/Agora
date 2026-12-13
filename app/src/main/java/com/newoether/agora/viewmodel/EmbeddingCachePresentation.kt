@@ -95,14 +95,23 @@ internal object EmbeddingCacheRowReducer {
     fun refreshRequested(previous: EmbeddingCacheRowSnapshot?) =
         (previous ?: EmbeddingCacheRowSnapshot()).copy(countLoading = true, countFailed = false)
 
-    /** [active] covers every unfinished work state, so an enqueued run already reads as CACHING. */
+    /**
+     * [active] covers every unfinished work state, so an enqueued run already reads as CACHING.
+     * While active, only a RUNNING worker publishes progress; keep the last published snapshot
+     * across enqueue and retry-backoff gaps so the count never drops back to the baseline
+     * mid-run just because the worker is not executing at this instant.
+     */
     fun workChanged(
         previous: EmbeddingCacheRowSnapshot?,
         active: Boolean,
         progress: EmbeddingCacheWorkSnapshot? = null,
     ) = (previous ?: EmbeddingCacheRowSnapshot()).copy(
         workActive = active,
-        progress = progress.takeIf { active },
+        progress = when {
+            !active -> null
+            progress != null -> progress
+            else -> previous?.progress
+        },
     )
 
     fun refreshed(previous: EmbeddingCacheRowSnapshot?, cached: Int, total: Int) =

@@ -1,6 +1,7 @@
 package com.newoether.agora.service
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -28,6 +29,7 @@ import com.newoether.agora.data.local.semanticSourceFingerprint
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.DebugLog
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -530,6 +532,10 @@ class EmbeddingCacheWorker(
         private const val MAX_BATCH_SIZE = 32
         private const val RECONCILE_CONVERSATION_PAGE_SIZE = 16
         private const val RECONCILE_SCAN_PAGE_SIZE = 128
+        // cacheModel's Result.retry() means "new work or state appeared; run again soon". The
+        // default 30s exponential backoff froze the settings counter for minutes after every
+        // mid-run mutation, so retries re-enter within seconds instead.
+        private const val RETRY_BACKOFF_SECONDS = 5L
         private val schedulingLock = Mutex()
 
         fun workNameFor(modelId: String) = "embedding_cache_$modelId"
@@ -582,6 +588,7 @@ class EmbeddingCacheWorker(
             if (decision == EmbeddingCacheScheduleDecision.NO_OP) return
             val request = OneTimeWorkRequestBuilder<EmbeddingCacheWorker>()
                 .setInputData(workDataOf(KEY_MODEL_ID to modelId))
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RETRY_BACKOFF_SECONDS, TimeUnit.SECONDS)
                 .addTag(TAG)
                 .build()
             val policy = when (decision) {
