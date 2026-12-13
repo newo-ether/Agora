@@ -35,6 +35,7 @@ internal class McpProtocolClient(
     endpoint: String,
     customHeaders: Map<String, String>,
     transportType: McpTransportType,
+    oauth: McpOAuthProvider? = null,
 ) : AutoCloseable {
     companion object {
         private const val STREAMABLE_HTTP_PROTOCOL_VERSION = "2025-11-25"
@@ -59,6 +60,7 @@ internal class McpProtocolClient(
         endpoint = endpoint,
         customHeaders = customHeaders,
         protocolVersion = protocolVersion,
+        oauth = oauth,
     )
     private val ids = AtomicLong(0)
     private val mutex = Mutex()

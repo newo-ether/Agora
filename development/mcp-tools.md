@@ -96,6 +96,28 @@ Only the three outer names are newly authorized by a Provider pass. Legacy indiv
 remain readable in history and native archives, but must not acquire hidden execution authority.
 Keep their stored names, arguments and results unchanged. No database migration is needed.
 
+## OAuth authorization
+
+A `401` from a server that offers OAuth is an authorization boundary, not a retryable transport
+failure. The transport reads `WWW-Authenticate` for `resource_metadata` and `scope`, then throws a
+typed auth-required failure; the registry marks the snapshot `authRequired` and stops its retry loop.
+The settings page replaces **Reconnect** with **Sign in**, which starts the browser flow and
+reconnects on success. Background jobs never open a browser.
+
+Discovery follows the MCP authorization spec: protected-resource metadata (RFC 9728, challenge URL
+first, then path-inserted well-known URLs), then authorization-server metadata (RFC 8414, then OIDC).
+Clients register through the advertised `registration_endpoint` as public clients (`none`) with a
+loopback redirect on `127.0.0.1` (preferred port 33418), and authorize with PKCE S256, `state`, the
+protected `resource` indicator and the advertised scope. The token endpoint is called with
+`authorization_code` and `refresh_token` grants.
+
+Access and refresh tokens live in the encrypted, no-backup `oauth` store keyed by server ID, never in
+`McpServerConfig`, portable settings or native backups. A request attaches `Bearer` only to https
+endpoints (loopback may use http), refreshes once before expiry and replays a `401` at most once after
+a successful refresh. `invalid_grant` clears the stored session so the next connection asks for
+sign-in again. Custom headers remain available and an OAuth bearer takes precedence over a manually
+configured `Authorization` header.
+
 ## Network failures
 
 MCP connection establishment, initialization and catalog reads silently consume Agora's shared

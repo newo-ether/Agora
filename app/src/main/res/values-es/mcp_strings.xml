@@ -36,6 +36,7 @@
     <string name="mcp_status_connected">Conectado</string>
     <string name="mcp_tools_enabled">%1$d herramientas activadas</string>
     <string name="mcp_status_error">Error de conexión</string>
+    <string name="mcp_auth_required">Inicia sesión en el servidor para cargar sus herramientas.</string>
     <string name="mcp_refresh">Reconectar</string>
     <string name="mcp_tools_count">Herramientas (%1$d)</string>
     <string name="mcp_tool_no_description">Sin descripción</string>

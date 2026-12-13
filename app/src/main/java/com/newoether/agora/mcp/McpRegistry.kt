@@ -113,6 +113,7 @@ class McpRegistry(
     private data class Runtime(
         val config: McpServerConfig,
         val client: McpProtocolClient,
+        val oauth: McpOAuth?,
         var connectionJob: Job? = null,
     ) {
         fun close() {
@@ -236,6 +237,28 @@ class McpRegistry(
             if (!settings.mcpToolsEnabled.value) return@launch
             val current = currentConfig(serverId) ?: return@launch
             rebuildRuntime(current, McpRuntimeRefreshReason.EXPLICIT)
+        }
+    }
+
+    /**
+     * Interactive OAuth for one server: opens the browser, stores the tokens, then reconnects.
+     * Failures stay on the snapshot so the same action can be retried.
+     */
+    suspend fun signIn(serverId: String) {
+        val oauth = synchronized(lock) { runtimes[serverId]?.oauth }
+        if (oauth == null) {
+            // No live runtime (disabled server or a failed build): just rebuild and let the next
+            // connection attempt report what is missing.
+            refresh(serverId)
+            return
+        }
+        try {
+            oauth.authorize()
+            refresh(serverId)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            markAuthFailure(serverId, error)
         }
     }
 
@@ -420,13 +443,17 @@ class McpRegistry(
         build.previousRuntime?.close()
 
         val runtime = try {
+            val endpoint = normalizeEndpoint(config.url)
+            val oauth = runCatching { McpOAuth(context, config.id, endpoint) }.getOrNull()
             Runtime(
                 config = config,
                 client = McpProtocolClient(
-                    endpoint = normalizeEndpoint(config.url),
+                    endpoint = endpoint,
                     customHeaders = config.headers,
                     transportType = config.transport,
+                    oauth = oauth,
                 ),
+                oauth = oauth,
             )
         } catch (e: IllegalArgumentException) {
             finishBuildWithError(build.ticket, e)
@@ -505,6 +532,10 @@ class McpRegistry(
                 return@launch
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: McpAuthRequiredException) {
+                // A browser sign-in needs the user; retrying in the background cannot fix this.
+                markAuthRequired(runtime, e)
+                return@launch
             } catch (e: Exception) {
                 markError(runtime, e)
                 delay(retryMs)
@@ -547,6 +578,45 @@ class McpRegistry(
         }
         if (marked) {
             DebugLog.e("McpRegistry", "MCP server ${runtime.config.id} failed", error)
+        }
+    }
+
+    private fun markAuthRequired(runtime: Runtime, error: Exception) {
+        val marked = synchronized(lock) {
+            if (runtimes[runtime.config.id] !== runtime) return
+            val previous = snapshots.value[runtime.config.id]
+            putSnapshotLocked(
+                McpServerSnapshot(
+                    serverId = runtime.config.id,
+                    status = McpConnectionStatus.ERROR,
+                    tools = previous?.tools.orEmpty(),
+                    lastSyncedAt = previous?.lastSyncedAt,
+                    authRequired = true,
+                ),
+                runtime.config,
+            )
+            true
+        }
+        if (marked) {
+            DebugLog.w("McpRegistry", "MCP server ${runtime.config.id} needs sign-in", error)
+        }
+    }
+
+    private fun markAuthFailure(serverId: String, error: Exception) {
+        synchronized(lock) {
+            val config = snapshotConfigs[serverId] ?: return
+            val previous = snapshots.value[serverId]
+            putSnapshotLocked(
+                McpServerSnapshot(
+                    serverId = serverId,
+                    status = McpConnectionStatus.ERROR,
+                    tools = previous?.tools.orEmpty(),
+                    error = userMessage(error),
+                    lastSyncedAt = previous?.lastSyncedAt,
+                    authRequired = true,
+                ),
+                config,
+            )
         }
     }
 

@@ -34,6 +34,7 @@ private data class McpStatusUiState(
     val status: McpConnectionStatus,
     val enabledToolCount: Int,
     val error: String?,
+    val authRequired: Boolean = false,
 )
 
 @Composable
@@ -77,6 +78,7 @@ internal fun McpStatusText(
         status = snapshot?.status ?: McpConnectionStatus.IDLE,
         enabledToolCount = enabledToolCount,
         error = snapshot?.error?.takeIf(String::isNotBlank),
+        authRequired = snapshot?.authRequired == true,
     )
     Crossfade(
         targetState = state,
@@ -106,6 +108,11 @@ internal fun McpStatusText(
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                current.authRequired -> Text(
+                    text = stringResource(R.string.mcp_auth_required),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
                 )
                 includeError && current.error != null -> Text(
                     text = current.error,
