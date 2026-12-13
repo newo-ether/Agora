@@ -99,8 +99,8 @@ icon-label gap, labels, badges, switches, ordering, enablement, and click behavi
 
 The monochrome Google Search, DeepSeek Search and OpenAI Search icons inherit the dropdown's current Compose
 content color. They therefore remain legible across light and dark themes and retain inherited
-disabled-state alpha. Compose `ProviderBadge` uses `secondaryContainer` and
-`onSecondaryContainer` for Gemini, OpenAI and DeepSeek. Provider artwork, icon size,
+disabled-state alpha. Compose `ProviderBadge` uses `primaryContainer` and
+`onPrimaryContainer` for Gemini, OpenAI and DeepSeek. Provider artwork, icon size,
 spacing, labels, badges, switches, availability, ordering, and interaction remain unchanged.
 WebUI mirrors the native text-slot color for the Code Execution, Google Search and OpenAI Search
 leading glyphs, including disabled and pending states. Their provider badges use primaryContainer

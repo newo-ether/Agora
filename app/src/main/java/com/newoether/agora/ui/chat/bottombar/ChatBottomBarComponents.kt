@@ -421,12 +421,12 @@ internal fun NativeSearchMenuItem(
 @Composable
 internal fun ProviderBadge(provider: String) {
     val badgeColor = when (provider.lowercase()) {
-        "google", "gemini", "openai", "deepseek" -> MaterialTheme.colorScheme.onSecondaryContainer
+        "google", "gemini", "openai", "deepseek" -> MaterialTheme.colorScheme.onPrimaryContainer
         "anthropic" -> Color(0xFFD97757)
         else -> MaterialTheme.colorScheme.primary
     }
     val badgeBackground = when (provider.lowercase()) {
-        "google", "gemini", "openai", "deepseek" -> MaterialTheme.colorScheme.secondaryContainer
+        "google", "gemini", "openai", "deepseek" -> MaterialTheme.colorScheme.primaryContainer
         else -> badgeColor.copy(alpha = 0.15f)
     }
     Surface(
