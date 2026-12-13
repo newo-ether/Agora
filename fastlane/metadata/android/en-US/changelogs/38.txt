@@ -1,8 +1,5 @@
-* Voice Chat: switch the call's output (earpiece, speaker, Bluetooth) and microphone right from the top bar during a call
-* Voice Chat: Bluetooth and wired headsets now work as microphone options, matching Speech-to-Text
-* Voice Chat: the latest camera frame joins your message automatically when you finish speaking
-* Image generation: recognizes MiniCPM and MiniMax H3-Image models, with cleaner inline image thumbnails
-* Remote sessions: cached catalogs and skeleton loading make switching between remote conversations feel instant
-* Phone control: the Enter key is now supported
-* Local inference: upgraded the on-device engine, so newer local models including the latest embedding models now load and run on the phone
-* Conversation Search: the cache row now counts up live while a model indexes your messages, instead of staying at zero until the run finishes
+* Voice chat handles noise, pauses and interruptions better. Animated bars show when speech is being transcribed.
+* Remote can preview Codex images, paste photos from the keyboard, answer questions and show tasks and goals.
+* Stop search indexing per model and resume long jobs after interruptions.
+* Sign in with ChatGPT or DeepSeek during setup. More models support search and reasoning controls.
+* Updated on-device models and fixed ChatGPT follow-up errors.
