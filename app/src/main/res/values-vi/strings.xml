@@ -16,6 +16,7 @@
     <string name="tools">Công cụ</string>
     <string name="code_execution">Thực thi mã</string>
     <string name="google_search">Tìm kiếm Google</string>
+    <string name="deepseek_search">Tìm kiếm DeepSeek</string>
     <string name="openai_search">Tìm kiếm OpenAI</string>
     <string name="thinking">Đang suy nghĩ</string>
     <string name="web_search">Tìm kiếm Web</string>

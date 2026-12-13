@@ -501,7 +501,8 @@ internal class OpenAiResponsesEventRouter(
             effectiveItemId?.let { put("id", JsonPrimitive(it)) }
             effectiveItemType?.let { put("type", JsonPrimitive(it)) }
             (item.summary.effectiveResponseMetadata()
-                ?: addedItem.summary.effectiveResponseMetadata())
+                ?: addedItem.summary.effectiveResponseMetadata()
+                ?: JsonArray(emptyList()).takeIf { effectiveItemType == "reasoning" })
                 ?.let { put("summary", it) }
             item.encryptedContent?.takeIf(String::isNotBlank)
                 ?.let { put("encrypted_content", JsonPrimitive(it)) }

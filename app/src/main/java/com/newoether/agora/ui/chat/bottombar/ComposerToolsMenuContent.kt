@@ -52,6 +52,7 @@ internal fun ComposerToolsMenuContent(
     openAiServiceTierEnabled: Boolean,
     openAiServiceTier: String,
     onOpenAiServiceTierToggle: (Boolean) -> Unit,
+    deepSeekSearch: Boolean = false,
     openAiWebSearchAvailable: Boolean,
     openAiWebSearchEnabled: Boolean,
     onOpenAiWebSearchToggle: (Boolean) -> Unit,
@@ -219,7 +220,7 @@ internal fun ComposerToolsMenuContent(
     if (openAiWebSearchAvailable && isModelValid) {
         NativeSearchMenuItem(
             checked = openAiWebSearchEnabled,
-            provider = "OpenAI",
+            provider = if (deepSeekSearch) "DeepSeek" else "OpenAI",
             enabled = capabilityControlsEnabled,
             onCheckedChange = onOpenAiWebSearchToggle,
         )

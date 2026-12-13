@@ -394,13 +394,13 @@ internal fun NativeSearchMenuItem(
         text = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    painter = painterResource(R.drawable.provider_openai),
+                    painter = painterResource(if (provider == "DeepSeek") R.drawable.provider_deepseek else R.drawable.provider_openai),
                     contentDescription = null,
                     tint = LocalContentColor.current,
                     modifier = Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp),
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(stringResource(R.string.openai_search))
+                Text(stringResource(if (provider == "DeepSeek") R.string.deepseek_search else R.string.openai_search))
                 Spacer(modifier = Modifier.width(10.dp))
                 ProviderBadge(provider)
             }

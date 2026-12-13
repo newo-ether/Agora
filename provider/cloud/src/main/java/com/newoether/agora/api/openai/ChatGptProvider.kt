@@ -107,7 +107,6 @@ internal fun chatGptResponsesRequest(request: OpenAiResponsesRequest): OpenAiRes
         chatTemplateKwargs = null,
         reasoningEffort = null,
         thinkingBudget = null,
-        serviceTier = null,
         temperature = null,
         maxOutputTokens = null,
         topP = null,

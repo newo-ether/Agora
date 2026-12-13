@@ -21,9 +21,9 @@ object ModelThinkingCapabilities {
         }
         return when (providerName?.trim()?.lowercase()) {
             "anthropic" -> ThinkingProviderFamily.ANTHROPIC
-            "openai" -> ThinkingProviderFamily.OPENAI
+            "openai", "chatgpt account" -> ThinkingProviderFamily.OPENAI
             "open router", "openrouter" -> ThinkingProviderFamily.OPENROUTER
-            "deepseek" -> ThinkingProviderFamily.DEEPSEEK
+            "deepseek", "deepseek account" -> ThinkingProviderFamily.DEEPSEEK
             "qwen" -> ThinkingProviderFamily.QWEN
             "groq" -> ThinkingProviderFamily.GROQ
             "google", "gemini" -> ThinkingProviderFamily.GEMINI

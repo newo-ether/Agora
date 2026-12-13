@@ -15,9 +15,16 @@ class ChatGptProviderTest {
     private fun obj(raw: String): JsonObject = Json.parseToJsonElement(raw).jsonObject
 
     @Test
+    fun deepSeekSearchPreservesClientTools() {
+        val body = obj("""{"tools":[{"type":"function"}]}""").withDeepSeekSearch()
+        assertEquals(obj("""{"tools":[{"type":"function"},{"type":"deepseek_web_search"}]}"""), body)
+    }
+
+    @Test
     fun requestBecomesStatelessAndDropsUnsupportedFields() {
         val request = OpenAiResponsesRequest(
             model = "gpt-5",
+            promptCacheKey = "conversation",
             input = listOf(
                 obj("""{"type":"message","role":"system","content":[{"type":"input_text","text":"Be brief."}]}"""),
                 obj("""{"type":"message","role":"user","id":"msg_1","content":[{"type":"input_text","text":"hi"}]}"""),
@@ -34,8 +41,9 @@ class ChatGptProviderTest {
         assertEquals("Be brief.", out.instructions)
         assertEquals(false, out.store)
         assertEquals(listOf("reasoning.encrypted_content"), out.include)
+        assertEquals("conversation", out.promptCacheKey)
         assertNull(out.temperature)
-        assertNull(out.serviceTier)
+        assertEquals("priority", out.serviceTier)
         assertEquals(listOf("message", "reasoning", "function_call"), out.input.map { (it["type"] as JsonPrimitive).content })
         out.input.forEach { assertFalse(it.containsKey("id")) }
         assertEquals(JsonPrimitive(CHATGPT_TOOL_NAMESPACE), out.input.last()["namespace"])

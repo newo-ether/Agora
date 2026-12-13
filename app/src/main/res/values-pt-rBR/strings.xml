@@ -16,6 +16,7 @@
     <string name="tools">Ferramentas</string>
     <string name="code_execution">Execução de código</string>
     <string name="google_search">Pesquisa Google</string>
+    <string name="deepseek_search">Pesquisa DeepSeek</string>
     <string name="openai_search">Pesquisa OpenAI</string>
     <string name="thinking">Raciocínio</string>
     <string name="web_search">Pesquisa na web</string>

@@ -16,6 +16,7 @@
     <string name="tools">도구</string>
     <string name="code_execution">코드 실행</string>
     <string name="google_search">Google 검색</string>
+    <string name="deepseek_search">DeepSeek 검색</string>
     <string name="openai_search">OpenAI 검색</string>
     <string name="thinking">사고</string>
     <string name="web_search">웹 검색</string>

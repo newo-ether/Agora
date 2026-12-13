@@ -333,7 +333,9 @@ class ApiPathAssemblerTest {
             })
             // The public provider also applies the existing legacy tool-name wire mapping.
             val wireItems = rawItems.map { item ->
-                if (item["name"]?.jsonPrimitive?.content == "wait_for_job") {
+                if (item["type"]?.jsonPrimitive?.content == "reasoning") {
+                    kotlinx.serialization.json.JsonObject(item + ("summary" to kotlinx.serialization.json.JsonArray(emptyList())))
+                } else if (item["name"]?.jsonPrimitive?.content == "wait_for_job") {
                     kotlinx.serialization.json.JsonObject(
                         item + ("name" to kotlinx.serialization.json.JsonPrimitive("shell_job_wait")),
                     )

@@ -22,6 +22,18 @@ import org.junit.Test
 
 class OpenAiRequestValidatorTest {
     @Test
+    fun legacyEncryptedReasoningReplaysWithRequiredSummary() {
+        val input = listOf(assistantToolCall("c").copy(
+            responseOutputItems = listOf(responseItem(OpenAiResponseOutputItem(
+                id = "rs", type = "reasoning", encryptedContent = "opaque",
+            ))),
+            responseOutputItemProvider = "ChatGPT Account",
+            responseOutputItemModel = "gpt-test",
+        )).toResponsesInput("ChatGPT Account", "gpt-test")
+        assertEquals(JsonArray(emptyList()), input.single()["summary"])
+    }
+
+    @Test
     fun completeToolRound_isAccepted() {
         validRequest().requireValidWireFormat("OpenAI")
     }

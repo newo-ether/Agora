@@ -3,6 +3,7 @@ package com.newoether.agora.presentation
 import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.isResponsesApiEnabledForProvider
+import com.newoether.agora.data.supportsDeepSeekSearch
 import com.newoether.agora.model.ContextBudget
 import com.newoether.agora.model.OpenAiServiceTiers
 import com.newoether.agora.util.Constants
@@ -131,7 +132,7 @@ internal fun resolveOpenAiNativeSearchAvailability(
     providerName: String,
     builtInOpenAiEnabled: Boolean,
     customProviders: List<CustomProviderConfig>,
-): Boolean = isResponsesApiEnabledForProvider(
+): Boolean = supportsDeepSeekSearch(providerName) || isResponsesApiEnabledForProvider(
     providerName = providerName,
     builtInOpenAiEnabled = builtInOpenAiEnabled,
     customProviders = customProviders,

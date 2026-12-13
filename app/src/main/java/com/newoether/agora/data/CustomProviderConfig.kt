@@ -109,7 +109,7 @@ fun isPromptCacheKeyEnabledForProvider(
     providerName: String,
     customProviders: List<CustomProviderConfig>,
 ): Boolean = when (providerName) {
-    Constants.PROVIDER_OPENAI -> true
+    Constants.PROVIDER_OPENAI, Constants.PROVIDER_CHATGPT -> true
     else -> customProviders.firstOrNull {
         it.name == providerName || it.ownsIdentity(providerName)
     }?.let { it.protocol == CustomEndpointProtocol.OPENAI && it.anthropicCacheEnabled } == true
@@ -138,11 +138,15 @@ fun anthropicCacheTtlForProvider(
     }?.anthropicCacheTtl ?: "1h"
 }
 
+internal fun supportsDeepSeekSearch(providerName: String): Boolean =
+    providerName == Constants.PROVIDER_DEEPSEEK || providerName == Constants.PROVIDER_DEEPSEEK_ACCOUNT
+
 fun isResponsesApiEnabledForProvider(
     providerName: String,
     builtInOpenAiEnabled: Boolean,
     customProviders: List<CustomProviderConfig>,
 ): Boolean = when (providerName) {
+    Constants.PROVIDER_CHATGPT -> true
     Constants.PROVIDER_OPENAI -> builtInOpenAiEnabled
     else -> customProviders.firstOrNull {
         it.name == providerName || it.ownsIdentity(providerName)

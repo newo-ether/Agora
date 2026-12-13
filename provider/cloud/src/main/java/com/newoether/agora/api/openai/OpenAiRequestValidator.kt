@@ -187,7 +187,14 @@ internal fun List<OpenAiMessage>.toResponsesInput(
         } else {
             emptyList()
         }
-        addAll(replayedResponseItems)
+        // Older persisted streams omitted empty summaries. Responses requires the array on replay.
+        replayedResponseItems.forEach { item ->
+            add(
+                if (item["type"] == JsonPrimitive("reasoning") && item["summary"] !is kotlinx.serialization.json.JsonArray) {
+                    JsonObject(item + ("summary" to kotlinx.serialization.json.JsonArray(emptyList())))
+                } else item,
+            )
+        }
         if (replayedResponseItems.isEmpty()) {
             message.toolCalls.orEmpty().forEach { call ->
                 add(

@@ -326,7 +326,9 @@ class ChatGptAccount internal constructor(
         signedIn = credential.signedIn,
         account = credential.email.takeIf { credential.signedIn },
         details = listOfNotNull(
-            credential.plan?.takeIf { credential.signedIn && it.isNotBlank() }
+            (OpenAiIdToken.displayPlan(credential.accessToken)
+                ?: OpenAiIdToken.displayPlan(credential.idToken)
+                ?: credential.plan)?.takeIf { credential.signedIn && it.isNotBlank() }
                 ?.let { AccountDetail(AccountDetail.Kind.PLAN, it.replaceFirstChar(Char::titlecase)) },
         ),
     )

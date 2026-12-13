@@ -237,6 +237,7 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
   const [retainedModelMenu, setRetainedModelMenu] = useState(false);
   const modelChoices = Object.entries(state.composer?.models ?? {});
   const selectedModel = state.composer?.modelId;
+  const deepSeek = /^(DeepSeek|DeepSeek Account):/.test(selectedModel ?? "");
   const modelLabel = state.composer?.modelValid ? state.composer.models?.[selectedModel] ?? t.selectModel
     : modelChoices.length ? t.selectModel : t.noModel;
   // ComposerModelSelector keeps one label and crossfades to the next. The label is the phone's
@@ -744,10 +745,10 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
           <button class="tool-switch" data-checked=${controls.openAiServiceTierEnabled} role="menuitemcheckbox" aria-label=${t.serviceTier}
             aria-checked=${controls.openAiServiceTierEnabled} data-pending=${capabilityAvailable && !!state.pendingAction} disabled=${!capabilityEnabled} onClick=${() => sync.setting("openAiServiceTierEnabled", !controls.openAiServiceTierEnabled)}></button>
         </div>`}
-        ${[["openAiWebSearchAvailable", "openAiWebSearchEnabled", t.openAiSearch, ICON_OPENAI], ["webSearchAvailable", "webSearchEnabled", t.webSearch, ICON_LANGUAGE], ["shellAvailable", "shellEnabled", t.shell, ICON_TERMINAL]]
+        ${[["openAiWebSearchAvailable", "openAiWebSearchEnabled", deepSeek ? t.deepSeekSearch : t.openAiSearch, deepSeek ? ICON_LANGUAGE : ICON_OPENAI], ["webSearchAvailable", "webSearchEnabled", t.webSearch, ICON_LANGUAGE], ["shellAvailable", "shellEnabled", t.shell, ICON_TERMINAL]]
           .filter(([available]) => controls?.[available] && (available !== "openAiWebSearchAvailable" || state.composer.modelValid)).map(([, key, label, path]) => html`
           <button class=${`dropdown-item${key === "openAiWebSearchEnabled" ? " provider-capability" : ""}`} role="menuitemcheckbox" aria-checked=${controls[key]} data-pending=${capabilityAvailable && !!state.pendingAction} disabled=${!capabilityEnabled} onClick=${() => sync.setting(key, !controls[key])}>
-            ${icon(path)}<span class="tool-label">${label}</span>${key === "openAiWebSearchEnabled" && html`<small class="provider-badge">OpenAI</small>`}<span class="tool-switch" data-checked=${controls[key]}></span></button>`)}
+            ${icon(path)}<span class="tool-label">${label}</span>${key === "openAiWebSearchEnabled" && html`<small class="provider-badge">${deepSeek ? "DeepSeek" : "OpenAI"}</small>`}<span class="tool-switch" data-checked=${controls[key]}></span></button>`)}
         <button class="dropdown-item" role="menuitem" disabled=${!composerReady} onClick=${openSessionTools}>${icon(ICON_BUILD)}<span>${t.tools}</span></button>
         <button class="dropdown-item" role="menuitem" disabled=${!compactAvailable} onClick=${() => openEditor("compact")}>${icon(ICON_COMPRESS)}<span>${t.compact}</span></button>
         <button class="dropdown-item" role="menuitem" disabled=${!settingsAvailable || !state.composer.advanced} onClick=${() => openEditor("advanced")}>${icon(ICON_TUNE)}<span>${t.advanced}</span></button>

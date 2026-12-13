@@ -134,7 +134,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
         // retry the same request once with the rejected part removed.
         val recovery = ProviderControlRecovery(config.modelId)
         try {
-            if (config.openAiWebSearchEnabled && !responses) {
+            if (config.openAiWebSearchEnabled && !responses && this@BaseOpenAiProvider !is DeepSeekProvider) {
                 throw RequestFormatException(
                     name,
                     listOf("hosted web search requires Responses API transport"),
@@ -174,7 +174,10 @@ abstract class BaseOpenAiProvider : LlmProvider {
                             frequencyPenalty = null, presencePenalty = null)
                     }
                     request.requireValidWireFormat(name)
-                    json.encodeToString(OpenAiChatRequest.serializer(), request)
+                    if (this@BaseOpenAiProvider is DeepSeekProvider && config.openAiWebSearchEnabled) {
+                        val body = json.encodeToJsonElement(OpenAiChatRequest.serializer(), request)
+                        (body as kotlinx.serialization.json.JsonObject).withDeepSeekSearch().toString()
+                    } else json.encodeToString(OpenAiChatRequest.serializer(), request)
                 }
                 requireValidSerializedRequest(
                     provider = name,

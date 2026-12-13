@@ -16,6 +16,7 @@
     <string name="tools">Инструменты</string>
     <string name="code_execution">Выполнение кода</string>
     <string name="google_search">Поиск Google</string>
+    <string name="deepseek_search">Поиск DeepSeek</string>
     <string name="openai_search">Поиск OpenAI</string>
     <string name="thinking">Размышление</string>
     <string name="web_search">Веб-поиск</string>

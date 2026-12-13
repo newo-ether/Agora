@@ -1,5 +1,8 @@
 package com.newoether.agora.api.openai
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import com.newoether.agora.api.OpenAiChatRequest
 import com.newoether.agora.api.OpenAiThinking
 import com.newoether.agora.api.ProviderConfig
@@ -48,4 +51,11 @@ internal fun OpenAiChatRequest.withDeepSeekThinking(
         thinking = OpenAiThinking(type = "enabled"),
         reasoningEffort = resolved.effort,
     )
+}
+
+/** Server tools are type-only declarations, never client callable functions. */
+internal fun JsonObject.withDeepSeekSearch(): JsonObject {
+    val existing = (this["tools"] as? JsonArray).orEmpty()
+    val search = JsonObject(mapOf("type" to JsonPrimitive("deepseek_web_search")))
+    return JsonObject(this + ("tools" to JsonArray(existing + search)))
 }

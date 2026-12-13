@@ -15,6 +15,7 @@ import com.newoether.agora.data.PredefinedVariables
 import com.newoether.agora.data.SystemPromptEntry
 import com.newoether.agora.data.providerDisplayName
 import com.newoether.agora.data.isResponsesApiEnabledForProvider
+import com.newoether.agora.data.supportsDeepSeekSearch
 import com.newoether.agora.data.isAnthropicCacheEnabledForProvider
 import com.newoether.agora.data.anthropicCacheTtlForProvider
 import com.newoether.agora.data.isPromptCacheKeyEnabledForProvider
@@ -537,12 +538,12 @@ class GenerationRequestBuilder(
                 value = effectiveSettings.openAiServiceTier,
                 responsesApiEnabled = responsesApiEnabled,
                 modelId = apiModelId,
-                officialProvider = providerName == Constants.PROVIDER_OPENAI,
+                officialProvider = providerName in setOf(Constants.PROVIDER_OPENAI, Constants.PROVIDER_CHATGPT),
             ),
             responsesApiEnabled = responsesApiEnabled,
             openAiWebSearchEnabled =
                 !lowContextModeEnabled &&
-                    effectiveSettings.openAiWebSearchEnabled == true && responsesApiEnabled,
+                    effectiveSettings.openAiWebSearchEnabled == true && (responsesApiEnabled || supportsDeepSeekSearch(providerName)),
             baseUrl = providerRegistry.getEffectiveBaseUrl(providerName),
             userPrepend = resolvedUserPrepend,
             userPostpend = resolvedUserPostpend,

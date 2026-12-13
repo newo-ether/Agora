@@ -16,6 +16,7 @@
     <string name="tools">ツール</string>
     <string name="code_execution">コード実行</string>
     <string name="google_search">Google 検索</string>
+    <string name="deepseek_search">DeepSeek 検索</string>
     <string name="openai_search">OpenAI 検索</string>
     <string name="thinking">思考</string>
     <string name="web_search">ウェブ検索</string>

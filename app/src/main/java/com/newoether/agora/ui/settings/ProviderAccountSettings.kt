@@ -117,7 +117,9 @@ internal fun ProviderAccountSettings(
                                 loading = detailsRefreshing && value == null,
                                 placeholderWidth = 88.dp,
                                 placeholderHeight = 20.dp,
-                                text = value ?: "—",
+                                text = value ?: if (kind == AccountDetail.Kind.PLAN) {
+                                    stringResource(R.string.unknown)
+                                } else "—",
                                 alignment = Alignment.CenterStart,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
