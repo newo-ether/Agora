@@ -235,6 +235,8 @@
     <string name="auto_cache">Mettre en cache automatiquement les nouveaux messages</string>
     <string name="auto_cache_desc">Indexe automatiquement les nouveaux messages avec le modèle d\'embedding sélectionné. Désactivé, les messages ne sont jamais mis en cache jusqu\'à une action manuelle.</string>
     <string name="cache_action">Cache</string>
+    <string name="cache_retry_waiting">En attente de la prochaine tentative</string>
+    <string name="cache_stop_action">Arrêter</string>
     <string name="recache_action">Remettre en cache</string>
     <string name="recache_confirm_title">Remettre en cache tous les messages</string>
     <string name="recache_confirm_message">Cela supprimera tous les embeddings en cache et retraitera chaque message. Cette action est irréversible.</string>

@@ -152,6 +152,8 @@
     <string name="auto_cache">自动缓存新消息</string>
     <string name="auto_cache_desc">使用选定的嵌入模型自动索引新消息。关闭后，消息仅在手动触发时才会被缓存。</string>
     <string name="cache_action">缓存</string>
+    <string name="cache_retry_waiting">等待重试</string>
+    <string name="cache_stop_action">停止</string>
     <string name="recache_action">重新缓存</string>
     <string name="recache_confirm_title">重新缓存所有消息</string>
     <string name="recache_confirm_message">这将删除所有已缓存的嵌入并重新处理每条消息。此操作不可撤销。</string>

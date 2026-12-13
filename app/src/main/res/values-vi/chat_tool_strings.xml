@@ -238,6 +238,8 @@
     <string name="auto_cache">Tự động lưu bộ đệm các tin nhắn mới</string>
     <string name="auto_cache_desc">Tự động chỉ mục các tin nhắn mới bằng mô hình nhúng đã chọn. Khi tắt, các tin nhắn sẽ không bao giờ được lưu bộ đệm cho đến khi được kích hoạt thủ công.</string>
     <string name="cache_action">Lưu bộ đệm</string>
+    <string name="cache_retry_waiting">Đang chờ thử lại</string>
+    <string name="cache_stop_action">Dừng</string>
     <string name="recache_action">Lưu lại bộ đệm</string>
     <string name="recache_confirm_title">Lưu lại bộ đệm tất cả tin nhắn</string>
     <string name="recache_confirm_message">Thao tác này sẽ xóa tất cả các vector nhúng đã lưu bộ đệm và xử lý lại tất cả các tin nhắn. Hành động này không thể hoàn tác.</string>

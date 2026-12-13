@@ -12,6 +12,7 @@ import com.newoether.agora.data.local.SemanticIndexLedgerEntity
 import com.newoether.agora.data.local.SemanticLedgerStateRow
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.service.EmbeddingCacheGate
 import com.newoether.agora.service.EmbeddingCacheWorker
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -77,6 +78,27 @@ class RagManagerCacheSchedulingTest {
         )
         every { repository.observeSemanticLedgerStates() } returns flowOf(emptyList())
         manager = RagManager(repository, settings, ApplicationProvider.getApplicationContext(), scope) { }
+    }
+
+    @Test
+    fun stopPersistsAcrossAutomaticWakeupsUntilThatModelIsResumed() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val id = UUID.randomUUID().toString()
+        val operation = mockk<androidx.work.Operation>()
+        val future = com.google.common.util.concurrent.SettableFuture.create<androidx.work.Operation.State.SUCCESS>()
+        future.set(androidx.work.Operation.SUCCESS)
+        every { operation.result } returns future
+        every { workManager.cancelUniqueWork(EmbeddingCacheWorker.workNameFor(id)) } returns operation
+
+        EmbeddingCacheGate.stop(context, id, workManager)
+        var scheduled = 0
+        EmbeddingCacheGate.admit(context, id) { scheduled++ }
+        org.junit.Assert.assertEquals(0, scheduled)
+        EmbeddingCacheGate.admit(context, "other") { scheduled++ }
+        org.junit.Assert.assertEquals(1, scheduled)
+        EmbeddingCacheGate.admit(context, id, manual = true) { scheduled++ }
+        EmbeddingCacheGate.admit(context, id) { scheduled++ }
+        org.junit.Assert.assertEquals(3, scheduled)
     }
 
     @After

@@ -12,6 +12,7 @@ import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.data.repository.awaitSemanticMetadataReady
 import com.newoether.agora.data.repository.ensureSemanticMetadataState
+import com.newoether.agora.service.EmbeddingCacheGate
 import com.newoether.agora.service.EmbeddingCacheWorker
 import com.newoether.agora.service.SemanticMetadataWorker
 import com.newoether.agora.util.Constants
@@ -88,6 +89,7 @@ class RagManager(
         scope.launch(Dispatchers.IO) {
             settings.awaitInitialLoad()
             schedulePendingMetadata()
+            if (settings.getAutoCacheEnabled()) repairDelayedCacheWork()
             val activeId = settings.activeEmbeddingModelId.value
             if (settings.embeddingModels.value.any { it.id == activeId }) {
                 admitActiveModel(activeId)
@@ -156,17 +158,23 @@ class RagManager(
                 observeCacheWork(models.mapTo(linkedSetOf(), EmbeddingModelConfig::id))
                 requestCacheCountRefresh(models = models, dataChanged = false, retryFailed = true)
             }
-            settings.embeddingModels.value.forEach { model ->
-                runCatching {
+            repairDelayedCacheWork()
+        }
+    }
+
+    private suspend fun repairDelayedCacheWork() {
+        settings.embeddingModels.value.forEach { model ->
+            runCatching {
+                EmbeddingCacheGate.admit(appContext, model.id) {
                     EmbeddingCacheWorker.repairLegacyChain(model.id, workManager)
-                }.onFailure { error ->
-                    if (error is CancellationException) throw error
-                    DebugLog.e(
-                        "RagManager",
-                        "Failed to repair legacy cache work for ${model.id}",
-                        error,
-                    )
                 }
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+                DebugLog.e(
+                    "RagManager",
+                    "Failed to repair legacy cache work for ${model.id}",
+                    error,
+                )
             }
         }
     }
@@ -186,15 +194,16 @@ class RagManager(
             cacheCountsDirty = false
             return
         }
-        if (_cacheRows.value.any { (id, row) -> id in configuredIds && row.workActive }) {
+        // A delayed model must not prevent another model's final count from refreshing.
+        val busy = _cacheRows.value.filterValues { it.workActive && !it.retryWaiting && it.cached != null }.keys
+        if (configuredIds.any { it in busy }) {
             cacheCountsDirty = true
             pendingRetryFailed = pendingRetryFailed || retryFailed
-            return
         }
         val retry = retryFailed || pendingRetryFailed
         val eligibleModels = models.filter { model ->
             val row = _cacheRows.value[model.id]
-            model.id in configuredIds && (retry || row?.countFailed != true || row.cached != null)
+            model.id in configuredIds && model.id !in busy && (retry || row?.countFailed != true || row.cached != null)
         }
         if (eligibleModels.isEmpty()) return
         val modelIds = eligibleModels.mapTo(linkedSetOf(), EmbeddingModelConfig::id)
@@ -329,6 +338,7 @@ class RagManager(
                 modelIds.forEach { modelId ->
                     launch {
                         var previousActiveIds = emptySet<java.util.UUID>()
+                        var lastWorker: java.util.UUID? = null
                         workManager.getWorkInfosForUniqueWorkFlow(
                             EmbeddingCacheWorker.workNameFor(modelId),
                         ).collect { infos ->
@@ -345,10 +355,16 @@ class RagManager(
                                 val running = unfinished.firstOrNull {
                                     it.state == androidx.work.WorkInfo.State.RUNNING
                                 }
+                                val workerChanged = running != null && lastWorker != null && lastWorker != running.id
+                                if (running != null || unfinished.isEmpty()) lastWorker = running?.id
                                 wasActive = _cacheRows.value[modelId]?.workActive == true
                                 _cacheRows.update { rows ->
                                     rows + (modelId to EmbeddingCacheRowReducer.workChanged(
                                         rows[modelId], unfinished.isNotEmpty(), running?.cacheProgressOrNull(),
+                                        workerChanged = workerChanged,
+                                        retryWaiting = running == null && unfinished.any {
+                                            it.state == androidx.work.WorkInfo.State.ENQUEUED && it.runAttemptCount > 0
+                                        },
                                     ))
                                 }
                                 val scheduledId = scheduledCacheWorkIds[modelId]
@@ -362,7 +378,7 @@ class RagManager(
                                 previousActiveIds = activeIds
                                 chainIdle = unfinished.isEmpty()
                                 // A predecessor finishing does not make its unfinished follower idle.
-                                if (cacheCountsDirty && _cacheRows.value.none { it.value.workActive }) {
+                                if (cacheCountsDirty && running == null) {
                                     requestCacheCountRefresh()
                                 }
                             }
@@ -456,6 +472,7 @@ class RagManager(
                 }
                 models
             }
+            EmbeddingCacheGate.forget(appContext, id)
             nextActiveModelId?.let { admitActiveModel(it) }
             observeCacheWork(remainingModels.mapTo(linkedSetOf(), EmbeddingModelConfig::id))
             requestCacheCountRefresh(models = remainingModels)
@@ -508,6 +525,22 @@ class RagManager(
         }
     }
 
+    fun stopCache(modelId: String) {
+        scope.launch(Dispatchers.IO) {
+            settings.awaitInitialLoad()
+            if (settings.embeddingModels.value.none { it.id == modelId }) return@launch
+            try {
+                EmbeddingCacheGate.stop(appContext, modelId, workManager)
+                scheduledCacheWorkIds.remove(modelId)
+                requestCacheCountRefresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                DebugLog.e("RagManager", "Cannot stop embedding cache", error)
+            }
+        }
+    }
+
     // -- Semantic ledger and durable cache work --------------------------------------------
 
     /**
@@ -523,8 +556,11 @@ class RagManager(
                 val state = conversations.getOrAdmitSemanticLedgerState(modelId)
                 recache || state != SemanticIndexLedgerEntity.STATE_CURRENT
             }
-            if (!needsWork) return@launch
-            if (!scheduleCacheWork(modelId)) return@launch
+            if (!needsWork) {
+                EmbeddingCacheGate.forget(appContext, modelId)
+                return@launch
+            }
+            if (!scheduleCacheWork(modelId, manual = true)) return@launch
             val models = settings.embeddingModels.value
             observeCacheWork(models.mapTo(linkedSetOf(), EmbeddingModelConfig::id))
             requestCacheCountRefresh(models = models)
@@ -590,17 +626,20 @@ class RagManager(
         }
     }
 
-    private suspend fun scheduleCacheWork(modelId: String): Boolean {
+    private suspend fun scheduleCacheWork(modelId: String, manual: Boolean = false): Boolean {
         return runCatching {
             if (settings.embeddingModels.value.none { it.id == modelId }) return false
             if (conversations.getSemanticLedgers(listOf(modelId)).none { it.modelId == modelId }) return false
             schedulePendingMetadata()
             if (settings.embeddingModels.value.none { it.id == modelId }) return false
-            EmbeddingCacheWorker.schedule(modelId, workManager) {
-                if (settings.embeddingModels.value.any { model -> model.id == modelId }) {
-                    scheduledCacheWorkIds[modelId] = it
+            val admitted = EmbeddingCacheGate.admit(appContext, modelId, manual) {
+                EmbeddingCacheWorker.schedule(modelId, workManager) {
+                    if (settings.embeddingModels.value.any { model -> model.id == modelId }) {
+                        scheduledCacheWorkIds[modelId] = it
+                    }
                 }
             }
+            if (!admitted) return false
             if (settings.embeddingModels.value.none { it.id == modelId }) {
                 scheduledCacheWorkIds.remove(modelId)
                 return false

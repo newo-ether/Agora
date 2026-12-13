@@ -182,7 +182,7 @@ when counts are known, whether any eligible message still requires an embedding:
 |---|---|---|
 | Loading | No aggregate count snapshot is known, the count-loading operation is running, and no cache worker is running. | Indeterminate loading indicator; no Cache or Re-cache action. |
 | Cache | Counts are known, at least one eligible message still requires an embedding, and no cache worker is running. | Exact count status and Cache action. |
-| Progress | The cache worker is running. | Cache progress indicator; no Cache or Re-cache action. |
+| Progress | The per-model chain has unfinished work. | Show Stop in the model menu and editor. During backoff show the count and waiting text without a spinning indicator. |
 | Re-cache | Counts are known, every eligible message has its required embedding, and no cache worker is running. | Exact count status and Re-cache action. |
 
 Cache-worker activity has priority over count loading: a running cache worker always projects Cache
@@ -204,9 +204,9 @@ exit never cancels durable metadata or embedding work. The constructor and post-
 must not request counts.
 
 Duplicate page requests share an active refresh. Model-set changes or newly completed work request
-at most one successor for the latest configured set. Work observations defer refresh while any
-observed cache chain is unfinished; a predecessor finishing with an enqueued or blocked follower
-must not launch another count. Once the chain is idle, one refresh satisfies the accumulated demand.
+at most one successor for the latest configured set. Defer a known count while that model is
+running. A predecessor finishing with a follower does not settle the chain. A model in retry
+backoff or an idle model can refresh independently of other running models.
 A failed first snapshot is not retried merely because work observations repeat; explicit page entry
 owns restarting a failed load.
 
@@ -237,8 +237,9 @@ The progress indicator and the numeric status must describe the same denominator
 show a percentage from the worker's current batch next to a cached/total pair from the aggregate
 snapshot. Outside caching the numeric status is exactly the last complete aggregate snapshot. While
 a cache worker runs, the snapshot is not re-queried, so the displayed cached count is that snapshot
-plus the processed count of an exact embedding run, clamped to the total; a reconciliation run only
-inspects and fingerprint-validates rows and must never move it. The indicator is determinate from
+plus vectors written since the snapshot in both exact and reconciliation batches. Anchor a
+mid-run snapshot to the current processed count. Carry projected increments across worker changes
+separately from the aggregate, and clamp the display to the total. The indicator is determinate from
 that same pair and states the percentage in the status text. Without a count snapshot there is no
 pair, so the indicator stays indeterminate and no number or percentage is shown. Messages merely inspected or fingerprint-validated during
 reconciliation must never be presented as newly cached messages or substituted for the cached count.
@@ -327,6 +328,17 @@ A wakeup that arrives while the current worker is running appends one `APPEND_OR
 newly admitted work is not lost behind a stale unique-work KEEP decision. Scheduling and worker-state
 observation never hold the model write mutex.
 
+Stop records a device-local per-model pause and cancels the unique chain including its follower.
+Keep stored vectors, pending identities and the global Auto Cache preference. Gate automatic
+admission, metadata wakeups and legacy repairs until manual Cache or Re-cache clears that pause.
+Forget the pause on model removal. Check cancellation between native inputs.
+
+Check a seven-minute work budget between batches and conversations to allow a durable handoff
+before Android's execution timeout. A time slice ending or a newer source revision within the
+same generation schedules one follower and finishes successfully. Incomplete work needing a retry
+uses linear backoff with a ten-second base. After the list loads with Auto Cache enabled, or on settings entry, migrate
+an old delayed exponential request only when no worker in that chain is running.
+
 The worker consumes bounded exact-work pages, then reconciles only dirty conversations. It pages
 conversation summaries, then source identities within each dirty conversation, with embedding input
 read from durable bounded prefixes. Neither phase reopens original message bodies. It limits provider
@@ -393,8 +405,7 @@ Focused verification must exhaustively cover the four mutually exclusive Convers
 Loading only while the count-loading worker is actually running with no known snapshot; Cache for
 known `cached < total` while no cache worker runs; Progress only while the cache worker is actually
 `RUNNING`, with no action; and Re-cache for known `cached == total` while no cache worker runs. It
-must reject visible Failed/Retry/Queued/Finalizing states, prove that enqueued or completed work does
-not extend Progress, retain the last complete snapshot across count failure, prevent synthetic zero,
+must cover Stop throughout unfinished work including delayed retries, exit Progress on completion, retain the last complete snapshot across count failure, prevent synthetic zero,
 and prove that reconciliation inspection counts do not mutate or impersonate cached counts. It must
 also cover aggregate count mapping, duplicate models and configured models with no rows, shared page
 demand, final-page-exit cancellation, follower-chain coalescing and absence of page-owned N+1 count

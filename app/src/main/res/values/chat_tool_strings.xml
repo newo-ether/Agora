@@ -281,6 +281,8 @@
     <string name="auto_cache">Auto-Cache New Messages</string>
     <string name="auto_cache_desc">Automatically index new messages with the selected embedding model. When off, messages are never cached until manually triggered.</string>
     <string name="cache_action">Cache</string>
+    <string name="cache_retry_waiting">Waiting to retry</string>
+    <string name="cache_stop_action">Stop</string>
     <string name="recache_action">Re-cache</string>
     <string name="recache_confirm_title">Re-cache All Messages</string>
     <string name="recache_confirm_message">This will delete all cached embeddings and re-process every message. This cannot be undone.</string>

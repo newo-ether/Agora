@@ -182,6 +182,36 @@ class EmbeddingCacheWorkerTest {
     }
 
     @Test
+    fun budgetBoundaryEnqueuesOneFollowerAndPreservesUnfinishedConversation() = runTest {
+        rows = cachedRows(1)
+        var wakeups = 0
+        val result = worker().cacheModel(model.id, database, settings, sliceExpired = { true }) {
+            wakeups++
+        }
+        assertTrue(result is Result.Success)
+        assertEquals(1, wakeups)
+        assertNull(indexedRevision)
+        coVerify(exactly = 0) { dao.completeReconcile(any(), any(), any()) }
+        assertTrue(worker().cacheModel(model.id, database, settings) is Result.Success)
+        assertEquals(1L, indexedRevision)
+    }
+
+    @Test
+    fun changedRevisionHandsOffToFreshWorkWithoutFailureBackoff() = runTest {
+        rows = cachedRows(257)
+        afterPage = {
+            ledger = ledger.copy(sourceRevision = 2)
+            conversationRevision = 2
+        }
+        var wakeups = 0
+        val result = worker().cacheModel(model.id, database, settings) { wakeups++ }
+        assertTrue(result is Result.Success)
+        assertEquals(1, wakeups)
+        assertNull(indexedRevision)
+        coVerify(exactly = 0) { dao.completeReconcile(any(), any(), any()) }
+    }
+
+    @Test
     fun unavailableProviderDoesNotCompleteRequiredEmbeddings() = runTest {
         rows = cachedRows(1).map { it.copy(embeddingId = null) }
         every { settings.apiKeys } returns flowOf(emptyList())

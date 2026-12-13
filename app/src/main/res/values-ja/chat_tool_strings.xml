@@ -235,6 +235,8 @@
     <string name="auto_cache">新しいメッセージを自動キャッシュ</string>
     <string name="auto_cache_desc">選択した埋め込みモデルで新しいメッセージを自動的にインデックス化します。オフの場合、手動で実行するまでメッセージはキャッシュされません。</string>
     <string name="cache_action">キャッシュ</string>
+    <string name="cache_retry_waiting">再試行待ち</string>
+    <string name="cache_stop_action">停止</string>
     <string name="recache_action">再キャッシュ</string>
     <string name="recache_confirm_title">すべてのメッセージを再キャッシュ</string>
     <string name="recache_confirm_message">これによりキャッシュされたすべての埋め込みが削除され、すべてのメッセージが再処理されます。これは取り消せません。</string>

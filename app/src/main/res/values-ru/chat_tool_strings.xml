@@ -235,6 +235,8 @@
     <string name="auto_cache">Автоматически кэшировать новые сообщения</string>
     <string name="auto_cache_desc">Автоматически индексирует новые сообщения выбранной моделью эмбеддинга. Если выключено, сообщения не кэшируются до ручного запуска.</string>
     <string name="cache_action">Кэшировать</string>
+    <string name="cache_retry_waiting">Ожидание повтора</string>
+    <string name="cache_stop_action">Остановить</string>
     <string name="recache_action">Перекэшировать</string>
     <string name="recache_confirm_title">Перекэшировать все сообщения</string>
     <string name="recache_confirm_message">Это удалит все кэшированные эмбеддинги и заново обработает каждое сообщение. Это нельзя отменить.</string>

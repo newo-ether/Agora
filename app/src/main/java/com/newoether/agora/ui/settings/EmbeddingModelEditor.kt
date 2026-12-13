@@ -147,6 +147,7 @@ internal fun EmbeddingModelEditor(
     viewModel: ChatViewModel,
     cacheRow: EmbeddingCacheRowSnapshot?,
     onCache: () -> Unit,
+    onStopCache: () -> Unit,
     onRecache: () -> Unit,
     onBack: () -> Unit,
     showDocFab: Boolean,
@@ -503,6 +504,7 @@ internal fun EmbeddingModelEditor(
                                     cacheRow = cacheRow,
                                     size = rememberEmbeddingCacheActionSize(),
                                     onCache = onCache,
+                                    onStopCache = onStopCache,
                                     onRecache = onRecache,
                                 )
                             },

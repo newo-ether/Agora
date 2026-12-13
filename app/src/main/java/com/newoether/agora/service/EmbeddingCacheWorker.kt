@@ -92,6 +92,8 @@ class EmbeddingCacheWorker(
     private var runEmbedded = 0
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        // Leave room for the current inference batch and the durable WorkManager handoff.
+        val deadline = android.os.SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(7)
         val modelId = inputData.getString(KEY_MODEL_ID)
         if (modelId.isNullOrBlank()) {
             DebugLog.w(TAG, "No model_id in input data")
@@ -100,13 +102,24 @@ class EmbeddingCacheWorker(
         val container = (applicationContext as AgoraApplication).awaitContainer()
             ?: return@withContext Result.retry()
 
-        cacheModel(modelId, container.database, container.settingsManager)
+        if (EmbeddingCacheGate.stopped(applicationContext, modelId)) return@withContext Result.success()
+        cacheModel(
+            modelId, container.database, container.settingsManager,
+            sliceExpired = { android.os.SystemClock.elapsedRealtime() >= deadline },
+        ) {
+            // A newer revision or an exhausted work slice needs a fresh pass without backoff.
+            EmbeddingCacheGate.admit(applicationContext, modelId) {
+                schedule(modelId, WorkManager.getInstance(applicationContext))
+            }
+        }
     }
 
     internal suspend fun cacheModel(
         modelId: String,
         database: ChatDatabase,
         settingsManager: SettingsManager,
+        sliceExpired: () -> Boolean = { false },
+        continueWork: (suspend () -> Unit)? = null,
     ): Result {
         val model = settingsManager.embeddingModels.first().find { it.id == modelId }
             ?: return Result.success()
@@ -119,6 +132,7 @@ class EmbeddingCacheWorker(
                 true
             } else {
                 val exactWorkCompleted = consumeExactWork(
+                    sliceExpired = sliceExpired,
                     model = model,
                     settingsManager = settingsManager,
                     admittedRevision = ledger.sourceRevision,
@@ -126,6 +140,7 @@ class EmbeddingCacheWorker(
                     database = database,
                 )
                 exactWorkCompleted && reconcileModel(
+                    sliceExpired = sliceExpired,
                     model = model,
                     settingsManager = settingsManager,
                     admittedRevision = ledger.sourceRevision,
@@ -140,6 +155,11 @@ class EmbeddingCacheWorker(
                 val generationWasSuperseded = latest == null ||
                     latest.reconcileRevision != ledger.reconcileRevision
                 if (latest?.state == SemanticIndexLedgerEntity.STATE_CURRENT || generationWasSuperseded) {
+                    Result.success(workDataOf(KEY_FAILED to 0))
+                } else if (continueWork != null &&
+                    (sliceExpired() || latest?.sourceRevision != ledger.sourceRevision)
+                ) {
+                    continueWork()
                     Result.success(workDataOf(KEY_FAILED to 0))
                 } else {
                     Result.retry()
@@ -158,6 +178,7 @@ class EmbeddingCacheWorker(
     }
 
     private suspend fun consumeExactWork(
+        sliceExpired: () -> Boolean,
         model: EmbeddingModelConfig,
         settingsManager: SettingsManager,
         admittedRevision: Long,
@@ -184,6 +205,7 @@ class EmbeddingCacheWorker(
         }
         while (processed < workTotal) {
             currentCoroutineContext().ensureActive()
+            if (sliceExpired()) return false
             if (semanticDao.getLedger(model.id)?.reconcileRevision != expectedReconcileRevision) {
                 return false
             }
@@ -259,6 +281,7 @@ class EmbeddingCacheWorker(
     }
 
     private suspend fun reconcileModel(
+        sliceExpired: () -> Boolean,
         model: EmbeddingModelConfig,
         settingsManager: SettingsManager,
         admittedRevision: Long,
@@ -302,6 +325,7 @@ class EmbeddingCacheWorker(
             afterConversationId = conversations.last().conversationId
             for (conversation in conversations) {
                 currentCoroutineContext().ensureActive()
+                if (sliceExpired()) return false
                 if (semanticDao.getLedger(model.id)?.reconcileRevision != expectedReconcileRevision) {
                     return false
                 }
@@ -352,6 +376,7 @@ class EmbeddingCacheWorker(
                     }
                     for (batch in candidates.chunked(embeddingBatchSize)) {
                         currentCoroutineContext().ensureActive()
+                        if (sliceExpired()) return false
                         if (semanticDao.getLedger(model.id)?.reconcileRevision != expectedReconcileRevision) {
                             return false
                         }
@@ -532,10 +557,8 @@ class EmbeddingCacheWorker(
         private const val MAX_BATCH_SIZE = 32
         private const val RECONCILE_CONVERSATION_PAGE_SIZE = 16
         private const val RECONCILE_SCAN_PAGE_SIZE = 128
-        // cacheModel's Result.retry() means "new work or state appeared; run again soon". The
-        // default 30s exponential backoff froze the settings counter for minutes after every
-        // mid-run mutation, so retries re-enter within seconds instead.
-        private const val RETRY_BACKOFF_SECONDS = 5L
+        private const val RETRY_BACKOFF_SECONDS = 10L
+        private const val LINEAR_RETRY_TAG = "embedding-cache-linear-v1"
         private val schedulingLock = Mutex()
 
         fun workNameFor(modelId: String) = "embedding_cache_$modelId"
@@ -566,7 +589,10 @@ class EmbeddingCacheWorker(
             require(modelId.isNotBlank())
             schedulingLock.withLock {
                 val infos = workManager.getWorkInfosForUniqueWorkFlow(workNameFor(modelId)).first()
-                if (
+                val delayedLegacyRetry = infos.none { it.state == WorkInfo.State.RUNNING } &&
+                    infos.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 &&
+                        LINEAR_RETRY_TAG !in it.tags }
+                if (delayedLegacyRetry ||
                     embeddingCacheScheduleDecision(infos.map { it.state }) ==
                     EmbeddingCacheScheduleDecision.REPLACE_LEGACY_CHAIN
                 ) {
@@ -588,8 +614,9 @@ class EmbeddingCacheWorker(
             if (decision == EmbeddingCacheScheduleDecision.NO_OP) return
             val request = OneTimeWorkRequestBuilder<EmbeddingCacheWorker>()
                 .setInputData(workDataOf(KEY_MODEL_ID to modelId))
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RETRY_BACKOFF_SECONDS, TimeUnit.SECONDS)
+                .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_BACKOFF_SECONDS, TimeUnit.SECONDS)
                 .addTag(TAG)
+                .addTag(LINEAR_RETRY_TAG)
                 .build()
             val policy = when (decision) {
                 EmbeddingCacheScheduleDecision.KEEP_NEW -> ExistingWorkPolicy.KEEP

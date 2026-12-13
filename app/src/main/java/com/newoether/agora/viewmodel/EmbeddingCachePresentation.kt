@@ -39,6 +39,9 @@ internal data class EmbeddingCacheRowSnapshot(
     val indexableTotal: Int? = null,
     val countLoading: Boolean = false,
     val workActive: Boolean = false,
+    val retryWaiting: Boolean = false,
+    val processedAtRefresh: Int = 0,
+    val priorBatchCount: Int = 0,
     val countFailed: Boolean = false,
 ) {
     init {
@@ -68,8 +71,8 @@ internal data class EmbeddingCacheRowSnapshot(
         get() {
             val known = cached ?: return null
             val total = indexableTotal ?: return null
-            val embedded = progress?.processed ?: 0
-            return (known + embedded).coerceAtMost(total)
+            val embedded = ((progress?.processed ?: 0) - processedAtRefresh).coerceAtLeast(0)
+            return (known + priorBatchCount + embedded).coerceAtMost(total)
         }
 
     /**
@@ -95,28 +98,40 @@ internal object EmbeddingCacheRowReducer {
     fun refreshRequested(previous: EmbeddingCacheRowSnapshot?) =
         (previous ?: EmbeddingCacheRowSnapshot()).copy(countLoading = true, countFailed = false)
 
-    /**
-     * [active] covers every unfinished work state, so an enqueued run already reads as CACHING.
-     * While active, only a RUNNING worker publishes progress; keep the last published snapshot
-     * across enqueue and retry-backoff gaps so the count never drops back to the baseline
-     * mid-run just because the worker is not executing at this instant.
-     */
+    /** Carry the displayed count into a follower whose own progress restarts at zero. */
     fun workChanged(
         previous: EmbeddingCacheRowSnapshot?,
         active: Boolean,
         progress: EmbeddingCacheWorkSnapshot? = null,
-    ) = (previous ?: EmbeddingCacheRowSnapshot()).copy(
-        workActive = active,
-        progress = when {
-            !active -> null
-            progress != null -> progress
-            else -> previous?.progress
-        },
-    )
+        retryWaiting: Boolean = false,
+        workerChanged: Boolean = false,
+    ): EmbeddingCacheRowSnapshot {
+        val row = previous ?: EmbeddingCacheRowSnapshot()
+        val reset = workerChanged || retryWaiting || !active
+        return row.copy(
+            workActive = active,
+            retryWaiting = retryWaiting,
+            priorBatchCount = when {
+                !active -> 0
+                reset -> (row.cachingCached ?: 0) - (row.cached ?: 0)
+                else -> row.priorBatchCount
+            },
+            processedAtRefresh = if (reset) 0 else row.processedAtRefresh,
+            progress = when {
+                !active || retryWaiting -> null
+                progress != null -> progress
+                reset -> null
+                else -> row.progress
+            },
+        )
+    }
 
     fun refreshed(previous: EmbeddingCacheRowSnapshot?, cached: Int, total: Int) =
         (previous ?: EmbeddingCacheRowSnapshot()).copy(
             cached = cached,
+            priorBatchCount = 0,
+            // A mid-run snapshot already includes the batches written before it arrived.
+            processedAtRefresh = previous?.progress?.processed ?: 0,
             indexableTotal = total,
             countLoading = false,
             countFailed = false,

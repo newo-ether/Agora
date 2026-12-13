@@ -151,6 +151,8 @@
     <string name="auto_cache">自動快取新訊息</string>
     <string name="auto_cache_desc">使用選定的嵌入模型自動索引新訊息。關閉後，訊息僅在手動觸發時才會被快取。</string>
     <string name="cache_action">快取</string>
+    <string name="cache_retry_waiting">等待重試</string>
+    <string name="cache_stop_action">停止</string>
     <string name="recache_action">重新快取</string>
     <string name="recache_confirm_title">重新快取所有訊息</string>
     <string name="recache_confirm_message">這將刪除所有已快取的嵌入並重新處理每則訊息。此操作無法復原。</string>

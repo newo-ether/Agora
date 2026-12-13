@@ -235,6 +235,8 @@
     <string name="auto_cache">새 메시지 자동 캐시</string>
     <string name="auto_cache_desc">선택한 임베딩 모델로 새 메시지를 자동으로 인덱싱합니다. 꺼져 있으면 수동으로 실행하기 전까지 메시지가 캐시되지 않습니다.</string>
     <string name="cache_action">캐시</string>
+    <string name="cache_retry_waiting">재시도 대기 중</string>
+    <string name="cache_stop_action">중지</string>
     <string name="recache_action">다시 캐시</string>
     <string name="recache_confirm_title">모든 메시지 다시 캐시</string>
     <string name="recache_confirm_message">캐시된 모든 임베딩이 삭제되고 모든 메시지가 다시 처리됩니다. 이 작업은 되돌릴 수 없습니다.</string>

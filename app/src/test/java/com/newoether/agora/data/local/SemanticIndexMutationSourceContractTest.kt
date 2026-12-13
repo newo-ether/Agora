@@ -282,7 +282,7 @@ class SemanticIndexMutationSourceContractTest {
             "EmbeddingCacheLocks.forModel(modelId).withLock",
             "settings.embeddingModels.value.none { it.id == modelId }",
             "conversations.getOrAdmitSemanticLedgerState(modelId)",
-            "scheduleCacheWork(modelId)",
+            "scheduleCacheWork(modelId, manual = true)",
         )
         val admission = rag.section(
             "private suspend fun admitActiveModel(",

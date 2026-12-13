@@ -235,6 +235,8 @@
     <string name="auto_cache">Neue Nachrichten automatisch zwischenspeichern</string>
     <string name="auto_cache_desc">Indexiert neue Nachrichten automatisch mit dem ausgewählten Embedding-Modell. Wenn deaktiviert, werden Nachrichten erst nach manueller Auslösung zwischengespeichert.</string>
     <string name="cache_action">Cache</string>
+    <string name="cache_retry_waiting">Warten auf erneuten Versuch</string>
+    <string name="cache_stop_action">Stopp</string>
     <string name="recache_action">Neu zwischenspeichern</string>
     <string name="recache_confirm_title">Alle Nachrichten neu zwischenspeichern</string>
     <string name="recache_confirm_message">Dadurch werden alle zwischengespeicherten Embeddings gelöscht und jede Nachricht neu verarbeitet. Dies kann nicht rückgängig gemacht werden.</string>

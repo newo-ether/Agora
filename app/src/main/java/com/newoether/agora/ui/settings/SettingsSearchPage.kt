@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import com.newoether.agora.ui.icons.LocalModelIcon
 import com.newoether.agora.ui.icons.ModelSearchIcon
 import androidx.compose.material.icons.rounded.Cached
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Check
@@ -110,6 +111,7 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     viewModel = viewModel,
                     cacheRow = cacheRows[modelId],
                     onCache = { viewModel.ragManager.cacheMessagesForModel(modelId) },
+                    onStopCache = { viewModel.ragManager.stopCache(modelId) },
                     onRecache = { showRecacheConfirm = modelId },
                     onBack = { editorRoute = null },
                     showDocFab = showDocFab,
@@ -382,7 +384,8 @@ private fun SearchSettingsList(
                         add {
                             val cacheRow = cacheRows[model.id]
                             val cachePhase = cacheRow.rowPhase()
-                            val cacheActionEnabled = cachePhase == EmbeddingCacheRowPhase.CACHE ||
+                            val stopping = cacheRow?.workActive == true
+                            val cacheActionEnabled = stopping || cachePhase == EmbeddingCacheRowPhase.CACHE ||
                                 cachePhase == EmbeddingCacheRowPhase.RECACHE
                             SettingsItem(
                                 headlineContent = { Text(model.name) },
@@ -410,7 +413,9 @@ private fun SearchSettingsList(
                                                     text = {
                                                         Text(
                                                             stringResource(
-                                                                if (cachePhase == EmbeddingCacheRowPhase.RECACHE) {
+                                                                if (stopping) {
+                                                                    R.string.cache_stop_action
+                                                                } else if (cachePhase == EmbeddingCacheRowPhase.RECACHE) {
                                                                     R.string.recache_action
                                                                 } else {
                                                                     R.string.cache_action
@@ -418,11 +423,15 @@ private fun SearchSettingsList(
                                                             ),
                                                         )
                                                     },
-                                                    leadingIcon = { Icon(Icons.Rounded.Cached, null) },
+                                                    leadingIcon = {
+                                                        Icon(if (stopping) Icons.Rounded.Stop else Icons.Rounded.Cached, null)
+                                                    },
                                                     enabled = cacheActionEnabled,
                                                     onClick = {
                                                         showMenuForModel = null
-                                                        if (cachePhase == EmbeddingCacheRowPhase.RECACHE) {
+                                                        if (stopping) {
+                                                            viewModel.ragManager.stopCache(model.id)
+                                                        } else if (cachePhase == EmbeddingCacheRowPhase.RECACHE) {
                                                             onRecacheModel(model.id)
                                                         } else {
                                                             viewModel.ragManager.cacheMessagesForModel(model.id)

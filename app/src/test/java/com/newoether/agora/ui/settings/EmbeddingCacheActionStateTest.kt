@@ -84,6 +84,21 @@ class EmbeddingCacheActionStateTest {
     }
 
     @Test
+    fun reopeningMidRunAndHandingOffDoesNotDoubleCountOrResetProgress() {
+        val running = EmbeddingCacheRowReducer.workChanged(null, true, progress(5, 20))
+        val opened = EmbeddingCacheRowReducer.refreshed(running, 15, 30)
+        assertEquals(15, opened.cachingCached)
+        val advanced = EmbeddingCacheRowReducer.workChanged(opened, true, progress(8, 20))
+        assertEquals(18, advanced.cachingCached)
+        val next = EmbeddingCacheRowReducer.workChanged(advanced, true, progress(1, 10), workerChanged = true)
+        assertEquals(19, next.cachingCached)
+        val waiting = EmbeddingCacheRowReducer.workChanged(next, true, retryWaiting = true)
+        assertEquals(19, waiting.cachingCached)
+        assertNull(waiting.progress)
+        assertTrue(waiting.workActive)
+    }
+
+    @Test
     fun cachingNumbersAndIndicatorShareOneDenominator() {
         val known = EmbeddingCacheRowReducer.refreshed(null, 15, 20)
         val exact = EmbeddingCacheRowReducer.workChanged(known, true, progress(3, 12))
@@ -175,6 +190,7 @@ class EmbeddingCacheActionStateTest {
         assertTrue(child.indexOf("contentAlignment = Alignment.Center") <
             child.indexOf("when (phase)"))
         listOf(
+            "R.string.cache_stop_action",
             "R.string.recache_action",
             "R.string.cache_action",
         ).forEach { label ->

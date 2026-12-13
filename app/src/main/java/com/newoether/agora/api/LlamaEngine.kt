@@ -2,6 +2,8 @@ package com.newoether.agora.api
 
 import com.newoether.agora.util.DebugLog
 import java.io.File
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 object LlamaEngine {
     private const val TAG = "LlamaEngine"
@@ -33,9 +35,11 @@ object LlamaEngine {
 
     suspend fun computeEmbeddings(texts: List<String>, modelPath: String): List<FloatArray?> {
         if (texts.isEmpty()) return emptyList()
+        val caller = currentCoroutineContext()
         val start = System.currentTimeMillis()
         return LocalModelRuntime.runEmbedding(modelPath) {
             texts.mapIndexed { i, text ->
+                caller.ensureActive()
                 try {
                     val embd = nativeComputeEmbedding(nativeHandle, text)
                     if (embd == null) {
