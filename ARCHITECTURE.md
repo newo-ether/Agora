@@ -398,7 +398,9 @@ for OpenAI and ChatGPT Account. A custom OpenAI endpoint follows its cache switc
 For GPT-6.2 and later, OpenAI and opted-in relays use a leading developer message
 on Chat Completions and Responses. ChatGPT Account applies its own stateless
 Responses adapter. GPT-5.6+ Responses requests keep automatic history reuse
-and mark the end of the leading developer block. Room stores the requested and
+and mark the end of the leading developer block where supported. ChatGPT Account
+on GPT-6.3 Astra sends the key alone. Other explicit marker rejections are remembered
+per provider, endpoint and model for six hours in process. Room stores the requested and
 reported service tiers and retention alongside usage when available. Keep
 guidance once, preserve tool order and count reported cache reads separately from writes. See [provider output](development/provider-output.md)
 and the request captures in `McpPromptCacheWireTest`.

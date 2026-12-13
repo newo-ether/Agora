@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import com.newoether.agora.api.GenerationError
 import com.newoether.agora.api.LlmProvider
+import com.newoether.agora.api.OAuthTokenSource
 import com.newoether.agora.api.ProviderConfig
 import com.newoether.agora.api.StreamEvent
 import com.newoether.agora.api.ToolDefinition
@@ -436,12 +437,13 @@ class OpenAiCompatibleGenerationParameterForwardingTest {
 
     @Test fun unsupportedBreakpointRetriesOnceAndKeepsProviderControls() = withServer { server ->
         server.rejectFirstCacheMarker = true
-        val events = collect(OpenAiProvider(), config(server, "gpt-6.3-astra").copy(
+        val config = config(server, "gpt-6.3-astra").copy(
             systemPrompt = "Reusable developer guidance",
             responsesApiEnabled = true,
             openAiServiceTier = "priority",
             promptCacheKey = "conversation",
-        ))
+        )
+        val events = collect(OpenAiProvider(), config)
         assertTrue(events.none { it is StreamEvent.Error })
         assertEquals(2, server.bodies.size)
         val (first, retry) = server.bodies
@@ -452,6 +454,33 @@ class OpenAiCompatibleGenerationParameterForwardingTest {
         assertEquals("conversation", wire["prompt_cache_key"]!!.jsonPrimitive.content)
         assertEquals("priority", wire["service_tier"]!!.jsonPrimitive.content)
         assertTrue(retry.contains("Reusable developer guidance"))
+        assertTrue(collect(OpenAiProvider(), config).none { it is StreamEvent.Error })
+        assertEquals(3, server.bodies.size)
+        assertEquals(retry, server.bodies.last())
+    }
+
+    @Test fun sevenAccountAstraCallsSendSevenKeyedRequests() = withServer { server ->
+        val provider = ChatGptProvider(object : OAuthTokenSource {
+            override val signedIn = true
+            override suspend fun accessToken() = "fixture"
+            override suspend fun onUnauthorized() = false
+        })
+        val config = config(server, "gpt-6.3-astra").copy(
+            systemPrompt = "Reusable guidance",
+            promptCacheKey = "conversation",
+            openAiServiceTier = "priority",
+        )
+        repeat(7) {
+            assertTrue(collect(provider, config).none { it is StreamEvent.Error })
+        }
+        assertEquals(7, server.bodies.size)
+        for (body in server.bodies) {
+            val wire = Json.parseToJsonElement(body).jsonObject
+            assertEquals("conversation", wire["prompt_cache_key"]!!.jsonPrimitive.content)
+            assertEquals("priority", wire["service_tier"]!!.jsonPrimitive.content)
+            assertTrue(body.contains("developer") && body.contains("Reusable guidance"))
+            assertFalse(body.contains("prompt_cache_options") || body.contains("prompt_cache_breakpoint"))
+        }
     }
 
     private class RecordingServer : AutoCloseable {

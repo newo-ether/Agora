@@ -99,10 +99,15 @@ legacy top-level counter. Writes are part of input and must never inflate hits o
 
 On GPT-5.6+ Responses with a conversation cache key, keep implicit lookup for
 growing history and add one explicit breakpoint to the last input text of the
-leading developer messages. Leave lifetime selection to the service. For an HTTP
-400 or 422 naming one of these new cache fields before streaming, the existing
-attempt budget permits one compatibility fallback without those fields. Preserve
-the key, tools, history and tier. Other errors follow normal handling.
+leading developer messages where supported. ChatGPT Account on GPT-6.3 Astra
+uses the conversation key alone from the first request. Its endpoint rejects
+`prompt_cache_options`. Leave lifetime selection to the service.
+
+When a pre-stream 400 or 422 explicitly rejects the cache options or breakpoint,
+use the existing retry budget to drop both fields together. Remember this for six
+hours in-process by provider, exact endpoint and model (128 hashed entries maximum).
+Later tool rounds skip the rejected fields. Preserve the key, tools, history and tier.
+Unrelated errors follow normal handling.
 
 Message Info shows the wire tier separately from the tier reported on completion.
 The reported tier can differ from the selection. Never substitute the requested tier

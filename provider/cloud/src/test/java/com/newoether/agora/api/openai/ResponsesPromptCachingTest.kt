@@ -30,11 +30,11 @@ class ResponsesPromptCachingTest {
         val custom = CustomOpenAiProvider("relay", "https://example.org")
         for (provider in listOf(account, OpenAiProvider(), custom)) {
             val original = when (provider) {
-                account -> chatGptResponsesRequest(request)
+                account -> chatGptResponsesRequest(request.copy(model = "gpt-6.2-sol"))
                 custom -> request.copy(model = "openai/gpt-6.3-astra")
                 else -> request
             }
-            val cache = ResponsesPromptCaching(provider)
+            val cache = ResponsesPromptCaching(provider, CacheMarkerRejections())
             val result = cache.prepare(original)
             result.requireValidWireFormat(provider.name)
             val wire = json.encodeToJsonElement(OpenAiResponsesRequest.serializer(), result).jsonObject
@@ -50,6 +50,39 @@ class ResponsesPromptCachingTest {
             assertEquals(original, cache.prepare(original))
             assertFalse(cache.retryWithoutOptions(400, "prompt_cache_options"))
         }
+    }
+
+    @Test fun accountAstraUsesTheStableKeyWithoutProbingMarkers() {
+        for (model in listOf("gpt-6.3-astra", "gpt-6.3-astra-2026-12-01", "GPT-6-3-ASTRA")) {
+            val original = chatGptResponsesRequest(request.copy(model = model))
+            val cache = ResponsesPromptCaching(account)
+            assertEquals(original, cache.prepare(original))
+            assertEquals("conversation", original.promptCacheKey)
+            assertFalse(cache.retryWithoutOptions(400, "unsupported prompt_cache_options"))
+        }
+    }
+
+    @Test fun rejectionIsScopedToProviderEndpointAndModelAndExpires() {
+        var nanos = 0L
+        val memory = CacheMarkerRejections { nanos }
+        val endpoint = "https://example.org/v1/responses"
+        fun policy() = ResponsesPromptCaching(OpenAiProvider(), memory)
+        val cache = policy()
+        assertNotNull(cache.prepare(request, endpoint).promptCacheOptions)
+        assertFalse(cache.retryWithoutOptions(400, "prompt_cache_options present but service tier exceeds quota"))
+        assertFalse(cache.retryWithoutOptions(400,
+            """{"error":{"message":"unsupported service_tier"},"request":{"prompt_cache_options":{}}}"""))
+        assertNotNull(policy().prepare(request, endpoint).promptCacheOptions)
+        assertTrue(cache.retryWithoutOptions(400,
+            """{"error":{"message":"prompt_cache_options is not supported on this model","code":"invalid_parameter"}}"""))
+        val next = request.copy(promptCacheKey = "different-conversation")
+        assertEquals(next, policy().prepare(next, endpoint))
+        assertNotNull(policy().prepare(next, "$endpoint/other").promptCacheOptions)
+        assertNotNull(policy().prepare(next.copy(model = "gpt-6.2-sol"), endpoint).promptCacheOptions)
+        val custom = CustomOpenAiProvider("relay", endpoint)
+        assertNotNull(ResponsesPromptCaching(custom, memory).prepare(next, endpoint).promptCacheOptions)
+        nanos = java.util.concurrent.TimeUnit.HOURS.toNanos(6)
+        assertNotNull(policy().prepare(next, endpoint).promptCacheOptions)
     }
 
     @Test fun optOutAndLegacyModelsDoNotSendNewFields() {

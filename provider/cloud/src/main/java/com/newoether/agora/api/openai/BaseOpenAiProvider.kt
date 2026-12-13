@@ -130,8 +130,6 @@ abstract class BaseOpenAiProvider : LlmProvider {
             path = if (responses) "responses" else "chat/completions",
             retryMissingV1BaseUrl = retryMissingV1BaseUrl,
         )
-        // A prose-only model or a model that rejects reasoning fields must not fail forever:
-        // retry the same request once with the rejected part removed.
         val recovery = ProviderControlRecovery(config.modelId)
         val caching = ResponsesPromptCaching(this@BaseOpenAiProvider)
         var requestedTier: String? = null
@@ -143,6 +141,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                 )
             }
             fun buildRequestBody(
+                endpointUrl: String,
                 apiMessages: List<OpenAiMessage>,
                 base64Files: Base64FileRegistry,
             ): Pair<String, StreamingJsonRequest?> {
@@ -151,7 +150,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                         buildOpenAiResponsesRequest(config, apiMessages, name, thinkingProviderFamily),
                         config,
                     )
-                    val request = caching.prepare(adapted)
+                    val request = caching.prepare(adapted, endpointUrl)
                     requestedTier = request.serviceTier
                     request.requireValidWireFormat(name)
                     json.encodeToString(OpenAiResponsesRequest.serializer(), request)
@@ -223,6 +222,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                         requireReasoningField = config.replayReasoningInHistory,
                     )
                     val (requestBodyJson, streamingRequest) = buildRequestBody(
+                        endpointUrl,
                         withCacheableGuidance(apiMessages, config),
                         base64Files,
                     )
@@ -313,9 +313,9 @@ abstract class BaseOpenAiProvider : LlmProvider {
                                 retryScheduled = true
                                 continue
                             }
-                            if (caching.retryWithoutOptions(handle.code, errorRaw) ||
-                                recovery.recoveredByDropping(handle.code, errorRaw, name)
-                            ) {
+                            if ((caching.retryWithoutOptions(handle.code, errorRaw) ||
+                                    recovery.recoveredByDropping(handle.code, errorRaw, name))
+                                && attempt < maxAttempts) {
                                 retryScheduled = true
                                 continue
                             }
