@@ -17,6 +17,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.content.MediaType
+import androidx.compose.foundation.content.ReceiveContentListener
+import androidx.compose.foundation.content.TransferableContent
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -45,7 +51,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.AgoraExposedDropdownMenu
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun RemoteConversation(
     state: RemoteState, vm: RemoteViewModel, settings: SettingsRepository, active: Boolean, onBack: () -> Unit,
@@ -366,6 +372,23 @@ internal fun RemoteConversation(
         ChatComposerSurface(expanded, { barHeightPx = it }, Modifier.align(Alignment.BottomCenter), spacer.outerHeightPx) {
             ChatComposerLayout(field, focus, scroll::setComposerInputFocused, expanded, spacer.isRunning,
                 onExpand = { expanded = true }, onCollapse = { expanded = false },
+                inputModifier = if (active && state.capabilities.uploads && !submitting) {
+                    Modifier.contentReceiver(remember(owner, vm) {
+                        object : ReceiveContentListener {
+                            override fun onReceive(transferableContent: TransferableContent): TransferableContent? {
+                                if (!transferableContent.hasMediaType(MediaType.Image)) return transferableContent
+                                val images = mutableListOf<android.net.Uri>()
+                                val remaining = transferableContent.consume { item ->
+                                    val uri = item.uri ?: return@consume false
+                                    if (uri.scheme != "content") return@consume false
+                                    images.add(uri)
+                                }
+                                if (images.isNotEmpty()) vm.addAttachments(owner, images)
+                                return remaining
+                            }
+                        }
+                    })
+                } else Modifier,
                 statusContent = {
                     ComposerStatusColumn(state.queued, { it.id }) { QueuedMessageRow(text = it.text) }
                 },

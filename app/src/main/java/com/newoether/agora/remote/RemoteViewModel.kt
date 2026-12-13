@@ -388,7 +388,6 @@ internal class RemoteViewModel(
                             loading = false, failure = null,
                         )
                         sessionCaches.put(id, state.value.selectedAdapter.id, page.sessions, page.nextCursor)
-                        startSessionStatusReads()
                     } else {
                         if (!liveSubscription) {
                             val page = client.conversation(session.id)
@@ -411,6 +410,7 @@ internal class RemoteViewModel(
                         }
                     }
                     updateDevice(id) { it.copy(status = RemoteDeviceStatus.CONNECTED, failure = null) }
+                    if (session == null) startSessionStatusReads()
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (error: Exception) {
                     if (generation == epoch) {

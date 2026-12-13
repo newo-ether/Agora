@@ -5,6 +5,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RemoteGenerationProjectionTest {
+    @Test fun userHistoryExposesAttachmentNamesWithoutLocalUris() {
+        val user = RemoteMessage("u", "t", null, "user", "", 1, attachmentNames = listOf("image.png"))
+        val item = projectRemoteMessages(listOf(user)).single().attachmentMeta!!.items.single()
+        assertEquals("image.png", item.fileName)
+        assertNull(item.originalUri)
+    }
+
     private val answer = RemoteMessage("answer", "turn", null, "assistant", "Answer", 1)
 
     @Test fun nativeUserAuthoritySurvivesPagingButAnUnacknowledgedUserDoesNotStartTheIndicator() {

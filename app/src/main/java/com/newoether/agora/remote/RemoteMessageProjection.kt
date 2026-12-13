@@ -84,6 +84,11 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
         if (segments != null && segments.isEmpty()) continue
         add(ChatMessage(
             id = first.groupId ?: first.nativeId ?: first.id, parentId = lastOrNull()?.id,
+            attachmentMeta = first.attachmentNames.takeIf { first.role == "user" && it.isNotEmpty() }?.let { names ->
+                com.newoether.agora.model.AttachmentMeta(names.map { name ->
+                    com.newoether.agora.model.AttachmentItem(type = "file", fileName = name)
+                })
+            },
             text = if (segments == null) userText else answerText.toString(),
             participant = if (first.role == "user") Participant.USER else Participant.MODEL,
             timestamp = first.timestamp ?: 0L, modelName = "Codex", runId = first.turnId,

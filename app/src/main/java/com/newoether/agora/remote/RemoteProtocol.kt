@@ -32,6 +32,7 @@ internal data class RemoteMessage(
     @kotlinx.serialization.Transient
     val inlineImages: Map<String, com.newoether.agora.model.MarkdownImage> = emptyMap(),
     val error: Boolean = false,
+    val attachmentNames: List<String> = emptyList(),
 )
 @Serializable
 internal data class RemoteActivity(
