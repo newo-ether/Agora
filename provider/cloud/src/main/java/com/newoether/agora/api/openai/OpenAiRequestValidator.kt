@@ -382,8 +382,8 @@ internal fun OpenAiResponsesRequest.requireValidWireFormat(provider: String) {
                 }
                 if (
                     item.role != null || item.content != null || item.summary != null ||
-                    item.encryptedContent != null || item.callId != null || item.name != null ||
-                    item.arguments != null || item.output != null
+                    (item.encryptedContent != null && item.type != "web_search_call") ||
+                    item.callId != null || item.name != null || item.arguments != null || item.output != null
                 ) {
                     violations += "$location opaque item carries unrelated fields"
                 }

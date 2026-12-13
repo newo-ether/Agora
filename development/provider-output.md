@@ -86,6 +86,10 @@ ordinary Provider owns request serialization; UI visibility must not create a se
 
 ### Persistent reasoning
 
+ChatGPT Account preserves the original ID and payload of each inline Responses
+`web_search_call` on continuation. ID-less legacy searches remain display-only.
+Never synthesize a hosted ID or dispatch a hosted search as a local function.
+
 ChatGPT Account alone sends normalized Fast as `service_tier=priority`, matching
 [Codex](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/config_types.rs).
 Keep the stored selection and UI label Fast. Disabled tiers remain absent. This alias fix

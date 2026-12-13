@@ -73,8 +73,11 @@ internal fun chatGptResponsesRequest(request: OpenAiResponsesRequest): OpenAiRes
                     .joinToString("\n")
                 null
             }
-            // Stateless requests cannot reference stored items, so reasoning survives only as
-            // encrypted content and every replayed item travels without its server id.
+            // A full WebSearchCall is an inline input object, not an item_reference.
+            // Its id is required by Responses. Legacy display-only snapshots without one
+            // stay in the timeline but cannot be reconstructed as a hosted call.
+            type == "web_search_call" -> item.takeUnless { it.string("id").isNullOrBlank() }
+            // Stateless reasoning can only be replayed with its encrypted content.
             type == "reasoning" && item.string("encrypted_content").isNullOrBlank() -> null
             type == "function_call" && item["namespace"] == null ->
                 JsonObject(item - "id" + ("namespace" to JsonPrimitive(CHATGPT_TOOL_NAMESPACE)))

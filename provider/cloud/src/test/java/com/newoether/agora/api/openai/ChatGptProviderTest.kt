@@ -66,6 +66,45 @@ class ChatGptProviderTest {
     }
 
     @Test
+    fun statelessContinuationKeepsBothHostedSearchIdsAlongsideLocalToolOutput() {
+        val searches = listOf(
+            obj("""{"type":"web_search_call","id":"ws_1","status":"completed","action":{"type":"search","query":"one"}}"""),
+            obj("""{"type":"web_search_call","id":"ws_2","status":"completed","encrypted_content":"opaque","action":{"type":"open_page","url":"https://example.com"}}"""),
+        )
+        val req = OpenAiResponsesRequest(
+            model = "gpt-6.3-astra",
+            input = listOf(
+                obj("""{"type":"message","role":"user","content":[{"type":"input_text","text":"inspect"}]}"""),
+                obj("""{"type":"reasoning","id":"rs_old","summary":[],"encrypted_content":"abc"}"""),
+                *searches.toTypedArray(),
+                obj("""{"type":"function_call","id":"fc_1","call_id":"c1","name":"todo","arguments":"{}"}"""),
+                obj("""{"type":"function_call_output","call_id":"c1","output":"ok"}"""),
+            ),
+        )
+        val out = chatGptResponsesRequest(req)
+        out.requireValidWireFormat("ChatGPT Account")
+        assertEquals(searches, out.input.subList(2, 4))
+        assertFalse(out.input[1].containsKey("id"))
+        assertEquals(JsonPrimitive(CHATGPT_TOOL_NAMESPACE), out.input[4]["namespace"])
+        assertEquals(JsonPrimitive("c1"), out.input.last()["call_id"])
+    }
+
+    @Test
+    fun legacySearchWithoutIdentityDoesNotBlockNextTurnOrRelaxOtherOpaqueChecks() {
+        val user = obj("""{"type":"message","role":"user","content":[{"type":"input_text","text":"continue"}]}""")
+        val raw = OpenAiResponsesRequest(
+            model = "gpt-6.3-astra",
+            input = listOf(obj("""{"type":"web_search_call","id":""}"""), user),
+        )
+        val out = chatGptResponsesRequest(raw)
+        out.requireValidWireFormat("ChatGPT Account")
+        assertEquals(listOf(user), out.input)
+        val invalid = raw.copy(input = listOf(obj("""{"type":"unknown_call"}"""), user))
+        val error = runCatching { invalid.requireValidWireFormat("ChatGPT Account") }.exceptionOrNull()
+        assertEquals(true, error?.message?.contains("opaque item id is blank"))
+    }
+
+    @Test
     fun requestWithoutToolsHasNoToolList() {
         val out = chatGptResponsesRequest(OpenAiResponsesRequest(model = "gpt-5", input = emptyList()))
         assertNull(out.tools)
