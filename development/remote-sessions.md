@@ -527,7 +527,7 @@ client/selection fences. Entering New Chat itself starts no immediate check, cre
 Within chat, New Chat replaces the current conversation in place using the original title,
 composer and scroll owners; the enclosing settings navigation must not create another page.
 The Sessions FAB enters that same local draft. The original attachment plus/menu offers
-Photos and Files with raw draft copies; Camera and Videos are absent. Picking does not
+Photos, Files and Paste image with raw draft copies; Camera and Videos are absent. Picking does not
 upload or create a native task; upload begins only on Send. Model catalog reads admitted by prior navigation
 may finish; draft entry/refresh does not start them. Actual model loading says Loading…,
 not Model Unavailable. Display cached native defaults or local choices without fabrication.
@@ -664,7 +664,10 @@ Permanent deletion, local record deletion and stopping a writer are prohibited. 
 late results cannot alter another selected device and repeated pending clicks do not resend.
 
 ## Raw attachments and delivery gate (2026-09-12)
-Remote picks photos and files with the shared attachment menu and preview row. It
+Remote picks photos and files with the shared attachment menu and preview row.
+IME image commits, clipboard paste and explicit Paste image use the same draft import.
+Only the explicit menu action reads the clipboard directly. Retain IME read grants
+until the draft copy finishes. Remote
 never offers video, extracts documents, converts images, or uploads when New Chat
 opens. Private draft copies preserve the source bytes. Sending first uploads
 bounded 256 KiB chunks, confirms size and SHA-256 on the selected target, then

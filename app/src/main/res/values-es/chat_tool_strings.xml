@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?><resources>
     <!-- Chat Bottom Bar -->
+    <string name="paste_image">Pegar imagen</string>
+    <string name="no_clipboard_image">No hay imágenes en el portapapeles</string>
     <string name="add_attachment">Añadir adjunto</string>
     <string name="camera">Cámara</string>
     <string name="photos">Fotos</string>

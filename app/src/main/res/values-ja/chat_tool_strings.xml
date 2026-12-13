@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?><resources>
     <!-- Chat Bottom Bar -->
+    <string name="paste_image">画像を貼り付け</string>
+    <string name="no_clipboard_image">クリップボードに画像がありません</string>
     <string name="add_attachment">添付を追加</string>
     <string name="camera">カメラ</string>
     <string name="photos">写真</string>

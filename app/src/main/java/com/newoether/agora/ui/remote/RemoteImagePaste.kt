@@ -1,5 +1,7 @@
 package com.newoether.agora.ui.remote
 
+import android.content.ClipData
+import android.content.ContentResolver
 import android.net.Uri
 import android.os.Bundle
 import android.view.inputmethod.EditorInfo
@@ -52,9 +54,8 @@ internal fun RemoteImagePaste(
                 val advertised = transferableContent.hasMediaType(MediaType.Image)
                 val images = mutableListOf<Uri>()
                 val remaining = transferableContent.consume { item ->
-                    val uri = item.uri?.takeIf { it.scheme == "content" } ?: return@consume false
-                    val mime = runCatching { resolver.getType(uri) }.getOrNull()
-                    if (mime?.startsWith("image/") ?: advertised) images.add(uri) else false
+                    val uri = item.imageUri(resolver, advertised) ?: return@consume false
+                    images.add(uri)
                 }
                 if (images.isNotEmpty()) vm.addAttachments(owner, images)
                 return remaining
@@ -62,6 +63,17 @@ internal fun RemoteImagePaste(
         }
     }
     InterceptPlatformTextInput(interceptor) { content(Modifier.contentReceiver(receiver)) }
+}
+
+internal fun imageUris(clip: ClipData, resolver: ContentResolver): List<Uri> {
+    val advertised = clip.description.hasMimeType("image/*")
+    return (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).imageUri(resolver, advertised) }
+}
+
+private fun ClipData.Item.imageUri(resolver: ContentResolver, advertised: Boolean): Uri? {
+    val source = uri?.takeIf { it.scheme == "content" } ?: return null
+    val mime = runCatching { resolver.getType(source) }.getOrNull()
+    return source.takeIf { mime?.startsWith("image/") ?: advertised }
 }
 
 internal fun remoteImageConnection(

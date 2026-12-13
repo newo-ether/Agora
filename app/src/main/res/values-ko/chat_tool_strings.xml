@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?><resources>
     <!-- Chat Bottom Bar -->
+    <string name="paste_image">이미지 붙여넣기</string>
+    <string name="no_clipboard_image">클립보드에 이미지가 없습니다</string>
     <string name="add_attachment">첨부 추가</string>
     <string name="camera">카메라</string>
     <string name="photos">사진</string>

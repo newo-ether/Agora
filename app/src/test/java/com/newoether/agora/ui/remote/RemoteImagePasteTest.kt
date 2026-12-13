@@ -1,6 +1,7 @@
 package com.newoether.agora.ui.remote
 
 import android.content.ClipDescription
+import android.content.ClipData
 import android.net.Uri
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
@@ -15,6 +16,15 @@ import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class RemoteImagePasteTest {
+    @Test fun clipboardKeepsTextAndRejectsFilePaths() {
+        val uri = Uri.parse("content://keyboard/image/2")
+        val clip = ClipData("photo", arrayOf("image/png"), ClipData.Item(uri))
+        clip.addItem(ClipData.Item("text"))
+        clip.addItem(ClipData.Item(Uri.parse("file:///not-a-grant.jpg")))
+        assertEquals(listOf(uri), imageUris(clip, RuntimeEnvironment.getApplication().contentResolver))
+        assertEquals("text", clip.getItemAt(1).text)
+    }
+
     @Test fun keyboardConnectedBeforeCapabilitiesCanCommitImageWithoutRefocus() {
         val info = EditorInfo().apply { contentMimeTypes = arrayOf("*/*", "text/plain") }
         val base = BaseInputConnection(View(RuntimeEnvironment.getApplication()), true)

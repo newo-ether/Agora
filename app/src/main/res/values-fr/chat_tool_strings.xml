@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?><resources>
     <!-- Chat Bottom Bar -->
+    <string name="paste_image">Coller une image</string>
+    <string name="no_clipboard_image">Aucune image dans le presse-papiers</string>
     <string name="add_attachment">Ajouter une pièce jointe</string>
     <string name="camera">Appareil photo</string>
     <string name="photos">Photos</string>

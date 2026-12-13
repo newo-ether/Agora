@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Image
@@ -49,6 +50,7 @@ internal fun AttachmentAddMenu(
     itemsEnabled: Boolean = true,
     /** Renders as a standalone elevated circular button (used on the left side of Voice Chat). */
     circleSurfaceSize: Dp? = null,
+    onPasteImage: (() -> Unit)? = null,
 ) {
     var showAddMenu by remember { mutableStateOf(false) }
     var lastAddDismissTime by remember { mutableLongStateOf(0L) }
@@ -120,6 +122,11 @@ internal fun AttachmentAddMenu(
             AttachmentMenuItem(Icons.Rounded.Image, R.string.photos, itemsEnabled) { select(onPhotos) }
             if (showVideos) AttachmentMenuItem(Icons.Rounded.Videocam, R.string.videos, itemsEnabled) { select(onVideos) }
             AttachmentMenuItem(Icons.Rounded.AttachFile, R.string.files, itemsEnabled) { select(onFiles) }
+            if (onPasteImage != null) {
+                AttachmentMenuItem(Icons.Rounded.ContentPaste, R.string.paste_image, itemsEnabled) {
+                    select(onPasteImage)
+                }
+            }
         }
     }
 }

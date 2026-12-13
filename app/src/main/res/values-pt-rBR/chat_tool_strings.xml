@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?><resources>
     <!-- Chat Bottom Bar -->
+    <string name="paste_image">Colar imagem</string>
+    <string name="no_clipboard_image">Nenhuma imagem na área de transferência</string>
     <string name="add_attachment">Adicionar anexo</string>
     <string name="camera">Câmera</string>
     <string name="photos">Fotos</string>
