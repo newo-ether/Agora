@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -85,6 +86,7 @@ class RagManagerTest {
         coEvery { repository.getSemanticLedgers(any()) } returns listOf(
             SemanticIndexLedgerEntity(model.id, state = SemanticIndexLedgerEntity.STATE_CURRENT, updatedAt = 0),
         )
+        every { repository.observeSemanticLedgerStates() } returns flowOf(emptyList())
         manager = RagManager(repository, settings, ApplicationProvider.getApplicationContext(), scope) {
             reminders.send(Unit)
         }

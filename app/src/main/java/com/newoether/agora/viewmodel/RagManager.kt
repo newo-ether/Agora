@@ -102,6 +102,16 @@ class RagManager(
                 .distinctUntilChanged()
                 .collect { empty -> if (empty) settleSearchMethods() }
         }
+        // Ledger state transitions that no mutation path schedules work for (conversation
+        // deletion, eligibility edits, leftovers from a killed run) must still wake the cache
+        // worker while Auto Cache is on. The state-only projection keeps mid-run revision
+        // writes silent; the work-idle transition inside observeCacheWork covers those.
+        scope.launch(Dispatchers.IO) {
+            settings.awaitInitialLoad()
+            conversations.observeSemanticLedgerStates()
+                .distinctUntilChanged()
+                .collect { schedulePendingCacheModels() }
+        }
     }
 
     private suspend fun settleSearchMethods() {
@@ -323,6 +333,8 @@ class RagManager(
                             EmbeddingCacheWorker.workNameFor(modelId),
                         ).collect { infos ->
                             val active = currentCoroutineContext().isActive
+                            var wasActive = false
+                            var chainIdle = false
                             synchronized(this@RagManager) {
                                 if (cachePresentationSubscribers.isEmpty() || !active ||
                                     settings.embeddingModels.value.none { it.id == modelId }) {
@@ -333,7 +345,7 @@ class RagManager(
                                 val running = unfinished.firstOrNull {
                                     it.state == androidx.work.WorkInfo.State.RUNNING
                                 }
-                                val wasActive = _cacheRows.value[modelId]?.workActive == true
+                                wasActive = _cacheRows.value[modelId]?.workActive == true
                                 _cacheRows.update { rows ->
                                     rows + (modelId to EmbeddingCacheRowReducer.workChanged(
                                         rows[modelId], unfinished.isNotEmpty(), running?.cacheProgressOrNull(),
@@ -348,10 +360,21 @@ class RagManager(
                                     cacheCountsDirty = true
                                 }
                                 previousActiveIds = activeIds
+                                chainIdle = unfinished.isEmpty()
                                 // A predecessor finishing does not make its unfinished follower idle.
                                 if (cacheCountsDirty && _cacheRows.value.none { it.value.workActive }) {
                                     requestCacheCountRefresh()
                                 }
+                            }
+                            if (
+                                wasActive && chainIdle &&
+                                infos.none { it.state == androidx.work.WorkInfo.State.FAILED }
+                            ) {
+                                // A mutation that landed mid-run can leave the ledger dirty with
+                                // no durable work left; this idle edge is the last chance to notice
+                                // before the row goes quiet. A failed chain is left alone: the
+                                // row's own retry affordance owns recovery there.
+                                schedulePendingCacheModels()
                             }
                         }
                     }
@@ -526,6 +549,33 @@ class RagManager(
         }
         if (shouldSchedule) scheduleCacheWork(modelId)
         else reminderState?.let { emitUncachedReminder(modelId, it) }
+    }
+
+    /**
+     * Wakes the durable cache worker for configured models whose ledger is dirty while no
+     * unfinished work exists. Scheduling paths own the message-driven wake-ups; this funnel
+     * covers the mutations that only dirty the ledger (deletions, eligibility edits, process
+     * death mid-run) plus the app-launch leftover state.
+     */
+    private suspend fun schedulePendingCacheModels() {
+        runCatching {
+            if (!settings.getAutoCacheEnabled()) return
+            val configured = settings.embeddingModels.value
+                .mapTo(linkedSetOf(), EmbeddingModelConfig::id)
+            if (configured.isEmpty()) return
+            val ledgers = conversations.getSemanticLedgers(configured.toList())
+            configured.forEach { modelId ->
+                val state = ledgers.firstOrNull { it.modelId == modelId }?.state ?: return@forEach
+                if (state == SemanticIndexLedgerEntity.STATE_CURRENT) return@forEach
+                val unfinished = workManager.getWorkInfosForUniqueWorkFlow(
+                    EmbeddingCacheWorker.workNameFor(modelId),
+                ).first().any { !it.state.isFinished }
+                if (!unfinished) scheduleCacheWork(modelId)
+            }
+        }.getOrElse { error ->
+            if (error is CancellationException) throw error
+            DebugLog.e("RagManager", "Failed to reconcile pending cache scheduling", error)
+        }
     }
 
     private suspend fun schedulePendingMetadata() {

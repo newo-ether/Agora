@@ -23,6 +23,7 @@ import com.newoether.agora.data.local.ProviderContextTopologySnapshot
 import com.newoether.agora.data.local.RunEntity
 import com.newoether.agora.data.local.RunGraphCommit
 import com.newoether.agora.data.local.SemanticIndexLedgerEntity
+import com.newoether.agora.data.local.SemanticLedgerStateRow
 import com.newoether.agora.data.local.SemanticModelSnapshot
 import com.newoether.agora.data.local.ToolRoundCommit
 import com.newoether.agora.data.local.commitSemanticEmbedding
@@ -622,6 +623,9 @@ class ConversationRepository(
         if (modelIds.isEmpty()) emptyList() else checkNotNull(database) {
             "Semantic ledger reads require the production database"
         }.semanticIndexDao().getLedgers(modelIds)
+    fun observeSemanticLedgerStates(): Flow<List<SemanticLedgerStateRow>> =
+        checkNotNull(database) { "Semantic ledger observation requires the production database" }
+            .semanticIndexDao().observeLedgerStates()
     suspend fun deleteSemanticModel(modelId: String) {
         checkNotNull(database) { "Semantic model deletion requires the production database" }
             .deleteSemanticModel(modelId)

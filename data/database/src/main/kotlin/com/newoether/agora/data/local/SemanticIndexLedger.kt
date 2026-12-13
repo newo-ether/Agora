@@ -14,6 +14,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.room.withTransaction
 import java.security.MessageDigest
+import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "semantic_index_ledger")
 data class SemanticIndexLedgerEntity(
@@ -104,6 +105,12 @@ fun semanticSourceFingerprint(text: String): String {
     }.concatToString()
 }
 
+/**
+ * State-only ledger projection for scheduling observers. Revision columns are deliberately
+ * excluded so mid-run ledger writes do not retrigger cache scheduling.
+ */
+data class SemanticLedgerStateRow(val modelId: String, val state: String)
+
 typealias SemanticModelSnapshot = Pair<String?, Set<String>>
 
 fun semanticModelSnapshot(
@@ -124,6 +131,12 @@ interface SemanticIndexDao : SemanticEmbeddingDao {
 
     @Query("SELECT * FROM semantic_index_ledger WHERE modelId IN (:modelIds) AND state != 'DELETED'")
     suspend fun getLedgers(modelIds: List<String>): List<SemanticIndexLedgerEntity>
+
+    @Query(
+        "SELECT modelId, state FROM semantic_index_ledger " +
+            "WHERE state != 'DELETED' ORDER BY modelId",
+    )
+    fun observeLedgerStates(): Flow<List<SemanticLedgerStateRow>>
 
     @Query(
         """
