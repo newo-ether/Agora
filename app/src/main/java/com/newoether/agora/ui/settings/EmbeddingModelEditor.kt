@@ -450,15 +450,26 @@ internal fun EmbeddingModelEditor(
             } else if (isNew) {
                 SettingsGroup(
                     title = stringResource(R.string.embedding_model_file),
-                    items = listOf {
-                        ModelImportItem(
-                            title = stringResource(R.string.embedding_import_title),
-                            filePath = draft.localFilePath,
-                            description = stringResource(R.string.embedding_import_desc),
-                            icon = LocalModelIcon,
-                            importing = isImporting,
-                            onClick = { filePicker.launch(arrayOf("*/*")) },
-                        )
+                    items = buildList {
+                        add {
+                            ModelImportItem(
+                                title = stringResource(R.string.embedding_import_title),
+                                filePath = draft.localFilePath,
+                                description = stringResource(R.string.embedding_import_desc),
+                                icon = LocalModelIcon,
+                                importing = isImporting,
+                                onClick = { filePicker.launch(arrayOf("*/*")) },
+                            )
+                        }
+                        if (draft.localFilePath.isBlank()) add {
+                            RecommendedModels(lifecycle.imports, embedding = true, enabled = !isImporting) { model, path ->
+                                draft = draft.copy(
+                                    localFilePath = path,
+                                    localFileName = model.file,
+                                    name = draft.name.ifBlank { model.title },
+                                )
+                            }
+                        }
                     },
                 )
             }

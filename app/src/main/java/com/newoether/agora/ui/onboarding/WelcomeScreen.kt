@@ -132,7 +132,7 @@ fun WelcomeScreen(
         Constants.PROVIDER_OLLAMA, Constants.PROVIDER_OPEN_ROUTER, Constants.PROVIDER_OPENCODE_GO
     )
     val customProviders by viewModel.settings.customProviders.collectAsState()
-    val allProviders = (builtInProviders + customProviders.map { it.name } + "Custom" + Constants.PROVIDER_LOCAL).distinct()
+    val allProviders = (listOf(Constants.PROVIDER_LOCAL) + builtInProviders + customProviders.map { it.name } + "Custom").distinct()
     var selectedProvider by remember { mutableStateOf<String?>(null) }
     val container = remember { (context.applicationContext as com.newoether.agora.AgoraApplication).requireContainer() }
     val accountProviders = remember {
@@ -240,7 +240,6 @@ fun WelcomeScreen(
                         showGgufError = true
                     } else {
                         val (modelId, aliasName, path) = imported
-                        localChatModels.forEach { viewModel.modelManager.deleteLocalChatModel(it.id) }
                         viewModel.modelManager.addLocalChatModel(
                             LocalChatModelConfig(
                                 modelId = modelId,
@@ -465,7 +464,8 @@ fun WelcomeScreen(
                                     isImporting = isImportingGGUF,
                                     onImportGGUF = { ggufPicker.launch(arrayOf("*/*")) },
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).alpha(contentAlpha),
-                                    localModels = localChatModels
+                                    localModels = localChatModels,
+                                    recommended = { WelcomeRecommendations(viewModel, isImportingGGUF) },
                                 )
                                 PAGE_MODEL_CONFIG -> {
                                     val pModels = if (selectedProvider != null) availableModels[selectedProvider] ?: emptyList() else emptyList()

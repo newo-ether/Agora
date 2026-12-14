@@ -1,0 +1,84 @@
+package com.newoether.agora.ui.settings
+
+import com.newoether.agora.data.embeddingInput
+import com.newoether.agora.data.recommendedGgufs
+import java.io.File
+import java.security.MessageDigest
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class GgufDownloadTest {
+    @Test fun onlyTheLastVerifierCanClaimASharedDownload() = runBlocking {
+        val dir = temp.newFolder()
+        File(dir, model.sha256 + ".part").writeBytes(bytes)
+        val first = GgufDownload(dir, model)
+        val second = GgufDownload(dir, model)
+        first.fetch { }
+        second.fetch { }
+        val imports = LocalChatModelImports()
+        assertNull(first.claim(dir, imports))
+        assertNotNull(second.claim(dir, imports))
+        imports.close()
+    }
+
+    @get:Rule val temp = TemporaryFolder()
+    private val bytes = "GGUF-example".toByteArray()
+    private val model = recommendedGgufs.first().copy(
+        size = bytes.size.toLong(),
+        sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) },
+    )
+
+    @Test fun resumeOrRestartThenTransferOnlyVerifiedFiles() = runBlocking {
+        for (range in listOf(true, false)) {
+            val dir = temp.newFolder()
+            val part = File(dir, model.sha256 + ".part")
+            part.writeBytes(bytes.take(4).toByteArray())
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                assertEquals("bytes=4-", chain.request().header("Range"))
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(if (range) 206 else 200).message("OK")
+                    .header("Content-Range", "bytes 4-11/12")
+                    .body((if (range) bytes.drop(4).toByteArray() else bytes).toResponseBody()).build()
+            }.build()
+            val download = GgufDownload(dir, model, client)
+            val imports = LocalChatModelImports()
+            assertNull(download.claim(dir, imports))
+            download.fetch { }
+            val file = requireNotNull(download.claim(dir, imports))
+            assertArrayEquals(bytes, file.readBytes())
+            assertFalse(part.exists())
+            imports.close()
+            assertFalse(file.exists())
+        }
+    }
+
+    @Test fun corruptPartNeverBecomesAModel() = runBlocking {
+        val dir = temp.newFolder()
+        val file = File(dir, model.sha256 + ".part")
+        file.writeText("GGUF-damaged")
+        val download = GgufDownload(dir, model)
+        assertTrue(runCatching { download.fetch { } }.exceptionOrNull() is GgufIntegrityException)
+        assertFalse(file.exists())
+        assertNull(download.claim(dir, LocalChatModelImports()))
+    }
+
+    @Test fun recipesDoNotReinterpretManualImports() {
+        val (gemma, qwen) = recommendedGgufs.filter { it.embedding }
+        assertEquals("task: search result | query: hi", embeddingInput(gemma.prefix, "hi", true))
+        assertEquals("title: none | text: hi", embeddingInput(gemma.prefix, "hi", false))
+        assertTrue(embeddingInput(qwen.prefix, "hi", true).endsWith("Query:hi"))
+        assertEquals("hi", embeddingInput(qwen.prefix, "hi", false))
+        assertEquals("hi", embeddingInput("manual.gguf", "hi", true))
+        for (item in recommendedGgufs) {
+            assertTrue(item.sha256.matches(Regex("[a-f0-9]{64}")))
+            assertTrue(item.revision.matches(Regex("[a-f0-9]{40}")))
+        }
+    }
+}

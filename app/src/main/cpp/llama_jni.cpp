@@ -25,6 +25,7 @@ struct LlamaHandle {
     const llama_vocab * vocab = nullptr;
     int32_t n_embd        = 0;
     bool is_encoder       = false;
+    bool use_last         = false;
 };
 
 extern "C" {
@@ -49,7 +50,7 @@ Java_com_newoether_agora_api_LlamaEngine_nativeInitializeBackends(
 
 JNIEXPORT jlong JNICALL
 Java_com_newoether_agora_api_LlamaEngine_nativeLoadModel(
-    JNIEnv * env, jclass /*clazz*/, jstring path) {
+    JNIEnv * env, jclass /*clazz*/, jstring path, jboolean last_token) {
 
     std::string path_str;
     if (!read_java_path(env, path, path_str)) return 0;
@@ -69,12 +70,13 @@ Java_com_newoether_agora_api_LlamaEngine_nativeLoadModel(
     }
 
     handle->vocab = llama_model_get_vocab(handle->model);
+    handle->use_last = last_token;
     handle->n_embd = llama_model_n_embd_out(handle->model);
 
-    // Create context with mean pooling for embeddings
+    // Existing manually imported models keep their previous pooling policy.
     llama_context_params ctx_params = llama_context_default_params();
     ctx_params.embeddings   = true;
-    ctx_params.pooling_type = LLAMA_POOLING_TYPE_MEAN;
+    ctx_params.pooling_type = last_token ? LLAMA_POOLING_TYPE_LAST : LLAMA_POOLING_TYPE_MEAN;
     ctx_params.n_ctx = 512;   // enough for embedding input
     ctx_params.n_batch = 512;
     ctx_params.n_ubatch = 512;
@@ -139,11 +141,16 @@ Java_com_newoether_agora_api_LlamaEngine_nativeComputeEmbedding(
     tokens.resize(n_tokens);
     LOGD("Tokenized: %d tokens for text len=%zu", n_tokens, input.size());
 
-    // Truncate to context size
-    if (n_tokens > 512) {
-        n_tokens = 512;
+    // Last-token pooling needs the sequence terminator even after truncation.
+    if (handle->use_last) {
+        const auto eos = llama_vocab_eos(handle->vocab);
+        if (eos != LLAMA_TOKEN_NULL && tokens.back() != eos) tokens.push_back(eos);
+    }
+    if (tokens.size() > 512) {
+        if (handle->use_last) tokens[511] = tokens.back();
         tokens.resize(512);
     }
+    n_tokens = static_cast<int32_t>(tokens.size());
 
     // Every input is an independent embedding sequence, even when the native model/context stays
     // resident across a batch or later request. Positions restart at zero below, so stale sequence

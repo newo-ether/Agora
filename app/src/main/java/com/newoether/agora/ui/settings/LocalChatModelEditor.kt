@@ -183,6 +183,15 @@ internal fun LocalChatModelEditor(
                                 onClick = { pick(false) },
                             )
                         }
+                        if (draft.modelPath.isBlank()) add {
+                            RecommendedModels(imports, enabled = !busy && !closed) { model, path ->
+                                update(draft.copy(
+                                    modelPath = path,
+                                    modelId = draft.modelId.ifBlank { model.modelId },
+                                    alias = draft.alias.ifBlank { model.title },
+                                ))
+                            }
+                        }
                     }
                     add {
                         SettingsIconContent(icon = Icons.Rounded.Tag) {

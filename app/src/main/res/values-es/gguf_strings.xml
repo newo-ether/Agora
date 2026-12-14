@@ -1,0 +1,12 @@
+<resources>
+    <string name="gguf_recommended">Modelos recomendados</string>
+    <string name="gguf_chat">Chat local</string>
+    <string name="gguf_search">Búsqueda semántica</string>
+    <string name="gguf_text_note">Modelo de texto. Para usar imágenes se necesita un proyector visual compatible.</string>
+    <string name="gguf_embedding_note">Tras guardar, elige el modelo e inicia la indexación por separado.</string>
+    <string name="gguf_verifying">Verificando SHA-256…</string>
+    <string name="gguf_space">Libera espacio para descargar este modelo.</string>
+    <string name="gguf_integrity">La verificación falló. Descarga el archivo de nuevo.</string>
+    <string name="gguf_failed">Descarga interrumpida. Revisa la conexión e inténtalo de nuevo.</string>
+    <string name="gguf_resume">Reanudar</string>
+</resources>

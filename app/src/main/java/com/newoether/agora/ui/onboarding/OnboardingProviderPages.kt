@@ -106,7 +106,8 @@ internal fun ApiKeyPage(
     onCustomProtocolChange: (CustomEndpointProtocol) -> Unit,
     apiKeyVisible: Boolean, onToggleVisibility: () -> Unit,
     isImporting: Boolean, onImportGGUF: () -> Unit, modifier: Modifier,
-    localModels: List<com.newoether.agora.data.LocalChatModelConfig> = emptyList()
+    localModels: List<com.newoether.agora.data.LocalChatModelConfig> = emptyList(),
+    recommended: @Composable () -> Unit = {},
 ) {
     Surface(modifier, RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
         if (provider == null) {
@@ -123,6 +124,7 @@ internal fun ApiKeyPage(
                     Text(provider, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(20.dp))
+                recommended()
                 OutlinedButton(onClick = onImportGGUF, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50), enabled = !isImporting) {
                     Text(label, modifier = Modifier.padding(vertical = 6.dp))
                 }

@@ -16,7 +16,7 @@ object LlamaEngine {
     }
 
     private external fun nativeInitializeBackends(nativeLibraryDir: String): Boolean
-    private external fun nativeLoadModel(path: String): Long
+    private external fun nativeLoadModel(path: String, lastToken: Boolean): Long
     private external fun nativeFreeModel(handle: Long)
     private external fun nativeComputeEmbedding(handle: Long, text: String): FloatArray?
     private external fun nativeGetEmbeddingDim(handle: Long): Int
@@ -29,11 +29,11 @@ object LlamaEngine {
     }
 
     suspend fun computeEmbedding(text: String, modelPath: String): FloatArray? {
-        val results = computeEmbeddings(listOf(text), modelPath)
+        val results = computeEmbeddings(listOf(text), modelPath, query = true)
         return results.firstOrNull()
     }
 
-    suspend fun computeEmbeddings(texts: List<String>, modelPath: String): List<FloatArray?> {
+    suspend fun computeEmbeddings(texts: List<String>, modelPath: String, query: Boolean = false): List<FloatArray?> {
         if (texts.isEmpty()) return emptyList()
         val caller = currentCoroutineContext()
         val start = System.currentTimeMillis()
@@ -41,7 +41,8 @@ object LlamaEngine {
             texts.mapIndexed { i, text ->
                 caller.ensureActive()
                 try {
-                    val embd = nativeComputeEmbedding(nativeHandle, text)
+                    val input = com.newoether.agora.data.embeddingInput(modelPath, text, query)
+                    val embd = nativeComputeEmbedding(nativeHandle, input)
                     if (embd == null) {
                         DebugLog.e(TAG, "nativeComputeEmbedding returned null for text len=${text.length} (${i + 1}/${texts.size})")
                     }
@@ -59,7 +60,8 @@ object LlamaEngine {
     internal fun loadResident(modelPath: String): Boolean {
         check(nativeHandle == 0L) { "Embedding model already resident" }
         val start = System.currentTimeMillis()
-        nativeHandle = nativeLoadModel(modelPath)
+        val model = com.newoether.agora.data.recommendedEmbedding(modelPath)
+        nativeHandle = nativeLoadModel(modelPath, model?.modelId == "qwen3-embedding-0.6b")
         if (nativeHandle == 0L) {
             DebugLog.e(TAG, "Failed to load model (${System.currentTimeMillis() - start}ms)")
             return false
