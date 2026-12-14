@@ -1,0 +1,10 @@
+<resources>
+    <string name="message_navigation">Navegação entre mensagens</string>
+    <string name="message_navigation_rail">Botões de rolagem</string>
+    <string name="message_navigation_rail_desc">Mostrar atalhos à direita ao rolar a conversa.</string>
+    <string name="previous_user_message">Mensagem anterior do usuário</string>
+    <string name="next_user_message">Próxima mensagem do usuário</string>
+    <string name="navigation_user">Você</string>
+    <string name="navigation_assistant">Assistente</string>
+    <string name="read_full_message">Ler mensagem completa</string>
+</resources>

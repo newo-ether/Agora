@@ -27,6 +27,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.newoether.agora.R
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.Participant
+import com.newoether.agora.ui.chat.message.withAskUserDisplayText
 import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import kotlinx.coroutines.*
@@ -47,11 +48,13 @@ internal fun BoxScope.MessageNavigator(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val turns = nav.turns
-    val rows = remember(turns) { turns.flatMap { it.messages } }
+    val rows by remember(turns) {
+        lazy(LazyThreadSafetyMode.NONE) { turns.flatMap { it.messages } }
+    }
     val presses = remember(nav) { List(4) { MutableInteractionSource() } }
     val down = presses.map { it.collectIsPressedAsState().value }.any { it }
     val dragging by list.interactionSource.collectIsDraggedAsState()
-    val ready = !blocked && rows.isNotEmpty()
+    val ready = !blocked && turns.isNotEmpty()
     val rail = enabled && ready && !nav.indexOpen
     LaunchedEffect(nav, ready, nav.indexOpen, dragging, enabled) {
         if (!ready || nav.indexOpen || dragging) nav.reset()
@@ -86,7 +89,7 @@ internal fun BoxScope.MessageNavigator(
             nav.phase = RailPhase.Hidden
         }
     }
-    val current by remember(nav, list, rows) {
+    val current by remember(nav, list, turns) {
         derivedStateOf { if (nav.visible || nav.indexOpen) nav.current(list, rows) else -1 }
     }
     fun go(target: ChatMessage?, fromRail: Boolean = true) {
@@ -185,7 +188,13 @@ private fun NavigationIndex(
                         val payload by remember(row.id, observe) { observe(row.id) }.collectAsState(initial = null)
                         val message = payload ?: row
                         val user = message.participant == Participant.USER
-                        val text = remember(message) { message.text.take(320).replace(Regex("\\s+"), " ").trim() }
+                        val unanswered = stringResource(R.string.message_source_unanswered)
+                        val text = remember(message, unanswered) {
+                            val preview = message.withAskUserDisplayText(unanswered).text.take(320)
+                                .dropLastWhile { it.isHighSurrogate() }
+                                .replace(Regex("\\s+"), " ").trim()
+                            preview.ifBlank { message.attachmentMeta?.items?.firstOrNull()?.fileName.orEmpty() }
+                        }
                         Box(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                 .clickable { onSelect(row) }.padding(vertical = 4.dp),

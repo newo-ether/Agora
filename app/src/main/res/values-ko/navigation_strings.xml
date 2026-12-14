@@ -1,0 +1,10 @@
+<resources>
+    <string name="message_navigation">메시지 탐색</string>
+    <string name="message_navigation_rail">메시지 스크롤 버튼</string>
+    <string name="message_navigation_rail_desc">채팅을 스크롤할 때 오른쪽에 바로가기를 표시합니다.</string>
+    <string name="previous_user_message">이전 사용자 메시지</string>
+    <string name="next_user_message">다음 사용자 메시지</string>
+    <string name="navigation_user">나</string>
+    <string name="navigation_assistant">어시스턴트</string>
+    <string name="read_full_message">전체 메시지 읽기</string>
+</resources>

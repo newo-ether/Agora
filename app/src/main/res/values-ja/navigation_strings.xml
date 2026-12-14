@@ -1,0 +1,10 @@
+<resources>
+    <string name="message_navigation">メッセージナビゲーション</string>
+    <string name="message_navigation_rail">スクロールボタン</string>
+    <string name="message_navigation_rail_desc">チャットのスクロール中に右側にショートカットを表示します。</string>
+    <string name="previous_user_message">前のユーザーメッセージ</string>
+    <string name="next_user_message">次のユーザーメッセージ</string>
+    <string name="navigation_user">あなた</string>
+    <string name="navigation_assistant">アシスタント</string>
+    <string name="read_full_message">全文を読む</string>
+</resources>

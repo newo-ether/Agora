@@ -1,0 +1,10 @@
+<resources>
+    <string name="message_navigation">التنقل بين الرسائل</string>
+    <string name="message_navigation_rail">أزرار تمرير الرسائل</string>
+    <string name="message_navigation_rail_desc">إظهار أزرار الاختصار عند التمرير في المحادثة.</string>
+    <string name="previous_user_message">رسالة المستخدم السابقة</string>
+    <string name="next_user_message">رسالة المستخدم التالية</string>
+    <string name="navigation_user">أنت</string>
+    <string name="navigation_assistant">المساعد</string>
+    <string name="read_full_message">قراءة الرسالة كاملة</string>
+</resources>

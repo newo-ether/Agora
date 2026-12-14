@@ -1,0 +1,10 @@
+<resources>
+    <string name="message_navigation">Điều hướng tin nhắn</string>
+    <string name="message_navigation_rail">Nút cuộn tin nhắn</string>
+    <string name="message_navigation_rail_desc">Hiện phím tắt bên phải khi cuộn cuộc trò chuyện.</string>
+    <string name="previous_user_message">Tin nhắn trước của người dùng</string>
+    <string name="next_user_message">Tin nhắn tiếp theo của người dùng</string>
+    <string name="navigation_user">Bạn</string>
+    <string name="navigation_assistant">Trợ lý</string>
+    <string name="read_full_message">Đọc toàn bộ tin nhắn</string>
+</resources>
