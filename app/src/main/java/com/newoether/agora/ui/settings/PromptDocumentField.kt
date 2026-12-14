@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import android.content.ClipData
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +28,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextLayoutResult
@@ -133,28 +137,30 @@ internal fun PromptDocumentField(
                 Switch(checked = plain, onCheckedChange = null)
             }
         }
-        BasicTextField(
-            state = document.state,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp)
-                .nestedScroll(EditorScrollBoundary),
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
-            cursorBrush = SolidColor(if (error) colors.error else colors.primary),
-            interactionSource = interaction,
-            scrollState = scroll,
-            outputTransformation = output,
-            onTextLayout = { layout = it },
-            decorator = { inner ->
-                decoration.Decoration {
-                    // Stay inside Material's content insets. Read actual shaped lines during
-                    // draw so wrapping, font scale and scroll never alter editing offsets.
-                    Box(Modifier.drawBehind {
-                        if (plain) return@drawBehind
-                        val result = layout?.invoke() ?: return@drawBehind
-                        drawVariables(result, scroll.value.toFloat(), colors.secondaryContainer)
-                    }) { inner() }
-                }
-            },
-        )
+        CompositionLocalProvider(LocalClipboard provides promptClipboard(document, plain)) {
+            BasicTextField(
+                state = document.state,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp)
+                    .nestedScroll(EditorScrollBoundary),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
+                cursorBrush = SolidColor(if (error) colors.error else colors.primary),
+                interactionSource = interaction,
+                scrollState = scroll,
+                outputTransformation = output,
+                onTextLayout = { layout = it },
+                decorator = { inner ->
+                    decoration.Decoration {
+                        // Stay inside Material's content insets. Read actual shaped lines during
+                        // draw so wrapping, font scale and scroll never alter editing offsets.
+                        Box(Modifier.drawBehind {
+                            if (plain) return@drawBehind
+                            val result = layout?.invoke() ?: return@drawBehind
+                            drawVariables(result, scroll.value.toFloat(), colors.secondaryContainer)
+                        }) { inner() }
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -175,6 +181,33 @@ private fun DrawScope.drawVariables(result: TextLayoutResult, top: Float, color:
                     val box = result.getPathForRange(start, end).getBounds()
                     drawRoundRect(color, box.topLeft, box.size, radius)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Foundation copies visual text and collapses the selection (or cuts it) before writing
+ * to Clipboard. Keep the last composed source range and slice it only on a clipboard write.
+ * Reads still go straight to Android. OutputTransformation renders pasted markers on the next layout.
+ */
+@Composable
+private fun promptClipboard(document: PromptDocument, plain: Boolean): Clipboard {
+    val base = LocalClipboard.current
+    val source = document.state.text
+    val range = document.state.selection
+    val selectedSource by rememberUpdatedState {
+        if (plain || range.collapsed) null else source.subSequence(range.min, range.max).toString()
+    }
+    return remember(base, document) {
+        object : Clipboard by base {
+            override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+                val data = clipEntry?.clipData
+                val selected = if (data?.itemCount == 1 && data.getItemAt(0).text != null) selectedSource() else null
+                base.setClipEntry(
+                    if (selected != null) ClipEntry(ClipData.newPlainText(data?.description?.label, selected))
+                    else clipEntry,
+                )
             }
         }
     }

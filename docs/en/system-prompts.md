@@ -12,6 +12,8 @@ New prompts start from either **Blank** or **Default**. The editor has three ord
 
 Use **Add Variable** to insert a rounded label at the cursor. **Plain Text** shows the same template with double braces. **User Message** and **Assistant Reply** mark where the original text goes. Each of these two templates needs exactly one `{{prompt}}` to save.
 
+Copying or cutting a label puts its source, such as `{{date}}`, on the clipboard. When you paste, the rich editor turns recognized variables into labels. Plain Text keeps the braces visible. To show a literal variable name, paste `\{{date}}`.
+
 `{{memory_catalog}}` lists memory names and descriptions when saved-memory access and the memory tools are enabled.
 
 Context variables include `{{time}}`, `{{date}}`, `{{sent_time}}`, `{{sent_date}}`, `{{active_memory}}`, `{{skill_catalog}}`, `{{current_model_id}}`, and `{{message_model_id}}`. `{{current_model_id}}` is the model selected for the outbound request. `{{message_model_id}}` is resolved separately for each ordinary historical message from the model that created it, and is empty when that message has no model identity. The legacy `{{model_id}}` remains readable as an alias of `{{current_model_id}}` but is no longer offered for new templates.

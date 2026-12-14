@@ -1,6 +1,8 @@
 package com.newoether.agora.ui.settings
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
@@ -20,6 +22,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.data.PredefinedVariables
 import com.newoether.agora.data.PromptItemType
@@ -37,11 +40,12 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], application = Application::class, qualifiers = "en-w400dp-h900dp-mdpi")
 class PromptDocumentFieldTest {
     @get:Rule val compose = createComposeRule()
+    private lateinit var document: PromptDocument
     private lateinit var view: View
     private lateinit var outer: ScrollState
     private val chipColor = Color(0xff00ff00)
     private fun host(body: String) {
-        val document = PromptDocument(listOf(
+        document = PromptDocument(listOf(
             PredefinedVariables.promptItem(),
             PromptTemplateItem(type = PromptItemType.CUSTOM, value = body),
         ), message = true)
@@ -52,7 +56,9 @@ class PromptDocumentFieldTest {
                 outer = rememberScrollState(100)
                 Column(Modifier.fillMaxSize().verticalScroll(outer)) {
                     Spacer(Modifier.height(160.dp))
-                    PromptDocumentField(document, plain, { plain = it }, {}, { "User Message" })
+                    PromptDocumentField(document, plain, { plain = it }, {}) {
+                        if (it == PredefinedVariables.PROMPT) "User Message" else "Variable"
+                    }
                     Spacer(Modifier.fillMaxWidth().height(1200.dp).testTag("outside"))
                 }
             }
@@ -60,15 +66,72 @@ class PromptDocumentFieldTest {
         compose.waitForIdle()
     }
 
+    private fun layout(): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+            it(results)
+        }
+        return results.single()
+    }
+
+    private val clipboard get() = view.context.getSystemService(ClipboardManager::class.java)!!
+
+    @Test fun richCopyCutAndPasteUseSourceAndPreserveLiteralContent() {
+        host("")
+        val field = compose.onNode(hasSetTextAction())
+        field.performClick()
+        val raw = "A {{time}}{{date}}\n\\{{time}} {{unknown}} {{prompt}} Z"
+        compose.runOnIdle {
+            document.state.edit { selection = TextRange(0, length) }
+            clipboard.setPrimaryClip(ClipData.newPlainText("fixture", raw))
+        }
+        field.performSemanticsAction(SemanticsActions.PasteText) { it() }
+        compose.waitForIdle()
+        assertEquals(raw, document.state.text.toString())
+        assertEquals(3, layout().layoutInput.text.spanStyles.size)
+        assertTrue(layout().layoutInput.text.text.contains("{{time}} {{unknown}}"))
+        compose.runOnIdle { document.state.edit { selection = TextRange(0, length) } }
+        field.performSemanticsAction(SemanticsActions.CopyText) { it() }
+        compose.runOnIdle {
+            assertEquals(raw, clipboard.primaryClip!!.getItemAt(0).text.toString())
+            // Both chips have the same visible label. Only the source identifies the second one.
+            document.state.edit { selection = TextRange(raw.indexOf("{{date}}"), raw.indexOf("\n")) }
+        }
+        field.performSemanticsAction(SemanticsActions.CopyText) { it() }
+        compose.runOnIdle {
+            assertEquals("{{date}}", clipboard.primaryClip!!.getItemAt(0).text.toString())
+            document.state.edit { selection = TextRange(raw.indexOf("\n"), 2) }
+        }
+        field.performSemanticsAction(SemanticsActions.CutText) { it() }
+        compose.runOnIdle {
+            assertEquals("{{time}}{{date}}", clipboard.primaryClip!!.getItemAt(0).text.toString())
+            assertEquals(raw.replace("{{time}}{{date}}", ""), document.state.text.toString())
+        }
+        field.performSemanticsAction(SemanticsActions.PasteText) { it() }
+        compose.waitForIdle()
+        assertEquals(raw, document.state.text.toString())
+        assertEquals(3, layout().layoutInput.text.spanStyles.size)
+    }
+
+    @Test fun plainPasteStaysLiteralUntilRichModeIsSelected() {
+        host("")
+        compose.onNode(isToggleable()).performClick()
+        val field = compose.onNode(hasSetTextAction())
+        field.performClick()
+        compose.runOnIdle {
+            document.state.edit { selection = TextRange(length) }
+            clipboard.setPrimaryClip(ClipData.newPlainText("fixture", "{{date}}"))
+        }
+        field.performSemanticsAction(SemanticsActions.PasteText) { it() }
+        assertEquals("{{prompt}}{{date}}", layout().layoutInput.text.text)
+        assertTrue(layout().layoutInput.text.spanStyles.isEmpty())
+        compose.onNode(isToggleable()).performClick()
+        assertEquals(2, layout().layoutInput.text.spanStyles.size)
+        assertEquals("{{prompt}}{{date}}", document.state.text.toString())
+    }
+
     @Test fun plainTextPreservesTheRichEditorBodyTypography() {
         host(" Body text")
-        fun layout(): TextLayoutResult {
-            val results = mutableListOf<TextLayoutResult>()
-            compose.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
-                it(results)
-            }
-            return results.single()
-        }
         val rich = layout().layoutInput
         compose.onNode(isToggleable()).performClick()
         val plain = layout().layoutInput

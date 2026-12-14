@@ -293,6 +293,9 @@ glyph layout. The Plain Text switch has one pill-shaped hit area including its l
 the Settings Memory document icon for Memory Catalog. Picker, chip and preview identify the user
 message or assistant reply for the current role. Each message template still requires one `{{prompt}}`.
 
+Copy and cut use the exact selected source, including escapes. Both modes paste into the same
+source buffer. Only rich mode renders recognized, unescaped markers as labels.
+
 ## Structure and spacing
 
 Advanced generation uses an explicit-save editor. Reset, including the bottom Reset action, clears
