@@ -2074,11 +2074,15 @@ The four buttons each have a 48 dp circular ripple. Use the existing top and bot
 and seek controller. Previous and next skip everything except real user messages.
 
 More → Message Navigation remains available with the buttons off. Its full-screen list renders
-one line per message and observes visible payloads. Choosing an entry closes the list and seeks
+one line per message and observes visible payloads. Omit standalone stop and error labels,
+including legacy errors. Keep partial answer text when it arrives. Never use a provider ID as
+a placeholder. Choosing an entry closes the list and seeks
 by message ID, including the offset of an assistant reply inside a turn after hydration. Use a
 filled highlight from the moment a target is chosen through arrival, then fade it out. Tint the
 user bubble itself and use the rounded 20 dp selection background for a reply. The index uses the
-docked Settings title bar, a circular back button and a filled current row. Reduced Motion skips spatial transitions.
+docked Settings title bar, a circular back button and a filled current bubble. The whole row
+remains tappable. Only the rounded message bubble draws the press ripple, including when the
+tap lands in the row margin. Reduced Motion skips spatial transitions.
 New touches interrupt a seek. No second scroll owner or blocking overlay is involved.
 
 ## 15. Verification

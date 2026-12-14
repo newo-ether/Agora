@@ -16,8 +16,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.data.PredefinedVariables
 import com.newoether.agora.data.PromptItemType
@@ -56,6 +58,22 @@ class PromptDocumentFieldTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    @Test fun plainTextPreservesTheRichEditorBodyTypography() {
+        host(" Body text")
+        fun layout(): TextLayoutResult {
+            val results = mutableListOf<TextLayoutResult>()
+            compose.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+                it(results)
+            }
+            return results.single()
+        }
+        val rich = layout().layoutInput
+        compose.onNode(isToggleable()).performClick()
+        val plain = layout().layoutInput
+        assertTrue(plain.text.text.contains("{{prompt}}"))
+        assertEquals(rich.style, plain.style)
     }
 
     @Test fun draggingPastEitherBoundaryDoesNotMoveThePage() {

@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
@@ -138,10 +137,7 @@ internal fun PromptDocumentField(
             state = document.state,
             modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp)
                 .nestedScroll(EditorScrollBoundary),
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                color = colors.onSurface,
-                fontFamily = if (plain) FontFamily.Monospace else MaterialTheme.typography.bodyMedium.fontFamily,
-            ),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
             cursorBrush = SolidColor(if (error) colors.error else colors.primary),
             interactionSource = interaction,
             scrollState = scroll,

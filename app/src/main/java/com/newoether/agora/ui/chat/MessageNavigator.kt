@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -29,7 +30,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.newoether.agora.R
 import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
+import com.newoether.agora.ui.chat.message.assistantErrorContent
+import com.newoether.agora.ui.chat.message.isVisibleAnswerSegment
 import com.newoether.agora.ui.chat.message.withAskUserDisplayText
 import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
@@ -201,14 +205,13 @@ private fun NavigationIndex(
                         val user = message.participant == Participant.USER
                         val unanswered = stringResource(R.string.message_source_unanswered)
                         val text = remember(message, unanswered) {
-                            val preview = message.withAskUserDisplayText(unanswered).text.take(320)
-                                .dropLastWhile { it.isHighSurrogate() }
-                                .replace(Regex("\\s+"), " ").trim()
-                            preview.ifBlank { message.attachmentMeta?.items?.firstOrNull()?.fileName.orEmpty() }
-                        }
+                            message.navigationPreview(unanswered)
+                        } ?: return@itemsIndexed
+                        val interaction = remember(row.id) { MutableInteractionSource() }
                         Box(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .clickable { onSelect(row) }.padding(vertical = 4.dp),
+                                .clickable(interactionSource = interaction, indication = null) { onSelect(row) }
+                                .padding(vertical = 4.dp),
                             contentAlignment = if (user) Alignment.CenterEnd else Alignment.CenterStart,
                         ) {
                             Surface(
@@ -221,9 +224,13 @@ private fun NavigationIndex(
                                 contentColor = if (user) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                             ) {
                                 Text(
-                                    text.ifEmpty { message.modelName ?: if (user) stringResource(R.string.navigation_user)
+                                    text.ifEmpty { if (user) stringResource(R.string.navigation_user)
                                         else stringResource(R.string.navigation_assistant) },
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    // Surface clips the centered ripple to the bubble. Row presses
+                                    // use different coordinates, especially on right-aligned messages.
+                                    modifier = Modifier
+                                        .indication(interaction, ripple(bounded = false))
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -233,4 +240,22 @@ private fun NavigationIndex(
             }
         }
     }
+}
+
+/** Null omits a status-only entry. Keep observing its ID since a stub can acquire a partial answer. */
+internal fun ChatMessage.navigationPreview(unanswered: String): String? {
+    if (participant == Participant.ERROR) return null
+    val body = if (participant == Participant.MODEL && (status == MessageStatus.STOPPED || status == MessageStatus.ERROR)) {
+        val parts = segments.orEmpty()
+        val error = assistantErrorContent(this, parts, fallbackErrorText = "")
+        val answer = if (error == null) text else error.answerText
+        answer?.takeIf { it.isNotBlank() }
+            ?: parts.firstOrNull { it.isVisibleAnswerSegment() }?.content
+            ?: return null
+    } else {
+        withAskUserDisplayText(unanswered).text
+    }
+    return body.take(320).dropLastWhile { it.isHighSurrogate() }
+        .replace(Regex("\\s+"), " ").trim()
+        .ifBlank { attachmentMeta?.items?.firstOrNull()?.fileName.orEmpty() }
 }

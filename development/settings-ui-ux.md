@@ -286,7 +286,8 @@ Revised 2026-11-22 (owner-approved): request ledger, statistics-card layout, in-
 
 ## System prompt editor
 
-Rich and plain views edit one source. The field consumes leftover vertical drag and fling distance.
+Rich and plain views edit one source with identical body typography. The field consumes leftover
+vertical drag and fling distance.
 Material decoration surrounds the scrollable text, and rounded variable backgrounds track the actual
 glyph layout. The Plain Text switch has one pill-shaped hit area including its label. The picker uses
 the Settings Memory document icon for Memory Catalog. Picker, chip and preview identify the user
