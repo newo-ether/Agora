@@ -357,12 +357,19 @@ The two screens share a presentation layer. Their sources of truth differ.
 | Timeline | Selected local branch and live Run | Verified Filo session, groups of native message IDs and revisions |
 | Ask User | Local pending requests | Current native question and turn, with replies bound to that request |
 | Todo | Conversation checklist | Optional structured plan for the current turn |
-| Goal | — | Independent thread objective and status |
+| Goal | Conversation objective and status | Independent thread objective and status |
 
 `ConversationInteractionHost` owns drafts, paging, folding and reveal events.
 `ConversationToolsRow` measures the floating controls above the composer and reports
 the space needed for messages and the scroll button. Both progress capsules use
 `ConversationTodoBar` and its sheet. A Goal can outlive multiple turn plans.
+
+Room 51 adds an optional conversation goal. Goal and Todo writes share the active Run/pass
+check and the Plan permission group. The next Run can project its frozen plan immediately
+after the last successful summary. This projection never changes the stored summary.
+Remote uses the ordering of each authoritative overlapping packet, including delayed
+messages. Its window estimate alone cannot identify compacted messages.
+
 Only an outstanding question can submit an answer. An earlier structured reply
 becomes a read-only `MessageSource.askUser` after its fragments are joined.
 
@@ -382,6 +389,11 @@ that resumes during transcription and withholds incomplete turns on failure.
 and decision to resume reading or send the interruption. System speech recognition
 uses a separate loop. Keep the session check at asynchronous boundaries so an
 old callback cannot submit into a later call.
+
+Read-aloud and streaming playback share the speech preprocessor. It removes private
+citation markers before speech chunking. Streaming holds incomplete markers, consumes
+symbol-only spans without enqueueing them and preserves the remaining audio queue when
+a cloud engine explicitly reports that a fragment cannot be synthesized.
 
 ## 6. Providers and tools
 
