@@ -275,7 +275,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
     int32_t callback_tokens = 0;
     std::string utf8_pending;
     std::string callback_buffer;
-    NativeChatParser parser(metadata);
+    NativeChatParser parser(metadata, handle->vocab);
     const char * stop_reason = nullptr;
     std::string failure;
     bool consumer_closed = false;
@@ -325,6 +325,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
         handle->decoded_tokens.push_back(new_token_id);
         generated++;
 
+        parser.pending.append(piece, new_token_id);
         utf8_pending.append(piece);
         const size_t complete_len = utf8_complete_prefix_len(utf8_pending);
         if (complete_len > 0) {
