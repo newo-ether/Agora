@@ -125,28 +125,22 @@ fun WelcomeScreen(
     val motionPolicy = LocalAgoraMotionPolicy.current
 
     // ── Onboarding state ──
-    val builtInProviders = listOf(
-        Constants.PROVIDER_GOOGLE, Constants.PROVIDER_OPENAI, Constants.PROVIDER_ANTHROPIC,
-        Constants.PROVIDER_CHATGPT, Constants.PROVIDER_DEEPSEEK_ACCOUNT,
-        Constants.PROVIDER_DEEPSEEK, Constants.PROVIDER_QWEN, Constants.PROVIDER_GROQ,
-        Constants.PROVIDER_OLLAMA, Constants.PROVIDER_OPEN_ROUTER, Constants.PROVIDER_OPENCODE_GO
-    )
     val customProviders by viewModel.settings.customProviders.collectAsState()
-    val allProviders = (listOf(Constants.PROVIDER_LOCAL) + builtInProviders + customProviders.map { it.name } + "Custom").distinct()
+    val allProviders = (onboardingProviders + customProviders.map { it.name } + "Custom").distinct()
     var selectedProvider by remember { mutableStateOf<String?>(null) }
     val container = remember { (context.applicationContext as com.newoether.agora.AgoraApplication).requireContainer() }
     val accountProviders = remember {
         listOf(Constants.PROVIDER_CHATGPT, Constants.PROVIDER_DEEPSEEK_ACCOUNT)
             .associateWith { requireNotNull(container.oauthAccount(it)) }
     }
-    val configuredAccounts = accountProviders.filterValues { it.state.collectAsState().value.signedIn }.keys
+    val accountStates = accountProviders.mapValues { it.value.state.collectAsState().value }
+    val configuredAccounts = accountStates.filterValues { it.signedIn }.keys
     val providerName = selectedProvider.orEmpty()
-    val account = accountProviders[providerName]
+    val account = accountStates[providerName]
     // True for any user-defined endpoint (the "Custom" slot or an already-created
     // provider). Its selected wire protocol determines request and response handling.
     val isCustomProvider = selectedProvider != null &&
-        selectedProvider != Constants.PROVIDER_LOCAL && selectedProvider != Constants.PROVIDER_OLLAMA &&
-        selectedProvider !in builtInProviders
+        selectedProvider !in onboardingProviders
     var apiKeyText by remember { mutableStateOf("") }
     var baseUrlText by remember { mutableStateOf("") }
     var customProtocol by remember { mutableStateOf(CustomEndpointProtocol.OPENAI) }
@@ -172,7 +166,7 @@ fun WelcomeScreen(
                 if (!url.isNullOrBlank()) apiKeyText = url
             }
             p == Constants.PROVIDER_LOCAL -> { /* no pre-fill */ }
-            p != "Custom" && p !in builtInProviders -> {
+            p != "Custom" && p !in onboardingProviders -> {
                 // Existing custom provider: pre-fill both its URL and key.
                 existingProviderUrls[p]?.takeIf { it.isNotBlank() }?.let { baseUrlText = it }
                 existingApiKeys.find { it.provider == p }?.key?.takeIf { it.isNotBlank() }?.let { apiKeyText = it }
@@ -434,21 +428,18 @@ fun WelcomeScreen(
                                     configuredProviders = configuredAccounts + existingApiKeys.map { it.provider }.toSet() + existingProviderUrls.filter { it.value.isNotBlank() }.keys
                                 )
                                 PAGE_API_KEY -> if (account != null) {
-                                    Column(
-                                        Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                                            .alpha(contentAlpha).verticalScroll(rememberScrollState())
-                                    ) {
-                                        androidx.compose.runtime.key(providerName) {
-                                            com.newoether.agora.ui.settings.ProviderAccountSettings(
-                                                account = account,
-                                                onSignIn = {
-                                                    viewModel.settings.addBuiltInProvider(providerName)
-                                                    container.launchAccountAction(providerName, signIn = true)
-                                                },
-                                                onSignOut = { container.launchAccountAction(providerName, signIn = false) },
-                                                onCancel = { container.cancelAccountAction(providerName) },
-                                            )
-                                        }
+                                    androidx.compose.runtime.key(providerName) {
+                                        OnboardingAccountPage(
+                                            provider = providerName,
+                                            state = account,
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).alpha(contentAlpha),
+                                            onSignIn = {
+                                                viewModel.settings.addBuiltInProvider(providerName)
+                                                container.launchAccountAction(providerName, signIn = true)
+                                            },
+                                            onSignOut = { container.launchAccountAction(providerName, signIn = false) },
+                                            onCancel = { container.cancelAccountAction(providerName) },
+                                        )
                                     }
                                 } else ApiKeyPage(
                                     provider = selectedProvider,
@@ -513,14 +504,16 @@ fun WelcomeScreen(
                         Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp).alpha(contentAlpha)) {
                             val page = pages[index]
                             val title = when {
-                                index == PAGE_API_KEY && account != null -> providerName
+                                index == PAGE_API_KEY && account != null -> stringResource(R.string.provider_account)
                                 index == PAGE_API_KEY && selectedProvider == Constants.PROVIDER_LOCAL -> stringResource(R.string.onboarding_gguf_title)
                                 index == PAGE_API_KEY && selectedProvider == Constants.PROVIDER_OLLAMA -> stringResource(R.string.onboarding_server_url_title)
                                 index == PAGE_API_KEY && isCustomProvider -> stringResource(R.string.onboarding_custom_title)
                                 else -> page.title
                             }
                             val desc = when {
-                                index == PAGE_API_KEY && account != null -> stringResource(R.string.provider_account_desc)
+                                index == PAGE_API_KEY && account != null -> stringResource(
+                                    if (account.signedIn) R.string.provider_account_signed_in else R.string.provider_account_desc
+                                )
                                 index == PAGE_API_KEY && selectedProvider == Constants.PROVIDER_LOCAL -> stringResource(R.string.onboarding_gguf_desc)
                                 index == PAGE_API_KEY && selectedProvider == Constants.PROVIDER_OLLAMA -> stringResource(R.string.onboarding_ollama_desc)
                                 index == PAGE_API_KEY && isCustomProvider -> stringResource(R.string.onboarding_custom_desc)
