@@ -9,15 +9,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DefaultSystemPromptRenderingTest {
+    @Test fun catalogUpgradePreservesCustomizations() {
+        val old = DefaultSystemPrompt.versionBeforeMemoryCatalog()
+        assertTrue(DefaultSystemPrompt.isUnmodifiedPreviousVersion(old))
+        assertFalse(DefaultSystemPrompt.isUnmodifiedPreviousVersion(old.copy(systemItems = old.systemItems + text("extra"))))
+    }
+
     @Test
     fun defaultHasStaticPolicyAndEditableHtmlGuidanceThenCatalogAndMemoryBlocks() {
         val items = DefaultSystemPrompt.create(Locale.ENGLISH).systemItems
         assertEquals(
             listOf(PromptItemType.CUSTOM, PromptItemType.PREDEFINED, PromptItemType.CUSTOM,
-                PromptItemType.PREDEFINED, PromptItemType.CUSTOM),
+                PromptItemType.PREDEFINED, PromptItemType.CUSTOM, PromptItemType.PREDEFINED, PromptItemType.CUSTOM),
             items.map { it.type },
         )
-        assertEquals(listOf("skill_catalog", "active_memory"),
+        assertEquals(listOf("memory_catalog", "skill_catalog", "active_memory"),
             items.filter { it.type == PromptItemType.PREDEFINED }.map { it.value })
         assertEquals(listOf("Response", "Tools", "Memory", "Skills", "Past conversations", "Web",
             "Devices", "Subagents and automation", "Asking the user", "Interactive HTML preview", "Media links"),
@@ -82,7 +88,7 @@ class DefaultSystemPromptRenderingTest {
         assertEquals(expected, PredefinedVariables.compile(items, values))
         assertFalse(expected.contains("\n\n\n"))
 
-        val current = DefaultSystemPrompt.create(Locale.ENGLISH).systemItems
+        val current = DefaultSystemPrompt.versionBeforeMemoryCatalog().systemItems
         val expectedCurrent = expected.replace("\n\n<skill_catalog>",
             HtmlPreviewGuidance.text + MarkdownMediaGuidance.text + "\n\n<skill_catalog>")
         assertEquals(expectedCurrent, PredefinedVariables.compile(current, values, emptyMap()))

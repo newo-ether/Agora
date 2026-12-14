@@ -38,6 +38,42 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class GenerationToolExecutorTest {
     @Test
+    fun planCatalogIncludesEveryEnabledProviderAndCanReenableTheGroup() {
+        val repository = io.mockk.mockk<com.newoether.agora.data.repository.ConversationRepository>()
+        val executor = GenerationToolExecutor.forTest(
+            listOf(
+                com.newoether.agora.tool.TodoToolProvider(repository),
+                com.newoether.agora.tool.GoalToolProvider(repository),
+            ),
+        )
+        val plan = SessionToolGroup.TODO
+        for (todo in listOf(true, false)) for (goal in listOf(true, false)) {
+            val context = GenerationContext(conversationId = "c", todoEnabled = todo, goalEnabled = goal)
+            val expected = buildList {
+                if (todo) addAll(listOf("todo_read", "todo_update"))
+                if (goal) addAll(listOf("goal_read", "goal_update"))
+            }
+            assertEquals(expected, executor.definitions(context).map { it.function.name })
+            assertTrue(executor.sessionToolGroups(context, lowContextMode = true)[plan].isNullOrEmpty())
+            for (off in listOf(false, true)) {
+                val preview = if (off) context.copy(disabledToolGroups = setOf(plan.id)) else context
+                val catalog = SessionToolCatalog.build(
+                    modelId = "openai:gpt-5",
+                    context = preview,
+                    definitionsByGroup = executor.sessionToolGroups(preview),
+                )
+                val row = catalog.groups.single { it.group == plan }
+                assertEquals(expected, row.tools.map { it.name })
+                assertEquals(expected.isNotEmpty(), row.tokens > 0)
+                assertEquals(expected.size, catalog.totalToolCount)
+                assertEquals(executor.definitions(preview).size, catalog.enabledToolCount)
+                assertEquals(expected.isEmpty(), row.unavailable != null)
+                if (expected.isNotEmpty()) assertTrue(catalog.disabledIds(setOf(plan)).isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun `MCP null absent and blank errors remain successful`() {
         val payloads = listOf(
             """{"ok":true,"error":null,"data":{"fields":3,"methods":9}}""",

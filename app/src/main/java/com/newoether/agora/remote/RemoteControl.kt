@@ -39,6 +39,16 @@ internal class RemoteControl(
         }
     }
 
+    fun answer(owner: String, reply: RemoteQuestionReply) {
+        val state = mutableState.value
+        val session = state.session ?: return
+        val runtime = state.runtime ?: return
+        if (owner != state.accessOwner || !state.verifiedSessionAccess || !state.canSend ||
+            !runtime.isRunning || runtime.activeTurnId != reply.turnId ||
+            runtime.question?.id != reply.requestId) return
+        run(snapshot = state) { it.answer(session.id, reply) }
+    }
+
     fun run(
         snapshot: RemoteState = mutableState.value, stoppingTurnId: String? = null,
         clientOverride: FiloClient? = null, operation: suspend (FiloClient) -> Unit,

@@ -76,9 +76,9 @@ class WebUiSyncTest {
         "m1" to message("m1", "root", Participant.MODEL, "x \\(a^2\\) y"),
         "m2" to message("m2", "root", Participant.MODEL, "other"),
     )
-    private val todo = MutableStateFlow<String?>(null)
+    private val todo = MutableStateFlow<com.newoether.agora.data.local.PlanColumns?>(null)
     internal val todoDao = mockk<com.newoether.agora.data.local.ChatDao> {
-        every { observeConversationTodo(any()) } returns todo
+        every { observeConversationPlan(any()) } returns todo
         every { observeParentConversationId(any()) } returns flowOf(null)
         every { observeSubagents(any()) } returns flowOf(emptyList())
         every { observeSubagentParentIds(any()) } returns flowOf(emptyList())
@@ -164,20 +164,26 @@ class WebUiSyncTest {
     @Test
     fun todoIsObservedOnlyForTheSelectedOwnerAndCarriesItsSequence() = sync { send, received ->
         received()
-        io.mockk.verify(exactly = 0) { todoDao.observeConversationTodo(any()) }
+        io.mockk.verify(exactly = 0) { todoDao.observeConversationPlan(any()) }
         send("""{"type":"open","conversationId":"a","seq":11}""")
         val opened = received().single { it.type == "todo" }
         assertEquals("a", opened.string("conversationId"))
         assertEquals("11", opened.string("seq"))
-        todo.value = """[{"content":"Check result","status":"in_progress"}]"""
+        todo.value = com.newoether.agora.data.local.PlanColumns(
+            """[{"content":"Check result","status":"in_progress"}]""",
+            """{"objective":"Validate","status":"active"}""",
+        )
         val changed = received().single { it.type == "todo" }
+        assertEquals("Validate", changed["goal"]!!.jsonObject.string("objective"))
         assertEquals("Check result", changed["items"]!!.jsonArray.single().jsonObject.string("content"))
         send("""{"type":"open","seq":12}""")
         val cleared = received().single { it.type == "todo" }
         assertEquals("12", cleared.string("seq"))
-        todo.value = """[{"content":"Late result","status":"completed"}]"""
+        todo.value = com.newoether.agora.data.local.PlanColumns(
+            """[{"content":"Late result","status":"completed"}]""", null,
+        )
         assertTrue(received().none { it.type == "todo" })
-        io.mockk.verify(exactly = 1) { todoDao.observeConversationTodo("a") }
+        io.mockk.verify(exactly = 1) { todoDao.observeConversationPlan("a") }
     }
     @Test fun removedPromptEditorCommandsDoNothingAndExistingSelectionStillRoutes() = sync { send, received ->
         received()
@@ -298,7 +304,7 @@ class WebUiSyncTest {
             googleSearchEnabled = false, thinkingEnabled = true, thinkingLevel = "medium", thinkingBudgetEnabled = false,
             thinkingBudgetTokens = 4096, openAiServiceTierEnabled = true, openAiServiceTier = "priority",
             webSearchEnabled = true, shellEnabled = false, lowContextModeEnabled = true)
-        val controls = com.newoether.agora.presentation.resolveEffectiveConversationControls(null, null, global, com.newoether.agora.util.Constants.PROVIDER_OPENAI, true, emptyList(), null)
+        val controls = com.newoether.agora.presentation.resolveEffectiveConversationControls(null, null, global, com.newoether.agora.util.Constants.PROVIDER_OPENAI, true, emptyList(), nativeContextWindow = null)
         composerState.emit(WebUiComposerState(null, ConversationComposerSubmissionSnapshot(), controls = controls))
         val projected = received().single { it.type == "composer" }["controls"]!!.jsonObject
         assertEquals("true", projected.string("openAiWebSearchAvailable"))

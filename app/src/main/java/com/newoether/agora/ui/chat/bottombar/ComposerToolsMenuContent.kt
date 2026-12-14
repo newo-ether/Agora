@@ -52,6 +52,7 @@ internal fun ComposerToolsMenuContent(
     openAiServiceTierEnabled: Boolean,
     openAiServiceTier: String,
     onOpenAiServiceTierToggle: (Boolean) -> Unit,
+    deepSeekSearch: Boolean = false,
     openAiWebSearchAvailable: Boolean,
     openAiWebSearchEnabled: Boolean,
     onOpenAiWebSearchToggle: (Boolean) -> Unit,
@@ -217,10 +218,12 @@ internal fun ComposerToolsMenuContent(
         )
     }
     if (openAiWebSearchAvailable && isModelValid) {
+        val needsThinking = deepSeekSearch && !thinkingEnabled
         NativeSearchMenuItem(
-            checked = openAiWebSearchEnabled,
-            provider = "OpenAI",
-            enabled = capabilityControlsEnabled,
+            checked = openAiWebSearchEnabled && !needsThinking,
+            provider = if (deepSeekSearch) "DeepSeek" else "OpenAI",
+            hint = if (needsThinking) stringResource(R.string.deepseek_search_requires_thinking) else null,
+            enabled = capabilityControlsEnabled && !needsThinking,
             onCheckedChange = onOpenAiWebSearchToggle,
         )
     }

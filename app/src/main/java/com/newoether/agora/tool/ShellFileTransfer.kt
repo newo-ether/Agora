@@ -36,8 +36,8 @@ internal suspend fun transferShellFile(
     overwrite: Boolean,
     onProgress: (Float) -> Unit = {},
 ): String = withContext(Dispatchers.IO) {
-    source.checkSupport()
-    destination.checkSupport()
+    val sourceDirect = source.checkSupport()
+    val destinationDirect = destination.checkSupport()
     val info = source.info(sourcePath)
     val actualSource = info.transferString("path")
     val size = info.transferLong("size")
@@ -58,29 +58,37 @@ internal suspend fun transferShellFile(
             put("bytes", size); put("source_sha256", hash); put("destination_sha256", hash)
         }.toString()
     }
-    val spool = File.createTempFile("agora-transfer-", ".tmp", source.tempDirectory)
+    // Only the probe may fall back. Once staging starts, never retry a mutation on another route.
+    val direct = size > 0 && sourceDirect && destinationDirect && source.name != destination.name &&
+        destination.probeFrom(source)
+    val spool = if (direct) null else File.createTempFile("agora-transfer-", ".tmp", source.tempDirectory)
     try {
-        val digest = MessageDigest.getInstance("SHA-256")
-        var offset = 0L
-        FileOutputStream(spool).use { output ->
-            while (offset < size) {
-                currentCoroutineContext().ensureActive()
-                val chunk = source.read(actualSource, offset, size)
-                check(chunk.size == minOf(TRANSFER_CHUNK_BYTES.toLong(), size - offset).toInt()) {
-                    "Source returned an invalid transfer chunk"
+        if (spool != null) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            var offset = 0L
+            FileOutputStream(spool).use { output ->
+                while (offset < size) {
+                    currentCoroutineContext().ensureActive()
+                    val chunk = source.read(actualSource, offset, size)
+                    check(chunk.size == minOf(TRANSFER_CHUNK_BYTES.toLong(), size - offset).toInt()) {
+                        "Source returned an invalid transfer chunk"
+                    }
+                    output.write(chunk)
+                    digest.update(chunk)
+                    offset += chunk.size
+                    report(offset)
                 }
-                output.write(chunk)
-                digest.update(chunk)
-                offset += chunk.size
-                report(offset)
+                output.fd.sync()
             }
-            output.fd.sync()
+            check(digest.digest().transferHex().equals(hash, ignoreCase = true)) {
+                "Source changed during transfer; destination was not opened"
+            }
         }
-        check(digest.digest().transferHex().equals(hash, ignoreCase = true)) {
-            "Source changed during transfer; destination was not opened"
-        }
-        val receipt = destination.publish(spool, destinationPath, size, hash, overwrite) { written ->
-            report(size + written)
+        val reader: ((Long) -> JsonObject)? = if (direct) {
+            { offset -> source.sealChunk(actualSource, offset, size) }
+        } else null
+        val receipt = destination.publish(spool, destinationPath, size, hash, overwrite, reader) { written ->
+            report(if (direct) 2 * written else size + written)
         }
         check(receipt.transferString("state") == "committed" &&
             receipt.transferLong("size") == size && receipt.transferString("sha256").equals(hash, true)) {
@@ -88,6 +96,7 @@ internal suspend fun transferShellFile(
         }
         buildJsonObject {
             put("type", "file_transfer")
+            put("direct", direct)
             put("ok", true)
             put("source_server", source.name)
             put("source_path", actualSource)
@@ -99,7 +108,7 @@ internal suspend fun transferShellFile(
             put("status", receipt["status"]?.jsonPrimitive?.content ?: "copied")
         }.toString()
     } finally {
-        spool.delete()
+        spool?.delete()
     }
 }
 
@@ -118,14 +127,36 @@ internal class FileTransferEndpoint(
         else source == destination
     }
 
-    suspend fun checkSupport() {
+    suspend fun checkSupport(): Boolean {
         if (client != null) {
             val capabilities = client.transferPost("capabilities", "{}")
             check(capabilities.transferLong("chunk_bytes") == TRANSFER_CHUNK_BYTES.toLong() &&
                 capabilities.transferLong("max_bytes") >= TRANSFER_MAX_BYTES) {
                 "Incompatible Conch file_transfer protocol; update Conch"
             }
-        } else check(sandbox?.isAvailable() == true) { "Local Sandbox is unavailable" }
+            return capabilities["direct"]?.jsonPrimitive?.content == "true" && client.canDelegateTransfer
+        }
+        check(sandbox?.isAvailable() == true) { "Local Sandbox is unavailable" }
+        return false
+    }
+
+    suspend fun probeFrom(source: FileTransferEndpoint): Boolean = try {
+        val payload = buildJsonObject { put("peer", checkNotNull(source.client).sealTransferRead(true, "{}")) }
+        checkNotNull(client).transferPost("probe", payload.toString(), callTimeoutMillis = 5000).get("direct")?.jsonPrimitive?.content == "true"
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        currentCoroutineContext().ensureActive()
+        false
+    }
+
+    fun sealChunk(path: String, offset: Long, size: Long): JsonObject {
+        val payload = buildJsonObject {
+            put("path", path)
+            put("offset", offset)
+            put("size", size)
+        }
+        return checkNotNull(client).sealTransferRead(false, payload.toString())
     }
 
     private fun localFile(path: String): File {
@@ -175,14 +206,16 @@ internal class FileTransferEndpoint(
     }
 
     suspend fun publish(
-        spool: File,
+        spool: File?,
         path: String,
         size: Long,
         hash: String,
         overwrite: Boolean,
+        directReader: ((Long) -> JsonObject)? = null,
         onWritten: (Long) -> Unit = {},
     ): JsonObject {
-        val remote = client ?: return publishLocal(spool, path, size, hash, overwrite, onWritten)
+        require((spool == null) == (directReader != null))
+        val remote = client ?: return publishLocal(requireNotNull(spool), path, size, hash, overwrite, onWritten)
         val id = UUID.randomUUID().toString().replace("-", "")
         var committed = false
         try {
@@ -190,20 +223,25 @@ internal class FileTransferEndpoint(
                 put("id", id); put("path", path); put("size", size); put("sha256", hash); put("overwrite", overwrite)
             }.toString())
             check(opened.transferString("id") == id && opened.transferString("state") == "writing") { "Invalid transfer staging receipt" }
-            spool.inputStream().use { input ->
+            spool?.inputStream()?.let { java.io.DataInputStream(it) }.use { input ->
                 val buffer = ByteArray(TRANSFER_CHUNK_BYTES)
                 var offset = 0L
                 while (offset < size) {
                     currentCoroutineContext().ensureActive()
-                    val count = input.read(buffer)
-                    check(count > 0) { "Transfer spool ended early" }
+                    val count = minOf(TRANSFER_CHUNK_BYTES.toLong(), size - offset).toInt()
+                    input?.readFully(buffer, 0, count)
                     val next = offset + count
                     val payload = buildJsonObject {
                         put("id", id); put("offset", offset)
-                        put("data", Base64.getEncoder().encodeToString(buffer.copyOf(count)))
+                        if (directReader != null) {
+                            put("size", size)
+                            put("peer", directReader(offset))
+                        } else {
+                            put("data", Base64.getEncoder().encodeToString(buffer.copyOf(count)))
+                        }
                     }.toString()
                     val result = try {
-                        remote.transferPost("chunk", payload)
+                        remote.transferPost(if (directReader != null) "pull" else "chunk", payload)
                     } catch (cancelled: CancellationException) { throw cancelled
                     } catch (failure: Exception) {
                         // Never replay a transmitted mutation. Query the server's accepted offset.

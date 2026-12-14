@@ -43,8 +43,9 @@ object DeveloperDiagnostics {
         provider: String,
         model: String,
         requestKind: String,
-    ): DiagnosticRequestContext? {
-        if (!buffer.isCaptureActive) return null
+    ): DiagnosticRequestContext {
+        // A run can span many exchanges. Bind correlation only. Every producer still checks
+        // the live capture state before reading payloads, even when capture starts mid-run.
         return DiagnosticRequestContext(
             requestId = DiagnosticRedactor.safeIdentifier(requestId).take(MAX_IDENTIFIER_LENGTH),
             conversationIdHash = ConversationRuntimeTrace.hashConversationId(conversationId),
@@ -222,6 +223,13 @@ object DeveloperDiagnostics {
             attributes = buildMap {
                 put("totalTokens", usage.totalTokenCount.toString())
                 usage.inputTokenCount?.let { put("inputTokens", it.toString()) }
+                usage.cachedInputTokenCount?.let { put("cachedInputTokens", it.toString()) }
+                usage.cacheWriteInputTokenCount?.let { put("cacheWriteTokens", it.toString()) }
+                usage.responseDetails?.let { details ->
+                    details.requestedTier?.let { put("requestedTier", it) }
+                    details.actualTier?.let { put("actualTier", it) }
+                    details.retention?.let { put("cacheRetention", it) }
+                }
                 usage.outputTokenCount?.let { put("outputTokens", it.toString()) }
                 usage.reasoningTokenCount?.let { put("reasoningTokens", it.toString()) }
             },

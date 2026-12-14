@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import com.newoether.agora.api.GenerationError
 import com.newoether.agora.api.LlmProvider
+import com.newoether.agora.api.OAuthTokenSource
 import com.newoether.agora.api.ProviderConfig
 import com.newoether.agora.api.StreamEvent
 import com.newoether.agora.api.ToolDefinition
@@ -434,7 +435,56 @@ class OpenAiCompatibleGenerationParameterForwardingTest {
         RecordingServer().use(test)
     }
 
+    @Test fun unsupportedBreakpointRetriesOnceAndKeepsProviderControls() = withServer { server ->
+        server.rejectFirstCacheMarker = true
+        val config = config(server, "gpt-6.3-astra").copy(
+            systemPrompt = "Reusable developer guidance",
+            responsesApiEnabled = true,
+            openAiServiceTier = "priority",
+            promptCacheKey = "conversation",
+        )
+        val events = collect(OpenAiProvider(), config)
+        assertTrue(events.none { it is StreamEvent.Error })
+        assertEquals(2, server.bodies.size)
+        val (first, retry) = server.bodies
+        assertTrue(first.contains("prompt_cache_breakpoint"))
+        assertFalse(retry.contains("prompt_cache_options"))
+        assertFalse(retry.contains("prompt_cache_breakpoint"))
+        val wire = Json.parseToJsonElement(retry).jsonObject
+        assertEquals("conversation", wire["prompt_cache_key"]!!.jsonPrimitive.content)
+        assertEquals("priority", wire["service_tier"]!!.jsonPrimitive.content)
+        assertTrue(retry.contains("Reusable developer guidance"))
+        assertTrue(collect(OpenAiProvider(), config).none { it is StreamEvent.Error })
+        assertEquals(3, server.bodies.size)
+        assertEquals(retry, server.bodies.last())
+    }
+
+    @Test fun sevenAccountAstraCallsSendSevenKeyedRequests() = withServer { server ->
+        val provider = ChatGptProvider(object : OAuthTokenSource {
+            override val signedIn = true
+            override suspend fun accessToken() = "fixture"
+            override suspend fun onUnauthorized() = false
+        })
+        val config = config(server, "gpt-6.3-astra").copy(
+            systemPrompt = "Reusable guidance",
+            promptCacheKey = "conversation",
+            openAiServiceTier = "priority",
+        )
+        repeat(7) {
+            assertTrue(collect(provider, config).none { it is StreamEvent.Error })
+        }
+        assertEquals(7, server.bodies.size)
+        for (body in server.bodies) {
+            val wire = Json.parseToJsonElement(body).jsonObject
+            assertEquals("conversation", wire["prompt_cache_key"]!!.jsonPrimitive.content)
+            assertEquals("priority", wire["service_tier"]!!.jsonPrimitive.content)
+            assertTrue(body.contains("developer") && body.contains("Reusable guidance"))
+            assertFalse(body.contains("prompt_cache_options") || body.contains("prompt_cache_breakpoint"))
+        }
+    }
+
     private class RecordingServer : AutoCloseable {
+        var rejectFirstCacheMarker = false
         private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val bodies = CopyOnWriteArrayList<String>()
         val baseUrl = "http://127.0.0.1:${server.address.port}/v1"
@@ -442,6 +492,12 @@ class OpenAiCompatibleGenerationParameterForwardingTest {
         init {
             server.createContext("/") { exchange ->
                 bodies += exchange.requestBody.bufferedReader().use { it.readText() }
+                if (rejectFirstCacheMarker && bodies.size == 1) {
+                    val error = """{"error":{"message":"Unsupported parameter prompt_cache_breakpoint"}}""".toByteArray()
+                    exchange.sendResponseHeaders(400, error.size.toLong())
+                    exchange.responseBody.use { it.write(error) }
+                    return@createContext
+                }
                 val response = (if (exchange.requestURI.path.endsWith("/responses")) {
                     "data: {\"type\":\"response.completed\",\"sequence_number\":1,\"response\":{\"status\":\"completed\"}}\n\n"
                 } else {

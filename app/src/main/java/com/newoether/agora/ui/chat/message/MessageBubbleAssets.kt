@@ -118,7 +118,7 @@ internal fun buildCitationAwareMarkdownAnnotatedString(
         AnnotatedString(literalText)
     } else {
         content.buildMarkdownAnnotatedString(
-            textNode = textNode,
+            textNode = imageAnnotationNode(textNode),
             style = style,
             annotatorSettings = annotatorSettings,
         )
@@ -216,6 +216,12 @@ internal fun rememberChatMarkdownAssets(
     ) {
         lateinit var components: MarkdownComponents
         components = markdownComponents(
+            // GFM already separates task markers from their body. Keep the source and offsets intact.
+            checkbox = { model ->
+                val checked = model.content.substring(model.node.startOffset, model.node.endOffset)
+                    .contains("[x]", ignoreCase = true)
+                MarkdownTaskMarker(checked)
+            },
             text = { model ->
                 SearchHighlightedMarkdownText(
                     model = model,
@@ -669,12 +675,8 @@ internal fun SearchHighlightedMarkdownText(
         } else annotated
     }
     val streamingFadeSpec = LocalStreamingGlyphFadeSpec.current
-    val nodeFade = remember(streamingFadeSpec, model.content, textNode) {
-        streamingFadeSpec.nodeFade(
-            blockContent = model.content,
-            nodeStart = textNode.startOffset,
-            nodeEnd = textNode.endOffset,
-        )
+    val nodeFade = remember(streamingFadeSpec, model.content, textNode, base.text) {
+        streamingFadeSpec?.inlineFade(model.content, textNode, base.text)
     }
     val fadeColor = style.color
         .takeUnless { it == Color.Unspecified }

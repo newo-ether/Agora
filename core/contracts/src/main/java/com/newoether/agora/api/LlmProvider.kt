@@ -57,6 +57,7 @@ sealed class StreamEvent {
         val arguments: String,
         val result: String? = null,
         val isError: Boolean = false,
+        val responseOutputItems: List<JsonObject> = emptyList(),
     ) : StreamEvent()
 
     data class ToolCallRequest(
@@ -157,6 +158,14 @@ data class ToolParameters(
      * summarize its top level for token estimates and validation.
      */
     val schema: JsonObject? = null,
+    /** Local hint for strict providers. Other transports keep the flat parameters. */
+    val choice: ToolParameterChoice? = null,
+)
+
+/** Exactly one group must be supplied, with every field in that group present. */
+data class ToolParameterChoice(
+    val name: String,
+    val alternatives: List<Set<String>>,
 )
 
 @Serializable

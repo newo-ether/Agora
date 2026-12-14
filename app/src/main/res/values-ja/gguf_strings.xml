@@ -1,0 +1,10 @@
+<resources>
+    <string name="gguf_recommended">おすすめのモデル</string>
+    <string name="gguf_chat">ローカルチャット</string>
+    <string name="gguf_search">セマンティック検索</string>
+    <string name="gguf_verifying">SHA-256 を確認中…</string>
+    <string name="gguf_space">ダウンロード用の空き容量を確保してください。</string>
+    <string name="gguf_integrity">ファイルの検証に失敗しました。再度ダウンロードしてください。</string>
+    <string name="gguf_failed">ダウンロードが中断されました。接続を確認して再試行してください。</string>
+    <string name="gguf_resume">再開</string>
+</resources>

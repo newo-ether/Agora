@@ -50,7 +50,7 @@ boolean `overwrite` (false by default). It copies one regular file up to 1 GiB a
 and Conch endpoints; SSH is rejected. Destination writes use existing Shell confirmation, including
 Local Sandbox shared-storage exposure. File bytes never enter model arguments or results.
 
-Conch POST `/file/transfer/{capabilities,info,read,begin,chunk,commit,status,abort}` reuses the same
+Conch POST `/file/transfer/{capabilities,info,read,probe,begin,chunk,pull,commit,status,abort}` reuses the same
 authenticated encrypted envelope. Chunks are 256 KiB, handler wire requests at most 1 MiB. Safe
 read retries rebuild envelopes. `begin`, `chunk`, `commit` and `abort` retain mutation non-replay.
 An uncertain chunk response is reconciled only if status proves the exact next accepted offset;
@@ -58,7 +58,14 @@ an uncertain commit succeeds only if status proves a matching committed receipt.
 expired commit status is an explicit inspect-before-retry error. Old endpoints return an update
 Conch error, without command/text-file fallbacks.
 
-The client downloads to a disk spool and verifies complete source size/SHA-256 before staging a
+For two authenticated Conch endpoints advertising direct support, the destination first
+probes the source with a sealed capability request. Each subsequent pull carries one signed,
+encrypted source read and its unique ephemeral response key inside the destination envelope.
+The destination verifies the response, bounds the chunk and checks the final SHA-256 against
+source metadata before publishing. API keys stay on the phone. Only a failed preflight can
+select relay. After begin, pull uses the same non-replay and offset reconciliation as chunk.
+
+For relay and sandbox paths the client downloads to a disk spool and verifies complete source size/SHA-256 before staging a
 destination. Reads are stateless; this does not promise a frozen source handle. Both local and
 Conch destinations verify private staged bytes, flush the file, then publish atomically. No-overwrite
 uses a platform atomic create-if-absent operation. Android Local Sandbox uses native

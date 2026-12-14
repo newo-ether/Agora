@@ -109,6 +109,7 @@ internal fun projectProviderMessages(
                 outputTokenCount = entity.outputTokenCount,
                 reasoningTokenCount = entity.reasoningTokenCount,
                 generationDurationMs = entity.generationDurationMs,
+                responseDetailsJson = entity.responseDetailsJson,
             ),
             status = entity.status,
             participant = entity.participant,
@@ -122,6 +123,7 @@ internal fun projectProviderMessages(
             runSequence = entity.runSequence,
             consumedAtPass = entity.consumedAtPass,
             source = MessageSource.decode(entity.sourceJson),
+            planSnapshotJson = entity.planSnapshotJson,
         ).let(::projectSandboxGeneratedImages).let { message ->
             val projected = if (includeStoredTranscriptions) {
                 withoutStoredToolTranscriptionImages(message)

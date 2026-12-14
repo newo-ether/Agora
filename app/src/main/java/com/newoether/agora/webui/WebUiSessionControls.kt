@@ -35,7 +35,8 @@ internal fun WebUiChatSession.effectiveControls(id: String?): EffectiveConversat
         ),
         selectedProvider(id),
         settings.openAiResponsesApiEnabled.value, settings.customProviders.value,
-        contextWindowForModel(model),
+        selectedModel = model,
+        nativeContextWindow = contextWindowForModel(model),
     )
 }
 

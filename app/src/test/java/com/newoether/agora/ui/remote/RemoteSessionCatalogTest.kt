@@ -47,13 +47,11 @@ class RemoteSessionCatalogTest {
         state.value = state.value.copy(loading = true)
         showScreen()
         compose.onNodeWithText(text(R.string.remote_sessions)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.loading_label)).assertIsDisplayed()
+        compose.onAllNodesWithTag("remote-session-skeleton", useUnmergedTree = true).onFirst().assertExists()
+        compose.onNodeWithText(text(R.string.loading_label)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.remote_empty)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.remote_empty_hint)).assertDoesNotExist()
-        compose.onAllNodes(progress, useUnmergedTree = true).assertCountEquals(1)
-        val ring = compose.onNode(progress, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertEquals(20f, (ring.right - ring.left).value, 0.01f)
-        assertEquals(20f, (ring.bottom - ring.top).value, 0.01f)
+        compose.onAllNodes(progress, useUnmergedTree = true).assertCountEquals(0)
 
         compose.runOnIdle { state.value = state.value.copy(loading = false) }
         compose.onNodeWithText(text(R.string.remote_sessions)).assertIsDisplayed()

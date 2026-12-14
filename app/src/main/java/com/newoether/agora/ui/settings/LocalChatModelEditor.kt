@@ -155,7 +155,18 @@ internal fun LocalChatModelEditor(
         error = null
     }
 
-    CollapsingSettingsScaffold(
+    ModelEditorScaffold(
+        imports = imports,
+        onReady = { model, files ->
+            imports.discard(draft.modelPath)
+            imports.discard(draft.projectorPath)
+            update(draft.copy(
+                modelPath = files.path,
+                projectorPath = files.projectorPath,
+                modelId = draft.modelId.ifBlank { model.modelId },
+                alias = draft.alias.ifBlank { model.title },
+            ))
+        },
         title = stringResource(
             if (initial == null) R.string.add_local_chat_model else R.string.embedding_edit_model,
         ),
@@ -166,7 +177,7 @@ internal fun LocalChatModelEditor(
             }
         },
         floatingActionButton = { if (showDocFab) DocumentationFab("provider.md") },
-    ) {
+    ) { openRecommendations ->
         SettingsGroupColumn {
             SettingsGroup(
                 title = stringResource(R.string.embedding_general),
@@ -182,6 +193,9 @@ internal fun LocalChatModelEditor(
                                 enabled = !busy && !closed,
                                 onClick = { pick(false) },
                             )
+                        }
+                        if (draft.modelPath.isBlank()) add {
+                            RecommendedModelsEntry(enabled = !busy && !closed, onClick = openRecommendations)
                         }
                     }
                     add {

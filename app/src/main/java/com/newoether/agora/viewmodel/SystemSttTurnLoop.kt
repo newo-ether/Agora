@@ -4,6 +4,7 @@ import android.content.Context
 import com.newoether.agora.data.SpeechRecognitionConfig
 import com.newoether.agora.speech.SpeechRecognitionException
 import com.newoether.agora.speech.SystemSpeechRecognizerSession
+import com.newoether.agora.speech.VoiceBargeInClassifier
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -22,6 +23,9 @@ internal class SystemSttTurnLoop(
     private val sessionActive: () -> Boolean,
     private val isMuted: () -> Boolean,
     private val isBusy: () -> Boolean,
+    private val onStart: () -> Unit,
+    private val onEnd: () -> Unit,
+    private val onIdle: () -> Unit,
     private val onLevel: (Float) -> Unit,
     private val onSubmit: suspend (String) -> Unit,
     private val onSession: (SystemSpeechRecognizerSession?) -> Unit,
@@ -37,15 +41,16 @@ internal class SystemSttTurnLoop(
             }
             onSession(session)
             try {
-                session.start()
-                // Let the system recognizer listen for one natural turn (auto-stops on pause).
-                delay(TURN_POLL_MS)
-                val transcript = session.finish().trim()
+                val transcript = session.recognizeTurn(
+                    { if (sessionActive() && !isMuted() && !isBusy()) onStart() },
+                    { if (sessionActive() && !isMuted() && !isBusy()) onEnd() },
+                )
                 onSession(null)
                 if (!sessionActive()) break
-                if (transcript.isNotEmpty() && !isMuted()) {
+                if (VoiceBargeInClassifier.isSpeech(transcript) && !isMuted() && !isBusy()) {
                     onSubmit(transcript)
                 } else {
+                    onIdle()
                     delay(200L)
                 }
             } catch (e: CancellationException) {
@@ -54,11 +59,13 @@ internal class SystemSttTurnLoop(
             } catch (e: SpeechRecognitionException) {
                 session.cancel()
                 onSession(null)
+                if (sessionActive()) onIdle()
                 delay(400L)
             } catch (t: Throwable) {
                 session.cancel()
                 onSession(null)
                 DebugLog.w(TAG, "System STT turn error", t)
+                if (sessionActive()) onIdle()
                 delay(500L)
             }
         }
@@ -67,6 +74,5 @@ internal class SystemSttTurnLoop(
     private companion object {
         const val TAG = "SystemSttTurnLoop"
         const val IDLE_POLL_MS = 180L
-        const val TURN_POLL_MS = 4_500L
     }
 }

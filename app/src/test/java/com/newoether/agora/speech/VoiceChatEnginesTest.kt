@@ -122,21 +122,22 @@ class VoiceChatEnginesTest {
         assertEquals(listOf(VadStepEvent.SpeechStarted), startEvents)
         assertTrue(sm.isSpeaking)
 
-        // Pause until Smart Turn fires, then complete immediately.
+        // Wait for the acoustic guard after Smart Turn approves the pause.
         var evalEvent: VadStepEvent.EvaluateSmartTurn? = null
         repeat(10) {
             val evs = sm.onFrame(quietFrame, isSpeechFrame = false)
             evs.filterIsInstance<VadStepEvent.EvaluateSmartTurn>().firstOrNull()?.let { evalEvent = it }
         }
         assertNotNull(evalEvent)
-        val utterance = sm.onSmartTurnResult(
+        sm.onSmartTurnResult(
             evalEvent!!.generation,
             SmartTurnResult(probability = 0.85f, completed = true),
         )
-        assertNotNull(utterance)
+        assertTrue(sm.isSpeaking)
+        val utterance = finalizeBySilence(sm, quietFrame)
         assertFalse(sm.isSpeaking)
-        // 4 pre-roll frames (including onset) + 10 silence frames = 14 frames * 512 samples * 2 bytes.
-        assertEquals(14 * 512 * 2, utterance!!.pcm16Le.size)
+        // 4 pre-roll frames + 10 silence frames + 3 guard frames.
+        assertEquals(17 * 512 * 2, utterance.pcm16Le.size)
         assertEquals(96L, utterance.speechDurationMs)
     }
 
@@ -171,12 +172,7 @@ class VoiceChatEnginesTest {
 
         // User resumes speaking before Smart Turn returns -> generation advances.
         sm.onFrame(frame, isSpeechFrame = true)
-        assertNull(
-            sm.onSmartTurnResult(
-                firstEval!!.generation,
-                SmartTurnResult(probability = 0.99f, completed = true),
-            ),
-        )
+        sm.onSmartTurnResult(firstEval!!.generation, SmartTurnResult(probability = 0.99f, completed = true))
         assertTrue(sm.isSpeaking)
 
         // Now pause until fallbackSilenceMs (320 ms = 10 frames) with Smart Turn returning incomplete.
@@ -184,7 +180,7 @@ class VoiceChatEnginesTest {
         repeat(10) {
             val evs = sm.onFrame(frame, isSpeechFrame = false)
             evs.filterIsInstance<VadStepEvent.EvaluateSmartTurn>().firstOrNull()?.let { ev ->
-                assertNull(sm.onSmartTurnResult(ev.generation, SmartTurnResult(probability = 0.2f, completed = false)))
+                sm.onSmartTurnResult(ev.generation, SmartTurnResult(probability = 0.2f, completed = false))
             }
             evs.filterIsInstance<VadStepEvent.UtteranceReady>().firstOrNull()?.let { ready = it }
         }
@@ -224,6 +220,16 @@ class VoiceChatEnginesTest {
     }
 
     @Test
+    fun shortPlaybackInterruptionCanFinishWithoutHardCut() {
+        val sm = StreamingVadStateMachine()
+        val frame = ShortArray(512)
+        val speech = (1..12).flatMap { sm.onFrame(frame, isSpeechFrame = true, duringPlayback = true) }
+        assertTrue(VadStepEvent.HardBargeIn !in speech)
+        val pause = (1..12).flatMap { sm.onFrame(frame, isSpeechFrame = false) }
+        assertEquals(1, pause.count { it is VadStepEvent.EvaluateSmartTurn })
+    }
+
+    @Test
     fun vadStateMachineDecaysTheCutoffScoreForIntermittentSpeech() {
         val sm = StreamingVadStateMachine(
             preRollFrames = 10,
@@ -249,27 +255,6 @@ class VoiceChatEnginesTest {
         // Sustained speech does reach it.
         val sustained = (1..20).flatMap { sm.onFrame(speech, isSpeechFrame = true, duringPlayback = true) }
         assertEquals(1, sustained.count { it is VadStepEvent.HardBargeIn })
-    }
-
-    @Test
-    fun vadStateMachineExposesTheLiveUtteranceTailForTheProbe() {
-        val sm = StreamingVadStateMachine(preRollFrames = 10, speechStartFrames = 2, playbackSpeechStartFrames = 2)
-        val frame = ShortArray(512) { 4000 }
-        assertNull(sm.recentUtteranceSamples(800L))
-
-        repeat(30) { sm.onFrame(frame, isSpeechFrame = true, duringPlayback = true) }
-        assertTrue(sm.isSpeaking)
-
-        // 800 ms at 16 kHz, capped by however much the utterance holds so far.
-        val tail = sm.recentUtteranceSamples(800L)
-        assertNotNull(tail)
-        assertEquals(16_000 * 800 / 1000, tail!!.size)
-        assertEquals(4000 / 32768f, tail.last(), 1e-6f)
-
-        // A shorter window keeps only the newest samples.
-        val shortTail = sm.recentUtteranceSamples(100L)
-        assertEquals(1_600, shortTail!!.size)
-        assertEquals(tail.last(), shortTail.last(), 0f)
     }
 
     @Test
@@ -573,15 +558,15 @@ class VoiceChatEnginesTest {
     }
 
     @Test
-    fun probeVerdictNeedsRealWordsRatherThanAcknowledgements() {
-        assertFalse(VoiceBargeInClassifier.hasSubstantiveSpeech(""))
-        assertFalse(VoiceBargeInClassifier.hasSubstantiveSpeech("   "))
-        assertFalse(VoiceBargeInClassifier.hasSubstantiveSpeech("..."))
-        assertFalse(VoiceBargeInClassifier.hasSubstantiveSpeech("嗯"))
-        assertFalse(VoiceBargeInClassifier.hasSubstantiveSpeech("嗯嗯。"))
-        assertFalse(VoiceBargeInClassifier.hasSubstantiveSpeech("Okay!"))
-        assertTrue(VoiceBargeInClassifier.hasSubstantiveSpeech("等一下"))
-        assertTrue(VoiceBargeInClassifier.hasSubstantiveSpeech("Not this one"))
+    fun finalVerdictNeedsRealWordsRatherThanAcknowledgements() {
+        assertFalse(VoiceBargeInClassifier.classify("", 800) != BargeInAction.RESUME)
+        assertFalse(VoiceBargeInClassifier.classify("   ", 800) != BargeInAction.RESUME)
+        assertFalse(VoiceBargeInClassifier.classify("...", 800) != BargeInAction.RESUME)
+        assertFalse(VoiceBargeInClassifier.classify("嗯", 800) != BargeInAction.RESUME)
+        assertFalse(VoiceBargeInClassifier.classify("嗯嗯。", 800) != BargeInAction.RESUME)
+        assertFalse(VoiceBargeInClassifier.classify("Okay!", 800) != BargeInAction.RESUME)
+        assertTrue(VoiceBargeInClassifier.classify("等一下", 800) != BargeInAction.RESUME)
+        assertTrue(VoiceBargeInClassifier.classify("Not this one", 800) != BargeInAction.RESUME)
     }
 
     @Test

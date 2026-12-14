@@ -81,6 +81,8 @@ internal class ConversationComposerSubmissionController(
         val target: ForegroundSendTarget,
         val text: String,
         val attachmentIds: List<String>,
+        /** Attachments that ride alongside the message without ever entering the composer draft. */
+        val inlineAttachments: List<SelectedAttachment> = emptyList(),
     ) {
         val ownerId: String get() = target.ownerId
         val acceptanceStarted = AtomicBoolean(false)
@@ -135,6 +137,7 @@ internal class ConversationComposerSubmissionController(
         ownerId: String,
         text: String,
         attachmentIds: List<String>,
+        inlineAttachments: List<SelectedAttachment> = emptyList(),
     ): Boolean {
         val target = captureTarget(ownerId) ?: return false
         val owner = owner(ownerId)
@@ -145,6 +148,7 @@ internal class ConversationComposerSubmissionController(
                 target = target,
                 text = text,
                 attachmentIds = attachmentIds.toList(),
+                inlineAttachments = inlineAttachments.toList(),
             ).also { frozen ->
                 owner.request = frozen
                 owner.cancelWaitingRequested = false
@@ -259,16 +263,17 @@ internal class ConversationComposerSubmissionController(
                 settledAttachments = settledComposer.attachments,
             )
             request.expectedNewChatWorkspace = acceptedAdmission.newChatPersistSnapshot
-            val readyAttachments = settledComposer.attachments
-                .associateBy(SelectedAttachment::localId)
-                .let { currentById ->
-                    request.attachmentIds.mapNotNull { id ->
-                        currentById[id]?.takeIf(
-                            SelectedAttachment::hasCanonicalReadyArtifact,
-                        )
-                    }
-                }
-                .map { attachment ->
+            val readyAttachments = (
+                settledComposer.attachments
+                    .associateBy(SelectedAttachment::localId)
+                    .let { currentById ->
+                        request.attachmentIds.mapNotNull { id ->
+                            currentById[id]?.takeIf(
+                                SelectedAttachment::hasCanonicalReadyArtifact,
+                            )
+                        }
+                    } + request.inlineAttachments
+                ).map { attachment ->
                     attachment.copy(storage = attachment.storage.transferForSend())
                 }
             if (request.text.isBlank() && readyAttachments.isEmpty()) return

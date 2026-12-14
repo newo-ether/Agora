@@ -61,6 +61,23 @@ class FileToolsOverhaulTest {
     }
 
     @Test
+    fun editArgsRejectMissingOrNullNewStringButKeepExplicitEmptyDelete() {
+        // A missing new_string key must fail instead of silently deleting the matched text.
+        val missing = parseFileEditArgs(args("""{"old_string":"a"}"""))
+        assertEquals("new_string is required", missing.exceptionOrNull()?.message)
+        // JSON null counts as missing, exactly like an absent key.
+        val nullNew = parseFileEditArgs(args("""{"old_string":"a","new_string":null}"""))
+        assertEquals("new_string is required", nullNew.exceptionOrNull()?.message)
+        // An explicit empty string still deletes the matched text.
+        assertEquals(
+            listOf(ShellFileEdit("a", "", false)),
+            parseFileEditArgs(args("""{"old_string":"a","new_string":""}""")).getOrThrow(),
+        )
+        val missingInBatch = parseFileMultiEditArgs(args("""{"edits":[{"old_string":"a"}]}"""))
+        assertEquals("edits[0]: new_string is required", missingInBatch.exceptionOrNull()?.message)
+    }
+
+    @Test
     fun batchEditsApplyInOrderAndFailAtomically() {
         val (content, result) = editShellFileContent(
             "one two",
@@ -197,6 +214,17 @@ class FileToolsOverhaulTest {
         assertEquals("x", arg(args, "b"))
         assertEquals("7", arg(args, "c"))
         assertEquals("", arg(args, "missing"))
+    }
+
+    @Test
+    fun `argOrNull separates missing keys from explicit empty strings`() {
+        val args = parseToolArgs("""{"a":null,"b":"","c":"x","d":7,"e":{"f":1}}""")
+        assertNull(argOrNull(args, "a"))
+        assertEquals("", argOrNull(args, "b"))
+        assertEquals("x", argOrNull(args, "c"))
+        assertEquals("7", argOrNull(args, "d"))
+        assertNull(argOrNull(args, "e"))
+        assertNull(argOrNull(args, "missing"))
     }
 
     @Test

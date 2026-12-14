@@ -7,6 +7,7 @@ import com.newoether.agora.api.OpenAiResponsesRequest
 import com.newoether.agora.api.ProviderConfig
 import com.newoether.agora.api.util.resolvedThinking
 import com.newoether.agora.model.ResolvedThinking
+import com.newoether.agora.model.ThinkingLevels
 import com.newoether.agora.model.ThinkingProviderFamily
 import com.newoether.agora.model.isQwen38ModelId
 import kotlinx.serialization.json.JsonObject
@@ -31,16 +32,28 @@ internal fun buildOpenAiResponsesRequest(
     providerName: String,
     family: ThinkingProviderFamily,
 ): OpenAiResponsesRequest {
-    val resolved = config.resolvedThinking(family)
+    val resolved = config.resolvedThinking(family, responsesApi = true)
+    val persistent = resolved.enabled && resolved.effort == ThinkingLevels.Persistent
     val templateKwargs = resolved.qwenTemplateKwargs(config.modelId, family)
     return OpenAiResponsesRequest(
         model = config.modelId,
         input = messages.toResponsesInput(providerName = providerName, targetModel = config.modelId),
         tools = buildList {
             addAll(config.tools.orEmpty().toResponsesTools())
+            if (persistent) add(OpenAiResponseTool(type = "clock"))
             if (config.openAiWebSearchEnabled) add(OpenAiResponseTool(type = "web_search"))
         }.ifEmpty { null },
-        reasoning = if (resolved.enabled && (resolved.effort != null || resolved.budgetTokens != null)) {
+        // https://developers.openai.com/api/docs/guides/persistent-reasoning
+        store = false.takeIf { persistent },
+        include = listOf("reasoning.encrypted_content").takeIf { persistent },
+        reasoning = if (persistent) {
+            OpenAiReasoning(
+                summary = "auto",
+                experimental = buildJsonObject {
+                    put("persistent", buildJsonObject { put("deadline", "24h") })
+                },
+            )
+        } else if (resolved.enabled && (resolved.effort != null || resolved.budgetTokens != null)) {
             OpenAiReasoning(effort = resolved.effort, maxTokens = resolved.budgetTokens, summary = "auto")
         } else null,
         chatTemplateKwargs = templateKwargs,

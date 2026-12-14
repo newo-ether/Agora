@@ -5,4 +5,9 @@
     <string name="todo_pending">قيد الانتظار</string>
     <string name="todo_in_progress">قيد التنفيذ</string>
     <string name="todo_completed">مكتملة</string>
+    <string name="remote_goal">الهدف</string>
+    <string name="remote_goal_paused">متوقف مؤقتًا</string>
+    <string name="remote_goal_blocked">محظور</string>
+    <string name="remote_goal_usage">حد الاستخدام</string>
+    <string name="remote_goal_budget">حد الميزانية</string>
 </resources>

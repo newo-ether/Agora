@@ -272,6 +272,55 @@ class SkillToolProviderTest {
     }
 
     @Test
+    fun editOperationsRejectMissingKeysWithoutTouchingTheManager() = runTest {
+        // patch without new_string must not silently delete the matched text.
+        assertTrue(
+            provider.execute(
+                "skill_edit", """{"name":"review.md","operation":"patch","old_string":"abc"}""", enabled,
+            ).contains("patch requires new_string"),
+        )
+        // JSON null counts as missing; a stray content key gets an explicit pointer.
+        assertTrue(
+            provider.execute(
+                "skill_edit", """{"name":"review.md","operation":"patch","content":"x","old_string":"abc","new_string":null}""", enabled,
+            ).contains("patch requires new_string; content is only used by replace"),
+        )
+        assertTrue(
+            provider.execute("skill_edit", """{"name":"review.md","operation":"replace"}""", enabled)
+                .contains("replace requires content"),
+        )
+        assertTrue(
+            provider.execute("skill_edit", """{"name":"review.md","operation":"describe"}""", enabled)
+                .contains("describe requires description"),
+        )
+        assertTrue(
+            provider.execute("skill_edit", """{"name":"review.md","operation":"rename"}""", enabled)
+                .contains("new_name"),
+        )
+        verify(exactly = 0) { skillManager.editFile(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun patchWithExplicitEmptyNewStringStillDeletes() = runTest {
+        assertEquals(
+            "Updated",
+            provider.execute(
+                "skill_edit", """{"name":"review.md","operation":"patch","old_string":"abc","new_string":""}""", enabled,
+            ),
+        )
+        verify {
+            skillManager.editFile(
+                name = "review.md",
+                content = null,
+                newName = null,
+                description = null,
+                oldString = "abc",
+                newString = "",
+            )
+        }
+    }
+
+    @Test
     fun handlesOnlySkillTools() {
         assertTrue(provider.handles("skill_read"))
         assertFalse(provider.handles("update_active_memory"))

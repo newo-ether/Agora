@@ -49,8 +49,11 @@ fun MessageSegment.isInfoSegment(): Boolean =
     (type == "thought" && content.isNotBlank()) || type == "tool" || type == "transcription"
 
 fun MessageSegment.isImageGenerationSegment(): Boolean =
-    type == "tool" && remoteToolSource == null &&
-        com.newoether.agora.tool.BuiltInToolNames.canonical(toolName.orEmpty()) == "image_generate"
+    type == "tool" && when (remoteToolSource) {
+        null -> com.newoether.agora.tool.BuiltInToolNames.canonical(toolName.orEmpty()) == "image_generate"
+        "filo" -> toolName == "imageGeneration"
+        else -> false
+    }
 
 fun groupedInfoBlockEndExclusive(
     segments: List<MessageSegment>,

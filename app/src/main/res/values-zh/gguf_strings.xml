@@ -1,0 +1,10 @@
+<resources>
+    <string name="gguf_recommended">推荐模型</string>
+    <string name="gguf_chat">本地聊天</string>
+    <string name="gguf_search">语义搜索</string>
+    <string name="gguf_verifying">正在校验 SHA-256…</string>
+    <string name="gguf_space">可用空间不足，请先清理存储空间。</string>
+    <string name="gguf_integrity">文件校验失败，请重新下载。</string>
+    <string name="gguf_failed">下载中断，请检查网络后重试。</string>
+    <string name="gguf_resume">继续下载</string>
+</resources>

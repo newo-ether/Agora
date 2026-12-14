@@ -1,0 +1,10 @@
+<resources>
+    <string name="gguf_recommended">النماذج المقترحة</string>
+    <string name="gguf_chat">دردشة محلية</string>
+    <string name="gguf_search">بحث دلالي</string>
+    <string name="gguf_verifying">جارٍ التحقق من SHA-256…</string>
+    <string name="gguf_space">حرّر مساحة لتنزيل هذا النموذج.</string>
+    <string name="gguf_integrity">تعذر التحقق من الملف. أعد التنزيل.</string>
+    <string name="gguf_failed">توقف التنزيل. تحقق من اتصالك وحاول مجددًا.</string>
+    <string name="gguf_resume">استئناف</string>
+</resources>

@@ -75,7 +75,9 @@ class SemanticMetadataWorker(
         if (modelId.isBlank() || settings.embeddingModels.first().none { it.id == modelId }) return
         val ledger = database.semanticIndexDao().getLedger(modelId) ?: return
         if (ledger.state != SemanticIndexLedgerEntity.STATE_CURRENT) {
-            EmbeddingCacheWorker.schedule(modelId, WorkManager.getInstance(applicationContext))
+            EmbeddingCacheGate.admit(applicationContext, modelId) {
+                EmbeddingCacheWorker.schedule(modelId, WorkManager.getInstance(applicationContext))
+            }
         }
     }
 

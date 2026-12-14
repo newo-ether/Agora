@@ -1,0 +1,10 @@
+<resources>
+    <string name="gguf_recommended">Mô hình đề xuất</string>
+    <string name="gguf_chat">Trò chuyện cục bộ</string>
+    <string name="gguf_search">Tìm kiếm ngữ nghĩa</string>
+    <string name="gguf_verifying">Đang xác minh SHA-256…</string>
+    <string name="gguf_space">Hãy giải phóng dung lượng để tải mô hình này.</string>
+    <string name="gguf_integrity">Xác minh tệp thất bại. Vui lòng tải lại.</string>
+    <string name="gguf_failed">Tải xuống bị gián đoạn. Kiểm tra kết nối và thử lại.</string>
+    <string name="gguf_resume">Tiếp tục</string>
+</resources>

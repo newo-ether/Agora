@@ -34,14 +34,20 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /** A selection placeholder has no owner; only the actual query may confirm an empty list. */
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 internal fun observeSelectedConversationTodo(
     selectedConversationId: Flow<String?>,
     observeTodo: (String) -> Flow<List<ConversationTodoItem>>,
-): Flow<Pair<String?, List<ConversationTodoItem>>> = selectedConversationId.flatMapLatest { id ->
-    if (id == null) flowOf(null to emptyList())
-    else observeTodo(id).map<List<ConversationTodoItem>, Pair<String?, List<ConversationTodoItem>>> { id to it }
-        .onStart { emit(null to emptyList()) }
+) = observeSelectedPlan(selectedConversationId, observeTodo, emptyList())
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal fun <T> observeSelectedPlan(
+    selectedConversationId: Flow<String?>,
+    observe: (String) -> Flow<T>,
+    empty: T,
+): Flow<Pair<String?, T>> = selectedConversationId.flatMapLatest { id ->
+    if (id == null) flowOf(null to empty)
+    else observe(id).map<T, Pair<String?, T>> { id to it }
+        .onStart { emit(null to empty) }
 }
 
 /** The cover observes the same selected-owner projections that the tools row renders. */
@@ -274,3 +280,5 @@ internal class ConversationUiStateAssembler(
             }
     }
 }
+
+internal val emptyPlan = com.newoether.agora.model.ConversationPlan()

@@ -2,6 +2,7 @@ package com.newoether.agora.phone
 
 import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.api.ToolFunction
+import com.newoether.agora.api.ToolParameterChoice
 import com.newoether.agora.api.ToolParameters
 import com.newoether.agora.api.ToolProperty
 import com.newoether.agora.viewmodel.GenerationContext
@@ -19,7 +20,13 @@ internal fun phoneDefinitions(ctx: GenerationContext): List<ToolDefinition> {
     )
     val screenshot = mapOf("screenshot" to ToolProperty("boolean", "Return a post-action screenshot after settling. Default false."))
     fun definition(name: String, text: String, properties: Map<String, ToolProperty> = emptyMap(), required: List<String> = emptyList()) =
-        ToolDefinition(function = ToolFunction(name, text, ToolParameters(properties = properties, required = required)))
+        ToolDefinition(function = ToolFunction(name, text, ToolParameters(
+            properties = properties,
+            required = required,
+            choice = if (properties.keys.containsAll(point.keys)) {
+                ToolParameterChoice("target", listOf(setOf("node"), setOf("x", "y")))
+            } else null,
+        )))
     return listOf(
         definition("phone_claim", "Acquire exclusive device control for this conversation and Run. Required before every other phone_* tool. Fails while locked or occupied. Idle lease is 300 seconds. A thin colored border indicates active control."),
         definition("phone_release", "Release your device control lease."),
@@ -35,7 +42,7 @@ internal fun phoneDefinitions(ctx: GenerationContext): List<ToolDefinition> {
         ), listOf("x", "y", "end_x", "end_y")),
         definition("phone_type", "Enter text into the focused field. Replaces the field's text with ACTION_SET_TEXT. Privileged modes fall back to key input for ASCII, or a paste that restores the previous clipboard, when the field rejects it.",
             screenshot + ("text" to ToolProperty("string", "Text to enter.")), listOf("text")),
-        definition("phone_key", "Press a navigation key.", screenshot + ("key" to ToolProperty("string", "back, home, or recents.")), listOf("key")),
+        definition("phone_key", "Press a navigation or Enter key.", screenshot + ("key" to ToolProperty("string", "back, home, recents, or enter.")), listOf("key")),
         definition("phone_app_launch", "Launch an allowed app by package name.", screenshot + ("package" to ToolProperty("string", "Installed package name.")), listOf("package")),
         definition("phone_app_list", "List launchable apps with labels and package names, filtered by app access control."),
     )

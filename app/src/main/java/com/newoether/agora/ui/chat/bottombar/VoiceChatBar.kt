@@ -75,6 +75,8 @@ import com.newoether.agora.viewmodel.ConversationComposerSubmissionController
 import com.newoether.agora.viewmodel.VoiceChatController
 import com.newoether.agora.viewmodel.VoiceChatPhase
 import com.newoether.agora.viewmodel.VoiceChatUiState
+import com.newoether.agora.viewmodel.VoiceTurnDetail
+import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -370,20 +372,26 @@ internal fun VoiceSpectrumCapsule(
 ) {
     val barCount = VoiceSpectrumAnalyzer.DEFAULT_BAR_COUNT
     val isThinking = state.phase == VoiceChatPhase.THINKING && !state.isMuted
-    val thinkingTransition = rememberInfiniteTransition(label = "voiceThinkingWave")
-    val thinkingPhase by thinkingTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "voiceThinkingPhase",
-    )
+    val transcribing = state.turnDetail == VoiceTurnDetail.TRANSCRIBING && !state.isMuted
+    val motion = LocalAgoraMotionPolicy.current.allowSpatialTransitions
+    val phase = if ((isThinking || transcribing) && motion) {
+        val transition = rememberInfiniteTransition(label = "voiceStatus")
+        val progress by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = if (transcribing) 900 else 1200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "voiceStatusPhase",
+        )
+        progress
+    } else 0.5f
 
     val barColor by animateColorAsState(
         targetValue = when {
             state.isMuted -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f)
+            transcribing -> MaterialTheme.colorScheme.secondary
             state.phase == VoiceChatPhase.AI_SPEAKING -> MaterialTheme.colorScheme.tertiary
             else -> MaterialTheme.colorScheme.primary
         },
@@ -395,12 +403,14 @@ internal fun VoiceSpectrumCapsule(
         val raw = state.spectrumBars.getOrElse(idx) { 0f }
         val target = when {
             state.isMuted -> 0f
+            transcribing -> transcribingLevel(idx, barCount, phase)
             isThinking -> {
-                val wave = 0.5f + 0.5f * sin(thinkingPhase - idx * 0.65f)
+                val wave = 0.5f + 0.5f * sin(phase * (2 * PI).toFloat() - idx * 0.65f)
                 0.14f + 0.36f * wave
             }
             else -> raw
         }
+        if (transcribing || isThinking || !motion) return@List target.coerceIn(0f, 1f)
         val smoothed by animateFloatAsState(
             targetValue = target.coerceIn(0f, 1f),
             animationSpec = tween(durationMillis = 75, easing = LinearEasing),
@@ -411,6 +421,7 @@ internal fun VoiceSpectrumCapsule(
 
     val statusDescription = when {
         state.isMuted -> stringResource(R.string.voice_chat_muted)
+        transcribing -> stringResource(R.string.speech_test_transcribing)
         state.phase == VoiceChatPhase.AI_SPEAKING -> stringResource(R.string.voice_chat_ai_speaking)
         state.phase == VoiceChatPhase.THINKING -> stringResource(R.string.voice_chat_thinking)
         else -> stringResource(R.string.voice_chat_listening)
@@ -700,4 +711,11 @@ internal fun VoiceChatTrailingControls(
             }
         }
     }
+}
+
+/** A narrow pulse travels across the capsule and exits before the next one enters. */
+internal fun transcribingLevel(index: Int, count: Int, phase: Float): Float {
+    val distance = kotlin.math.abs(index - (phase * (count + 3) - 2f))
+    val peak = (1f - distance / 2f).coerceAtLeast(0f)
+    return 0.16f + 0.76f * peak * peak
 }

@@ -45,6 +45,7 @@ internal class VirtualPhoneDevice(
     override suspend fun key(key: String) {
         when (key) {
             "back" -> command("input -d ${screen.ensureOpen()} keyevent 4")
+            "enter" -> command("input -d ${screen.ensureOpen()} keyevent 66")
             // The background display has no launcher; Home clears it to an empty screen.
             "home" -> screen.reset()
             "recents" -> throw PhoneFailure("key_unsupported_in_background", "Use phone_app_launch to switch apps.")

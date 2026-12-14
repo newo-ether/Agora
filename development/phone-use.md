@@ -104,7 +104,7 @@ Naming follows the built-in rule: domain prefix first, detail after (`phone_*`).
 | `phone_long_press` | Same targeting as tap, optional duration. |
 | `phone_swipe` | Start/end coordinates and duration. |
 | `phone_type` | Input text into the focused field. |
-| `phone_key` | `back`, `home`, `recents`. |
+| `phone_key` | `back`, `home`, `recents`, `enter`. |
 | `phone_app_launch` | Launch by package name. Subject to section 6. |
 | `phone_app_list` | Launchable apps (label + package), filtered by section 6. |
 
@@ -113,7 +113,9 @@ Rules:
 - Coordinates in tool arguments are in the space of the latest returned screenshot (long edge
   ≤ 2048 per the existing media limit). The tool layer converts to physical pixels. Node index
   targeting is preferred in tool descriptions because it survives scaling. For `phone_tap` and
-  `phone_long_press`, a supplied node index takes priority and `x`/`y` are ignored, including optional
+  `phone_long_press`, strict Responses tools expose one required `target` with nested `anyOf`
+  branches for exactly `{node}` or `{x,y}`. Reject incomplete or conflicting targets before
+  dispatch. For legacy flat calls outside that adapter, a supplied node index takes priority and `x`/`y` are ignored, including optional
   coordinate defaults filled by the model. A stale snapshot or invalid node still fails explicitly;
   it never falls back to those coordinates. A valid snapshot may be reused for consecutive actions;
   an action does not invalidate it solely because an action occurred. Epoch, display dimensions,
@@ -138,6 +140,9 @@ Rules:
 - Text input: Accessibility uses `ACTION_SET_TEXT` on the focused node. Shizuku/Root `input text`
   cannot carry non-ASCII; non-ASCII text uses clipboard set + paste, then restores the previous
   clipboard content.
+- Enter: Shizuku/Root and background displays inject `KEYCODE_ENTER` (66). Accessibility performs
+  `ACTION_IME_ENTER` on the focused input on Android 11/API 30+; older versions return
+  `enter_requires_api_30` instead of modifying the field's text.
 - Any `phone_*` call other than `phone_claim` without a lease held by the caller fails with
   `not_claimed` and performs no side effect.
 - For each Provider request, the shared immutable message projection retains at most the configured

@@ -88,8 +88,15 @@ internal fun admitRemotePage(
 internal fun admitRemoteNodes(
     previous: List<RemoteMessageNode>, incoming: List<RemoteMessageNode>, older: Boolean = false,
 ): List<RemoteMessageNode> {
+    if (incoming.isEmpty()) return previous
     val known = previous.associateBy { it.id }
-    var preceding = if (older) null else previous.lastOrNull()
+    // A delayed steer can be the first record of a live packet. Its first known
+    // record can also have moved. Only history before the entire overlap is sealed.
+    val boundary = if (older) 0 else {
+        val packetIds = incoming.mapTo(HashSet()) { it.id }
+        previous.indexOfFirst { it.id in packetIds }.takeIf { it >= 0 } ?: previous.size
+    }
+    var preceding = previous.getOrNull(boundary - 1)
     var pageId = preceding?.displayPageId
     var pageCount = previous.count { it.displayPageId == pageId }
     val fresh = incoming.map { node ->
@@ -114,7 +121,5 @@ internal fun admitRemoteNodes(
         admitted
     }
     if (older) return fresh.filterNot { it.id in known } + previous
-    val boundary = fresh.firstOrNull()?.id ?: return previous
-    val index = previous.indexOfFirst { it.id == boundary }
-    return (previous.take(if (index >= 0) index else previous.size) + fresh).distinctBy { it.id }
+    return previous.take(boundary) + fresh.distinctBy { it.id }
 }

@@ -536,7 +536,9 @@ class AppContainer(
                 addresses = WebUiController::interfaceAddresses,
             ),
             syncSession = { login, incoming, send -> webUiSync.serve(login, incoming, send) },
-            upload = { login, id, seq, name, mime, type, size, input -> webUiSync.upload(login, id, seq, name, mime, type, size, input) },
+            upload = { login, id, seq, name, mime, type, size, input, uploadId ->
+                webUiSync.upload(login, id, seq, name, mime, type, size, input, uploadId)
+            },
             previewAttachment = { login, connection, seq, id, kind, index, consume ->
                 webUiSync.previewAttachment(login, connection, seq, id, kind, index, consume)
             },

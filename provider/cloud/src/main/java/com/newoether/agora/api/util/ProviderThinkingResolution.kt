@@ -13,11 +13,15 @@ import com.newoether.agora.model.ThinkingResolution
  * model that cannot disable thinking receives its lowest accepted setting, and an effort the model
  * does not accept is resolved to its nearest accepted level.
  */
-internal fun ProviderConfig.resolvedThinking(family: ThinkingProviderFamily): ResolvedThinking =
+internal fun ProviderConfig.resolvedThinking(
+    family: ThinkingProviderFamily,
+    responsesApi: Boolean = false,
+): ResolvedThinking =
     ThinkingResolution.resolve(
         capability = ModelThinkingCapabilities.forModel(
             family = family,
             modelId = modelId,
+            responsesApi = responsesApi,
         ),
         requestedEnabled = thinkingEnabled,
         requestedEffort = thinkingLevel,

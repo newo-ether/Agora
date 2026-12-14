@@ -129,6 +129,8 @@ internal object PortableSettingsArchive {
         put("askUserEnabled", JsonPrimitive(sm.askUserEnabled.first()))
         put("askUserTimeoutMinutes", JsonPrimitive(sm.askUserTimeoutMinutes.first()))
         put("todoEnabled", JsonPrimitive(sm.todoEnabled.first()))
+        put("goalEnabled", JsonPrimitive(sm.plan.goalEnabled.first()))
+        put("planAfterCompact", JsonPrimitive(sm.plan.planAfterCompact.first()))
         put("subagentToolsEnabled", JsonPrimitive(sm.subagentToolsEnabled.first()))
         put("subagentDeleteEnabled", JsonPrimitive(sm.subagentDeleteEnabled.first()))
         val subagentMaxTotal = sm.subagentMaxTotal.first()
@@ -164,6 +166,7 @@ internal object PortableSettingsArchive {
         put("dynamicColor", JsonPrimitive(sm.dynamicColor.first()))
         put("blurEffectsEnabled", JsonPrimitive(sm.blurEffectsEnabled.first()))
         put("reduceMotion", JsonPrimitive(sm.reduceMotion.first()))
+        put("messageNavigation", JsonPrimitive(sm.messageNavigation.first()))
         put("stickToBottom", JsonPrimitive(sm.stickToBottom.first()))
         put("parseInlineDollarMath", JsonPrimitive(sm.parseInlineDollarMath.first()))
         put("autoWrapCodeBlocks", JsonPrimitive(sm.autoWrapCodeBlocks.first()))
@@ -452,6 +455,8 @@ internal object PortableSettingsArchive {
         obj.boolean("askUserEnabled")?.let { sm.saveAskUserEnabled(it) }
         obj.int("askUserTimeoutMinutes")?.let { sm.saveAskUserTimeoutMinutes(it) }
         obj.boolean("todoEnabled")?.let { sm.saveTodoEnabled(it) }
+        obj.boolean("goalEnabled")?.let { sm.plan.saveGoalEnabled(it) }
+        obj.boolean("planAfterCompact")?.let { sm.plan.savePlanAfterCompact(it) }
         obj.boolean("subagentToolsEnabled")?.let { sm.saveSubagentToolsEnabled(it) }
         obj.boolean("subagentDeleteEnabled")?.let { sm.saveSubagentDeleteEnabled(it) }
         val subagentMaxTotal = obj.int("subagentMaxTotal")
@@ -586,6 +591,7 @@ internal object PortableSettingsArchive {
         obj.boolean("dynamicColor")?.let { sm.saveDynamicColor(it) }
         obj.boolean("blurEffectsEnabled")?.let { sm.saveBlurEffectsEnabled(it) }
         obj.boolean("reduceMotion")?.let { sm.saveReduceMotion(it) }
+        obj.boolean("messageNavigation")?.let { sm.saveMessageNavigation(it) }
         obj.boolean("stickToBottom")?.let { sm.saveStickToBottom(it) }
         obj.boolean("parseInlineDollarMath")?.let { sm.saveParseInlineDollarMath(it) }
         obj.boolean("autoWrapCodeBlocks")?.let { sm.saveAutoWrapCodeBlocks(it) }

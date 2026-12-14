@@ -124,6 +124,7 @@ internal fun MessageEntity.toUiChatMessage(
                 outputTokenCount = outputTokenCount,
                 reasoningTokenCount = reasoningTokenCount,
                 generationDurationMs = generationDurationMs,
+                responseDetailsJson = responseDetailsJson,
             )
         },
         status = status,

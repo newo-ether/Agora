@@ -60,7 +60,8 @@ internal class RemoteMessageHydration(
     }
     private fun weight(message: RemoteMessage) = 256L + 2L * (message.text.length.toLong() +
         (message.activity?.arguments?.length ?: 0) + (message.activity?.result?.length ?: 0)) +
-        32L * message.streamingTextDeltas.size + message.imageLinks.sumOf { 32L + 2L * it.length } +
+        message.attachmentNames.sumOf { 32L + 2L * it.length } +
+            32L * message.streamingTextDeltas.size + message.imageLinks.sumOf { 32L + 2L * it.length } +
         message.inlineImages.entries.sumOf { (link, image) -> 256L + 2L * (link.length + (image.attachment?.path?.length ?: 0)) }
     internal val retainedRecordBytes: Long get() = synchronized(cacheLock) { recordBytes }
     internal val retainedPayloadBytes: Long get() = synchronized(cacheLock) { cache.totalWeightBytes }
@@ -102,7 +103,8 @@ internal class RemoteMessageHydration(
     }
 
     fun cachedMessage(owner: String, group: RemoteMessageGroup): ChatMessage? = synchronized(cacheLock) {
-        checkOwner(owner)
+        // A synchronous Compose read must never cancel, evict, or rebind another screen.
+        if (state.value.payloadOwner != owner || cacheOwner != owner) return@synchronized null
         cache[group.stub.id]?.takeIf { revisions[group.stub.id] == group.revision }
             ?.copy(status = group.stub.status, parentId = group.stub.parentId, displayPageId = group.stub.displayPageId)
     }

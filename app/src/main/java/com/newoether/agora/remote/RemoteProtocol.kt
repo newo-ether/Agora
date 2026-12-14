@@ -32,6 +32,7 @@ internal data class RemoteMessage(
     @kotlinx.serialization.Transient
     val inlineImages: Map<String, com.newoether.agora.model.MarkdownImage> = emptyMap(),
     val error: Boolean = false,
+    val attachmentNames: List<String> = emptyList(),
 )
 @Serializable
 internal data class RemoteActivity(
@@ -70,7 +71,12 @@ internal data class RemoteRuntime(
     val serviceTierKnown: Boolean = false, val activeTurnHasUserMessage: Boolean = false,
     val settingsChange: RemoteSettingsChange? = null,
     val title: String? = null,
+    val question: RemoteQuestion? = null,
+    val plan: List<com.newoether.agora.model.ConversationTodoItem> = emptyList(),
+    val goal: RemoteGoal? = null,
 ) { val isRunning: Boolean get() = status == "active" || status == "running" }
+@Serializable
+internal data class RemoteGoal(val objective: String, val status: String)
 @Serializable
 internal data class RemoteModel(
     val id: String, val name: String, val isDefault: Boolean = false,

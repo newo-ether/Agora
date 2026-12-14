@@ -1,0 +1,10 @@
+<resources>
+    <string name="message_navigation">Navegación por mensajes</string>
+    <string name="message_navigation_rail">Botones de desplazamiento</string>
+    <string name="message_navigation_rail_desc">Mostrar accesos directos a la derecha al desplazarse por el chat.</string>
+    <string name="previous_user_message">Mensaje de usuario anterior</string>
+    <string name="next_user_message">Mensaje de usuario siguiente</string>
+    <string name="navigation_user">Tú</string>
+    <string name="navigation_assistant">Asistente</string>
+    <string name="read_full_message">Leer mensaje completo</string>
+</resources>

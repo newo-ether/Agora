@@ -101,15 +101,14 @@ fun supportsPromptCacheSetting(
 }
 
 /**
- * Whether OpenAI-protocol requests carry prompt_cache_key. Without it, OpenAI and relays such
- * as sub2api route identical prefixes to arbitrary cache shards, so hits become random.
- * The official provider always sends it; custom OpenAI endpoints follow their cache switch.
+ * Official providers use a conversation key. Custom endpoints follow their cache switch.
+ * Older models use this hint for routing. Newer models can use it for separate accounting.
  */
 fun isPromptCacheKeyEnabledForProvider(
     providerName: String,
     customProviders: List<CustomProviderConfig>,
 ): Boolean = when (providerName) {
-    Constants.PROVIDER_OPENAI -> true
+    Constants.PROVIDER_OPENAI, Constants.PROVIDER_CHATGPT -> true
     else -> customProviders.firstOrNull {
         it.name == providerName || it.ownsIdentity(providerName)
     }?.let { it.protocol == CustomEndpointProtocol.OPENAI && it.anthropicCacheEnabled } == true
@@ -138,11 +137,15 @@ fun anthropicCacheTtlForProvider(
     }?.anthropicCacheTtl ?: "1h"
 }
 
+internal fun supportsDeepSeekSearch(providerName: String): Boolean =
+    providerName == Constants.PROVIDER_DEEPSEEK || providerName == Constants.PROVIDER_DEEPSEEK_ACCOUNT
+
 fun isResponsesApiEnabledForProvider(
     providerName: String,
     builtInOpenAiEnabled: Boolean,
     customProviders: List<CustomProviderConfig>,
 ): Boolean = when (providerName) {
+    Constants.PROVIDER_CHATGPT -> true
     Constants.PROVIDER_OPENAI -> builtInOpenAiEnabled
     else -> customProviders.firstOrNull {
         it.name == providerName || it.ownsIdentity(providerName)

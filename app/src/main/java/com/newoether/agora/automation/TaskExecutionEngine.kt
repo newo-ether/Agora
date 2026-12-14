@@ -368,6 +368,9 @@ class TaskExecutionEngine(
                 conversationId = conversationId,
                 toolEffectIdentity = null,
                 todoEnabled = (contextOverride?.todoEnabled ?: true) && captured.context.todoEnabled,
+                goalEnabled = (contextOverride?.goalEnabled ?: true) && captured.context.goalEnabled,
+                planAfterCompact = (contextOverride?.planAfterCompact ?: true) && captured.context.planAfterCompact,
+                plan = captured.context.plan,
                 subagentToolsEnabled = captured.context.subagentToolsEnabled && contextOverride == null,
                 accessPastConversations = captured.context.accessPastConversations && contextOverride == null,
                 // Subagents retain the parent's admitted tools except recursive delegation/history.

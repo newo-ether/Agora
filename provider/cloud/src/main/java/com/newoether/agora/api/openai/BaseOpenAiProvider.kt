@@ -130,25 +130,28 @@ abstract class BaseOpenAiProvider : LlmProvider {
             path = if (responses) "responses" else "chat/completions",
             retryMissingV1BaseUrl = retryMissingV1BaseUrl,
         )
-        // A prose-only model or a model that rejects reasoning fields must not fail forever:
-        // retry the same request once with the rejected part removed.
         val recovery = ProviderControlRecovery(config.modelId)
+        val caching = ResponsesPromptCaching(this@BaseOpenAiProvider)
+        var requestedTier: String? = null
         try {
-            if (config.openAiWebSearchEnabled && !responses) {
+            if (config.openAiWebSearchEnabled && !responses && this@BaseOpenAiProvider !is DeepSeekProvider) {
                 throw RequestFormatException(
                     name,
                     listOf("hosted web search requires Responses API transport"),
                 )
             }
             fun buildRequestBody(
+                endpointUrl: String,
                 apiMessages: List<OpenAiMessage>,
                 base64Files: Base64FileRegistry,
             ): Pair<String, StreamingJsonRequest?> {
                 val requestBodyJson = if (responses) {
-                    val request = customizeResponsesRequest(
+                    val adapted = customizeResponsesRequest(
                         buildOpenAiResponsesRequest(config, apiMessages, name, thinkingProviderFamily),
                         config,
                     )
+                    val request = caching.prepare(adapted, endpointUrl)
+                    requestedTier = request.serviceTier
                     request.requireValidWireFormat(name)
                     json.encodeToString(OpenAiResponsesRequest.serializer(), request)
                 } else {
@@ -174,7 +177,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                             frequencyPenalty = null, presencePenalty = null)
                     }
                     request.requireValidWireFormat(name)
-                    json.encodeToString(OpenAiChatRequest.serializer(), request)
+                    json.encodeChatRequest(request, this@BaseOpenAiProvider is DeepSeekProvider && config.openAiWebSearchEnabled)
                 }
                 requireValidSerializedRequest(
                     provider = name,
@@ -216,7 +219,8 @@ abstract class BaseOpenAiProvider : LlmProvider {
                         requireReasoningField = config.replayReasoningInHistory,
                     )
                     val (requestBodyJson, streamingRequest) = buildRequestBody(
-                        apiMessages,
+                        endpointUrl,
+                        withCacheableGuidance(apiMessages, config),
                         base64Files,
                     )
                     DebugLog.d(
@@ -267,7 +271,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                             // cuts the stream at a content-block boundary can no longer pass as a
                             // finished answer.
                             val termination = if (responses) {
-                                consumeResponsesStream(handle, config) { emit(it) }
+                                consumeResponsesStream(handle, config, requestedTier) { emit(it) }
                             } else {
                                 consumeSuccessfulStream(handle, config) { emit(it) }
                             }
@@ -306,7 +310,9 @@ abstract class BaseOpenAiProvider : LlmProvider {
                                 retryScheduled = true
                                 continue
                             }
-                            if (recovery.recoveredByDropping(handle.code, errorRaw, name)) {
+                            if ((caching.retryWithoutOptions(handle.code, errorRaw) ||
+                                    recovery.recoveredByDropping(handle.code, errorRaw, name))
+                                && attempt < maxAttempts) {
                                 retryScheduled = true
                                 continue
                             }
@@ -380,9 +386,10 @@ abstract class BaseOpenAiProvider : LlmProvider {
     private suspend fun consumeResponsesStream(
         handle: HttpClient.StreamHandle,
         config: ProviderConfig,
+        requestedTier: String?,
         emit: suspend (StreamEvent) -> Unit,
     ): StreamTermination {
-        val router = OpenAiResponsesEventRouter(json)
+        val router = OpenAiResponsesEventRouter(json, config.tools.orEmpty(), requestedTier)
         var producedContent = false
         var producedAnswer = false
         var reportedError = false
@@ -471,6 +478,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
         config: ProviderConfig,
         emit: suspend (StreamEvent) -> Unit
     ): StreamTermination {
+        val search = if (this is DeepSeekProvider && config.openAiWebSearchEnabled) DeepSeekSearchStream() else null
         val pendingToolCalls = mutableMapOf<Int, PendingToolCall>()
         var producedContent = false
         var producedAnswer = false
@@ -492,7 +500,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
             val pending = pendingToolCalls.values.toList()
             pendingToolCalls.clear()
             val seenIds = mutableSetOf<String>()
-            val calls = pending.map { candidate ->
+            val calls = pending.mapIndexed { index, candidate ->
                 val callId = candidate.id.ifBlank { candidate.streamKey }
                 val arguments = candidate.args.toString().ifBlank { "{}" }
                 val argumentsAreObject = runCatching {
@@ -515,6 +523,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                         name = candidate.name,
                         arguments = arguments,
                         streamKey = candidate.streamKey,
+                        responseOutputItems = if (index == 0) search?.replay.orEmpty() else emptyList(),
                     )
                 } else {
                     malformedToolCallRequest(cause, candidate.name, arguments, candidate.streamKey)
@@ -593,6 +602,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                 }
 
                 val choice = response.choices?.firstOrNull()
+                if (choice != null) search?.accept(choice, emitTracked)
 
                 choice?.delta?.let { delta ->
                     parseDeltaContent(delta, config, emitTracked)

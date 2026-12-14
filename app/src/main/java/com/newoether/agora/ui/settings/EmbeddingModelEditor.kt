@@ -147,6 +147,7 @@ internal fun EmbeddingModelEditor(
     viewModel: ChatViewModel,
     cacheRow: EmbeddingCacheRowSnapshot?,
     onCache: () -> Unit,
+    onStopCache: () -> Unit,
     onRecache: () -> Unit,
     onBack: () -> Unit,
     showDocFab: Boolean,
@@ -273,10 +274,18 @@ internal fun EmbeddingModelEditor(
         }
     }
 
-    CollapsingSettingsScaffold(
+    ModelEditorScaffold(
+        imports = lifecycle.imports,
+        embedding = true,
+        onReady = { model, files ->
+            draft = draft.copy(
+                localFilePath = files.path,
+                localFileName = model.file,
+                name = draft.name.ifBlank { model.title },
+            )
+        },
         title = stringResource(if (isNew) R.string.embedding_add_model else R.string.embedding_edit_model),
         onBack = guardedBack,
-        scrollState = rememberSettingsScrollState(),
         floatingActionButton = { if (showDocFab) DocumentationFab("search.md") },
         actions = {
             if (isTesting) {
@@ -287,7 +296,7 @@ internal fun EmbeddingModelEditor(
                 }
             }
         },
-    ) {
+    ) { openRecommendations ->
         SettingsGroupColumn {
             if (isRemote) {
                 SettingsGroup(
@@ -449,15 +458,20 @@ internal fun EmbeddingModelEditor(
             } else if (isNew) {
                 SettingsGroup(
                     title = stringResource(R.string.embedding_model_file),
-                    items = listOf {
-                        ModelImportItem(
-                            title = stringResource(R.string.embedding_import_title),
-                            filePath = draft.localFilePath,
-                            description = stringResource(R.string.embedding_import_desc),
-                            icon = LocalModelIcon,
-                            importing = isImporting,
-                            onClick = { filePicker.launch(arrayOf("*/*")) },
-                        )
+                    items = buildList {
+                        add {
+                            ModelImportItem(
+                                title = stringResource(R.string.embedding_import_title),
+                                filePath = draft.localFilePath,
+                                description = stringResource(R.string.embedding_import_desc),
+                                icon = LocalModelIcon,
+                                importing = isImporting,
+                                onClick = { filePicker.launch(arrayOf("*/*")) },
+                            )
+                        }
+                        if (draft.localFilePath.isBlank()) add {
+                            RecommendedModelsEntry(embedding = true, enabled = !isImporting, onClick = openRecommendations)
+                        }
                     },
                 )
             }
@@ -503,6 +517,7 @@ internal fun EmbeddingModelEditor(
                                     cacheRow = cacheRow,
                                     size = rememberEmbeddingCacheActionSize(),
                                     onCache = onCache,
+                                    onStopCache = onStopCache,
                                     onRecache = onRecache,
                                 )
                             },

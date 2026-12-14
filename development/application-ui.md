@@ -97,15 +97,25 @@ icons/images in every menu row, matching the Material default size used by the u
 long-press dropdown. Their trigger icons are 18 dp. Menu shape, row geometry, 12 dp
 icon-label gap, labels, badges, switches, ordering, enablement, and click behavior remain unchanged.
 
-The monochrome Google Search and OpenAI Search provider icons inherit the dropdown's current Compose
+The monochrome Google Search, DeepSeek Search and OpenAI Search icons inherit the dropdown's current Compose
 content color. They therefore remain legible across light and dark themes and retain inherited
-disabled-state alpha; neither row hard-codes a light or dark tint. Provider artwork, icon size,
+disabled-state alpha. Compose `ProviderBadge` uses `primaryContainer` and
+`onPrimaryContainer` for Gemini, OpenAI and DeepSeek. Provider artwork, icon size,
 spacing, labels, badges, switches, availability, ordering, and interaction remain unchanged.
 WebUI mirrors the native text-slot color for the Code Execution, Google Search and OpenAI Search
 leading glyphs, including disabled and pending states. Their provider badges use primaryContainer
 with onPrimaryContainer in both light and dark themes. Code Execution and Google Search show Gemini;
 OpenAI Search shows OpenAI. These labels identify the Provider and do not indicate toggle state.
 The WebUI fix changes presentation only, without changing capability availability or setting writes.
+
+### Conversation progress and questions
+
+Main chat and Remote place the shared tools row above the composer. Keep the measured
+message inset separate from the height used to position the bottom scroll button.
+Render Todo and Goal as adjacent, independently optional capsules with the same sheet.
+Allow the row to scroll when Ask User takes the available width. Preserve drafts through
+a failed submission and scope them to the session and request. Only the selected Send
+or Skip button shows progress. Respect the app's reduced-motion policy.
 
 ## 5. Chat bottom-bar answer fade
 
@@ -807,6 +817,11 @@ Each transition snapshot includes its own text and running-status color;
 unchanged countdown ticks do not restart this transition. Reduced Motion retains this opacity-only
 feedback. The card's controls and task execution lifecycle are not part of this transition.
 
+While the first execution snapshot is outstanding, only the Task history section renders three
+noninteractive stacked rows with the Remote list's shimmer capsules. Use the execution row's
+title, status, preview and action slots. The LazyColumn fades the placeholders out and the keyed
+rows or empty state in over 200 ms without placement travel. Retained snapshots skip loading.
+
 Task execution-history rows render Failed status and its timestamp with the neutral
 `onSurfaceVariant` color at 70% alpha for a more muted appearance. Success retains `primary`;
 the global theme error role remains available
@@ -1310,6 +1325,9 @@ configuration dialog: it sends the exact selected Compact ID and uses the existi
 capture and `compactManual` owner with the configured Compact model (or current model), prompt,
 retain count and Preserve System Prompt preference. The request captures the conversation before
 launch; later navigation cannot redirect it. Failures use the ordinary Compact snackbar.
+Recompact may reuse the same ID. A new full active frame supersedes the cached terminal body.
+An orphan incremental patch cannot reopen a settled message. Transition width, icon and label
+over 240 ms with the existing Reduced Motion policy.
 WebUI Regenerate and Edit observe the session's existing `BranchReplacementTransitionCoordinator`.
 The protocol forwards its requests and accepts fade, scroll and complete acknowledgements only for
 that exact connection, open sequence, conversation and request ID. The connection reader never waits
@@ -1320,7 +1338,10 @@ Its existing scroll owner targets the direct generation parent over 600ms with C
 leaving the message column's existing 140px top content padding visible, just as native
 `scrollToItem(index, 0)` does. Retained suffix removal must not change that settled target;
 Reduced Motion snaps only the scroll, while user input cancels it and reports failure. Clearing an
-aborted request restores the surviving rows over 180ms linear opacity. Completion requires committed
+aborted request restores the surviving rows over 180ms linear opacity. A path-only placeholder
+does not consume an incoming reply's entrance. During an edit the previous user payload remains
+inert in the same measured bubble until its replacement arrives. Only the replacement text fades
+in over 180ms, and its disclosure starts collapsed. Completion requires committed
 state, settled scroll and the old target off the active path before retained rows are released.
 The existing MessageList bottom-follow owner consumes them only when that message is on the ready
 path; queue admission alone does not move the reader. User input releases bottom following as before.
@@ -1491,6 +1512,10 @@ download and remove actions, without restoring the text to the inline input. Ret
 original conversation; a different New Chat workspace cannot inherit it. Pending upload blocks Send
 until admission settles. Recovery copies survive navigation/reconnect but not closing/reloading the
 browser page. Successful server admission enters the ordinary sandbox draft/import lifecycle.
+Dropped files render immediately as attachment tiles. Correlate each upload within its
+connection so the HTTP response and composer snapshot can arrive in either order. Show only
+one tile per file through processing and preview decode, then fade the progress overlay.
+Retry a failed device image with the original message and occurrence identity.
 The browser attachment menu follows Photos, Videos and Files; the owner removed its Camera entry.
 This browser-only menu difference does not change the native Compose attachment menu. Its Add entry is always
 enabled and phase/pending changes do not close it. Inner picker items and uploads retain exact-session
@@ -1659,11 +1684,10 @@ app starts it again from `MainActivity.onResume`; it is never started from the b
 The `webui_*` keys, including the password hash, are device-local and never enter the portable
 settings archive.
 Every clickable control in the page shows one Material 3 touch feedback owner:
-WebUI press waves complete their original 225ms FastOutSlowIn radius and linear centre travel even
-when released early, then fade over 150ms linear. A held wave stays at its finished geometry and 10%
-alpha until release, without a repeating pulse. An early release uses final alpha immediately but
-never snaps radius/centre to their targets. The existing CSS animation completion owns that handoff;
-no timeout, retry or second indication owner participates.
+WebUI presses overlap independently, including repeated taps on one control. Each wave keeps
+its own origin, progress and release. Its 450ms FastOutSlowIn entry completes before a 375ms
+linear exit. Held waves wait for the matching release or cancel. Browser animation completion
+drives the handoff. Remove all layers on host removal or activation of Reduce Motion.
 `webui/material/ripple.js` delegates press detection once from the entry, and
 `webui/material/material.css` paints both parts inside the control's
 own background with registered custom properties, or through one pointer-transparent inherited
@@ -2040,6 +2064,26 @@ the other. Reduced Motion snaps spatial changes and retains permitted fades. Tes
 narrow/wide horizontal overflow, interrupted motion, click/return, parent highlight/reselection,
 drawer drag/pinning, stale events, clear/disconnect and native measurement release. Phone UI
 acceptance remains manual.
+
+## 40. Android message navigation
+
+Main chat and Remote share one navigator. Appearance → Chat Display → Message Scroll Buttons defaults to on.
+A touch drag reveals a vertical capsule. Slow or stopped scrolling starts a short grace period.
+The four buttons each have a 48 dp circular ripple. Use the existing top and bottom controls
+and seek controller. Previous and next skip everything except real user messages.
+Disable the top or bottom action when less than 24 dp remains to that edge, accounting for content padding and the final sentinel.
+
+More → Message Navigation remains available with the buttons off. Its full-screen list renders
+one line per message and observes visible payloads. Omit standalone stop and error labels,
+including legacy errors. Keep partial answer text when it arrives. Never use a provider ID as
+a placeholder. Choosing an entry closes the list and seeks
+by message ID, including the offset of an assistant reply inside a turn after hydration. Use a
+filled highlight from the moment a target is chosen through arrival, then fade it out. Tint the
+user bubble itself and use the rounded 20 dp selection background for a reply. The index uses the
+docked Settings title bar, a circular back button and a filled current bubble. The whole row
+remains tappable. Only the rounded message bubble draws the press ripple, including when the
+tap lands in the row margin. Reduced Motion skips spatial transitions.
+New touches interrupt a seek. No second scroll owner or blocking overlay is involved.
 
 ## 15. Verification
 

@@ -55,8 +55,7 @@ import kotlinx.coroutines.launch
  * app settings surface; `ChatViewModel` and the settings pages both consume it
  * instead of re-exposing each setting individually.
  *
- * StateFlow initial values match the previous `ChatViewModel.stateIn` defaults
- * so observable behavior is unchanged.
+ * StateFlow initial values match the previous `ChatViewModel.stateIn` defaults.
  */
 class SettingsRepository(
     internal val settingsManager: SettingsManager,
@@ -199,6 +198,7 @@ class SettingsRepository(
         publication.hot(settingsManager.developerOptionsEnabled, false)
     val debugModelEnabled: StateFlow<Boolean> =
         publication.hot(settingsManager.debugModelEnabled, false)
+    val voicePhaseLabelEnabled: StateFlow<Boolean> = publication.hot(settingsManager.voicePhaseLabelEnabled, false)
     val shellEnabled: StateFlow<Boolean> = publication.hot(settingsManager.shellEnabled, false)
     val automationToolsEnabled: StateFlow<Boolean> = publication.hot(settingsManager.automationToolsEnabled, false)
     val exactExecutionEnabled: StateFlow<Boolean> = publication.hot(settingsManager.exactExecutionEnabled, false)
@@ -214,6 +214,7 @@ class SettingsRepository(
     val shellConfirmEnabled: StateFlow<Boolean> = publication.hot(settingsManager.shellConfirmEnabled, true)
     val askUserEnabled: StateFlow<Boolean> = publication.hot(settingsManager.askUserEnabled, true)
     val askUserTimeoutMinutes: StateFlow<Int> = publication.hot(settingsManager.askUserTimeoutMinutes, com.newoether.agora.data.DEFAULT_ASK_USER_TIMEOUT_MINUTES)
+    val plan = PlanSettings(settingsManager.plan, publication, scope)
     val todoEnabled: StateFlow<Boolean> = publication.hot(settingsManager.todoEnabled, true)
     val subagentToolsEnabled: StateFlow<Boolean> = publication.hot(settingsManager.subagentToolsEnabled, false)
     val subagentDeleteEnabled: StateFlow<Boolean> = publication.hot(settingsManager.subagentDeleteEnabled, false)
@@ -249,6 +250,7 @@ class SettingsRepository(
     val blurEffectsEnabled: StateFlow<Boolean> = publication.hot(settingsManager.blurEffectsEnabled, true)
     val reduceMotion: StateFlow<Boolean> = publication.hot(settingsManager.reduceMotion, false)
     val stickToBottom: StateFlow<Boolean> = publication.hot(settingsManager.stickToBottom, true)
+    val messageNavigation: StateFlow<Boolean> = publication.hot(settingsManager.messageNavigation, true)
     val parseInlineDollarMath: StateFlow<Boolean> = publication.hot(settingsManager.parseInlineDollarMath, false)
     val autoWrapCodeBlocks: StateFlow<Boolean> = publication.hot(settingsManager.autoWrapCodeBlocks, true)
     val codeBlockFontSizeSp: StateFlow<Int> = codeBlockFontSizeSpFlow()
@@ -615,6 +617,7 @@ class SettingsRepository(
         scope.launch { settingsManager.saveDeveloperOptionsEnabled(enabled) }
     fun setDebugModelEnabled(enabled: Boolean) =
         scope.launch { settingsManager.saveDebugModelEnabled(enabled) }
+    fun setVoicePhaseLabelEnabled(enabled: Boolean) = scope.launch { settingsManager.saveVoicePhaseLabelEnabled(enabled) }
     fun setShellEnabled(enabled: Boolean) = scope.launch { settingsManager.saveShellEnabled(enabled) }
     fun setAutomationToolsEnabled(enabled: Boolean) = scope.launch { settingsManager.saveAutomationToolsEnabled(enabled) }
     fun setExactExecutionEnabled(enabled: Boolean) = scope.launch { settingsManager.saveExactExecutionEnabled(enabled) }

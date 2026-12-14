@@ -33,7 +33,7 @@ internal class RemoteSubmission(
         val previous = snapshot.attempts[owner]
         if ((text.isBlank() && attachments.isEmpty()) || previous?.delivery in
             setOf(RemoteDelivery.SUBMITTING, RemoteDelivery.ACCEPTED) ||
-            previous?.delivery == RemoteDelivery.UNKNOWN && (previous.receiptKind == "submitted_observed" || previous.accessKey != snapshot.attemptAccessKey)) return
+            previous?.delivery == RemoteDelivery.UNKNOWN && previous.accessKey != snapshot.attemptAccessKey) return
         if (snapshot.isDraft && snapshot.capabilities.models && snapshot.settingsModel == null) {
             report("models_failed", FiloInputException(), true)
             return
@@ -121,10 +121,20 @@ internal class RemoteSubmission(
         if (current.delivery == RemoteDelivery.DELIVERED || snapshot.owner != owner ||
             current.accessKey != snapshot.confirmationPath) return
         val observation = receipts.firstOrNull { it.clientId == current.clientId && it.kind == "submitted_observed" }
+        if (observation != null && observation.state == "submitted") {
+            // The Claude native queue took the prompt exactly like pressing Enter
+            // in the terminal, so it is delivered; run the observed-path cleanup.
+            snapshot.attachments[owner].orEmpty().forEach { attachmentStore?.remove(it) }
+            mutableState.value = snapshot.copy(attachments = snapshot.attachments - owner,
+                drafts = if (snapshot.drafts[owner] == attempt.text) snapshot.drafts - owner else snapshot.drafts,
+                attempts = snapshot.attempts + (owner to current.copy(delivery = RemoteDelivery.DELIVERED,
+                    receiptKind = observation.kind)))
+            val queuedTarget = snapshot.messageGroups.lastOrNull()?.stub?.id
+            if (queuedTarget != null) scrollRequests.requestAbsoluteBottomAfter(owner, queuedTarget)
+            return
+        }
         if (observation != null && observation.state != "observed") {
             val delivery = when {
-                current.delivery == RemoteDelivery.UNKNOWN && observation.state == "submitted" -> RemoteDelivery.UNKNOWN
-                observation.state == "submitted" -> RemoteDelivery.ACCEPTED
                 observation.state == "rejected" -> RemoteDelivery.REJECTED
                 else -> RemoteDelivery.UNKNOWN
             }

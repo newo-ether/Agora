@@ -110,6 +110,16 @@ interface ChatDao :
         "UPDATE conversations SET dataChangedAt = MAX(dataChangedAt + 1, :at) WHERE id = :conversationId"
     )
     suspend fun touchConversationData(conversationId: String, at: Long): Int
+
+    @Transaction
+    suspend fun recordInputPlan(
+        conversationId: String, runId: String, pass: Int, messageId: String, snapshot: String, at: Long,
+    ): Boolean {
+        if (setInputPlanOnce(conversationId, runId, pass, messageId, snapshot) != 1) return false
+        check(touchConversationData(conversationId, at) == 1)
+        return true
+    }
+
     // Loop rows are exported inside their conversation item, so every loop write that can change
     // an exported field also marks the conversation changed.
     @Transaction

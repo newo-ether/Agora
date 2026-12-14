@@ -18,7 +18,7 @@ import androidx.compose.material.icons.Icons
 import com.newoether.agora.ui.icons.LocalModelIcon
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -26,11 +26,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -42,6 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.auth.OAuthAccountState
+import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 import com.newoether.agora.data.CustomEndpointProtocol
 import com.newoether.agora.data.LocalChatModelConfig
 import com.newoether.agora.ui.components.CustomEndpointProtocolSelector
@@ -50,6 +49,14 @@ import com.newoether.agora.ui.components.providerIcon
 import com.newoether.agora.util.Constants
 import com.newoether.agora.ui.components.SecretVisibilityToggle
 import com.newoether.agora.ui.components.secretVisualTransformation
+
+// Start with the three options that work without an API key, then hosted APIs and servers.
+internal val onboardingProviders = listOf(
+    Constants.PROVIDER_CHATGPT, Constants.PROVIDER_DEEPSEEK_ACCOUNT, Constants.PROVIDER_LOCAL,
+    Constants.PROVIDER_OPENAI, Constants.PROVIDER_GOOGLE, Constants.PROVIDER_ANTHROPIC,
+    Constants.PROVIDER_DEEPSEEK, Constants.PROVIDER_QWEN, Constants.PROVIDER_GROQ,
+    Constants.PROVIDER_OPEN_ROUTER, Constants.PROVIDER_OPENCODE_GO, Constants.PROVIDER_OLLAMA,
+)
 
 @Composable
 internal fun ProviderPage(providers: List<String>, selected: String?, onSelect: (String) -> Unit, modifier: Modifier, configuredProviders: Set<String> = emptySet()) {
@@ -99,6 +106,73 @@ internal fun ProviderPage(providers: List<String>, selected: String?, onSelect: 
 }
 
 @Composable
+private fun OnboardingProviderCard(
+    provider: String?,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    Surface(modifier, RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
+        Column(Modifier.padding(32.dp).fillMaxWidth().clearFocusOnTap()) {
+            if (provider != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val icon = providerIcon(provider)
+                    val size = Modifier.size(36.dp)
+                    when {
+                        icon != 0 -> Icon(painterResource(icon), null, modifier = size)
+                        provider == Constants.PROVIDER_LOCAL -> Icon(LocalModelIcon, null, modifier = size)
+                        else -> Icon(Icons.Rounded.Api, null, modifier = size)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(provider, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun OnboardingAccountPage(
+    provider: String,
+    state: OAuthAccountState,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OnboardingProviderCard(provider, modifier.verticalScroll(rememberScrollState())) {
+        val status = when {
+            state.busy -> stringResource(R.string.provider_account_waiting)
+            state.signedIn -> state.account ?: stringResource(R.string.provider_account_signed_in)
+            else -> null
+        }
+        if (status != null) {
+            Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+        }
+        if (!state.busy) state.error?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.height(12.dp))
+        }
+        val button = Modifier.fillMaxWidth()
+        when {
+            state.busy -> OutlinedButton(onClick = onCancel, modifier = button) {
+                MotionAwareCircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.cancel), modifier = Modifier.padding(vertical = 6.dp))
+            }
+            state.signedIn -> OutlinedButton(onClick = onSignOut, modifier = button) {
+                Text(stringResource(R.string.provider_account_sign_out), modifier = Modifier.padding(vertical = 6.dp))
+            }
+            else -> Button(onClick = onSignIn, modifier = button) {
+                Text(stringResource(R.string.provider_account_sign_in), modifier = Modifier.padding(vertical = 6.dp))
+            }
+        }
+    }
+}
+
+@Composable
 internal fun ApiKeyPage(
     provider: String?, isCustom: Boolean, apiKeyText: String, onApiKeyChange: (String) -> Unit,
     baseUrlText: String, onBaseUrlChange: (String) -> Unit,
@@ -106,95 +180,56 @@ internal fun ApiKeyPage(
     onCustomProtocolChange: (CustomEndpointProtocol) -> Unit,
     apiKeyVisible: Boolean, onToggleVisibility: () -> Unit,
     isImporting: Boolean, onImportGGUF: () -> Unit, modifier: Modifier,
-    localModels: List<com.newoether.agora.data.LocalChatModelConfig> = emptyList()
+    localModels: List<LocalChatModelConfig> = emptyList(),
+    recommended: @Composable (Modifier) -> Unit = {},
 ) {
-    Surface(modifier, RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
+    OnboardingProviderCard(provider, modifier) {
         if (provider == null) {
-            Column(Modifier.padding(32.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.onboarding_no_provider), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else if (provider == Constants.PROVIDER_LOCAL) {
             val label = if (isImporting) stringResource(R.string.onboarding_importing)
                 else localModels.lastOrNull()?.alias ?: stringResource(R.string.onboarding_import_gguf)
-            Column(Modifier.padding(32.dp).fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(LocalModelIcon, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(36.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(provider, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                }
-                Spacer(Modifier.height(20.dp))
-                OutlinedButton(onClick = onImportGGUF, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50), enabled = !isImporting) {
-                    Text(label, modifier = Modifier.padding(vertical = 6.dp))
-                }
+            val modelButton = Modifier.fillMaxWidth()
+            recommended(modelButton)
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onImportGGUF, modifier = modelButton, shape = RoundedCornerShape(50), enabled = !isImporting) {
+                Text(label, modifier = Modifier.padding(vertical = 6.dp))
             }
         } else if (provider == Constants.PROVIDER_OLLAMA) {
-            Column(Modifier.padding(32.dp).fillMaxWidth().clearFocusOnTap()) {
-                val iconRes = providerIcon(provider)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (iconRes != 0) {
-                        Icon(painterResource(iconRes), null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(36.dp))
-                    } else {
-                        Icon(Icons.Rounded.Api, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(36.dp))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Text(provider, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                }
-                Spacer(Modifier.height(20.dp))
-                OutlinedTextField(
-                    value = apiKeyText, onValueChange = onApiKeyChange, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.onboarding_ollama_hint)) },
-                    singleLine = true, shape = RoundedCornerShape(50)
-                )
-            }
+            OutlinedTextField(
+                value = apiKeyText, onValueChange = onApiKeyChange, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.onboarding_ollama_hint)) },
+                singleLine = true, shape = RoundedCornerShape(50)
+            )
         } else if (isCustom) {
-            Column(Modifier.padding(32.dp).fillMaxWidth().clearFocusOnTap()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Api, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(36.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(provider, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                }
-                Spacer(Modifier.height(20.dp))
-                CustomEndpointProtocolSelector(
-                    selected = customProtocol,
-                    onSelected = onCustomProtocolChange,
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = baseUrlText, onValueChange = onBaseUrlChange, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.onboarding_custom_base_url_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    singleLine = true, shape = RoundedCornerShape(50)
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = apiKeyText, onValueChange = onApiKeyChange, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.onboarding_api_key_hint)) },
-                    visualTransformation = secretVisualTransformation(apiKeyVisible),
-                    trailingIcon = { SecretVisibilityToggle(apiKeyVisible, onToggleVisibility) },
-                    singleLine = true, shape = RoundedCornerShape(50)
-                )
-            }
+            CustomEndpointProtocolSelector(
+                selected = customProtocol,
+                onSelected = onCustomProtocolChange,
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = baseUrlText, onValueChange = onBaseUrlChange, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.onboarding_custom_base_url_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                singleLine = true, shape = RoundedCornerShape(50)
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = apiKeyText, onValueChange = onApiKeyChange, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.onboarding_api_key_hint)) },
+                visualTransformation = secretVisualTransformation(apiKeyVisible),
+                trailingIcon = { SecretVisibilityToggle(apiKeyVisible, onToggleVisibility) },
+                singleLine = true, shape = RoundedCornerShape(50)
+            )
         } else {
-            Column(Modifier.padding(32.dp).fillMaxWidth().clearFocusOnTap()) {
-                val iconRes = providerIcon(provider)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (iconRes != 0) {
-                        Icon(painterResource(iconRes), null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(36.dp))
-                    } else {
-                        Icon(Icons.Rounded.Api, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(36.dp))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Text(provider, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                }
-                Spacer(Modifier.height(20.dp))
-                OutlinedTextField(
-                    value = apiKeyText, onValueChange = onApiKeyChange, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.onboarding_api_key_hint)) },
-                    visualTransformation = secretVisualTransformation(apiKeyVisible),
-                    trailingIcon = { SecretVisibilityToggle(apiKeyVisible, onToggleVisibility) },
-                    singleLine = true, shape = RoundedCornerShape(50)
-                )
-            }
+            OutlinedTextField(
+                value = apiKeyText, onValueChange = onApiKeyChange, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.onboarding_api_key_hint)) },
+                visualTransformation = secretVisualTransformation(apiKeyVisible),
+                trailingIcon = { SecretVisibilityToggle(apiKeyVisible, onToggleVisibility) },
+                singleLine = true, shape = RoundedCornerShape(50)
+            )
         }
     }
 }
-

@@ -60,6 +60,10 @@ internal fun ToolPathHeader(path: ToolDetailPath, modifier: Modifier = Modifier)
 /** A string argument shown as code under its key name. */
 @Composable
 internal fun ToolCodeArgument(code: ToolDetailCodeArgument) {
+    if (code.language != null) {
+        ChatMarkdownCodeBlock(code.text, autoWrap = true, language = code.language)
+        return
+    }
     Text(
         text = code.name,
         style = ChatType.micro,

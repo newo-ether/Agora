@@ -136,7 +136,7 @@ internal class ConversationContextProjector(
             }.orEmpty()
             val contextMessages = snapshot?.let {
                 projectGenerationInputMessages(
-                    messages = durableProviderMessages,
+                    messages = it.context.withCompactPlan(durableProviderMessages),
                     // Stored descriptions remove only their own images before this projection.
                     includeImages = true,
                     userPrepend = it.config.userPrepend,

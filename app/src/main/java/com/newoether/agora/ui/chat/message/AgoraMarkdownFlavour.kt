@@ -3,7 +3,11 @@ package com.newoether.agora.ui.chat.message
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
+import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import org.intellij.markdown.flavours.gfm.StrikeThroughDelimiterParser
+import org.intellij.markdown.flavours.gfm.lexer._GFMLexer
+import org.intellij.markdown.lexer.GeneratedLexer
+import org.intellij.markdown.lexer.MarkdownLexer
 import org.intellij.markdown.parser.sequentialparsers.DelimiterParser
 import org.intellij.markdown.parser.sequentialparsers.EmphasisLikeParser
 import org.intellij.markdown.parser.sequentialparsers.SequentialParser
@@ -11,16 +15,10 @@ import org.intellij.markdown.parser.sequentialparsers.SequentialParserManager
 import org.intellij.markdown.parser.sequentialparsers.TokensCache
 import org.intellij.markdown.parser.sequentialparsers.impl.EmphStrongDelimiterParser
 
-/**
- * GFM with one CJK emphasis fix.
- *
- * CommonMark's right-flanking rule refuses to close `**` or `_` when the character before the run
- * is punctuation while a letter follows. Latin prose rarely puts punctuation straight before a
- * closing run, but Chinese does exactly that: `比如**中文。**不会加粗`. The text then renders as
- * raw delimiters even though every reader expects bold. The run still has to be a real closing
- * run, so the fix only accepts CJK punctuation followed by a CJK letter.
- */
+/** Preserve GFM tokenization and pairing, allowing punctuation against unspaced CJK prose. */
 internal class AgoraMarkdownFlavour : GFMFlavourDescriptor() {
+    override fun createInlinesLexer() = MarkdownLexer(EmphasizedUrlLexer())
+
     override val sequentialParserManager: SequentialParserManager
         get() {
             val base = super.sequentialParserManager
@@ -43,7 +41,58 @@ internal class AgoraMarkdownFlavour : GFMFlavourDescriptor() {
         }
 }
 
-/** [EmphStrongDelimiterParser] with a CJK-aware closing rule; the pairing logic is unchanged. */
+/**
+ * In **https://example.org**正文 the GFM token consumes both the closing run and
+ * the following prose before emphasis pairing can see them. Re-lex only the suffix
+ * of a bare link immediately enclosed by matching stars, preserving original offsets.
+ */
+private class EmphasizedUrlLexer(
+    private val lexer: GeneratedLexer = _GFMLexer(),
+) : GeneratedLexer by lexer {
+    private var source: CharSequence = ""
+    private var start = 0
+    private var end = 0
+    private var split = -1
+
+    override fun reset(buffer: CharSequence, start: Int, end: Int, initialState: Int) {
+        source = buffer
+        this.start = start
+        this.end = end
+        split = -1
+        lexer.reset(buffer, start, end, initialState)
+    }
+
+    override val tokenEnd: Int get() = if (split >= 0) split else lexer.tokenEnd
+
+    override fun advance(): org.intellij.markdown.IElementType? {
+        if (split >= 0) {
+            lexer.reset(source, split, end, lexer.state)
+            split = -1
+        }
+        val type = lexer.advance()
+        if (type != GFMTokenTypes.GFM_AUTOLINK) return type
+        var open = tokenStart
+        while (open > start && source[open - 1] == '*') open--
+        val count = tokenStart - open
+        if (count !in 1..3 || open > start && source[open - 1] == '\\') return type
+        var cursor = tokenStart
+        while (cursor < lexer.tokenEnd) {
+            if (source[cursor] != '*') {
+                cursor++
+                continue
+            }
+            val run = cursor
+            while (cursor < lexer.tokenEnd && source[cursor] == '*') cursor++
+            if (cursor - run == count && cursor < end && Character.codePointAt(source, cursor).isCjkLetter()) {
+                split = run
+                break
+            }
+        }
+        return type
+    }
+}
+
+/** [EmphStrongDelimiterParser] with CJK-aware flanking. Pairing remains unchanged. */
 private class CjkEmphStrongDelimiterParser : DelimiterParser() {
     override fun scan(
         tokens: TokensCache,
@@ -122,37 +171,32 @@ private class CjkEmphStrongDelimiterParser : DelimiterParser() {
         canSplitText: Boolean,
     ): Pair<Boolean, Boolean> {
         val (canOpen, canClose) = super.canOpenClose(tokens, left, right, canSplitText)
-        if (canClose) return canOpen to true
-        // A closing run may sit right after CJK punctuation when CJK text continues; that is the
-        // ordinary shape of Chinese emphasis and never an intra-word Latin delimiter.
-        val closesCjk = left.charLookup(-1) != getType(left) &&
-            !isWhitespace(left, -1) &&
-            !isWhitespace(right, 1) &&
-            isCjkPunctuation(left.charLookup(-1)) &&
-            isCjkLetter(right.charLookup(1))
-        return canOpen to closesCjk
+        val text = tokens.originalText
+        if (left.start <= 0 || right.end >= text.length) return canOpen to canClose
+        val before = Character.codePointBefore(text, left.start)
+        val after = Character.codePointAt(text, right.end)
+        // A quoted phrase can touch its surroundings at both ends. Do not turn ordinary
+        // word boundaries, whitespace or a split delimiter run into a new opportunity.
+        if (before == getType(left).code || after == getType(right).code) return canOpen to canClose
+        val opens = before.isCjkLetter() && after.isPunctuationOrSymbol()
+        val closes = after.isCjkLetter() && before.isPunctuationOrSymbol()
+        return (canOpen || opens) to (canClose || closes)
     }
 }
 
-private fun isCjkPunctuation(char: Char?): Boolean {
-    val code = char?.code ?: return false
-    return code in 0x00B7..0x00B7 ||
-        code in 0x2010..0x2027 ||
-        code in 0x2030..0x205E ||
-        code in 0x3000..0x303F ||
-        code in 0xFE10..0xFE1F ||
-        code in 0xFE30..0xFE4F ||
-        code in 0xFF01..0xFF20 ||
-        code in 0xFF3B..0xFF40 ||
-        code in 0xFF5B..0xFF65
+
+
+private fun Int.isPunctuationOrSymbol(): Boolean = when (Character.getType(this).toByte()) {
+    Character.CONNECTOR_PUNCTUATION, Character.DASH_PUNCTUATION,
+    Character.START_PUNCTUATION, Character.END_PUNCTUATION,
+    Character.INITIAL_QUOTE_PUNCTUATION, Character.FINAL_QUOTE_PUNCTUATION,
+    Character.OTHER_PUNCTUATION, Character.MATH_SYMBOL, Character.CURRENCY_SYMBOL,
+    Character.MODIFIER_SYMBOL, Character.OTHER_SYMBOL -> true
+    else -> false
 }
 
-private fun isCjkLetter(char: Char?): Boolean {
-    val code = char?.code ?: return false
-    return code in 0x3005..0x3007 ||
-        code in 0x3040..0x30FF ||
-        code in 0x3400..0x4DBF ||
-        code in 0x4E00..0x9FFF ||
-        code in 0xAC00..0xD7AF ||
-        code in 0xF900..0xFAFF
+private fun Int.isCjkLetter(): Boolean = when (Character.UnicodeScript.of(this)) {
+    Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA,
+    Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HANGUL -> Character.isLetter(this)
+    else -> false
 }

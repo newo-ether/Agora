@@ -19,6 +19,24 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 @org.robolectric.annotation.Config(application = android.app.Application::class)
 class ChatTodoDaoTest {
+    @Test
+    fun inputPlanIsWriteOnceForTheSpecificLivePassAndBackupsObserveIt() = runTest {
+        seed()
+        val row = MessageEntity(
+            id = "m", conversationId = "c", runId = "r-c", text = "original",
+            participant = com.newoether.agora.model.Participant.USER, timestamp = 6L, runSequence = 0,
+        )
+        dao.insertMessage(row)
+        val snapshot = """{"clearGoal":true}"""
+        val before = dao.getConversation("c")!!.dataChangedAt
+        assertEquals(false, dao.recordInputPlan("c", "r-c", 1, row.id, snapshot, before))
+        assertEquals(false, dao.recordInputPlan("c", "other", 2, row.id, snapshot, before))
+        assertEquals(true, dao.recordInputPlan("c", "r-c", 2, row.id, snapshot, before))
+        assertEquals(false, dao.recordInputPlan("c", "r-c", 2, row.id, "{}", before))
+        assertEquals(row.copy(planSnapshotJson = snapshot), dao.getMessage(row.id))
+        assertEquals(before + 1, dao.getConversation("c")!!.dataChangedAt)
+    }
+
     private lateinit var database: ChatDatabase
     private lateinit var dao: ChatDao
     private val original = ConversationTodo.encode(listOf(ConversationTodoItem("Original")))

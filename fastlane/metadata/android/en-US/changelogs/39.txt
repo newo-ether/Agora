@@ -1,0 +1,4 @@
+* ChatGPT Account, OpenAI and cache-enabled custom OpenAI use a developer prompt prefix on GPT-6.2 and later.
+* Fixed how Agora records cache writes reported by the Responses API. Cache reads and writes are counted separately.
+* Remote uses the chat layout for Ask User, Todo and Goal. Replies are easier to read and the selected button shows progress.
+* Remote shows Codex generated images with Filo 0.5.1 and formats Claude PowerShell commands as code.

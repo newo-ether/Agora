@@ -108,6 +108,7 @@ object DiagnosticBundleExporter {
             appendLine("sessionId=${session.id}")
             appendLine("startedAtMillis=${session.startedAtMillis}")
         }
+        val comparison = PromptCacheComparison()
         snapshot.events.forEach { event ->
             append('#')
             append(event.sequence)
@@ -120,6 +121,7 @@ object DiagnosticBundleExporter {
             append(" type=")
             append(event.payload.typeName())
             append(event.payload.summaryAttributes())
+            append(comparison.describe(event))
             appendLine()
         }
     }

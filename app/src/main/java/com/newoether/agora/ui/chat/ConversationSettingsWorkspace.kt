@@ -54,6 +54,7 @@ internal fun effectiveConversationControls(
             openAiServiceTierEnabled = globalTierEnabled, openAiServiceTier = globalTier,
         ),
         selectedProviderName, openAiResponsesApiEnabled, customProviders,
-        nativeContextWindow,
+        selectedModel = selectedModel,
+        nativeContextWindow = nativeContextWindow,
     )
 }

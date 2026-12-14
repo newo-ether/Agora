@@ -70,6 +70,9 @@ class EmbeddingCacheActionStateTest {
         val known = EmbeddingCacheRowReducer.refreshed(running, 15, 20)
         assertEquals(EmbeddingCacheRowPhase.CACHING, known.phase)
         assertEquals(15, known.cached)
+        // An enqueued retry publishes no progress until a worker runs; the last published count
+        // must survive instead of dropping the number back to the baseline.
+        assertEquals(7, EmbeddingCacheRowReducer.workChanged(known, true).progress?.processed)
         val stopped = EmbeddingCacheRowReducer.workChanged(known, false)
         assertEquals(EmbeddingCacheRowPhase.CACHE, stopped.phase)
         assertNull(stopped.progress)
@@ -78,6 +81,21 @@ class EmbeddingCacheActionStateTest {
         val failedCount = EmbeddingCacheRowReducer.refreshFailed(running)
         assertEquals(EmbeddingCacheRowPhase.CACHING, failedCount.phase)
         assertNull(EmbeddingCacheRowReducer.workChanged(failedCount, false).phase)
+    }
+
+    @Test
+    fun reopeningMidRunAndHandingOffDoesNotDoubleCountOrResetProgress() {
+        val running = EmbeddingCacheRowReducer.workChanged(null, true, progress(5, 20))
+        val opened = EmbeddingCacheRowReducer.refreshed(running, 15, 30)
+        assertEquals(15, opened.cachingCached)
+        val advanced = EmbeddingCacheRowReducer.workChanged(opened, true, progress(8, 20))
+        assertEquals(18, advanced.cachingCached)
+        val next = EmbeddingCacheRowReducer.workChanged(advanced, true, progress(1, 10), workerChanged = true)
+        assertEquals(19, next.cachingCached)
+        val waiting = EmbeddingCacheRowReducer.workChanged(next, true, retryWaiting = true)
+        assertEquals(19, waiting.cachingCached)
+        assertNull(waiting.progress)
+        assertTrue(waiting.workActive)
     }
 
     @Test
@@ -95,8 +113,9 @@ class EmbeddingCacheActionStateTest {
             true,
             progress(3, 12, kind = "RECONCILE"),
         )
-        assertEquals(15, reconcile.cachingCached)
-        assertEquals(0.75f, requireNotNull(reconcile.cachingFraction), 0.0001f)
+        // Reconciliation embeds vectors for a fresh model, so its progress moves the number too.
+        assertEquals(18, reconcile.cachingCached)
+        assertEquals(0.9f, requireNotNull(reconcile.cachingFraction), 0.0001f)
 
         val nearlyDone = EmbeddingCacheRowReducer.workChanged(
             EmbeddingCacheRowReducer.refreshed(null, 19, 20),
@@ -171,6 +190,7 @@ class EmbeddingCacheActionStateTest {
         assertTrue(child.indexOf("contentAlignment = Alignment.Center") <
             child.indexOf("when (phase)"))
         listOf(
+            "R.string.cache_stop_action",
             "R.string.recache_action",
             "R.string.cache_action",
         ).forEach { label ->

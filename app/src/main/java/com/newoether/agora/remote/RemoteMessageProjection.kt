@@ -5,6 +5,14 @@ import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.ToolExecutionStates
 import com.newoether.agora.model.MessageStatus
+import com.newoether.agora.model.MessageSource
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 internal fun RemoteSession.displayTitle(untitled: String): String = title.takeUnless { it.isBlank() || it == id } ?: untitled
 
@@ -24,8 +32,10 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
         val answerText = StringBuilder()
         val inlineImages = mutableMapOf<String, com.newoether.agora.model.MarkdownImage>()
         var previousAnswerId: String? = null
+        val userImages = mutableListOf<String>()
         var userText = first.displayText()
         if (first.role == "user") {
+            inlineImages.putAll(first.inlineImages)
             val nativeId = first.nativeId ?: first.id
             while (messages.getOrNull(index)?.let {
                 it.role == "user" && (it.nativeId ?: it.id) == nativeId
@@ -82,9 +92,26 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
             }
         } else null
         if (segments != null && segments.isEmpty()) continue
+        val reply = if (first.role == "user") codexQuestionReply(userText) else null
         add(ChatMessage(
             id = first.groupId ?: first.nativeId ?: first.id, parentId = lastOrNull()?.id,
-            text = if (segments == null) userText else answerText.toString(),
+            attachmentMeta = first.attachmentNames.takeIf { first.role == "user" && it.isNotEmpty() }?.let { names ->
+                com.newoether.agora.model.AttachmentMeta(names.mapIndexed { slot, name ->
+                    val link = first.imageLinks.firstOrNull { it.startsWith("attachment:$slot:") }
+                    val image = first.inlineImages[link]?.attachment
+                    if (image == null) {
+                        com.newoether.agora.model.AttachmentItem(type = "file", fileName = name)
+                    } else {
+                        userImages.add(image.path)
+                        com.newoether.agora.model.AttachmentItem(
+                            type = "image", fileName = name, imageIndex = userImages.lastIndex,
+                        )
+                    }
+                })
+            },
+            images = userImages,
+            source = reply,
+            text = if (segments == null) reply?.askUserReadableText() ?: userText else answerText.toString(),
             participant = if (first.role == "user") Participant.USER else Participant.MODEL,
             timestamp = first.timestamp ?: 0L, modelName = "Codex", runId = first.turnId,
             segments = segments, markdownImages = inlineImages,
@@ -116,6 +143,31 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
 }
 
 internal fun RemoteMessage.displayText(): String = if (textContinues) text else text.trimEnd('\r', '\n')
+
+/** Only unwrap a complete native reply. Pasted examples and malformed payloads stay readable verbatim. */
+private fun codexQuestionReply(raw: String): MessageSource? {
+    val start = "<send_user_message_question_reply>"
+    val end = "</send_user_message_question_reply>"
+    val text = raw.trim()
+    if (!text.startsWith(start) || !text.endsWith(end) || text.length > 256 * 1024) return null
+    fun JsonObject.string(key: String) = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    return try {
+        val entries = Json.parseToJsonElement(text.removePrefix(start).removeSuffix(end)) as? JsonArray ?: return null
+        if (entries.isEmpty()) return null
+        MessageSource.askUser(entries.map { element ->
+            val entry = element as? JsonObject ?: return null
+            val id = Json.parseToJsonElement(entry.string("questionItemId") ?: return null) as? JsonArray ?: return null
+            if (id.size != 3 || id[0] != JsonPrimitive("request_user_input_async") ||
+                (id[1] as? JsonPrimitive)?.takeIf { it.isString }?.content.isNullOrBlank() ||
+                (id[2] as? JsonPrimitive)?.intOrNull?.let { it >= 0 } != true) return null
+            val question = entry.string("question")?.takeIf(String::isNotBlank) ?: return null
+            val answer = if (entry["answer"] == JsonNull) null else entry.string("answer") ?: return null
+            MessageSource.AskUserItem(question, answer?.takeIf(String::isNotBlank))
+        })
+    } catch (_: SerializationException) {
+        null
+    }
+}
 
 internal fun RemoteRuntime?.hasVisibleGeneration(messages: List<RemoteMessage>): Boolean =
     this?.isRunning == true && activeTurnId != null && (activeTurnHasUserMessage ||

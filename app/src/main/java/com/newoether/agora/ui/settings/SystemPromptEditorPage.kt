@@ -12,23 +12,16 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Save
@@ -36,41 +29,40 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import com.newoether.agora.data.PredefinedVariables
-import com.newoether.agora.data.PromptItemType
 import com.newoether.agora.data.PromptTemplateItem
 import com.newoether.agora.data.SystemPromptEntry
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet as ModalBottomSheet
-import com.newoether.agora.ui.components.AgoraDropdownMenu
-import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.rememberUnsavedChangesBack
 import com.newoether.agora.ui.components.sheetOptionClickable
 
 @Composable
-private fun variableDisplayName(key: String): String = when (key) {
+private fun variableDisplayName(key: String, tab: Int): String = when (key) {
     PredefinedVariables.TIME -> "Current Time"
     PredefinedVariables.DATE -> "Current Date"
     PredefinedVariables.SENT_TIME -> "Send Time"
     PredefinedVariables.SENT_DATE -> "Send Date"
     PredefinedVariables.ACTIVE_MEMORY -> "Active Memory"
+    PredefinedVariables.MEMORY_CATALOG -> "Memory Catalog"
     PredefinedVariables.SKILL_CATALOG -> "Skill Catalog"
     PredefinedVariables.CURRENT_MODEL_ID -> "Current Model ID"
     PredefinedVariables.MESSAGE_MODEL_ID -> "Message Model ID"
     PredefinedVariables.MODEL_ID -> "Current Model ID (Legacy)"
-    PredefinedVariables.PROMPT -> "Prompt"
+    PredefinedVariables.PROMPT -> when (tab) {
+        1 -> stringResource(R.string.template_user_message)
+        2 -> stringResource(R.string.template_assistant_reply)
+        else -> "Prompt"
+    }
     else -> stringResource(R.string.unknown)
 }
 
@@ -80,6 +72,7 @@ private fun variableIcon(key: String): ImageVector = when (key) {
     PredefinedVariables.SENT_TIME -> Icons.Rounded.History
     PredefinedVariables.SENT_DATE -> Icons.Rounded.CalendarMonth
     PredefinedVariables.ACTIVE_MEMORY -> Icons.Rounded.Memory
+    PredefinedVariables.MEMORY_CATALOG -> Icons.Rounded.Description
     PredefinedVariables.SKILL_CATALOG -> Icons.Rounded.Extension
     PredefinedVariables.CURRENT_MODEL_ID,
     PredefinedVariables.MESSAGE_MODEL_ID,
@@ -110,40 +103,19 @@ fun SystemPromptEditorPage(
     var title by remember { mutableStateOf(entry?.title ?: "") }
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    val systemItems = remember {
-        mutableStateListOf<PromptTemplateItem>().also { list ->
-            entry?.resolvedSystemItems?.let { list.addAll(it) }
-        }
+    val editors = remember(entry?.id) {
+        listOf(
+            PromptDocument(entry?.resolvedSystemItems.orEmpty(), message = false),
+            PromptDocument(entry?.resolvedUserItems ?: listOf(PredefinedVariables.promptItem()), message = true),
+            PromptDocument(entry?.resolvedAssistantItems ?: listOf(PredefinedVariables.promptItem()), message = true),
+        )
     }
-    val userItems = remember {
-        mutableStateListOf<PromptTemplateItem>().also { list ->
-            list.addAll(entry?.resolvedUserItems ?: PredefinedVariables.normalizeMessageTemplate(emptyList()))
-        }
-    }
-    val assistantItems = remember {
-        mutableStateListOf<PromptTemplateItem>().also { list ->
-            list.addAll(entry?.resolvedAssistantItems ?: PredefinedVariables.normalizeMessageTemplate(emptyList()))
-        }
-    }
-
+    val document = editors[selectedTab]
+    var plain by rememberSaveable { mutableStateOf(false) }
     var showVariablePicker by remember { mutableStateOf(false) }
-    var insertAtIndex by remember { mutableIntStateOf(-1) }
     var titleError by remember { mutableStateOf(false) }
-
-    val currentItems: MutableList<PromptTemplateItem> = when (selectedTab) {
-        0 -> systemItems
-        1 -> userItems
-        else -> assistantItems
-    }
-
     val initialTitle = remember { title }
-    val initialSystemItems = remember { systemItems.toList() }
-    val initialUserItems = remember { userItems.toList() }
-    val initialAssistantItems = remember { assistantItems.toList() }
-    val hasUnsavedChanges = title != initialTitle ||
-        systemItems.toList() != initialSystemItems ||
-        userItems.toList() != initialUserItems ||
-        assistantItems.toList() != initialAssistantItems
+    val hasUnsavedChanges = title != initialTitle || editors.any { it.changed }
     val guardedBack = rememberUnsavedChangesBack(
         hasUnsavedChanges = hasUnsavedChanges,
         onBack = onBack,
@@ -159,7 +131,7 @@ fun SystemPromptEditorPage(
         onBack = guardedBack,
         actions = {
             IconButton(
-                enabled = saveEnabled,
+                enabled = saveEnabled && editors.all { it.valid },
                 onClick = {
                     if (title.isBlank()) {
                         titleError = true
@@ -167,9 +139,9 @@ fun SystemPromptEditorPage(
                     }
                     onSave(
                         title,
-                        systemItems.toList(),
-                        PredefinedVariables.normalizeMessageTemplate(userItems),
-                        PredefinedVariables.normalizeMessageTemplate(assistantItems),
+                        editors[0].items(),
+                        editors[1].items(),
+                        editors[2].items(),
                     )
                 },
             ) {
@@ -256,77 +228,14 @@ fun SystemPromptEditorPage(
                             )
                     }
                 },
-            ) {
-                Column {
-                    if (currentItems.isEmpty()) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.TextFields,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = stringResource(R.string.template_empty_hint),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                            )
-                        }
-                    }
-
-                    for (i in currentItems.indices) {
-                        val item = currentItems[i]
-                        val isPrompt = PredefinedVariables.isPromptItem(item)
-
-                        InsertBetweenButton(
-                            onInsertText = {
-                                currentItems.add(
-                                    i,
-                                    PromptTemplateItem(type = PromptItemType.CUSTOM, value = "")
-                                )
-                            },
-                            onInsertVariable = { insertAtIndex = i; showVariablePicker = true },
-                        )
-
-                        TemplateItemRow(
-                            item = item,
-                            onChange = { updated -> currentItems[i] = updated },
-                            onDelete = if (isPrompt) null else ({ currentItems.removeAt(i) }),
-                            onMoveUp = if (!isPrompt && i > 0) {
-                                {
-                                    val moved = currentItems.removeAt(i)
-                                    currentItems.add(i - 1, moved)
-                                }
-                            } else null,
-                            onMoveDown = if (!isPrompt && i < currentItems.lastIndex) {
-                                {
-                                    val moved = currentItems.removeAt(i)
-                                    currentItems.add(i + 1, moved)
-                                }
-                            } else null,
-                        )
-                    }
-
-                    InsertBetweenButton(
-                        onInsertText = {
-                            currentItems.add(
-                                PromptTemplateItem(
-                                    type = PromptItemType.CUSTOM,
-                                    value = ""
-                                )
-                            )
-                        },
-                        onInsertVariable = {
-                            insertAtIndex = currentItems.size; showVariablePicker = true
-                        },
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-                }
+            ) { tab ->
+                PromptDocumentField(
+                    document = editors[tab],
+                    plain = plain,
+                    onPlainChange = { plain = it },
+                    onInsert = { showVariablePicker = true },
+                    label = { variableDisplayName(it, tab) },
+                )
             }
 
             // Preview
@@ -352,8 +261,10 @@ fun SystemPromptEditorPage(
                     )
             ) {
                 val previewText = PredefinedVariables.compile(
-                    items = currentItems.toList(),
-                    runtimeValues = PredefinedVariables.EXAMPLE_VALUES
+                    items = remember(document, document.state.text) { document.items() },
+                    runtimeValues = mapOf(
+                        PredefinedVariables.PROMPT to "[${variableDisplayName(PredefinedVariables.PROMPT, selectedTab)}]",
+                    ),
                 )
                 Text(
                     text = previewText.ifEmpty { stringResource(R.string.template_preview_empty) },
@@ -367,9 +278,8 @@ fun SystemPromptEditorPage(
 
     // Variable picker bottom sheet
     if (showVariablePicker) {
-        val targetIndex = insertAtIndex
         ModalBottomSheet(
-            onDismissRequest = { showVariablePicker = false; insertAtIndex = -1 },
+            onDismissRequest = { showVariablePicker = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ) {
             DialogWindowEdgeToEdge()
@@ -380,161 +290,24 @@ fun SystemPromptEditorPage(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
             )
             Spacer(modifier = Modifier.height(8.dp))
-            val availableVars = if (selectedTab == 0) PredefinedVariables.ALL.filter { it !in PredefinedVariables.PER_MESSAGE_VARS } else PredefinedVariables.ALL
+            val availableVars = document.availableVariables()
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 for (key in availableVars) {
                     SettingsItem(
-                        headlineContent = { Text(variableDisplayName(key)) },
-                        supportingContent = { Text("{${key}}") },
+                        headlineContent = { Text(variableDisplayName(key, selectedTab)) },
+                        supportingContent = { Text("{{$key}}") },
                         leadingContent = {
                             Icon(variableIcon(key), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         },
                         startPadding = SETTINGS_ITEM_SHEET_PADDING,
                         endPadding = SETTINGS_ITEM_SHEET_PADDING,
                         modifier = Modifier.fillMaxWidth().sheetOptionClickable {
-                            val item = PromptTemplateItem(type = PromptItemType.PREDEFINED, value = key)
-                            if (targetIndex >= 0 && targetIndex <= currentItems.size) {
-                                currentItems.add(targetIndex, item)
-                            } else {
-                                currentItems.add(item)
-                            }
+                            document.insert(key)
                             showVariablePicker = false
-                            insertAtIndex = -1
                         }
                     )
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun InsertBetweenButton(
-    onInsertText: () -> Unit,
-    onInsertVariable: () -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(24.dp)
-    ) {
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        )
-        Box {
-            FilledTonalIconButton(
-                onClick = { expanded = true },
-                modifier = Modifier.size(20.dp)
-            ) {
-                Icon(
-                    Icons.Rounded.Add,
-                    contentDescription = stringResource(R.string.template_insert_title),
-                    modifier = Modifier.size(12.dp)
-                )
-            }
-            AgoraDropdownMenu(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 16.dp,
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                AgoraDropdownMenuItem(
-                    text = { Text(stringResource(R.string.template_add_text)) },
-                    leadingIcon = { Icon(Icons.Rounded.TextFields, null) },
-                    onClick = { expanded = false; onInsertText() }
-                )
-                AgoraDropdownMenuItem(
-                    text = { Text(stringResource(R.string.template_add_variable)) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, null) },
-                    onClick = { expanded = false; onInsertVariable() }
-                )
-            }
-
-        }
-    }
-}
-
-@Composable
-private fun TemplateItemRow(
-    item: PromptTemplateItem,
-    onChange: (PromptTemplateItem) -> Unit,
-    onDelete: (() -> Unit)?,
-    onMoveUp: (() -> Unit)? = null,
-    onMoveDown: (() -> Unit)? = null
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        if (onMoveUp != null || onMoveDown != null || onDelete != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                if (onMoveUp != null) {
-                    IconButton(onClick = onMoveUp, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = stringResource(R.string.template_move_up), modifier = Modifier.size(18.dp))
-                    }
-                }
-                if (onMoveDown != null) {
-                    IconButton(onClick = onMoveDown, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.template_move_down), modifier = Modifier.size(18.dp))
-                    }
-                }
-                if (onDelete != null) {
-                    IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.provider_delete), modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-        }
-        when (item.type) {
-            PromptItemType.CUSTOM -> {
-                var text by remember(item.id) { mutableStateOf(item.value) }
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { newValue ->
-                        text = newValue
-                        onChange(item.copy(value = newValue))
-                    },
-                    label = { Text(stringResource(R.string.template_custom_text_label)) },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            PromptItemType.PREDEFINED -> {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    tonalElevation = 8.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)
-                    ) {
-                        Icon(
-                            variableIcon(item.value),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = variableDisplayName(item.value),
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = "{${item.value}}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                            )
-                        }
-                    }
-                }
             }
         }
     }

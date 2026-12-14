@@ -154,6 +154,7 @@ class CustomProviderIdentityPolicyTest {
             "deepseek/deepseek-r1-0528" to "DeepSeek R1 0528",
             "openai/gpt-4o-mini" to "GPT 4o Mini",
             "qwen/qwen3.5-27b-vl" to "Qwen 3.5 27B VL",
+            "openbmb/minicpm5-15b-a2.5b" to "MiniCPM5 15B A2.5B",
             "qwen/qwen3.8:free" to "Qwen 3.8",
             "qwen/qwen3.8:FREE" to "Qwen 3.8",
             "anthropic/claude-opus-5:free" to "Claude Opus 5",
@@ -213,6 +214,7 @@ class CustomProviderIdentityPolicyTest {
         assertEquals("Model A3B E4B A70B OSS TTS", inferModelAlias("Model A3B E4B A70B OSS TTS"))
         assertEquals("Qwen 3.8", inferModelAlias("Qwen 3.8"))
         assertEquals("Qwen 3.5 VL", inferModelAlias("  qwen__3.5--vl  "))
+        assertEquals("MiniCPM5 15B A2.5B", inferModelAlias("MiniCPM5 15B A2.5B"))
         assertEquals("", inferModelAlias("   "))
         assertEquals("Vendor/trailing/", inferModelAlias("vendor/trailing/"))
     }

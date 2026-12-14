@@ -4,6 +4,7 @@ import com.newoether.agora.api.GenerationError
 import com.newoether.agora.api.OpenAiResponseOutputItem
 import com.newoether.agora.api.OpenAiResponseStreamEvent
 import com.newoether.agora.api.StreamEvent
+import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.api.toTokenUsage
 import com.newoether.agora.api.util.ToolArgumentAccumulator
 import com.newoether.agora.api.util.safeWireToolCallId
@@ -197,7 +198,11 @@ object ToolCallTextParser {
 
 internal class OpenAiResponsesEventRouter(
     private val json: Json,
+    tools: List<ToolDefinition> = emptyList(),
+    private val requestedTier: String? = null,
 ) {
+    private val parameters = tools.associate { it.function.name to it.function.parameters }
+
     private data class FunctionCall(
         val outputIndex: Int,
         val streamKey: String,
@@ -501,7 +506,8 @@ internal class OpenAiResponsesEventRouter(
             effectiveItemId?.let { put("id", JsonPrimitive(it)) }
             effectiveItemType?.let { put("type", JsonPrimitive(it)) }
             (item.summary.effectiveResponseMetadata()
-                ?: addedItem.summary.effectiveResponseMetadata())
+                ?: addedItem.summary.effectiveResponseMetadata()
+                ?: JsonArray(emptyList()).takeIf { effectiveItemType == "reasoning" })
                 ?.let { put("summary", it) }
             item.encryptedContent?.takeIf(String::isNotBlank)
                 ?.let { put("encrypted_content", JsonPrimitive(it)) }
@@ -563,15 +569,20 @@ internal class OpenAiResponsesEventRouter(
         val arguments = call.arguments.toString().ifEmpty { "{}" }
         if (!callId.matches(safeWireToolCallId)) return fail(rawType, "invalid call_id")
         if (!name.matches(safeWireToolName)) return fail(rawType, "invalid function name")
-        if (runCatching { json.parseToJsonElement(arguments) is JsonObject }.getOrDefault(false).not()) {
-            return fail(rawType, "function arguments are not a complete JSON object")
+        val parsed = runCatching { json.parseToJsonElement(arguments) as? JsonObject }.getOrNull()
+            ?: return fail(rawType, "function arguments are not a complete JSON object")
+        // Only the executor gets normalized arguments. Keep the original item for model replay.
+        val definition = parameters[name]
+        val execution = if (definition == null || definition.schema != null) arguments else {
+            definition.executionArguments(parsed)?.toString()
+                ?: return fail(rawType, "function arguments must select exactly one complete target")
         }
         if (!emittedCallIds.add(callId)) return fail(rawType, "duplicate call_id")
         call.completed = true
         completedCallsByOutputIndex[call.outputIndex] = StreamEvent.ToolCallRequest(
             callId,
             name,
-            arguments,
+            execution,
             streamKey = call.streamKey,
         )
         return emptyList()
@@ -601,7 +612,12 @@ internal class OpenAiResponsesEventRouter(
         val output = mutableListOf<StreamEvent>()
         if (calls.size == 1) output += calls.single()
         if (calls.size > 1) output += StreamEvent.ToolCallsRequest(calls)
-        response.usage?.let { output += StreamEvent.UsageUpdate(it.toTokenUsage()) }
+        response.usage?.let { usage ->
+            val details = com.newoether.agora.model.ResponseDetails.fromWire(
+                requestedTier, response.serviceTier, response.promptCacheRetention,
+            )
+            output += StreamEvent.UsageUpdate(usage.toTokenUsage().copy(responseDetails = details))
+        }
         return output
     }
 

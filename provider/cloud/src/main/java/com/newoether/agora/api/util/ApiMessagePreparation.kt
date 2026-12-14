@@ -45,13 +45,14 @@ private fun projectNearestContextCompact(
             append(compact.text.trim())
             append('\n')
             append(CONTEXT_SUMMARY_CLOSE_TAG)
+            compact.compactPlan?.let { append("\n\n").append(it) }
             if (appendContinuationForApi) {
                 append("\n\n")
                 append(API_COMPACT_CONTINUATION_TEXT)
             }
         }
     } else {
-        compact.text
+        compact.compactPlan?.let { compact.text + "\n\n" + it } ?: compact.text
     }
     return buildList(providerVisible.size - index) {
         add(
@@ -61,7 +62,14 @@ private fun projectNearestContextCompact(
                 participant = Participant.USER,
             )
         )
-        addAll(providerVisible.drop(index + 1))
+        // Apply the immutable delta after automatic input envelopes have been rendered.
+        for (i in index + 1 until providerVisible.size) {
+            val message = providerVisible[i]
+            val plan = message.compactPlan
+            add(if (message.participant == Participant.USER && plan != null) {
+                message.copy(text = "$plan\n\n${message.text}", compactPlan = null)
+            } else message)
+        }
     }
 }
 

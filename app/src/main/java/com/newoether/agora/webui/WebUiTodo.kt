@@ -1,7 +1,7 @@
 package com.newoether.agora.webui
 
 import com.newoether.agora.data.repository.ConversationRepository
-import com.newoether.agora.data.repository.observeConversationTodo
+import com.newoether.agora.data.repository.observeConversationPlan
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
@@ -23,8 +23,8 @@ internal suspend fun ConversationRepository.forwardTodo(
     if (conversationId == null) {
         outbound.send(WebSyncEvent.Todo(null, seq, emptyList()))
     } else {
-        observeConversationTodo(conversationId).collect {
-            outbound.send(WebSyncEvent.Todo(conversationId, seq, it))
+        observeConversationPlan(conversationId).collect {
+            outbound.send(WebSyncEvent.Todo(conversationId, seq, it.todos, it.goal))
         }
     }
 }

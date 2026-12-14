@@ -112,6 +112,7 @@ internal class GenerationToolExecutor private constructor(
             return GenerationToolExecutor(
                 providers = listOf(
                     com.newoether.agora.tool.TodoToolProvider(conversations),
+                    com.newoether.agora.tool.GoalToolProvider(conversations),
                     MemoryToolProvider(memoryManager),
                     SkillToolProvider(skillManager),
                     WebSearchToolProvider(),
@@ -162,20 +163,25 @@ internal class GenerationToolExecutor private constructor(
     fun sessionToolGroups(
         context: GenerationContext,
         lowContextMode: Boolean = false,
-    ): Map<SessionToolGroup, List<ToolDefinition>> =
-        providers.mapNotNull { provider ->
-            val group = SessionToolGroup.of(provider) ?: return@mapNotNull null
+    ): Map<SessionToolGroup, List<ToolDefinition>> {
+        // Only the preview lists switchable tools even while their session group is off.
+        val preview = context.copy(disabledToolGroups = emptySet())
+        val groups = linkedMapOf<SessionToolGroup, MutableList<ToolDefinition>>()
+        for (provider in providers) {
+            val group = SessionToolGroup.of(provider) ?: continue
             val definitions = if (!lowContextMode) {
-                provider.definitions(context)
+                provider.definitions(preview)
             } else {
                 when (provider) {
-                    is ShellToolProvider -> provider.minimalDefinitions(context)
-                    is WebSearchToolProvider -> provider.definitions(context)
+                    is ShellToolProvider -> provider.minimalDefinitions(preview)
+                    is WebSearchToolProvider -> provider.definitions(preview)
                     else -> emptyList()
                 }
             }
-            group to definitions
-        }.toMap()
+            groups.getOrPut(group) { mutableListOf() }.addAll(definitions)
+        }
+        return groups
+    }
 
     fun imageDefinitions(context: GenerationContext): List<ToolDefinition> =
         imageGenProvider

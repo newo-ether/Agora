@@ -368,27 +368,6 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     items = buildList {
                         add {
                             SettingsItem(
-                                headlineContent = { Text(stringResource(R.string.blur_effects)) },
-                                supportingContent = { Text(stringResource(R.string.blur_effects_desc)) },
-                                leadingContent = {
-                                    Icon(
-                                        Icons.Rounded.BlurOn,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                },
-                                trailingContent = {
-                                    Switch(
-                                        checked = blurEffectsEnabled,
-                                        onCheckedChange = { viewModel.settings.setBlurEffectsEnabled(it) }
-                                    )
-                                },
-                                modifier = Modifier.clickable { viewModel.settings.setBlurEffectsEnabled(!blurEffectsEnabled) }
-                            )
-                        }
-                        add {
-                            SettingsItem(
                                 headlineContent = { Text(stringResource(R.string.reduce_motion)) },
                                 supportingContent = { Text(stringResource(R.string.reduce_motion_desc)) },
                                 leadingContent = {
@@ -461,6 +440,28 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 modifier = Modifier.clickable {
                                     viewModel.settings.setStickToBottom(!stickToBottom)
                                 },
+                            )
+                        }
+                        add { MessageNavigationSetting(viewModel.settings) }
+                        add {
+                            SettingsItem(
+                                headlineContent = { Text(stringResource(R.string.blur_effects)) },
+                                supportingContent = { Text(stringResource(R.string.blur_effects_desc)) },
+                                leadingContent = {
+                                    Icon(
+                                        Icons.Rounded.BlurOn,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                },
+                                trailingContent = {
+                                    Switch(
+                                        checked = blurEffectsEnabled,
+                                        onCheckedChange = { viewModel.settings.setBlurEffectsEnabled(it) }
+                                    )
+                                },
+                                modifier = Modifier.clickable { viewModel.settings.setBlurEffectsEnabled(!blurEffectsEnabled) }
                             )
                         }
                         add {

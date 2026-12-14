@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.api.util.INTERRUPT_NOTICE_ID_PREFIX
 import com.newoether.agora.api.util.projectAssistantImagesToLatestUserMessage
 import com.newoether.agora.api.util.projectToolResultImagesToUserMessage
 import com.newoether.agora.data.PredefinedVariables
@@ -212,6 +213,8 @@ internal fun applyMessageTemplatesToMessages(
                 // projectToolResultImagesToUserMessage's API-only turn carrying tool images.
                 message.id.startsWith("image_context_") ||
                 message.id.startsWith("api_initial_user_") ||
+                // Terminal-generation notice riding the user side; its tag must stay outside the wrapper.
+                message.id.startsWith(INTERRUPT_NOTICE_ID_PREFIX) ||
                 message.id.startsWith("api_compact_continuation_")
         val template = when {
             // Task, Loop, subagent and deferred ask_user turns carry a source; only typed turns get templates.

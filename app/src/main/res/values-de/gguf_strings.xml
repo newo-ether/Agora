@@ -1,0 +1,10 @@
+<resources>
+    <string name="gguf_recommended">Empfohlene Modelle</string>
+    <string name="gguf_chat">Lokaler Chat</string>
+    <string name="gguf_search">Semantische Suche</string>
+    <string name="gguf_verifying">SHA-256 wird geprüft…</string>
+    <string name="gguf_space">Zum Herunterladen Speicherplatz freigeben.</string>
+    <string name="gguf_integrity">Dateiprüfung fehlgeschlagen. Erneut herunterladen.</string>
+    <string name="gguf_failed">Download unterbrochen. Verbindung prüfen und erneut versuchen.</string>
+    <string name="gguf_resume">Fortsetzen</string>
+</resources>

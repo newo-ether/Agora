@@ -84,6 +84,74 @@ restricted choices. Offering `ultrafast` for a model does not establish account 
 warns that permission may be required. Chat Completions omits this Responses-only field. The
 ordinary Provider owns request serialization; UI visibility must not create a second request path.
 
+### OpenAI, ChatGPT Account and custom OpenAI prompt caching
+
+Ordinary requests use the conversation ID as `prompt_cache_key` across turns and tool rounds.
+On GPT-6.2 and later, project the compiled system messages as leading `developer` messages,
+preserving their content once and in order. Top-level `instructions` on these models are
+outside the [cacheable prefix](https://developers.openai.com/api/docs/guides/prompt-caching).
+Older account models keep the existing `instructions` mapping. OpenAI and cache-enabled
+custom OpenAI use the developer prefix on both Responses and Chat Completions. Preserve
+custom model IDs on the wire and respect the endpoint cache switch. Never freeze late-bound prompt
+values to increase reuse. In Responses usage, `input_tokens_details.cached_tokens` counts reads.
+Read writes separately from `input_tokens_details.cache_write_tokens`, falling back to the
+legacy top-level counter. Writes are part of input and must never inflate hits or totals.
+
+On GPT-5.6+ Responses with a conversation cache key, keep implicit lookup for
+growing history and add one explicit breakpoint to the last input text of the
+leading developer messages where supported. ChatGPT Account on GPT-6.3 Astra
+uses the conversation key alone from the first request. Its endpoint rejects
+`prompt_cache_options`. Leave lifetime selection to the service.
+
+When a pre-stream 400 or 422 explicitly rejects the cache options or breakpoint,
+use the existing retry budget to drop both fields together. Remember this for six
+hours in-process by provider, exact endpoint and model (128 hashed entries maximum).
+Later tool rounds skip the rejected fields. Preserve the key, tools, history and tier.
+Unrelated errors follow normal handling.
+
+Message Info shows time, model, input (including reported cached tokens), output and
+average generation speed for assistant replies. Keep the two tiers in the stored
+receipt for diagnostics.
+The reported tier can differ from the selection. Never substitute the requested tier
+for an unknown result. Preserve unknown and mixed states when aggregating tool rounds.
+Summary capture compares adjacent complete input prefixes for the same conversation
+without including message content or cache keys in the comparison.
+
+### Persistent reasoning
+
+ChatGPT Account preserves the original ID and payload of each inline Responses
+`web_search_call` on continuation. ID-less legacy searches remain display-only.
+Never synthesize a hosted ID or dispatch a hosted search as a local function.
+
+ChatGPT Account alone sends normalized Fast as `service_tier=priority`, matching
+[Codex](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/config_types.rs).
+Keep the stored selection and UI label Fast. Disabled tiers remain absent. This alias fix
+does not grant plan access or silently retry with another tier.
+
+GPT-6.3 Astra on built-in OpenAI Responses and ChatGPT Account offers Persistent alongside the
+fixed thinking settings. Resolve this mode only when the endpoint supports Responses. Preserve the
+user's selection across model switches. Never place it in the fixed effort list, service tier,
+Chat Completions or generic compatible endpoints. Codex Remote uses the host catalog verbatim,
+including a native `persistent` effort only when it is advertised.
+
+Use [OpenAI's beta contract](https://developers.openai.com/api/docs/guides/persistent-reasoning).
+Every persistent request supplies `reasoning.experimental.persistent.deadline` set to `24h` and
+a hosted `clock` with fixed effort omitted. Keep `store` false and request encrypted reasoning.
+Preserve clock pairs, timing items and phased messages in order on stateless tool continuations.
+A timing item needs no local tool result. Never automatically renew a deadline. The deadline
+does not extend app lifecycle, transport timeouts or local execution budgets.
+
+### Responses tool arguments
+
+OpenAI and ChatGPT Account share one strict schema projection for closed, typed tools. Require every
+declared key, close objects recursively, and include null in the type of each optional value.
+Group mutually exclusive parameter sets in a required property with disjoint nested `anyOf`
+branches. A single `ask_user` question uses a one-element `questions` array. The execution parser
+still accepts historical single-question calls. Keep original output items for continuation.
+Only the execution copy flattens a selected branch and drops declared optional nulls.
+Pass external schemas and open maps unchanged with explicit `strict: false`. Hosted tools and
+namespace wrappers carry no function strictness flag.
+
 Every OpenAI-compatible Chat request forwards captured non-null `temperature`, `max_tokens`,
 `top_p`, `frequency_penalty`, and `presence_penalty`, except the documented current Claude models
 below, which omit sampling parameters. Thinking resolution is shared by UI and every request

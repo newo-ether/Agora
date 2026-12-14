@@ -1,0 +1,5 @@
+* Voice chat handles noise, pauses and interruptions better. Animated bars show when speech is being transcribed.
+* Remote can preview Codex images, paste photos from the keyboard, answer questions and show tasks and goals.
+* Stop search indexing per model and resume long jobs after interruptions.
+* Sign in with ChatGPT or DeepSeek during setup. More models support search and reasoning controls.
+* Updated on-device models and fixed ChatGPT follow-up errors.

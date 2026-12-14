@@ -338,6 +338,7 @@ private val exactAliasTokenDisplayNames = mapOf(
     "glm" to "GLM",
     "mimo" to "MiMo",
     "minimax" to "MiniMax",
+    "minicpm" to "MiniCPM",
     "oss" to "OSS",
     "tts" to "TTS",
 )
@@ -355,6 +356,7 @@ private val aliasTokenDisplayNames = mapOf(
     "kimi" to "Kimi",
     "llama" to "Llama",
     "llm" to "LLM",
+    "minicpm" to "MiniCPM",
     "mistral" to "Mistral",
     "mixtral" to "Mixtral",
     "nova" to "Nova",
@@ -448,6 +450,10 @@ private fun formatAliasToken(value: String): String {
     }
     if (normalized.matches(Regex("o\\d+(?:\\.\\d+)?"))) {
         return normalized.replaceFirstChar(Char::uppercaseChar)
+    }
+    if (normalized.matches(Regex("a\\d+\\.\\d+b"))) {
+        return normalized.substring(0, 1).uppercase() +
+            normalized.substring(1, normalized.length - 1) + "B"
     }
     if (normalized.matches(Regex("\\d+(?:\\.\\d+)?[bkmt]"))) {
         return normalized.dropLast(1) + normalized.last().uppercaseChar()

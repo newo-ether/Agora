@@ -53,6 +53,7 @@ class CustomProviderConfigTest {
             assertFalse(isAnthropicCacheEnabledForProvider(reference, true, providers))
         }
         assertTrue(isPromptCacheKeyEnabledForProvider("OpenAI", providers))
+        assertTrue(isPromptCacheKeyEnabledForProvider("ChatGPT Account", providers))
         assertTrue(supportsPromptCacheSetting("Claude relay", providers))
         assertFalse(isPromptCacheKeyEnabledForProvider("Claude relay", providers))
         assertFalse(supportsPromptCacheSetting("Gemini relay", providers))

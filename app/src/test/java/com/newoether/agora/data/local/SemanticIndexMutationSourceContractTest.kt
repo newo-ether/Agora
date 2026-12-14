@@ -282,7 +282,7 @@ class SemanticIndexMutationSourceContractTest {
             "EmbeddingCacheLocks.forModel(modelId).withLock",
             "settings.embeddingModels.value.none { it.id == modelId }",
             "conversations.getOrAdmitSemanticLedgerState(modelId)",
-            "scheduleCacheWork(modelId)",
+            "scheduleCacheWork(modelId, manual = true)",
         )
         val admission = rag.section(
             "private suspend fun admitActiveModel(",
@@ -334,11 +334,12 @@ class SemanticIndexMutationSourceContractTest {
             "afterConversationId = conversations.last().conversationId", "for (conversation in conversations)",
             "var afterMessageId: String? = null", "metadataDao.getConversationSourceIds(",
             "afterMessageId = messageIds.last()", "semanticDao.getReconcileMessagesByIds(",
-            "semanticSourceFingerprint(text)", "!embedCandidates(", "yield()",
+            "semanticSourceFingerprint(text)", "!embedCandidates(", "publishProgress(",
+            "EmbeddingCacheWorkKind.RECONCILE", "yield()",
             "metadataDao.markConversationIndexed(", "sourceRevision = conversation.sourceRevision",
             "expectedReconcileRevision = expectedReconcileRevision", "semanticDao.completeReconcile(")
         assertFalse(reconcile.contains("getReconcileMessageCount"))
-        assertFalse(reconcile.contains("publishProgress("))
+        assertTrue(reconcile.contains("kind = EmbeddingCacheWorkKind.RECONCILE"))
         assertTrue(reconcile.contains("conversation.cacheEligible && conversation.eligibleCount > 0"))
         assertTrue(reconcile.contains("if (!conversationComplete) complete = false"))
         val commit = worker.section("private suspend fun embedCandidates(", "private suspend fun resolveEmbeddingConfig(")

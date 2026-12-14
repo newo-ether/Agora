@@ -24,6 +24,7 @@ internal class RemoteDeviceDirectory(
     private val updateDevice: (String, (RemoteDevice) -> RemoteDevice) -> Unit,
     private val sourcesChanged: (String, List<RemoteAdapter>, Boolean) -> Unit,
     private val report: (String, Exception?) -> RemoteFailure?,
+    private val onDeviceRemoved: (String) -> Unit = {},
 ) {
     private val state = mutableState.asStateFlow()
     private val mutableClients = mutableMapOf<String, FiloClient>()
@@ -34,6 +35,7 @@ internal class RemoteDeviceDirectory(
     private var observedDevice: String? = null
     private var observationGeneration = 0L
     private var storing: Job? = null
+    private val infoRefreshes = mutableMapOf<String, Job>()
 
     fun admitted(id: String, client: FiloClient, desktop: RemoteDeviceStatus) {
         val advertised = client.adapters
@@ -98,6 +100,7 @@ internal class RemoteDeviceDirectory(
                 val replaced = previous ?: id
                 if (observedDevice == replaced) observeDesktop(null)
                 checks.remove(replaced)?.cancel()
+                infoRefreshes.remove(replaced)?.cancel()
                 mutableClients.remove(replaced)
                 configurations.remove(replaced)
                 mutableClients[id] = client
@@ -139,6 +142,7 @@ internal class RemoteDeviceDirectory(
                 connections.remove(id)
                 if (observedDevice == id) observeDesktop(null)
                 checks.remove(id)?.cancel()
+                infoRefreshes.remove(id)?.cancel()
                 mutableClients.remove(id)
                 configurations.remove(id)
                 mutableState.value = state.value.copy(
@@ -149,6 +153,7 @@ internal class RemoteDeviceDirectory(
                     sessionStatuses = state.value.sessionStatuses.filterKeys { !it.startsWith("$id/") },
                 )
                 if (state.value.deviceId == id) selectDevice(null)
+                onDeviceRemoved(id)
                 report("device_removed", null)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
@@ -209,6 +214,25 @@ internal class RemoteDeviceDirectory(
             adapters = it.adapters.map { source -> if (source.id == adapterId) source.copy(state = "unavailable") else source }) }
         observeDesktop(id)
     }
+    /**
+     * A user-triggered refresh re-reads /v1/info once so every adapter entry shows its current
+     * state instead of the last observed snapshot. A failed refresh keeps the last known state;
+     * nothing is erased and no loading indicator is involved.
+     */
+    fun refreshAdapters(id: String) {
+        val client = mutableClients[id] ?: return
+        if (infoRefreshes[id]?.isActive == true) return
+        infoRefreshes[id] = scope.launch {
+            try {
+                val desktop = checkSlots.withPermit { client.connect() }
+                if (mutableClients[id] !== client) return@launch
+                admitted(id, client, desktop)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { /* The last known adapter state is the whole fallback. */ }
+            finally { infoRefreshes.remove(id) }
+        }
+    }
+
     fun checkDevice(id: String) {
         val client = mutableClients[id] ?: return
         if (checks[id]?.isActive == true) return

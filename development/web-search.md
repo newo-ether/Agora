@@ -11,12 +11,28 @@ Agora has two distinct capabilities:
 
 - Generic Web Search is a tool executed by `WebSearchToolProvider` using the provider selected on
   the Web Search settings page.
-- Native provider-hosted web search is owned by the selected model Provider: OpenAI-compatible
-  Responses `web_search` or Gemini Google Search grounding, executed through that Provider's normal
-  transport.
+- Native provider-hosted search uses the selected model provider's transport.
+  OpenAI, ChatGPT Account and compatible Responses endpoints use `web_search`.
+  DeepSeek and DeepSeek Account use `deepseek_web_search`. Gemini uses Google Search grounding.
 
 Native provider-hosted search is not a generic Web Search provider. It must not gain a second
 standalone provider row, credential, base URL, request adapter, or compatibility path.
+
+### DeepSeek Chat Completions
+
+Both DeepSeek transports use the same [web tool protocol](https://api-docs.deepseek.com/guides/web_tools/).
+Expose the native switch on `deepseek-flash`. The composer keeps the saved preference but shows
+it inactive with a Thinking prerequisite when Thinking is off. Preserve local tools and the
+selected thinking mode. The final serializer must never mix client functions with the type-only
+`{"type":"deepseek_web_search"}` declaration in non-thinking mode. The protocol also accepts
+server-only search without thinking. The model decides whether to search.
+
+Associate `choices[].server_tool_event` progress by call ID. The terminal
+`delta.server_tool_calls` snapshot supplies replay state and can reconstruct missing progress.
+Project one display-only `deepseek_search` segment per call and normalize `delta.annotations`
+from Unicode code points to UTF-16 anchors. Never authorize a client call from server events.
+Keep raw steps separate from visible results and scope replay to the originating provider and
+model. Preserve step reasoning inside its step and only the trailing reasoning on the answer.
 
 ## 2. Generic provider contract
 

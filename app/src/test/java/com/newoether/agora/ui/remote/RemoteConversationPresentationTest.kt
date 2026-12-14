@@ -55,6 +55,7 @@ class RemoteConversationPresentationTest {
         every { settings.amoledEnabled } returns MutableStateFlow(false)
         every { settings.parseInlineDollarMath } returns MutableStateFlow(false)
         every { settings.stickToBottom } returns MutableStateFlow(true)
+        every { settings.messageNavigation } returns MutableStateFlow(true)
         every { settings.autoWrapCodeBlocks } returns MutableStateFlow(true)
         every { settings.toolCallDisplayMode } returns MutableStateFlow(ToolCallDisplayModes.DEFAULT)
         every { settings.thinkingSegmentDisplayMode } returns MutableStateFlow(ThinkingSegmentDisplayModes.DEFAULT)

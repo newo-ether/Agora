@@ -61,6 +61,25 @@ internal fun arg(args: Map<String, JsonElement>, key: String): String {
 internal fun boolArg(args: Map<String, JsonElement>, key: String): Boolean =
     (args[key] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() == true
 
+/** Like [arg], but returns null when the key is missing, the value is JSON null, or the value is
+ *  a non-primitive, so callers can tell "not provided" apart from an explicit empty string. */
+internal fun argOrNull(args: Map<String, JsonElement>, key: String): String? {
+    val value = args[key] ?: return null
+    if (value is JsonNull) return null
+    return (value as? JsonPrimitive)?.content
+}
+
+/**
+ * Error for a patch call that omits new_string. When the call also carries content, the model
+ * most likely confused the two parameter sets, so the message points content at the modes that
+ * do use it; [contentUses] names them, for example "replace".
+ */
+internal fun missingNewStringError(withContent: Boolean, contentUses: String): String {
+    val misuse = if (withContent) "; content is only used by $contentUses" else ""
+    return "Error: patch requires new_string$misuse. " +
+        "Retry with new_string set; an explicit empty string deletes the matched text."
+}
+
 /** Successful file_edit / file_multi_edit JSON; both share type "file_edit" for one detail view. */
 internal fun fileEditSuccessJson(server: String, path: String, result: ShellFileEditResult, editCount: Int): String =
     buildJsonObject {
@@ -142,7 +161,9 @@ internal fun parseFileEditArgs(args: Map<String, JsonElement>): Result<List<Shel
     require(editsArray(args) == null) { "file_edit takes a single replacement; use file_multi_edit for edits" }
     val oldString = arg(args, "old_string")
     require(oldString.isNotEmpty()) { "old_string is required" }
-    listOf(ShellFileEdit(oldString, arg(args, "new_string"), boolArg(args, "replace_all")))
+    val newString = argOrNull(args, "new_string")
+    require(newString != null) { "new_string is required" }
+    listOf(ShellFileEdit(oldString, newString, boolArg(args, "replace_all")))
 }
 
 /**

@@ -6,6 +6,7 @@ import com.newoether.agora.model.SelectedAttachment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.util.UUID
@@ -17,17 +18,17 @@ internal class RemoteAttachmentDrafts(
     private fun editable(owner: String) = state.value.attempts[owner]?.delivery !in
         setOf(RemoteDelivery.SUBMITTING, RemoteDelivery.ACCEPTED, RemoteDelivery.UNKNOWN)
 
-    fun add(owner: String, uris: List<Uri>) {
-        if (!editable(owner) || uris.isEmpty()) return
-        if (store == null) { failed(owner, RemoteAttachmentException("Attachment storage is unavailable")); return }
+    fun add(owner: String, uris: List<Uri>): Job? {
+        if (!editable(owner) || uris.isEmpty()) return null
+        if (store == null) { failed(owner, RemoteAttachmentException("Attachment storage is unavailable")); return null }
         if (uris.size + state.value.attachments[owner].orEmpty().size > REMOTE_ATTACHMENT_COUNT) {
-            failed(owner, RemoteAttachmentException("Choose up to $REMOTE_ATTACHMENT_COUNT attachments")); return
+            failed(owner, RemoteAttachmentException("Choose up to $REMOTE_ATTACHMENT_COUNT attachments")); return null
         }
         val items = uris.map { SelectedAttachment(localId = UUID.randomUUID().toString(), uri = it.toString(),
             type = "file", importState = AttachmentImportState.PROCESSING) }
         state.value = state.value.copy(attachments = state.value.attachments +
             (owner to (state.value.attachments[owner].orEmpty() + items)))
-        scope.launch {
+        return scope.launch {
             for (item in items) {
                 try {
                     val imported = store.import(Uri.parse(item.uri), item.localId)

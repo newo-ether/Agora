@@ -6,6 +6,41 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TtsTextPreprocessorTest {
+    @Test fun citationDoesNotConsumeTheBracesFollowingIt() {
+        val text = "Hello:contentReference[oaicite:23]{index=12}{world}"
+        assertEquals("Hello{world}", TtsTextPreprocessor.prepareForSpeech(text))
+    }
+
+    @Test
+    fun symbolsDoNotEndTheTurnOrSplitSupplementaryLetters() {
+        val chunks = StreamingTtsChunker()
+        assertEquals(listOf("Hello there."), chunks.onMarkdownUpdate("Hello there. 😂\n"))
+        assertEquals(listOf("下一句。"), chunks.onMarkdownUpdate("Hello there. 😂\n下一句。"))
+        assertTrue(chunks.flush().isEmpty())
+        assertEquals(emptyList<String>(), TtsTextPreprocessor.splitIntoChunks("😂👨‍👩‍👦！！"))
+        chunks.reset()
+        assertEquals(listOf("Final sentence."), chunks.onMarkdownUpdate("Final sentence. 😂"))
+        assertTrue(chunks.flush().isEmpty())
+        val long = "a".repeat(15) + "𠀀" + "你好"
+        assertEquals(long, TtsTextPreprocessor.splitIntoChunks(long, 16).joinToString(""))
+        assertTrue(CloudTtsProtocol.isEmptyFragment(422, "text produced no synthesizable fragments: '😂'"))
+        assertFalse(CloudTtsProtocol.isEmptyFragment(401, "text produced no synthesizable fragments"))
+        assertFalse(CloudTtsProtocol.isEmptyFragment(500, "service unavailable"))
+    }
+
+    @Test
+    fun citationsAreSilentEvenAcrossDeltas() {
+        val chunks = StreamingTtsChunker(maxChunkChars = 16)
+        val start = "这是第一句。\uE200cite\uE202turn9search4\uE202turn9search5"
+        val complete = start + "\uE201接着说。【turn9view1】\uE200filecite\uE202turn3file8\uE201"
+        assertEquals(listOf("这是第一句。"), chunks.onMarkdownUpdate(start))
+        assertEquals(listOf("接着说。"), chunks.onMarkdownUpdate(complete))
+        assertTrue(chunks.flush().isEmpty())
+        assertEquals("这是第一句。接着说。", TtsTextPreprocessor.prepareForSpeech(complete))
+        val notes = ":contentReference[oaicite:1]{index=1}([Docs](https://example.org/?utm_source=chatgpt.com))"
+        assertEquals("看正文。", TtsTextPreprocessor.prepareForSpeech("看正文。$notes"))
+    }
+
     @Test
     fun prepareForSpeechStripsMarkdownArtifactsAndPreservesProse() {
         val md = """

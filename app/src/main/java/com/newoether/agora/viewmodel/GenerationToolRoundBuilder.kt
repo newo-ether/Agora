@@ -64,6 +64,7 @@ internal class GenerationToolRoundBuilder(
             text = "",
             participant = Participant.MODEL,
             status = MessageStatus.SUCCESS,
+            modelName = modelName,
             toolCall = calls.first(),
             segments = toolSegments,
             runId = runId,

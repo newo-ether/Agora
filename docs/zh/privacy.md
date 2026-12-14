@@ -14,6 +14,8 @@ Agora 是 BYOK 客户端，不运营聊天补全中转服务：请求从设备�
 - 网络查询发往所选搜索服务
 - MCP 调用发往已启用 MCP 服务器
 - Conch 或 SSH 操作发往已配置设备
+- Remote 向配置的 Filo 电脑发送会话请求、回答和选定的附件，并接收历史消息和请求的图片
+- OpenAI 和 ChatGPT Account 会收到作为提示词缓存键的对话 ID。自定义 OpenAI 端点在开启缓存时也会收到该字段
 - 应用启动时最多每天一次获取更新元数据
 - 可选评分表单只把你填写的评分、姓名、邮箱和评论发送到 `https://newoether.com/api/rating`
 - 崩溃后只在本地保存一份待处理报告；下次启动时由你明确选择是否把堆栈、应用/Android 版本、设备厂商/型号、时间戳和有界诊断事件发送到 `https://newoether.com/crash`

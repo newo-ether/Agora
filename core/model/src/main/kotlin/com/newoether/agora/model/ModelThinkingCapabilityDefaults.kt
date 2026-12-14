@@ -148,7 +148,15 @@ object ModelThinkingCapabilityDefaults {
      * Documented per-model refinements plus the owner's explicit compatible-endpoint policy.
      * Unlisted IDs keep the family default.
      */
-    fun forModel(family: ThinkingProviderFamily, modelId: String): ModelThinkingCapability {
+    fun forModel(
+        family: ThinkingProviderFamily,
+        modelId: String,
+        responsesApi: Boolean = false,
+    ): ModelThinkingCapability {
+        // Persistent is a Responses mode, never a value for reasoning.effort.
+        if (responsesApi && family == ThinkingProviderFamily.OPENAI &&
+            normalizeThinkingModelId(modelId).matchesSnapshot("gpt-6-3-astra")
+        ) return gpt6Astra.copy(supportedEfforts = gpt6Astra.supportedEfforts + ThinkingLevels.Persistent)
         val model = modelId.trim().lowercase(java.util.Locale.ROOT)
         if (family in setOf(
                 ThinkingProviderFamily.OPENAI_COMPATIBLE,
@@ -210,9 +218,10 @@ object ModelThinkingCapabilityDefaults {
         // https://openrouter.ai/api/v1/models
         model.matchesSnapshot("minimax-m3-1-flash") -> gpt6Astra
         model.matchesSnapshot("minimax-m3") -> local
-        // OpenAI model reference: neither none nor minimal is supported by GPT-6.1 Sol.
-        // https://developers.openai.com/api/docs/models/gpt-6.1-sol
-        model.matchesSnapshot("gpt-6-1-sol") -> gpt6Astra
+        // Fixed effort ranges from the OpenAI reasoning guide, including dated snapshots.
+        listOf("gpt-6-1-sol", "gpt-6-2-sol", "gpt-6-2-astra", "gpt-6-3-astra")
+            .any { model.matchesSnapshot(it) } -> gpt6Astra
+        model.matchesSnapshot("gpt-6-1-terra") -> gpt6SolLuna
         // Claude adaptive thinking / effort references; no manual budget or sampling parameters.
         // https://platform.claude.com/docs/en/build-with-claude/thinking
         // https://platform.claude.com/docs/en/build-with-claude/effort

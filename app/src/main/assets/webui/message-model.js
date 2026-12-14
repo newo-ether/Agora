@@ -47,11 +47,30 @@ function CompactPill({ message, conversationId, reduceMotion, generating, displa
   // MessageItem: actionsEnabled = compactMessageActionsEnabled(!isLoading, !isStopping, !isCompacting)
   // && !compactInProgress, and it gates Recompact and Delete alike.
   const actionsEnabled = !generating && !running;
+  const box = useRef(null);
+  const previous = useRef(null);
+  useLayoutEffect(() => {
+    const pill = box.current;
+    const before = previous.current;
+    before?.animations.forEach(animation => animation.cancel());
+    const width = pill.offsetWidth;
+    const animations = [];
+    if (before && before.id === message.id && !reduceMotion && pill.animate &&
+        !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      const timing = { duration: 240, easing: "cubic-bezier(.4,0,.2,1)" };
+      animations.push(pill.animate([{ width: before.width + "px" }, { width: width + "px" }], timing));
+      for (const part of pill.querySelectorAll(".compact-mark, .compact-label")) {
+        animations.push(part.animate([{ opacity: 0, transform: "translateY(5px) scale(.92)" },
+          { opacity: 1, transform: "none" }], timing));
+      }
+    }
+    previous.current = { id: message.id, width, animations };
+  }, [message.id, presentation, label, reduceMotion]);
   const [detail, setDetail] = useState(false);
   return html`
     <div class="compact-row">
       <div class=${`compact-pill-box ${presentation}`}>
-        <button class=${`compact-pill ${presentation}`} type="button" onClick=${() => setDetail(true)}>
+        <button ref=${box} class=${`compact-pill ${presentation}`} type="button" onClick=${() => setDetail(true)}>
           <span class="compact-mark">
             ${running && html`<${CircularProgress} size=${18} stroke=${2} color="var(--md-on-secondary-container)" />`}
             ${message.status === "ERROR" && icon(ICON_COMPACT_ERROR)}

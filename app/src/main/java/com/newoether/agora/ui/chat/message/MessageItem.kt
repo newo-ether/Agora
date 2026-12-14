@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.input.*
 
@@ -149,6 +150,7 @@ internal fun MessageItem(
     onPdfPagesClick: ((pages: List<String>, startIndex: Int) -> Unit)? = null,
     onSegmentDetailRequest: (String, List<Int>, Boolean) -> Unit = { _, _, _ -> },
     onHeightChanged: (Int) -> Unit = {},
+    navigationHighlight: Boolean = false,
     searchQuery: String = "",
     activeSearchMatch: ConversationSearchMatch? = null,
     onSearchMatchPosition: (
@@ -318,6 +320,10 @@ internal fun MessageItem(
 
     Row(
         modifier = modifier
+            .background(
+                navigationFill(navigationHighlight && message.participant == Participant.MODEL, Color.Transparent),
+                selectionRippleShape,
+            )
             .fillMaxWidth()
             .onSizeChanged {
                 onHeightChanged(it.height)
@@ -376,6 +382,7 @@ internal fun MessageItem(
                         message = displayMessage,
                         shape = shape,
                         backgroundColor = backgroundColor,
+                        navigationHighlight = navigationHighlight,
                         textColor = textColor,
                         contextAlpha = contextAlpha,
                         isEditing = isEditing,
@@ -484,6 +491,7 @@ internal fun MessageItem(
             onMediaClick = onMediaClick,
             titleOverride = stringResource(R.string.select_text),
             directSelectableTextContent = displayMessage.text,
+            selectionSearch = searchHighlight,
             onDismiss = { showUserTextSelection = false },
         )
     }

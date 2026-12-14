@@ -18,48 +18,18 @@
  * control needs a wrapper, a stacking context, a containing block or overflow clipping. Material 3
  * tints both with contentColor, which is currentColor here. material/ripple.js supplies the wave's
  * geometry and ends it when the press does, so keep the two lists in step. The state layer fades in
- * and out rather than switching, because a hover that arrives on a single frame is not a fade, and
- * the wave's play state rides a data attribute, because every control renders its own `class` and a
- * control that gains a selected class would otherwise wipe a wave already running underneath it. */
+ * and out while the independent press layers share the same clip. */
 @property --md-state { syntax: "<number>"; inherits: false; initial-value: 0; }
 @property --md-field-width { syntax: "<length>"; inherits: false; initial-value: 1px; }
-/* The wave's single clock: RippleShader's `in_progress`. RippleAnimationSession drives it from 0 to
- * 0.5 on a press and from 0.5 to 1 on a release; every other quantity of the wave is a function of
- * it, exactly as in the shader, so the wave needs one animatable property and no other. */
-@property --md-wave-p { syntax: "<number>"; inherits: false; initial-value: 0; }
-
 /* Hover entry and exit use the owner-selected 50ms linear transition. */
 :is(.shell, .sign-in-page) :is(button, [role="button"], [role="menuitem"], .conversation-row,
     .info-item.sheet-item, .info-group-header, .queued-message, .tool-search-result,
     .interaction-option, .prompt-option, .prompt-radio, .interaction-trust):not(:disabled):not([aria-disabled="true"]):not(:has(input:disabled)) {
   transition: --md-state var(--md-state-duration, 50ms) linear, var(--md-component-transition, color 0s);
-  --md-wave-ox: 50%;
-  --md-wave-oy: 50%;
-  --md-wave-cx: 50%;
-  --md-wave-cy: 50%;
-  --md-wave-max: 0px;
-  /* RippleShader main(): fade = min(subProgress(0, 0.13), 1 - subProgress(0.4, 1)), times the
-   * ripple colour's alpha, which is RippleDefaults' pressedAlpha (StateTokens 0.1). */
-  --md-wave-a: calc(0.1 * min(clamp(0, var(--md-wave-p) / 0.13, 1), 1 - clamp(0, (var(--md-wave-p) - 0.4) / 0.6, 1)));
-  /* center = mix(in_touch, in_origin, saturate(in_progress * 2)). */
-  --md-wave-m: min(var(--md-wave-p) * 2, 1);
-  /* softCircle(p, center, in_maxRadius * progress, 1.0) is 1 - smoothstep(0.5, 1.5, d / r): full
-   * inside half the radius and gone at one and a half radii. The gradient ends at 1.5r, so 0.5r is
-   * its 33.333% stop, and the stops between sample that smoothstep at every eighth of a radius. */
+  /* Reset at each host so nested buttons do not inherit a parent's waves. */
+  --md-waves: linear-gradient(transparent, transparent);
   background-image:
-    radial-gradient(
-      circle calc(var(--md-wave-max) * 1.5 * var(--md-wave-p))
-      at calc(var(--md-wave-ox) + (var(--md-wave-cx) - var(--md-wave-ox)) * var(--md-wave-m))
-        calc(var(--md-wave-oy) + (var(--md-wave-cy) - var(--md-wave-oy)) * var(--md-wave-m)),
-      rgb(from currentColor r g b / var(--md-wave-a)) 0 33.333%,
-      rgb(from currentColor r g b / calc(var(--md-wave-a) * 0.95703)) 41.667%,
-      rgb(from currentColor r g b / calc(var(--md-wave-a) * 0.84375)) 50%,
-      rgb(from currentColor r g b / calc(var(--md-wave-a) * 0.68359)) 58.333%,
-      rgb(from currentColor r g b / calc(var(--md-wave-a) * 0.5)) 66.667%,
-      rgb(from currentColor r g b / calc(var(--md-wave-a) * 0.31641)) 75%,
-      rgb(from currentColor r g b / calc(var(--md-wave-a) * 0.15625)) 83.333%,
-      rgb(from currentColor r g b / calc(var(--md-wave-a) * 0.04297)) 91.667%,
-      transparent 100%),
+    var(--md-waves),
     linear-gradient(rgb(from currentColor r g b / var(--md-state)), rgb(from currentColor r g b / var(--md-state))),
     var(--md-component-background, linear-gradient(transparent, transparent));
 }
@@ -73,21 +43,6 @@
   background-image: inherit;
   pointer-events: none;
 }
-/* On Android, Compose's ripple() draws through RippleHostView into the framework RippleDrawable,
- * which is always STYLE_PATTERNED, so this copies RippleAnimationSession rather than Compose's
- * common RippleAnimation.kt. The sparkle layer is left out by owner decision (2026-10-12).
- * Enter: progress 0 -> 0.5 over 450ms FastOutSlowIn, then hold while pressed. A release during the
- * enter keeps the same clock (`released` shares the declaration, so the animation does not restart). */
-:is(.shell, .sign-in-page) :is([data-md-wave="in"], [data-md-wave="released"]) {
-  animation: md-wave-enter 450ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-/* Exit: starts once the enter has finished (computeDelay), progress 0.5 -> 1 over 375ms linear. */
-:is(.shell, .sign-in-page) [data-md-wave="out"] {
-  --md-wave-p: 0.5;
-  animation: md-wave-exit 375ms linear forwards;
-}
-@keyframes md-wave-enter { from { --md-wave-p: 0; } to { --md-wave-p: 0.5; } }
-@keyframes md-wave-exit { from { --md-wave-p: 0.5; } to { --md-wave-p: 1; } }
 /* StateTokens (material3 1.4.0): 8% under the pointer, 10% while focused. A press never tints the
  * whole control, because Compose expresses a press with the wave alone. And hover is a mouse state:
  * under no pointer of its own a touch device shows none and keeps none after a tap. */
@@ -106,9 +61,6 @@
 }
 .shell[data-reduce-motion="true"] { --md-state-duration: 0ms; }
 .shell[data-reduce-motion="true"] :focus-visible { --md-state-duration: 0ms !important; }
-/* App Reduce Motion stops the wave; material/ripple.js never starts one there either. */
-.shell[data-reduce-motion="true"] [data-md-wave] { animation: none; }
-
 /* ---- Progress: one circular indicator, one rotation ----------------------------------------- */
 /* material/progress.js renders this and nothing else draws a circular indicator, so the phone's
  * CircularProgressIndicator is the only shape and the only speed in the WebUI. */

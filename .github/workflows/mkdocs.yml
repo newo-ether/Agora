@@ -14,8 +14,12 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
+    env:
+      SITE_ARTIFACT: github-pages-${{ github.run_attempt }}
+    outputs:
+      artifact: ${{ env.SITE_ARTIFACT }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,5 +29,13 @@ jobs:
       - run: mkdocs build
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ env.SITE_ARTIFACT }}
           path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
       - uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact }}

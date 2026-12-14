@@ -33,12 +33,19 @@ class SystemPromptHtmlPreviewEditorTest {
     private var backs = 0
     private val removedAction = "Add HTML Preview Guidance"
 
+    @Test fun onlyCompleteUnescapedVariablesBecomeChips() {
+        val doc = PromptDocument(emptyList(), message = false)
+        val value = """\{{time}} {{memory_catalog}}{{skill_catalog}} {{time} {{unknown}}"""
+        assertEquals(listOf("memory_catalog", "skill_catalog"), doc.markers(value).map { it.groupValues[1] }.toList())
+    }
+
+
     @Test
     fun defaultPromptKeepsOneTextItemPerVariableGap() {
         val items = DefaultSystemPrompt.create(Locale.ENGLISH).systemItems
 
-        assertEquals(3, items.count { it.type == PromptItemType.CUSTOM })
-        assertEquals(2, items.count { it.type == PromptItemType.PREDEFINED })
+        assertEquals(4, items.count { it.type == PromptItemType.CUSTOM })
+        assertEquals(3, items.count { it.type == PromptItemType.PREDEFINED })
         items.zipWithNext().forEach { (left, right) ->
             assertFalse(
                 "adjacent text items should be merged",
@@ -51,9 +58,8 @@ class SystemPromptHtmlPreviewEditorTest {
     @Test
     fun insertMenuNoLongerOffersHtmlGuidance() {
         showEditor(entry(emptyList()))
-        openInsert()
-        compose.onNodeWithText("Add Text").assertExists()
-        compose.onNodeWithText("Add Variable").assertExists()
+        compose.onNodeWithText("Add Variable").performClick()
+        compose.onNodeWithText("Memory Catalog").assertExists()
         compose.onNodeWithText(removedAction).assertDoesNotExist()
     }
 
@@ -78,7 +84,7 @@ class SystemPromptHtmlPreviewEditorTest {
     @Test
     fun backDiscardDoesNotSaveEditedText() {
         showEditor(entry(emptyList()))
-        compose.onNode(hasSetTextAction()).performTextReplacement("Draft text")
+        compose.onAllNodes(hasSetTextAction())[1].performTextReplacement("Draft text")
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Discard").performClick()
         compose.runOnIdle {
@@ -87,8 +93,33 @@ class SystemPromptHtmlPreviewEditorTest {
         }
     }
 
-    private fun openInsert(index: Int = 0) {
-        compose.onAllNodesWithContentDescription("Insert Item")[index].performScrollTo().performClick()
+    @Test fun plainAndVisualShareOneDocumentAndSaveStructuredItems() {
+        showEditor(entry(listOf(text("Keep {{time}} literal "))))
+        compose.onAllNodes(hasSetTextAction())[1].performTextReplacement("""\{{time}} {{memory_catalog}}""")
+        compose.onNodeWithText("Plain Text").assertExists()
+        compose.onAllNodes(isToggleable()).onFirst().performClick()
+        compose.onNodeWithContentDescription("Save").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("{{time}} ", "memory_catalog"), saves.single().systemItems.map { it.value })
+        }
+    }
+
+    @Test fun messageRoleLabelsFollowTheTabAndSaveTheSamePromptKey() {
+        showEditor(entry(emptyList()))
+        for ((tab, label) in listOf("User" to "User Message", "Assistant" to "Assistant Reply")) {
+            compose.onNodeWithText(tab).performClick()
+            compose.onNodeWithText("[$label]", substring = true).assertExists()
+            compose.onAllNodes(isToggleable()).onFirst().performClick()
+            compose.onNode(hasSetTextAction() and hasText("{{prompt}}", substring = true)).assertExists()
+            compose.onAllNodes(isToggleable()).onFirst().performClick()
+        }
+        compose.onNodeWithContentDescription("Save").performClick()
+        compose.runOnIdle {
+            val saved = saves.single()
+            for (items in listOf(saved.userItems, saved.assistantItems)) {
+                assertEquals(1, items.count { it.type == PromptItemType.PREDEFINED && it.value == "prompt" })
+            }
+        }
     }
 
     private fun showEditor(entry: SystemPromptEntry) = compose.setContent {

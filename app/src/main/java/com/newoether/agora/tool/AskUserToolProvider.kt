@@ -45,29 +45,14 @@ class AskUserToolProvider(private val askUser: AskUserController) : ToolProvider
                     name = TOOL_NAME,
                     description = "Ask the user when a decision genuinely requires their input and " +
                         "guessing would waste work; never repeat the same question back-to-back. " +
-                        "Write questions in the user's language. Omit options for open questions " +
-                        "(the user can always type a custom answer). Use `question` for one, or " +
-                        "`questions` for up to $MAX_QUESTIONS related ones together.",
+                        "Write in the user's language. Put one to $MAX_QUESTIONS questions in " +
+                        "`questions`. Leave options unset for open questions. The user can " +
+                        "always type a custom answer.",
                     parameters = ToolParameters(
                         properties = mapOf(
-                            "question" to ToolProperty(
-                                "string",
-                                "Single question (mutually exclusive with `questions`).",
-                            ),
-                            "options" to ToolProperty(
-                                "array",
-                                "Optional short choices for `question`.",
-                                ToolProperty("string", "Choice label."),
-                            ),
-                            "allow_multiple" to ToolProperty(
-                                "boolean",
-                                "Allow multiple selections for `question` (default false).",
-                            ),
                             "questions" to ToolProperty(
-                                type = "array",
-                                description = "Up to $MAX_QUESTIONS related questions shown " +
-                                    "together, answerable in any order (mutually exclusive with " +
-                                    "`question`).",
+                                "array",
+                                description = "One to $MAX_QUESTIONS related questions shown together.",
                                 items = ToolProperty(
                                     type = "object",
                                     description = "One question item.",
@@ -96,7 +81,7 @@ class AskUserToolProvider(private val askUser: AskUserController) : ToolProvider
                                     "message (only when other work does not depend on it).",
                             ),
                         ),
-                        required = emptyList(),
+                        required = listOf("questions"),
                     ),
                 ),
             ),

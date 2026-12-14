@@ -29,6 +29,9 @@ import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.ConversationComposerSubmissionController
+import com.newoether.agora.viewmodel.VoiceAudioDeviceCoordinator
+import com.newoether.agora.viewmodel.VoiceAudioDeviceState
+import com.newoether.agora.viewmodel.VoiceChatController
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -296,6 +299,12 @@ class ChatTopBarConversationActionsTest {
         every { viewModel.conversationComposerSubmission } returns submission
         every { submission.activeOwnerIds } returns submitting
         every { viewModel.isConversationDeleteLocked(any()) } answers { firstArg<String>() in submitting.value }
+        val voiceChat = mockk<VoiceChatController>()
+        val audioCoordinator = mockk<VoiceAudioDeviceCoordinator>()
+        every { viewModel.voiceChat } returns voiceChat
+        every { voiceChat.audioCoordinator } returns audioCoordinator
+        every { audioCoordinator.isActive } returns MutableStateFlow(false)
+        every { audioCoordinator.devices } returns MutableStateFlow(VoiceAudioDeviceState())
         val dialogs = ChatAppDialogState(mutableStateOf(false))
         val interaction = ConversationInteractionProjection(ConversationInteractionState(), emptySet(), emptyList())
         content {

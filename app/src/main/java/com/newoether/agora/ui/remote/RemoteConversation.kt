@@ -45,11 +45,12 @@ import kotlinx.coroutines.flow.filterNotNull
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.AgoraExposedDropdownMenu
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun RemoteConversation(
     state: RemoteState, vm: RemoteViewModel, settings: SettingsRepository, active: Boolean, onBack: () -> Unit,
     onMediaClick: (List<String>, Int) -> Unit,
+    onSnackbarOffsetChanged: (androidx.compose.ui.unit.Dp?) -> Unit = {},
 ) {
     val owner = state.owner ?: return
     val payloadOwner = state.payloadOwner ?: return
@@ -119,6 +120,10 @@ internal fun RemoteConversation(
             activeMenu = null
             showThinkingSheet = false
             showOpenAiServiceTierSheet = false
+            // Release the snackbar anchor the moment the page stops being current. Waiting for
+            // dispose would keep the composer-height padding through the whole exit transition,
+            // because GuardedAnimatedContent keeps outgoing pages composed until it finishes.
+            onSnackbarOffsetChanged(null)
         }
     }
     LaunchedEffect(owner, field) { snapshotFlow { field.text.toString() }.collect { vm.editDraft(owner, it) } }
@@ -139,28 +144,30 @@ internal fun RemoteConversation(
                 !showThinkingSheet && !showOpenAiServiceTierSheet) haptics.confirm()
         }
     }
-    val observe = remember(owner, payloadOwner) { { id: String -> vm.observeMessage(owner, id) } }
+    // The outgoing LazyColumn can measure rows after a different session is selected.
+    // Bind every read to this frame's source and session, independently of the shared draft.
+    val observe = remember(vm, payloadOwner) { { id: String -> vm.observeMessage(payloadOwner, id) } }
     val loadToolImage: suspend (String, String) -> com.newoether.agora.model.ToolImageAttachment = remember(owner, payloadOwner, vm) {
-        { id, revision -> vm.loadToolImage(owner, id, revision) }
+        { id, revision -> vm.loadToolImage(payloadOwner, id, revision) }
     }
-    val initialMessage = remember(owner, payloadOwner) { { id: String ->
-        if (vm.state.value.owner == owner) vm.cachedMessage(owner, id) else null
-    } }
+    val initialMessage = remember(vm, payloadOwner) { { id: String -> vm.cachedMessage(payloadOwner, id) } }
     val streaming = tail?.let { message ->
         key(payloadOwner, message.id) {
             // A suspended observer does not delete the body already shown during navigation.
-            val flow = remember(payloadOwner, message.id) { vm.observeMessage(owner, message.id).filterNotNull() }
-            val payload by flow.collectAsState(initial = vm.cachedMessage(owner, message.id))
+            val flow = remember(observe, message.id) { observe(message.id).filterNotNull() }
+            val payload by flow.collectAsState(initial = initialMessage(message.id))
             payload
         }
     }
     val messageState = rememberUpdatedState(messages)
     val ime = WindowInsets.ime.getBottom(density)
     val scroll = rememberChatScrollCoordinator(owner, ime)
+    val navigation = remember(owner) { MessageNavigation() }
+    val showRail by settings.messageNavigation.collectAsState()
     val historyOverscroll = rememberRemoteHistoryOverscroll(scroll.listState)
     val focusManager = LocalFocusManager.current
     val searchMessages: suspend (String, List<String>) -> List<com.newoether.agora.model.ChatMessage> =
-        remember(owner, payloadOwner, state.hydrationRevision) { { _, ids -> vm.searchMessages(owner, ids) } }
+        remember(owner, payloadOwner, state.hydrationRevision) { { _, ids -> vm.searchMessages(payloadOwner, ids) } }
     val searchAllMessages = remember(owner, payloadOwner, vm, state.hydrationEnabled) {
         { query: String -> vm.searchHistory(query) }
     }
@@ -173,7 +180,26 @@ internal fun RemoteConversation(
     }
     val animatedScrollRequest by vm.animatedScrollRequest.collectAsState()
     var barHeightPx by remember { mutableFloatStateOf(0f) }
+    val toolsOwner = state.accessOwner.takeIf { active && state.verifiedSessionAccess && state.runtime != null }
+    var toolsHeight by remember(toolsOwner) { mutableFloatStateOf(0f) }
+    var toolsInset by remember(toolsOwner) { mutableFloatStateOf(0f) }
+    val messageInset = with(density) { toolsInset.toDp() }
     val barHeight = with(density) { barHeightPx.toDp() }
+    // Publish the snackbar anchor to the app root with the same effect chat uses, so the
+    // snackbar floats above the chat bottom bar instead of covering it. Leaving the page
+    // clears the value (see the LaunchedEffect(active) above, which fires as soon as the
+    // back navigation starts); non-conversation Remote pages keep the nav-bar-inset placement.
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    SnackbarOffsetEffect(
+        drawerProgress = 0f,
+        isExpanded = expanded,
+        bottomBarHeight = barHeight,
+        settingsButtonTopDp = 80f,
+        bottomInset = maxOf(navBarBottom, with(density) { ime.toDp() }),
+        active = active,
+        onOffsetChanged = { onSnackbarOffsetChanged(it) },
+    )
+    DisposableEffect(Unit) { onDispose { onSnackbarOffsetChanged(null) } }
     val topBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
     var initiallyPositioned by remember(owner) { mutableStateOf(state.isDraft) }
     val switching = !initiallyPositioned
@@ -258,6 +284,8 @@ internal fun RemoteConversation(
                 onSearchDismiss = { interaction.dismissSearch(); focusManager.clearFocus() },
                 onNavigateBack = onBack, onOpenDrawer = onBack, onSystemPromptClick = {}, onNewChat = vm::newSession,
                 newChatEnabled = active && state.canCreate && !state.controlling,
+                navigationEnabled = active && !switching && messages.isNotEmpty(),
+                onNavigationClick = { navigation.indexOpen = true },
                 moreMenuContent = { dismiss ->
                     AgoraDropdownMenuItem(
                         text = { Text(stringResource(R.string.conversation_search)) },
@@ -280,7 +308,8 @@ internal fun RemoteConversation(
                     searchScrollRequestKey = interaction.searchScrollRequestKey,
                     onSearchMatchDistance = interaction::recordSearchMatchDistance,
                     onSearchTurnsChanged = interaction::recordSearchTurns,
-                    streamingAutoFollowEnabled = follow.enabled && stickToBottom,
+                    navigation = navigation,
+                    streamingAutoFollowEnabled = follow.enabled && stickToBottom && !navigation.seeking,
                     streamingAutoFollowPaused = follow.paused,
                     streamingTailWithinAttachThreshold = scroll.isWithinAbsoluteBottomAttachThreshold,
                     streamingTailController = scroll.streamingTailController,
@@ -288,9 +317,9 @@ internal fun RemoteConversation(
                     autoExpandActiveGroup = autoExpandActiveGroup,
                     modifier = Modifier.fillMaxSize().gradientBlur(blurAtTopDp = if (blur) 8f else 0f,
                         blurAtBottomDp = 0f, fadeHeightDp = 40f, bottomOverlayHeight = barHeight + with(density) { spacer.outerHeightPx.toDp() } + 12.dp),
-                    bottomBarHeight = barHeight, viewportHeight = scroll.viewportHeightPx,
+                    bottomBarHeight = barHeight + messageInset, viewportHeight = scroll.viewportHeightPx,
                     messageHeights = scroll.messageHeights, observeMessage = observe, initialMessage = initialMessage,
-                    programmaticScrollActive = animatedScrollRequest?.conversationId == owner,
+                    programmaticScrollActive = navigation.seeking || animatedScrollRequest?.conversationId == owner,
                     onMessageHydrated = scroll::recordMessageHydrated,
                     lifecycleAppearanceRegistry = scroll.messageLifecycleAppearanceRegistry,
                     lifecycleEntranceTargetMessageId = animatedScrollRequest?.takeIf { it.conversationId == owner }?.targetMessageId,
@@ -312,11 +341,15 @@ internal fun RemoteConversation(
                             }
                         }
                     },
-                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 140.dp + leadingSpace.dp, bottom = barHeight + 8.dp))
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 140.dp + leadingSpace.dp, bottom = barHeight + messageInset + 8.dp))
                 }
+                MessageNavigator(
+                    navigation, scroll, showRail, !active || switching || interaction.searchActive,
+                    barHeight + with(density) { toolsHeight.toDp() }, observe,
+                )
                 ChatBottomScrollButton(
-                    showBottomButton,
-                    barHeight,
+                    showBottomButton && !navigation.visible,
+                    barHeight + with(density) { toolsHeight.toDp() },
                 ) {
                     scroll.requestAbsoluteBottomScroll()
                 }
@@ -343,194 +376,206 @@ internal fun RemoteConversation(
             }
         }
         val voice = rememberComposerVoice(owner, enabled = active && !submitting) { field.insertTranscript(it) }
+        if (toolsOwner != null) {
+            RemoteConversationTools(
+                state, vm, Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight),
+                onHeightChanged = { toolsHeight = it },
+                onMessageInsetChanged = { toolsInset = it },
+            )
+        }
         ChatComposerSurface(expanded, { barHeightPx = it }, Modifier.align(Alignment.BottomCenter), spacer.outerHeightPx) {
-            ChatComposerLayout(field, focus, scroll::setComposerInputFocused, expanded, spacer.isRunning,
-                onExpand = { expanded = true }, onCollapse = { expanded = false },
-                statusContent = {
-                    ComposerStatusColumn(state.queued, { it.id }) { QueuedMessageRow(text = it.text) }
-                },
-                attachmentContent = {
-                    if (attachments.isNotEmpty()) AttachmentPreviewRow(
-                        attachments = attachments, editable = active && !submitting,
-                        onRemove = { vm.removeAttachment(owner, it) }, onRetry = { vm.retryAttachment(owner, it) },
-                        onAllMediaClick = onMediaClick, onFileContentClick = null, onPdfPagesClick = null,
-                    )
-                },
-                controls = {
-                    ComposerVoiceControls(voice = voice, controls = {
-                    ComposerControlGroup(voice = voice) {
-                        // Keep native model text visible even when switching is unavailable.
-                        RemoteAttachmentPicker(owner, active, state.capabilities.uploads && !submitting, vm)
-                        val modelChoice = active && state.canChooseModel && state.selectedModel != null &&
-                            state.models.isNotEmpty() && !state.modelsLoading && !state.loading &&
-                            !submitting && !stopping && !state.controlling
-                        ComposerModelSelector(
-                            displayText = (state.models.takeIf { state.capabilities.models }
-                                ?.firstOrNull { it.id == state.selectedModel }?.displayName(state.selectedAdapter.family)
-                                ?: state.selectedModel?.let(::inferModelAlias)) ?: stringResource(
-                                    if (state.capabilities.models && (state.modelsLoading || state.loading)) R.string.loading_label
-                                    else R.string.remote_model_unavailable),
-                            isModelValid = state.selectedModel != null, expanded = activeMenu == "model" && modelChoice,
-                            enabled = modelChoice,
-                            onClick = {
-                                val now = System.currentTimeMillis()
-                                if (activeMenu == "model") activeMenu = null
-                                else if (now - lastModelDismissTime > 200) {
-                                    activeMenu = "model"
-                                    if (state.capabilities.models) vm.refreshModels()
-                                }
-                            },
-                            onDismissRequest = {
-                                if (activeMenu == "model") {
-                                    activeMenu = null
-                                    lastModelDismissTime = System.currentTimeMillis()
-                                }
-                            },
-                            menuContent = {
-                                val sortedModels = remember(state.models, state.capabilities.models) {
-                                    if (state.capabilities.models) state.models.sortedBy { it.id.lowercase() } else emptyList()
-                                }
-                                if (!state.capabilities.models) AgoraDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.remote_model_unavailable)) },
-                                    enabled = false,
-                                    onClick = {},
-                                ) else if (sortedModels.isEmpty()) AgoraDropdownMenuItem(
-                                    text = { Text(stringResource(if (state.modelsLoading) R.string.loading_label else R.string.retry)) },
-                                    enabled = !state.modelsLoading,
-                                    onClick = vm::refreshModels,
-                                )
-                                sortedModels.forEach { model ->
-                                    ComposerModelMenuItem(
-                                        displayText = model.displayName(state.selectedAdapter.family),
-                                        selected = model.id == state.selectedModel,
-                                        enabled = modelChoice,
-                                        onClick = {
-                                            haptics.selection()
-                                            vm.setModel(model.id)
-                                            activeMenu = null
-                                            lastModelDismissTime = 0L
-                                        },
-                                    )
-                                }
-                            },
+            RemoteImagePaste(
+                owner, vm, active && state.capabilities.uploads && !submitting &&
+                    attempt?.delivery != RemoteDelivery.UNKNOWN,
+            ) { pasteModifier ->
+                ChatComposerLayout(field, focus, scroll::setComposerInputFocused, expanded, spacer.isRunning,
+                    onExpand = { expanded = true }, onCollapse = { expanded = false },
+                    inputModifier = pasteModifier,
+                    statusContent = {
+                        ComposerStatusColumn(state.queued, { it.id }) { QueuedMessageRow(text = it.text) }
+                    },
+                    attachmentContent = {
+                        if (attachments.isNotEmpty()) AttachmentPreviewRow(
+                            attachments = attachments, editable = active && !submitting,
+                            onRemove = { vm.removeAttachment(owner, it) }, onRetry = { vm.retryAttachment(owner, it) },
+                            onAllMediaClick = onMediaClick, onFileContentClick = null, onPdfPagesClick = null,
                         )
-                        ComposerContextIndicator(
-                            estimatedTokens = state.runtime?.contextTokens, tokenBudget = state.runtime?.contextWindow,
-                            showBreakdown = false,
-                            expanded = activeMenu == "context",
-                            onClick = {
-                                val now = System.currentTimeMillis()
-                                if (activeMenu == "context") activeMenu = null
-                                else if (now - lastContextDismissTime > 200) activeMenu = "context"
-                            },
-                            onDismissRequest = {
-                                if (activeMenu == "context") {
-                                    activeMenu = null
-                                    lastContextDismissTime = System.currentTimeMillis()
-                                }
-                            },
-                        )
-                        ExposedDropdownMenuBox(
-                            expanded = activeMenu == "tools",
-                            onExpandedChange = { }
-                        ) {
-                            IconButton(
+                    },
+                    controls = {
+                        ComposerVoiceControls(voice = voice, controls = {
+                        ComposerControlGroup(voice = voice) {
+                            // Keep native model text visible even when switching is unavailable.
+                            RemoteAttachmentPicker(owner, active, state.capabilities.uploads && !submitting, vm)
+                            val modelChoice = active && state.canChooseModel && state.selectedModel != null &&
+                                state.models.isNotEmpty() && !state.modelsLoading && !state.loading &&
+                                !submitting && !stopping && !state.controlling
+                            ComposerModelSelector(
+                                displayText = (state.models.takeIf { state.capabilities.models }
+                                    ?.firstOrNull { it.id == state.selectedModel }?.displayName(state.selectedAdapter.family)
+                                    ?: state.selectedModel?.let(::inferModelAlias)) ?: stringResource(
+                                        if (state.capabilities.models && (state.modelsLoading || state.loading)) R.string.loading_label
+                                        else R.string.remote_model_unavailable),
+                                isModelValid = state.selectedModel != null, expanded = activeMenu == "model" && modelChoice,
+                                enabled = modelChoice,
                                 onClick = {
                                     val now = System.currentTimeMillis()
-                                    if (activeMenu == "tools") {
-                                        activeMenu = null
-                                    } else if (now - lastToolsDismissTime > 200) {
-                                        activeMenu = "tools"
+                                    if (activeMenu == "model") activeMenu = null
+                                    else if (now - lastModelDismissTime > 200) {
+                                        activeMenu = "model"
+                                        if (state.capabilities.models) vm.refreshModels()
                                     }
                                 },
-                                enabled = active,
-                                modifier = Modifier.size(32.dp).menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = active)
-                            ) {
-                                Icon(Icons.Rounded.MoreVert, stringResource(R.string.tools), modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-
-                            AgoraExposedDropdownMenu(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                expanded = activeMenu == "tools",
                                 onDismissRequest = {
-                                    if (activeMenu == "tools") {
+                                    if (activeMenu == "model") {
                                         activeMenu = null
-                                        lastToolsDismissTime = System.currentTimeMillis()
+                                        lastModelDismissTime = System.currentTimeMillis()
                                     }
                                 },
-                                matchAnchorWidth = false,
+                                menuContent = {
+                                    val sortedModels = remember(state.models, state.capabilities.models) {
+                                        if (state.capabilities.models) state.models.sortedBy { it.id.lowercase() } else emptyList()
+                                    }
+                                    if (!state.capabilities.models) AgoraDropdownMenuItem(
+                                        text = { Text(stringResource(R.string.remote_model_unavailable)) },
+                                        enabled = false,
+                                        onClick = {},
+                                    ) else if (sortedModels.isEmpty()) AgoraDropdownMenuItem(
+                                        text = { Text(stringResource(if (state.modelsLoading) R.string.loading_label else R.string.retry)) },
+                                        enabled = !state.modelsLoading,
+                                        onClick = vm::refreshModels,
+                                    )
+                                    sortedModels.forEach { model ->
+                                        ComposerModelMenuItem(
+                                            displayText = model.displayName(state.selectedAdapter.family),
+                                            selected = model.id == state.selectedModel,
+                                            enabled = modelChoice,
+                                            onClick = {
+                                                haptics.selection()
+                                                vm.setModel(model.id)
+                                                activeMenu = null
+                                                lastModelDismissTime = 0L
+                                            },
+                                        )
+                                    }
+                                },
+                            )
+                            ComposerContextIndicator(
+                                estimatedTokens = state.runtime?.contextTokens, tokenBudget = state.runtime?.contextWindow,
+                                showBreakdown = false,
+                                expanded = activeMenu == "context",
+                                onClick = {
+                                    val now = System.currentTimeMillis()
+                                    if (activeMenu == "context") activeMenu = null
+                                    else if (now - lastContextDismissTime > 200) activeMenu = "context"
+                                },
+                                onDismissRequest = {
+                                    if (activeMenu == "context") {
+                                        activeMenu = null
+                                        lastContextDismissTime = System.currentTimeMillis()
+                                    }
+                                },
+                            )
+                            ExposedDropdownMenuBox(
+                                expanded = activeMenu == "tools",
+                                onExpandedChange = { }
                             ) {
-                                AgoraDropdownMenuItem(
-                                    text = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(androidx.compose.ui.res.painterResource(id = com.newoether.agora.R.drawable.neurology_24), null, modifier = Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp))
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Column {
-                                                Text(stringResource(R.string.thinking))
-                                                Text(
-                                                    text = if (state.selectedEffort == null) "" else thinkingControlShortLabel(
-                                                        thinkingEnabled,
-                                                        thinkingLevel,
-                                                        normalizeLevel = false,
-                                                    ),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
+                                IconButton(
+                                    onClick = {
+                                        val now = System.currentTimeMillis()
+                                        if (activeMenu == "tools") {
+                                            activeMenu = null
+                                        } else if (now - lastToolsDismissTime > 200) {
+                                            activeMenu = "tools"
                                         }
                                     },
-                                    onClick = { activeMenu = null; showThinkingSheet = true },
-                                    enabled = thinkingControlEnabled,
-                                )
-                                if (tierSupported) AgoraDropdownMenuItem(
-                                    text = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                Icons.Rounded.Speed,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp),
-                                            )
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Column {
-                                                Text(stringResource(R.string.openai_service_tier_title))
-                                                Text(
-                                                    text = if (!serviceTierKnown) "" else openAiServiceTierShortLabel(
-                                                        openAiServiceTierEnabled,
-                                                        openAiServiceTier,
-                                                        nativeLabel = tierLabels[openAiServiceTier]
-                                                            ?: openAiServiceTier,
-                                                    ),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
+                                    enabled = active,
+                                    modifier = Modifier.size(32.dp).menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = active)
+                                ) {
+                                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.tools), modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+
+                                AgoraExposedDropdownMenu(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    expanded = activeMenu == "tools",
+                                    onDismissRequest = {
+                                        if (activeMenu == "tools") {
+                                            activeMenu = null
+                                            lastToolsDismissTime = System.currentTimeMillis()
                                         }
                                     },
-                                    enabled = tierControlEnabled,
-                                    onClick = { activeMenu = null; showOpenAiServiceTierSheet = true },
-                                )
+                                    matchAnchorWidth = false,
+                                ) {
+                                    AgoraDropdownMenuItem(
+                                        text = {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(androidx.compose.ui.res.painterResource(id = com.newoether.agora.R.drawable.neurology_24), null, modifier = Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp))
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column {
+                                                    Text(stringResource(R.string.thinking))
+                                                    Text(
+                                                        text = if (state.selectedEffort == null) "" else thinkingControlShortLabel(
+                                                            thinkingEnabled,
+                                                            thinkingLevel,
+                                                            normalizeLevel = false,
+                                                        ),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onClick = { activeMenu = null; showThinkingSheet = true },
+                                        enabled = thinkingControlEnabled,
+                                    )
+                                    if (tierSupported) AgoraDropdownMenuItem(
+                                        text = {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(
+                                                    Icons.Rounded.Speed,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp),
+                                                )
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column {
+                                                    Text(stringResource(R.string.openai_service_tier_title))
+                                                    Text(
+                                                        text = if (!serviceTierKnown) "" else openAiServiceTierShortLabel(
+                                                            openAiServiceTierEnabled,
+                                                            openAiServiceTier,
+                                                            nativeLabel = tierLabels[openAiServiceTier]
+                                                                ?: openAiServiceTier,
+                                                        ),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        enabled = tierControlEnabled,
+                                        onClick = { activeMenu = null; showOpenAiServiceTierSheet = true },
+                                    )
+                                }
                             }
                         }
-                    }
-                    }) {
-                    val showStop = running && !stopping && field.text.isBlank() && attachments.isEmpty()
-                    if (voice?.active == true) ComposerSendButton(
-                        isActionable = voice.phase == ComposerVoicePhase.RECORDING && active && !stopping &&
-                            !state.controlling && !state.controlPending && !state.settingsPending && !submitting && state.canSend,
-                        isBusy = voice.sendPending || submitting,
-                    ) {
-                        voice.finishAndSend { vm.editDraft(owner, field.text.toString()); vm.send() }
-                    } else
-                    ComposerSendButton(isActionable = active && !stopping && !state.controlling && !state.controlPending && (showStop || !state.settingsPending) && !submitting &&
-                        !(attempt?.delivery == RemoteDelivery.UNKNOWN && attempt.receiptKind == "submitted_observed" && !showStop) &&
-                        (if (showStop) state.canStop else state.canSend && (field.text.isNotBlank() || attachments.isNotEmpty())),
-                        isBusy = submitting || stopping, showStop = showStop,
-                        onBusyShown = { shownBusyAttempt = attempt?.clientId }) {
-                        if (showStop) vm.stop()
-                        else { vm.editDraft(owner, field.text.toString()); vm.send() }
-                    }
-                    }
-                })
+                        }) {
+                        val showStop = running && !stopping && field.text.isBlank() && attachments.isEmpty()
+                        if (voice?.active == true) ComposerSendButton(
+                            isActionable = voice.phase == ComposerVoicePhase.RECORDING && active && !stopping &&
+                                !state.controlling && !state.controlPending && !state.settingsPending && !submitting && state.canSend,
+                            isBusy = voice.sendPending || submitting,
+                        ) {
+                            voice.finishAndSend { vm.editDraft(owner, field.text.toString()); vm.send() }
+                        } else
+                        ComposerSendButton(isActionable = active && !stopping && !state.controlling && !state.controlPending && (showStop || !state.settingsPending) && !submitting &&
+                            (if (showStop) state.canStop else state.canSend && (field.text.isNotBlank() || attachments.isNotEmpty())),
+                            isBusy = submitting || stopping, showStop = showStop,
+                            onBusyShown = { shownBusyAttempt = attempt?.clientId }) {
+                            if (showStop) vm.stop()
+                            else { vm.editDraft(owner, field.text.toString()); vm.send() }
+                        }
+                        }
+                    })
+            }
         }
     }
     if (showThinkingSheet) {

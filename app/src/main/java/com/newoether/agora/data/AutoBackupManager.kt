@@ -179,7 +179,8 @@ class AutoBackupManager(
         DebugLog.d(
             "AutoBackup",
             "Backup created in ${System.currentTimeMillis() - startedAt} ms " +
-                "(baseline=${baseline != null})",
+                "(candidate=${baseline != null}, accepted=${export.baselineAccepted}, " +
+                "reused=${export.reusedConversations}/${export.totalConversations})",
         )
         return BackupOutcome(export, target)
     }
@@ -253,7 +254,7 @@ class AutoBackupManager(
 
     private fun sendFailureNotification(message: String) {
         sendNotification(
-            title = "Auto backup failed",
+            title = context.getString(R.string.auto_backup_failed_title),
             message = message,
         )
     }
@@ -272,9 +273,9 @@ class AutoBackupManager(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val channel = android.app.NotificationChannel(
                     CHANNEL_ID,
-                    "Auto Backup",
+                    context.getString(R.string.auto_backup_channel_name),
                     NotificationManager.IMPORTANCE_DEFAULT
-                ).apply { description = "Auto backup status" }
+                ).apply { description = context.getString(R.string.auto_backup_channel_description) }
                 nm.createNotificationChannel(channel)
             }
 

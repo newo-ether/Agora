@@ -80,6 +80,18 @@ class ChatGptAccount internal constructor(
         refreshLocked(current)
     }
 
+    override suspend fun refreshDetails() {
+        try {
+            // SIWC shares consent to use a plan. Its name is optional. Renew only
+            // when due, using the same serialized rotation as inference requests.
+            accessToken()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            DebugLog.w(TAG, "Account refresh unavailable: ${error.javaClass.simpleName}")
+        }
+    }
+
     override suspend fun onUnauthorized(): Boolean = mutex.withLock {
         val current = record
         if (!current.signedIn) return@withLock false
@@ -278,6 +290,8 @@ class ChatGptAccount internal constructor(
         }
         val scopes = tokens.string("scope")?.split(' ')?.filter(String::isNotBlank) ?: current.scopes
         save(current.withTokens(tokens, scopes))
+        val refreshed = stateOf(record)
+        _state.update { it.copy(details = refreshed.details, planAccessGranted = refreshed.planAccessGranted) }
         return record.accessToken
     }
 
@@ -325,8 +339,11 @@ class ChatGptAccount internal constructor(
     private fun stateOf(credential: ChatGptCredential) = OAuthAccountState(
         signedIn = credential.signedIn,
         account = credential.email.takeIf { credential.signedIn },
+        planAccessGranted = credential.signedIn && DIRECT_SCOPE in credential.scopes,
         details = listOfNotNull(
-            credential.plan?.takeIf { credential.signedIn && it.isNotBlank() }
+            (OpenAiIdToken.displayPlan(credential.accessToken)
+                ?: OpenAiIdToken.displayPlan(credential.idToken)
+                ?: credential.plan)?.takeIf { credential.signedIn && it.isNotBlank() && !it.equals("unknown", true) }
                 ?.let { AccountDetail(AccountDetail.Kind.PLAN, it.replaceFirstChar(Char::titlecase)) },
         ),
     )

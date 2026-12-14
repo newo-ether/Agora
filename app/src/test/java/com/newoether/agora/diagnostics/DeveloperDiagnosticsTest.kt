@@ -14,7 +14,6 @@ import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.BeforeClass
@@ -40,8 +39,18 @@ class DeveloperDiagnosticsTest {
     }
 
     @Test
-    fun `request context is not created while capture is disabled`() {
-        assertNull(requestContext())
+    fun captureStartedDuringRunRecordsOnlySubsequentEvents() = runBlocking {
+        val trace = DeveloperDiagnostics.newRequestTrace("request-id", "chat", requestContext())
+        trace.recordParsedEvent(StreamEvent.TextChunk("before"))
+        assertTrue(DeveloperDiagnostics.flush().events.isEmpty())
+        DeveloperDiagnostics.startCapture()
+        val child = trace.child("tool_continuation", "next")
+        child.recordParsedEvent(StreamEvent.TextChunk("during"))
+        DeveloperDiagnostics.pauseCapture()
+        child.recordParsedEvent(StreamEvent.TextChunk("after"))
+        val event = DeveloperDiagnostics.flush().events.single()
+        assertEquals("tool_continuation", event.context.requestKind)
+        assertEquals("during", (event.payload as DiagnosticEventPayload.ParsedStreamEvent).content?.value)
     }
 
     @Test

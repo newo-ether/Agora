@@ -46,7 +46,11 @@ export function CollapsibleMessageBody({ messageKey, searchActive = false, reduc
     });
     return () => cancelAnimationFrame(frame);
   }, [expanded, reduceMotion, searchActive, controlled]);
-  useLayoutEffect(() => () => notify(false), [messageKey]);
+  // Reuse the measured viewport across an edit, but not the old disclosure choice.
+  useLayoutEffect(() => {
+    setExpanded(false);
+    return () => notify(false);
+  }, [messageKey]);
   const toggle = () => {
     // Capture the reader's anchor before the first changed layout, including reversal.
     if (!reduceMotion) notify(true);

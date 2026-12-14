@@ -5,4 +5,9 @@
     <string name="todo_pending">未着手</string>
     <string name="todo_in_progress">進行中</string>
     <string name="todo_completed">完了</string>
+    <string name="remote_goal">目標</string>
+    <string name="remote_goal_paused">一時停止</string>
+    <string name="remote_goal_blocked">ブロック中</string>
+    <string name="remote_goal_usage">使用量上限</string>
+    <string name="remote_goal_budget">予算上限</string>
 </resources>

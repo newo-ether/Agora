@@ -11,6 +11,7 @@ internal fun buildPromptRuntimeValues(
     modelId: String,
     activeMemory: String,
     skillCatalog: String,
+    memoryCatalog: String = "",
 ): Map<String, String> {
     val timeFormat = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
     val dateFormat = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
@@ -28,6 +29,7 @@ internal fun buildPromptRuntimeValues(
         PredefinedVariables.MODEL_ID to modelId,
         PredefinedVariables.ACTIVE_MEMORY to activeMemory,
         PredefinedVariables.SKILL_CATALOG to skillCatalog,
+        PredefinedVariables.MEMORY_CATALOG to memoryCatalog,
     )
 }
 
@@ -41,6 +43,7 @@ internal suspend fun resolveGenerationPromptTemplate(
         modelId = ModelId.parse(modelId).modelName,
         activeMemory = promptTemplate.activeMemory,
         skillCatalog = promptTemplate.skillCatalog,
+        memoryCatalog = promptTemplate.memoryCatalog,
     )
     val perMessageValues = runtimeValues.filterKeys {
         it !in PredefinedVariables.PER_MESSAGE_VARS

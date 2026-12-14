@@ -140,6 +140,14 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
   const [viewer, setViewer] = useState(null);
   const pendingPastes = (state.pendingPastes ?? []).filter(item => item.conversationId === state.openId);
   const attachments = state.composer?.attachments ?? [];
+  const placeholders = pendingPastes.map(p => ({
+    id: p.localId ?? `web-${state.connectionId}-${p.id}`, name: p.file.name, transfer: p.id,
+    state: p.queued || p.uploading ? "PROCESSING" : "FAILED", type: "file",
+  }));
+  const admitted = (state.admitted ?? []).map(p => ({
+    id: p.localId, name: p.name, waiting: true, type: "file", state: "PROCESSING",
+  }));
+  const tiles = [...attachments, ...admitted, ...placeholders.filter(item => !attachments.some(a => a.id === item.id))];
   const queue = state.composer?.queue ?? [];
   const queueKey = JSON.stringify(queue.map(item => item.id));
   const queueOwner = JSON.stringify([state.connectionId, state.openId, state.composer?.seq]);
@@ -237,6 +245,7 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
   const [retainedModelMenu, setRetainedModelMenu] = useState(false);
   const modelChoices = Object.entries(state.composer?.models ?? {});
   const selectedModel = state.composer?.modelId;
+  const deepSeek = /^(DeepSeek|DeepSeek Account):/.test(selectedModel ?? "");
   const modelLabel = state.composer?.modelValid ? state.composer.models?.[selectedModel] ?? t.selectModel
     : modelChoices.length ? t.selectModel : t.noModel;
   // ComposerModelSelector keeps one label and crossfades to the next. The label is the phone's
@@ -313,7 +322,7 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
           : [{ ...item, kind: "source", index: 0 }]);
     setViewer({ ...sync.attachmentTarget(), ...(a.type === "file" ? { file: a } : { items: media, index: Math.max(0, media.findIndex(item => item.id === a.id)) }) });
   }
-  const actionable = composerReady && !pendingPastes.some(item => item.uploading) && !state.pendingAction && !state.composer.stopping &&
+  const actionable = composerReady && !admitted.length && !pendingPastes.some(item => item.uploading || item.queued) && !state.pendingAction && !state.composer.stopping &&
     !["loading", "failed", "deleted"].includes(state.openStatus) &&
     (waiting || (phase === "IDLE" && (stop || ((state.text.trim() || attachments.length || canDrain) && state.composer.modelValid))));
   function submit() {
@@ -586,15 +595,10 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
         </div>
         <div class="composer-input-clip" ref=${inputClip}>
         <div class="composer-input-content" ref=${inputContent}>
-        ${attachments.length > 0 && html`<div class="attachment-row edge-fade-x" aria-label=${t.attachments}>
-          ${attachments.map(a => html`<${AttachmentTile} key=${`${state.connectionId}:${state.composer.seq}:${a.id}`} attachment=${a} editable=${editable} onPreview=${() => preview(a)} />`)}
+        ${tiles.length > 0 && html`<div class="attachment-row edge-fade-x" aria-label=${t.attachments}>
+          ${tiles.map(a => html`<${AttachmentTile} key=${`${state.connectionId}:${state.composer?.seq}:${a.id}`}
+            attachment=${a} editable=${editable} onPreview=${() => preview(a)} />`)}
         </div>`}
-        ${pendingPastes.map(paste => html`<div class="queued-send" key=${paste.id} role="status">
-          <span class="queued-text">${paste.file.name} · ${paste.uploading ? t.loading : t.fileLoadFailed}</span>
-          <button type="button" disabled=${!editable || paste.uploading || !state.composer?.sandboxAttachments} onClick=${() => sync.retryPaste(paste.id)}>${t.retry}</button>
-          <button type="button" onClick=${() => sync.downloadPaste(paste.id)}>${t.download}</button>
-          <button type="button" aria-label=${t.remove} disabled=${paste.uploading} onClick=${() => sync.discardPaste(paste.id)}>${icon(ICON_CLOSE)}</button>
-        </div>`)}
         <input class="attachment-input" type="file" ref=${picker} onChange=${event => {
           const captured = pickerTarget.current;
           if (captured) {
@@ -744,10 +748,10 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
           <button class="tool-switch" data-checked=${controls.openAiServiceTierEnabled} role="menuitemcheckbox" aria-label=${t.serviceTier}
             aria-checked=${controls.openAiServiceTierEnabled} data-pending=${capabilityAvailable && !!state.pendingAction} disabled=${!capabilityEnabled} onClick=${() => sync.setting("openAiServiceTierEnabled", !controls.openAiServiceTierEnabled)}></button>
         </div>`}
-        ${[["openAiWebSearchAvailable", "openAiWebSearchEnabled", t.openAiSearch, ICON_OPENAI], ["webSearchAvailable", "webSearchEnabled", t.webSearch, ICON_LANGUAGE], ["shellAvailable", "shellEnabled", t.shell, ICON_TERMINAL]]
+        ${[["openAiWebSearchAvailable", "openAiWebSearchEnabled", deepSeek ? t.deepSeekSearch : t.openAiSearch, deepSeek ? ICON_LANGUAGE : ICON_OPENAI], ["webSearchAvailable", "webSearchEnabled", t.webSearch, ICON_LANGUAGE], ["shellAvailable", "shellEnabled", t.shell, ICON_TERMINAL]]
           .filter(([available]) => controls?.[available] && (available !== "openAiWebSearchAvailable" || state.composer.modelValid)).map(([, key, label, path]) => html`
           <button class=${`dropdown-item${key === "openAiWebSearchEnabled" ? " provider-capability" : ""}`} role="menuitemcheckbox" aria-checked=${controls[key]} data-pending=${capabilityAvailable && !!state.pendingAction} disabled=${!capabilityEnabled} onClick=${() => sync.setting(key, !controls[key])}>
-            ${icon(path)}<span class="tool-label">${label}</span>${key === "openAiWebSearchEnabled" && html`<small class="provider-badge">OpenAI</small>`}<span class="tool-switch" data-checked=${controls[key]}></span></button>`)}
+            ${icon(path)}<span class="tool-label">${label}</span>${key === "openAiWebSearchEnabled" && html`<small class="provider-badge">${deepSeek ? "DeepSeek" : "OpenAI"}</small>`}<span class="tool-switch" data-checked=${controls[key]}></span></button>`)}
         <button class="dropdown-item" role="menuitem" disabled=${!composerReady} onClick=${openSessionTools}>${icon(ICON_BUILD)}<span>${t.tools}</span></button>
         <button class="dropdown-item" role="menuitem" disabled=${!compactAvailable} onClick=${() => openEditor("compact")}>${icon(ICON_COMPRESS)}<span>${t.compact}</span></button>
         <button class="dropdown-item" role="menuitem" disabled=${!settingsAvailable || !state.composer.advanced} onClick=${() => openEditor("advanced")}>${icon(ICON_TUNE)}<span>${t.advanced}</span></button>

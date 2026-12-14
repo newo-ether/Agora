@@ -293,6 +293,34 @@ class NativeConversationGraphImportContractTest {
     }
 
     @Test
+    fun planRecordsRestorePrivatelyWithoutChangingMessageText() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val snapshot = """{"goal":{"objective":"Ship","status":"active"}}"""
+        val update = """{"clearGoal":true}"""
+        val payload = NativeConversationPayload(
+            conversations = listOf(NativeExportChatEntity("c", "Plan", 1L)),
+            runs = emptyList(),
+            messages = listOf(
+                NativeExportMessageEntity("compact_first", "c", text = "summary",
+                    participant = "MODEL", timestamp = 1L, planSnapshotJson = snapshot),
+                NativeExportMessageEntity("user", "c", parentId = "compact_first", text = "message",
+                    participant = "USER", timestamp = 2L, planSnapshotJson = update),
+            ),
+            loops = emptyList(),
+        )
+        val db = Room.inMemoryDatabaseBuilder(context, ChatDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            importMediaPayload(db, payload, emptyRestoredMedia(), 4)
+            val compact = checkNotNull(db.chatDao().getMessage("compact_first"))
+            assertEquals("summary", compact.text)
+            assertEquals(snapshot, compact.planSnapshotJson)
+            assertEquals(update, db.chatDao().getMessage("user")?.planSnapshotJson)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun restoreKeepsRawBytesAndCoherentPrivateMessageMetadataToolAndDraftPaths() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val imageEntry = "media/images/recorded.png"

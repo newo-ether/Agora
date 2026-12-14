@@ -184,13 +184,15 @@ class RemoteConnectionRecoveryTest {
         assertNull(vm.state.value.failure)
         assertEquals(loaded.nodes, vm.state.value.nodes)
         assertEquals(loaded.drafts, vm.state.value.drafts)
-        assertEquals(RemoteDeviceStatus.ERROR, vm.state.value.devices.single().desktopStatus)
-        coVerify(exactly = 1) { client.connect() }
+        // A user-triggered retry re-reads /v1/info once, so the native status is freshly admitted
+        // instead of preserved from the failed episode.
+        assertEquals(RemoteDeviceStatus.CONNECTED, vm.state.value.devices.single().desktopStatus)
+        coVerify(exactly = 2) { client.connect() }
         advanceTimeBy(3000)
         runCurrent()
         assertEquals(RemoteDeviceStatus.CONNECTED, vm.state.value.devices.single().desktopStatus)
         assertEquals(loaded.drafts, vm.state.value.drafts)
-        coVerify(exactly = 2) { client.connect() }
+        coVerify(exactly = 3) { client.connect() }
         coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.send(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.updateSettings(any(), any()); client.setModel(any(), any()); client.stop(any(), any()) }
         vm.setVisible(false)

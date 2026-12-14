@@ -61,14 +61,14 @@ class DataExporter(
     }
 
     @Serializable
-    private data class ExportManifest(
+    internal data class ExportManifest(
         @SerialName("agora_export_version") val version: Int,
         @SerialName("app_version") val appVersion: String,
         @SerialName("exported_at") val exportedAt: String,
         val categories: List<String>,
         @SerialName("has_api_keys") val hasApiKeys: Boolean = false,
-        @SerialName("incremental_baseline") val incrementalBaseline: Int =
-            NativeBackupFormat.INCREMENTAL_BASELINE_REVISION,
+        // No serializer default: absence deliberately means "untrusted" to the reader.
+        @SerialName("incremental_baseline") val incrementalBaseline: Int,
     )
 
     @Serializable
@@ -85,6 +85,7 @@ class DataExporter(
         val subagentResultStatus: String? = null,
         val subagentDeliveredResultId: String? = null,
         val todoJson: String? = null,
+        val goalJson: String? = null,
         val selectedBranchesJson: String? = null,
         val systemPromptId: String? = null,
         val modelId: String? = null,
@@ -137,40 +138,12 @@ class DataExporter(
         val maxCycles: Int? = LoopPolicy.DEFAULT_MAX_CYCLES,
     )
 
-    @Serializable
-    private data class ExportMessageEntity(
-        val id: String,
-        val conversationId: String,
-        val parentId: String? = null,
-        val text: String,
-        val images: List<String> = emptyList(),
-        val thoughts: String? = null,
-        val thoughtTitle: String? = null,
-        val tokenCount: Int = 0,
-        val inputTokenCount: Int? = null,
-        val cachedInputTokenCount: Int? = null,
-        val cacheWriteInputTokenCount: Int? = null,
-        val uncachedInputTokenCount: Int? = null,
-        val outputTokenCount: Int? = null,
-        val reasoningTokenCount: Int? = null,
-        val generationDurationMs: Long? = null,
-        val status: String = "SUCCESS",
-        val participant: String = "MODEL",
-        val timestamp: Long,
-        val thoughtTimeMs: Long? = null,
-        val modelName: String? = null,
-        val toolCallJson: String? = null,
-        val attachmentMeta: String? = null,
-        val runId: String,
-        val runSequence: Long,
-        val consumedAtPass: Int? = null,
-        /** Added in backup v6; absent in older archives. */
-        val sourceJson: String? = null,
-    )
-
     data class ExportResult(
         val imagesExported: Int = 0,
         val missingResourceCount: Int = 0,
+        val baselineAccepted: Boolean = false,
+        val reusedConversations: Int = 0,
+        val totalConversations: Int = 0,
     )
 
     /** Captured JSONL spool file plus the byte-slice index describing its layout. */
@@ -294,6 +267,7 @@ class DataExporter(
                                         subagentResultStatus = conversation.subagentResultStatus,
                                         subagentDeliveredResultId = conversation.subagentDeliveredResultId,
                                         todoJson = conversation.todoJson,
+                                        goalJson = conversation.goalJson,
                                         selectedBranchesJson = conversation.selectedBranchesJson,
                                         systemPromptId = conversation.systemPromptId,
                                         modelId = conversation.modelId,
@@ -332,7 +306,7 @@ class DataExporter(
                             val message = record.entity
                             writer.writeMessage(
                                 Json.encodeToString(
-                                    ExportMessageEntity(
+                                    NativeExportMessageEntity(
                                         id = message.id,
                                         conversationId = message.conversationId,
                                         parentId = message.parentId,
@@ -348,6 +322,7 @@ class DataExporter(
                                         outputTokenCount = message.outputTokenCount,
                                         reasoningTokenCount = message.reasoningTokenCount,
                                         generationDurationMs = message.generationDurationMs,
+                                        responseDetailsJson = message.responseDetailsJson,
                                         status = message.status.name,
                                         participant = message.participant.name,
                                         timestamp = message.timestamp,
@@ -359,6 +334,7 @@ class DataExporter(
                                         runSequence = message.runSequence,
                                         consumedAtPass = message.consumedAtPass,
                                         sourceJson = message.sourceJson,
+                                        planSnapshotJson = message.planSnapshotJson,
                                     ),
                                 ),
                             )
@@ -518,7 +494,7 @@ class DataExporter(
                     }
                     SNAPSHOT_MESSAGE -> {
                         if (!mayReferenceMedia(raw)) return@readRecords
-                        val message = Json.decodeFromString<ExportMessageEntity>(raw)
+                        val message = Json.decodeFromString<NativeExportMessageEntity>(raw)
                         val meta = message.attachmentMeta?.let {
                             runCatching { Json.decodeFromString<AttachmentMeta>(it) }.getOrNull()
                         }
@@ -590,7 +566,7 @@ class DataExporter(
             val messages = spoolReader.recordIterator(conversation.slice, SNAPSHOT_MESSAGE)
                 .asSequence()
                 .map { raw ->
-                    val message = Json.decodeFromString<ExportMessageEntity>(raw)
+                    val message = Json.decodeFromString<NativeExportMessageEntity>(raw)
                     Json.encodeToString(
                         message.copy(
                             images = archivedImagesByMessage[message.id] ?: emptyList(),
@@ -652,7 +628,8 @@ class DataExporter(
             appVersion = appVersion,
             exportedAt = exportedAt,
             categories = categories.map { it.manifestKey },
-            hasApiKeys = includeApiKeys && categories.contains(ExportCategory.API_KEYS)
+            hasApiKeys = includeApiKeys && categories.contains(ExportCategory.API_KEYS),
+            incrementalBaseline = NativeBackupFormat.INCREMENTAL_BASELINE_REVISION,
         )
 
         var imagesExportedTotal = 0
@@ -791,6 +768,9 @@ class DataExporter(
             ExportResult(
                 imagesExported = imagesExportedTotal,
                 missingResourceCount = missingResourceCount,
+                baselineAccepted = baseline != null,
+                reusedConversations = conversationSpool?.reusedConversationIds?.size ?: 0,
+                totalConversations = conversationSpool?.index?.conversations?.size ?: 0,
             )
         } finally {
             baseline?.close()

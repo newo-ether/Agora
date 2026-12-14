@@ -144,44 +144,49 @@ function trimAutolinkTails(node) {
   }
 }
 
-// CommonMark refuses to close `**` or `_` when punctuation comes right before the run and a
-// letter right after it, but Chinese prose ends the emphasised sentence with punctuation and
-// continues with a CJK letter exactly there, so marked printed `比如**中文。**不会` as raw
-// delimiters. Swap that following letter for an unused punctuation mark while lexing (same
-// length, so every source position stays exact), then put it back in the rendered HTML. The
-// ranges mirror AgoraMarkdownFlavour.isCjkPunctuation / isCjkLetter.
-const CJK_PUNCTUATION = "\u00B7\u2010-\u2027\u2030-\u205E\u3000-\u303F\uFE10-\uFE1F\uFE30-\uFE4F\uFF01-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65";
-const CJK_LETTER = "\u3005-\u3007\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF";
-const CJK_EMPHASIS_RUN = new RegExp(`([${CJK_PUNCTUATION}])(\\*+|_+)([${CJK_LETTER}])`, "g");
-// Supplemental Punctuation marks marked already classifies as punctuation, never in user text.
-const CJK_EMPHASIS_SENTINELS = Array.from({ length: 128 }, (_, index) => String.fromCharCode(0x2e00 + index))
+// Keep marked's pairing, escapes and link/code grammar. CJK prose often touches a
+// quoted phrase, inline code or a link on either side of its emphasis markers.
+const CJK_PUNCTUATION = /[\p{P}\p{S}]/u;
+const CJK_LETTER = /(?=\p{L})[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const CJK_EMPHASIS_RUN = /(?<=(.))(\*+|_+)(?=(.))/gu;
+const CJK_EMPHASIS_SENTINELS = Array.from({ length: 128 }, (_, i) => String.fromCharCode(0x2e00 + i))
   .filter(char => /\p{P}/u.test(char));
 
-/** Equal-length rewrite for the lexer plus the map that turns the rendered HTML back. */
+/** Treat only the adjacent CJK letter as punctuation during lexing. Equal UTF-16
+ * lengths preserve source offsets, even for supplementary Han characters. */
 function cjkEmphasisSource(text) {
-  const sentinelByLetter = new Map();
-  let next = 0;
-  const patched = text.replace(CJK_EMPHASIS_RUN, (match, punctuation, delimiters, letter) => {
-    let sentinel = sentinelByLetter.get(letter);
-    if (!sentinel) {
-      while (next < CJK_EMPHASIS_SENTINELS.length && text.includes(CJK_EMPHASIS_SENTINELS[next])) next++;
-      if (next >= CJK_EMPHASIS_SENTINELS.length) return match;
-      sentinel = CJK_EMPHASIS_SENTINELS[next++];
-      sentinelByLetter.set(letter, sentinel);
+  const changes = new Map();
+  for (const match of text.matchAll(CJK_EMPHASIS_RUN)) {
+    const [, left, run, right] = match;
+    if (left === run[0] || right === run[0] || left === "\\") continue;
+    if (CJK_LETTER.test(left) && CJK_PUNCTUATION.test(right)) {
+      changes.set(match.index - left.length, left);
     }
-    return punctuation + delimiters + sentinel;
-  });
-  if (!sentinelByLetter.size) return { text, restore: null };
-  const restore = new Map();
-  for (const [letter, sentinel] of sentinelByLetter) restore.set(sentinel, letter);
-  return { text: patched, restore };
+    if (CJK_LETTER.test(right) && CJK_PUNCTUATION.test(left)) {
+      changes.set(match.index + run.length, right);
+    }
+  }
+  if (!changes.size) return { text, restore: null };
+  const available = CJK_EMPHASIS_SENTINELS.filter(mark => !text.includes(mark));
+  const marks = new Map(), restore = new Map();
+  let cursor = 0, patched = "";
+  for (const [index, letter] of changes) {
+    if (!marks.has(letter)) {
+      const mark = available.pop();
+      if (!mark) continue;
+      const replacement = mark.repeat(letter.length);
+      marks.set(letter, replacement);
+      restore.set(replacement, letter);
+    }
+    patched += text.slice(cursor, index) + marks.get(letter);
+    cursor = index + letter.length;
+  }
+  return { text: patched + text.slice(cursor), restore };
 }
 
-/** The sentinels only ever come from cjkEmphasisSource, so the rendered HTML can swap in place. */
 function restoreCjkEmphasis(rendered, restore) {
-  if (!restore) return rendered;
-  const pattern = new RegExp(`[${[...restore.keys()].join("")}]`, "g");
-  return rendered.replace(pattern, char => restore.get(char));
+  if (!restore?.size) return rendered;
+  return rendered.replace(new RegExp([...restore.keys()].join("|"), "g"), mark => restore.get(mark));
 }
 
 // Nested lists indent 8 dp per level; style.css has one rule per level up to this depth.
@@ -226,12 +231,15 @@ marked.use({
       if (!supportsImageSnapshot(token.href)) return Renderer.prototype.image.call(this, token);
       return `<span class="markdown-image-slot" data-shell-image="${escapeHtml(token.href)}" data-image-ordinal="${token.imageOrdinal}" data-image-label="${escapeHtml(token.text || "")}"></span>`;
     },
-    // MarkdownListItems: the marker ("• " or "<n>. ") beside a column that holds the item.
+    // The list marker owns the task state, including when marked nests the checkbox in a paragraph.
+    checkbox() { return ""; },
     list(token) {
       const depth = Math.min(listDepth, MAX_LIST_DEPTH);
       listDepth += 1;
       const items = token.items.map((item, index) => {
-        const marker = token.ordered ? `${token.start + index}. ` : "• ";
+        const marker = item.task
+          ? `<input type="checkbox" disabled${item.checked ? " checked" : ""}>`
+          : token.ordered ? `${token.start + index}. ` : "• ";
         return `<li><span class="md-marker">${marker}</span>` +
           `<div class="md-item">${this.parser.parse(item.tokens)}</div></li>`;
       }).join("");
@@ -405,6 +413,48 @@ function renderHtml(markdown, math, sourceMap = [], citations = [], streaming = 
 const copyIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_CONTENT_COPY}"/></svg>`;
 let fadeIdentity = 0;
 
+// The same source offsets own search and fade. Visible ordinals change when a
+// Markdown delimiter or partial closing fence becomes syntax on the next update.
+function glyphSourceOffsets(node, token) {
+  const offsets = [];
+  const raw = token?.dataset.sourceRaw ?? node.textContent;
+  const plainStart = Number(node.parentElement.closest("[data-source-start]")?.dataset.sourceStart ?? 0);
+  const positions = token ? token.dataset.sourcePositions.split(",").map(Number) :
+    Array.from({ length: raw.length }, (_, index) => plainStart + index);
+  const value = node.textContent;
+  const contentStart = Number(token?.dataset.sourceContentStart ?? 0);
+  if (value.length && raw.startsWith(value, contentStart) && !node.parentElement.closest("[data-source-text-start]")) {
+    return positions.slice(contentStart, contentStart + value.length);
+  }
+  const inlineCode = token?.tagName === "CODE" && !token.hasAttribute("data-source-content-start");
+  const escapedText = token && token.tagName !== "CODE" && !token.hasAttribute("data-source-literal");
+  let decoded = "", decodedPositions = [], cursor = contentStart;
+  for (let index = cursor; index < raw.length; index++) {
+    const entity = escapedText && raw[index] === "&" && raw.slice(index).match(/^&(?:#\d+|#x[\da-f]+|[a-z]+);/i);
+    if (entity) {
+      const span = document.createElement("span");
+      span.innerHTML = entity[0];
+      decoded += span.textContent;
+      decodedPositions.push(...Array(span.textContent.length).fill(positions[index]));
+      index += entity[0].length - 1;
+    } else if (escapedText && raw[index] === "\\" && /[!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~]/.test(raw[index + 1] ?? "")) {
+      continue;
+    } else {
+      // Only parsed inline code replaces line breaks; plain user text and literal HTML stay raw.
+      decoded += inlineCode && raw[index] === "\n" ? " " : raw[index];
+      decodedPositions.push(positions[index]);
+    }
+  }
+  cursor = Number(node.parentElement.closest("[data-source-text-start]")?.dataset.sourceTextStart ?? 0);
+  for (let index = 0; index < value.length; index++) {
+    const found = decoded.indexOf(value[index], cursor);
+    if (found < 0) break;
+    cursor = found + 1;
+    offsets.push(decodedPositions[found]);
+  }
+  return offsets;
+}
+
 /** Draw-only alpha preserves the text nodes, shaping, wrapping, selection and search geometry. */
 export function fadeStreamingText(element, streaming, reduceMotion, timeline, sourceStart = 0, variant = "answer", tailCodePoints = null, spatialBands = 0, initialAlpha = 0) {
   if (!element || reduceMotion || (tailCodePoints != null && !streaming)) return;
@@ -421,9 +471,15 @@ export function fadeStreamingText(element, streaming, reduceMotion, timeline, so
   let index = sourceStart;
   while (walker.nextNode()) {
     const node = walker.currentNode;
+    const token = node.parentElement.closest("[data-source-positions]");
+    const offsets = token && glyphSourceOffsets(node, token);
     let offset = 0, color;
     for (const glyph of node.textContent) {
-      const key = `${variant}:${index++}`;
+      const position = offsets?.[offset];
+      const key = Number.isFinite(position)
+        ? `${variant}:source:${sourceStart + position}`
+        : `${variant}:${index}`;
+      index++;
       let birth = timeline.get(key);
       if (birth == null && streaming) { birth = published; timeline.set(key, birth); }
       const suffix = index - sourceStart - 1 - prefix;
@@ -490,36 +546,9 @@ export function highlightSearch(element, search, matches, sourceStart = 0) {
   for (const entry of nodes) {
     const token = entry.node.parentElement.closest("[data-source-positions]");
     if (!token && element.classList.contains("markdown")) continue;
-    const raw = token?.dataset.sourceRaw ?? entry.node.textContent;
-    const plainStart = Number(entry.node.parentElement.closest("[data-source-start]")?.dataset.sourceStart ?? 0);
-    const positions = token ? token.dataset.sourcePositions.split(",").map(Number) :
-      Array.from({ length: raw.length }, (_, index) => plainStart + index);
-    const value = entry.node.textContent;
-    const inlineCode = token?.tagName === "CODE" && !token.hasAttribute("data-source-content-start");
-    const escapedText = token && token.tagName !== "CODE" && !token.hasAttribute("data-source-literal");
-    let decoded = "", decodedPositions = [], cursor = Number(token?.dataset.sourceContentStart ?? 0);
-    for (let index = cursor; index < raw.length; index++) {
-      const entity = escapedText && raw.slice(index).match(/^&(?:#\d+|#x[\da-f]+|[a-z]+);/i);
-      if (entity) {
-        const span = document.createElement("span");
-        span.innerHTML = entity[0];
-        decoded += span.textContent;
-        decodedPositions.push(...Array(span.textContent.length).fill(positions[index]));
-        index += entity[0].length - 1;
-      } else if (escapedText && raw[index] === "\\" && /[!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~]/.test(raw[index + 1] ?? "")) {
-        continue;
-      } else {
-        // Only parsed inline code replaces line breaks; plain user text and literal HTML stay raw.
-        decoded += inlineCode && raw[index] === "\n" ? " " : raw[index];
-        decodedPositions.push(positions[index]);
-      }
-    }
-    cursor = Number(entry.node.parentElement.closest("[data-source-text-start]")?.dataset.sourceTextStart ?? 0);
-    for (let index = 0; index < value.length; index++) {
-      const found = decoded.indexOf(value[index], cursor);
-      if (found < 0) break;
-      cursor = found + 1;
-      const position = decodedPositions[found] + sourceStart;
+    const offsets = glyphSourceOffsets(entry.node, token);
+    for (let index = 0; index < offsets.length; index++) {
+      const position = offsets[index] + sourceStart;
       const match = matches.find(match => position >= match.start && position < match.endExclusive);
       if (!match) continue;
       entry.ranges ??= [];

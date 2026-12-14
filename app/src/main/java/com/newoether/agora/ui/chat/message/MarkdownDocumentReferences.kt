@@ -69,6 +69,33 @@ private class MarkdownRenderNode(
     override val children: List<ASTNode>,
 ) : ASTNode by original
 
+// GFM can parse <E:/目录/image.png> inside ![](...) as an AUTOLINK. The renderer
+// only creates an image slot for LINK_DESTINATION. Expose the inner path to the
+// annotator while retaining the original IMAGE node for media identity and selection.
+private class ImageDestination(path: ASTNode) : ASTNode by path {
+    override val type = MarkdownElementTypes.LINK_DESTINATION
+}
+
+internal fun imageAnnotationNode(node: ASTNode): ASTNode {
+    if (node.type == MarkdownElementTypes.AUTOLINK &&
+        node.parent?.type == MarkdownElementTypes.INLINE_LINK &&
+        node.parent?.parent?.type == MarkdownElementTypes.IMAGE
+    ) {
+        node.findChildOfType(MarkdownTokenTypes.AUTOLINK)?.let { return ImageDestination(it) }
+    }
+    val children = node.children
+    var changed: MutableList<ASTNode>? = null
+    for (index in children.indices) {
+        val child = children[index]
+        val projected = imageAnnotationNode(child)
+        if (projected !== child) {
+            if (changed == null) changed = children.toMutableList()
+            changed[index] = projected
+        }
+    }
+    return if (changed == null) node else MarkdownRenderNode(node, changed)
+}
+
 private fun markdownVisibleNode(node: ASTNode): ASTNode? {
     if (node.type == MarkdownElementTypes.LINK_DEFINITION) return null
     val children = node.children

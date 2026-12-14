@@ -387,6 +387,7 @@ fun Modifier.verticalScrollbar(
 internal fun NativeSearchMenuItem(
     checked: Boolean,
     provider: String,
+    hint: String? = null,
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
@@ -394,13 +395,17 @@ internal fun NativeSearchMenuItem(
         text = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    painter = painterResource(R.drawable.provider_openai),
+                    painter = painterResource(if (provider == "DeepSeek") R.drawable.provider_deepseek else R.drawable.provider_openai),
                     contentDescription = null,
                     tint = LocalContentColor.current,
                     modifier = Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp),
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(stringResource(R.string.openai_search))
+                Column {
+                    val label = if (provider == "DeepSeek") R.string.deepseek_search else R.string.openai_search
+                    Text(stringResource(label))
+                    if (hint != null) Text(hint, style = ChatType.micro)
+                }
                 Spacer(modifier = Modifier.width(10.dp))
                 ProviderBadge(provider)
             }
@@ -421,12 +426,12 @@ internal fun NativeSearchMenuItem(
 @Composable
 internal fun ProviderBadge(provider: String) {
     val badgeColor = when (provider.lowercase()) {
-        "google", "gemini", "openai" -> MaterialTheme.colorScheme.onPrimaryContainer
+        "google", "gemini", "openai", "deepseek" -> MaterialTheme.colorScheme.onPrimaryContainer
         "anthropic" -> Color(0xFFD97757)
         else -> MaterialTheme.colorScheme.primary
     }
     val badgeBackground = when (provider.lowercase()) {
-        "google", "gemini", "openai" -> MaterialTheme.colorScheme.primaryContainer
+        "google", "gemini", "openai", "deepseek" -> MaterialTheme.colorScheme.primaryContainer
         else -> badgeColor.copy(alpha = 0.15f)
     }
     Surface(

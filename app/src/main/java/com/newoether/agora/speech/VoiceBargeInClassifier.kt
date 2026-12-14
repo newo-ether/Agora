@@ -4,7 +4,7 @@ package com.newoether.agora.speech
 internal enum class BargeInAction {
     /** Short noise or backchannel acknowledgement ("嗯", "好的", "ok"): restore volume and keep playing. */
     RESUME,
-    /** Explicit stop cue ("停一下", "stop"): halt playback and generation without sending a user turn. */
+    /** Explicit stop cue ("停一下", "stop"): halt playback without sending a user turn. */
     STOP_ONLY,
     /** Genuine interruption: halt playback/generation and submit the new utterance with a cutNote. */
     INTERRUPT_AND_SEND,
@@ -12,8 +12,7 @@ internal enum class BargeInAction {
 
 /**
  * Classifies short user utterances captured during AI playback in the two-stage barge-in pipeline.
- * Continuous speech exceeding [HARD_BARGE_IN_MS] triggers immediate cutoff before ASR finishes;
- * shorter utterances are classified here once transcription completes.
+ * Duration can extend the reversible hold. Only the complete transcript authorizes a cut.
  */
 internal object VoiceBargeInClassifier {
     const val HARD_BARGE_IN_MS = 1_600L
@@ -40,21 +39,20 @@ internal object VoiceBargeInClassifier {
 
     fun classify(transcript: String, durationMs: Long): BargeInAction {
         val normalized = normalize(transcript)
-        if (normalized.isEmpty()) return BargeInAction.RESUME
+        if (!isSpeech(transcript)) return BargeInAction.RESUME
         if (normalized in STOP_WORDS) return BargeInAction.STOP_ONLY
         if (durationMs < MIN_VALID_SPEECH_MS) return BargeInAction.RESUME
         if (normalized in BACKCHANNEL_WORDS) return BargeInAction.RESUME
         return BargeInAction.INTERRUPT_AND_SEND
     }
 
-    /**
-     * Verdict for the sub-second barge-in probe: only words with content after noise stripping
-     * count as a real interruption. Anything shorter or nearer to a backchannel keeps playing.
-     */
-    fun hasSubstantiveSpeech(transcript: String): Boolean {
-        val normalized = normalize(transcript)
-        return normalized.length >= 2 && normalized !in BACKCHANNEL_WORDS
-    }
+    // Only strip standalone recognizer tags. "Play music" and "音乐" are valid speech.
+    private val noiseTag = Regex(
+        """(?i)[\[(（【](?:blank[_ ]audio|noise|silence|music|inaudible|音乐|噪音|杂音|静音)[\])）】]"""
+    )
+
+    fun isSpeech(text: String): Boolean =
+        normalize(text).isNotEmpty() && !noiseTag.matches(text.trim())
 
     internal fun normalize(text: String): String =
         punctuationOrSpaces.replace(text.trim().lowercase(), "")

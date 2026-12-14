@@ -24,3 +24,23 @@ object ConversationTodo {
             encode(it)
         }
 }
+
+/** A single read-only objective in the Plan row. Null means no current goal. */
+@Serializable
+data class PlanGoal(val objective: String, val status: String) {
+    init {
+        require(objective.isNotBlank()) { "Goal objective is empty" }
+        require(status in setOf("active", "paused", "blocked", "complete")) { "Invalid goal status" }
+    }
+
+    fun encode(): String = Json.encodeToString(this)
+
+    companion object {
+        fun decode(raw: String?): PlanGoal? = raw?.let { Json.decodeFromString<PlanGoal>(it) }
+    }
+}
+
+data class ConversationPlan(
+    val todos: List<ConversationTodoItem> = emptyList(),
+    val goal: PlanGoal? = null,
+)

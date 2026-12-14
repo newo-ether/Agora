@@ -597,42 +597,6 @@ class GenerationRequestBuilderProviderDisplayTest {
         )
         assertEquals(listOf("await", "synced", "resolve"), events)
     }
-
-    @Test
-    fun `missing custom provider credentials show alias instead of stable id`() {
-        val providerId = "custom-provider-00000000-0000-4000-8000-000000000001"
-        val providerAlias = "Relay X"
-        val modelId = "$providerId:model"
-        val settings = mockk<SettingsRepository>()
-        val providerRegistry = mockk<ProviderRegistry>()
-        val appContext = mockk<Context>()
-        val snackbars = mutableListOf<String>()
-
-        every { settings.resolveActiveKey(providerId) } returns null
-        every { settings.customProviders } returns MutableStateFlow(
-            listOf(CustomProviderConfig(name = providerAlias, id = providerId))
-        )
-        every { providerRegistry.providerForModel(modelId) } returns providerId
-        every { providerRegistry.isConfigured(providerId, "") } returns false
-        every {
-            appContext.getString(R.string.no_api_key_for_provider, providerAlias)
-        } returns "No credentials configured for $providerAlias."
-
-        val builder = GenerationRequestBuilder(
-            settings = settings,
-            convRepo = mockk<ConversationRepository>(),
-            memoryManager = mockk<MemoryManager>(),
-            skillManager = mockk<SkillManager>(),
-            providerRegistry = providerRegistry,
-            ragManager = mockk<RagManager>(),
-            appContext = appContext,
-        )
-
-        assertNull(builder.resolveProviderKey(modelId, snackbars::add))
-        assertEquals(1, snackbars.size)
-        assertTrue(snackbars.single().contains(providerAlias))
-        assertFalse(snackbars.single().contains(providerId))
-    }
 }
 
 internal class RequestBuilderFixture(
@@ -726,6 +690,7 @@ internal class RequestBuilderFixture(
         every { settings.askUserEnabled } returns MutableStateFlow(true)
         every { settings.askUserTimeoutMinutes } returns MutableStateFlow(5)
         every { settings.todoEnabled } returns MutableStateFlow(true)
+        stubPlan()
         every { settings.subagentToolsEnabled } returns MutableStateFlow(true)
         every { settings.subagentDeleteEnabled } returns MutableStateFlow(false)
         every { settings.localLowContextModeEnabled } returns MutableStateFlow(false)

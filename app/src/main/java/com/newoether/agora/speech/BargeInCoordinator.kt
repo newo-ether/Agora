@@ -1,7 +1,6 @@
 package com.newoether.agora.speech
 
 import com.newoether.agora.util.DebugLog
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -23,9 +22,8 @@ internal enum class BargeInState {
  * Owns the reversible half of barge-in. Speech over the assistant's voice only *holds* playback:
  * the track pauses on its current sample and the text that keeps arriving queues up instead of
  * being synthesized. A hold becomes a commit (stop + cut note) only when the user's speech proves
- * substantive, either through the short probe transcription or the full utterance. Every other
- * exit resumes playback, and a hold that nobody resolves resumes after [HOLD_TIMEOUT_MS], so
- * generation can never keep running while the audio stays stopped for good.
+ * substantive in the final transcript. A short opening such as "stop" can still become a
+ * longer request. Never interrupt permanently on partial recognizer output.
  */
 internal class BargeInCoordinator(
     private val scope: CoroutineScope,
@@ -33,7 +31,6 @@ internal class BargeInCoordinator(
     private val resumePlayback: () -> Unit,
     private val commitStop: () -> Unit,
     private val holdOffBargeIn: (Long) -> Unit,
-    private val probeTranscript: suspend () -> String,
 ) {
     @Volatile
     var state: BargeInState = BargeInState.Idle
@@ -41,49 +38,30 @@ internal class BargeInCoordinator(
 
     private val lock = Any()
     private var watchdogJob: Job? = null
-    private var probeJob: Job? = null
-
-    /** Enters a hold: playback pauses in place and the resume watchdog is armed. */
+    /** Repeated onsets prolong the same reversible hold without pausing twice. */
     fun beginHold() {
-        synchronized(lock) {
-            if (state == BargeInState.Holding) return
+        val pause = synchronized(lock) {
+            val first = state != BargeInState.Holding
             state = BargeInState.Holding
-            probeJob?.cancel()
-            probeJob = null
-            watchdogJob?.cancel()
-            watchdogJob = scope.launch {
-                delay(HOLD_TIMEOUT_MS)
-                finish(commit = false, reason = "hold timeout")
-            }
+            armWatchdog(HOLD_TIMEOUT_MS)
+            first
         }
-        suspendPlayback()
+        if (pause) suspendPlayback()
     }
 
-    /** Fires the one-shot probe transcription over the opening of the interruption. */
-    fun startProbe() {
-        synchronized(lock) {
-            if (state != BargeInState.Holding || probeJob != null) return
-            probeJob = scope.launch {
-                val transcript = try {
-                    probeTranscript()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (t: Throwable) {
-                    null
-                }
-                finish(
-                    commit = transcript != null && VoiceBargeInClassifier.hasSubstantiveSpeech(transcript),
-                    reason = if (transcript == null) "probe failed" else "probe",
-                )
-            }
-        }
+    fun sustainedSpeech() = synchronized(lock) {
+        if (state == BargeInState.Holding) armWatchdog(StreamingVadStateMachine.MAX_UTTERANCE_MS)
     }
 
-    /** The full utterance is being classified; its verdict outranks any in-flight probe. */
-    fun cancelProbe() {
-        synchronized(lock) {
-            probeJob?.cancel()
-            probeJob = null
+    fun awaitingTranscript() = synchronized(lock) {
+        if (state == BargeInState.Holding) armWatchdog(HOLD_TIMEOUT_MS)
+    }
+
+    private fun armWatchdog(durationMs: Long) {
+        watchdogJob?.cancel()
+        watchdogJob = scope.launch {
+            delay(durationMs)
+            finish(commit = false, reason = "hold timeout", source = coroutineContext[Job])
         }
     }
 
@@ -99,8 +77,6 @@ internal class BargeInCoordinator(
             val holding = state == BargeInState.Holding
             watchdogJob?.cancel()
             watchdogJob = null
-            probeJob?.cancel()
-            probeJob = null
             state = BargeInState.Idle
             holding
         }
@@ -108,19 +84,15 @@ internal class BargeInCoordinator(
         if (wasHolding) resumePlayback()
     }
 
-    /**
-     * Single exit for both outcomes. Cancelling [probeJob] here can cancel the probe coroutine
-     * itself; nothing below suspends, so its own commit or resume still completes.
-     */
-    private fun finish(commit: Boolean, reason: String): Boolean {
+    private fun finish(commit: Boolean, reason: String, source: Job? = null): Boolean {
         synchronized(lock) {
+            // A cancelled watchdog may still return after the next hold has begun.
+            if (source != null && !source.isActive) return false
             if (state == BargeInState.Committed) return false
             if (!commit && state != BargeInState.Holding) return false
             state = if (commit) BargeInState.Committed else BargeInState.Idle
             watchdogJob?.cancel()
             watchdogJob = null
-            probeJob?.cancel()
-            probeJob = null
         }
         if (commit) {
             DebugLog.voiceStage("barge-in commit reason=$reason")
@@ -134,13 +106,10 @@ internal class BargeInCoordinator(
     }
 
     companion object {
-        /** Longest an unresolved hold may keep the assistant silent. */
+        /** Longest a pending transcript may keep the assistant silent. */
         const val HOLD_TIMEOUT_MS = 4_000L
 
         /** Playback restored by a hold ignore echoed onsets for this long, so holds cannot oscillate. */
         const val RESUME_HOLD_OFF_MS = 800L
-
-        /** Probe window: 500 ms of speech plus the 320 ms pre-roll the VAD buffer already carries. */
-        const val PROBE_WINDOW_MS = 800L
     }
 }

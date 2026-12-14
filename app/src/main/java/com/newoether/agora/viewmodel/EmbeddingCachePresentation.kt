@@ -39,6 +39,9 @@ internal data class EmbeddingCacheRowSnapshot(
     val indexableTotal: Int? = null,
     val countLoading: Boolean = false,
     val workActive: Boolean = false,
+    val retryWaiting: Boolean = false,
+    val processedAtRefresh: Int = 0,
+    val priorBatchCount: Int = 0,
     val countFailed: Boolean = false,
 ) {
     init {
@@ -60,15 +63,16 @@ internal data class EmbeddingCacheRowSnapshot(
      * Cached messages to show while the worker runs, or null when no count snapshot exists.
      *
      * The aggregate snapshot is taken when the run starts and is not re-queried while it runs, so
-     * an exact run's own processed count advances the displayed number. A reconciliation run only
-     * inspects and fingerprint-validates existing rows, so it must never move it.
+     * the run's own embedded count advances the displayed number. Both work kinds publish that
+     * count on one monotonic counter: reconciliation embeds vectors for a fresh model just like
+     * exact work does, so its progress must move the number too.
      */
     val cachingCached: Int?
         get() {
             val known = cached ?: return null
             val total = indexableTotal ?: return null
-            val embedded = progress?.takeIf { it.kind == EXACT_WORK_KIND }?.processed ?: 0
-            return (known + embedded).coerceAtMost(total)
+            val embedded = ((progress?.processed ?: 0) - processedAtRefresh).coerceAtLeast(0)
+            return (known + priorBatchCount + embedded).coerceAtMost(total)
         }
 
     /**
@@ -81,11 +85,6 @@ internal data class EmbeddingCacheRowSnapshot(
             val shown = cachingCached ?: return null
             return (shown.toFloat() / total).coerceIn(0f, 1f)
         }
-
-    private companion object {
-        /** Mirrors `EmbeddingCacheWorkKind.EXACT`, which the service layer owns. */
-        const val EXACT_WORK_KIND = "EXACT"
-    }
 }
 /**
  * A model whose counts have not been resolved yet is still loading them, so an absent snapshot
@@ -99,19 +98,40 @@ internal object EmbeddingCacheRowReducer {
     fun refreshRequested(previous: EmbeddingCacheRowSnapshot?) =
         (previous ?: EmbeddingCacheRowSnapshot()).copy(countLoading = true, countFailed = false)
 
-    /** [active] covers every unfinished work state, so an enqueued run already reads as CACHING. */
+    /** Carry the displayed count into a follower whose own progress restarts at zero. */
     fun workChanged(
         previous: EmbeddingCacheRowSnapshot?,
         active: Boolean,
         progress: EmbeddingCacheWorkSnapshot? = null,
-    ) = (previous ?: EmbeddingCacheRowSnapshot()).copy(
-        workActive = active,
-        progress = progress.takeIf { active },
-    )
+        retryWaiting: Boolean = false,
+        workerChanged: Boolean = false,
+    ): EmbeddingCacheRowSnapshot {
+        val row = previous ?: EmbeddingCacheRowSnapshot()
+        val reset = workerChanged || retryWaiting || !active
+        return row.copy(
+            workActive = active,
+            retryWaiting = retryWaiting,
+            priorBatchCount = when {
+                !active -> 0
+                reset -> (row.cachingCached ?: 0) - (row.cached ?: 0)
+                else -> row.priorBatchCount
+            },
+            processedAtRefresh = if (reset) 0 else row.processedAtRefresh,
+            progress = when {
+                !active || retryWaiting -> null
+                progress != null -> progress
+                reset -> null
+                else -> row.progress
+            },
+        )
+    }
 
     fun refreshed(previous: EmbeddingCacheRowSnapshot?, cached: Int, total: Int) =
         (previous ?: EmbeddingCacheRowSnapshot()).copy(
             cached = cached,
+            priorBatchCount = 0,
+            // A mid-run snapshot already includes the batches written before it arrived.
+            processedAtRefresh = previous?.progress?.processed ?: 0,
             indexableTotal = total,
             countLoading = false,
             countFailed = false,

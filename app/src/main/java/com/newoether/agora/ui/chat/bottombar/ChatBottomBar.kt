@@ -170,8 +170,8 @@ internal fun ChatBottomBar(
     BackHandler(enabled = isExpanded) { onCollapse() }
     val isModelValid = selectedModel.isNotBlank() && enabledModels.contains(selectedModel)
     val modelId = ModelId.parse(selectedModel)
-    val thinkingCapability = remember(selectedModel, customProviders) {
-        thinkingCapabilityForSelectedModel(selectedModel, customProviders)
+    val thinkingCapability = remember(selectedModel, customProviders, openAiServiceTierAvailable) {
+        thinkingCapabilityForSelectedModel(selectedModel, customProviders, responsesApi = openAiServiceTierAvailable)
     }
     val displayedThinking = ThinkingResolution.resolve(
         thinkingCapability,
@@ -187,12 +187,12 @@ internal fun ChatBottomBar(
     val displayedThinkingBudgetTokens = displayedThinking.budgetTokens ?: thinkingBudgetTokens
     val availableServiceTiers = OpenAiServiceTiers.availableTiers(
         modelId.modelName,
-        officialProvider = modelId.providerName == Constants.PROVIDER_OPENAI,
+        officialProvider = modelId.providerName in setOf(Constants.PROVIDER_OPENAI, Constants.PROVIDER_CHATGPT),
     )
     val displayedServiceTier = OpenAiServiceTiers.mappedTier(
         openAiServiceTier,
         modelId.modelName,
-        officialProvider = modelId.providerName == Constants.PROVIDER_OPENAI,
+        officialProvider = modelId.providerName in setOf(Constants.PROVIDER_OPENAI, Constants.PROVIDER_CHATGPT),
     )
     val submissionState = remember(submissionController, composerOwnerId) {
         submissionController.observeState(composerOwnerId)
@@ -485,6 +485,7 @@ internal fun ChatBottomBar(
                             openAiServiceTierEnabled = openAiServiceTierEnabled,
                             openAiServiceTier = displayedServiceTier,
                             onOpenAiServiceTierToggle = onOpenAiServiceTierToggle,
+                            deepSeekSearch = com.newoether.agora.data.supportsDeepSeekSearch(modelId.providerName),
                             openAiWebSearchAvailable = openAiWebSearchAvailable,
                             openAiWebSearchEnabled = openAiWebSearchEnabled,
                             onOpenAiWebSearchToggle = onOpenAiWebSearchToggle,

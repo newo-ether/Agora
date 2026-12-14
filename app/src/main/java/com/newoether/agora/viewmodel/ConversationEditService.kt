@@ -89,6 +89,7 @@ internal object EditedRunInputFactory {
         }
         return source.copy(
             id = id,
+            planSnapshotJson = null,
             parentId = parentId,
             text = text,
             images = source.images.map(cloneBackingPath),

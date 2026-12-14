@@ -8,6 +8,10 @@ Agora includes configurations for OpenAI, Anthropic, Google Gemini, DeepSeek, Da
 
 For a remote provider, the Base URL field shows its effective built-in default when no override is stored. Providers without a built-in endpoint may show a placeholder instead. A blank override resolves back to the provider default where one exists. Base URL edits save automatically after a 500 ms pause; there is no separate Save action.
 
+### Account sign-in
+
+Choose **ChatGPT Account** or **DeepSeek Account** to sign in with the corresponding service. ChatGPT Account always uses the Responses API. Available models, thinking levels and service tiers depend on the provider and model. **Fast** changes the service tier separately from thinking effort.
+
 ## Custom Providers
 
 A custom endpoint can use an OpenAI-compatible, Google, or Anthropic protocol. Configure its Base URL and protocol to match the server. Model synchronization follows the selected protocol, and models can still be added manually when discovery is unavailable.
@@ -19,6 +23,12 @@ A custom endpoint can use an OpenAI-compatible, Google, or Anthropic protocol. C
 A provider can store multiple named API keys. Select the radio button beside one key to make it active for that provider. Keys can be added, edited, or deleted independently.
 
 API keys are stored in preferences rather than the Room conversation database. `SecretCrypto` normally applies an Android Keystore AES-256-GCM envelope, but legacy plaintext remains readable and encryption failure falls back to plaintext rather than losing the value. Requests send the active credential only to the configured destination when needed. Because the Base URL determines the server contacted, verify custom endpoints carefully.
+
+## OpenAI prompt caching
+
+OpenAI and ChatGPT Account send the same conversation ID as `prompt_cache_key` across ordinary turns and tool calls. On a custom OpenAI-compatible endpoint, use **Advanced → Cache** to control this key. Turning it off omits the key and keeps the endpoint's usual system message format.
+
+For GPT-6.2 and later, Agora places reusable guidance at the beginning as a developer message. OpenAI and cache-enabled custom endpoints use this layout on both APIs. The service decides how many tokens it can reuse. Changes to the model, tools or early instructions can reduce cache reads. See [OpenAI prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching).
 
 ## Anthropic Cache
 

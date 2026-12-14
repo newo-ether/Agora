@@ -25,6 +25,7 @@ internal data class StandardGenerationContinuationRequest(
     val modelMessageId: String? = null,
     val replacementMessageId: String? = null,
     val requestKind: String = "chat",
+    val planSnapshotJson: String? = null,
     val touchConversationOnAdmission: Boolean,
     /** Null keeps the conversation preference; the request and output still use the snapshot model. */
     val conversationModelId: String? = snapshot.selectedModelId,
@@ -137,6 +138,7 @@ internal class StandardGenerationContinuationLauncher(
                             messageId = target.id,
                             modelName = generationSnapshot.selectedModelId,
                             expectedSelections = selectedChildren,
+                            planSnapshotJson = request.planSnapshotJson,
                         )
                         messageSelections = selectedChildren
                     } else {
@@ -151,6 +153,7 @@ internal class StandardGenerationContinuationLauncher(
                             modelName = generationSnapshot.selectedModelId,
                             runId = runId,
                             runSequence = 0,
+                            planSnapshotJson = request.planSnapshotJson,
                         )
                         val graphCommit = conversations.createRunWithMessages(
                             run = RunEntity(

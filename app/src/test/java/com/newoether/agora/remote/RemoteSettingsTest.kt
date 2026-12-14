@@ -160,6 +160,19 @@ class RemoteSettingsTest {
         vm.setVisible(false)
     }
 
+    @Test fun persistentUsesOnlyTheAdvertisedRemoteEffort() = runTest(dispatcher) {
+        coEvery { client.models() } returns listOf(model.copy(
+            reasoningEfforts = model.reasoningEfforts.orEmpty() + "persistent",
+        ))
+        val vm = open()
+        vm.setThinkingLevel("persistent")
+        runCurrent()
+        assertEquals("persistent", vm.state.value.selectedEffort)
+        coVerify(exactly = 1) { client.updateSettings("session", RemoteSettings(effort = "persistent")) }
+        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        vm.setVisible(false)
+    }
+
     @Test fun ultraFastIsAppliedOnceOnlyWhenTheNativeModelOffersIt() = runTest(dispatcher) {
         coEvery { client.models() } returns listOf(model.copy(
             serviceTiers = model.serviceTiers.orEmpty() + RemoteServiceTier("ultrafast", "Ultrafast"),

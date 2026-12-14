@@ -111,7 +111,7 @@ internal class ConversationCompactController(
                 conversationId = conversationId,
                 runId = snapshotRunId,
                 modelId = plan.model,
-            ).forCompact(plan)
+            )
         } catch (_: Exception) {
             return CompactResult.Failed(
                 CompactFailureReason.SETUP_FAILED,
@@ -184,6 +184,7 @@ internal class ConversationCompactController(
                 modelMessageId = messageId,
                 replacementMessageId = target?.id,
                 requestKind = "compact",
+                planSnapshotJson = snapshot.context.compactSnapshot()?.encode(),
                 conversationModelId = null,
                 touchConversationOnAdmission = touchConversationOnAdmission,
                 alreadyHoldsConversationLock = alreadyHoldsConversationLock,
@@ -243,7 +244,7 @@ internal class ConversationCompactController(
         providerInstances = config.providerInstances,
         automaticCompact = config.copy(enabled = false),
         titleGenerationEnabled = false,
-    ).forCompact(config.request)
+    )
 
     private fun GenerationAdmissionSnapshot.forCompact(
         request: CompactRequest,
@@ -279,6 +280,8 @@ internal class ConversationCompactController(
         context = context.copy(
             phoneEnabled = false,
             todoEnabled = false,
+            goalEnabled = false,
+            planAfterCompact = false,
             subagentToolsEnabled = false,
             accessSavedMemories = false,
             accessActiveMemory = false,

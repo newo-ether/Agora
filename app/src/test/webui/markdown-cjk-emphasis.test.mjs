@@ -26,6 +26,23 @@ function render(markdown) {
 
 const strong = markdown => (render(markdown).match(/<strong>/g) ?? []).length;
 
+test("adjacent emphasized links preserve labels, URLs, parentheses and intervening text", () => {
+  assert.equal(render("请看**[说明](https://example.org/a_(b))**和**[主页](https://example.org)**了解"),
+    '<p>请看<strong><a href="https://example.org/a_(b)">说明</a></strong>和<strong><a href="https://example.org">主页</a></strong>了解</p>');
+  assert.equal(render("请看**https://example.org/path**了解"),
+    '<p>请看<strong><a href="https://example.org/path">https://example.org/path</a></strong>了解</p>');
+});
+
+test("CJK on both sides, including supplementary characters, keeps real Markdown boundaries", () => {
+  for (const body of ["“你好”", "（重要）", "「手順」", "完成!", "🚀速度", "完成✅"]) {
+    assert.equal(render(`𠀀**${body}**后`), `<p>𠀀<strong>${body}</strong>后</p>`);
+  }
+  assert.equal(render("前**`代码`**后"), "<p>前<strong><code>代码</code></strong>后</p>");
+  for (const literal of ["`前**（原样）**后`", "前\\*\\*（转义）\\*\\*后", "前** 空白 **后"]) {
+    assert.equal(strong(literal), 0);
+  }
+});
+
 test("CJK punctuation closes strong emphasis before more Chinese text", () => {
   assert.equal(render("比如**中文。**不会"), "<p>比如<strong>中文。</strong>不会</p>");
   assert.equal(render("**一句中文。**不会"), "<p><strong>一句中文。</strong>不会</p>");

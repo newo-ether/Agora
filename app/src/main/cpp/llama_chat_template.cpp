@@ -74,12 +74,15 @@ static jobject make_template_result(
         env->DeleteLocalRef(value);
     }
 
-    jstring prompt = utf8_to_jstring(env, params.prompt.data(), params.prompt.size());
+    const std::string prompt_text = params.prompt.str();
+    jstring prompt = utf8_to_jstring(env, prompt_text.data(), prompt_text.size());
     jstring grammar = utf8_to_jstring(env, params.grammar.data(), params.grammar.size());
     jstring generation_prompt = utf8_to_jstring(
         env, params.generation_prompt.data(), params.generation_prompt.size()
     );
-    jstring parser = utf8_to_jstring(env, params.parser.data(), params.parser.size());
+    // The parser arena has no serialization in the new chat API; it stays native in
+    // ChatHandle::last_parser. The Java field remains for API compatibility and stays empty.
+    jstring parser = utf8_to_jstring(env, "", 0);
     jobject result = env->NewObject(
         result_class, result_ctor,
         prompt, supports_tools ? JNI_TRUE : JNI_FALSE,
@@ -112,8 +115,7 @@ bool read_template_metadata(
         read_string_field(env, template_result, result_class, "grammar", metadata.grammar) &&
         read_string_field(
             env, template_result, result_class, "generationPrompt", metadata.generation_prompt
-        ) &&
-        read_string_field(env, template_result, result_class, "parser", metadata.parser);
+        );
     jfieldID lazy_field = env->GetFieldID(result_class, "grammarLazy", "Z");
     jfieldID format_field = env->GetFieldID(result_class, "format", "I");
     jfieldID triggers_field = env->GetFieldID(
@@ -320,18 +322,25 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatApplyTemplate(
 
     const auto caps = common_chat_templates_get_caps(handle->chat_templates.get());
     const auto supports = [&](const char * name) {
-        const auto found = caps.find(name);
-        return found != caps.end() && found->second;
+        return caps.contains(name) && caps.at(name).get<bool>();
     };
     const bool supports_tools = supports("supports_tools") && supports("supports_tool_calls");
     if ((!inputs.tools.empty() || has_tool_history) && !supports_tools) {
+        {
+            std::lock_guard<std::mutex> guard(handle->parser_mutex);
+            handle->last_parser = {};
+        }
         return make_template_result(env, common_chat_params{}, false);
     }
 
     try {
-        const common_chat_params params = common_chat_templates_apply(
+        common_chat_params params = common_chat_templates_apply(
             handle->chat_templates.get(), inputs
         );
+        {
+            std::lock_guard<std::mutex> guard(handle->parser_mutex);
+            handle->last_parser = std::move(params.parser);
+        }
         return make_template_result(env, params, supports_tools);
     } catch (const std::exception &) {
         LOGE("Failed to apply model chat template");

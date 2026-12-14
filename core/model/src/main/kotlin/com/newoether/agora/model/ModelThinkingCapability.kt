@@ -40,7 +40,9 @@ data class ModelThinkingCapability(
         if (supportedEfforts.isEmpty()) return null
         val normalized = ThinkingLevels.normalize(effort)
         if (normalized in supportedEfforts) return normalized
-        val wanted = ThinkingLevels.effortValues.indexOf(normalized)
+        // A per-conversation choice can outlive a switch to a model without this mode.
+        val fixed = if (normalized == ThinkingLevels.Persistent) ThinkingLevels.DefaultEffort else normalized
+        val wanted = ThinkingLevels.effortValues.indexOf(fixed)
         if (wanted < 0) return supportedEfforts.first()
         return supportedEfforts.minByOrNull { candidate ->
             val index = ThinkingLevels.effortValues.indexOf(candidate)

@@ -2,6 +2,8 @@
 
 Open **Settings → Web Search** to choose a search backend and result count.
 
+The composer also offers provider-hosted search where supported. **OpenAI Search** uses Responses, including ChatGPT Account. **DeepSeek Search** is available for DeepSeek and DeepSeek Account. **Google Search** uses Gemini grounding. Each labeled switch controls that provider's search separately from the general **Web Search** tool.
+
 ## Providers
 
 Agora supports Brave, Kagi, Serper, Tavily, Exa, SearXNG, and DuckDuckGo. Most require credentials; SearXNG requires the instance URL. DuckDuckGo and Exa answer without an API key: DuckDuckGo is the default best-effort scraper, and Exa has a keyless public MCP endpoint.

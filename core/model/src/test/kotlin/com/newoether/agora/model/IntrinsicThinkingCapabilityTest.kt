@@ -33,6 +33,10 @@ class IntrinsicThinkingCapabilityTest {
             Row("minimax-m3.1-flash", false, "low medium high xhigh max"),
             Row("minimax-m3", true, ""),
             Row("gpt-6.1-sol", false, "low medium high xhigh max"),
+            Row("gpt-6.1-terra", true, "none low medium high xhigh max"),
+            Row("gpt-6.2-sol", false, "low medium high xhigh max"),
+            Row("gpt-6.2-astra", false, "low medium high xhigh max"),
+            Row("gpt-6.3-astra", false, "low medium high xhigh max"),
             Row("claude-opus-5.5", false, "low medium high xhigh max", sampling = false),
             Row("claude-sonnet-5-5", false, "low medium high xhigh max", sampling = false),
             Row("claude-fable-5.1", false, "low medium high xhigh max", sampling = false),
@@ -92,7 +96,7 @@ class IntrinsicThinkingCapabilityTest {
     @Test
     fun unknownVariantsKeepThePermissiveFallback() {
         listOf("anything", "glm-5.3-future", "glm-5.4", "kimi-k3.2",
-            "claude-opus-5.50", "gemini-3.8-flash-experimental", "gpt-6.2-sol").forEach { id ->
+            "claude-opus-5.50", "gemini-3.8-flash-experimental", "gpt-6.2-sol-experimental").forEach { id ->
             assertEquals(id, ModelThinkingCapability.Permissive, capability(id))
         }
     }

@@ -1,6 +1,7 @@
 package com.newoether.agora.model
 
 object ThinkingLevels {
+    const val Persistent = "persistent"
     const val DefaultEffort = "medium"
     const val DefaultBudgetTokens = 4096
 
@@ -38,6 +39,7 @@ object ThinkingLevels {
         "high", "deep" -> "high"
         "xhigh", "x-high", "extra-high", "extreme" -> "xhigh"
         "max", "maximum" -> "max"
+        Persistent -> Persistent
         else -> "medium"
     }
 }

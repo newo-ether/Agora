@@ -1,0 +1,10 @@
+<resources>
+    <string name="message_navigation">Navigation entre les messages</string>
+    <string name="message_navigation_rail">Boutons de défilement</string>
+    <string name="message_navigation_rail_desc">Afficher des raccourcis à droite lors du défilement de la discussion.</string>
+    <string name="previous_user_message">Message utilisateur précédent</string>
+    <string name="next_user_message">Message utilisateur suivant</string>
+    <string name="navigation_user">Vous</string>
+    <string name="navigation_assistant">Assistant</string>
+    <string name="read_full_message">Lire le message entier</string>
+</resources>

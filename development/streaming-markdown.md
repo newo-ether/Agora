@@ -10,6 +10,10 @@ incremental append-only scan, stable/live block split, off-main parsing, long-do
 cadence, and stream-to-terminal renderer continuity. A caller must not keep a second streaming
 Markdown algorithm or switch to a different terminal renderer merely because streaming ended.
 
+Render parsed GFM task markers as read-only checkboxes in Android and WebUI, including nested
+items and uppercase X. Use one marker per item. Leave code, normal lists, source positions and
+the original Markdown intact. A message checklist has no connection to editable Plan state.
+
 Native reference definitions are document metadata. Definitions parsed in a later live or stable
 block resolve references in earlier stable text without reparsing that text's AST. Definition labels
 use the parser's case/whitespace normalization; the first definition wins. Inline/autolink annotation
@@ -139,6 +143,11 @@ glyphs before their first visible frame. Every new glyph starts
 at output alpha zero. Existing glyphs retain their metadata and never replay when another delta
 arrives, Markdown is reparsed or promoted, Compose recomposes, LazyColumn evicts or rehydrates a row,
 the row scrolls off-screen and back, or generation becomes terminal.
+
+Resolve visible glyphs against their source offsets. Closing code fences, pending lines,
+indentation, emphasis delimiters and link destinations must not shift earlier glyph ages.
+Native and WebUI support CJK prose touching either side of emphasized punctuation, inline code
+and links. Preserve literal code, escaped markers, original source offsets and link targets.
 
 The approved constant is `k = 2.0 s^-1`: `rawAlpha(t) = k * elapsed(t)` and
 `alpha(t) = clamp(rawAlpha(t), 0, 1)`. Alpha is zero at birth, 0.2 at 100 ms, 0.5 at 250 ms, and one
@@ -603,6 +612,13 @@ page or on a flick faster than 600 px/s toward the drag, and settles on the Comp
 (stiffness 400, damping ratio 1) from the release velocity.
 The bytes and receipts never enter Provider context, Room or the message graph; Remote sessions keep
 their own images.
+
+Android bounds the preview for extreme user text. Beyond 8,192 UTF-16 units or a bounded
+measurement overflowing two screens, 4,096 pixels or 100 lines, show a bounded excerpt and
+Read Full Message. Both this action and the long-press Select Text action open the same Select Text
+sheet. Its body lays out lazy blocks, preserves UTF-16 offsets, surrogate pairs
+and CRLF, and opens at the active search match. Copy uses the original text. This path avoids
+creating a full-height offscreen layer. The following inline disclosure rules cover ordinary bodies.
 
 Only native and WebUI user-message bodies taller than 320 dp/px start with a collapsed viewport.
 The localized Expand/Collapse control is a full capsule, physically left-aligned in both LTR and RTL.

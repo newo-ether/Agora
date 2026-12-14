@@ -90,6 +90,18 @@ Chat prompt rendering uses the explicit template embedded in the GGUF through ll
 runtime must not substitute ChatML, a model-family prompt, or another generic fallback. The parsed
 template bundle is Chat resident substate and is released before its model.
 
+Text and vision retain vocabulary identity across the native parser boundary. Tokenize the
+template generation prompt with the loaded vocabulary. Append each sampled piece with its
+original token ID and preserve those boundaries through buffering and slicing. This lets a
+token-based grammar distinguish control tokens from identical characters in literal prose.
+
+Recommended embeddings identify the recipe version and artifact digest in the imported filename.
+EmbeddingGemma 300M and EmbeddingGemma 2 use distinct query and document prefixes with mean
+pooling. The EmbeddingGemma 2 catalog entry is text only. Qwen3 Embedding
+uses a query instruction and last-token pooling with a terminal EOS even after truncation.
+Keep manual imports on their existing path. Never reinterpret an existing embedding index by
+switching recipes in place.
+
 Each request passes its effective `thinkingEnabled` value into the model template. This value may
 change the rendered prompt but does not construct the model/context or change resident identity.
 Native template parsing remains authoritative for typed tool-call events. It must not bypass the
@@ -206,8 +218,8 @@ required; build success alone does not prove real-device memory release or model
 
 ## 10. Native module boundaries
 
-`llama_chat_jni.cpp` owns the existing model lifetime, cancellation entry, text generation and
-multimodal generation entry points. `llama_chat_handle.h` declares their shared per-model state;
+`llama_chat_jni.cpp` owns model lifetime, cancellation, text generation and token counting.
+`llama_chat_vision_jni.cpp` owns projector access and multimodal generation. `llama_chat_handle.h` declares their shared per-model state;
 moving that declaration does not create another runtime owner. Template request/result conversion
 and get/apply entry points live in `llama_chat_template.cpp`.
 

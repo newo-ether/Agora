@@ -9,24 +9,24 @@ namespace agora::chat {
 struct NativeChatParser {
     common_chat_parser_params params;
     common_chat_msg message;
-    std::string generated_text;
+    common_chat_input generated;
+    common_chat_input pending;
     std::string initialization_error;
 
-    explicit NativeChatParser(const TemplateSamplingMetadata & metadata) {
+    NativeChatParser(const TemplateSamplingMetadata & metadata, const llama_vocab * vocab) {
         params.format = metadata.format;
-        params.generation_prompt = metadata.generation_prompt;
-        params.parse_tool_calls = true;
+        if (!metadata.generation_prompt.empty()) {
+            params.generation_prompt = common_chat_input_tokenize(vocab, metadata.generation_prompt);
+        }
+        // Tool-call parsing is no longer a flag: the parser arena from template application
+        // carries the tool rules, and the format selects the dialect.
         if (metadata.parser.empty()) {
             if (metadata.format != COMMON_CHAT_FORMAT_CONTENT_ONLY) {
                 initialization_error = "Chat template parser metadata is missing";
             }
             return;
         }
-        try {
-            params.parser.load(metadata.parser);
-        } catch (const std::exception & exception) {
-            initialization_error = exception.what();
-        }
+        params.parser = metadata.parser;
     }
 
     bool update(
@@ -42,9 +42,16 @@ struct NativeChatParser {
             error = initialization_error;
             return false;
         }
-        generated_text.append(data, length);
+        // PEG controls are matched by token ID. Callback batches are byte slices
+        // and can end inside a token or withhold an incomplete UTF-8 sequence.
+        if (pending.text.compare(0, length, data, length) != 0) {
+            error = "Generated token and callback buffers diverged";
+            return false;
+        }
+        generated.append(pending.substr(0, length));
+        pending = pending.substr(length);
         try {
-            common_chat_msg next = common_chat_parse(generated_text, is_partial, params);
+            common_chat_msg next = common_chat_parse(generated, is_partial, params);
             if (next.empty()) {
                 if (!is_partial) message = {};
                 return true;

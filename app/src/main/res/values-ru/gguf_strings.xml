@@ -1,0 +1,10 @@
+<resources>
+    <string name="gguf_recommended">Рекомендуемые модели</string>
+    <string name="gguf_chat">Локальный чат</string>
+    <string name="gguf_search">Семантический поиск</string>
+    <string name="gguf_verifying">Проверка SHA-256…</string>
+    <string name="gguf_space">Освободите место для загрузки модели.</string>
+    <string name="gguf_integrity">Файл не прошёл проверку. Загрузите его ещё раз.</string>
+    <string name="gguf_failed">Загрузка прервана. Проверьте подключение и повторите попытку.</string>
+    <string name="gguf_resume">Продолжить</string>
+</resources>

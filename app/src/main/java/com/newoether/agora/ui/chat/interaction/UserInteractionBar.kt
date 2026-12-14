@@ -146,6 +146,7 @@ internal fun UserInteractionBar(
     animateEntry: Boolean = true,
     onTransitionChanged: (String?, Boolean) -> Unit = { _, _ -> },
     onExpansionChanged: (Float) -> Unit = {},
+    submission: QuestionSubmission? = null,
 ) {
     val motionPolicy = LocalAgoraMotionPolicy.current
     val desired = (conversationId to interactions).takeIf { interactions.isNotEmpty() }
@@ -225,7 +226,8 @@ internal fun UserInteractionBar(
                 onPageChange = { key -> if (active) onPageChange(owner, key) },
                 inSharedRow = inSharedRow,
                 onExpansionChanged = { latestExpansionChanged(it * expansionPresence) },
-                active = active,
+                active = active && submission == null,
+                submission = submission,
             )
         }
     }
@@ -247,6 +249,7 @@ internal fun InteractionDeck(
     inSharedRow: Boolean,
     onExpansionChanged: (Float) -> Unit,
     active: Boolean,
+    submission: QuestionSubmission? = null,
     questionTextFieldModifier: @Composable (AskUserController.Request) -> Modifier = { Modifier },
     prepareQuestionTextInput: suspend () -> Unit = {},
 ) {
@@ -372,6 +375,7 @@ internal fun InteractionDeck(
                         onSubmit = { if (active) onSubmitQuestions(it) },
                         onSkip = { if (active) onSkipQuestion(it) },
                         enabled = active && !minimized,
+                        submission = submission,
                     )
                 }
             }

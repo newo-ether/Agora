@@ -1,17 +1,26 @@
 package com.newoether.agora.speech
 
+import com.newoether.agora.model.CitationPolicy
+
 /**
  * Cleans assistant Markdown replies and splits them into sentence-aligned chunks so TTS engines
  * start speaking quickly and stay within per-request character limits (such as DashScope's 600
  * character cap).
  */
 internal object TtsTextPreprocessor {
+    // Supplementary letters are valid prose too. Emoji, joiners and punctuation alone
+    // must never become standalone synthesis requests.
+    private val speech = Regex("""[\p{L}\p{N}]""")
+    fun hasSpeech(text: String): Boolean = speech.containsMatchIn(text)
+
     private val fencedCodeBlock = Regex("```[\\s\\S]*?```|~~~[\\s\\S]*?~~~")
     private val displayMath = Regex("\\$\\$[\\s\\S]*?\\$\\$|\\\\\\[[\\s\\S]*?\\\\\\]")
     private val inlineMath = Regex("\\\\\\(([\\s\\S]*?)\\\\\\)")
     private val markdownImage = Regex("!\\[[^\\]]*]\\([^)]*\\)")
     private val markdownLink = Regex("\\[([^\\]]+)]\\([^)]*\\)")
     private val rawUrl = Regex("https?://\\S+")
+    private val reference = Regex(""":?contentReference\[oaicite:\d+\]\{index=\d+\}""", RegexOption.IGNORE_CASE)
+    private val sourceNote = Regex("""\(\[[^\]\n]+\]\(https?://[^\s)]*utm_source=chatgpt\.com[^\s)]*\)\)""")
     private val htmlTag = Regex("<[^>]+>")
     private val headingOrQuotePrefix = Regex("(?m)^\\s*(?:#{1,6}\\s+|>+\\s*|[-*+]\\s+|\\d+\\.\\s+)")
     private val horizontalRule = Regex("(?m)^\\s*([-*_]\\s*){3,}$")
@@ -29,6 +38,9 @@ internal object TtsTextPreprocessor {
     fun prepareForSpeech(markdown: String): String {
         if (markdown.isBlank()) return ""
         var text = markdown.replace("\r\n", "\n").replace('\r', '\n')
+        text = CitationPolicy.stripPrivateMarkers(text)
+        text = reference.replace(text, "")
+        text = sourceNote.replace(text, "")
         text = fencedCodeBlock.replace(text, "\n")
         text = displayMath.replace(text, "\n")
         text = inlineMath.replace(text) { it.groupValues[1] }
@@ -88,7 +100,7 @@ internal object TtsTextPreprocessor {
             current.append(sentence)
         }
         flush()
-        return chunks
+        return chunks.filter(::hasSpeech)
     }
 
     private fun extractSentences(text: String): List<String> {
@@ -151,13 +163,16 @@ internal object TtsTextPreprocessor {
                     break
                 }
             }
-            val actualEnd = if (split > start) split else end
+            val actualEnd = if (split > start) split else safeBoundary(sentence, end)
             val piece = sentence.substring(start, actualEnd).trim()
             if (piece.isNotEmpty()) parts += piece
             start = actualEnd
         }
         return parts
     }
+
+    fun safeBoundary(text: String, end: Int): Int =
+        if (end in 1 until text.length && text[end].isLowSurrogate() && text[end - 1].isHighSurrogate()) end - 1 else end
 
     private val CLOSING_PUNCT = setOf('"', '\'', '”', '’', '」', '』', ')', '）', ']', '】')
 }

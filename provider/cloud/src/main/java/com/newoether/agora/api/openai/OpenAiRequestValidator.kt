@@ -34,13 +34,13 @@ internal fun OpenAiChatRequest.requireValidWireFormat(provider: String) {
 
     messages.forEachIndexed { index, message ->
         val location = "messages[$index]"
-        if (message.role !in setOf("system", "user", "assistant", "tool")) {
+        if (message.role !in setOf("system", "developer", "user", "assistant", "tool")) {
             violations += "$location has invalid role ${message.role}"
         }
         validateContent(message.content, location, violations)
 
         when (message.role) {
-            "system" -> {
+            "system", "developer" -> {
                 if (sawNonSystem) violations += "$location system role is not at the beginning"
                 if (message.content.isNullOrEmpty() || !message.content.any(::isSubstantivePart)) {
                     violations += "$location system content is empty"
@@ -164,15 +164,6 @@ internal fun List<OpenAiMessage>.toResponsesInput(
                 )
             }
         }
-        if (content.isNotEmpty()) {
-            add(
-                OpenAiResponseInputItem(
-                    type = "message",
-                    role = message.role,
-                    content = content,
-                ).toResponseInputJson(),
-            )
-        }
         val storedItemModel = message.responseOutputItemModel?.trim()?.takeIf(String::isNotEmpty)
         val wantedModel = targetModel?.trim()?.takeIf(String::isNotEmpty)
         val replayedResponseItems = if (
@@ -187,7 +178,24 @@ internal fun List<OpenAiMessage>.toResponsesInput(
         } else {
             emptyList()
         }
-        addAll(replayedResponseItems)
+        // Native assistant messages include their phase and are replayed in output order.
+        if (content.isNotEmpty() && replayedResponseItems.none { it["type"] == JsonPrimitive("message") }) {
+            add(
+                OpenAiResponseInputItem(
+                    type = "message",
+                    role = message.role,
+                    content = content,
+                ).toResponseInputJson(),
+            )
+        }
+        // Older persisted streams omitted empty summaries. Responses requires the array on replay.
+        replayedResponseItems.forEach { item ->
+            add(
+                if (item["type"] == JsonPrimitive("reasoning") && item["summary"] !is kotlinx.serialization.json.JsonArray) {
+                    JsonObject(item + ("summary" to kotlinx.serialization.json.JsonArray(emptyList())))
+                } else item,
+            )
+        }
         if (replayedResponseItems.isEmpty()) {
             message.toolCalls.orEmpty().forEach { call ->
                 add(
@@ -233,10 +241,13 @@ private fun JsonObject.hasAnyNonNull(vararg names: String): Boolean =
     names.any(::hasNonNull)
 
 internal fun List<ToolDefinition>.toResponsesTools(): List<OpenAiResponseTool> = map { tool ->
+    val parameters = tool.function.parameters
+    val schema = parameters.strictResponsesSchema()
     OpenAiResponseTool(
         name = tool.function.name,
         description = tool.function.description,
-        parameters = tool.function.parameters,
+        parameters = if (schema == null) parameters else parameters.copy(schema = schema),
+        strict = schema != null,
     )
 }
 
@@ -250,7 +261,7 @@ internal fun OpenAiResponsesRequest.requireValidWireFormat(provider: String) {
     if (topP != null && topP !in 0f..1f) violations += "top_p is outside 0..1"
     tools.orEmpty().forEachIndexed { index, tool ->
         when (tool.type) {
-            "web_search" -> if (tool.name != null || tool.description != null || tool.parameters != null) {
+            "clock", "web_search" -> if (tool.name != null || tool.description != null || tool.parameters != null) {
                 violations += "tools[$index] hosted web search has function fields"
             }
             "function" -> if (!tool.name.orEmpty().matches(safeWireToolName)) {
@@ -272,6 +283,7 @@ internal fun OpenAiResponsesRequest.requireValidWireFormat(provider: String) {
 
     val pending = linkedSetOf<String>()
     val seen = mutableSetOf<String>()
+    val clockCalls = mutableSetOf<String>()
     input.forEachIndexed { index, rawItem ->
         val item = runCatching { rawItem.toResponseInputItem() }.getOrElse { error ->
             violations += "input[$index] is not a supported Responses item: ${error.message}"
@@ -300,6 +312,21 @@ internal fun OpenAiResponsesRequest.requireValidWireFormat(provider: String) {
                     item.output != null
                 ) {
                     violations += "$location message carries unrelated fields"
+                }
+            }
+            "reasoning_deadline", "current_time_reminder" -> {
+                val field = if (item.type == "reasoning_deadline") "deadline" else "current_time"
+                if (rawItem.stringField(field).isNullOrBlank()) violations += "$location missing $field"
+            }
+            "clock_call", "clock_call_output" -> {
+                // Hosted clock outputs are replayed by the provider, never dispatched to local tools.
+                val id = item.callId
+                if (id.isNullOrBlank() || !id.matches(safeWireToolCallId)) {
+                    violations += "$location clock call_id is not wire-safe"
+                } else if (item.type == "clock_call") {
+                    if (!clockCalls.add(id)) violations += "$location duplicate clock call"
+                } else if (!clockCalls.remove(id) || item.output == null) {
+                    violations += "$location unmatched or missing clock result"
                 }
             }
             "reasoning" -> {
@@ -355,14 +382,15 @@ internal fun OpenAiResponsesRequest.requireValidWireFormat(provider: String) {
                 }
                 if (
                     item.role != null || item.content != null || item.summary != null ||
-                    item.encryptedContent != null || item.callId != null || item.name != null ||
-                    item.arguments != null || item.output != null
+                    (item.encryptedContent != null && item.type != "web_search_call") ||
+                    item.callId != null || item.name != null || item.arguments != null || item.output != null
                 ) {
                     violations += "$location opaque item carries unrelated fields"
                 }
             }
         }
     }
+    if (clockCalls.isNotEmpty()) violations += "clock calls are missing outputs"
     if (pending.isNotEmpty()) violations += "function calls are missing outputs"
     val lastItem = input.lastOrNull()?.let { raw ->
         runCatching { raw.toResponseInputItem() }.getOrNull()

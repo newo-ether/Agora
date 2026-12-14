@@ -1,8 +1,8 @@
 package com.newoether.agora.ui.chat.message
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -65,38 +65,16 @@ internal fun MessageInfoDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.message_info), fontWeight = FontWeight.Bold) },
         text = {
-            Column {
-                Text(stringResource(R.string.time_with_label, dateString), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp))
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                InfoLine(stringResource(R.string.time_with_label, dateString))
                 if (message.participant == Participant.MODEL) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(stringResource(R.string.model_with_label, modelDisplay), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        stringResource(
-                            R.string.input_tokens_with_label,
-                            inputTokens,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                        ),
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        stringResource(
-                            R.string.output_tokens_with_label,
-                            outputTokens,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                        ),
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.generation_speed_with_label, generationSpeed),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                    )
+                    InfoLine(stringResource(R.string.model_with_label, modelDisplay))
+                    InfoLine(stringResource(R.string.input_tokens_with_label, inputTokens))
+                    InfoLine(stringResource(R.string.output_tokens_with_label, outputTokens))
+                    InfoLine(stringResource(R.string.generation_speed_with_label, generationSpeed))
                 }
             }
         },
@@ -104,6 +82,11 @@ internal fun MessageInfoDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.provider_close)) }
         }
     )
+}
+
+@Composable
+private fun InfoLine(value: String) {
+    Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp))
 }
 
 /** Specialized confirmation: Compact deletion reparents descendants and removes only the pill. */

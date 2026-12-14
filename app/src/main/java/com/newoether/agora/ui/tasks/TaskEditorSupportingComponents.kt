@@ -460,6 +460,7 @@ internal fun DayOfMonthDialog(
 
 @Composable
 internal fun ExecutionRow(
+    modifier: Modifier,
     execution: com.newoether.agora.automation.TaskManager.ExecutionSummary,
     customProviders: List<CustomProviderConfig>,
     shape: RoundedCornerShape,
@@ -470,7 +471,7 @@ internal fun ExecutionRow(
     var menuOpen by remember(execution.conversation.id) { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = shape,
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 1.dp,

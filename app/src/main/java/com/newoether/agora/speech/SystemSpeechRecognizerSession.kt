@@ -32,6 +32,22 @@ internal class SystemSpeechRecognizerSession(
     private var done: CompletableDeferred<String>? = null
     private var failure: String? = null
 
+    private var turn: SystemSttTurn? = null
+
+    /** Voice calls use the platform endpoint, while composer dictation explicitly calls finish. */
+    suspend fun recognizeTurn(onStart: () -> Unit, onEnd: () -> Unit): String =
+        withContext(Dispatchers.Main.immediate) {
+            val pending = SystemSttTurn(onStart, onEnd)
+            turn = pending
+            try {
+                start()
+                pending.await()
+            } finally {
+                stopping = true
+                release()
+            }
+        }
+
     override val reachedLimit: Boolean = false
 
     override fun start() {
@@ -69,6 +85,7 @@ internal class SystemSpeechRecognizerSession(
 
     override fun cancel() {
         stopping = true
+        turn?.finish("")
         recognizer?.cancel()
         release()
         done?.complete("")
@@ -100,12 +117,13 @@ internal class SystemSpeechRecognizerSession(
 
     private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) = Unit
-        override fun onBeginningOfSpeech() = Unit
+        override fun onBeginningOfSpeech() { turn?.begin() }
         override fun onBufferReceived(buffer: ByteArray?) = Unit
-        override fun onEndOfSpeech() = Unit
+        override fun onEndOfSpeech() { turn?.endpoint() }
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
 
         override fun onRmsChanged(rmsdB: Float) {
+            if (recognizer == null) return
             // Platform services report roughly -2..10 dB.
             onLevel(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
         }
@@ -115,6 +133,11 @@ internal class SystemSpeechRecognizerSession(
         }
 
         override fun onResults(results: Bundle?) {
+            if (recognizer == null) return
+            turn?.let {
+                it.finish(results.bestResult())
+                return
+            }
             val text = results.bestResult().ifEmpty { partial }
             if (text.isNotEmpty()) segments += text
             partial = ""
@@ -122,7 +145,12 @@ internal class SystemSpeechRecognizerSession(
         }
 
         override fun onError(error: Int) {
+            if (recognizer == null) return
             onLevel(0f)
+            turn?.let {
+                it.finish("")
+                return
+            }
             val silent = error == SpeechRecognizer.ERROR_NO_MATCH ||
                 error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
             if (!stopping && silent) {
@@ -155,5 +183,39 @@ internal class SystemSpeechRecognizerSession(
 
     private companion object {
         const val FINAL_RESULT_TIMEOUT_MS = 8_000L
+    }
+}
+
+/** Some Android engines deliver results without an endpoint, others never finish after one. */
+internal class SystemSttTurn(
+    private val onStart: () -> Unit,
+    private val onEnd: () -> Unit,
+) {
+    private val ended = CompletableDeferred<Unit>()
+    private val result = CompletableDeferred<String>()
+    private var started = false
+
+    fun begin() {
+        if (started || ended.isCompleted) return
+        started = true
+        onStart()
+    }
+
+    fun endpoint() {
+        if (ended.complete(Unit)) onEnd()
+    }
+
+    fun finish(finalText: String) {
+        ended.complete(Unit)
+        result.complete(finalText.trim())
+    }
+
+    suspend fun await(): String = try {
+        withTimeoutOrNull(120_000L) {
+            ended.await()
+            withTimeoutOrNull(8_000L) { result.await() }
+        }.orEmpty()
+    } finally {
+        finish("")
     }
 }

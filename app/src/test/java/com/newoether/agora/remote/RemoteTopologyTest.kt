@@ -11,6 +11,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RemoteTopologyTest {
+    @Test fun lateUserAtPacketBoundaryPrecedesExistingReplyAndUpdatesItsRevision() {
+        val user = node("u", "user")
+        val before = node("before")
+        val after = node("after")
+        val initial = admitRemoteNodes(emptyList(), listOf(user, before, after))
+        val steer = node("steer", "user")
+        val revised = after.copy(revision = "b".repeat(64), textLength = 130)
+        val tool = node("tool").copy(activity = RemoteNodeActivity("tool"))
+        val packet = listOf(steer, revised, tool)
+        val merged = admitRemoteNodes(initial, packet)
+        assertEquals(listOf("u", "before", "steer", "after", "tool"), merged.map { it.id })
+        assertEquals(revised.revision, merged[3].revision)
+        assertEquals(merged, admitRemoteNodes(merged, packet))
+        val groups = projectRemoteTopology(merged, RemoteRuntime("active", "turn"))
+        assertEquals(listOf("u", "before", "steer", "after"), groups.map { it.stub.id })
+        assertEquals(listOf("after", "tool"), groups.last().nodes.map { it.id })
+        assertEquals(MessageStatus.TOOL_CALLING, groups.last().stub.status)
+    }
+
+    @Test fun reorderedSnapshotKeepsTheNewOrderAndNeverDuplicatesAnOldRevision() {
+        val initial = admitRemoteNodes(emptyList(), listOf(node("u", "user"), node("a"), node("b")))
+        val reordered = listOf(node("b"), node("a").copy(textLength = 200))
+        val merged = admitRemoteNodes(initial, reordered)
+        assertEquals(listOf("u", "b", "a"), merged.map { it.id })
+        assertEquals(200, merged.last().textLength)
+    }
+
     @Test fun olderPagesPreserveCanonicalLazyItemsEvenWhenNativeRepliesCrossEveryPage() {
         fun record(id: String, role: String = "assistant") = RemoteMessage(id, "same-turn", null, role, id, 1)
         var nodes = admitRemotePage(emptyList(), bodyPage(listOf(record("visible")), "older", emptyList()))

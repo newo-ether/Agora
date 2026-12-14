@@ -119,23 +119,22 @@ class VoiceChatController internal constructor(
     /** Reversible barge-in: speech only holds playback until it proves substantive. */
     private val bargeIn = BargeInCoordinator(
         scope = scope,
-        suspendPlayback = { ttsPipeline.suspendPlayback() },
-        resumePlayback = { ttsPipeline.resumePlayback() },
+        suspendPlayback = {
+            ttsPipeline.suspendPlayback()
+            engineSlot.current()?.setAiPlaybackActive(false)
+        },
+        resumePlayback = {
+            ttsPipeline.resumePlayback()
+            refreshAiPlaybackActive()
+        },
         commitStop = { silenceAssistant() },
         holdOffBargeIn = { ms -> engineSlot.current()?.holdOffBargeIn(ms) },
-        probeTranscript = {
-            transcribeProbeWindow(
-                engine = engineSlot.current(),
-                sttConfig = speechInput.settings.value.active,
-                speechInput = speechInput,
-                windowMs = BargeInCoordinator.PROBE_WINDOW_MS,
-            )
-        },
     )
 
     private val sessionSeq = AtomicInteger(0)
     /** Owns the live engine so an exit still closes it after the ViewModel scope is cancelled. */
     private val engineSlot = VoiceEngineSlot<DuplexVoiceEngine>(DuplexVoiceEngine::release)
+    internal val audioCoordinator = VoiceAudioDeviceCoordinator(appContext, engineSlot, _uiState, scope)
 
     /** Reply audio and filler audio share one VAD gate, so neither can clear the other's flag. */
     @Volatile private var replyAudioActive = false
@@ -150,13 +149,20 @@ class VoiceChatController internal constructor(
     private var startJob: Job? = null
     private var observerJob: Job? = null
     private var visionSyncJob: Job? = null
-    private var transcribeJob: Job? = null
+    private val turns = VoiceTurnAssembler(
+        scope = scope,
+        recognize = { clip ->
+            val config = checkNotNull(speechInput.settings.value.active) { "No recognizer" }
+            transcribeVoiceUtterance(config, speechInput, clip.pcm, clip.samples)
+        },
+        complete = { text, ms, duringAi, error ->
+            handleTranscript(sessionSeq.get(), text, ms, duringAi, error)
+        },
+    )
     private var thinkingChimeJob: Job? = null
 
     // Per-turn runtime coordination (accessed on main / synchronized carefully).
     private val turnLock = Any()
-    private var speechStartedDuringAi = false
-    private var hardInterruptedCurrentTurn = false
 
     /** Reads every answer row the watermark has not covered, and only the main model's own rows. */
     private val speechQueue = VoiceChatSpeechQueue(chunker)
@@ -227,6 +233,7 @@ class VoiceChatController internal constructor(
             liveVisionMode = LiveVisionMode.OFF,
             boundOwnerId = ownerId,
         )
+        audioCoordinator.begin()
 
         val previousStart = startJob
         startJob?.cancel()
@@ -309,6 +316,12 @@ class VoiceChatController internal constructor(
             )
         }
         engineSlot.current()?.setMuted(nextMuted)
+        if (nextMuted) {
+            turns.reset()
+            userSpeechActive = false
+            bargeIn.resumeFromHold("muted")
+            if (current.phase == VoiceChatPhase.USER_SPEAKING) restorePhaseAfterNoSend(sessionSeq.get())
+        }
         if (nextMuted && usingSystemStt.get()) {
             systemSttSession?.cancel()
             systemSttSession = null
@@ -332,11 +345,9 @@ class VoiceChatController internal constructor(
     /** Feeds the latest CameraX analysis frame into [LiveVisionController]. */
     fun onCameraAnalysisFrame(image: ImageProxy) = liveVision.updateCameraFrame(image)
 
-    fun reportPermissionDenied() =
-        emitSnackbar(appContext.getString(R.string.speech_input_permission_denied))
+    fun reportPermissionDenied() = emitSnackbar(appContext.getString(R.string.speech_input_permission_denied))
 
-    fun reportCameraPermissionDenied() =
-        emitSnackbar(appContext.getString(R.string.voice_chat_camera_permission_denied))
+    fun reportCameraPermissionDenied() = emitSnackbar(appContext.getString(R.string.voice_chat_camera_permission_denied))
 
     fun stop() = stopInternal(emitStopReason = null)
 
@@ -352,8 +363,7 @@ class VoiceChatController internal constructor(
         startJob = null
         observerJob?.cancel()
         observerJob = null
-        transcribeJob?.cancel()
-        transcribeJob = null
+        turns.reset()
         thinkingChimeJob?.cancel()
         thinkingChimeJob = null
         connectChime.stop()
@@ -373,6 +383,7 @@ class VoiceChatController internal constructor(
         userSpeechActive = false
         replyAudioActive = false
         _uiState.value = VoiceChatUiState()
+        audioCoordinator.end()
         if (!emitStopReason.isNullOrBlank()) {
             emitSnackbar(emitStopReason)
         }
@@ -380,8 +391,6 @@ class VoiceChatController internal constructor(
 
     private fun resetTurnTracking() {
         synchronized(turnLock) {
-            speechStartedDuringAi = false
-            hardInterruptedCurrentTurn = false
             firstAssistantTextSeen = false
             currentTurnCutExcerpt = null
             speechQueue.clear()
@@ -412,17 +421,13 @@ class VoiceChatController internal constructor(
                     currentPhase == VoiceChatPhase.THINKING ||
                     ttsPipeline.isSpeaking ||
                     isLoading.value
-                synchronized(turnLock) {
-                    speechStartedDuringAi = aiBusy
-                    hardInterruptedCurrentTurn = false
-                }
-                if (aiBusy) {
+                if (turns.begin(aiBusy)) {
                     // Stage 1 barge-in: duck and hold playback in place so nothing is lost yet.
                     ttsPipeline.duck()
                     latencyFiller.cancel()
                     bargeIn.beginHold()
                 }
-                _uiState.update { it.copy(phase = VoiceChatPhase.USER_SPEAKING) }
+                _uiState.update { it.copy(phase = VoiceChatPhase.USER_SPEAKING, turnDetail = null) }
             }
         }
 
@@ -430,8 +435,7 @@ class VoiceChatController internal constructor(
             if (sessionSeq.get() != mySession) return
             scope.launch(Dispatchers.Main.immediate) {
                 if (sessionSeq.get() != mySession) return@launch
-                // 500 ms of net speech: transcribe the opening now instead of waiting for the turn to end.
-                bargeIn.startProbe()
+                if (userSpeechActive) bargeIn.sustainedSpeech()
             }
         }
 
@@ -441,11 +445,15 @@ class VoiceChatController internal constructor(
             speechDurationMs: Long,
         ) {
             if (sessionSeq.get() != mySession) return
-            userSpeechActive = false
-            speechGate.settle()
-            transcribeJob?.cancel()
-            transcribeJob = scope.launch {
-                handleCapturedUtterance(mySession, pcm16Le, floatSamples, speechDurationMs)
+            scope.launch(Dispatchers.Main.immediate) {
+                if (sessionSeq.get() != mySession || _uiState.value.isMuted || !userSpeechActive) return@launch
+                userSpeechActive = false
+                // Count acoustic quiet while ASR runs. USER_SPEAKING still blocks new
+                // playback until its verdict, without adding a second wait after submit.
+                speechGate.settle()
+                bargeIn.awaitingTranscript()
+                _uiState.update { it.copy(turnDetail = VoiceTurnDetail.TRANSCRIBING) }
+                turns.end(VoiceClip(pcm16Le, floatSamples, speechDurationMs))
             }
         }
 
@@ -459,76 +467,40 @@ class VoiceChatController internal constructor(
         }
     }
 
-    private suspend fun handleCapturedUtterance(
+    private suspend fun handleTranscript(
         mySession: Int,
-        pcm16Le: ByteArray,
-        floatSamples: FloatArray,
+        transcript: String,
         speechDurationMs: Long,
+        wasDuringAi: Boolean,
+        error: Throwable?,
     ) {
-        val sttConfig = speechInput.settings.value.active
-        if (sttConfig == null || sessionSeq.get() != mySession) {
-            DebugLog.voiceStage("utterance dropped config=${sttConfig != null}")
-            bargeIn.resumeFromHold("no recognizer")
+        if (_uiState.value.isMuted || !_uiState.value.isActive) return
+        if (error != null) {
+            DebugLog.w(TAG, "Voice Chat STT failed", error)
+            val detail = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
+            emitSnackbar(appContext.getString(R.string.speech_input_failed, detail))
+        }
+        DebugLog.voiceStage("utterance speech=${speechDurationMs}ms chars=${transcript.length} duringAi=$wasDuringAi")
+        if (transcript.isBlank()) {
+            bargeIn.resumeFromHold("no speech")
             restorePhaseAfterNoSend(mySession)
             return
         }
-        val (wasDuringAi, alreadyHardCut) = synchronized(turnLock) { speechStartedDuringAi to hardInterruptedCurrentTurn }
-        // The whole utterance outranks the probe: drop any verdict still in flight.
-        bargeIn.cancelProbe()
-
-        if (speechDurationMs < 220L) {
-            if (wasDuringAi && !alreadyHardCut) bargeIn.resumeFromHold("too short ${speechDurationMs}ms")
-            restorePhaseAfterNoSend(mySession)
-            return
-        }
-
-        val transcript = try {
-            transcribeVoiceUtterance(sttConfig, speechInput, pcm16Le, floatSamples)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            DebugLog.w(TAG, "Voice Chat STT failed", e)
-            if (sessionSeq.get() == mySession) {
-                val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-                emitSnackbar(appContext.getString(R.string.speech_input_failed, detail))
-                if (wasDuringAi && !alreadyHardCut) bargeIn.resumeFromHold("STT failed")
-                restorePhaseAfterNoSend(mySession)
-            }
-            return
-        }
-
-        if (sessionSeq.get() != mySession) return
-        DebugLog.voiceStage("utterance speech=${speechDurationMs}ms chars=${transcript.length} duringAi=$wasDuringAi hardCut=$alreadyHardCut")
-
-        if (wasDuringAi && !alreadyHardCut) {
-            val action = VoiceBargeInClassifier.classify(transcript, speechDurationMs)
-            DebugLog.voiceStage("barge-in $action")
-            when (action) {
+        if (wasDuringAi) {
+            when (VoiceBargeInClassifier.classify(transcript, speechDurationMs)) {
                 BargeInAction.RESUME -> {
-                    bargeIn.resumeFromHold("backchannel or empty")
+                    bargeIn.resumeFromHold("backchannel")
                     restorePhaseAfterNoSend(mySession)
                     return
                 }
                 BargeInAction.STOP_ONLY -> {
                     bargeIn.commitHold("stop cue")
-                    _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
+                    _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING, turnDetail = null) }
+                    speechGate.settle()
                     return
                 }
-                BargeInAction.INTERRUPT_AND_SEND -> {
-                    bargeIn.commitHold("interrupt")
-                    if (transcript.isNotBlank()) {
-                        submitVoiceTurn(mySession, transcript)
-                    } else {
-                        _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
-                    }
-                    return
-                }
+                BargeInAction.INTERRUPT_AND_SEND -> bargeIn.commitHold("interrupt")
             }
-        }
-
-        if (transcript.isBlank()) {
-            restorePhaseAfterNoSend(mySession)
-            return
         }
         submitVoiceTurn(mySession, transcript)
     }
@@ -540,7 +512,6 @@ class VoiceChatController internal constructor(
         latencyFiller.cancel()
         replyPipelineArmed = false
         synchronized(turnLock) {
-            hardInterruptedCurrentTurn = true
             val excerpt = chunker.spokenExcerpt()
             if (excerpt.isNotEmpty()) {
                 currentTurnCutExcerpt = excerpt
@@ -560,7 +531,7 @@ class VoiceChatController internal constructor(
             isLoading.value -> VoiceChatPhase.THINKING
             else -> VoiceChatPhase.LISTENING
         }
-        _uiState.update { it.copy(phase = nextPhase) }
+        _uiState.update { it.copy(phase = nextPhase, turnDetail = null) }
         speechGate.settle()
     }
 
@@ -569,6 +540,7 @@ class VoiceChatController internal constructor(
         transcript: String,
     ) {
         if (sessionSeq.get() != mySession) return
+        _uiState.update { it.copy(turnDetail = VoiceTurnDetail.SUBMITTING) }
         if (isLoading.value) {
             // Sending a new turn is what interrupts the previous generation.
             stopGeneration()
@@ -578,20 +550,21 @@ class VoiceChatController internal constructor(
 
         val ownerId = currentConversationId.value ?: NEW_CHAT_WORKSPACE_ID
         val frameJpeg = liveVision.captureLatestFrameJpeg()
-        val attachmentIds = prepareVoiceTurnAttachments(
+        val prepared = prepareVoiceTurnAttachments(
             appContext = appContext,
             composer = composer,
             ownerId = ownerId,
             frameJpeg = frameJpeg,
         )
 
-        if (sessionSeq.get() != mySession) return
+        if (sessionSeq.get() != mySession || _uiState.value.isMuted) {
+            prepared.discardFrame()
+            return
+        }
 
         val ttsConfig = speechOutput.settings.value.active
         val lastAssistantId = messages.value.lastOrNull { it.isSpeakableAssistantRow() }?.id
         synchronized(turnLock) {
-            speechStartedDuringAi = false
-            hardInterruptedCurrentTurn = false
             speechQueue.beginTurn(lastAssistantId)
         }
         bargeIn.reset()
@@ -599,15 +572,20 @@ class VoiceChatController internal constructor(
         val accepted = composerSubmission.submit(
             ownerId = ownerId,
             text = transcript,
-            attachmentIds = attachmentIds,
+            attachmentIds = prepared.draftAttachmentIds,
+            inlineAttachments = listOfNotNull(prepared.frame),
         )
         if (!accepted) {
+            prepared.discardFrame()
             synchronized(turnLock) { speechQueue.abandon() }
-            _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
+            _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING, turnDetail = null) }
             return
         }
 
-        _uiState.update { it.copy(phase = VoiceChatPhase.THINKING) }
+        _uiState.update {
+            if (userSpeechActive || it.turnDetail == VoiceTurnDetail.TRANSCRIBING) it
+            else it.copy(phase = VoiceChatPhase.THINKING, turnDetail = null)
+        }
         if (ttsConfig != null) {
             armReplyPipeline()
             // One short line if the reply stays silent past the configured wait. Reply text only drops
@@ -747,11 +725,7 @@ class VoiceChatController internal constructor(
             thinkingChimeJob?.cancel()
             thinkingChimeJob = null
             _uiState.update {
-                if (it.isActive && it.phase != VoiceChatPhase.USER_SPEAKING) {
-                    it.copy(phase = VoiceChatPhase.AI_SPEAKING)
-                } else {
-                    it
-                }
+                if (it.isActive && it.phase != VoiceChatPhase.USER_SPEAKING) it.copy(phase = VoiceChatPhase.AI_SPEAKING) else it
             }
         } else {
             ttsSpectrum.reset()
@@ -783,16 +757,25 @@ class VoiceChatController internal constructor(
                 phase == VoiceChatPhase.AI_SPEAKING || phase == VoiceChatPhase.THINKING ||
                     ttsPipeline.isSpeaking || isLoading.value
             },
+            onStart = {
+                speechGate.markActive()
+                _uiState.update { it.copy(phase = VoiceChatPhase.USER_SPEAKING, turnDetail = null) }
+            },
+            onEnd = {
+                _uiState.update { it.copy(turnDetail = VoiceTurnDetail.TRANSCRIBING) }
+            },
+            onIdle = { restorePhaseAfterNoSend(mySession) },
             onLevel = { level ->
                 _uiState.update { it.copy(spectrumBars = synthesizeVoiceBarsFromLevel(level)) }
             },
-            onSubmit = { transcript -> submitVoiceTurn(mySession, transcript) },
+            onSubmit = { transcript ->
+                submitVoiceTurn(mySession, transcript)
+                speechGate.settle()
+            },
             onSession = { systemSttSession = it },
         )
         systemSttJob = scope.launch(Dispatchers.Main.immediate) { loop.run() }
     }
 
-    private companion object {
-        const val TAG = "VoiceChatController"
-    }
+    private companion object { const val TAG = "VoiceChatController" }
 }

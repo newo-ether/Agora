@@ -99,6 +99,7 @@ internal fun ChatComposerWithVoiceChatHost(
     onFileContentClick: (String, String) -> Unit,
     onPdfPagesClick: (List<String>, Int) -> Unit,
     extraBackdrop: @Composable () -> Unit = {},
+    voicePhaseLabelEnabled: Boolean = false,
     composerContent: @Composable (ComposerAttachmentIngress, ComposerVoiceChatEntry) -> Unit,
 ) {
     val voiceChat = LocalVoiceChat.current
@@ -150,6 +151,13 @@ internal fun ChatComposerWithVoiceChatHost(
             )
         },
         voiceChatCapsule = { VoiceSpectrumCapsule(state = voiceChatState) },
+        voiceChatDebugLabel = if (voicePhaseLabelEnabled && voiceChatState.isSessionOpen) {
+            buildString {
+                append(voiceChatState.phase.name)
+                voiceChatState.turnDetail?.let { append(" / ${it.name.lowercase()}") }
+                if (voiceChatState.isMuted) append(" / muted")
+            }
+        } else null,
         backdrop = {
             VoiceChatComposerBackdrop(
                 voiceChat = voiceChat,

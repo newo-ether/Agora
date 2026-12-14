@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
@@ -34,6 +35,7 @@ fun SettingsDeveloperPage(
     val coroutineScope = rememberCoroutineScope()
     val developerModeEnabled by viewModel.settings.developerOptionsEnabled.collectAsState()
     val debugModelEnabled by viewModel.settings.debugModelEnabled.collectAsState()
+    val voicePhaseLabelEnabled by viewModel.settings.voicePhaseLabelEnabled.collectAsState()
     var showCapturePage by rememberSaveable { mutableStateOf(false) }
     var showDisableDialog by rememberSaveable { mutableStateOf(false) }
     val exportFailedMessage = stringResource(R.string.developer_options_export_failed)
@@ -169,6 +171,37 @@ fun SettingsDeveloperPage(
                                             checked = debugModelEnabled,
                                             enabled = developerModeEnabled,
                                             onCheckedChange = viewModel.settings::setDebugModelEnabled,
+                                        )
+                                    },
+                                )
+                            },
+                            {
+                                SettingsItem(
+                                    modifier = Modifier.clickable(enabled = developerModeEnabled) {
+                                        viewModel.settings.setVoicePhaseLabelEnabled(!voicePhaseLabelEnabled)
+                                    },
+                                    headlineContent = {
+                                        Text(
+                                            stringResource(
+                                                R.string.developer_options_voice_phase_label,
+                                            ),
+                                        )
+                                    },
+                                    supportingContent = {
+                                        Text(
+                                            stringResource(
+                                                R.string.developer_options_voice_phase_label_description,
+                                            ),
+                                        )
+                                    },
+                                    leadingContent = {
+                                        Icon(Icons.Rounded.GraphicEq, contentDescription = null)
+                                    },
+                                    trailingContent = {
+                                        Switch(
+                                            checked = voicePhaseLabelEnabled,
+                                            enabled = developerModeEnabled,
+                                            onCheckedChange = viewModel.settings::setVoicePhaseLabelEnabled,
                                         )
                                     },
                                 )

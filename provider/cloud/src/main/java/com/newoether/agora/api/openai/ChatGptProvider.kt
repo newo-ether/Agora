@@ -71,18 +71,25 @@ internal const val CHATGPT_TOOL_NAMESPACE = "agora"
 
 /** Applies the ChatGPT-plan constraints to a request built by the shared Responses builder. */
 internal fun chatGptResponsesRequest(request: OpenAiResponsesRequest): OpenAiResponsesRequest {
+    val useDeveloperPrefix = usesInstructionSuffix(request.model)
     val instructions = mutableListOf<String>()
     val input = request.input.mapNotNull { item ->
         val type = item.string("type")
         when {
             type == "message" && item.string("role") == "system" -> {
+                if (useDeveloperPrefix) {
+                    return@mapNotNull JsonObject(item - "id" + ("role" to JsonPrimitive("developer")))
+                }
                 instructions += (item["content"] as? JsonArray).orEmpty()
                     .mapNotNull { (it as? JsonObject)?.string("text") }
                     .joinToString("\n")
                 null
             }
-            // Stateless requests cannot reference stored items, so reasoning survives only as
-            // encrypted content and every replayed item travels without its server id.
+            // A full WebSearchCall is an inline input object, not an item_reference.
+            // Its id is required by Responses. Legacy display-only snapshots without one
+            // stay in the timeline but cannot be reconstructed as a hosted call.
+            type == "web_search_call" -> item.takeUnless { it.string("id").isNullOrBlank() }
+            // Stateless reasoning can only be replayed with its encrypted content.
             type == "reasoning" && item.string("encrypted_content").isNullOrBlank() -> null
             type == "function_call" && item["namespace"] == null ->
                 JsonObject(item - "id" + ("namespace" to JsonPrimitive(CHATGPT_TOOL_NAMESPACE)))
@@ -106,6 +113,9 @@ internal fun chatGptResponsesRequest(request: OpenAiResponsesRequest): OpenAiRes
     }
     return request.copy(
         input = input,
+        // Match Codex ServiceTier::Fast.request_value(). The subscription endpoint
+        // can reject the public API alias "fast" even though both mean Fast.
+        serviceTier = if (request.serviceTier == "fast") "priority" else request.serviceTier,
         tools = grouped.ifEmpty { null },
         store = false,
         stream = true,
@@ -115,7 +125,6 @@ internal fun chatGptResponsesRequest(request: OpenAiResponsesRequest): OpenAiRes
         chatTemplateKwargs = null,
         reasoningEffort = null,
         thinkingBudget = null,
-        serviceTier = null,
         temperature = null,
         maxOutputTokens = null,
         topP = null,

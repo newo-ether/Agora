@@ -161,6 +161,14 @@ class AndroidPhoneDeviceTest {
         } finally { directory.deleteRecursively() }
     }
 
+    @Test fun privilegedEnterUsesTheStandardAndroidKeyCode() = runTest {
+        for (mode in listOf("shizuku", "root")) {
+            coEvery { privileged.command(mode, "input keyevent 66") } returns byteArrayOf()
+            AndroidPhoneDevice(context, mode, privileged).key("enter")
+            coVerify(exactly = 1) { privileged.command(mode, "input keyevent 66") }
+        }
+    }
+
     private suspend fun assertTreeFailure(mode: String, detail: String) {
         try {
             AndroidPhoneDevice(context, mode, privileged).nodes()

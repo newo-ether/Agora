@@ -2,6 +2,7 @@ package com.newoether.agora.viewmodel
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.content.FileProvider
 import com.newoether.agora.data.SpeechEngineType
@@ -10,11 +11,11 @@ import com.newoether.agora.model.AttachmentStorage
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.SelectedAttachment
 import com.newoether.agora.speech.CloudSpeechTranscriber
-import com.newoether.agora.speech.DuplexVoiceEngine
 import com.newoether.agora.speech.LiveVisionMode
+import com.newoether.agora.speech.VoiceCallInputRoute
+import com.newoether.agora.speech.VoiceCallOutputRoute
 import com.newoether.agora.speech.VoiceSpectrumAnalyzer
 import com.newoether.agora.speech.encodeWav
-import com.newoether.agora.speech.floatSamplesToPcm16
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,14 @@ enum class VoiceChatPhase {
     AI_SPEAKING,
 }
 
+/** Finer sub-states of one captured voice turn, surfaced in the developer phase label. */
+enum class VoiceTurnDetail {
+    /** The end-of-turn detector captured a complete sentence; transcription is running. */
+    TRANSCRIBING,
+    /** The transcript is being submitted as a conversation message. */
+    SUBMITTING,
+}
+
 /** UI-facing snapshot of Voice Chat for the bottom bar capsule and live vision overlays. */
 data class VoiceChatUiState(
     val phase: VoiceChatPhase = VoiceChatPhase.IDLE,
@@ -42,6 +51,7 @@ data class VoiceChatUiState(
     val cameraFacingFront: Boolean = false,
     val screenPreview: Bitmap? = null,
     val boundOwnerId: String? = null,
+    val turnDetail: VoiceTurnDetail? = null,
 ) {
     val isConnecting: Boolean get() = phase == VoiceChatPhase.CONNECTING
     val isActive: Boolean get() = phase != VoiceChatPhase.IDLE && phase != VoiceChatPhase.CONNECTING
@@ -50,6 +60,14 @@ data class VoiceChatUiState(
 
 /** Provides the ViewModel-scoped [VoiceChatController] to the composer and overlays. */
 val LocalVoiceChat = staticCompositionLocalOf<VoiceChatController?> { null }
+
+/** UI state for the in-call audio device switcher shown in the chat top bar. */
+internal data class VoiceAudioDeviceState(
+    val outputRoute: VoiceCallOutputRoute = VoiceCallOutputRoute.AUTO,
+    val inputRoute: VoiceCallInputRoute = VoiceCallInputRoute.AUTO,
+    val bluetoothConnected: Boolean = false,
+    val headsetConnected: Boolean = false,
+)
 
 internal fun synthesizeVoiceBarsFromLevel(level: Float): List<Float> {
     val clamped = level.coerceIn(0f, 1f)
@@ -82,54 +100,79 @@ internal suspend fun persistLiveVisionFrame(appContext: Context, jpegBytes: Byte
     }
 
 /**
- * Imports the latest live camera/screen snapshot (if any) into the composer draft for [ownerId]
- * and returns the ordered attachment IDs ready for [ConversationComposerSubmissionController.submit].
+ * Prepared content for one voice turn: the composer draft's existing attachment IDs (they ride
+ * through the normal draft pipeline) plus the latest live camera/screen frame, built ready-to-send
+ * so it joins the message without ever entering the draft (no composer chip flash before submit).
+ */
+internal data class VoiceTurnPreparation(
+    val draftAttachmentIds: List<String>,
+    val frame: SelectedAttachment?,
+) {
+    /** Deletes the persisted frame file when the turn's submission did not go through. */
+    fun discardFrame() {
+        frame?.localPath?.let { path -> runCatching { File(path).delete() } }
+    }
+}
+
+/**
+ * Persists the latest live camera/screen snapshot (if any) as a send-ready attachment and reads the
+ * composer draft's existing attachment IDs for [ownerId]. The frame is never imported into the
+ * draft; it rides alongside the message inline.
  */
 internal suspend fun prepareVoiceTurnAttachments(
     appContext: Context,
     composer: ConversationComposerController,
     ownerId: String,
     frameJpeg: ByteArray?,
-): List<String> {
-    var importedVisionFile: File? = null
+): VoiceTurnPreparation {
+    var frameFile: File? = null
     return try {
         composer.load(ownerId)
         try {
+            var frame: SelectedAttachment? = null
             if (frameJpeg != null && frameJpeg.isNotEmpty()) {
                 val saved = persistLiveVisionFrame(appContext, frameJpeg)
+                frameFile = saved
                 if (saved != null) {
-                    importedVisionFile = saved
-                    val attachment = SelectedAttachment(
-                        uri = FileProvider.getUriForFile(
-                            appContext,
-                            "${appContext.packageName}.fileprovider",
-                            saved,
-                        ).toString(),
-                        type = "image",
-                        storage = AttachmentStorage.APP_PRIVATE,
-                        fileName = saved.name,
-                        mimeType = "image/jpeg",
-                        fileSize = saved.length(),
-                        localPath = saved.absolutePath,
-                    )
-                    val admitted = composer.importAttachment(ownerId, attachment)
-                    if (!admitted) {
+                    frame = runCatching {
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(saved.absolutePath, bounds)
+                        SelectedAttachment(
+                            uri = FileProvider.getUriForFile(
+                                appContext,
+                                "${appContext.packageName}.fileprovider",
+                                saved,
+                            ).toString(),
+                            type = "image",
+                            storage = AttachmentStorage.APP_PRIVATE,
+                            fileName = saved.name,
+                            mimeType = "image/jpeg",
+                            fileSize = saved.length(),
+                            localPath = saved.absolutePath,
+                            pixelWidth = bounds.outWidth.takeIf { it > 0 },
+                            pixelHeight = bounds.outHeight.takeIf { it > 0 },
+                        )
+                    }.onFailure {
                         runCatching { saved.delete() }
-                        importedVisionFile = null
-                    }
+                        frameFile = null
+                    }.getOrNull()
                 }
             }
-            composer.state(ownerId).value.attachments.map(SelectedAttachment::localId)
+            VoiceTurnPreparation(
+                draftAttachmentIds = composer.state(ownerId).value.attachments
+                    .map(SelectedAttachment::localId),
+                frame = frame,
+            )
         } finally {
             withContext(NonCancellable) { composer.release(ownerId) }
         }
     } catch (e: CancellationException) {
-        importedVisionFile?.let { runCatching { it.delete() } }
+        frameFile?.let { runCatching { it.delete() } }
         throw e
     } catch (t: Throwable) {
         DebugLog.w("VoiceChatController", "Failed to prepare composer attachments for voice turn", t)
-        importedVisionFile?.let { runCatching { it.delete() } }
-        emptyList()
+        frameFile?.let { runCatching { it.delete() } }
+        VoiceTurnPreparation(emptyList(), null)
     }
 }
 
@@ -145,30 +188,4 @@ internal suspend fun transcribeVoiceUtterance(
     }
     SpeechEngineType.LOCAL -> speechInput.localEngine.transcribe(sttConfig, floatSamples).trim()
     SpeechEngineType.SYSTEM -> ""
-}
-
-/**
- * One-shot transcription of the live barge-in probe window. Returns an empty string when the
- * engine has no utterance in progress, the recognizer is unavailable, or the request fails: the
- * probe only ever decides whether to commit early, and a failed probe must stay a resume.
- */
-internal suspend fun transcribeProbeWindow(
-    engine: DuplexVoiceEngine?,
-    sttConfig: SpeechRecognitionConfig?,
-    speechInput: SpeechInputController,
-    windowMs: Long,
-): String {
-    if (engine == null || sttConfig == null) return ""
-    if (sttConfig.type == SpeechEngineType.SYSTEM) return ""
-    val samples = engine.recentUtteranceSamples(windowMs) ?: return ""
-    if (samples.isEmpty()) return ""
-    return try {
-        val pcm = withContext(Dispatchers.Default) { floatSamplesToPcm16(samples) }
-        transcribeVoiceUtterance(sttConfig, speechInput, pcm, samples)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (t: Throwable) {
-        DebugLog.w("VoiceChatController", "Barge-in probe transcription failed", t)
-        ""
-    }
 }

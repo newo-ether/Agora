@@ -109,6 +109,7 @@ class RemoteSourceIsolationTest {
         state.value = state.value.copy(adapterSelections = mapOf("device" to cli.id))
         assertEquals(owner, state.value.owner)
         assertNotEquals(original, state.value.payloadOwner)
+        assertNull(hydration.cachedMessage(original, groups.single()))
         assertNull(hydration.cachedMessage(state.value.payloadOwner!!, groups.single()))
         val imageNode = node.copy(activity = RemoteNodeActivity("tool", hasImage = true))
         state.value = snapshot().copy(messageGroups = projectRemoteTopology(listOf(imageNode), RemoteRuntime("idle")))

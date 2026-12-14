@@ -596,7 +596,27 @@ conversation title, user text and attachment summaries, assistant answer and tra
 and error content. Inline text versus Markdown-file transport, share selection, and Android chooser
 behavior remain transport/UI concerns and may not reintroduce private Thinking or tool payloads.
 
-### 8.13 Conversation Todo tools
+### 8.13 Conversation Plan tools
+
+The Plan group keeps the existing permission key `todo`. `goal_read` returns an objective
+and status or null. `goal_update` replaces that pair with a nonblank objective and one of
+`active`, `paused`, `blocked` or `complete`. An empty objective with `clear` removes it.
+The same authorized owner and Run/pass limits apply to both tools that mutate Plan.
+The session selector combines definitions from every provider in a group in registration order.
+With both features on, Plan lists `todo_read`, `todo_update`, `goal_read` and `goal_update`.
+The preview prices all four together for Android and WebUI. Disabling the session group removes
+its tools from requests and the enabled total. Keep the permitted definitions in the preview
+so the switch remains usable. Global feature switches and Low Context Mode still filter the preview.
+The default-on `planAfterCompact` option snapshots enabled, non-empty Plan fields at Compact
+admission. Only the nearest successful summary renders that immutable snapshot. Recompact replaces
+it. Historical summaries without a snapshot remain unchanged. Plan mutations never rewrite the
+summary or previously sent user inputs. Normal tool result rows carry their own changes.
+At the next new real user input, compare the admitted plan to this branch's snapshot, subsequent
+saved updates and successful Plan tool results. Persist only missing changes once on the owned
+input, including explicit clears, and project them before the input in provider requests. Replays
+and previews consume saved records without writing them. Filter every projection by current
+permissions and the injection switch. Never add this metadata to visible message bodies.
+
 `TodoToolProvider` exposes `todo_read` and `todo_update` through the ordinary tool executor for an
 opened conversation. One optional `conversations.todoJson` value owns the complete ordered list;
 it is conversation-scoped, not branch-scoped or reconstructed from tool history. Each item has
@@ -754,7 +774,7 @@ Compact success suppression, and exactly one final result after Compact/ordinary
 
 ## 9. Context assembly contract in module terms
 
-Global `todoEnabled` (default on), `subagentToolsEnabled` (default off), and `mcpToolsEnabled`
+Global `todoEnabled` and `goalEnabled` (both default on), `subagentToolsEnabled` (default off), and `mcpToolsEnabled`
 (default off) preferences are frozen with other permission switches when a generation context is
 captured. Request preparation and context-display projection may narrow delegation access for
 children but must never turn a disabled permission on. Compact narrows them to false. Disabling
@@ -890,10 +910,15 @@ later request.
 Immediately before each initial request, tool-continuation request, and transport retry is serialized,
 the request path must read the variable's current authorized value and compile the complete system
 prompt for that request. A later request in the same Run may therefore resolve different values.
-Exception for prompt-cache stability: `{active_memory}` and `{skill_catalog}` are read once when the
+Exception for prompt-cache stability: `{active_memory}`, `{memory_catalog}` and `{skill_catalog}` are read once when the
 Run's prompt template is captured and reused unchanged for every request of that Run (initial,
 tool-continuation and retry). Edits or access changes made during the Run apply from the next Run.
 The stored template still never persists a resolved value.
+The Android editor shows chips by default. Its plain view uses double braces around each
+variable name and a backslash to escape literal opening braces or another backslash.
+Both views share a text buffer and save structured template items. Only matching stock
+templates migrate to the memory catalog. It contains names and descriptions, respects
+saved-memory access and excludes file bodies.
 `{current_model_id}` resolves once per dispatch from the model selected for that request. The legacy
 `{model_id}` name remains a read-only compatibility alias for the same value. `{message_model_id}` is
 message-scoped: ordinary User and Assistant wrappers resolve it independently from each durable

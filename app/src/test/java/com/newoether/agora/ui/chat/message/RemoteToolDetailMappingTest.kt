@@ -5,6 +5,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RemoteToolDetailMappingTest {
+    @Test fun powershellPreservesCommandFormattingAndUsesNativeLanguage() {
+        val command = "if (Test-Path .) {\n    Get-ChildItem\n}"
+        for (source in listOf("filo", "claude-cli", "claude-desktop")) {
+            val mapped = map("PowerShell", args("command" to command), "ok", source = source)!!
+            assertEquals("powershell", mapped.codeArgument!!.language)
+            assertEquals(command, mapped.codeArgument!!.text)
+            assertEquals("ok", (mapped.body as ToolDetailBody.Shell).output)
+        }
+    }
+
     private fun args(vararg values: Pair<String, String>) = buildJsonObject { values.forEach { (key, value) -> put(key, value) } }.toString()
     private fun map(name: String, args: String, result: String? = null, state: String? = "succeeded", source: String = "filo") =
         mapRemoteToolDetail(source, name, args, result, state)

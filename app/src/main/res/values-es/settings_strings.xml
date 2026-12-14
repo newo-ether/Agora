@@ -106,6 +106,8 @@
     <string name="template_empty_hint">No hay elementos. Añade texto o variables abajo.</string>
     <string name="template_add_text">Añadir texto</string>
     <string name="template_add_variable">Añadir variable</string>
+    <string name="template_user_message">Mensaje del usuario</string>
+    <string name="template_assistant_reply">Respuesta del asistente</string>
     <string name="template_preview">Vista previa</string>
     <string name="template_preview_empty">(Vacío)</string>
     <string name="template_variable_picker_title">Elegir variable</string>
@@ -180,6 +182,7 @@
     <string name="gen_thinking_level_high">Alto</string>
     <string name="gen_thinking_level_minimal">Muy bajo</string>
     <string name="gen_thinking_level_xhigh">Muy alto</string>
+    <string name="gen_thinking_level_persistent">Persistente (24 h)</string>
     <string name="gen_thinking_level_max">Máximo</string>
     <string name="thinking_effort_label">Esfuerzo de razonamiento</string>
     <string name="thinking_effort_desc">Controla qué tan exhaustivamente razona el modelo antes de responder</string>

@@ -96,6 +96,7 @@ object ExportExtraSettings {
         obj["dynamicColor"]?.jsonPrimitive?.boolean?.let { sm.saveDynamicColor(it) }
         obj["blurEffectsEnabled"]?.jsonPrimitive?.boolean?.let { sm.saveBlurEffectsEnabled(it) }
         obj["reduceMotion"]?.jsonPrimitive?.boolean?.let { sm.saveReduceMotion(it) }
+        obj["messageNavigation"]?.jsonPrimitive?.boolean?.let { sm.saveMessageNavigation(it) }
         obj["openAiServiceTierEnabled"]?.jsonPrimitive?.boolean?.let {
             sm.saveOpenAiServiceTierEnabled(it)
         }

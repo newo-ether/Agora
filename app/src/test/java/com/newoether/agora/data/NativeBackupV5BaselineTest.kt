@@ -223,10 +223,16 @@ class NativeBackupV5BaselineTest {
 
     private companion object {
         const val MEDIA_ENTRY = "media/images/same.png"
-        // Shaped like a real export manifest, including keys the baseline does not read.
-        val MARKED_MANIFEST =
-            """{"agora_export_version":${NativeBackupFormat.CURRENT_VERSION},"app_version":"1.0","exported_at":"2026-09-27T05:14:46Z",""" +
-                """"categories":["conversations"],"has_api_keys":false,""" +
-                """"incremental_baseline":${NativeBackupFormat.INCREMENTAL_BASELINE_REVISION}}"""
+        // Exercise the production serializer with default encoding disabled. A hand-written
+        // marker would let all the reuse tests pass even if every actual export omitted it.
+        val MARKED_MANIFEST = Json.encodeToString(
+            DataExporter.ExportManifest(
+                version = NativeBackupFormat.CURRENT_VERSION,
+                appVersion = "1.0",
+                exportedAt = "2026-09-27T05:14:46Z",
+                categories = listOf("conversations"),
+                incrementalBaseline = NativeBackupFormat.INCREMENTAL_BASELINE_REVISION,
+            ),
+        )
     }
 }

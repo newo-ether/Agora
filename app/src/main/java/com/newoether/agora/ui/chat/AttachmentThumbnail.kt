@@ -409,7 +409,9 @@ private fun MessageMediaThumbnail(
                     if (showPlay) {
                         Icon(
                             Icons.Rounded.PlayArrow,
-                            contentDescription = "Play",
+                            contentDescription = androidx.compose.ui.res.stringResource(
+                                com.newoether.agora.R.string.media_play_content_description,
+                            ),
                             tint = Color.White,
                             modifier = Modifier
                                 .size(28.dp)

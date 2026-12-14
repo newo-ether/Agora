@@ -8,15 +8,19 @@
 - **User** 定义普通用户消息。
 - **Assistant** 定义普通助手消息。
 
-User 与 Assistant 各自包含且仅包含一个结构化 `Prompt` 项。它代表原始消息正文，不能删除、移动或重复插入。可以在它的上方或下方添加文本和变量。
+点**添加变量**可在光标处插入圆角标签。打开**纯文本**可以查看和编辑双大括号里的变量名。**用户消息正文**和**助手回复正文**标出原文插入的位置。这两份模板在保存时都需要各保留一个 `{{prompt}}`。
 
-上下文变量包括 `{time}`、`{date}`、`{sent_time}`、`{sent_date}`、`{active_memory}`、`{skill_catalog}`、`{current_model_id}` 与 `{message_model_id}`。`{current_model_id}` 表示本次请求选择的模型；`{message_model_id}` 按普通历史消息逐条解析为创建该消息的模型，没有模型身份时为空。旧 `{model_id}` 仍可读取，并等价于 `{current_model_id}`，但不再提供给新模板插入。
+复制或剪切变量标签时，剪贴板里会保留源码，例如 `{{date}}`。粘贴时，富文本模式会自动把当前模板支持的变量显示为标签，纯文本模式会保留双大括号。要在富文本里显示字面的变量名，可以粘贴 `\{{date}}`。
+
+允许访问已保存记忆并启用记忆工具后，`{{memory_catalog}}` 会列出记忆名称和描述。
+
+上下文变量包括 `{{time}}`、`{{date}}`、`{{sent_time}}`、`{{sent_date}}`、`{{active_memory}}`、`{{skill_catalog}}`、`{{current_model_id}}` 与 `{{message_model_id}}`。`{{current_model_id}}` 表示本次请求选择的模型；`{{message_model_id}}` 按普通历史消息逐条解析为创建该消息的模型，没有模型身份时为空。旧 `{{model_id}}` 仍可读取，并等价于 `{{current_model_id}}`，但不再提供给新模板插入。
 
 旧工具指南变量不再提供插入。自定义模板中若仍有残留，编辑器会显示为可删除的“未知”变量项，预览和实际请求都输出空串。打开编辑器不会改写已保存模板。
 
-变量在每次 Provider 请求实际出站前解析，包括初始请求、工具续轮与传输重试。`{active_memory}` 和 `{skill_catalog}` 在一轮回复开始时读取一次，该轮所有请求保持不变，以稳定提示缓存。回复过程中的修改在下一轮进入提示词；当前活跃记忆可通过 `active_memory_read` 读取。编辑器预览只使用示例值，不会冻结后续请求的变量值。
+变量在每次 Provider 请求实际出站前解析，包括初始请求、工具续轮与传输重试。`{{active_memory}}` 和 `{{skill_catalog}}` 在一轮回复开始时读取一次，该轮所有请求保持不变，以稳定提示缓存。回复过程中的修改在下一轮进入提示词；当前活跃记忆可通过 `active_memory_read` 读取。编辑器预览只使用示例值，不会冻结后续请求的变量值。
 
-普通生成的 system prompt 完全由所选结构化 System 模板定义。Agora 不会隐式追加记忆、技能、运行时元数据、工具指南或其他隐藏文本。默认模板以一个可编辑文本项开始，依次包含 Response、Tools、Memory、Skills、Past conversations、Web、Devices、Subagents and automation 和 Asking the user。这些段落不随工具启用情况裁剪；之后是技能目录，最后是活跃记忆。权限设置控制工具是否可用；删除模板变量就会移除对应内容。
+普通生成的 system prompt 完全由所选结构化 System 模板定义。Agora 不会隐式追加记忆、技能、运行时元数据、工具指南或其他隐藏文本。默认模板以一个可编辑文本项开始，依次包含 Response、Tools、Memory、Skills、Past conversations、Web、Devices、Subagents and automation 和 Asking the user。这些段落不随工具启用情况裁剪；之后是记忆目录和技能目录，最后是活跃记忆。权限设置控制工具是否可用；删除模板变量就会移除对应内容。
 
 User 与 Assistant 模板只应用于普通对话消息。工具消息、上下文压缩、标题生成和其他特殊生成路径继续使用各自的专用格式。编辑器只在点击保存时写入；离开有修改的编辑器会询问是否丢弃草稿。
 

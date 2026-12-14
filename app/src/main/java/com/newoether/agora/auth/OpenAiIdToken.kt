@@ -83,6 +83,15 @@ internal object OpenAiIdToken {
         return OpenAiIdentity(subject, payload.string("email"), plan)
     }
 
+    /** Display only. Never use these optional claims to establish identity or grant access. */
+    fun displayPlan(token: String?): String? {
+        val parts = token?.split('.') ?: return null
+        if (parts.size != 3) return null
+        val payload = runCatching { decodePart(parts[1]) }.getOrNull() ?: return null
+        return ((payload[AUTH_CLAIM] as? JsonObject)?.string("chatgpt_plan_type")
+            ?: payload.string("chatgpt_plan_type"))?.takeIf { it.isNotBlank() }
+    }
+
     private fun verifyWith(keys: JsonArray, kid: String?, signed: ByteArray, signature: ByteArray): Boolean =
         keys.mapNotNull { it as? JsonObject }
             .filter { it.string("kty") == "RSA" && (kid == null || it.string("kid") == kid) }

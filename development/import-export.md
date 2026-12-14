@@ -46,7 +46,17 @@ its complete ordered list independently of branch selection. Missing fields in o
 no Todo; an empty list normalizes to SQL null. Known malformed contents or statuses reject the
 conversation category during staging, before graph mutation. Accepted Todo tool writes advance the
 conversation's `dataChangedAt` atomically, so incremental backups cannot reuse an obsolete list.
-Todo is not part of portable Settings, message history, device-local unread state or public sharing.
+Current Todo state stays out of portable Settings, message bodies, unread state and public sharing.
+Room 52 adds nullable `messages.planSnapshotJson` for immutable Compact snapshots and subsequent
+input deltas. Native conversation archives preserve these private records separately from message
+text and validate them at restore. Older databases and archives leave this field null. They never
+backfill historical inputs from current conversation state.
+
+The nullable conversation goal (`goalJson`) follows the same portable, fork and watermark
+rules. Older archives have no goal. `goalEnabled` and `planAfterCompact` are independent
+portable settings, both defaulting to true on replacement when absent. A scheduled backup
+writes an explicit reuse marker even when it equals the serializer default. The first run
+after an unmarked archive rebuilds the baseline. Each new archive is independently restorable.
 
 Conversation subagent ownership and completion-outbox fields are portable metadata. Native export
 preserves the indexed parent link and exact completion. Import validates a one-level parent forest
@@ -155,6 +165,8 @@ this layout; only a current-version baseline is reusable, so an older archive ca
 portable fields.
 
 Automatic backups reuse the most recent valid `Agora_backup_*.agora` file as an optional baseline. A
+current writer must serialize `incremental_baseline` explicitly. An absent marker is untrusted,
+even in a current-format archive. The next export rebuilds it once before reuse can resume. A
 conversation whose `dataChangedAt` watermark is unchanged is raw-copied byte-for-byte from the
 baseline item entry, and its media entries are raw-copied without rescanning; changed or new
 conversations are re-exported. A baseline that is missing, corrupt, unreadable, older than the current
@@ -191,18 +203,18 @@ The following JSON field names are the complete current portable allowlist.
 | Group | Portable fields |
 | --- | --- |
 | Model selection | `selectedModel`, `customModels`, `enabledModels`, `modelAliases`, `modelProviderNames` |
-| Context | `contextTokenBudget`, `visualizeContextRollout`, `contextCompactEnabled`, `contextCompactModel`, `contextCompactPrompt`, `contextCompactRetainCount`, `contextCompactThresholdPercent` |
+| Context | `contextTokenBudget`, `visualizeContextRollout`, `contextCompactEnabled`, `contextCompactPreserveSystemPrompt`, `contextCompactModel`, `contextCompactPrompt`, `contextCompactRetainCount`, `contextCompactThresholdPercent` |
 | Provider and reasoning | `codeExecutionEnabled`, `googleSearchEnabled`, `thinkingEnabled`, `thinkingLevel`, `thinkingBudgetEnabled`, `thinkingBudgetTokens`, `openAiServiceTierEnabled`, `openAiServiceTier`, `openAiResponsesApiEnabled`, `anthropicCacheEnabled`, `anthropicCacheTtl`, `providerBaseUrls` |
 | Title generation | `titleGenerationEnabled`, `titleGenerationModel`, `titleGenerationPrompt`, `titleGenerationNotificationsEnabled` |
-| Tool access | `accessPastConversations`, `accessSavedMemories`, `accessActiveMemory`, `accessSkills`, `todoEnabled`, `subagentToolsEnabled`, `subagentDeleteEnabled`, `subagentMaxTotal`, `subagentMaxConcurrent`, `subagentEnabledModels`, `subagentRecommendedModel`, `subagentCapsuleDisplayMode` |
+| Tool access | `accessPastConversations`, `accessSavedMemories`, `accessActiveMemory`, `accessSkills`, `todoEnabled`, `goalEnabled`, `planAfterCompact`, `subagentToolsEnabled`, `subagentDeleteEnabled`, `subagentMaxTotal`, `subagentMaxConcurrent`, `subagentEnabledModels`, `subagentRecommendedModel`, `subagentCapsuleDisplayMode` |
 | Interaction | `askUserEnabled`, `askUserTimeoutMinutes` |
 | Search and embedding | `ragSearchEnabled`, `modelSearchMethod`, `manualSearchMethod`, `remoteEmbeddingModels`, `activeRemoteEmbeddingModelId`, `searchContextWindow`, `searchMatchLimit`, `ragThreshold`, `autoCacheEnabled`, `showUncachedNotification` |
 | Language, Web Search, and image generation | `appLanguage`, `webSearchEnabled`, `webSearchProvider`, `webSearchNumResults`, `webSearchBaseUrl`, `imageGenEnabled`, `imageGenModel`, `imageGenSize`, `autoUpdateCheck` |
 | Image quality | `imageQualityMode`, `imageQualityMaxLongEdge`, `imageQualityJpegQuality` |
 | Image transcription | `imageTranscriptionEnabled`, `imageTranscriptionEnabledModels`, `imageTranscriptionModel`, `imageTranscriptionBatchSize`, `imageTranscriptionPrompt` |
-| Shell, automation, custom Providers, and MCP | `shellEnabled`, `shellConfirmEnabled`, secret-free `shellDevices`, `automationToolsEnabled`, `exactExecutionEnabled`, `customProviders`, `providerList`, `hiddenProviderModels`, `mcpToolsEnabled`, secret-free `mcpServers` |
+| Shell, automation, custom Providers, and MCP | `shellEnabled`, `shellConfirmEnabled`, secret-free `shellDevices`, `automationToolsEnabled`, `automationWakeLockEnabled`, `exactExecutionEnabled`, `customProviders`, `providerList`, `hiddenProviderModels`, `mcpToolsEnabled`, secret-free `mcpServers` |
 | Proxy | `proxyEnabled`, `proxyType`, `proxyHost`, `proxyPort`, `proxyUsername`, `proxyBypass` |
-| Appearance | `showDocumentationFab`, `themeMode`, `amoledEnabled`, `colorScheme`, `dynamicColor`, `blurEffectsEnabled`, `reduceMotion`, `stickToBottom`, `parseInlineDollarMath`, `hapticsEnabled`, `detailedTokenUsage`, `toolCallDisplayMode`, `thinkingSegmentDisplayMode`, `autoExpandActiveGroup`, `schemeStyle` |
+| Appearance | `showDocumentationFab`, `themeMode`, `amoledEnabled`, `colorScheme`, `dynamicColor`, `blurEffectsEnabled`, `reduceMotion`, `stickToBottom`, `messageNavigation`, `parseInlineDollarMath`, `hapticsEnabled`, `detailedTokenUsage`, `toolCallDisplayMode`, `thinkingSegmentDisplayMode`, `autoExpandActiveGroup`, `autoWrapCodeBlocks`, `codeBlockFontSizeSp`, `schemeStyle` |
 | Custom font | `fontPreference`; `customFontName` only when `custom_font/font` is included. The device file path is never portable. |
 | Generation defaults | Nullable `defaultTemperature`, `defaultMaxTokens`, `defaultTopP`, `defaultFrequencyPenalty`, `defaultPresencePenalty` |
 | Prompt selection | Nullable `activeSystemPromptId` |

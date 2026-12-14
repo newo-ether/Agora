@@ -90,6 +90,24 @@ internal class RemoteSnapshotControlsTest : RemoteViewModelFixture() {
         vm.setVisible(false)
     }
 
+    @Test fun activeDesktopSnapshotRecoversIdleSendWithoutSubmittingTheDraft() = runTest(dispatcher) {
+        val vm = open(select = false)
+        coEvery { client.conversation(any(), any()) } returns
+            page(readCaps).copy(runtime = RemoteRuntime("notLoaded")) andThen page()
+        vm.selectSession(catalogSession.copy(status = "active"))
+        runCurrent()
+        assertFalse(vm.state.value.canSend)
+        advanceTimeBy(3000)
+        runCurrent()
+        assertTrue(vm.state.value.canSend)
+        advanceTimeBy(6000)
+        runCurrent()
+        coVerify(exactly = 2) { client.conversation(any(), any()) }
+        verify(exactly = 0) { client.events(any()) }
+        assertNoExecution()
+        vm.setVisible(false)
+    }
+
     @Test fun readonlyAndMissingDetailedGrantsCannotAdmitControl() = runTest(dispatcher) {
         val vm = open(select = false)
         for (grant in listOf(readCaps, null)) {

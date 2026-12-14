@@ -1,7 +1,6 @@
 package com.newoether.agora.speech
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -20,21 +19,20 @@ class BargeInCoordinatorTest {
         var commits = 0
         val holdOffs = mutableListOf<Long>()
 
-        fun coordinator(scope: kotlinx.coroutines.CoroutineScope, probe: suspend () -> String) =
+        fun coordinator(scope: kotlinx.coroutines.CoroutineScope) =
             BargeInCoordinator(
                 scope = scope,
                 suspendPlayback = { suspends++ },
                 resumePlayback = { resumes++ },
                 commitStop = { commits++ },
                 holdOffBargeIn = { holdOffs += it },
-                probeTranscript = probe,
             )
     }
 
     @Test
     fun holdSuspendsPlaybackOnceAndEveryResumeRestoresIt() = runTest {
         val rec = Recorder()
-        val bargeIn = rec.coordinator(backgroundScope) { "" }
+        val bargeIn = rec.coordinator(backgroundScope)
 
         bargeIn.beginHold()
         bargeIn.beginHold()
@@ -54,57 +52,35 @@ class BargeInCoordinatorTest {
     }
 
     @Test
-    fun probeCommitsOnlyForSubstantiveSpeech() = runTest {
+    fun sustainedSpeechRestartsTimeoutAtEndpoint() = runTest {
         val rec = Recorder()
-        var probeText = "嗯嗯"
-        val bargeIn = rec.coordinator(backgroundScope) { probeText }
-
+        val bargeIn = rec.coordinator(backgroundScope)
         bargeIn.beginHold()
-        bargeIn.startProbe()
-        runCurrent()
-        assertEquals(BargeInState.Idle, bargeIn.state)
-        assertEquals(1, rec.resumes)
+        bargeIn.sustainedSpeech()
+        advanceTimeBy(12_000)
+        assertEquals(BargeInState.Holding, bargeIn.state)
         assertEquals(0, rec.commits)
-
-        probeText = "等一下把第二个方案再讲细一点"
-        bargeIn.beginHold()
-        bargeIn.startProbe()
-        runCurrent()
-        assertEquals(BargeInState.Committed, bargeIn.state)
-        assertEquals(1, rec.commits)
+        bargeIn.awaitingTranscript()
+        advanceTimeBy(BargeInCoordinator.HOLD_TIMEOUT_MS + 1)
         assertEquals(1, rec.resumes)
-
-        // Committed is terminal until reset: no resume, no second commit.
-        assertFalse(bargeIn.resumeFromHold("late backchannel"))
-        bargeIn.commitHold("late interrupt")
-        assertEquals(1, rec.resumes)
-        assertEquals(1, rec.commits)
     }
 
     @Test
-    fun wholeUtteranceVerdictOutranksAnInFlightProbe() = runTest {
+    fun onlyConfirmedTranscriptCommitsAndOnlyOnce() = runTest {
         val rec = Recorder()
-        val bargeIn = rec.coordinator(backgroundScope) { awaitCancellation() }
-
+        val bargeIn = rec.coordinator(backgroundScope)
         bargeIn.beginHold()
-        bargeIn.startProbe()
-        runCurrent()
-        assertEquals(BargeInState.Holding, bargeIn.state)
-
-        bargeIn.cancelProbe()
-        runCurrent()
-        assertEquals(BargeInState.Holding, bargeIn.state)
-        assertEquals(0, rec.resumes)
-        assertEquals(0, rec.commits)
-
-        assertTrue(bargeIn.commitHold("interrupt"))
+        bargeIn.sustainedSpeech()
+        bargeIn.awaitingTranscript()
+        assertTrue(bargeIn.commitHold("final transcript"))
+        assertFalse(bargeIn.commitHold("duplicate"))
         assertEquals(1, rec.commits)
     }
 
     @Test
     fun unresolvedHoldResumesPlaybackAfterTheTimeout() = runTest {
         val rec = Recorder()
-        val bargeIn = rec.coordinator(backgroundScope) { awaitCancellation() }
+        val bargeIn = rec.coordinator(backgroundScope)
 
         bargeIn.beginHold()
         advanceTimeBy(BargeInCoordinator.HOLD_TIMEOUT_MS - 100L)
@@ -119,12 +95,12 @@ class BargeInCoordinatorTest {
     }
 
     @Test
-    fun failedProbeAndResetBothRestorePlayback() = runTest {
+    fun failedRecognitionAndResetBothRestorePlayback() = runTest {
         val rec = Recorder()
-        val bargeIn = rec.coordinator(backgroundScope) { error("recognizer down") }
+        val bargeIn = rec.coordinator(backgroundScope)
 
         bargeIn.beginHold()
-        bargeIn.startProbe()
+        bargeIn.resumeFromHold("STT failure")
         runCurrent()
         assertEquals(BargeInState.Idle, bargeIn.state)
         assertEquals(1, rec.resumes)
@@ -140,7 +116,7 @@ class BargeInCoordinatorTest {
     @Test
     fun committedHoldNeverResumesOnTimeout() = runTest {
         val rec = Recorder()
-        val bargeIn = rec.coordinator(backgroundScope) { awaitCancellation() }
+        val bargeIn = rec.coordinator(backgroundScope)
 
         bargeIn.beginHold()
         bargeIn.commitHold("stop cue")

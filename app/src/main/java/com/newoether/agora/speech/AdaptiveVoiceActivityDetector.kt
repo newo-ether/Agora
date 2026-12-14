@@ -30,11 +30,12 @@ internal data class FrameVoiceActivity(
 }
 
 /**
- * Energy-based voice activity detection that follows the room instead of assuming a level.
+ * Combines Silero confidence with room noise and an optional playback reference.
  *
  * A fixed threshold cannot serve both a quiet room and a room with a fan, and a Silero probability
  * threshold near 0.7 mangles the quiet opening of a word spoken over the assistant's own voice. This
- * detector keeps a noise floor in dBFS and fires when a frame rises far enough above it:
+ * detector tracks a dBFS floor. Strong idle speech can start even at low SNR. Playback
+ * additionally needs acoustic separation. Missing scores fall back to the energy gate.
  *
  * - The floor uses a fast-rise, slow-fall EMA. Upward tracking is quick ([FLOOR_RISE_ALPHA]) so a
  *   fan or an air conditioner that slowly gets louder is absorbed within a second or two and can
@@ -76,6 +77,10 @@ internal class AdaptiveVoiceActivityDetector(
     private var enterRunFrames = 0
     private var exitRunFrames = 0
     private var voicedNow = false
+    private var framesWithoutVoice = 0
+    private var lastPlayback = false
+    private var recentRise = 0
+    private var lastLevel = SILENCE_FLOOR_DB
     /** Slow average of `microphone dB - reference dB`, i.e. how much of the reply comes back. */
     private var echoPathDb = ECHO_PATH_INITIAL_DB
 
@@ -85,6 +90,10 @@ internal class AdaptiveVoiceActivityDetector(
 
     fun reset() {
         initialized = false
+        framesWithoutVoice = 0
+        lastPlayback = false
+        recentRise = 0
+        lastLevel = SILENCE_FLOOR_DB
         floorDb = SILENCE_FLOOR_DB
         noiseFloorDb = SILENCE_FLOOR_DB
         echoPathDb = ECHO_PATH_INITIAL_DB
@@ -102,6 +111,8 @@ internal class AdaptiveVoiceActivityDetector(
         frame: ShortArray,
         duringPlayback: Boolean,
         referenceLevelDb: Float? = null,
+        speechProbability: Float? = null,
+        utteranceActive: Boolean = false,
     ): FrameVoiceActivity {
         val levelDb = frameLevelDb(frame)
         if (!initialized) {
@@ -122,10 +133,42 @@ internal class AdaptiveVoiceActivityDetector(
             idleExitMarginDb
         }
 
-        // Onset needs a short run above the enter line; offset needs a short run below the exit one.
-        if (excessDb > enterMargin) enterRunFrames++ else enterRunFrames = 0
+        // Never inherit a permissive idle onset when the loudspeaker comes on.
+        if (lastPlayback != duringPlayback && !utteranceActive) {
+            enterRunFrames = 0
+            voicedNow = false
+        }
+        lastPlayback = duringPlayback
+        val probability = speechProbability?.takeIf { it in 0f..1f }
+        if (levelDb - lastLevel > 2f) recentRise = 5 else if (recentRise > 0) recentRise--
+        lastLevel = levelDb
+        framesWithoutVoice = if (probability != null && probability < TAIL_PROBABILITY) {
+            (framesWithoutVoice + 1).coerceAtMost(8)
+        } else 0
+        val aboveNoise = excessDb > enterMargin
+        val audible = levelDb > -72f
+        // A speaker's own echo is also speech to Silero. During playback insist on acoustic
+        // separation. At idle a confident voice can be clear even with a very small SNR.
+        // A sudden high-energy step (e.g. fan switching on) can produce a weak probability
+        // spike. Reserve rise-assisted onset for low-SNR speech, never for a large step.
+        val enter = when {
+            probability == null -> aboveNoise
+            !audible -> false
+            duringPlayback -> aboveNoise && probability >= PLAYBACK_PROBABILITY
+            else -> probability >= ONSET_PROBABILITY ||
+                (probability >= WEAK_ONSET_PROBABILITY && recentRise > 0 && excessDb in 1f..16f)
+        }
+        // A weak syllable can sustain the current word. Never let a fan with a high absolute
+        // level keep it alive. Require fresh evidence after a gap, even inside a longer turn.
+        val sustain = when {
+            probability == null -> excessDb > exitMargin
+            !audible -> false
+            duringPlayback -> probability >= TAIL_PROBABILITY && excessDb > exitMargin
+            else -> probability >= TAIL_PROBABILITY && (probability >= 0.36f || excessDb > 0.8f)
+        }
+        if (enter) enterRunFrames++ else enterRunFrames = 0
         if (voicedNow) {
-            if (excessDb > exitMargin) {
+            if (sustain) {
                 exitRunFrames = 0
             } else if (++exitRunFrames >= EXIT_CONFIRM_FRAMES) {
                 voicedNow = false
@@ -140,7 +183,7 @@ internal class AdaptiveVoiceActivityDetector(
 
         return FrameVoiceActivity(
             voiced = voicedNow,
-            soft = excessDb > softMarginDb,
+            soft = excessDb > softMarginDb || (probability ?: 0f) >= TAIL_PROBABILITY,
             levelDb = levelDb,
             baselineDb = baselineDb,
         )
@@ -191,6 +234,9 @@ internal class AdaptiveVoiceActivityDetector(
     ) {
         val suspectedVoice = excessDb > softMarginDb
         floorDb = when {
+            // A sudden noise step must not take minutes to become the new room floor.
+            !duringPlayback && framesWithoutVoice >= 6 && levelDb > floorDb ->
+                floorDb + FLOOR_RISE_ALPHA * (levelDb - floorDb)
             suspectedVoice && duringPlayback && !hasEchoReference ->
                 floorDb + (FLOOR_ECHO_ALPHA * (levelDb - floorDb)).coerceIn(0f, FLOOR_ECHO_STEP_DB)
             suspectedVoice -> floorDb + FLOOR_SPEECH_ALPHA * (levelDb - floorDb)
@@ -213,6 +259,10 @@ internal class AdaptiveVoiceActivityDetector(
         /** Hysteresis applied during playback; idle hysteresis is [IDLE_EXIT_MARGIN_DB]. */
         private const val ENTER_EXIT_GAP_DB = 4f
 
+        private const val ONSET_PROBABILITY = 0.52f
+        private const val WEAK_ONSET_PROBABILITY = 0.34f
+        private const val PLAYBACK_PROBABILITY = 0.48f
+        private const val TAIL_PROBABILITY = 0.18f
         const val IDLE_ENTER_MARGIN_DB = 8f
         const val IDLE_EXIT_MARGIN_DB = 4.5f
         const val PLAYBACK_ENTER_MARGIN_DB = 10f

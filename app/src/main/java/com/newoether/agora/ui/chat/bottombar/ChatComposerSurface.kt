@@ -16,6 +16,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,7 @@ internal fun ChatComposerSurface(
     voiceChatLeading: @Composable () -> Unit = {},
     voiceChatTrailing: @Composable () -> Unit = {},
     voiceChatCapsule: @Composable () -> Unit = {},
+    voiceChatDebugLabel: String? = null,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -191,6 +193,20 @@ internal fun ChatComposerSurface(
                         ) {
                             voiceChatTrailing()
                         }
+                    }
+
+                    // Gated by BuildConfig.VOICE_DEBUG_LABEL: show the live VoiceChatPhase just
+                    // above the capsule so state-machine transitions can be followed by eye.
+                    if (!voiceChatDebugLabel.isNullOrBlank()) {
+                        Text(
+                            text = voiceChatDebugLabel,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .offset(y = -(capsuleHeight + 2.dp))
+                                .zIndex(3f),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
 
                     Surface(

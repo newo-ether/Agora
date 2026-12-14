@@ -4,7 +4,6 @@ import com.newoether.agora.api.ProviderConfig
 import com.newoether.agora.api.resolveRequest
 import com.newoether.agora.api.util.ContextTokenEstimator
 import com.newoether.agora.api.util.tokens.FixedContextComposition
-import com.newoether.agora.util.Constants
 
 /** Owns fixed-context pricing for preview and Compact using the dispatch tool-definition source. */
 internal class GenerationContextAccounting(
@@ -41,12 +40,7 @@ internal class GenerationContextAccounting(
     )
 
     fun includesAssistantReasoning(config: GenerationConfig, context: GenerationContext): Boolean =
-        config.replayReasoningInHistory || (
-            !config.responsesApiEnabled && config.thinkingEnabled &&
-                (config.providerName == Constants.PROVIDER_DEEPSEEK ||
-                    com.newoether.agora.api.openai.isDeepSeekModel(config.modelId)) &&
-                definitions(config, context).isNotEmpty()
-            )
+        config.includesAssistantReasoning { definitions(config, context).isNotEmpty() }
 
     suspend fun resolvedFixedContextTokenCost(
         config: GenerationConfig,
@@ -82,3 +76,12 @@ internal class GenerationContextAccounting(
         )
     }
 }
+
+/** DeepSeek consumes reasoning for all tool-bearing requests, including server-only search. */
+internal inline fun GenerationConfig.includesAssistantReasoning(hasClientTools: () -> Boolean): Boolean =
+    replayReasoningInHistory || (
+        !responsesApiEnabled && thinkingEnabled &&
+            (com.newoether.agora.data.supportsDeepSeekSearch(providerName) ||
+                com.newoether.agora.api.openai.isDeepSeekModel(modelId)) &&
+            (openAiWebSearchEnabled || hasClientTools())
+        )

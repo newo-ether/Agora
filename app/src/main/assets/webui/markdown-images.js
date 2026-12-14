@@ -39,14 +39,19 @@ export function GalleryViewer({ preview, setPreview }) {
 
 function MarkdownImage({ node, url, label }) {
   const [state, setState] = useState(url ? "loading" : "failed");
+  const [attempt, setAttempt] = useState(0);
   const [preview, setPreview] = useState(null);
   const settle = next => {
     if (next === "loaded") node.dataset.mediaReady = ""; else delete node.dataset.mediaReady;
     setState(next);
   };
   return html`<button type="button" class="tool-image markdown-device-image square" data-state=${state}
-    aria-label=${label} disabled=${state !== "loaded"} onClick=${() => setPreview(galleryFrom(node))}>
-    ${url && html`<img src=${url} alt=${label} onLoad=${() => settle("loaded")} onError=${() => settle("failed")} />`}
+    aria-label=${state === "failed" ? t.retry : label} disabled=${!url || state === "loading"} onClick=${() => {
+      if (state === "loaded") return setPreview(galleryFrom(node));
+      settle("loading");
+      setAttempt(current => current + 1);
+    }}>
+    ${url && html`<img key=${attempt} src=${attempt ? url + "&retry=" + attempt : url} alt=${label} onLoad=${() => settle("loaded")} onError=${() => settle("failed")} />`}
     <span class="tool-image-overlay loading"><${CircularProgress} size=${28} stroke=${3} label=${t.loading} /></span>
     <span class="tool-image-overlay failed tool-image-failed" role="img" aria-label=${t.attachmentUnavailable}>${icon(ICON_BROKEN_IMAGE)}</span>
   </button><${GalleryViewer} preview=${preview} setPreview=${setPreview} />`;

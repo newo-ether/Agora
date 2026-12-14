@@ -257,6 +257,9 @@ Revised 2026-11-22 (owner-approved): request ledger, statistics-card layout, in-
 
 ## Appearance defaults
 
+- Motion & Feedback groups Reduce Motion and Haptic Feedback. Chat Display starts with Stick to
+  Bottom, Message Scroll Buttons and Blur Effects. Reordering retains the existing preference keys.
+
 - When no appearance preference has been persisted, the app uses the Forest color scheme with the
   Tonal Spot scheme style and keeps Dynamic Color disabled.
 - Startup placeholders, invalid stored color-scheme fallbacks, and theme defaults must resolve to
@@ -280,6 +283,18 @@ Revised 2026-11-22 (owner-approved): request ledger, statistics-card layout, in-
 - AMOLED follows the portable Settings contract in `import-export.md`. Verification covers both
   endpoints, unchanged container/content roles, all presets/styles, default-off behavior, locale
   parity, and complete export/restore/Replace wiring. Device visual acceptance remains owner-tested.
+
+## System prompt editor
+
+Rich and plain views edit one source with identical body typography. The field consumes leftover
+vertical drag and fling distance.
+Material decoration surrounds the scrollable text, and rounded variable backgrounds track the actual
+glyph layout. The Plain Text switch has one pill-shaped hit area including its label. The picker uses
+the Settings Memory document icon for Memory Catalog. Picker, chip and preview identify the user
+message or assistant reply for the current role. Each message template still requires one `{{prompt}}`.
+
+Copy and cut use the exact selected source, including escapes. Both modes paste into the same
+source buffer. Only rich mode renders recognized, unescaped markers as labels.
 
 ## Structure and spacing
 
@@ -396,6 +411,28 @@ in the existing editor. Source links retain the established external-link icon a
 - Search Settings places `Show Uncached Notification` directly below Auto Cache only while Auto
   Cache is disabled. Its default-on stored value is retained while hidden; enabling Auto Cache hides
   the row rather than changing that value.
+
+## Welcome provider selection
+
+Show ChatGPT Account, DeepSeek Account and Local first. Follow with hosted providers,
+Ollama, saved custom providers and Custom. Both browser accounts use the same welcome
+card and 36 dp brand icon as the API key form. Place the full-width sign-in, cancel or
+sign-out action below the title. Account details remain in Settings.
+
+## Recommended local models
+
+Local onboarding and new local chat and embedding editors offer Recommended Models alongside
+the existing file picker. The two welcome buttons share their width. Each editor opens a standard
+Settings child page from a row without a trailing chevron. Keep the two catalogs separate.
+Show the name, quantization and size or progress. Omit repository links, license lines and footer notes. Download directly in the row,
+crossfading the action into a circular indicator. Tap the ring to pause, then resume or cancel
+in place. Pause retains partial bytes and Cancel removes them. Offer a default-off mmproj checkbox
+only for chat models with a matching pinned projector. Show the extra size and combined progress.
+Both files must pass verification before handoff to onboarding or the editor. A text model alone
+does not enable vision. Verify length,
+GGUF header and SHA-256 against the pinned revision before handing the file to the active
+draft. Discarding a draft releases its files. Welcome adds a model without deleting earlier
+ones. Saving a recommended embedding leaves selection and indexing to the user.
 
 ## Conversation Search model editors
 

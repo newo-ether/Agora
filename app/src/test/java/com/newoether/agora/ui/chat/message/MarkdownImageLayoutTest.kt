@@ -36,6 +36,7 @@ import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.model.ImageWidth
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import org.junit.Assert.assertEquals
@@ -53,6 +54,42 @@ import org.robolectric.annotation.Config
 class MarkdownImageLayoutTest {
     @get:Rule val compose = createComposeRule()
     @After fun resetImageLoader() { Coil.reset() }
+
+    @Test fun remoteAngleWrappedUnicodePathsDisplayDownloadedImages() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val label = context.getString(com.newoether.agora.R.string.tool_view_image)
+        val keys = (1..7).map { "E:/Documents/%E6%A8%A1%E5%9E%8B-%E6%8B%93%E6%89%91/$it.png" }
+        val images = mutableStateOf(keys.associateWith { MarkdownImage() })
+        val content = (1..7).joinToString("\n\n") {
+            val path = "E:/Documents/模型-拓扑/$it.png"
+            "## 模型 $it\n\n![整体](<$path>)\n\n[查看高清原图](<$path>)"
+        }
+        compose.setContent {
+            MaterialTheme {
+                val assets = rememberChatMarkdownAssets(
+                    textColor = MaterialTheme.colorScheme.onSurface,
+                    inlineImages = images.value,
+                )
+                Column(Modifier.width(320.dp).verticalScroll(rememberScrollState())) {
+                    MarkdownTextContent(content, assets.renderContext, immediate = true)
+                }
+            }
+        }
+        compose.waitForIdle()
+        val bitmap = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
+        val downloaded = keys.mapIndexed { index, key ->
+            val file = File(context.cacheDir, "download-$index.png")
+            file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            key to MarkdownImage(ToolImageAttachment(file.path, "image/png", file.length()))
+        }.toMap()
+        bitmap.recycle()
+        compose.runOnIdle { images.value = downloaded }
+        compose.waitForIdle()
+        val rendered = compose.onAllNodesWithContentDescription(label, useUnmergedTree = true)
+        assertEquals(7, rendered.fetchSemanticsNodes().size)
+        rendered[0].assertIsDisplayed()
+        assertEquals(7, compose.onAllNodesWithText("查看高清原图").fetchSemanticsNodes().size)
+    }
 
     @Test fun twoConsecutiveImagesReserveSeparateViewports() = verifyLayout(320f, 1f)
 

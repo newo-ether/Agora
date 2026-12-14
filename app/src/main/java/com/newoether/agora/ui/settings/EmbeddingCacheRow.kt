@@ -34,6 +34,7 @@ import com.newoether.agora.viewmodel.rowPhase
 internal fun rememberEmbeddingCacheActionSize(): DpSize {
     val measurer = rememberTextMeasurer()
     val labelSizes = listOf(
+        stringResource(R.string.cache_stop_action),
         stringResource(R.string.recache_action),
         stringResource(R.string.cache_action),
     ).map { label ->
@@ -61,28 +62,37 @@ internal fun rememberEmbeddingCacheActionSize(): DpSize {
 /** Cache progress text for one model, without the model type prefix. */
 @Composable
 internal fun embeddingCacheLabel(cacheRow: EmbeddingCacheRowSnapshot?): String? =
-    when (cacheRow.rowPhase()) {
-        EmbeddingCacheRowPhase.LOADING -> stringResource(R.string.loading_label)
-        // Caching states its own progress as a percentage of the same pair the indicator draws.
-        EmbeddingCacheRowPhase.CACHING -> cacheRow?.cachingCached?.let { shown ->
-            val total = requireNotNull(cacheRow.indexableTotal)
-            val percent = ((cacheRow.cachingFraction ?: 0f) * 100).toInt()
-            "$shown/$total ($percent%)"
-        }
-            // A run that started before its counts arrived has no progress to state yet. It
-            // still has to say it is working, or the row would show only a spinning indicator.
-            ?: stringResource(R.string.loading_label)
-        EmbeddingCacheRowPhase.CACHE -> {
-            val cached = requireNotNull(cacheRow?.cached)
-            val total = requireNotNull(cacheRow.indexableTotal)
-            "${total - cached} ${stringResource(R.string.not_cached)} ($cached/$total)"
-        }
-        EmbeddingCacheRowPhase.RECACHE -> {
-            val cached = cacheRow?.cached
-            "${stringResource(R.string.cached)} ($cached/${cacheRow?.indexableTotal})"
-        }
-        null -> null
+    embeddingCacheLabel(cacheRow.rowPhase(), cacheRow)
+
+/** Progress text for an explicit phase; the status line fades between phases, not counts. */
+@Composable
+internal fun embeddingCacheLabel(
+    phase: EmbeddingCacheRowPhase?,
+    cacheRow: EmbeddingCacheRowSnapshot?,
+): String? = when (phase) {
+    EmbeddingCacheRowPhase.LOADING -> stringResource(R.string.loading_label)
+    // Caching states its own progress as a percentage of the same pair the indicator draws.
+    EmbeddingCacheRowPhase.CACHING -> cacheRow?.cachingCached?.let { shown ->
+        val total = requireNotNull(cacheRow.indexableTotal)
+        val percent = ((cacheRow.cachingFraction ?: 0f) * 100).toInt()
+        if (cacheRow.retryWaiting) {
+            stringResource(R.string.cache_retry_waiting) + " ($shown/$total)"
+        } else "$shown/$total ($percent%)"
     }
+        // A run that started before its counts arrived has no progress to state yet. It
+        // still has to say it is working, or the row would show only a spinning indicator.
+        ?: stringResource(R.string.loading_label)
+    EmbeddingCacheRowPhase.CACHE -> {
+        val cached = requireNotNull(cacheRow?.cached)
+        val total = requireNotNull(cacheRow.indexableTotal)
+        "${total - cached} ${stringResource(R.string.not_cached)} ($cached/$total)"
+    }
+    EmbeddingCacheRowPhase.RECACHE -> {
+        val cached = cacheRow?.cached
+        "${stringResource(R.string.cached)} ($cached/${cacheRow?.indexableTotal})"
+    }
+    null -> null
+}
 
 /** "Remote · 12/40 (30%)" style status line shown under a model in the list. */
 @Composable
@@ -92,18 +102,21 @@ internal fun EmbeddingModelStatusText(model: EmbeddingModelConfig, cacheRow: Emb
     } else {
         stringResource(R.string.embedding_type_local)
     }
+    // Only the phase gets a crossfade: the counter inside one phase updates in place, so a
+    // live indexing run stays legible instead of re-fading on every published count.
     Crossfade(
-        targetState = listOfNotNull(typeLabel, embeddingCacheLabel(cacheRow)).joinToString(" · "),
+        targetState = cacheRow.rowPhase(),
         animationSpec = tween(250),
         label = "embeddingCacheStatus-${model.id}",
-    ) { status ->
-        Text(status)
+    ) { phase ->
+        Text(listOfNotNull(typeLabel, embeddingCacheLabel(phase, cacheRow)).joinToString(" · "))
     }
 }
 
 /** Progress ring for the model row; the Cache / Re-cache actions live in the row's menu. */
 @Composable
 internal fun EmbeddingCacheProgress(cacheRow: EmbeddingCacheRowSnapshot?) {
+    if (cacheRow?.retryWaiting == true) return
     val phase = cacheRow.rowPhase()
     if (phase != EmbeddingCacheRowPhase.LOADING && phase != EmbeddingCacheRowPhase.CACHING) return
     val fraction = cacheRow?.cachingFraction
@@ -120,13 +133,14 @@ internal fun EmbeddingCacheProgress(cacheRow: EmbeddingCacheRowSnapshot?) {
     }
 }
 
-/** Cache / Re-cache button, or a progress ring while counts load or caching runs. */
+/** Reserve one stable slot for Cache, Re-cache, Stop, and initial loading. */
 @Composable
 internal fun EmbeddingCacheAction(
     modelId: String,
     cacheRow: EmbeddingCacheRowSnapshot?,
     size: DpSize,
     onCache: () -> Unit,
+    onStopCache: () -> Unit,
     onRecache: () -> Unit,
 ) {
     val visualPhase = cacheRow.rowPhase()
@@ -139,19 +153,11 @@ internal fun EmbeddingCacheAction(
         ) { phase ->
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 when (phase) {
-                    EmbeddingCacheRowPhase.CACHING -> {
-                        // Determinate only when the row has real counts to divide; otherwise
-                        // the fraction would be invented.
-                        val fraction = cacheRow?.cachingFraction
-                        if (fraction == null) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
-                        } else {
-                            CircularProgressIndicator(
-                                progress = { fraction },
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 3.dp,
-                            )
-                        }
+                    EmbeddingCacheRowPhase.CACHING -> TextButton(
+                        enabled = visualPhase == phase,
+                        onClick = onStopCache,
+                    ) {
+                        Text(stringResource(R.string.cache_stop_action), maxLines = 1, softWrap = false)
                     }
                     EmbeddingCacheRowPhase.LOADING ->
                         CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp)

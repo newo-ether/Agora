@@ -24,6 +24,8 @@ internal fun rememberContextProjectionInvalidationKey(
     val imageGenModel by settings.imageGenModel.collectAsState()
     val automationToolsEnabled by settings.automationToolsEnabled.collectAsState()
     val todoEnabled by settings.todoEnabled.collectAsState()
+    val goalEnabled by settings.plan.goalEnabled.collectAsState()
+    val planAfterCompact by settings.plan.planAfterCompact.collectAsState()
     val subagentToolsEnabled by settings.subagentToolsEnabled.collectAsState()
     val subagentDeleteEnabled by settings.subagentDeleteEnabled.collectAsState()
     val enabledModels by settings.enabledModels.collectAsState()
@@ -35,6 +37,8 @@ internal fun rememberContextProjectionInvalidationKey(
     val mcpToolsEnabled by settings.mcpToolsEnabled.collectAsState()
     val mcpServers by viewModel.mcpServerSnapshots.collectAsState()
     val activeMemoryRevision by viewModel.memoryManager.activeMemoryRevision.collectAsState()
+    val memoryCatalogRevision by viewModel.memoryManager.catalogRevision.collectAsState()
+    val selectedPlan by viewModel.currentPlan.collectAsState()
     val skillCatalogRevision by viewModel.skillManager.catalogRevision.collectAsState()
     return requestConfiguration + listOf(
         activePromptId,
@@ -49,6 +53,8 @@ internal fun rememberContextProjectionInvalidationKey(
         imageGenModel,
         automationToolsEnabled,
         todoEnabled,
+        goalEnabled,
+        planAfterCompact,
         subagentToolsEnabled,
         subagentDeleteEnabled,
         enabledModels,
@@ -60,6 +66,8 @@ internal fun rememberContextProjectionInvalidationKey(
         mcpToolsEnabled,
         mcpServers,
         activeMemoryRevision,
+        memoryCatalogRevision,
+        selectedPlan,
         skillCatalogRevision,
     )
 }

@@ -195,6 +195,7 @@ internal class NativeConversationGraphImporter(
                     subagentResultStatus = conversation.subagentResultStatus,
                     // Restored work is dormant and must not trigger fresh paid generations.
                     subagentDeliveredResultId = conversation.subagentResultId,
+                    goalJson = com.newoether.agora.model.PlanGoal.decode(conversation.goalJson)?.encode(),
                     todoJson = com.newoether.agora.model.ConversationTodo.encode(
                         com.newoether.agora.model.ConversationTodo.decode(conversation.todoJson),
                     ),
@@ -260,7 +261,7 @@ internal class NativeConversationGraphImporter(
         )
     }
 
-    private fun ExportMessageEntity.toMessageEntity(
+    private fun NativeExportMessageEntity.toMessageEntity(
         restoredMedia: RestoredMedia,
         assignment: PlannedMessageAssignment,
         recoveredRunIds: Set<String>,
@@ -305,6 +306,7 @@ internal class NativeConversationGraphImporter(
             outputTokenCount = outputTokenCount,
             reasoningTokenCount = reasoningTokenCount,
             generationDurationMs = generationDurationMs?.takeIf { it > 0 },
+            responseDetailsJson = com.newoether.agora.model.ResponseDetails.decode(responseDetailsJson)?.encode(),
             status = if (
                 assignment.runId in recoveredRunIds &&
                 parsedParticipant == Participant.MODEL &&
@@ -344,6 +346,9 @@ internal class NativeConversationGraphImporter(
             runSequence = assignment.runSequence,
             consumedAtPass = assignment.consumedAtPass,
             sourceJson = MessageSource.sanitizeImported(sourceJson, parsedParticipant),
+            planSnapshotJson = planSnapshotJson?.let {
+                com.newoether.agora.model.PlanSnapshot.decode(it).encode()
+            },
         )
     }
 
@@ -367,7 +372,7 @@ internal class NativeConversationGraphImporter(
                 }
                 reader.beginArray()
                 while (reader.hasNext()) {
-                    val exported = importJson.decodeFromJsonElement<ExportMessageEntity>(
+                    val exported = importJson.decodeFromJsonElement<NativeExportMessageEntity>(
                         importJson.readNativeGraphValue(reader)
                     )
                     if (exported.conversationId in availableConversationIds) {
@@ -410,7 +415,7 @@ internal class NativeConversationGraphImporter(
                 }
                 reader.beginArray()
                 while (reader.hasNext()) {
-                    val exported = importJson.decodeFromJsonElement<ExportMessageEntity>(
+                    val exported = importJson.decodeFromJsonElement<NativeExportMessageEntity>(
                         importJson.readNativeGraphValue(reader)
                     )
                     if (exported.conversationId in headers.availableConversationIds) {
@@ -734,37 +739,6 @@ internal class NativeConversationGraphImporter(
         val maxCycles: Int? = LoopPolicy.DEFAULT_MAX_CYCLES,
         val active: Boolean = true,
         val revision: Long = 0L
-    )
-
-    @Serializable
-    private data class ExportMessageEntity(
-        val id: String,
-        val conversationId: String,
-        val parentId: String? = null,
-        val text: String,
-        val images: List<String> = emptyList(),
-        val thoughts: String? = null,
-        val thoughtTitle: String? = null,
-        val tokenCount: Int = 0,
-        val inputTokenCount: Int? = null,
-        val cachedInputTokenCount: Int? = null,
-        val cacheWriteInputTokenCount: Int? = null,
-        val uncachedInputTokenCount: Int? = null,
-        val outputTokenCount: Int? = null,
-        val reasoningTokenCount: Int? = null,
-        val generationDurationMs: Long? = null,
-        val status: String = "SUCCESS",
-        val participant: String = "MODEL",
-        val timestamp: Long,
-        val thoughtTimeMs: Long? = null,
-        val modelName: String? = null,
-        val toolCallJson: String? = null,
-        val attachmentMeta: String? = null,
-        val runId: String? = null,
-        val runSequence: Long? = null,
-        val consumedAtPass: Int? = null,
-        /** Added in backup v6; absent in older archives. */
-        val sourceJson: String? = null,
     )
 
     private fun ExportRunEntity.toArchivedSnapshot() = ArchivedRunSnapshot(

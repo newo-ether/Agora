@@ -269,10 +269,10 @@ class AgoraForegroundService : Service() {
             val manager = context.getSystemService(NotificationManager::class.java)
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Generation",
+                context.getString(R.string.foreground_generation_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Ongoing notification while Agora is generating"
+                description = context.getString(R.string.foreground_generation_channel_description)
                 setShowBadge(false)
                 setSound(null, null)
             }
@@ -330,10 +330,10 @@ class AgoraForegroundService : Service() {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val channel = NotificationChannel(
                 COMPLETION_CHANNEL_ID,
-                "Response Ready",
+                context.getString(R.string.response_ready_channel_name),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Shown when a response finishes generating"
+                description = context.getString(R.string.response_ready_channel_description)
                 setShowBadge(true)
                 setSound(
                     RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),

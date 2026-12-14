@@ -52,6 +52,7 @@ internal data class NativeExportChatEntity(
     val subagentResultStatus: String? = null,
     val subagentDeliveredResultId: String? = null,
     val todoJson: String? = null,
+    val goalJson: String? = null,
     val selectedBranchesJson: String? = null,
     val systemPromptId: String? = null,
     val modelId: String? = null,
@@ -125,6 +126,7 @@ internal data class NativeExportMessageEntity(
     val outputTokenCount: Int? = null,
     val reasoningTokenCount: Int? = null,
     val generationDurationMs: Long? = null,
+    val responseDetailsJson: String? = null,
     val status: String = "SUCCESS",
     val participant: String = "MODEL",
     val timestamp: Long,
@@ -137,4 +139,5 @@ internal data class NativeExportMessageEntity(
     val consumedAtPass: Int? = null,
     /** Added in backup v6; absent in older archives. */
     val sourceJson: String? = null,
+    val planSnapshotJson: String? = null,
 )

@@ -1,0 +1,10 @@
+<resources>
+    <string name="gguf_recommended">Recommended Models</string>
+    <string name="gguf_chat">Local Chat</string>
+    <string name="gguf_search">Semantic Search</string>
+    <string name="gguf_verifying">Verifying SHA-256…</string>
+    <string name="gguf_space">Free up storage to download this model.</string>
+    <string name="gguf_integrity">File verification failed. Download again.</string>
+    <string name="gguf_failed">Download interrupted. Check your connection and try again.</string>
+    <string name="gguf_resume">Resume</string>
+</resources>

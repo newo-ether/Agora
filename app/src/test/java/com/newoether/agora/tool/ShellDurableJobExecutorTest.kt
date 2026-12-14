@@ -38,6 +38,22 @@ class ShellDurableJobExecutorTest {
     }
 
     @Test
+    fun listDefaultsToOneBoundedPageAndClampsOversizedRequests() = runTest {
+        mockkConstructor(ConchBackend::class)
+        try {
+            coEvery { anyConstructed<ConchBackend>().listJobs(any(), any()) } returns """{"jobs":[]}"""
+            val context = GenerationContext(shellDevices = listOf(ShellDeviceConfig(name = "server", serverUrl = "http://localhost")))
+            executor.listShellJobs("""{"server":"server","description":"Default page"}""", context)
+            executor.listShellJobs("""{"server":"server","description":"Zero limit","limit":0}""", context)
+            executor.listShellJobs("""{"server":"server","description":"Oversized","limit":500}""", context)
+            coVerify(exactly = 2) { anyConstructed<ConchBackend>().listJobs(0, 10) }
+            coVerify(exactly = 1) { anyConstructed<ConchBackend>().listJobs(0, 100) }
+        } finally {
+            unmockkConstructor(ConchBackend::class)
+        }
+    }
+
+    @Test
     fun onlyConchTerminalStatesFinishPolling() {
         listOf("succeeded", "failed", "timed_out", "stopped", "interrupted").forEach { state ->
             assertTrue(executor.isTerminalJobPayload("""{"state":"$state"}"""))

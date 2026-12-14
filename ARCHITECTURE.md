@@ -4,14 +4,14 @@ This document describes the current repository architecture. It intentionally av
 line counts and exhaustive file inventories because those became stale faster than the
 contracts they were meant to explain.
 
-Normative development behavior is indexed by `.harness/PROJECTS.md`. Before changing Agora, read
-`development/README.md` and every applicable module contract; for message generation, Run
+The [development index](development/README.md) links the maintained module contracts.
+For message generation, Run
 boundaries, Provider context, Compact, and Regenerate, `development/message-generation.md` is the
 authoritative contract when older descriptive prose conflicts.
 
 ## 1. System shape
 
-Agora is a single-module Android application built with Kotlin, Jetpack Compose,
+Agora is a multi-module Android application built with Kotlin, Jetpack Compose,
 coroutines, Room, DataStore, WorkManager, OkHttp, and a small native layer.
 
 ```text
@@ -27,7 +27,7 @@ ChatViewModel ── MessageGenerationController ── ConversationStateRegistr
    │                    ▼
    │               LlmProvider implementations
    │
-   ├── ConversationRepository ── Room (v22)
+   ├── ConversationRepository ── Room
    ├── SettingsRepository ───── DataStore
    └── MemoryManager / attachment files / export and backup files
 ```
@@ -49,7 +49,13 @@ those instances instead of building competing stacks.
 |---|---|
 | `app/src/main/java/.../ui` | Compose screens, message rendering, settings, tasks, media |
 | `app/src/main/java/.../viewmodel` | Conversation state, message generation, branching, import/export |
-| `app/src/main/java/.../api` | Provider protocol adapters and streaming event model |
+| `core/model` | Shared message, tool, model and usage types |
+| `core/contracts` | Provider request and streaming contracts |
+| `core/presentation` | Shared message segment grouping and display rules |
+| `data/database` | Room entities, DAO declarations, migrations and transaction boundaries |
+| `provider/cloud` | Cloud protocols, request validation, stream parsing and usage mapping |
+| `app/src/main/java/.../remote` | Filo access, session controls, native history and media hydration |
+| `app/src/main/java/.../speech` | Capture, speech detection, turn boundaries and playback support |
 | `app/src/main/java/.../tool` | Memory, RAG, web, shell, image, and automation tools |
 | `app/src/main/java/.../data` | Room, DataStore, backup, import/export, attachment ownership |
 | `app/src/main/java/.../mcp` | MCP transports, protocol client, server registry, and tool discovery |
@@ -65,7 +71,7 @@ those instances instead of building competing stacks.
 | `docs` | User-facing MkDocs documentation |
 
 There are two store flavors, `fdroid` and `play`. The application currently targets
-Android API 36, supports API 24 and newer, and builds arm64 native artifacts.
+Android API 36, supports API 26 and newer, and builds arm64 native artifacts.
 
 ## 3. State ownership
 
@@ -342,6 +348,53 @@ Haptics follow interaction meaning:
 - ordinary stream ticks, tool state transitions, and terminal cleanup do not stack
   duplicate pulses on top of it.
 
+### Main chat and Remote
+
+The two screens share a presentation layer. Their sources of truth differ.
+
+| UI | Main chat | Remote |
+|---|---|---|
+| Timeline | Selected local branch and live Run | Verified Filo session, groups of native message IDs and revisions |
+| Ask User | Local pending requests | Current native question and turn, with replies bound to that request |
+| Todo | Conversation checklist | Optional structured plan for the current turn |
+| Goal | Conversation objective and status | Independent thread objective and status |
+
+`ConversationInteractionHost` owns drafts, paging, folding and reveal events.
+`ConversationToolsRow` measures the floating controls above the composer and reports
+the space needed for messages and the scroll button. Both progress capsules use
+`ConversationTodoBar` and its sheet. A Goal can outlive multiple turn plans.
+
+Room 51 adds an optional conversation goal. Goal and Todo writes share the active Run/pass
+check and the Plan permission group. The next Run can project its frozen plan immediately
+after the last successful summary. This projection never changes the stored summary.
+Remote uses the ordering of each authoritative overlapping packet, including delayed
+messages. Its window estimate alone cannot identify compacted messages.
+
+Only an outstanding question can submit an answer. An earlier structured reply
+becomes a read-only `MessageSource.askUser` after its fragments are joined.
+
+`RemoteViewModel` binds control operations to the selected access path. History
+access and live control are separate capabilities. `RemoteMessageHydration` checks
+the payload owner and revisions before reusing cached content. Generated images
+use the native tool image reader when the card appears. A remote path in a tool
+result is display metadata. See [Remote sessions](development/remote-sessions.md).
+
+### Voice calls
+
+For streaming capture, `StreamingVadStateMachine` buffers audio before speech
+confirmation and applies stricter detection during playback. Smart Turn evaluates
+candidate endpoints. `VoiceTurnAssembler` serializes recognition, joins speech
+that resumes during transcription and withholds incomplete turns on failure.
+`VoiceChatController` coordinates the playback hold, transcript classification
+and decision to resume reading or send the interruption. System speech recognition
+uses a separate loop. Keep the session check at asynchronous boundaries so an
+old callback cannot submit into a later call.
+
+Read-aloud and streaming playback share the speech preprocessor. It removes private
+citation markers before speech chunking. Streaming holds incomplete markers, consumes
+symbol-only spans without enqueueing them and preserves the remaining audio queue when
+a cloud engine explicitly reports that a fragment cannot be synthesized.
+
 ## 6. Providers and tools
 
 `LlmProvider` implementations cover OpenAI-compatible endpoints, Anthropic, Gemini,
@@ -349,6 +402,20 @@ Ollama, and on-device llama.cpp. Provider-specific parsing stays inside each ada
 generation code consumes only normalized events. `ProviderPassRunner` is the common one-request
 closure boundary: its result carries conversation, owner, Run, durable pass, and effect identity,
 and malformed or duplicate completed tool metadata cannot authorize execution.
+
+### OpenAI-family request boundaries
+
+`GenerationApiPathBuilder` supplies the conversation ID as `prompt_cache_key`
+for OpenAI and ChatGPT Account. A custom OpenAI endpoint follows its cache switch.
+For GPT-6.2 and later, OpenAI and opted-in relays use a leading developer message
+on Chat Completions and Responses. ChatGPT Account applies its own stateless
+Responses adapter. GPT-5.6+ Responses requests keep automatic history reuse
+and mark the end of the leading developer block where supported. ChatGPT Account
+on GPT-6.3 Astra sends the key alone. Other explicit marker rejections are remembered
+per provider, endpoint and model for six hours in process. Room stores the requested and
+reported service tiers and retention alongside usage when available. Keep
+guidance once, preserve tool order and count reported cache reads separately from writes. See [provider output](development/provider-output.md)
+and the request captures in `McpPromptCacheWireTest`.
 
 Tool providers are capability-oriented:
 
@@ -365,14 +432,9 @@ provider, and signatures must never be replayed into another provider protocol.
 
 ## 7. Persistence
 
-Room database version 22 contains six entities:
-
-- `conversations`;
-- `runs`;
-- `messages`;
-- `embeddings`;
-- `tasks`;
-- `loops`.
+The [Room schema](app/schemas/com.newoether.agora.data.local.ChatDatabase/50.json)
+at version 50 covers chat and automation, settings transfer, semantic indexing,
+attachment ownership, maintenance work and usage accounting.
 
 Room stores Run ancestry/status/pass state, the conversation graph, selected message and Run
 branches, durable streaming checkpoints, automation state, and embedding metadata. The unique
@@ -381,18 +443,23 @@ branches, durable streaming checkpoints, automation state, and embedding metadat
 and expected pass, validates a one-to-one ordered request/result batch, and treats only an exact
 complete replay of the same message ids as idempotent. Partial or conflicting replay fails closed.
 Migrations are explicit and schema snapshots are committed under `app/schemas`; v16→v17
-introduced Runs, and the current chain continues through v22.
+introduced Runs. `ChatDatabase.CURRENT_VERSION` identifies the active schema.
 
 The local persistence declarations are split by responsibility without creating competing DAOs:
 
 - `ChatEntities.kt` contains Room entities, converters, query projections, and pure tool-round
   validation;
-- `ChatDao.kt` is the sole `@Dao`, extends the two stateless declaration surfaces below, and owns
+- `ChatDao.kt` is the sole `@Dao`, inherits specialized query interfaces and owns
   common graph/Run/embedding/export declarations plus cross-domain transactions;
 - `ChatContextCompactDao.kt` owns only atomic same-row fresh-Run Recompact substitution, target-only
   Compact deletion, necessary graph rewiring, and their narrow declarations;
 - `ChatAutomationDao.kt` owns the inherited Task and Loop row declarations;
-- `ChatDatabase.kt` is only the v22 Room composition root and migration chain.
+- `ChatDatabase.kt` owns Room composition, migrations and transaction dispatch.
+
+The [semantic index](development/semantic-search.md) tracks pending work and
+progress per model. Stop pauses that model locally and cancels its work chain.
+Stored vectors, pending work and the global auto-cache setting survive. Manual
+Cache resumes missing entries. Re-cache requests a rebuild.
 
 DataStore holds user settings, provider/model configuration, per-model native context windows
 discovered during provider sync, API-key references, appearance,
@@ -434,8 +501,7 @@ The native layer exposes:
 - the F-Droid PRoot bridge.
 
 The F-Droid sandbox runs commands with concurrent output collection and an actual
-wall-clock timeout. The shared glob matcher is implemented without API-26-only
-`java.nio.file` APIs so the API 24 minimum remains real.
+wall-clock timeout.
 
 Remote shell supports Conch HTTP jobs and direct SSH with host-key trust. Conch requests use signed ephemeral-key/AES-GCM application-layer protection when an API key is configured; blank-key servers receive plain JSON and rely on HTTPS for transport confidentiality. Commands start as durable jobs: foreground execution is a bounded wait
 on the same process, and a timeout returns its job id instead of killing or replaying it. Separate
@@ -465,12 +531,14 @@ Use the repository scripts from the project root:
 .\build.ps1
 ```
 
-`build.ps1` is the required release gate because it configures the Android SDK and
-runs the repository's expected unit-test/build workflow. Deployment is a separate, explicitly
-authorized operation and is not part of the architecture or validation gate.
+`build.ps1` configures the Android SDK and runs the local test and build workflow.
+For reproducible GitHub releases, use the signed `agora-fdroid-release` artifact
+from [Build APK](.github/workflows/build.yml) at the release tag's exact commit.
+Check package, version, signing certificate and file digest before distribution.
+Deploy the same bytes to test a published release.
 
 Every handwritten Kotlin source in main, test, flavor, and build-logic source sets is limited to
-999 physical lines by `verifyKotlinFileSize`. The task is wired into Gradle `check`, Android
+800 physical lines by `verifyKotlinFileSize`. The task is wired into Gradle `check`, Android
 `preBuild`, `build.ps1`, and CI. Generated/build output, caches, and the vendored `thirdparty` tree
 are excluded; the temporary migration baseline is empty. The exact counting and baseline rules are
 documented in `development/kotlin-source-size-policy.md`.

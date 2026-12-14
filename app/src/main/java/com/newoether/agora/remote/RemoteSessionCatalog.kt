@@ -1,5 +1,29 @@
 package com.newoether.agora.remote
 
+/**
+ * The last catalog one device+adapter pair served; returning to a tab repaints from it and a
+ * background refresh replaces it silently.
+ */
+internal data class SessionCatalogCache(val sessions: List<RemoteSession>, val cursor: String?)
+
+/** Keeps the last catalog per device+adapter so a tab switch repaints without a skeleton flash. */
+internal class SessionCatalogCaches {
+    private val entries = mutableMapOf<String, SessionCatalogCache>()
+
+    /** Null once the selected source is gone from the device or marked unavailable. */
+    fun get(deviceId: String, selected: RemoteAdapter, devices: List<RemoteDevice>): SessionCatalogCache? {
+        val device = devices.firstOrNull { it.id == deviceId } ?: return null
+        if (device.multiAdapter &&
+            (device.adapters.none { it.id == selected.id } || selected.state == "unavailable")) return null
+        return entries["$deviceId/${selected.id}"]
+    }
+
+    fun put(deviceId: String?, adapterId: String, sessions: List<RemoteSession>, cursor: String?) {
+        if (deviceId == null) return
+        entries["$deviceId/$adapterId"] = SessionCatalogCache(sessions, cursor)
+    }
+}
+
 /** A successful catalog page is authoritative for membership, including native archives. */
 internal fun List<RemoteSession>.replaceCatalogPage(cursor: String?, page: RemoteSessionPage): List<RemoteSession> {
     val first = indexOfFirst { it.listCursor == cursor }

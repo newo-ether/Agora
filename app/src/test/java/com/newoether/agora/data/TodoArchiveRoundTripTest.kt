@@ -70,17 +70,22 @@ class TodoArchiveRoundTripTest {
                 return file
             }
             val first = export("first.agora")
-            assertEquals(initial, restoredTodo(first))
+            val goal = com.newoether.agora.model.PlanGoal("Ship", "active").encode()
+            assertEquals(0, dao.updateConversationGoal("c", goal, "r", 1, 2L))
+            assertEquals(1, dao.updateConversationGoal("c", goal, "r", 2, 2L))
+            assertEquals(goal, restored(export("goal.agora", first)).goalJson)
+            assertEquals(null, restored(first).goalJson)
+            assertEquals(initial, restored(first).todoJson)
             val changed = ConversationTodo.encode(listOf(ConversationTodoItem("After", "completed")))
             assertEquals(1, dao.updateConversationTodo("c", changed, "r", 2, 2L))
             val incremental = export("incremental.agora", first)
-            assertEquals(changed, restoredTodo(incremental))
+            assertEquals(changed, restored(incremental).todoJson)
             assertEquals(1, dao.updateConversationTodo("c", null, "r", 2, 3L))
-            assertEquals(null, restoredTodo(export("cleared.agora", incremental)))
+            assertEquals(null, restored(export("cleared.agora", incremental)).todoJson)
         }
     }
 
-    private suspend fun restoredTodo(file: File): String? =
+    private suspend fun restored(file: File) =
         NativeBackupArchive.open(FileInputStream(file).channel).use { archive ->
             NativeConversationGraphSource.open(archive, NativeBackupFormat.CURRENT_VERSION, temporaryFolder.root).use { source ->
                 val importer = NativeConversationGraphImporter(
@@ -91,7 +96,7 @@ class TodoArchiveRoundTripTest {
                     importer.readConversationGraphHeaders(
                         stream, DataImporter.ImportStrategy.REPLACE,
                         NativeConversationMediaRestorer.RestoredMedia(emptyMap(), emptyMap(), emptyMap(), emptyList()),
-                    ) { it }.conversations.single().todoJson
+                    ) { it }.conversations.single()
                 }
             }
         }

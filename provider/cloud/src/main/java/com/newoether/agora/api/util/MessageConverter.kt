@@ -164,7 +164,13 @@ internal fun convertToOpenAiMessages(
             parts.add(OpenAiContentPart(type = "text", text = "Continue"))
         }
 
+        val hosted = msg.segments?.lastOrNull {
+            it.toolName == "deepseek_search" && it.responseOutputItems.isNotEmpty()
+        }
         entries.add(OpenAiMessage(
+            responseOutputItems = hosted?.responseOutputItems,
+            responseOutputItemProvider = hosted?.responseOutputItemProvider,
+            responseOutputItemModel = hosted?.let { msg.modelName },
             role = if (msg.participant == Participant.USER) "user" else "assistant",
             content = parts,
             reasoningContent = if (forwardAssistantReasoning && msg.participant != Participant.USER) {

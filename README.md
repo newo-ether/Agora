@@ -42,12 +42,17 @@ Agora is an open-source Android client for using your own model accounts and end
 
 ## Features
 
-- **Ten built-in provider types:** OpenAI, Anthropic, Google Gemini, DeepSeek, Qwen/DashScope, OpenRouter, OpenCode Go, Groq, Ollama, and Local llama.cpp; custom endpoints support OpenAI-compatible, Google, or Anthropic protocols.
+- **Providers:** OpenAI, ChatGPT Account, Anthropic, Google Gemini, DeepSeek, DeepSeek Account, Qwen/DashScope, OpenRouter, OpenCode Go, Groq, Ollama and Local llama.cpp. Custom endpoints support OpenAI-compatible, Google and Anthropic protocols.
+- **Remote:** Connect to [Filo](https://github.com/newo-ether/filo) for Codex and Claude sessions. View native history, answer pending questions and follow reported plans and goals. Controls vary by session.
+- **Voice calls:** Streaming speech detection, transcription and read-aloud with interruption handling.
 - **Tree-structured conversations:** edit or regenerate earlier messages without discarding alternative branches.
-- **Token-budget context:** model-aware estimated-token budgets (the selected model's native window sets the maximum where metadata is available, and users can still deliberately choose a smaller budget) plus non-destructive Compact capsules that retain a verbatim recent suffix.
+- **Plan:** track one Goal and a Todo checklist per conversation. Open either capsule to see details. Settings → Plan controls each tool and whether the latest Compact summary carries the plan into the next request.
+- **Prompt templates:** insert variables as inline chips or switch to plain text with double braces. The default memory catalog lists saved names and descriptions when access is enabled.
+- **Token-budget context:** 4K–1M estimated-token budgets and non-destructive Compact capsules that retain a verbatim recent suffix.
 - **Agentic tools:** web search, memory, past-conversation RAG, image generation, MCP servers, Tasks/Loops, remote shell/files, durable Conch jobs, and an F-Droid Alpine sandbox.
-- **Local intelligence:** GGUF chat models and local embeddings through llama.cpp.
-- **Portable data:** versioned `.agora` ZIP archives, ChatGPT/Claude imports, and scheduled backups.
+- **Local intelligence** — Import your own GGUF or choose Recommended Models during setup or in a new local model editor. Downloads show size, license and source before you start. Agora verifies the file before use. Vision needs a compatible projector.
+- **Message Navigation** — In Android chat and Remote, scroll to reveal the top, previous user message, next user message and bottom buttons. Hide them in Settings → Appearance. More → Message Navigation opens the full-screen index of both sides of the conversation. Very long messages open in a searchable reader.
+- **Portable data:** versioned `.agora` ZIP archives, ChatGPT/Claude imports, and scheduled backups that reuse unchanged conversations and media from a compatible archive.
 - **Customizable UI:** Material 3 themes, fonts, haptics, thinking/tool presentation, and 12 explicit interface languages plus system default.
 
 Conch application-layer encryption is enabled when an API key is configured. A blank-key Conch endpoint sends plain JSON and should use HTTPS. External providers and tools receive only the data needed for the feature you invoke; see the privacy documentation for the full boundary.

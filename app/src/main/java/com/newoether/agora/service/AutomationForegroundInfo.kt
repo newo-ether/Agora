@@ -98,7 +98,7 @@ object AutomationForegroundInfo {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Automation",
+                context.getString(R.string.automation_channel_name),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 description = context.getString(R.string.automation_notification_channel_desc)

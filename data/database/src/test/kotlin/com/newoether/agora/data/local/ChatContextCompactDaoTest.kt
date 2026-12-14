@@ -56,7 +56,7 @@ class ChatContextCompactDaoTest {
         )
         val selectedRuns = slot<String>()
         coEvery {
-            dao.beginRecompactContextCompact(any(), any(), any(), any())
+            dao.beginRecompactContextCompact(any(), any(), any(), any(), any())
         } coAnswers { callOriginal() }
         coEvery { dao.getMessage(compact.id) } returns compact
         coEvery { dao.getMessage(source.id) } returns source
@@ -71,6 +71,7 @@ class ChatContextCompactDaoTest {
                 oldRun.id,
                 replacementRun.id,
                 "new/model",
+                """{"todos":[]}""",
             )
         } returns 1
         coEvery { dao.reparentRunChildren(oldRun.id, replacementRun.id) } returns 1
@@ -89,8 +90,10 @@ class ChatContextCompactDaoTest {
             messageId = compact.id,
             modelName = "new/model",
             expectedSelectedBranchesJson = "{}",
+            planSnapshotJson = """{"todos":[]}""",
         )
 
+        assertEquals("""{"todos":[]}""", restarted.planSnapshotJson)
         assertEquals(compact.id, restarted.id)
         assertEquals(compact.parentId, restarted.parentId)
         assertEquals(replacementRun.id, restarted.runId)
@@ -107,6 +110,7 @@ class ChatContextCompactDaoTest {
                 oldRun.id,
                 replacementRun.id,
                 "new/model",
+                """{"todos":[]}""",
             )
             dao.reparentRunChildren(oldRun.id, replacementRun.id)
             dao.updateSelectionsForRunDeletion(any(), any(), any(), any())
@@ -138,7 +142,7 @@ class ChatContextCompactDaoTest {
         )
         val replacementRun = activeRun().copy(id = "fresh-run")
         coEvery {
-            dao.beginRecompactContextCompact(any(), any(), any(), any())
+            dao.beginRecompactContextCompact(any(), any(), any(), any(), any())
         } coAnswers { callOriginal() }
         coEvery { dao.getMessage(compact.id) } returns compact
         coEvery { dao.getLiveRun(compact.conversationId) } returns null
@@ -160,7 +164,7 @@ class ChatContextCompactDaoTest {
         coVerify(exactly = 0) { dao.getMessagesForRuns(any()) }
         coVerify(exactly = 0) { dao.insertRun(any()) }
         coVerify(exactly = 0) {
-            dao.replaceContextCompactMessageRun(any(), any(), any(), any())
+            dao.replaceContextCompactMessageRun(any(), any(), any(), any(), any())
         }
         coVerify(exactly = 0) { dao.reparentRunChildren(any(), any()) }
         coVerify(exactly = 0) {

@@ -245,23 +245,39 @@ class MemoryToolProvider(
             "memory_edit" -> {
                 val fileName = arg("name")
                 when (arg("operation").trim().lowercase()) {
-                    "replace" -> memoryManager.editFile(
-                        name = fileName,
-                        content = arg("content"),
-                    )
+                    "replace" -> {
+                        val content = argOrNull(args, "content")
+                        if (content == null) {
+                            return@withContext ToolExecutionResult(
+                                "Error: replace requires content. " +
+                                    "Retry with the complete replacement text; an explicit empty string clears the entry.",
+                                isError = true,
+                            )
+                        }
+                        memoryManager.editFile(
+                            name = fileName,
+                            content = content,
+                        )
+                    }
                     "patch" -> {
                         val oldString = arg("old_string")
                         if (oldString.isEmpty()) {
                             return@withContext ToolExecutionResult(
                                 "Error: patch requires a non-empty old_string.", isError = true,
                             )
-                        } else {
-                            memoryManager.editFile(
-                                name = fileName,
-                                oldString = oldString,
-                                newString = arg("new_string"),
+                        }
+                        val newString = argOrNull(args, "new_string")
+                        if (newString == null) {
+                            return@withContext ToolExecutionResult(
+                                missingNewStringError(args.containsKey("content"), "replace"),
+                                isError = true,
                             )
                         }
+                        memoryManager.editFile(
+                            name = fileName,
+                            oldString = oldString,
+                            newString = newString,
+                        )
                     }
                     "rename" -> {
                         val newName = arg("new_name").takeIf(String::isNotBlank)
@@ -276,10 +292,20 @@ class MemoryToolProvider(
                             )
                         }
                     }
-                    "describe" -> memoryManager.editFile(
-                        name = fileName,
-                        description = arg("description"),
-                    )
+                    "describe" -> {
+                        val description = argOrNull(args, "description")
+                        if (description == null) {
+                            return@withContext ToolExecutionResult(
+                                "Error: describe requires description. " +
+                                    "Retry with the new description; an explicit empty string removes it.",
+                                isError = true,
+                            )
+                        }
+                        memoryManager.editFile(
+                            name = fileName,
+                            description = description,
+                        )
+                    }
                     else -> return@withContext ToolExecutionResult(
                         "Error: operation must be replace, patch, rename, or describe.", isError = true,
                     )
@@ -301,14 +327,35 @@ class MemoryToolProvider(
                     )
                 }
                 val oldStr = arg("old_string").ifBlank { null }
-                val newStr = arg("new_string").ifBlank { null }
                 if (mode == "patch" && oldStr == null) {
                     return@withContext ToolExecutionResult(
                         "Error: 'old_string' is required for patch mode.", isError = true,
                     )
-                } else {
-                    memoryManager.updateActiveMemory(arg("content"), mode, oldStr, newStr)
                 }
+                val newStr = if (mode == "patch") {
+                    val provided = argOrNull(args, "new_string")
+                    if (provided == null) {
+                        return@withContext ToolExecutionResult(
+                            missingNewStringError(
+                                args.containsKey("content"),
+                                "the replace, append and prepend modes",
+                            ),
+                            isError = true,
+                        )
+                    }
+                    provided
+                } else {
+                    null
+                }
+                val content = argOrNull(args, "content")
+                if (mode == "replace" && content == null) {
+                    return@withContext ToolExecutionResult(
+                        "Error: 'content' is required for replace mode. " +
+                            "Retry with the complete text; an explicit empty string clears the active memory.",
+                        isError = true,
+                    )
+                }
+                memoryManager.updateActiveMemory(content.orEmpty(), mode, oldStr, newStr)
             }
 
             else -> return@withContext ToolExecutionResult("Unknown tool: $name", isError = true)
