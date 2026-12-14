@@ -465,7 +465,7 @@ fun WelcomeScreen(
                                     onImportGGUF = { ggufPicker.launch(arrayOf("*/*")) },
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).alpha(contentAlpha),
                                     localModels = localChatModels,
-                                    recommended = { WelcomeRecommendations(viewModel, isImportingGGUF) },
+                                    recommended = { WelcomeRecommendations(viewModel, isImportingGGUF, it) },
                                 )
                                 PAGE_MODEL_CONFIG -> {
                                     val pModels = if (selectedProvider != null) availableModels[selectedProvider] ?: emptyList() else emptyList()

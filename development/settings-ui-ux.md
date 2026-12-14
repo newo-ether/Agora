@@ -415,9 +415,12 @@ in the existing editor. Source links retain the established external-link icon a
 ## Recommended local models
 
 Local onboarding and new local chat and embedding editors offer Recommended Models alongside
-the existing file picker. Keep the two catalogs separate. The details sheet identifies the
-repository, size, quantization and license before a user starts a download. A text model alone
-does not enable vision. Pause retains partial bytes and Cancel removes them. Verify length,
+the existing file picker. The two welcome buttons share their width. Each editor opens a standard
+Settings child page from a row without a trailing chevron. Keep the two catalogs separate.
+Show the repository, size, quantization and license in each row. Download directly in the row,
+crossfading the action into a circular indicator. Tap the ring to pause, then resume or cancel
+in place. Pause retains partial bytes and Cancel removes them. A text model alone does not
+enable vision. Verify length,
 GGUF header and SHA-256 against the pinned revision before handing the file to the active
 draft. Discarding a draft releases its files. Welcome adds a model without deleting earlier
 ones. Saving a recommended embedding leaves selection and indexing to the user.

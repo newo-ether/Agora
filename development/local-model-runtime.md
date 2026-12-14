@@ -96,7 +96,8 @@ original token ID and preserve those boundaries through buffering and slicing. T
 token-based grammar distinguish control tokens from identical characters in literal prose.
 
 Recommended embeddings identify the recipe version and artifact digest in the imported filename.
-EmbeddingGemma uses distinct query and document prefixes with mean pooling. Qwen3 Embedding
+EmbeddingGemma 300M and EmbeddingGemma 2 use distinct query and document prefixes with mean
+pooling. The EmbeddingGemma 2 catalog entry is text only. Qwen3 Embedding
 uses a query instruction and last-token pooling with a terminal EOS even after truncation.
 Keep manual imports on their existing path. Never reinterpret an existing embedding index by
 switching recipes in place.

@@ -36,6 +36,12 @@ internal val recommendedGgufs = listOf(
         embedding = true, license = "Gemma Terms of Use",
     ),
     RecommendedGguf(
+        "embeddinggemma-2", "EmbeddingGemma 2", "ggml-org/embeddinggemma-2-GGUF",
+        "6ea3e3a309d12a4779cfda98b8c19800d2d5da71", "embeddinggemma-2-Q8_0.gguf",
+        309_855_456L, "2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135",
+        embedding = true,
+    ),
+    RecommendedGguf(
         "qwen3-embedding-0.6b", "Qwen3 Embedding 0.6B", "Qwen/Qwen3-Embedding-0.6B-GGUF",
         "370f27d7550e0def9b39c1f16d3fbaa13aa67728", "Qwen3-Embedding-0.6B-Q8_0.gguf",
         639_150_592L, "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
@@ -50,7 +56,7 @@ internal fun recommendedEmbedding(path: String): RecommendedGguf? {
 
 internal fun embeddingInput(path: String, text: String, query: Boolean): String =
     when (recommendedEmbedding(path)?.modelId) {
-        "embeddinggemma-300m" -> if (query) "task: search result | query: $text" else "title: none | text: $text"
+        "embeddinggemma-300m", "embeddinggemma-2" -> if (query) "task: search result | query: $text" else "title: none | text: $text"
         "qwen3-embedding-0.6b" -> if (query) {
             "Instruct: Given a search query, retrieve relevant passages that answer the query\nQuery:$text"
         } else text

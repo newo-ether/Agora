@@ -70,9 +70,14 @@ class GgufDownloadTest {
     }
 
     @Test fun recipesDoNotReinterpretManualImports() {
-        val (gemma, qwen) = recommendedGgufs.filter { it.embedding }
-        assertEquals("task: search result | query: hi", embeddingInput(gemma.prefix, "hi", true))
-        assertEquals("title: none | text: hi", embeddingInput(gemma.prefix, "hi", false))
+        val catalog = recommendedGgufs.filter { it.embedding }.associateBy { it.modelId }
+        for (id in listOf("embeddinggemma-300m", "embeddinggemma-2")) {
+            val gemma = catalog.getValue(id)
+            assertEquals("task: search result | query: hi", embeddingInput(gemma.prefix, "hi", true))
+            assertEquals("title: none | text: hi", embeddingInput(gemma.prefix, "hi", false))
+        }
+        assertEquals("embeddinggemma-2-Q8_0.gguf", catalog.getValue("embeddinggemma-2").file)
+        val qwen = catalog.getValue("qwen3-embedding-0.6b")
         assertTrue(embeddingInput(qwen.prefix, "hi", true).endsWith("Query:hi"))
         assertEquals("hi", embeddingInput(qwen.prefix, "hi", false))
         assertEquals("hi", embeddingInput("manual.gguf", "hi", true))

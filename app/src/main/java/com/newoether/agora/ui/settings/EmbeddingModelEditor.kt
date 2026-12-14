@@ -274,10 +274,18 @@ internal fun EmbeddingModelEditor(
         }
     }
 
-    CollapsingSettingsScaffold(
+    ModelEditorScaffold(
+        imports = lifecycle.imports,
+        embedding = true,
+        onReady = { model, path ->
+            draft = draft.copy(
+                localFilePath = path,
+                localFileName = model.file,
+                name = draft.name.ifBlank { model.title },
+            )
+        },
         title = stringResource(if (isNew) R.string.embedding_add_model else R.string.embedding_edit_model),
         onBack = guardedBack,
-        scrollState = rememberSettingsScrollState(),
         floatingActionButton = { if (showDocFab) DocumentationFab("search.md") },
         actions = {
             if (isTesting) {
@@ -288,7 +296,7 @@ internal fun EmbeddingModelEditor(
                 }
             }
         },
-    ) {
+    ) { openRecommendations ->
         SettingsGroupColumn {
             if (isRemote) {
                 SettingsGroup(
@@ -462,13 +470,7 @@ internal fun EmbeddingModelEditor(
                             )
                         }
                         if (draft.localFilePath.isBlank()) add {
-                            RecommendedModels(lifecycle.imports, embedding = true, enabled = !isImporting) { model, path ->
-                                draft = draft.copy(
-                                    localFilePath = path,
-                                    localFileName = model.file,
-                                    name = draft.name.ifBlank { model.title },
-                                )
-                            }
+                            RecommendedModelsEntry(embedding = true, enabled = !isImporting, onClick = openRecommendations)
                         }
                     },
                 )
