@@ -121,6 +121,7 @@ internal fun MessageList(
     searchScrollRequestKey: Any? = activeSearchMatch?.key,
     onSearchMatchDistance: (key: String, distanceToViewportCenter: Float) -> Unit = { _, _ -> },
     onSearchTurnsChanged: (List<MessageListTurn>) -> Unit = {},
+    navigation: MessageNavigation? = null,
     selectionMode: Boolean = false,
     selectedMessageIds: Set<String> = emptySet(),
     onToggleMessageSelection: (String) -> Unit = {},
@@ -222,6 +223,7 @@ internal fun MessageList(
     val turnCache = remember { MessageListTurnCache() }
     val turns = remember(presentationMessages) { turnCache.update(presentationMessages) }
     val latestSearchTurns by rememberUpdatedState(turns)
+    androidx.compose.runtime.SideEffect { navigation?.turns = turns }
     val pageSpacing = remember(presentationMessages) { messageListPageTrailingSpacing(presentationMessages) }
     val tailAnchorKey = messageListTailAnchorKey(turns)
     val tailHolderKey = messageListTailHolderKey(turns)
@@ -530,7 +532,9 @@ internal fun MessageList(
                 }
             } else {
                 Modifier
-            }).then(hydrationHeightModifier),
+            }).then(hydrationHeightModifier)
+                .then(navigation?.placement(message.id, !hydrationPending || message.text.isNotEmpty()) ?: Modifier),
+            navigationHighlight = navigation?.flash == message.id,
             animateEntrance = animateLifecycleEntrance,
             onEdit = { id, text ->
                 if (!isRetainedBranchReplacementExit && pendingEditMessageId == null) {

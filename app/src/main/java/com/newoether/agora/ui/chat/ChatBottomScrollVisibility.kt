@@ -124,3 +124,25 @@ internal fun rememberAbsoluteBottomButtonVisible(
         }
     }
 }
+
+@Composable
+internal fun ChatScrollCoordinator.bottomButtonVisible(
+    currentConversationId: String?,
+    loadedMessagesConversationId: String?,
+    isNewChatMode: Boolean,
+    isSwitching: Boolean,
+    shareSelectionActive: Boolean,
+    regenerationScrollActive: Boolean,
+) = rememberAbsoluteBottomButtonVisible(
+    conversationId = currentConversationId,
+    loadedMessagesConversationId = loadedMessagesConversationId,
+    isNewChatMode = isNewChatMode,
+    isSwitching = isSwitching,
+    shareSelectionActive = shareSelectionActive,
+    isNearAbsoluteBottom = isNearAbsoluteBottom,
+    absoluteBottomScrollPhase = absoluteBottomScrollPhase,
+    listState = listState,
+    streamingTailController = streamingTailController,
+    regenerationScrollActive = regenerationScrollActive,
+    imeBottomAnchorActive = imeBottomAnchorState.active,
+)

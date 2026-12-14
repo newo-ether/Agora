@@ -13,6 +13,7 @@ import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.StableMessageList
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -73,6 +74,38 @@ class MessageListViewportTest {
                 tail.value = last.copy(text = "A new response: $status")
             }
             checkReader()
+        }
+    }
+    @Test
+    fun navigationTargetsAssistantWithinTheTurnInBothMotionModes() {
+        val rows = List(18) { i ->
+            ChatMessage(
+                id = "r$i", text = "Row $i", parentId = if (i == 0) null else "r${i - 1}",
+                participant = if (i % 2 == 0) Participant.USER else Participant.MODEL,
+            )
+        }
+        val state = LazyListState()
+        val nav = MessageNavigation()
+        lateinit var scope: kotlinx.coroutines.CoroutineScope
+        compose.setContent {
+            scope = androidx.compose.runtime.rememberCoroutineScope()
+            MaterialTheme {
+                MessageList(
+                    messages = StableMessageList(rows), navigation = nav,
+                    conversationId = "navigate", modifier = Modifier.size(320.dp, 400.dp),
+                    state = state, initialMessage = { id -> rows.first { it.id == id } },
+                    streamingAutoFollowEnabled = false,
+                )
+            }
+        }
+        for ((index, animate) in listOf(9 to true, 3 to false)) {
+            var result: Boolean? = null
+            compose.runOnIdle { scope.launch { result = nav.seek(state, "r$index", animate, 2f) } }
+            compose.mainClock.advanceTimeUntil(5000) { result != null }
+            compose.runOnIdle {
+                assertEquals(true, result)
+                assertEquals(index, nav.current(state, rows))
+            }
         }
     }
 }

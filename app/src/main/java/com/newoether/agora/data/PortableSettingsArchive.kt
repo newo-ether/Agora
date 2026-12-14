@@ -166,6 +166,7 @@ internal object PortableSettingsArchive {
         put("dynamicColor", JsonPrimitive(sm.dynamicColor.first()))
         put("blurEffectsEnabled", JsonPrimitive(sm.blurEffectsEnabled.first()))
         put("reduceMotion", JsonPrimitive(sm.reduceMotion.first()))
+        put("messageNavigation", JsonPrimitive(sm.messageNavigation.first()))
         put("stickToBottom", JsonPrimitive(sm.stickToBottom.first()))
         put("parseInlineDollarMath", JsonPrimitive(sm.parseInlineDollarMath.first()))
         put("autoWrapCodeBlocks", JsonPrimitive(sm.autoWrapCodeBlocks.first()))
@@ -590,6 +591,7 @@ internal object PortableSettingsArchive {
         obj.boolean("dynamicColor")?.let { sm.saveDynamicColor(it) }
         obj.boolean("blurEffectsEnabled")?.let { sm.saveBlurEffectsEnabled(it) }
         obj.boolean("reduceMotion")?.let { sm.saveReduceMotion(it) }
+        obj.boolean("messageNavigation")?.let { sm.saveMessageNavigation(it) }
         obj.boolean("stickToBottom")?.let { sm.saveStickToBottom(it) }
         obj.boolean("parseInlineDollarMath")?.let { sm.saveParseInlineDollarMath(it) }
         obj.boolean("autoWrapCodeBlocks")?.let { sm.saveAutoWrapCodeBlocks(it) }

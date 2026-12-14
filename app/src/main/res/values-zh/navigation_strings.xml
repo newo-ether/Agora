@@ -1,0 +1,10 @@
+<resources>
+    <string name="message_navigation">消息导航</string>
+    <string name="message_navigation_rail">消息滚动胶囊</string>
+    <string name="message_navigation_rail_desc">滚动聊天时在右侧显示快捷按钮。</string>
+    <string name="previous_user_message">上一条用户消息</string>
+    <string name="next_user_message">下一条用户消息</string>
+    <string name="navigation_user">你</string>
+    <string name="navigation_assistant">助手</string>
+    <string name="read_full_message">阅读全文</string>
+</resources>

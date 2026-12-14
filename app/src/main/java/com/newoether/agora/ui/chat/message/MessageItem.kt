@@ -149,6 +149,7 @@ internal fun MessageItem(
     onPdfPagesClick: ((pages: List<String>, startIndex: Int) -> Unit)? = null,
     onSegmentDetailRequest: (String, List<Int>, Boolean) -> Unit = { _, _, _ -> },
     onHeightChanged: (Int) -> Unit = {},
+    navigationHighlight: Boolean = false,
     searchQuery: String = "",
     activeSearchMatch: ConversationSearchMatch? = null,
     onSearchMatchPosition: (
@@ -318,6 +319,7 @@ internal fun MessageItem(
 
     Row(
         modifier = modifier
+            .then(navigationFlash(navigationHighlight && message.participant != Participant.USER))
             .fillMaxWidth()
             .onSizeChanged {
                 onHeightChanged(it.height)
@@ -376,6 +378,7 @@ internal fun MessageItem(
                         message = displayMessage,
                         shape = shape,
                         backgroundColor = backgroundColor,
+                        navigationHighlight = navigationHighlight,
                         textColor = textColor,
                         contextAlpha = contextAlpha,
                         isEditing = isEditing,

@@ -1,0 +1,10 @@
+<resources>
+    <string name="message_navigation">訊息導覽</string>
+    <string name="message_navigation_rail">訊息捲動膠囊</string>
+    <string name="message_navigation_rail_desc">捲動聊天時在右側顯示快捷按鈕。</string>
+    <string name="previous_user_message">上一則使用者訊息</string>
+    <string name="next_user_message">下一則使用者訊息</string>
+    <string name="navigation_user">你</string>
+    <string name="navigation_assistant">助理</string>
+    <string name="read_full_message">閱讀全文</string>
+</resources>

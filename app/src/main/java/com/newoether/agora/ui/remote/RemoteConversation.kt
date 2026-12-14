@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.remote
 
+import com.newoether.agora.ui.settings.navigationEnabled
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -162,6 +163,8 @@ internal fun RemoteConversation(
     val messageState = rememberUpdatedState(messages)
     val ime = WindowInsets.ime.getBottom(density)
     val scroll = rememberChatScrollCoordinator(owner, ime)
+    val navigation = remember(owner) { MessageNavigation() }
+    val showRail = settings.navigationEnabled()
     val historyOverscroll = rememberRemoteHistoryOverscroll(scroll.listState)
     val focusManager = LocalFocusManager.current
     val searchMessages: suspend (String, List<String>) -> List<com.newoether.agora.model.ChatMessage> =
@@ -282,6 +285,8 @@ internal fun RemoteConversation(
                 onSearchDismiss = { interaction.dismissSearch(); focusManager.clearFocus() },
                 onNavigateBack = onBack, onOpenDrawer = onBack, onSystemPromptClick = {}, onNewChat = vm::newSession,
                 newChatEnabled = active && state.canCreate && !state.controlling,
+                navigationEnabled = active && !switching && messages.isNotEmpty(),
+                onNavigationClick = { navigation.indexOpen = true },
                 moreMenuContent = { dismiss ->
                     AgoraDropdownMenuItem(
                         text = { Text(stringResource(R.string.conversation_search)) },
@@ -304,7 +309,8 @@ internal fun RemoteConversation(
                     searchScrollRequestKey = interaction.searchScrollRequestKey,
                     onSearchMatchDistance = interaction::recordSearchMatchDistance,
                     onSearchTurnsChanged = interaction::recordSearchTurns,
-                    streamingAutoFollowEnabled = follow.enabled && stickToBottom,
+                    navigation = navigation,
+                    streamingAutoFollowEnabled = follow.enabled && stickToBottom && !navigation.seeking,
                     streamingAutoFollowPaused = follow.paused,
                     streamingTailWithinAttachThreshold = scroll.isWithinAbsoluteBottomAttachThreshold,
                     streamingTailController = scroll.streamingTailController,
@@ -314,7 +320,7 @@ internal fun RemoteConversation(
                         blurAtBottomDp = 0f, fadeHeightDp = 40f, bottomOverlayHeight = barHeight + with(density) { spacer.outerHeightPx.toDp() } + 12.dp),
                     bottomBarHeight = barHeight + messageInset, viewportHeight = scroll.viewportHeightPx,
                     messageHeights = scroll.messageHeights, observeMessage = observe, initialMessage = initialMessage,
-                    programmaticScrollActive = animatedScrollRequest?.conversationId == owner,
+                    programmaticScrollActive = navigation.seeking || animatedScrollRequest?.conversationId == owner,
                     onMessageHydrated = scroll::recordMessageHydrated,
                     lifecycleAppearanceRegistry = scroll.messageLifecycleAppearanceRegistry,
                     lifecycleEntranceTargetMessageId = animatedScrollRequest?.takeIf { it.conversationId == owner }?.targetMessageId,
@@ -338,8 +344,12 @@ internal fun RemoteConversation(
                     },
                     contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 140.dp + leadingSpace.dp, bottom = barHeight + messageInset + 8.dp))
                 }
+                MessageNavigator(
+                    navigation, scroll, showRail, !active || switching || interaction.searchActive,
+                    barHeight + with(density) { toolsHeight.toDp() }, observe,
+                )
                 ChatBottomScrollButton(
-                    showBottomButton,
+                    showBottomButton && !navigation.visible,
                     barHeight + with(density) { toolsHeight.toDp() },
                 ) {
                     scroll.requestAbsoluteBottomScroll()

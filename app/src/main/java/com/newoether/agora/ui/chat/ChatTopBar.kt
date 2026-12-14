@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,6 +89,7 @@ internal fun ChatTopBar(
     viewModel: ChatViewModel,
     dialogState: ChatAppDialogState,
     conversationInteraction: ConversationInteractionProjection,
+    onNavigationClick: () -> Unit = {},
     conversations: List<ChatConversation>,
     totalTokens: Int,
     contextTokenBudget: Int,
@@ -154,6 +156,7 @@ internal fun ChatTopBar(
             focusManager.clearFocus()
         },
         onSearchClick = conversationInteraction::activateSearch,
+        onNavigationClick = onNavigationClick,
         onSystemPromptClick = dialogState::showPrompt,
         onForkConversation = onForkConversation,
         onShareConversation = {
@@ -216,6 +219,8 @@ internal fun ChatTopBar(
     onSearchNext: () -> Unit = {},
     onSearchDismiss: () -> Unit = {},
     onSearchClick: () -> Unit = {},
+    navigationEnabled: Boolean = conversationActionsEnabled,
+    onNavigationClick: () -> Unit = {},
     onSystemPromptClick: () -> Unit,
     onForkConversation: () -> Unit = {},
     onShareConversation: () -> Unit = {},
@@ -622,6 +627,15 @@ internal fun ChatTopBar(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                 tonalElevation = 16.dp,
                             ) {
+                                AgoraDropdownMenuItem(
+                                    text = { Text(stringResource(R.string.message_navigation)) },
+                                    leadingIcon = { Icon(Icons.Rounded.FormatListBulleted, null) },
+                                    enabled = navigationEnabled,
+                                    onClick = {
+                                        moreMenuOpen = false
+                                        onNavigationClick()
+                                    },
+                                )
                                 if (moreMenuContent != null) moreMenuContent { moreMenuOpen = false } else {
                                 AgoraDropdownMenuItem(
                                     text = { Text(stringResource(R.string.conversation_search)) },

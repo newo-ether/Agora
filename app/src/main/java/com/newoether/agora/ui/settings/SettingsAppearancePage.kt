@@ -387,6 +387,7 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 modifier = Modifier.clickable { viewModel.settings.setBlurEffectsEnabled(!blurEffectsEnabled) }
                             )
                         }
+                        add { MessageNavigationSetting(viewModel.settings) }
                         add {
                             SettingsItem(
                                 headlineContent = { Text(stringResource(R.string.reduce_motion)) },

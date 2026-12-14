@@ -1,0 +1,10 @@
+<resources>
+    <string name="message_navigation">Message navigation</string>
+    <string name="message_navigation_rail">Message scroll buttons</string>
+    <string name="message_navigation_rail_desc">Show shortcuts on the right when scrolling through chat.</string>
+    <string name="previous_user_message">Previous user message</string>
+    <string name="next_user_message">Next user message</string>
+    <string name="navigation_user">You</string>
+    <string name="navigation_assistant">Assistant</string>
+    <string name="read_full_message">Read full message</string>
+</resources>
