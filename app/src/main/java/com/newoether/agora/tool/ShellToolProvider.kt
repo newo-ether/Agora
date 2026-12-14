@@ -182,7 +182,7 @@ class ShellToolProvider(
         arguments: String,
         ctx: GenerationContext,
     ): Flow<ToolExecutionEvent> = channelFlow {
-        send(ToolExecutionEvent.Progress("Copying file"))
+        send(ToolExecutionEvent.Progress("Copying file", 0f))
         var lastPercent = -1
         val result = executeFileTransfer(arguments, ctx) { fraction ->
             val percent = (fraction * 100).toInt()

@@ -442,6 +442,14 @@ class ShellClient(
         encryptedPostOnce(path, payload, callTimeoutMillis)
     }
 
+    internal val canDelegateTransfer get() = securityVerified && apiKey.isNotBlank()
+
+    internal fun sealTransferRead(probe: Boolean, payload: String): kotlinx.serialization.json.JsonObject {
+        check(canDelegateTransfer)
+        val path = if (probe) "/file/transfer/capabilities" else "/file/transfer/read"
+        return SealedConchPost(path, payload, checkNotNull(serverPublicKey), apiKey).peer(serverUrl)
+    }
+
     private suspend fun encryptedPostOnce(
         path: String,
         payload: String,
@@ -482,24 +490,10 @@ class ShellClient(
         val pubKey = serverPublicKey
             ?: throw IllegalStateException("Server public key not available. Call fetchPublicKey() first.")
 
-        val ephemeralKP = ShellCrypto.generateEphemeralKeyPair()
-        val aesKey = ShellCrypto.deriveAesKey(ephemeralKP.private, pubKey)
-        val encryptedBody = ShellCrypto.encrypt(aesKey, payload.toByteArray(Charsets.UTF_8))
-        val bodyBytes = encryptedBody.toByteArray(Charsets.UTF_8)
-        val bodySha256 = ShellCrypto.sha256Hex(bodyBytes)
-        val timestamp = System.currentTimeMillis() / 1000
-        val nonce = ShellCrypto.generateNonce()
-        val clientPubKey = ShellCrypto.encodePublicKey(ephemeralKP.public)
-        val signature = ShellCrypto.sign(apiKey, timestamp, "POST", path, bodySha256, nonce, clientPubKey)
-
-        val headers = mapOf(
-            "Content-Type" to "application/octet-stream",
-            "X-Timestamp" to timestamp.toString(),
-            "X-Signature" to signature,
-            "X-Nonce" to nonce,
-            "X-Encryption" to "v2",
-            "X-Client-Public-Key" to clientPubKey
-        )
+        val request = SealedConchPost(path, payload, pubKey, apiKey)
+        val aesKey = request.aesKey
+        val encryptedBody = request.encryptedBody
+        val headers = request.headers
 
         val response = try {
             ConchNetwork.postTextResponse(
