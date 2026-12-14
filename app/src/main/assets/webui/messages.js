@@ -53,12 +53,17 @@ function ChatWelcome({ reduceMotion }) {
 /**
  * MessageItem's generationLifecycleAppearanceModifier: a row the list has never shown before fades
  * in once over MESSAGE_ENTER_DURATION_MS (320, linear, scale 1). The decision is taken when the row
- * mounts and never replays; a row with a tool segment is forceOpaque (style.css).
+ * first has a payload and never replays. A path-only placeholder cannot consume the fade.
  */
-function RowEntrance({ enter, exiting, children }) {
-  const entering = useRef(enter);
+function RowEntrance({ enter, ready, exiting, pendingEdit, children }) {
+  const entering = useRef(null);
+  const requested = useRef(false);
+  if (entering.current === null) {
+    requested.current ||= enter;
+    if (ready) entering.current = requested.current && !exiting;
+  }
   return html`<div class=${entering.current ? "message-entering" : null} data-branch-exit=${exiting ? "true" : null}
-    inert=${exiting} aria-hidden=${exiting ? "true" : null}>${children}</div>`;
+    inert=${exiting || pendingEdit} aria-hidden=${exiting ? "true" : null}>${children}</div>`;
 }
 
 function PageProgress({ active, edge }) {
@@ -371,14 +376,23 @@ export function MessageList({ state, label, onPageAction }) {
       bodies: new Map(state.bodies) };
     if (state.streaming) branchVisual.current.bodies.set(state.streaming.id, state.streaming);
   }
-  if (branch?.request.sourceUserMessageId && branch.request.targetUserMessageId) {
-    visualKeys.current.set(branch.request.targetUserMessageId,
-      visualKeys.current.get(branch.request.sourceUserMessageId) || branch.request.sourceUserMessageId);
+  const editSource = branch?.request.sourceUserMessageId;
+  const previousUser = editSource && branchVisual.current.bodies.get(editSource);
+  // The path and transition come over independent flows. Only pair a replacement at
+  // the original user's parent while this edit owns the outgoing branch.
+  const editedId = editSource && (branch.request.targetUserMessageId ||
+    (previousUser && !state.path.some(entry => entry.id === editSource) &&
+      state.path.find(entry => entry.participant === "USER" &&
+        (entry.parentId ?? null) === (previousUser.parentId ?? null))?.id));
+  if (editedId) {
+    visualKeys.current.set(editedId, visualKeys.current.get(editSource) || editSource);
   }
   const exitIds = new Set(branch ? branchVisual.current.entries.map(entry => entry.id) : []);
   const renderedPath = branch ? [...pagePath, ...branchVisual.current.entries.filter(entry =>
     !state.path.some(active => active.id === entry.id))] : pagePath;
   const branchTarget = branch?.request.targetUserMessageId;
+  const pendingEdit = previousUser && !state.bodies.has(editedId) ? editedId : null;
+  const hasPayload = id => state.streaming?.id === id || state.bodies.has(id);
   const watchedBranch = useRef(branchTarget);
   watchedBranch.current = branchTarget;
   // shouldAnimateMessageLifecycleEntrance: only a row the list has not shown yet, never while the
@@ -391,15 +405,16 @@ export function MessageList({ state, label, onPageAction }) {
   const entranceTarget = state.scrollRequest?.messageId ?? null;
   const shouldEnter = (entry) => {
     if (covered || knownRows.current.ids.has(entry.id) || exitIds.has(entry.id)) return false;
-    if (entry.id === branchTarget) return false;
+    if (entry.id === branchTarget || entry.id === editedId) return false;
     if (entry.participant === "USER") return entry.id === entranceTarget || (!!state.generating && entry.id === lastUserId);
     if (entry.participant === "MODEL") {
-      return state.streaming?.id === entry.id || (entranceTarget != null && entry.parentId === entranceTarget);
+      return state.streaming?.id === entry.id || (entranceTarget != null && entry.parentId === entranceTarget) ||
+        (!!branchTarget && entry.parentId === branchTarget);
     }
     return false;
   };
   useEffect(() => {
-    renderedPath.forEach((entry) => knownRows.current.ids.add(entry.id));
+    for (const entry of renderedPath) if (hasPayload(entry.id)) knownRows.current.ids.add(entry.id);
   });
   // calculateTailHolderMinHeightPx: the last turn is at least as tall as the viewport minus the
   // 140 dp top target and the bottom obstruction (bottom bar + 8 dp), less whatever of the tail anchor
@@ -722,7 +737,7 @@ export function MessageList({ state, label, onPageAction }) {
         <${PageProgress} key="older-page" edge="older" active=${!covered && !!loading && loading < 0 && pageLoading} />
         ${renderedPath.map((entry, index) => html`
           <${RowEntrance} key=${visualKeys.current.get(entry.id) || entry.id} enter=${shouldEnter(entry)}
-            exiting=${exitIds.has(entry.id)}>
+            exiting=${exitIds.has(entry.id)} ready=${hasPayload(entry.id)} pendingEdit=${entry.id === pendingEdit}>
           <${Row} entry=${entry} wrap=${wrap} display=${state.display}
             search=${search} first=${windowStart === 0 && index === 0} rows=${state.path.length}
             generating=${!!state.generating} reduceMotion=${!!state.display?.reduceMotion}
@@ -734,6 +749,7 @@ export function MessageList({ state, label, onPageAction }) {
             streaming=${state.streaming?.id === entry.id}
             stopping=${!!state.composer?.stopping && state.streaming?.id === entry.id}
             body=${exitIds.has(entry.id) ? branchVisual.current.bodies.get(entry.id)
+              : entry.id === pendingEdit ? previousUser
               : state.streaming?.id === entry.id ? state.streaming : state.bodies.get(entry.id)} /></${RowEntrance}>`)}
         ${!hasNewerRounds && html`<div class="message-tail-minimum" key="tail-minimum" ref=${tailSpacer} aria-hidden="true"></div>`}
         <${PageProgress} key="newer-page" edge="newer" active=${!covered && !!loading && loading > 0 && pageLoading} />

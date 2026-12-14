@@ -67,6 +67,7 @@ function fillAskUserPairs(node, items) {
 /** UserMessageBubble: text in a primaryContainer bubble, long press (or right click) for its menu. */
 export function UserBubble({ message, search, matches, reduceMotion, generating, deletesConversation, conversationId, branchControl, onDelete }) {
   const text = useRef(null);
+  const displayedId = useRef(message.id);
   const menuButton = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [retainedMenu, setRetainedMenu] = useState(false);
@@ -100,6 +101,16 @@ export function UserBubble({ message, search, matches, reduceMotion, generating,
     if (askUser) fillAskUserPairs(text.current, askUser);
     else text.current.textContent = visible;
   }, [visible, askUserKey, hasText]);
+  useLayoutEffect(() => {
+    if (displayedId.current === message.id) return;
+    displayedId.current = message.id;
+    // An edit keeps the bubble and its measured disclosure viewport. Fade only
+    // the replacement text, once the corresponding body has actually arrived.
+    const fade = text.current?.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 180, easing: "linear",
+    });
+    return () => fade?.cancel();
+  }, [message.id]);
   useLayoutEffect(() => {
     return text.current ? highlightSearch(text.current, search, matches) : undefined;
   }, [visible, askUserKey, hasText, searchKey]);
@@ -147,7 +158,7 @@ export function UserBubble({ message, search, matches, reduceMotion, generating,
             })}
           </div>`}
           ${result ? html`<${SubagentResult} result=${result} />`
-            : (hasText || askUser) && html`<${CollapsibleMessageBody} key=${message.id} messageKey=${message.id}
+            : (hasText || askUser) && html`<${CollapsibleMessageBody} messageKey=${message.id}
               searchActive=${!!search?.query.trim()} reduceMotion=${reduceMotion}><div class="user-text" ref=${text}></div></${CollapsibleMessageBody}>`}
         </div>
       </div>
