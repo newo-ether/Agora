@@ -90,10 +90,18 @@ class ConversationCompactControllerTest {
         ).startAutomaticStandard(
             conversationId = "conversation",
             contextLimit = 4096,
-            config = automaticConfig(),
+            config = automaticConfig().let { original ->
+                original.copy(generationContext = original.generationContext.copy(
+                    planAfterCompact = true, goalEnabled = true,
+                    plan = com.newoether.agora.model.ConversationPlan(
+                        goal = com.newoether.agora.model.PlanGoal("frozen objective", "active"),
+                    ),
+                ))
+            },
             state = state,
         )
 
+        assertTrue(launchRequest.captured.planSnapshotJson!!.contains("frozen objective"))
         assertNotNull(started)
         assertEquals(source.id, pathRequest.captured.parentId)
         assertEquals(null, pathRequest.captured.loadedMessages)

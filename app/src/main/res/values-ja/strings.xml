@@ -591,7 +591,7 @@
     <string name="goal_enable">目標を有効にする</string>
     <string name="goal_enable_desc">モデルに目標の読み取りと更新を許可します。</string>
     <string name="plan_inject">圧縮後に計画を追加</string>
-    <string name="plan_inject_desc">最新の要約の後に有効な目標とタスクを追加します。</string>
+    <string name="plan_inject_desc">圧縮が成功するたびに、有効な目標とタスクのスナップショットを保存します。</string>
     <string name="prompt_plain">プレーンテキスト</string>
     <string name="prompt_required">{{prompt}} を一つだけ残してください。</string>
     <string name="todo_enable">やることリストを有効にする</string>

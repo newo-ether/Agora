@@ -295,6 +295,8 @@ data class MessageEntity(
     val consumedAtPass: Int? = null,
     /** [com.newoether.agora.model.MessageSource] JSON; non-null only for automatic user input. */
     val sourceJson: String? = null,
+    /** Frozen Compact plan or a sparse update on its subsequent user boundary. */
+    val planSnapshotJson: String? = null,
 ) : java.io.Serializable {
     companion object {
         const val UNASSIGNED_RUN_SEQUENCE = -1L

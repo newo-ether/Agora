@@ -591,7 +591,7 @@
     <string name="goal_enable">Activer l’objectif</string>
     <string name="goal_enable_desc">Autoriser le modèle à lire et à modifier l’objectif.</string>
     <string name="plan_inject">Plan après compression</string>
-    <string name="plan_inject_desc">Ajouter les éléments activés après le dernier résumé.</string>
+    <string name="plan_inject_desc">Enregistrer un instantané de l’objectif et de la liste des tâches activés avec chaque nouveau résumé.</string>
     <string name="prompt_plain">Texte brut</string>
     <string name="prompt_required">Gardez un seul {{prompt}}.</string>
     <string name="todo_enable">Activer la liste de tâches</string>

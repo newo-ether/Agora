@@ -4,7 +4,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.NoteAdd
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +37,7 @@ fun SettingsTodoPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         todoEnabled, viewModel.settings::setTodoEnabled) },
                     { PlanSetting(Icons.Rounded.Flag, R.string.goal_enable, R.string.goal_enable_desc,
                         goal, viewModel.settings.plan::setGoalEnabled) },
-                    { PlanSetting(Icons.Rounded.History, R.string.plan_inject, R.string.plan_inject_desc,
+                    { PlanSetting(Icons.Rounded.NoteAdd, R.string.plan_inject, R.string.plan_inject_desc,
                         inject, viewModel.settings.plan::setPlanAfterCompact) },
                 ),
             )

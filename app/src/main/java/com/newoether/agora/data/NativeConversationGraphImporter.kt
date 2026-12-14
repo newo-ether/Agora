@@ -346,6 +346,9 @@ internal class NativeConversationGraphImporter(
             runSequence = assignment.runSequence,
             consumedAtPass = assignment.consumedAtPass,
             sourceJson = MessageSource.sanitizeImported(sourceJson, parsedParticipant),
+            planSnapshotJson = planSnapshotJson?.let {
+                com.newoether.agora.model.PlanSnapshot.decode(it).encode()
+            },
         )
     }
 

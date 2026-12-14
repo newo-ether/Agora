@@ -53,6 +53,15 @@ internal class GenerationApiPathBuilder(
         DurableSelectedContextLoader(conversations, generationErrorFormatter, appContext = appContext),
     private val toolDefinitions: GenerationToolDefinitionSource,
 ) {
+    /** The only path that may append a plan change. Tool continuations replay that input. */
+    suspend fun buildInitial(runId: String, pass: Int, request: GenerationApiPathRequest): GenerationApiPath {
+        val path = build(request)
+        val messages = request.context.reconcileInputPlan(path.messages, runId) { id, snapshot ->
+            conversations.recordInputPlan(request.conversationId, runId, pass, id, snapshot)
+        }
+        return if (messages === path.messages) path else path.copy(messages = messages)
+    }
+
     suspend fun build(request: GenerationApiPathRequest): GenerationApiPath =
         withContext(Dispatchers.Default) {
             val config = request.config

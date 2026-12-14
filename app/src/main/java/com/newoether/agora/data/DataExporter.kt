@@ -334,6 +334,7 @@ class DataExporter(
                                         runSequence = message.runSequence,
                                         consumedAtPass = message.consumedAtPass,
                                         sourceJson = message.sourceJson,
+                                        planSnapshotJson = message.planSnapshotJson,
                                     ),
                                 ),
                             )

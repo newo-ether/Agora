@@ -46,7 +46,11 @@ its complete ordered list independently of branch selection. Missing fields in o
 no Todo; an empty list normalizes to SQL null. Known malformed contents or statuses reject the
 conversation category during staging, before graph mutation. Accepted Todo tool writes advance the
 conversation's `dataChangedAt` atomically, so incremental backups cannot reuse an obsolete list.
-Todo is not part of portable Settings, message history, device-local unread state or public sharing.
+Current Todo state stays out of portable Settings, message bodies, unread state and public sharing.
+Room 52 adds nullable `messages.planSnapshotJson` for immutable Compact snapshots and subsequent
+input deltas. Native conversation archives preserve these private records separately from message
+text and validate them at restore. Older databases and archives leave this field null. They never
+backfill historical inputs from current conversation state.
 
 The nullable conversation goal (`goalJson`) follows the same portable, fork and watermark
 rules. Older archives have no goal. `goalEnabled` and `planAfterCompact` are independent

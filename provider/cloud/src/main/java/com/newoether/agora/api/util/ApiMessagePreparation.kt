@@ -62,7 +62,14 @@ private fun projectNearestContextCompact(
                 participant = Participant.USER,
             )
         )
-        addAll(providerVisible.drop(index + 1))
+        // Apply the immutable delta after automatic input envelopes have been rendered.
+        for (i in index + 1 until providerVisible.size) {
+            val message = providerVisible[i]
+            val plan = message.compactPlan
+            add(if (message.participant == Participant.USER && plan != null) {
+                message.copy(text = "$plan\n\n${message.text}", compactPlan = null)
+            } else message)
+        }
     }
 }
 

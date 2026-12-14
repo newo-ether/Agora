@@ -5,6 +5,22 @@ import kotlinx.coroutines.flow.Flow
 
 /** Narrow selected-owner projection; never included in the drawer/startup query. */
 interface ChatTodoDao {
+    /** Only a newly admitted input in this exact live pass may receive a reconciliation. */
+    @Query(
+        """
+        UPDATE messages SET planSnapshotJson = :snapshot
+        WHERE id = :messageId AND conversationId = :conversationId AND runId = :runId
+          AND participant = 'USER' AND planSnapshotJson IS NULL AND EXISTS (
+              SELECT 1 FROM runs WHERE id = :runId AND conversationId = :conversationId
+              AND status = 'ACTIVE' AND activeSlot = 1 AND currentPass = :pass
+              AND stopRequestedAt IS NULL
+          )
+        """
+    )
+    suspend fun setInputPlanOnce(
+        conversationId: String, runId: String, pass: Int, messageId: String, snapshot: String,
+    ): Int
+
     @Query("SELECT todoJson FROM conversations WHERE id = :conversationId")
     fun observeConversationTodo(conversationId: String): Flow<String?>
 

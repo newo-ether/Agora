@@ -543,8 +543,8 @@
     <string name="settings_todo_desc">Manage the conversation goal and checklist</string>
     <string name="goal_enable">Enable Goal</string>
     <string name="goal_enable_desc">Allow the model to read and replace the current goal.</string>
-    <string name="plan_inject">Include plan after compaction</string>
-    <string name="plan_inject_desc">Add the enabled goal and checklist after the latest successful summary.</string>
+    <string name="plan_inject">Include Plan After Compaction</string>
+    <string name="plan_inject_desc">Save a snapshot of the enabled goal and checklist with each new summary.</string>
     <string name="prompt_plain">Plain Text</string>
     <string name="prompt_required">Keep exactly one {{prompt}} in this template.</string>
     <string name="todo_enable">Enable Todo List</string>

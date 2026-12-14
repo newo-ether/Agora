@@ -607,8 +607,15 @@ With both features on, Plan lists `todo_read`, `todo_update`, `goal_read` and `g
 The preview prices all four together for Android and WebUI. Disabling the session group removes
 its tools from requests and the enabled total. Keep the permitted definitions in the preview
 so the switch remains usable. Global feature switches and Low Context Mode still filter the preview.
-The default-on `planAfterCompact` option adds a frozen JSON plan after the last successful
-summary in the projected request only. Omit disabled parts and empty plans.
+The default-on `planAfterCompact` option snapshots enabled, non-empty Plan fields at Compact
+admission. Only the nearest successful summary renders that immutable snapshot. Recompact replaces
+it. Historical summaries without a snapshot remain unchanged. Plan mutations never rewrite the
+summary or previously sent user inputs. Normal tool result rows carry their own changes.
+At the next new real user input, compare the admitted plan to this branch's snapshot, subsequent
+saved updates and successful Plan tool results. Persist only missing changes once on the owned
+input, including explicit clears, and project them before the input in provider requests. Replays
+and previews consume saved records without writing them. Filter every projection by current
+permissions and the injection switch. Never add this metadata to visible message bodies.
 
 `TodoToolProvider` exposes `todo_read` and `todo_update` through the ordinary tool executor for an
 opened conversation. One optional `conversations.todoJson` value owns the complete ordered list;

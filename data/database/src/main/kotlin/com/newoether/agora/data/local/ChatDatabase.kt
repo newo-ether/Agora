@@ -33,6 +33,7 @@ import com.newoether.agora.data.local.migration.MIGRATION_47_48
 import com.newoether.agora.data.local.migration.MIGRATION_48_49
 import com.newoether.agora.data.local.migration.MIGRATION_49_50
 import com.newoether.agora.data.local.migration.MIGRATION_50_51
+import com.newoether.agora.data.local.migration.MIGRATION_51_52
 import com.newoether.agora.data.local.migration.MIGRATION_45_46
 import com.newoether.agora.data.local.migration.MIGRATION_43_44
 import com.newoether.agora.data.local.migration.MIGRATION_42_43
@@ -97,7 +98,7 @@ abstract class ChatDatabase : RoomDatabase() {
     abstract fun usageLedgerDao(): UsageLedgerDao
 
     companion object {
-        const val CURRENT_VERSION = 51
+        const val CURRENT_VERSION = 52
         const val DB_NAME = "agora_db"
 
         val ALL_MIGRATIONS = listOf(
@@ -291,6 +292,7 @@ abstract class ChatDatabase : RoomDatabase() {
             MIGRATION_48_49,
             MIGRATION_49_50,
             MIGRATION_50_51,
+            MIGRATION_51_52,
         )
 
         fun inspectCompatibility(context: Context): DatabaseCompatibility {

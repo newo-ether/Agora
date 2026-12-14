@@ -54,7 +54,8 @@ interface StorageUsageDao {
             COALESCE(SUM(
                 COALESCE(length(CAST(images AS BLOB)), 0) +
                 COALESCE(length(CAST(attachmentMeta AS BLOB)), 0) +
-                COALESCE(length(CAST(sourceJson AS BLOB)), 0)
+                COALESCE(length(CAST(sourceJson AS BLOB)), 0) +
+                COALESCE(length(CAST(planSnapshotJson AS BLOB)), 0)
             ), 0) AS metadataBytes
         FROM messages
         WHERE conversationId IN (:conversationIds)

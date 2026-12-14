@@ -123,6 +123,7 @@ internal fun projectProviderMessages(
             runSequence = entity.runSequence,
             consumedAtPass = entity.consumedAtPass,
             source = MessageSource.decode(entity.sourceJson),
+            planSnapshotJson = entity.planSnapshotJson,
         ).let(::projectSandboxGeneratedImages).let { message ->
             val projected = if (includeStoredTranscriptions) {
                 withoutStoredToolTranscriptionImages(message)

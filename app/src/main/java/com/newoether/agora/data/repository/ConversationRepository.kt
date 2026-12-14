@@ -190,6 +190,12 @@ class ConversationRepository(
     suspend fun touchConversationData(conversationId: String): Boolean =
         chatDao.touchConversationData(conversationId, System.currentTimeMillis()) == 1
 
+    internal suspend fun recordInputPlan(
+        conversationId: String, runId: String, pass: Int, messageId: String, snapshot: String,
+    ): Boolean = chatDao.recordInputPlan(
+        conversationId, runId, pass, messageId, snapshot, System.currentTimeMillis(),
+    )
+
     var prepareConversationDeletion: suspend (String) -> Unit = {}
 
     suspend fun deleteConversation(id: String) = deleteConversationWithChildren(id)
@@ -539,7 +545,9 @@ class ConversationRepository(
         messageId: String,
         modelName: String,
         expectedSelections: Map<String?, String>,
+        planSnapshotJson: String? = null,
     ): MessageEntity = chatDao.beginRecompactContextCompact(
+        planSnapshotJson = planSnapshotJson,
         replacementRun = replacementRun,
         messageId = messageId,
         modelName = modelName,

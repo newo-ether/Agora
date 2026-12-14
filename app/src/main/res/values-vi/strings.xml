@@ -594,7 +594,7 @@
     <string name="goal_enable">Bật mục tiêu</string>
     <string name="goal_enable_desc">Cho phép mô hình đọc và cập nhật mục tiêu.</string>
     <string name="plan_inject">Kế hoạch sau khi nén</string>
-    <string name="plan_inject_desc">Thêm mục tiêu và việc đã bật sau bản tóm tắt mới nhất.</string>
+    <string name="plan_inject_desc">Lưu ảnh chụp trạng thái mục tiêu và danh sách việc cần làm đã bật cùng mỗi bản tóm tắt mới.</string>
     <string name="prompt_plain">Văn bản thuần</string>
     <string name="prompt_required">Giữ đúng một {{prompt}}.</string>
     <string name="todo_enable">Bật danh sách việc cần làm</string>

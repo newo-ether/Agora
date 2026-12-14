@@ -139,4 +139,5 @@ internal data class NativeExportMessageEntity(
     val consumedAtPass: Int? = null,
     /** Added in backup v6; absent in older archives. */
     val sourceJson: String? = null,
+    val planSnapshotJson: String? = null,
 )

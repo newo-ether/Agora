@@ -591,7 +591,7 @@
     <string name="goal_enable">Ziel aktivieren</string>
     <string name="goal_enable_desc">Das Modell darf das Ziel lesen und ersetzen.</string>
     <string name="plan_inject">Plan nach Komprimierung</string>
-    <string name="plan_inject_desc">Aktivierte Ziele und Aufgaben nach der letzten Zusammenfassung einfügen.</string>
+    <string name="plan_inject_desc">Mit jeder neuen Zusammenfassung den aktuellen Stand von aktiviertem Ziel und Aufgabenliste speichern.</string>
     <string name="prompt_plain">Klartext</string>
     <string name="prompt_required">Genau ein {{prompt}} beibehalten.</string>
     <string name="todo_enable">Aufgabenliste aktivieren</string>

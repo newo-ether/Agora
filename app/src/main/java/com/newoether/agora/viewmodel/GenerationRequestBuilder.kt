@@ -383,6 +383,7 @@ class GenerationRequestBuilder(
             generationConfig = compactGenerationConfig,
             providerInstances = providerInstances,
             generationContext = compactGenerationContext.copy(
+                planAfterCompact = context.planAfterCompact,
                 plan = conversation?.planSnapshot(),
                 webSearchApiKeys = context.webSearchApiKeys.toMap(),
                 shellDevices = context.shellDevices.toList(),

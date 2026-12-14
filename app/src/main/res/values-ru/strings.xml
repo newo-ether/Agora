@@ -591,7 +591,7 @@
     <string name="goal_enable">Включить цель</string>
     <string name="goal_enable_desc">Разрешить модели читать и менять цель.</string>
     <string name="plan_inject">План после сжатия</string>
-    <string name="plan_inject_desc">Добавлять включённые цель и задачи после последней сводки.</string>
+    <string name="plan_inject_desc">Сохранять снимок включённых цели и списка задач с каждым новым резюме.</string>
     <string name="prompt_plain">Простой текст</string>
     <string name="prompt_required">Оставьте ровно один {{prompt}}.</string>
     <string name="todo_enable">Включить список задач</string>

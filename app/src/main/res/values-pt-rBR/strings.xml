@@ -591,7 +591,7 @@
     <string name="goal_enable">Ativar meta</string>
     <string name="goal_enable_desc">Permitir que o modelo leia e atualize a meta.</string>
     <string name="plan_inject">Plano após compactação</string>
-    <string name="plan_inject_desc">Adicionar os itens ativos após o último resumo.</string>
+    <string name="plan_inject_desc">Salve uma cópia do objetivo e da lista de tarefas ativados com cada novo resumo.</string>
     <string name="prompt_plain">Texto simples</string>
     <string name="prompt_required">Mantenha um único {{prompt}}.</string>
     <string name="todo_enable">Ativar lista de tarefas</string>

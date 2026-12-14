@@ -514,7 +514,7 @@
     <string name="goal_enable">启用目标</string>
     <string name="goal_enable_desc">允许模型读取和更新当前会话的目标。</string>
     <string name="plan_inject">压缩后附加计划</string>
-    <string name="plan_inject_desc">在最近一次成功压缩的摘要后附加已启用的目标和待办清单。</string>
+    <string name="plan_inject_desc">每次压缩成功时，保存已启用的目标和待办清单的快照。</string>
     <string name="prompt_plain">纯文本</string>
     <string name="prompt_required">模板中需要保留一个 {{prompt}}。</string>
     <string name="todo_enable">启用待办清单</string>
