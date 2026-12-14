@@ -300,6 +300,9 @@ durable message identity and cannot become a parallel message graph.
   settings/provider waits, including available attachment text/metadata. They never substitute a
   later USER or include assistant output. Shared single-flight and conditional title writes preserve
   manual renames/deletion; title work remains independent of the ordinary Run lifecycle.
+  Generated titles and task response fallbacks remove reasoning blocks and template control
+  tokens before whitespace normalization and truncation. Empty output preserves the current
+  title. Leave user-entered titles and the original user prompt untouched.
 - Direct and queued Send acceptance preserve focus, IME visibility, and expanded Composer state.
   Accepted draft clearing owns no presentation dismissal. Explicit navigation, user gestures, and
   the drawer threshold retain the dismissal ownership defined in application-ui.md.
