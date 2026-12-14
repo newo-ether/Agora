@@ -3,6 +3,7 @@ param(
     [string]$Serial = "emulator-5554",
     [ValidateSet("all", "phone", "tablet")]
     [string]$Profile = "all",
+    [switch]$ChatOnly,
     [switch]$SkipBuild
 )
 
@@ -92,6 +93,8 @@ function Capture-Screenshot(
             Invoke-Adb shell input swipe 608 520 608 1900 250 | Out-Null
             Start-Sleep -Milliseconds 150
         }
+        # Let the message navigation rail fade out before capturing the equations.
+        Start-Sleep -Seconds 2
     }
 
     if ($Profile -eq "tablet") {
@@ -136,8 +139,7 @@ foreach ($directory in @($phoneOutput, $tabletOutput, $assets)) {
 }
 
 if (-not $SkipBuild) {
-    $env:GRADLE_USER_HOME = "C:\Users\newoether\.gradle"
-    & (Join-Path $repo "gradlew.bat") :app:assemblePlayDebug --gradle-user-home $env:GRADLE_USER_HOME
+    & (Join-Path $repo "gradlew.bat") :app:assemblePlayDebug
     if ($LASTEXITCODE -ne 0) { throw "Debug APK build failed" }
 }
 if (-not (Test-Path $apk)) { throw "Debug APK not found: $apk" }
@@ -177,13 +179,17 @@ try {
     Invoke-Adb shell pm clear $package | Out-Null
     Invoke-Adb shell pm grant $package android.permission.POST_NOTIFICATIONS | Out-Null
     $destinations = @(
-        "chat",
-        "drawer",
-        "settings",
-        "settings:shell",
-        "settings:memory",
-        "settings:datacontrol"
+        "chat"
     )
+    if (-not $ChatOnly) {
+        $destinations += @(
+            "drawer",
+            "settings",
+            "settings:shell",
+            "settings:memory",
+            "settings:datacontrol"
+        )
+    }
     $profiles = @(
         @{ Name = "phone"; Output = $phoneOutput },
         @{ Name = "tablet"; Output = $tabletOutput }
@@ -202,7 +208,7 @@ try {
         Copy-Item (Join-Path $phoneOutput "screenshot_$_.jpg") (Join-Path $assets "screenshot_$_.jpg") -Force
     }
     $generatedProfiles = ($profiles | ForEach-Object Name) -join ", "
-    Write-Host "Generated six screenshots for: $generatedProfiles. Synchronized README screenshots 1-3 from the phone set."
+    Write-Host "Generated $($destinations.Count) screenshot(s) for $generatedProfiles. Synchronized README screenshots 1-3 from the phone set."
 } finally {
     foreach ($setting in $animationSettings) {
         Restore-GlobalSetting $setting $savedAnimationSettings[$setting]
