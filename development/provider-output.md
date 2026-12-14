@@ -109,7 +109,9 @@ hours in-process by provider, exact endpoint and model (128 hashed entries maxim
 Later tool rounds skip the rejected fields. Preserve the key, tools, history and tier.
 Unrelated errors follow normal handling.
 
-Message Info shows the wire tier separately from the tier reported on completion.
+Message Info shows time, model, input (including reported cached tokens), output and
+average generation speed for assistant replies. Keep the two tiers in the stored
+receipt for diagnostics.
 The reported tier can differ from the selection. Never substitute the requested tier
 for an unknown result. Preserve unknown and mixed states when aggregating tool rounds.
 Summary capture compares adjacent complete input prefixes for the same conversation

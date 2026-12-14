@@ -73,28 +73,8 @@ internal fun MessageInfoDialog(
                 if (message.participant == Participant.MODEL) {
                     InfoLine(stringResource(R.string.model_with_label, modelDisplay))
                     InfoLine(stringResource(R.string.input_tokens_with_label, inputTokens))
-                    tokenUsage.cacheHitFraction?.let { fraction ->
-                        val rate = java.text.NumberFormat.getPercentInstance().apply {
-                            maximumFractionDigits = 2
-                        }.format(fraction)
-                        InfoLine(stringResource(R.string.message_cache_hit, rate))
-                    }
-                    message.tokenUsage?.uncachedInputTokenCount?.let {
-                        InfoLine(stringResource(R.string.message_uncached_input, it))
-                    }
                     InfoLine(stringResource(R.string.output_tokens_with_label, outputTokens))
                     InfoLine(stringResource(R.string.generation_speed_with_label, generationSpeed))
-                    message.tokenUsage?.responseDetails?.let { details ->
-                        details.retention?.let {
-                            InfoLine(stringResource(R.string.message_cache_retention, receiptLabel(it)))
-                        }
-                        details.requestedTier?.let {
-                            InfoLine(stringResource(R.string.message_tier_requested, receiptLabel(it)))
-                        }
-                        if (details.requestedTier != null || details.actualTier != null) {
-                            InfoLine(stringResource(R.string.message_tier_actual, receiptLabel(details.actualTier)))
-                        }
-                    }
                 }
             }
         },
@@ -107,20 +87,6 @@ internal fun MessageInfoDialog(
 @Composable
 private fun InfoLine(value: String) {
     Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp))
-}
-
-@Composable
-private fun receiptLabel(value: String?): String = when (value) {
-    "mixed" -> stringResource(R.string.message_tier_mixed)
-    "auto" -> stringResource(R.string.openai_service_tier_auto)
-    "default" -> stringResource(R.string.openai_service_tier_default)
-    "fast" -> stringResource(R.string.openai_service_tier_fast)
-    "priority" -> stringResource(R.string.openai_service_tier_priority)
-    "ultrafast" -> stringResource(R.string.openai_service_tier_ultrafast)
-    "flex" -> stringResource(R.string.openai_service_tier_flex)
-    "scale" -> stringResource(R.string.openai_service_tier_scale)
-    null -> stringResource(R.string.unknown)
-    else -> value
 }
 
 /** Specialized confirmation: Compact deletion reparents descendants and removes only the pill. */
