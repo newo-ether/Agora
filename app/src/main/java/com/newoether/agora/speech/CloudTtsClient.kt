@@ -260,6 +260,10 @@ internal object CloudTtsProtocol {
         return base64 to url
     }
 
+    fun isEmptyFragment(code: Int, message: String): Boolean =
+        code in setOf(400, 422, 500) &&
+            message.contains("text produced no synthesizable fragments", ignoreCase = true)
+
     fun errorMessage(code: Int, body: String): String =
         CloudSpeechProtocol.errorMessage(code, body)
 }
@@ -296,7 +300,11 @@ internal object CloudTtsClient {
                 call.execute().use { response ->
                     if (!response.isSuccessful) {
                         val errBody = response.body?.string().orEmpty()
-                        throw TtsException(CloudTtsProtocol.errorMessage(response.code, errBody))
+                        val message = CloudTtsProtocol.errorMessage(response.code, errBody)
+                        // Some providers reject an individual unsupported fragment even
+                        // when it contains letters. Leave later chunks and the player alive.
+                        if (CloudTtsProtocol.isEmptyFragment(response.code, message)) return@use
+                        throw TtsException(message)
                     }
                     val body = response.body ?: throw TtsException("Empty TTS response")
                     val contentType = response.header("Content-Type").orEmpty().lowercase()

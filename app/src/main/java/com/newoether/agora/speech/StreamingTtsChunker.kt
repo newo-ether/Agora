@@ -48,7 +48,7 @@ internal class StreamingTtsChunker(
             }
             if (splitIndex <= 0) break
             val piece = remaining.substring(0, splitIndex).trim()
-            if (piece.isNotEmpty()) {
+            if (TtsTextPreprocessor.hasSpeech(piece)) {
                 ready += piece
                 emittedChunks += piece
                 emittedChunksCount++
@@ -120,7 +120,7 @@ internal class StreamingTtsChunker(
     private fun findRegularChunkSplit(text: String): Int {
         for (i in text.indices) {
             val ch = text[i]
-            if (ch == '\n' && i >= 8) return i + 1
+            if (ch == '\n' && (i >= 8 || !TtsTextPreprocessor.hasSpeech(text.take(i)))) return i + 1
             if (isSentenceEnd(text, i)) {
                 return includeClosingPunct(text, i)
             }
@@ -158,7 +158,7 @@ internal class StreamingTtsChunker(
             val ch = text[i]
             if (isClausePause(ch) || ch.isWhitespace()) return i + 1
         }
-        return cap
+        return TtsTextPreprocessor.safeBoundary(text, cap)
     }
 
     /**
@@ -167,6 +167,10 @@ internal class StreamingTtsChunker(
      */
     private fun trimIncompleteTrailingConstructs(markdown: String): String {
         var cut = markdown.length
+        val ref = markdown.lastIndexOf("contentReference[", ignoreCase = true)
+        if (ref >= 0 && markdown.length - ref < 96 && markdown.indexOf('}', ref) == -1) {
+            cut = if (markdown.getOrNull(ref - 1) == ':') ref - 1 else ref
+        }
         // Check unclosed fenced code blocks (``` or ~~~).
         val fenceRegex = Regex("(?m)^\\s*(```+|~~~+)")
         val fences = fenceRegex.findAll(markdown).toList()
@@ -197,6 +201,14 @@ internal class StreamingTtsChunker(
                 cut = minOf(cut, lastOpenBracket)
             }
         }
+        // A reference may arrive over several deltas. Hold the raw envelope so
+        // removing it later cannot move the cursor past the following prose.
+        val opener = markdown.lastIndexOf('\uE200')
+        if (opener > markdown.lastIndexOf('\uE201')) cut = minOf(cut, opener)
+        val bracket = markdown.lastIndexOf('【')
+        if (bracket > markdown.lastIndexOf('】') && markdown.length - bracket < 96 &&
+            markdown.startsWith("【turn", bracket, ignoreCase = true)
+        ) cut = minOf(cut, bracket)
         return markdown.substring(0, cut)
     }
 
