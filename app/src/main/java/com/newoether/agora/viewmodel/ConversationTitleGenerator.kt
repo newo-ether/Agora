@@ -181,11 +181,11 @@ class ConversationTitleGenerator(
             target
         } ?: return Result.Failure("Conversation not found")
         val promptText = sourceEntity?.let { entity ->
-            projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
+            projectProviderMessages(listOf(entity), includeStoredTranscriptions = true, includeImageAttachmentIds = false)
                 .singleOrNull()?.let(::titleSourceText)
         }.orEmpty()
         val replyText = replyEntity?.let { entity ->
-            projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
+            projectProviderMessages(listOf(entity), includeStoredTranscriptions = true, includeImageAttachmentIds = false)
                 .singleOrNull()?.let(::titleSourceText)
         }.orEmpty().excerptCodePoints(TITLE_SOURCE_REPLY_MAX_CODE_POINTS)
         // A missing reply leaves the prompt to title the conversation on its own.
