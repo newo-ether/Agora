@@ -1,6 +1,5 @@
 package com.newoether.agora.ui.remote
 
-import com.newoether.agora.ui.settings.navigationEnabled
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -164,7 +163,7 @@ internal fun RemoteConversation(
     val ime = WindowInsets.ime.getBottom(density)
     val scroll = rememberChatScrollCoordinator(owner, ime)
     val navigation = remember(owner) { MessageNavigation() }
-    val showRail = settings.navigationEnabled()
+    val showRail by settings.messageNavigation.collectAsState()
     val historyOverscroll = rememberRemoteHistoryOverscroll(scroll.listState)
     val focusManager = LocalFocusManager.current
     val searchMessages: suspend (String, List<String>) -> List<com.newoether.agora.model.ChatMessage> =

@@ -1,6 +1,5 @@
 package com.newoether.agora.ui.chat
 
-import com.newoether.agora.ui.settings.navigationEnabled
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -258,7 +257,7 @@ fun ChatApp(
     )
     val listState = scrollCoordinator.listState
     val navigation = remember(currentConversationId) { MessageNavigation() }
-    val showRail = viewModel.settings.navigationEnabled()
+    val showRail by viewModel.settings.messageNavigation.collectAsState()
     ScreenshotInitialScrollEffect(initialScrollToTop, currentConversationId, loadedMessagesConversationId, listState)
     val absoluteBottomScrollPhase = scrollCoordinator.absoluteBottomScrollPhase
     val isNearAbsoluteBottom = scrollCoordinator.isNearAbsoluteBottom

@@ -57,8 +57,7 @@ import kotlinx.coroutines.withContext
  * app settings surface; `ChatViewModel` and the settings pages both consume it
  * instead of re-exposing each setting individually.
  *
- * StateFlow initial values match the previous `ChatViewModel.stateIn` defaults
- * so observable behavior is unchanged.
+ * StateFlow initial values match the previous `ChatViewModel.stateIn` defaults.
  */
 class SettingsRepository(
     internal val settingsManager: SettingsManager,
@@ -236,6 +235,7 @@ class SettingsRepository(
     val blurEffectsEnabled: StateFlow<Boolean> = publication.hot(settingsManager.blurEffectsEnabled, true)
     val reduceMotion: StateFlow<Boolean> = publication.hot(settingsManager.reduceMotion, false)
     val stickToBottom: StateFlow<Boolean> = publication.hot(settingsManager.stickToBottom, true)
+    val messageNavigation: StateFlow<Boolean> = publication.hot(settingsManager.messageNavigation, true)
     val parseInlineDollarMath: StateFlow<Boolean> = publication.hot(settingsManager.parseInlineDollarMath, false)
     val autoWrapCodeBlocks: StateFlow<Boolean> = publication.hot(settingsManager.autoWrapCodeBlocks, true)
     val codeBlockFontSizeSp: StateFlow<Int> = codeBlockFontSizeSpFlow()
