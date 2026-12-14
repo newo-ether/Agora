@@ -602,6 +602,11 @@ The Plan group keeps the existing permission key `todo`. `goal_read` returns an 
 and status or null. `goal_update` replaces that pair with a nonblank objective and one of
 `active`, `paused`, `blocked` or `complete`. An empty objective with `clear` removes it.
 The same authorized owner and Run/pass limits apply to both tools that mutate Plan.
+The session selector combines definitions from every provider in a group in registration order.
+With both features on, Plan lists `todo_read`, `todo_update`, `goal_read` and `goal_update`.
+The preview prices all four together for Android and WebUI. Disabling the session group removes
+its tools from requests and the enabled total. Keep the permitted definitions in the preview
+so the switch remains usable. Global feature switches and Low Context Mode still filter the preview.
 The default-on `planAfterCompact` option adds a frozen JSON plan after the last successful
 summary in the projected request only. Omit disabled parts and empty plans.
 

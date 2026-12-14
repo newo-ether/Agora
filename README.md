@@ -50,7 +50,8 @@ Agora is an open-source Android client for using your own model accounts and end
 - **Prompt templates:** insert variables as inline chips or switch to plain text with double braces. The default memory catalog lists saved names and descriptions when access is enabled.
 - **Token-budget context:** 4K–1M estimated-token budgets and non-destructive Compact capsules that retain a verbatim recent suffix.
 - **Agentic tools:** web search, memory, past-conversation RAG, image generation, MCP servers, Tasks/Loops, remote shell/files, durable Conch jobs, and an F-Droid Alpine sandbox.
-- **Local intelligence:** GGUF chat models and local embeddings through llama.cpp.
+- **Local intelligence** — Import your own GGUF or choose Recommended Models during setup or in a new local model editor. Downloads show size, license and source before you start. Agora verifies the file before use. Vision needs a compatible projector.
+- **Message Navigation** — In Android chat and Remote, scroll to reveal the top, previous user message, next user message and bottom buttons. Hide them in Settings → Appearance. More → Message Navigation opens the full-screen index of both sides of the conversation. Very long messages open in a searchable reader.
 - **Portable data:** versioned `.agora` ZIP archives, ChatGPT/Claude imports, and scheduled backups that reuse unchanged conversations and media from a compatible archive.
 - **Customizable UI:** Material 3 themes, fonts, haptics, thinking/tool presentation, and 12 explicit interface languages plus system default.
 

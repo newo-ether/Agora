@@ -90,6 +90,17 @@ Chat prompt rendering uses the explicit template embedded in the GGUF through ll
 runtime must not substitute ChatML, a model-family prompt, or another generic fallback. The parsed
 template bundle is Chat resident substate and is released before its model.
 
+Text and vision retain vocabulary identity across the native parser boundary. Tokenize the
+template generation prompt with the loaded vocabulary. Append each sampled piece with its
+original token ID and preserve those boundaries through buffering and slicing. This lets a
+token-based grammar distinguish control tokens from identical characters in literal prose.
+
+Recommended embeddings identify the recipe version and artifact digest in the imported filename.
+EmbeddingGemma uses distinct query and document prefixes with mean pooling. Qwen3 Embedding
+uses a query instruction and last-token pooling with a terminal EOS even after truncation.
+Keep manual imports on their existing path. Never reinterpret an existing embedding index by
+switching recipes in place.
+
 Each request passes its effective `thinkingEnabled` value into the model template. This value may
 change the rendered prompt but does not construct the model/context or change resident identity.
 Native template parsing remains authoritative for typed tool-call events. It must not bypass the

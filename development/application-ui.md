@@ -1325,6 +1325,9 @@ configuration dialog: it sends the exact selected Compact ID and uses the existi
 capture and `compactManual` owner with the configured Compact model (or current model), prompt,
 retain count and Preserve System Prompt preference. The request captures the conversation before
 launch; later navigation cannot redirect it. Failures use the ordinary Compact snackbar.
+Recompact may reuse the same ID. A new full active frame supersedes the cached terminal body.
+An orphan incremental patch cannot reopen a settled message. Transition width, icon and label
+over 240 ms with the existing Reduced Motion policy.
 WebUI Regenerate and Edit observe the session's existing `BranchReplacementTransitionCoordinator`.
 The protocol forwards its requests and accepts fade, scroll and complete acknowledgements only for
 that exact connection, open sequence, conversation and request ID. The connection reader never waits
@@ -1509,6 +1512,10 @@ download and remove actions, without restoring the text to the inline input. Ret
 original conversation; a different New Chat workspace cannot inherit it. Pending upload blocks Send
 until admission settles. Recovery copies survive navigation/reconnect but not closing/reloading the
 browser page. Successful server admission enters the ordinary sandbox draft/import lifecycle.
+Dropped files render immediately as attachment tiles. Correlate each upload within its
+connection so the HTTP response and composer snapshot can arrive in either order. Show only
+one tile per file through processing and preview decode, then fade the progress overlay.
+Retry a failed device image with the original message and occurrence identity.
 The browser attachment menu follows Photos, Videos and Files; the owner removed its Camera entry.
 This browser-only menu difference does not change the native Compose attachment menu. Its Add entry is always
 enabled and phase/pending changes do not close it. Inner picker items and uploads retain exact-session
@@ -2058,6 +2065,19 @@ the other. Reduced Motion snaps spatial changes and retains permitted fades. Tes
 narrow/wide horizontal overflow, interrupted motion, click/return, parent highlight/reselection,
 drawer drag/pinning, stale events, clear/disconnect and native measurement release. Phone UI
 acceptance remains manual.
+
+## 40. Android message navigation
+
+Main chat and Remote share one navigator. Appearance → Message Scroll Buttons defaults to on.
+A touch drag reveals a vertical capsule. Slow or stopped scrolling starts a short grace period.
+The four buttons each have a 48 dp circular ripple. Use the existing top and bottom controls
+and seek controller. Previous and next skip everything except real user messages.
+
+More → Message Navigation remains available with the buttons off. Its full-screen list renders
+one line per message and observes visible payloads. Choosing an entry closes the list and seeks
+by message ID, including the offset of an assistant reply inside a turn after hydration. Use a
+brief outline for users and a leading accent for replies. Reduced Motion skips spatial transitions.
+New touches interrupt a seek. No second scroll owner or blocking overlay is involved.
 
 ## 15. Verification
 

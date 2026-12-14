@@ -397,6 +397,16 @@ in the existing editor. Source links retain the established external-link icon a
   Cache is disabled. Its default-on stored value is retained while hidden; enabling Auto Cache hides
   the row rather than changing that value.
 
+## Recommended local models
+
+Local onboarding and new local chat and embedding editors offer Recommended Models alongside
+the existing file picker. Keep the two catalogs separate. The details sheet identifies the
+repository, size, quantization and license before a user starts a download. A text model alone
+does not enable vision. Pause retains partial bytes and Cancel removes them. Verify length,
+GGUF header and SHA-256 against the pinned revision before handing the file to the active
+draft. Discarding a draft releases its files. Welcome adds a model without deleting earlier
+ones. Saving a recommended embedding leaves selection and indexing to the user.
+
 ## Conversation Search model editors
 
 - The Add Model type picker uses Cloud for Remote and the Provider Local AutoAwesome stars for Local.

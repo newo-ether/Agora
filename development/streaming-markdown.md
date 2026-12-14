@@ -609,6 +609,12 @@ page or on a flick faster than 600 px/s toward the drag, and settles on the Comp
 The bytes and receipts never enter Provider context, Room or the message graph; Remote sessions keep
 their own images.
 
+Android uses a separate reader for extreme user text. Beyond 8,192 UTF-16 units or a bounded
+measurement overflowing two screens, 4,096 pixels or 100 lines, show a bounded excerpt and
+Read Full Message. The reader lays out lazy blocks, preserves UTF-16 offsets, surrogate pairs
+and CRLF, and opens at the active search match. Copy uses the original text. This path avoids
+creating a full-height offscreen layer. The following inline disclosure rules cover ordinary bodies.
+
 Only native and WebUI user-message bodies taller than 320 dp/px start with a collapsed viewport.
 The localized Expand/Collapse control is a full capsule, physically left-aligned in both LTR and RTL.
 The bottom 64 dp/px gradient and 48 dp/px Expand control area are draw overlays. Neither
