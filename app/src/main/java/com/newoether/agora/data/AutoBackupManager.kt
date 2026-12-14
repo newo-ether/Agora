@@ -179,7 +179,8 @@ class AutoBackupManager(
         DebugLog.d(
             "AutoBackup",
             "Backup created in ${System.currentTimeMillis() - startedAt} ms " +
-                "(baseline=${baseline != null})",
+                "(candidate=${baseline != null}, accepted=${export.baselineAccepted}, " +
+                "reused=${export.reusedConversations}/${export.totalConversations})",
         )
         return BackupOutcome(export, target)
     }

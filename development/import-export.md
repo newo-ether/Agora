@@ -155,6 +155,8 @@ this layout; only a current-version baseline is reusable, so an older archive ca
 portable fields.
 
 Automatic backups reuse the most recent valid `Agora_backup_*.agora` file as an optional baseline. A
+current writer must serialize `incremental_baseline` explicitly. An absent marker is untrusted,
+even in a current-format archive. The next export rebuilds it once before reuse can resume. A
 conversation whose `dataChangedAt` watermark is unchanged is raw-copied byte-for-byte from the
 baseline item entry, and its media entries are raw-copied without rescanning; changed or new
 conversations are re-exported. A baseline that is missing, corrupt, unreadable, older than the current

@@ -61,14 +61,14 @@ class DataExporter(
     }
 
     @Serializable
-    private data class ExportManifest(
+    internal data class ExportManifest(
         @SerialName("agora_export_version") val version: Int,
         @SerialName("app_version") val appVersion: String,
         @SerialName("exported_at") val exportedAt: String,
         val categories: List<String>,
         @SerialName("has_api_keys") val hasApiKeys: Boolean = false,
-        @SerialName("incremental_baseline") val incrementalBaseline: Int =
-            NativeBackupFormat.INCREMENTAL_BASELINE_REVISION,
+        // No serializer default: absence deliberately means "untrusted" to the reader.
+        @SerialName("incremental_baseline") val incrementalBaseline: Int,
     )
 
     @Serializable
@@ -140,6 +140,9 @@ class DataExporter(
     data class ExportResult(
         val imagesExported: Int = 0,
         val missingResourceCount: Int = 0,
+        val baselineAccepted: Boolean = false,
+        val reusedConversations: Int = 0,
+        val totalConversations: Int = 0,
     )
 
     /** Captured JSONL spool file plus the byte-slice index describing its layout. */
@@ -622,7 +625,8 @@ class DataExporter(
             appVersion = appVersion,
             exportedAt = exportedAt,
             categories = categories.map { it.manifestKey },
-            hasApiKeys = includeApiKeys && categories.contains(ExportCategory.API_KEYS)
+            hasApiKeys = includeApiKeys && categories.contains(ExportCategory.API_KEYS),
+            incrementalBaseline = NativeBackupFormat.INCREMENTAL_BASELINE_REVISION,
         )
 
         var imagesExportedTotal = 0
@@ -761,6 +765,9 @@ class DataExporter(
             ExportResult(
                 imagesExported = imagesExportedTotal,
                 missingResourceCount = missingResourceCount,
+                baselineAccepted = baseline != null,
+                reusedConversations = conversationSpool?.reusedConversationIds?.size ?: 0,
+                totalConversations = conversationSpool?.index?.conversations?.size ?: 0,
             )
         } finally {
             baseline?.close()
