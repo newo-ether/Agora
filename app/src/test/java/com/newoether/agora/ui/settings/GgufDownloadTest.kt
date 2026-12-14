@@ -15,6 +15,50 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class GgufDownloadTest {
+    @Test fun projectorsUseTheMatchingRepositoryAndRevision() {
+        val supported = recommendedGgufs.filter { it.projector != null }
+        assertEquals(setOf("qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b", "gemma-4-e2b-it", "gemma-4-e4b-it"),
+            supported.map { it.modelId }.toSet())
+        for (item in supported) {
+            val extra = requireNotNull(item.projectorFile())
+            assertEquals(item.url.substringBeforeLast('/') + "/mmproj-F16.gguf", extra.url)
+            assertTrue(extra.size > 0 && extra.prefix.startsWith("mmproj_"))
+            assertTrue(extra.sha256.matches(Regex("[a-f0-9]{64}")))
+        }
+    }
+
+    @Test fun optionalPairVerifiesBothAndTransfersTogether() = runBlocking {
+        val vision = "GGUF-vision".toByteArray()
+        val hash = MessageDigest.getInstance("SHA-256").digest(vision).joinToString("") { "%02x".format(it) }
+        val pair = model.copy(projector = model.projector!!.copy(size = vision.size.toLong(), sha256 = hash))
+        for (include in listOf(false, true)) {
+            val dir = temp.newFolder()
+            val imports = LocalChatModelImports()
+            val download = GgufDownload(dir, pair)
+            val main = File(dir, pair.sha256 + ".part").apply { writeBytes(bytes) }
+            if (include) {
+                val extra = File(dir, "$hash.part").apply { writeText("GGUF-broken") }
+                assertTrue(runCatching { download.fetchSelection(true) {} }.exceptionOrNull() is GgufIntegrityException)
+                assertFalse(extra.exists())
+                assertNull(download.claimSelection(dir, imports, true))
+                assertTrue(main.exists())
+                extra.writeBytes(vision)
+            }
+            var progress = 0L
+            download.fetchSelection(include) { progress = it }
+            assertEquals(pair.size + if (include) vision.size else 0, progress)
+            val files = requireNotNull(download.claimSelection(dir, imports, include))
+            assertArrayEquals(bytes, File(files.path).readBytes())
+            if (include) {
+                assertArrayEquals(vision, File(files.projectorPath).readBytes())
+                imports.transfer(files.path, files.projectorPath)
+            } else assertEquals("", files.projectorPath)
+            imports.close()
+            assertEquals(include, File(files.path).exists())
+            if (include) assertTrue(File(files.projectorPath).exists())
+        }
+    }
+
     @Test fun chatCatalogPinsDistinctTextModelsAcrossSizes() {
         val chat = recommendedGgufs.filterNot { it.embedding }
         val ids = chat.map { it.modelId }

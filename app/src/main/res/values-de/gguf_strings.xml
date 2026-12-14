@@ -2,8 +2,6 @@
     <string name="gguf_recommended">Empfohlene Modelle</string>
     <string name="gguf_chat">Lokaler Chat</string>
     <string name="gguf_search">Semantische Suche</string>
-    <string name="gguf_text_note">Reines Textmodell. Für Bilder ist ein passender Bildprojektor erforderlich.</string>
-    <string name="gguf_embedding_note">Nach dem Speichern das Modell auswählen und die Indexierung separat starten.</string>
     <string name="gguf_verifying">SHA-256 wird geprüft…</string>
     <string name="gguf_space">Zum Herunterladen Speicherplatz freigeben.</string>
     <string name="gguf_integrity">Dateiprüfung fehlgeschlagen. Erneut herunterladen.</string>

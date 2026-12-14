@@ -39,14 +39,16 @@ internal fun WelcomeRecommendations(viewModel: ChatViewModel, importing: Boolean
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         DialogWindowEdgeToEdge()
-        RecommendedModelsPage(imports, embedding = false, onBack = { browsing = false }) { model, path ->
+        RecommendedModelsPage(imports, embedding = false, onBack = { browsing = false }) { model, files ->
             val manager = viewModel.modelManager
             var id = model.modelId
             var suffix = 2
             while (manager.isLocalModelIdTaken(id)) id = "${model.modelId}-${suffix++}"
-            val draft = LocalChatModelDraft(modelId = id, alias = model.title, modelPath = path)
+            val draft = LocalChatModelDraft(
+                modelId = id, alias = model.title, modelPath = files.path, projectorPath = files.projectorPath,
+            )
             manager.addLocalChatModel(draft.toConfig(null))
-            imports.transfer(path)
+            imports.transfer(files.path, files.projectorPath)
             browsing = false
         }
     }

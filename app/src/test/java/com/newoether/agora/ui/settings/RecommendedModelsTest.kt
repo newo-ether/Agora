@@ -46,6 +46,11 @@ class RecommendedModelsTest {
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Draft")
         compose.onNodeWithText("Recommended Models").performClick()
         compose.onNodeWithText("EmbeddingGemma 2").assertIsDisplayed()
+        compose.onNodeWithText("mmproj", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Apache-2.0", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("ggml-org/", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("start indexing separately", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("SHA-256", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Qwen3.5 4B").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Draft").assertExists()
@@ -69,6 +74,14 @@ class RecommendedModelsTest {
         assertTrue(picker.width > 0f)
         compose.onNodeWithText("Recommended Models").performClick()
         compose.onNodeWithText("Qwen3.5 0.8B").assertIsDisplayed()
+        val model = recommendedGgufs.first()
+        val size = model.size + model.projector!!.size
+        val option = compose.onAllNodes(isToggleable())[0]
+        option.assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithText(com.newoether.agora.speech.formatSize(size), substring = true).assertExists()
+        option.performClick().assertIsOff()
+        compose.onNodeWithText("unsloth/", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Text model only", substring = true).assertDoesNotExist()
         for (label in listOf("Qwen3.5 4B", "Gemma 4 E2B IT", "MiniCPM5 2B")) {
             compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
         }

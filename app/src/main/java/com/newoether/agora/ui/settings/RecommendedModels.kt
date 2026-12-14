@@ -4,6 +4,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -15,7 +20,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
@@ -35,7 +39,7 @@ internal fun ModelEditorScaffold(
     onBack: () -> Unit,
     imports: LocalChatModelImports,
     embedding: Boolean = false,
-    onReady: (RecommendedGguf, String) -> Unit,
+    onReady: (RecommendedGguf, DownloadedGguf) -> Unit,
     actions: @Composable RowScope.() -> Unit,
     floatingActionButton: @Composable () -> Unit,
     editor: @Composable (openRecommendations: () -> Unit) -> Unit,
@@ -45,9 +49,9 @@ internal fun ModelEditorScaffold(
     GuardedAnimatedContent(targetState = browsing, forward = browsing) { child ->
         if (child) {
             SettingsSecondaryPane {
-                RecommendedModelsPage(imports, embedding, onBack = { browsing = false }) { model, path ->
+                RecommendedModelsPage(imports, embedding, onBack = { browsing = false }) { model, files ->
                     browsing = false
-                    onReady(model, path)
+                    onReady(model, files)
                 }
             }
         } else {
@@ -73,7 +77,7 @@ internal fun RecommendedModelsPage(
     imports: LocalChatModelImports,
     embedding: Boolean,
     onBack: () -> Unit,
-    onReady: (RecommendedGguf, String) -> Unit,
+    onReady: (RecommendedGguf, DownloadedGguf) -> Unit,
 ) {
     val context = LocalContext.current
     var active by remember(imports) { mutableStateOf<RecommendedGguf?>(null) }
@@ -94,17 +98,10 @@ internal fun RecommendedModelsPage(
                         available = active == null,
                         onStart = { if (active == null) active = model },
                         onStop = { if (active == model) active = null },
-                        onReady = { path -> onReady(model, path) },
+                        onReady = { files -> onReady(model, files) },
                     )
                 }
             },
-        )
-        Text(
-            stringResource(if (embedding) R.string.gguf_embedding_note else R.string.gguf_text_note) +
-                " " + stringResource(R.string.speech_download_source_desc),
-            modifier = Modifier.padding(horizontal = 16.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -117,15 +114,18 @@ internal fun RecommendedDownloadRow(
     available: Boolean,
     onStart: () -> Unit,
     onStop: () -> Unit,
-    onReady: (String) -> Unit,
+    onReady: (DownloadedGguf) -> Unit,
 ) {
     val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
     val model = download.model
     val scope = rememberCoroutineScope()
     var bytes by remember(download) { mutableLongStateOf(0) }
     var error by remember(download) { mutableIntStateOf(0) }
     var loaded by remember(download) { mutableStateOf(false) }
+    val projector = download.projector
+    var withVision by rememberSaveable(model.sha256) { mutableStateOf(false) }
+    var projectorStarted by remember(download) { mutableStateOf(false) }
+    val total = model.size + if (withVision) projector?.model?.size ?: 0L else 0L
     val currentReady by rememberUpdatedState(onReady)
     val currentStop by rememberUpdatedState(onStop)
     val visible = LocalDestinationActive.current
@@ -134,17 +134,20 @@ internal fun RecommendedDownloadRow(
     LaunchedEffect(download, running, visible) {
         if (!visible) return@LaunchedEffect
         if (!running) {
-            bytes = download.partialSize()
+            val extra = projector?.partialSize() ?: 0L
+            projectorStarted = extra > 0
+            if (projectorStarted) withVision = true
+            bytes = download.partialSize() + extra
             loaded = true
             return@LaunchedEffect
         }
         error = 0
         try {
-            download.fetch { bytes = it }
+            download.fetchSelection(withVision) { bytes = it }
             ensureActive()
-            val file = download.claim(context.filesDir, imports)
+            val file = download.claimSelection(context.filesDir, imports, withVision)
             if (file != null) {
-                currentReady(file.absolutePath)
+                currentReady(file)
                 return@LaunchedEffect
             }
             error = R.string.gguf_failed
@@ -160,7 +163,7 @@ internal fun RecommendedDownloadRow(
         }
         currentStop()
     }
-    val verifying = running && bytes >= model.size
+    val verifying = running && bytes >= total
     val canAct = loaded && visible && (available || running) && !verifying
     val action = stringResource(when {
         running -> R.string.pause
@@ -175,15 +178,25 @@ internal fun RecommendedDownloadRow(
         leadingContent = { Icon(LocalModelIcon, null, tint = MaterialTheme.colorScheme.primary) },
         supportingContent = {
             val size = if (verifying) stringResource(R.string.gguf_verifying)
-                else if (running || bytes > 0) "${formatSize(bytes)} / ${formatSize(model.size)}"
-                else formatSize(model.size)
+                else if (running || bytes > 0) "${formatSize(bytes)} / ${formatSize(total)}"
+                else formatSize(total)
             Text("${model.quantization} · $size")
-            Text(
-                "${model.repo} · ${model.license}",
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.clickable { uriHandler.openUri("https://huggingface.co/${model.repo}/tree/${model.revision}") },
-            )
+            if (projector != null) {
+                Row(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                        .toggleable(
+                            value = withVision, role = Role.Checkbox,
+                            enabled = loaded && available && visible && !running && !projectorStarted,
+                            onValueChange = { withVision = it },
+                        )
+                        .heightIn(min = 48.dp).padding(end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Checkbox(checked = withVision, onCheckedChange = null)
+                    Text("mmproj · +${formatSize(projector.model.size)}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
         },
         trailingContent = {
@@ -192,7 +205,9 @@ internal fun RecommendedDownloadRow(
                     IconButton(enabled = canAct, onClick = {
                         loaded = false
                         scope.launch {
+                            projector?.discard()
                             download.discard()
+                            projectorStarted = false
                             bytes = download.partialSize()
                             error = 0
                             loaded = true
@@ -206,7 +221,7 @@ internal fun RecommendedDownloadRow(
                                 busy && (bytes == 0L || verifying) ->
                                     MotionAwareCircularProgressIndicator(Modifier.fillMaxSize(), strokeWidth = 2.dp)
                                 busy -> MotionAwareCircularProgressIndicator(
-                                    progress = { (bytes.toFloat() / model.size).coerceIn(0f, 1f) },
+                                    progress = { (bytes.toFloat() / total).coerceIn(0f, 1f) },
                                     modifier = Modifier.fillMaxSize(), strokeWidth = 2.dp,
                                 )
                                 else -> Icon(if (bytes > 0) Icons.Rounded.PlayArrow else Icons.Rounded.Download, action)

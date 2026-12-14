@@ -2,8 +2,6 @@
     <string name="gguf_recommended">おすすめのモデル</string>
     <string name="gguf_chat">ローカルチャット</string>
     <string name="gguf_search">セマンティック検索</string>
-    <string name="gguf_text_note">テキスト専用です。画像入力には対応するビジョンプロジェクターファイルが必要です。</string>
-    <string name="gguf_embedding_note">保存後にモデルを選択し、別途インデックス作成を開始してください。</string>
     <string name="gguf_verifying">SHA-256 を確認中…</string>
     <string name="gguf_space">ダウンロード用の空き容量を確保してください。</string>
     <string name="gguf_integrity">ファイルの検証に失敗しました。再度ダウンロードしてください。</string>

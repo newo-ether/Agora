@@ -2,8 +2,6 @@
     <string name="gguf_recommended">Рекомендуемые модели</string>
     <string name="gguf_chat">Локальный чат</string>
     <string name="gguf_search">Семантический поиск</string>
-    <string name="gguf_text_note">Только текст. Для ввода изображений нужен совместимый файл проектора.</string>
-    <string name="gguf_embedding_note">После сохранения выберите модель и отдельно запустите индексацию.</string>
     <string name="gguf_verifying">Проверка SHA-256…</string>
     <string name="gguf_space">Освободите место для загрузки модели.</string>
     <string name="gguf_integrity">Файл не прошёл проверку. Загрузите его ещё раз.</string>

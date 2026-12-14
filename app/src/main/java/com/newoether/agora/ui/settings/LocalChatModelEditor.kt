@@ -157,9 +157,12 @@ internal fun LocalChatModelEditor(
 
     ModelEditorScaffold(
         imports = imports,
-        onReady = { model, path ->
+        onReady = { model, files ->
+            imports.discard(draft.modelPath)
+            imports.discard(draft.projectorPath)
             update(draft.copy(
-                modelPath = path,
+                modelPath = files.path,
+                projectorPath = files.projectorPath,
                 modelId = draft.modelId.ifBlank { model.modelId },
                 alias = draft.alias.ifBlank { model.title },
             ))

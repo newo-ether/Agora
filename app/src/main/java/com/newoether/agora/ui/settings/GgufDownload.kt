@@ -14,6 +14,8 @@ import okhttp3.Request
 internal class GgufSpaceException : IOException()
 internal class GgufIntegrityException : IOException()
 
+internal data class DownloadedGguf(val path: String, val projectorPath: String = "")
+
 internal class GgufDownload(
     private val directory: File,
     val model: RecommendedGguf,
@@ -28,6 +30,34 @@ internal class GgufDownload(
     private val owner = Any()
     private val slot = synchronized(slots) { slots.getOrPut(part) { Slot() } }
     private val lock = slot.lock
+
+    val projector: GgufDownload? = model.projectorFile()?.let { GgufDownload(directory, it, http) }
+
+    suspend fun fetchSelection(includeProjector: Boolean, progress: (Long) -> Unit) {
+        val extra = projector?.takeIf { includeProjector }
+        if (extra != null) withContext(Dispatchers.IO) {
+            directory.mkdirs()
+            val remaining = (model.size - part.length()).coerceAtLeast(0) +
+                (extra.model.size - extra.part.length()).coerceAtLeast(0)
+            if (directory.usableSpace < remaining + 64L * 1024 * 1024) throw GgufSpaceException()
+        }
+        val resumed = extra?.partialSize() ?: 0L
+        fetch { progress(it + resumed) }
+        extra?.fetch { progress(model.size + it) }
+    }
+
+    // Only hand off the pair if both verifications still belong to this download.
+    fun claimSelection(filesDir: File, imports: LocalChatModelImports, includeProjector: Boolean): DownloadedGguf? {
+        val extra = projector?.takeIf { includeProjector }
+        val vision = extra?.claim(filesDir, imports)
+        if (extra != null && vision == null) return null
+        val main = claim(filesDir, imports)
+        if (main == null) {
+            vision?.let { imports.discard(it.absolutePath) }
+            return null
+        }
+        return DownloadedGguf(main.absolutePath, vision?.absolutePath.orEmpty())
+    }
 
     private companion object {
         val slots = mutableMapOf<File, Slot>()

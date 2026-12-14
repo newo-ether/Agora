@@ -2,8 +2,6 @@
     <string name="gguf_recommended">Modèles recommandés</string>
     <string name="gguf_chat">Discussion locale</string>
     <string name="gguf_search">Recherche sémantique</string>
-    <string name="gguf_text_note">Modèle textuel. Les images nécessitent un fichier de projection visuelle compatible.</string>
-    <string name="gguf_embedding_note">Après l’enregistrement, choisissez le modèle et lancez l’indexation séparément.</string>
     <string name="gguf_verifying">Vérification SHA-256…</string>
     <string name="gguf_space">Libérez de l’espace pour télécharger ce modèle.</string>
     <string name="gguf_integrity">Échec de la vérification. Téléchargez à nouveau le fichier.</string>

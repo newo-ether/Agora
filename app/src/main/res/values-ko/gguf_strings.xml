@@ -2,8 +2,6 @@
     <string name="gguf_recommended">추천 모델</string>
     <string name="gguf_chat">로컬 채팅</string>
     <string name="gguf_search">의미 검색</string>
-    <string name="gguf_text_note">텍스트 전용 모델입니다. 이미지 입력에는 호환되는 비전 프로젝터 파일이 필요합니다.</string>
-    <string name="gguf_embedding_note">저장 후 모델을 선택하고 색인 생성을 별도로 시작하세요.</string>
     <string name="gguf_verifying">SHA-256 확인 중…</string>
     <string name="gguf_space">모델 다운로드에 필요한 공간을 확보하세요.</string>
     <string name="gguf_integrity">파일 확인에 실패했습니다. 다시 다운로드하세요.</string>

@@ -277,9 +277,9 @@ internal fun EmbeddingModelEditor(
     ModelEditorScaffold(
         imports = lifecycle.imports,
         embedding = true,
-        onReady = { model, path ->
+        onReady = { model, files ->
             draft = draft.copy(
-                localFilePath = path,
+                localFilePath = files.path,
                 localFileName = model.file,
                 name = draft.name.ifBlank { model.title },
             )

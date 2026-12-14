@@ -2,8 +2,6 @@
     <string name="gguf_recommended">النماذج المقترحة</string>
     <string name="gguf_chat">دردشة محلية</string>
     <string name="gguf_search">بحث دلالي</string>
-    <string name="gguf_text_note">نموذج نصي فقط. يتطلب إدخال الصور ملف إسقاط بصري متوافقًا.</string>
-    <string name="gguf_embedding_note">اختر النموذج وابدأ الفهرسة بشكل منفصل بعد الحفظ.</string>
     <string name="gguf_verifying">جارٍ التحقق من SHA-256…</string>
     <string name="gguf_space">حرّر مساحة لتنزيل هذا النموذج.</string>
     <string name="gguf_integrity">تعذر التحقق من الملف. أعد التنزيل.</string>
