@@ -76,7 +76,7 @@ internal fun VoiceAudioDeviceControl(
             Icon(
                 buttonIcon,
                 contentDescription = stringResource(R.string.voice_audio_devices),
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(26.dp),
             )
         }
         AgoraDropdownMenu(

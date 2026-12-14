@@ -28,7 +28,7 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.FormatListBulleted
+import com.newoether.agora.ui.icons.MessageRouteIcon
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -629,7 +629,7 @@ internal fun ChatTopBar(
                             ) {
                                 AgoraDropdownMenuItem(
                                     text = { Text(stringResource(R.string.message_navigation)) },
-                                    leadingIcon = { Icon(Icons.Rounded.FormatListBulleted, null) },
+                                    leadingIcon = { Icon(MessageRouteIcon, null) },
                                     enabled = navigationEnabled,
                                     onClick = {
                                         moreMenuOpen = false
