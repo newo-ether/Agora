@@ -48,7 +48,7 @@ let state = {
   interactionPending: 0,
   /** This connection's own tool catalog: target identity, revision and the answered list. */
   sessionTools: null,
-  pendingPastes: [],
+  pendingPastes: [], admitted: [],
   snackbar: null,
   scrollRequest: null,
   branchReplacement: null,
@@ -122,7 +122,7 @@ function select(conversationId, patch = {}) {
   const sameFamily = state.connected && !!state.connectionId && !!conversationId && !!family &&
     (conversationId === family || state.subagents.some(agent => agent.id === conversationId));
   update({ openId: conversationId, openStatus: conversationId ? "loading" : null,
-    path: [], generating: false, streaming: null, bodies: new Map(), scrollRequest: null, branchReplacement: null,
+    path: [], admitted: [], generating: false, streaming: null, bodies: new Map(), scrollRequest: null, branchReplacement: null,
     pageAction: null, pageResult: null, shareText: null, todo: [], goal: null, initialToolsReady: 0,
     sessionTools: null,
     subagents: sameFamily ? state.subagents : [],
@@ -233,7 +233,7 @@ function receive(event, size) {
       const changed = event.connectionId !== state.connectionId;
       if (changed) sessionToolsRevision += 1;
       if (changed) sessionToolsToggles = [];
-      update({ connectionId: event.connectionId,
+      update({ connectionId: event.connectionId, admitted: [],
         ...(changed ? { subagents: [], parentConversationId: null, initialToolsReady: 0, sessionTools: null } : {}) });
       break;
     }
@@ -258,6 +258,7 @@ function receive(event, size) {
     case "composer":
       if ((event.conversationId ?? null) !== state.openId || event.seq !== openSeq) return;
       update({ composer: event, generating: event.generating,
+        admitted: state.admitted.filter(item => !event.attachments?.some(a => a.id === item.localId)),
         text: event.editRevision >= editRevision ? event.text : state.text,
         pendingAction: event.actionId >= state.pendingAction ? 0 : state.pendingAction });
       break;
@@ -332,7 +333,15 @@ function receive(event, size) {
     case "streaming":
       if (event.conversationId !== state.openId || (event.seq ?? 0) !== openSeq) return;
       streamFrame = event.message ?? null;
-      showStreaming(streamFrame);
+      // Recompact starts a new full frame under the old row ID. Only that boundary
+      // invalidates a cached terminal. Late patches cannot resurrect a finished row.
+      if (streamFrame?.compact && !["SUCCESS", "ERROR", "STOPPED"].includes(streamFrame.status)
+          && state.bodies.has(streamFrame.id)) {
+        const bodies = new Map(state.bodies);
+        bodies.delete(streamFrame.id);
+        bodySizes.delete(streamFrame.id);
+        update({ bodies, streaming: streamFrame });
+      } else showStreaming(streamFrame);
       break;
     case "streaming_patch":
       if (event.conversationId !== state.openId || (event.seq ?? 0) !== openSeq ||
@@ -616,7 +625,8 @@ export const sync = {
   },
   submit() {
     if (!state.connected || !state.composer || state.pendingAction ||
-        state.pendingPastes.some(item => item.conversationId === state.openId && item.uploading)) return;
+        state.admitted.length || state.pendingPastes.some(item =>
+          item.conversationId === state.openId && (item.uploading || item.queued))) return;
     const phase = state.composer.phase;
     if (phase !== "IDLE" && phase !== "WAITING") return;
     const drain = phase === "IDLE" && !state.text.trim() && !state.composer.attachments?.length && !state.generating && state.composer.queue?.length;
@@ -645,7 +655,7 @@ export const sync = {
     const selected = current && target.connectionId === current.connectionId && target.seq === current.seq &&
       target.conversationId === current.conversationId;
     const pending = files.map(file => ({ id: ++noticeId, file, target,
-      conversationId: target.conversationId, uploading: false }));
+      conversationId: target.conversationId, forcedType: "sandbox", uploading: false, queued: selected && state.composer?.sandboxAttachments && state.composer.phase === "IDLE" }));
     update({ pendingPastes: [...state.pendingPastes, ...pending] });
     if (selected && state.composer?.sandboxAttachments && state.composer.phase === "IDLE") {
       const upload = async () => { for (const item of pending) await this.retryPaste(item.id); };
@@ -656,14 +666,24 @@ export const sync = {
   async retryPaste(id) {
     const paste = state.pendingPastes.find(item => item.id === id);
     const target = this.attachmentTarget();
-    if (!paste || paste.uploading || !target || paste.conversationId !== state.openId ||
-        !state.composer?.sandboxAttachments || state.composer.phase !== "IDLE" ||
-        (paste.conversationId === null && (paste.target.connectionId !== target.connectionId || paste.target.seq !== target.seq))) return false;
+    if (!paste || paste.uploading) return false;
+    if (!target || paste.conversationId !== state.openId ||
+        (paste.forcedType === "sandbox" && !state.composer?.sandboxAttachments) || state.composer.phase !== "IDLE" ||
+        (paste.conversationId === null && (paste.target.connectionId !== target.connectionId || paste.target.seq !== target.seq))) {
+      update({ pendingPastes: state.pendingPastes.map(item => item === paste ? { ...paste, queued: false } : item) });
+      return false;
+    }
     // Retry is explicit. Bind it to the currently selected original conversation, never a new owner.
-    update({ pendingPastes: state.pendingPastes.map(item => item === paste ? { ...paste, uploading: true } : item) });
-    const uploaded = await this.uploadFiles([paste.file], "sandbox", target);
-    update({ pendingPastes: uploaded ? state.pendingPastes.filter(item => item.id !== id)
-      : state.pendingPastes.map(item => item.id === id ? { ...item, uploading: false } : item) });
+    const localId = `web-${target.connectionId}-${id}`;
+    const controller = new AbortController();
+    const active = { ...paste, localId, controller, uploading: true, queued: false };
+    update({ pendingPastes: state.pendingPastes.map(item => item === paste ? active : item) });
+    const uploaded = await this.postAttachment(paste.file, paste.forcedType, target, id, controller);
+    const acknowledged = state.composer?.attachments?.some(a => a.id === localId);
+    const wait = uploaded && !acknowledged && target.connectionId === state.connectionId && target.seq === openSeq;
+    update({ admitted: wait ? [...state.admitted, { localId, name: paste.file.name }] : state.admitted,
+      pendingPastes: uploaded || acknowledged ? state.pendingPastes.filter(item => item.id !== id)
+        : state.pendingPastes.map(item => item.id === id ? { ...paste, queued: false, uploading: false } : item) });
     return uploaded;
   },
   downloadPaste(id) {
@@ -675,31 +695,35 @@ export const sync = {
     URL.revokeObjectURL(url);
   },
   discardPaste(id) {
+    state.pendingPastes.find(item => item.id === id)?.controller?.abort();
     update({ pendingPastes: state.pendingPastes.filter(item => item.id !== id) });
   },
   async uploadFiles(files, forcedType, target) {
     if (!target || target.connectionId !== state.connectionId || !state.connected) return false;
+    const pending = files.map(file => ({ id: ++noticeId, file, target, conversationId: target.conversationId,
+      forcedType, queued: true, uploading: false }));
+    update({ pendingPastes: [...state.pendingPastes, ...pending] });
     let succeeded = true;
-    for (const file of files) {
-      if (target.connectionId !== state.connectionId || !state.connected) return false;
-      const controller = new AbortController();
-      uploads.add(controller);
-      try {
-        const query = new URLSearchParams({ seq: String(target.seq), name: file.name, mime: file.type });
-        if (forcedType) query.set("type", forcedType);
-        const response = await fetch(`/api/attachments/${encodeURIComponent(target.connectionId)}?${query}`, {
-          method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream" },
-          body: file, signal: controller.signal,
-        });
-        if (!response.ok) throw new Error(response.status === 413 ? t.fileTooLarge : t.fileLoadFailed);
-      } catch (error) {
-        succeeded = false;
-        if (error.name !== "AbortError" && target.connectionId === state.connectionId) {
-          update({ snackbar: { id: ++noticeId, message: error.message } });
-        }
-      } finally { uploads.delete(controller); }
-    }
+    for (const item of pending) if (!await this.retryPaste(item.id)) succeeded = false;
     return succeeded;
+  },
+  async postAttachment(file, forcedType, target, id, controller) {
+    uploads.add(controller);
+    try {
+      const query = new URLSearchParams({ seq: String(target.seq), name: file.name, mime: file.type, uploadId: String(id) });
+      if (forcedType) query.set("type", forcedType);
+      const response = await fetch(`/api/attachments/${encodeURIComponent(target.connectionId)}?${query}`, {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream" },
+        body: file, signal: controller.signal,
+      });
+      if (!response.ok) throw new Error(response.status === 413 ? t.fileTooLarge : t.fileLoadFailed);
+      return true;
+    } catch (error) {
+      if (error.name !== "AbortError" && target.connectionId === state.connectionId) {
+        update({ snackbar: { id: ++noticeId, message: error.message } });
+      }
+      return false;
+    } finally { uploads.delete(controller); }
   },
   attachmentCommand(type, attachmentId, config = {}, target = this.attachmentTarget()) {
     if (!target || target.connectionId !== state.connectionId || target.seq !== openSeq ||

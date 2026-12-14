@@ -602,7 +602,7 @@ internal class WebUiChatSession(
     /** Pins the original Composer; HTTP work is cancelled with this connection, not the later selection. */
     suspend fun upload(
         seq: Long, fileName: String, mimeType: String?, forcedType: String?,
-        expectedSize: Long?, input: ByteReadChannel,
+        expectedSize: Long?, input: ByteReadChannel, localId: String? = null,
     ): HttpStatusCode {
         val work = scope.async {
             val transportOwner = Any()
@@ -637,7 +637,10 @@ internal class WebUiChatSession(
                         }
                     }
                     if (expectedSize != null && size != expectedSize) return@withContext HttpStatusCode.BadRequest
-                    val received = attachment.copy(uri = file.absolutePath, localPath = file.absolutePath, fileSize = size)
+                    val received = attachment.copy(
+                        localId = localId ?: attachment.localId,
+                        uri = file.absolutePath, localPath = file.absolutePath, fileSize = size,
+                    )
                     ownerMutex.withLock {
                         if (!closed && !submission.isFrozen(owner)) {
                             imported = composers.importAttachment(owner, received)

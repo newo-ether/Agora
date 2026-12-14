@@ -63,8 +63,8 @@ internal class WebUiServer(
     private val readAsset: (String) -> ByteArray?,
     /** Serves one signed-in `/api/sync` connection: incoming text frames and a text sender. */
     private val syncSession: suspend (String, ReceiveChannel<String>, suspend (String) -> Unit) -> Unit,
-    private val upload: suspend (String, String, Long, String, String?, String?, Long?, io.ktor.utils.io.ByteReadChannel) -> HttpStatusCode =
-        { _, _, _, _, _, _, _, _ -> HttpStatusCode.NotFound },
+    private val upload: suspend (String, String, Long, String, String?, String?, Long?, io.ktor.utils.io.ByteReadChannel, Long?) -> HttpStatusCode =
+        { _, _, _, _, _, _, _, _, _ -> HttpStatusCode.NotFound },
     private val previewAttachment: suspend (String, String, Long, String, String, Int, suspend (java.io.File, String) -> Unit) -> Boolean =
         { _, _, _, _, _, _, _ -> false },
     /** CSS variables for the app's current theme; empty keeps the defaults in `style.css`. */
@@ -211,6 +211,9 @@ internal class WebUiServer(
                     val name = params["name"]?.takeIf { it.isNotBlank() && it.length <= 256 }
                     val mime = params["mime"]?.takeIf { it.length <= 128 }
                     val forced = params["type"]
+                    val uploadId = params["uploadId"]?.let { raw ->
+                        raw.toLongOrNull()?.takeIf { it > 0 } ?: return@post call.respond(HttpStatusCode.BadRequest)
+                    }
                     val rawSize = call.request.headers[HttpHeaders.ContentLength]
                     val size = rawSize?.toLongOrNull()
                     if (seq == null || name == null || (rawSize != null && (size == null || size < 0)) ||
@@ -224,7 +227,7 @@ internal class WebUiServer(
                         val requestJob = currentCoroutineContext()[kotlinx.coroutines.Job]!!
                         val revoke = launch { auth.awaitSessionEnd(token); requestJob.cancel() }
                         try {
-                            val status = upload(token, call.parameters["connectionId"].orEmpty(), seq, name, mime, forced, size, call.receiveChannel())
+                            val status = upload(token, call.parameters["connectionId"].orEmpty(), seq, name, mime, forced, size, call.receiveChannel(), uploadId)
                             call.response.header(HttpHeaders.CacheControl, "no-store")
                             call.respond(if (auth.isValidSession(token)) status else HttpStatusCode.Forbidden)
                         } finally {

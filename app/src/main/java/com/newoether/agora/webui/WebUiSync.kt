@@ -105,11 +105,12 @@ internal class WebUiSync(
 
     suspend fun upload(
         login: String, connectionId: String, seq: Long, name: String, mime: String?, forcedType: String?,
-        size: Long?, input: io.ktor.utils.io.ByteReadChannel,
+        size: Long?, input: io.ktor.utils.io.ByteReadChannel, uploadId: Long? = null,
     ): io.ktor.http.HttpStatusCode {
         val session = connections[connectionId]?.takeIf { it.first == login }?.second
             ?: return io.ktor.http.HttpStatusCode.NotFound
-        return session.upload(seq, name, mime, forcedType, size, input)
+        val localId = uploadId?.let { "web-$connectionId-$it" }
+        return session.upload(seq, name, mime, forcedType, size, input, localId)
     }
 
     suspend fun previewAttachment(

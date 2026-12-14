@@ -140,6 +140,14 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
   const [viewer, setViewer] = useState(null);
   const pendingPastes = (state.pendingPastes ?? []).filter(item => item.conversationId === state.openId);
   const attachments = state.composer?.attachments ?? [];
+  const placeholders = pendingPastes.map(p => ({
+    id: p.localId ?? `web-${state.connectionId}-${p.id}`, name: p.file.name, transfer: p.id,
+    state: p.queued || p.uploading ? "PROCESSING" : "FAILED", type: "file",
+  }));
+  const admitted = (state.admitted ?? []).map(p => ({
+    id: p.localId, name: p.name, waiting: true, type: "file", state: "PROCESSING",
+  }));
+  const tiles = [...attachments, ...admitted, ...placeholders.filter(item => !attachments.some(a => a.id === item.id))];
   const queue = state.composer?.queue ?? [];
   const queueKey = JSON.stringify(queue.map(item => item.id));
   const queueOwner = JSON.stringify([state.connectionId, state.openId, state.composer?.seq]);
@@ -314,7 +322,7 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
           : [{ ...item, kind: "source", index: 0 }]);
     setViewer({ ...sync.attachmentTarget(), ...(a.type === "file" ? { file: a } : { items: media, index: Math.max(0, media.findIndex(item => item.id === a.id)) }) });
   }
-  const actionable = composerReady && !pendingPastes.some(item => item.uploading) && !state.pendingAction && !state.composer.stopping &&
+  const actionable = composerReady && !admitted.length && !pendingPastes.some(item => item.uploading || item.queued) && !state.pendingAction && !state.composer.stopping &&
     !["loading", "failed", "deleted"].includes(state.openStatus) &&
     (waiting || (phase === "IDLE" && (stop || ((state.text.trim() || attachments.length || canDrain) && state.composer.modelValid))));
   function submit() {
@@ -587,15 +595,10 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
         </div>
         <div class="composer-input-clip" ref=${inputClip}>
         <div class="composer-input-content" ref=${inputContent}>
-        ${attachments.length > 0 && html`<div class="attachment-row edge-fade-x" aria-label=${t.attachments}>
-          ${attachments.map(a => html`<${AttachmentTile} key=${`${state.connectionId}:${state.composer.seq}:${a.id}`} attachment=${a} editable=${editable} onPreview=${() => preview(a)} />`)}
+        ${tiles.length > 0 && html`<div class="attachment-row edge-fade-x" aria-label=${t.attachments}>
+          ${tiles.map(a => html`<${AttachmentTile} key=${`${state.connectionId}:${state.composer?.seq}:${a.id}`}
+            attachment=${a} editable=${editable} onPreview=${() => preview(a)} />`)}
         </div>`}
-        ${pendingPastes.map(paste => html`<div class="queued-send" key=${paste.id} role="status">
-          <span class="queued-text">${paste.file.name} · ${paste.uploading ? t.loading : t.fileLoadFailed}</span>
-          <button type="button" disabled=${!editable || paste.uploading || !state.composer?.sandboxAttachments} onClick=${() => sync.retryPaste(paste.id)}>${t.retry}</button>
-          <button type="button" onClick=${() => sync.downloadPaste(paste.id)}>${t.download}</button>
-          <button type="button" aria-label=${t.remove} disabled=${paste.uploading} onClick=${() => sync.discardPaste(paste.id)}>${icon(ICON_CLOSE)}</button>
-        </div>`)}
         <input class="attachment-input" type="file" ref=${picker} onChange=${event => {
           const captured = pickerTarget.current;
           if (captured) {

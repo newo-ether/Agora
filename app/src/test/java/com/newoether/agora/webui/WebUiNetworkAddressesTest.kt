@@ -142,7 +142,7 @@ class WebUiNetworkAddressesTest {
             scope = CoroutineScope(EmptyCoroutineContext),
             certificates = mockk(),
             syncSession = { _, _, _ -> error("Address listing must not start a sync session") },
-            upload = { _, _, _, _, _, _, _, _ -> error("Address listing must not upload") },
+            upload = { _, _, _, _, _, _, _, _, _ -> error("Address listing must not upload") },
             previewAttachment = { _, _, _, _, _, _, _ -> error("Address listing must not preview attachments") },
         )
         network("wifi", listOf("192.168.31.24"), NetworkCapabilities.TRANSPORT_WIFI)

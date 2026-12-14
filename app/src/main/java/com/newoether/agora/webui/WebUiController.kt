@@ -77,7 +77,7 @@ internal class WebUiController(
     private val certificates: WebUiCertificateStore,
     /** Serves one `/api/sync` connection; [WebUiSync.serve] in production. */
     syncSession: suspend (String, ReceiveChannel<String>, suspend (String) -> Unit) -> Unit,
-    upload: suspend (String, String, Long, String, String?, String?, Long?, io.ktor.utils.io.ByteReadChannel) -> io.ktor.http.HttpStatusCode,
+    upload: suspend (String, String, Long, String, String?, String?, Long?, io.ktor.utils.io.ByteReadChannel, Long?) -> io.ktor.http.HttpStatusCode,
     previewAttachment: suspend (String, String, Long, String, String, Int, suspend (java.io.File, String) -> Unit) -> Boolean,
     private val hasher: WebUiPasswordHasher = WebUiPasswordHasher(),
     toolImages: WebUiToolImages? = null,

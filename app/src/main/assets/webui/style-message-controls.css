@@ -117,6 +117,7 @@
 }
 .compact-pill-box.error { --compact-on: color-mix(in srgb, var(--md-on-surface-variant) 80%, transparent); }
 .compact-pill {
+  box-sizing: border-box; overflow: hidden;
   display: flex; align-items: center; gap: 7px; min-height: 42px;
   /* 7 dp leading, the 32 dp mark, 7 dp, the label, then the 7 dp gap plus the 32 dp detail slot. */
   padding: 0 46px 0 7px; border: 0; border-radius: 100px; cursor: pointer; text-align: start;
@@ -153,3 +154,9 @@ button.info-item:focus-visible { outline: none; }
  * content. The affordance is dropped for the whole frame rather than field by field, so a control
  * cannot gain one by being added later. */
 :is(.shell, dialog) textarea { resize: none; }
+
+.transfer-download {
+  position: absolute; z-index: 2; bottom: 0; inset-inline: 0;
+  background: var(--md-surface-container-high); color: var(--md-primary);
+  font: inherit; font-size: 11px; border: none; padding: 4px; cursor: pointer;
+}

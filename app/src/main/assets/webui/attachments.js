@@ -27,7 +27,7 @@ export function AttachmentTile({ attachment: a, editable, onPreview }) {
     : a.type === "video" && !source ? "video" : failed ? "media-error" : decoded ? "media-success" : "media-loading";
   const busy = presentation === "import-loading" || presentation === "media-loading";
   const retry = !blocked && (presentation === "import-failed" || presentation === "media-error");
-  const showLoading = busy && (a.type !== "image" || loading);
+  const showLoading = busy && (a.id?.startsWith("web-") || a.type !== "image" || loading);
   useLayoutEffect(() => { setLoadedSource(null); setFailedSource(null); }, [source]);
   useLayoutEffect(() => {
     const current = delay.current;
@@ -109,10 +109,12 @@ export function AttachmentTile({ attachment: a, editable, onPreview }) {
         </div>`;
       })}
     </div>
+    ${retry && a.transfer && html`<button type="button" class="transfer-download"
+      onClick=${() => sync.downloadPaste(a.transfer)}>${t.download}</button>`}
     <button class="attachment-preview" type="button" title=${a.name || t.attachments} aria-label=${retry ? t.retry : a.name || t.attachments}
-      disabled=${retry ? !editable : !canPreview} onClick=${() => retry ? sync.attachmentCommand("attachment_retry", a.id) : onPreview()}></button>
-    <button class="attachment-remove" type="button" title=${t.remove} aria-label=${t.remove} disabled=${!editable}
-      onClick=${() => sync.attachmentCommand("attachment_remove", a.id)}>${icon(ICON_CLOSE)}</button>
+      disabled=${retry ? !editable : !canPreview} onClick=${() => retry ? (a.transfer ? sync.retryPaste(a.transfer) : sync.attachmentCommand("attachment_retry", a.id)) : onPreview()}></button>
+    <button class="attachment-remove" type="button" title=${t.remove} aria-label=${t.remove} disabled=${!editable || a.waiting}
+      onClick=${() => a.transfer ? sync.discardPaste(a.transfer) : sync.attachmentCommand("attachment_remove", a.id)}>${icon(ICON_CLOSE)}</button>
   </div>`;
 }
 
