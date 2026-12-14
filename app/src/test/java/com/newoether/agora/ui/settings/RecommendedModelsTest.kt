@@ -11,6 +11,7 @@ import com.newoether.agora.data.CustomEndpointProtocol
 import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.data.EmbeddingModelType
 import com.newoether.agora.data.recommendedGgufs
+import com.newoether.agora.speech.formatSize
 import com.newoether.agora.ui.onboarding.ApiKeyPage
 import com.newoether.agora.ui.onboarding.WelcomeRecommendations
 import com.newoether.agora.util.Constants
@@ -75,11 +76,13 @@ class RecommendedModelsTest {
         compose.onNodeWithText("Recommended Models").performClick()
         compose.onNodeWithText("Qwen3.5 0.8B").assertIsDisplayed()
         val model = recommendedGgufs.first()
-        val size = model.size + model.projector!!.size
-        val option = compose.onAllNodes(isToggleable())[0]
-        option.assertIsOff().performClick().assertIsOn()
-        compose.onNodeWithText(com.newoether.agora.speech.formatSize(size), substring = true).assertExists()
-        option.performClick().assertIsOff()
+        val extra = requireNotNull(model.projector).size
+        val option = compose.onNodeWithText("Vision +${formatSize(extra)}")
+        compose.onNodeWithText("mmproj", substring = true).assertDoesNotExist()
+        option.assertIsDisplayed().assertIsNotSelected().performClick().assertIsSelected()
+        compose.onNodeWithText(formatSize(model.size + extra), substring = true).assertExists()
+        option.performClick().assertIsNotSelected()
+        compose.onNodeWithText(formatSize(model.size), substring = true).assertExists()
         compose.onNodeWithText("unsloth/", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Text model only", substring = true).assertDoesNotExist()
         for (label in listOf("Qwen3.5 4B", "Gemma 4 E2B IT", "MiniCPM5 2B")) {
