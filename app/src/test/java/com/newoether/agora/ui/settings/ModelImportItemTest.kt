@@ -37,6 +37,23 @@ import org.robolectric.annotation.GraphicsMode
 class ModelImportItemTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun visionPillTogglesWithoutResizingAndLocksDuringDownload() {
+        var selected by mutableStateOf(false)
+        var available by mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme {
+                VisionDownloadChip(selected, "205 MB", available, { selected = !selected })
+            }
+        }
+        val pill = compose.onNodeWithText("Vision +205 MB")
+        val before = pill.fetchSemanticsNode().boundsInRoot
+        pill.performClick()
+        compose.runOnIdle { assertTrue(selected) }
+        assertEquals(before, pill.fetchSemanticsNode().boundsInRoot)
+        compose.runOnIdle { available = false }
+        pill.assertIsNotEnabled()
+    }
+
     @Test fun leftProgressCrossfadesWithoutMovingTheTitle() = verifyProgress(reduced = false)
 
     @Test fun reducedMotionKeepsTheSameSlotAndAllowedFade() = verifyProgress(reduced = true)

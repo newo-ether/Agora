@@ -381,6 +381,7 @@
     <string name="generating_response">Đang tạo phản hồi…</string>
     <string name="transcription_label">Chuyển tả hình ảnh</string>
     <string name="transcription_label_numbered">Chuyển tả hình ảnh %1$d</string>
+    <string name="gguf_vision">Thị giác +%1$s</string>
     <string name="provider_vision_badge">Thị giác</string>
     <string name="prompt_content">Nội dung gợi ý</string>
 

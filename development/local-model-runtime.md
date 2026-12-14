@@ -95,6 +95,10 @@ template generation prompt with the loaded vocabulary. Append each sampled piece
 original token ID and preserve those boundaries through buffering and slicing. This lets a
 token-based grammar distinguish control tokens from identical characters in literal prose.
 
+Recommended local chat downloads offer a per-model Vision pill only when a matching projector
+is available. Show its extra size and include it in the selected total. Keep the existing
+selection when a projector transfer has started. The download action remains separate.
+
 Recommended embeddings identify the recipe version and artifact digest in the imported filename.
 EmbeddingGemma 300M and EmbeddingGemma 2 use distinct query and document prefixes with mean
 pooling. The EmbeddingGemma 2 catalog entry is text only. Qwen3 Embedding

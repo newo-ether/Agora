@@ -390,6 +390,7 @@
     <string name="generating_response">Génération de la réponse…</string>
     <string name="transcription_label">Transcription d’image</string>
     <string name="transcription_label_numbered">Transcription d’image %1$d</string>
+    <string name="gguf_vision">Vision +%1$s</string>
     <string name="provider_vision_badge">Vision</string>
     <string name="prompt_content">Prompt</string>
 

@@ -398,6 +398,7 @@
     <string name="generating_response">Generating response…</string>
     <string name="transcription_label">Image Transcription</string>
     <string name="transcription_label_numbered">Image Transcription %1$d</string>
+    <string name="gguf_vision">Vision +%1$s</string>
     <string name="provider_vision_badge">Vision</string>
     <string name="prompt_content">Prompt</string>
 

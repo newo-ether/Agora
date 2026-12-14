@@ -152,6 +152,7 @@ fun SettingsItem(
     leadingSpacing: Dp = 16.dp,
     startPadding: Dp = 16.dp,
     endPadding: Dp = 16.dp,
+    bottomPadding: Dp? = null,
 ) {
     val verticalPadding = if (supportingContent == null) 12.dp else 16.dp
     Row(
@@ -161,7 +162,7 @@ fun SettingsItem(
                 start = startPadding,
                 end = endPadding,
                 top = verticalPadding,
-                bottom = verticalPadding,
+                bottom = bottomPadding ?: verticalPadding,
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {

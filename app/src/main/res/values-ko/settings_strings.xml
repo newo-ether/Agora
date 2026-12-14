@@ -390,6 +390,7 @@
     <string name="generating_response">응답 생성 중…</string>
     <string name="transcription_label">이미지 전사</string>
     <string name="transcription_label_numbered">이미지 전사 %1$d</string>
+    <string name="gguf_vision">이미지 인식 +%1$s</string>
     <string name="provider_vision_badge">비전</string>
     <string name="prompt_content">프롬프트</string>
 

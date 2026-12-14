@@ -390,6 +390,7 @@
     <string name="generating_response">Генерация ответа…</string>
     <string name="transcription_label">Транскрипция изображения</string>
     <string name="transcription_label_numbered">Транскрипция изображения %1$d</string>
+    <string name="gguf_vision">Зрение +%1$s</string>
     <string name="provider_vision_badge">Зрение</string>
     <string name="prompt_content">Промпт</string>
 

@@ -390,6 +390,7 @@
     <string name="generating_response">Antwort wird generiert…</string>
     <string name="transcription_label">Bildtranskription</string>
     <string name="transcription_label_numbered">Bildtranskription %1$d</string>
+    <string name="gguf_vision">Bilderkennung +%1$s</string>
     <string name="provider_vision_badge">Vision</string>
     <string name="prompt_content">Prompt</string>
 
