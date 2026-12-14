@@ -8,6 +8,8 @@ Open **Settings → Providers → Local** and import a GGUF file. Agora copies t
 
 Choose **Recommended Models** in the local model editor or during setup. Tap the download icon to start. Tap the ring to pause, then resume with the play icon or remove the partial download with ×. Check the model source and license in its row.
 
+Choose from Qwen3.5 (0.8B, 2B, 4B), Gemma 4 (E2B IT, E4B IT) and MiniCPM5 (1B, 2B). On devices with limited memory, try Qwen3.5 0.8B or MiniCPM5 1B first. These downloads include only the text model.
+
 ## Configure and use
 
 Model-specific context and generation capability depend on the GGUF and available device memory. Large context sizes and models require more RAM and may be slow or fail on constrained devices.

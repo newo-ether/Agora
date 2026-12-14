@@ -68,7 +68,10 @@ class RecommendedModelsTest {
         assertEquals(picker.right, recommended.right)
         assertTrue(picker.width > 0f)
         compose.onNodeWithText("Recommended Models").performClick()
-        compose.onNodeWithText("Qwen3.5 4B").assertIsDisplayed()
+        compose.onNodeWithText("Qwen3.5 0.8B").assertIsDisplayed()
+        for (label in listOf("Qwen3.5 4B", "Gemma 4 E2B IT", "MiniCPM5 2B")) {
+            compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+        }
         compose.onNodeWithText("EmbeddingGemma 2").assertDoesNotExist()
     }
 

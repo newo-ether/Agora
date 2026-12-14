@@ -15,6 +15,22 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class GgufDownloadTest {
+    @Test fun chatCatalogPinsDistinctTextModelsAcrossSizes() {
+        val chat = recommendedGgufs.filterNot { it.embedding }
+        val ids = chat.map { it.modelId }
+        assertTrue(ids.containsAll(listOf(
+            "qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b", "gemma-4-e2b-it", "gemma-4-e4b-it",
+            "minicpm5-1b", "minicpm5-2b",
+        )))
+        assertEquals(ids.size, ids.distinct().size)
+        assertEquals(recommendedGgufs.size, recommendedGgufs.distinctBy { it.prefix }.size)
+        for (item in chat) {
+            assertTrue(item.size > 0L)
+            assertTrue(item.file.endsWith(".gguf") && !item.file.contains("mmproj"))
+            assertTrue(item.url.contains("/resolve/${item.revision}/"))
+        }
+    }
+
     @Test fun onlyTheLastVerifierCanClaimASharedDownload() = runBlocking {
         val dir = temp.newFolder()
         File(dir, model.sha256 + ".part").writeBytes(bytes)
