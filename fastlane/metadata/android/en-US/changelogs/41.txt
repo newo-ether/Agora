@@ -1,0 +1,4 @@
+* Use the optional Linux sandbox with local attachments. Shared storage requires a separate switch and Android permission.
+* Toggle Thinking directly on models without effort levels.
+* Choose Vision downloads separately and see the extra space required.
+* Keep reasoning and template markers out of generated titles.
