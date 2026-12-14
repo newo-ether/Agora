@@ -12,7 +12,12 @@ import android.provider.Settings
 object SandboxSharedStorageAccess {
     fun isGranted(context: Context): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
+            // Android indexes the primary volume even when no external volume is mounted.
+            try {
+                Environment.isExternalStorageManager()
+            } catch (_: IndexOutOfBoundsException) {
+                false
+            }
         } else {
             context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
                 PackageManager.PERMISSION_GRANTED &&

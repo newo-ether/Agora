@@ -26,7 +26,7 @@ Only when the Conch device has an API key. Authenticated Conch requests use its 
 
 ## Are local models available in every build?
 
-The Alpine sandbox is build-dependent. The F-Droid flavor exposes the sandbox features described in this manual; Google Play builds do not.
+Yes. Both Google Play and F-Droid builds support local models and the optional [Linux sandbox](sandbox.md).
 
 ## How do I back up data?
 

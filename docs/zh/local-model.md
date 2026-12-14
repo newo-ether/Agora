@@ -14,4 +14,4 @@ Agora 可导入 GGUF 模型，通过 llama.cpp 在设备端推理。
 
 ## 删除
 
-删除已导入模型会移除 Agora 管理的 GGUF 和关联投影文件，不会删除应用目录之外的无关源文件。本地 llama.cpp 推理不依赖 Alpine 沙盒；后者是单独的 F-Droid 功能。
+删除已导入模型会移除 Agora 管理的 GGUF 和关联投影文件，不会删除应用目录之外的无关源文件。本地 llama.cpp 推理不依赖可选的本地 Linux 沙箱。

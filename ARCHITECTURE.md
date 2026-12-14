@@ -61,9 +61,9 @@ those instances instead of building competing stacks.
 | `app/src/main/java/.../mcp` | MCP transports, protocol client, server registry, and tool discovery |
 | `app/src/main/java/.../automation` | Tasks, loops, scheduling, execution serialization |
 | `app/src/main/java/.../service` | Foreground generation and WorkManager entry points |
-| `app/src/main/java/.../sandbox` | Shared sandbox interfaces |
-| `app/src/fdroid` | PRoot-backed sandbox implementation |
-| `app/src/play` | Play flavor implementation without bundled PRoot binaries |
+| `app/src/main/java/.../sandbox` | Shared PRoot runtime, storage and attachment access |
+| `app/src/fdroid` | Phone Use implementation and device-control permissions |
+| `app/src/play` | Play distribution without Phone Use |
 | `app/src/main/cpp` | llama.cpp chat/embedding JNI and PRoot bridge |
 | `thirdparty` | Vendored/submodule native dependencies |
 | `build-logic` | Android bytecode compatibility transform and repository source-size policy |
@@ -499,7 +499,7 @@ The native layer exposes:
 - local embeddings;
 - the F-Droid PRoot bridge.
 
-The F-Droid sandbox runs commands with concurrent output collection and an actual
+The shared Play and F-Droid sandbox runs commands with concurrent output collection and an actual
 wall-clock timeout.
 
 Remote shell supports Conch HTTP jobs and direct SSH with host-key trust. Conch requests use signed ephemeral-key/AES-GCM application-layer protection when an API key is configured; blank-key servers receive plain JSON and rely on HTTPS for transport confidentiality. Commands start as durable jobs: foreground execution is a bounded wait

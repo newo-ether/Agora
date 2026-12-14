@@ -94,7 +94,7 @@ layout, states, density, or interaction design has been approved.
 
 ## Sandbox distributions
 
-The F-Droid sandbox supports Alpine, Debian and Ubuntu arm64 userlands. Existing installations
+Both Play and F-Droid support Alpine, Debian and Ubuntu arm64 userlands. Existing installations
 remain on Alpine by default without moving or deleting their root filesystem. Each distribution
 retains its own root filesystem and installed packages; the existing `/home/agora` directory and
 optional `/mnt/shared` mount remain shared. Exactly one distribution is selected globally.

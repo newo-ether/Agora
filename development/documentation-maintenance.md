@@ -29,7 +29,7 @@ The MkDocs language set must match the app's explicit interface languages: en, a
 | `transcription.md`, `image-generation.md`, `pdf-import.md` | respective settings pages, attachment/render pipeline, request builder |
 | `system-prompts.md` | prompt settings/editor, default prompt source, variable resolver |
 | `tools.md`, `web-search.md`, `mcp.md`, `automation.md` | tool registry/settings, MCP repository, Task/Loop scheduling and execution |
-| `shell.md`, `sandbox.md`, `proxy.md` | shell device settings/clients, flavor sandbox manager, shared HTTP client |
+| `shell.md`, `sandbox.md`, `proxy.md` | shell device settings/clients, shared PRoot sandbox manager, shared HTTP client |
 | `search.md`, `embedding.md`, `memory.md` | conversation-search settings, embedding repository, memory tools/storage |
 | `conversations.md` | chat controller/runtime, Room graph DAO, composer and drawer UI |
 | `import-export.md` | `development/import-export.md`, archive manifest/version, exporters/importers, auto-backup worker |

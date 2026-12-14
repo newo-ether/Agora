@@ -1,15 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29" />
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29"
-        tools:replace="android:maxSdkVersion" />
 
     <!-- Phone Use only ships in this flavor: the Play build is not allowed the accessibility,
          overlay, screen-timeout and package-inspection surface it needs. -->
@@ -23,9 +15,7 @@
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
 
-    <!-- Android 10 has no MANAGE_EXTERNAL_STORAGE API. Keep full shared-storage access available
-         there only in the F-Droid sandbox flavor; Android 11+ uses the explicit all-files grant. -->
-    <application android:requestLegacyExternalStorage="true">
+    <application>
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

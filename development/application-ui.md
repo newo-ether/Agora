@@ -538,12 +538,12 @@ is interrupting: consuming an outcome dismisses and replaces the Snackbar still 
 waiting for it, so the newest outcome is always the visible one.
 
 The Sandbox manager and its transient queue share the process lifetime owned by `AppContainer`'s
-flavor factory. Foreground ViewModels, generation tools, and headless Task/Loop execution borrow the
-same F-Droid manager and must not cancel or close it when a consumer lifecycle ends. Package
+PRoot factory. Foreground ViewModels, generation tools, and headless Task/Loop execution borrow the
+same manager in each build and must not cancel or close it when a consumer lifecycle ends. Package
 install, remove, and upgrade work therefore remains available to later consumers in the same process.
 Only an explicit Sandbox reset may cancel the manager scope, and reset must replace that scope before
 continuing. The queue is not persisted or restored after process death, mirrored through a durable
-flag, or represented as retained UI state. The Play flavor exposes an empty outcome stream.
+flag, or represented as retained UI state.
 
 ## 21. Tasks Once date-picker mode transition
 

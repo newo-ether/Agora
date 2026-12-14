@@ -70,6 +70,9 @@ fun SettingsSandboxPage(
     var sharedStorageAccessGranted by remember {
         mutableStateOf(SandboxSharedStorageAccess.isGranted(ctx))
     }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        sharedStorageAccessGranted = SandboxSharedStorageAccess.isGranted(ctx)
+    }
     val sharedStorageSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {
@@ -326,26 +329,15 @@ fun SettingsSandboxPage(
                                         trailingContent = {
                                             Switch(
                                                 checked = sharedStorageEnabled,
-                                                onCheckedChange = { enabled ->
-                                                    onSharedStorageEnabledChange(enabled)
-                                                    if (
-                                                        enabled &&
-                                                        !sharedStorageAccessGranted
-                                                    ) {
-                                                        requestSharedStorageAccess()
-                                                    }
-                                                },
+                                                onCheckedChange = onSharedStorageEnabledChange,
                                             )
                                         },
                                         modifier = Modifier.clickable {
-                                            val enabled = !sharedStorageEnabled
-                                            onSharedStorageEnabledChange(enabled)
-                                            if (enabled && !sharedStorageAccessGranted) {
-                                                requestSharedStorageAccess()
-                                            }
+                                            onSharedStorageEnabledChange(!sharedStorageEnabled)
                                         },
                                     )
                                 }
+                                // Show the scope of access before opening the Android grant screen.
                                 if (
                                     sharedStorageEnabled &&
                                     !sharedStorageAccessGranted

@@ -1,7 +1,6 @@
 package com.newoether.agora.sandbox
 
 import android.content.Context
-import android.os.Build
 import android.os.Environment
 import com.newoether.agora.R
 import com.newoether.agora.data.repository.SettingsRepository
@@ -497,12 +496,7 @@ class ProotSandboxManager internal constructor(
 
     private fun sharedStorageHostDir(): File? {
         if (!settings.sandboxSharedStorageEnabled.value) return null
-        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
-        else context.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED &&
-            context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (!granted) return null
+        if (!SandboxSharedStorageAccess.isGranted(context)) return null
         return Environment.getExternalStorageDirectory()?.canonicalFile?.takeIf { it.isDirectory && it.canRead() }
     }
 }

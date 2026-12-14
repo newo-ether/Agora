@@ -13,7 +13,7 @@ Depending on settings, build, and provider support, tools include:
 - MCP servers
 - Tasks and Loops automation
 - remote Conch/SSH commands, durable job management, file operations, and `file_view_image`
-- the F-Droid Alpine sandbox
+- the local Linux sandbox (Alpine, Debian, or Ubuntu)
 
 ## Phone Use
 

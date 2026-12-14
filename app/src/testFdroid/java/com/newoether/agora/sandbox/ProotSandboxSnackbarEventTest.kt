@@ -24,12 +24,12 @@ class ProotSandboxSnackbarEventTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun fdroidFactoryReturnsOneManagerToAllProcessConsumers() {
+    fun prootFactoryReturnsOneManagerToAllProcessConsumers() {
         val context = mockk<Context>()
         every { context.filesDir } returns temporaryFolder.newFolder("shared-sandbox")
-        val factory = FdroidSandboxManagerFactory(
+        val factory = ProotSandboxManagerFactory(
             context = context,
-            settings = mockk<SettingsRepository>(relaxed = true),
+            settings = { mockk<SettingsRepository>(relaxed = true) },
         )
 
         assertSame(factory.create(), factory.create())

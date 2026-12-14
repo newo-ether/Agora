@@ -18,4 +18,4 @@ Model-specific context and generation capability depend on the GGUF and availabl
 
 Deleting an imported local model removes Agora's managed GGUF and associated projection file. It does not delete an unrelated source file outside Agora's managed storage.
 
-Review [Models](models.md), [Generation](generation.md), and [Privacy & Security](privacy.md). The separate Alpine sandbox is F-Droid-only, but it is not required for llama.cpp model inference.
+Review [Models](models.md), [Generation](generation.md), and [Privacy & Security](privacy.md). Local llama.cpp inference runs independently of the optional Linux sandbox.
