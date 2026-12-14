@@ -1,0 +1,4 @@
+* Jump between messages and open long prompts in the text selection view.
+* Track goals and checklists with Plan. Edit prompt variables as labels or plain text.
+* Download recommended local models with optional vision files for supported models.
+* Fixed incremental backup reuse, Markdown checklists, read-aloud interruptions and local chat template parsing.
