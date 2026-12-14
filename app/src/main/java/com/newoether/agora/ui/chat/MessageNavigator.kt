@@ -143,6 +143,14 @@ internal fun BoxScope.MessageNavigator(
     ) {
         val previous = rows.adjacentUser(current, -1)
         val next = rows.adjacentUser(current, 1)
+        val threshold = with(density) { 24.dp.roundToPx() }
+        val sentinel = with(density) { 1.dp.roundToPx() }
+        val topEnabled by remember(list, threshold) {
+            derivedStateOf { list.canNavigateToTop(threshold) }
+        }
+        val bottomEnabled by remember(list, threshold, sentinel) {
+            derivedStateOf { list.canNavigateToBottom(threshold, sentinel) }
+        }
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 5.dp) {
             Column(Modifier.padding(4.dp)) {
                 @Composable
@@ -156,7 +164,7 @@ internal fun BoxScope.MessageNavigator(
                     }
                 }
                 button(0, Icons.Rounded.KeyboardDoubleArrowUp, R.string.developer_options_capture_scroll_to_top,
-                    list.canScrollBackward) { go(null) }
+                    topEnabled) { go(null) }
                 button(1, Icons.Rounded.KeyboardArrowUp, R.string.previous_user_message, previous != null) {
                     previous?.let { go(it) }
                 }
@@ -164,7 +172,7 @@ internal fun BoxScope.MessageNavigator(
                     next?.let { go(it) }
                 }
                 button(3, Icons.Rounded.KeyboardDoubleArrowDown, R.string.developer_options_capture_scroll_to_bottom,
-                    list.canScrollForward) {
+                    bottomEnabled) {
                     nav.reset()
                     nav.phase = RailPhase.Hold
                     scroll.requestAbsoluteBottomScroll()

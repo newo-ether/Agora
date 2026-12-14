@@ -2071,6 +2071,7 @@ Main chat and Remote share one navigator. Appearance → Chat Display → Messag
 A touch drag reveals a vertical capsule. Slow or stopped scrolling starts a short grace period.
 The four buttons each have a 48 dp circular ripple. Use the existing top and bottom controls
 and seek controller. Previous and next skip everything except real user messages.
+Disable the top or bottom action when less than 24 dp remains to that edge, accounting for content padding and the final sentinel.
 
 More → Message Navigation remains available with the buttons off. Its full-screen list renders
 one line per message and observes visible payloads. Omit standalone stop and error labels,

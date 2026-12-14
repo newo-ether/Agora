@@ -13,6 +13,25 @@ import kotlin.math.roundToInt
 
 internal enum class RailPhase { Hidden, Drag, Coast, Hold, Seek }
 
+internal fun LazyListState.canNavigateToTop(thresholdPx: Int): Boolean {
+    if (!canScrollBackward) return false
+    val layout = layoutInfo
+    val first = layout.visibleItemsInfo.firstOrNull() ?: return false
+    if (first.index != 0) return true
+    val start = layout.viewportStartOffset + layout.beforeContentPadding
+    return start - first.offset >= thresholdPx
+}
+
+internal fun LazyListState.canNavigateToBottom(thresholdPx: Int, sentinelPx: Int): Boolean {
+    if (!canScrollForward) return false
+    val snapshot = absoluteBottomLayoutSnapshot(layoutInfo, canScrollForward)
+    if (snapshot.lastVisibleIndex == null) return false
+    // The 1 dp end marker can still be offscreen when the last turn is within the threshold.
+    val remaining = snapshot.estimatedRemainingDistancePx(sentinelPx.toFloat()) ?: return true
+    return remaining >= thresholdPx
+}
+
+
 internal fun List<ChatMessage>.adjacentUser(from: Int, direction: Int): ChatMessage? {
     require(direction == 1 || direction == -1)
     if (from !in indices) return null
