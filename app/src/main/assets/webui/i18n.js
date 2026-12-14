@@ -64,7 +64,7 @@ const TEXT = {
     sessionToolsFailed: "Could not read the tool list",
     sessionToolsGroups: {
       memory: "Memory", skills: "Skills", past_conversations: "Conversation Search",
-      web: "Web Search", terminal: "Shell", image: "Image Generation", todo: "Todo List",
+      web: "Web Search", terminal: "Shell", image: "Image Generation", todo: "Plan",
       phone: "Phone Use", subagent: "Subagents", automation: "Automation",
       ask_user: "Interaction", mcp: "MCP",
     },
@@ -89,6 +89,7 @@ const TEXT = {
     subagentStatuses: { running: "Running", completed: "Completed", failed: "Failed", stopped: "Stopped", idle: "Idle" },
     sourceSubagent: "Subagent", subagentsCount: count => `${count} Subagents`,
     subagentsRunningCount: count => `${count} Running`, backToParent: "Back to parent conversation",
+    goalTitle: "Goal", goalStatuses: { active: "In progress", complete: "Completed", paused: "Paused", blocked: "Blocked" },
     todoTitle: "Todo", todoProgress: (done, total) => `${done} / ${total}`,
     todoStatuses: { pending: "Pending", in_progress: "In progress", completed: "Completed" },
     interactionTitle: "Ask User", interactionApproval: "Approval", answerHint: "Your answer...", customAnswer: "Answer in your own words", skip: "Skip", questionBack: "Back", questionNext: "Next",
@@ -192,7 +193,7 @@ const TEXT = {
     sessionToolsFailed: "无法读取工具列表",
     sessionToolsGroups: {
       memory: "记忆", skills: "技能", past_conversations: "对话搜索",
-      web: "网页搜索", terminal: "终端", image: "图像生成", todo: "待办清单",
+      web: "网页搜索", terminal: "终端", image: "图像生成", todo: "计划",
       phone: "手机操作", subagent: "子代理", automation: "自动化",
       ask_user: "交互", mcp: "MCP",
     },
@@ -214,6 +215,7 @@ const TEXT = {
     serviceTier: "服务层级", tierDescription: "控制 OpenAI 协议请求的延迟和处理优先级。",
     tiers: { auto: "自动", default: "默认", flex: "弹性", fast: "快速", ultrafast: "超高速" },
     send: "发送",
+    goalTitle: "目标", goalStatuses: { active: "进行中", complete: "已完成", paused: "暂停", blocked: "受阻" },
     todoTitle: "待办清单", todoProgress: (done, total) => `${done} / ${total}`,
     todoStatuses: { pending: "待处理", in_progress: "进行中", completed: "已完成" },
     interactionTitle: "询问", interactionApproval: "审批", answerHint: "你的回答…", customAnswer: "用自己的话回答", skip: "跳过", questionBack: "上一题", questionNext: "下一题",

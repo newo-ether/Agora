@@ -25,4 +25,27 @@ interface ChatTodoDao {
     suspend fun updateConversationTodo(
         conversationId: String, todoJson: String?, runId: String, pass: Int, at: Long,
     ): Int
+
+    @Query("SELECT todoJson, goalJson FROM conversations WHERE id = :conversationId")
+    fun observeConversationPlan(conversationId: String): Flow<PlanColumns?>
+
+    @Query("SELECT goalJson FROM conversations WHERE id = :conversationId")
+    suspend fun getConversationGoal(conversationId: String): String?
+
+    @Query(
+        """
+        UPDATE conversations
+        SET goalJson = :goalJson, dataChangedAt = MAX(dataChangedAt + 1, :at)
+        WHERE id = :conversationId AND EXISTS (
+            SELECT 1 FROM runs WHERE id = :runId AND conversationId = :conversationId
+                AND status = 'ACTIVE' AND activeSlot = 1 AND currentPass = :pass
+                AND stopRequestedAt IS NULL
+        )
+        """
+    )
+    suspend fun updateConversationGoal(
+        conversationId: String, goalJson: String?, runId: String, pass: Int, at: Long,
+    ): Int
 }
+
+data class PlanColumns(val todoJson: String?, val goalJson: String?)

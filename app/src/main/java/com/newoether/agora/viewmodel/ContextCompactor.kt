@@ -284,7 +284,7 @@ internal class ContextCompactor(
             ),
         ).messages
         return automaticCompactNeeded(
-            path = path,
+            path = config.generationContext.withCompactPlan(path),
             contextLimit = threshold,
             retainLogicalMessages = config.request.retainLogicalMessages,
             fixedTokenCost = config.fixedTokenCost,

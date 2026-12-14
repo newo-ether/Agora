@@ -586,8 +586,14 @@
     <string name="message_source_loop">Boucle</string>
     <string name="message_source_ask_user">Question</string>
     <string name="message_source_unanswered">Sans réponse</string>
-    <string name="settings_todo">Liste de tâches</string>
-    <string name="settings_todo_desc">Liste de tâches de la conversation gérée par le modèle</string>
+    <string name="settings_todo">Plan</string>
+    <string name="settings_todo_desc">Objectif et tâches de la conversation</string>
+    <string name="goal_enable">Activer l’objectif</string>
+    <string name="goal_enable_desc">Autoriser le modèle à lire et à modifier l’objectif.</string>
+    <string name="plan_inject">Plan après compression</string>
+    <string name="plan_inject_desc">Ajouter les éléments activés après le dernier résumé.</string>
+    <string name="prompt_plain">Texte brut</string>
+    <string name="prompt_required">Gardez un seul {{prompt}}.</string>
     <string name="todo_enable">Activer la liste de tâches</string>
     <string name="todo_enable_desc">Autoriser le modèle à lire et à mettre à jour la liste de tâches de la conversation. La désactivation conserve les listes existantes.</string>
     <string name="settings_subagents">Sous-agents</string>

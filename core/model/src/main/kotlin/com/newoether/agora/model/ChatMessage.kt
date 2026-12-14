@@ -216,6 +216,8 @@ data class ChatMessage(
     val preparedMarkdownBytes: Long = 0,
     /** Facts keyed by the exact file paths in [images], including API-only tool image rows. */
     val imageArtifacts: Map<String, ImageArtifact> = emptyMap(),
+    /** Request-only data for the nearest successful Compact, never persisted. */
+    val compactPlan: String? = null,
 
 )
 

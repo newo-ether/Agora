@@ -170,6 +170,7 @@ class ConversationForkShareService(
             id = newConversationId,
             title = source.title,
             todoJson = source.todoJson,
+            goalJson = source.goalJson,
             selectedBranchesJson = explicitMessageSelections.encodeSelections(),
             systemPromptId = source.systemPromptId,
             modelId = source.modelId,

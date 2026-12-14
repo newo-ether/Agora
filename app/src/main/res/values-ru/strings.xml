@@ -586,8 +586,14 @@
     <string name="message_source_loop">Цикл</string>
     <string name="message_source_ask_user">Вопрос</string>
     <string name="message_source_unanswered">Без ответа</string>
-    <string name="settings_todo">Список задач</string>
-    <string name="settings_todo_desc">Список задач беседы, которым управляет модель</string>
+    <string name="settings_todo">План</string>
+    <string name="settings_todo_desc">Цель и задачи диалога</string>
+    <string name="goal_enable">Включить цель</string>
+    <string name="goal_enable_desc">Разрешить модели читать и менять цель.</string>
+    <string name="plan_inject">План после сжатия</string>
+    <string name="plan_inject_desc">Добавлять включённые цель и задачи после последней сводки.</string>
+    <string name="prompt_plain">Простой текст</string>
+    <string name="prompt_required">Оставьте ровно один {{prompt}}.</string>
     <string name="todo_enable">Включить список задач</string>
     <string name="todo_enable_desc">Разрешить модели читать и обновлять список задач беседы. При отключении существующие списки сохраняются.</string>
     <string name="settings_subagents">Субагенты</string>

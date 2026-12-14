@@ -586,8 +586,14 @@
     <string name="message_source_loop">Bucle</string>
     <string name="message_source_ask_user">Pregunta</string>
     <string name="message_source_unanswered">Sin respuesta</string>
-    <string name="settings_todo">Lista de tareas</string>
-    <string name="settings_todo_desc">Lista de tareas de la conversación gestionada por el modelo</string>
+    <string name="settings_todo">Plan</string>
+    <string name="settings_todo_desc">Objetivo y tareas de la conversación</string>
+    <string name="goal_enable">Activar objetivo</string>
+    <string name="goal_enable_desc">Permitir que el modelo lea y cambie el objetivo.</string>
+    <string name="plan_inject">Plan tras compactar</string>
+    <string name="plan_inject_desc">Añadir el objetivo y las tareas activos tras el último resumen.</string>
+    <string name="prompt_plain">Texto plano</string>
+    <string name="prompt_required">Conserva un solo {{prompt}}.</string>
     <string name="todo_enable">Activar lista de tareas</string>
     <string name="todo_enable_desc">Permitir que el modelo lea y actualice la lista de tareas de la conversación. Al desactivar esta opción se conservan las listas existentes.</string>
     <string name="settings_subagents">Subagentes</string>

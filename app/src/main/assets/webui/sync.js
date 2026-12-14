@@ -41,7 +41,7 @@ let state = {
   /** This connection's own drawer-row delete: the command in flight and the answer it got. */
   conversationDelete: null,
   conversationDeleteResult: null,
-  todo: [], subagents: [], parentConversationId: null,
+  todo: [], goal: null, subagents: [], parentConversationId: null,
   // A real first event for each projection, including empty; reset at every selection/connection.
   initialToolsReady: 0,
   interactions: [],
@@ -123,7 +123,7 @@ function select(conversationId, patch = {}) {
     (conversationId === family || state.subagents.some(agent => agent.id === conversationId));
   update({ openId: conversationId, openStatus: conversationId ? "loading" : null,
     path: [], generating: false, streaming: null, bodies: new Map(), scrollRequest: null, branchReplacement: null,
-    pageAction: null, pageResult: null, shareText: null, todo: [], initialToolsReady: 0,
+    pageAction: null, pageResult: null, shareText: null, todo: [], goal: null, initialToolsReady: 0,
     sessionTools: null,
     subagents: sameFamily ? state.subagents : [],
     parentConversationId: sameFamily && conversationId !== family ? family : null,
@@ -204,7 +204,7 @@ function receive(event, size) {
       break;
     case "todo":
       if ((event.conversationId ?? null) !== state.openId || event.seq !== openSeq) return;
-      update({ todo: event.items || [], initialToolsReady: state.initialToolsReady | 2 });
+      update({ todo: event.items || [], goal: event.goal || null, initialToolsReady: state.initialToolsReady | 2 });
       break;
     case "interactions":
       if ((event.conversationId ?? null) !== state.openId || event.seq !== openSeq) return;
@@ -362,7 +362,7 @@ function connect() {
     sessionToolsToggles = [];
     update({ connected: true, composer: null, context: null, pendingAction: 0, pageAction: null, pageResult: null, shareText: null, branchReplacement: null, connectionId: null,
       conversationDelete: null, conversationDeleteResult: null, sessionTools: null,
-      listLoading: true, listLimit: 0, todo: [], subagents: [], parentConversationId: null,
+      listLoading: true, listLimit: 0, todo: [], goal: null, subagents: [], parentConversationId: null,
       initialToolsReady: 0, interactions: [], interactionPending: 0 });
     update({ searchQuery: "", searchResults: [], searchLoading: false, searchFailed: false });
     update({ conversationSearch: null });
@@ -384,7 +384,7 @@ function connect() {
     update({ connected: false, switching: state.switching ? { ...state.switching, phase: "settling", confirmation: false } : null,
       composer: null, context: null, pendingAction: 0, pageAction: null, pageResult: null, shareText: null, branchReplacement: null, connectionId: null,
       conversationDelete: null, conversationDeleteResult: null, sessionTools: null,
-      todo: [], subagents: [], parentConversationId: null, initialToolsReady: 0, interactions: [], interactionPending: 0,
+      todo: [], goal: null, subagents: [], parentConversationId: null, initialToolsReady: 0, interactions: [], interactionPending: 0,
       conversationSearch: null,
       searchQuery: "", searchResults: [], searchLoading: false, searchFailed: false,
       snackbar: state.pendingAction ? { id: ++noticeId, message: t.sendUnconfirmed } : state.snackbar });

@@ -279,6 +279,8 @@ internal class ConversationCompactController(
         context = context.copy(
             phoneEnabled = false,
             todoEnabled = false,
+            goalEnabled = false,
+            planAfterCompact = false,
             subagentToolsEnabled = false,
             accessSavedMemories = false,
             accessActiveMemory = false,

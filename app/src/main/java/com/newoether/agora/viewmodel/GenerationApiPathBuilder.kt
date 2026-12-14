@@ -100,7 +100,7 @@ internal class GenerationApiPathBuilder(
             ).messages
 
             GenerationApiPath(
-                messages = currentPath,
+                messages = request.context.withCompactPlan(currentPath),
                 providerConfig = ProviderConfig(
                     apiKey = config.apiKey,
                     modelId = config.modelId,

@@ -26,6 +26,7 @@ data class GenerationPromptTemplate(
      * access was off at capture time. Edits land next Run.
      */
     val skillCatalog: String = "",
+    val memoryCatalog: String = "",
 )
 
 data class GenerationConfig(

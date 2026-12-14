@@ -16,7 +16,7 @@ import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.forDisplay
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
 import com.newoether.agora.data.repository.ConversationRepository
-import com.newoether.agora.data.repository.observeConversationTodo
+import com.newoether.agora.data.repository.observeConversationPlan
 import com.newoether.agora.data.repository.observeDrawerGeneratingConversationIds
 import com.newoether.agora.ui.chat.observeDrawerInteractions
 import com.newoether.agora.data.repository.observeSubagents
@@ -319,9 +319,9 @@ class ChatViewModel(
         currentConversationId.collect { id -> id?.let(chatRuntime.onConversationOpened) }
     }
 
-    val currentConversationTodo = observeSelectedConversationTodo(
-        currentConversationId, convRepo::observeConversationTodo,
-    ).stateIn(viewModelScope, SharingStarted.Eagerly, null to emptyList())
+    val currentPlan = observeSelectedPlan(
+        currentConversationId, convRepo::observeConversationPlan, emptyPlan,
+    ).stateIn(viewModelScope, SharingStarted.Eagerly, null to emptyPlan)
     private val currentInteractions = combine(
         currentConversationId, askUser.requests, shellConfirmation.pendingShellCommand,
     ) { id, questions, shell ->
@@ -433,7 +433,7 @@ class ChatViewModel(
     val loadedMessagesConversationId: StateFlow<String?> = observeConversationContentReadiness(
         selectedConversationId = currentConversationId,
         loadedMessagesConversationId = conversationUi.loadedMessagesConversationId,
-        todo = currentConversationTodo,
+        todo = currentPlan.map { (id, plan) -> id to plan.todos },
         family = currentSubagentFamily,
         interactions = currentInteractions,
     ).stateIn(viewModelScope, SharingStarted.Eagerly, null)

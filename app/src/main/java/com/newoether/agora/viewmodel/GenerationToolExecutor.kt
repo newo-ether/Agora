@@ -112,6 +112,7 @@ internal class GenerationToolExecutor private constructor(
             return GenerationToolExecutor(
                 providers = listOf(
                     com.newoether.agora.tool.TodoToolProvider(conversations),
+                    com.newoether.agora.tool.GoalToolProvider(conversations),
                     MemoryToolProvider(memoryManager),
                     SkillToolProvider(skillManager),
                     WebSearchToolProvider(),

@@ -509,8 +509,14 @@
     <string name="message_source_loop">循环</string>
     <string name="message_source_ask_user">询问</string>
     <string name="message_source_unanswered">未回答</string>
-    <string name="settings_todo">待办清单</string>
-    <string name="settings_todo_desc">由模型管理的对话任务清单</string>
+    <string name="settings_todo">计划</string>
+    <string name="settings_todo_desc">管理会话目标与待办清单</string>
+    <string name="goal_enable">启用目标</string>
+    <string name="goal_enable_desc">允许模型读取和更新当前会话的目标。</string>
+    <string name="plan_inject">压缩后附加计划</string>
+    <string name="plan_inject_desc">在最近一次成功压缩的摘要后附加已启用的目标和待办清单。</string>
+    <string name="prompt_plain">纯文本</string>
+    <string name="prompt_required">模板中需要保留一个 {{prompt}}。</string>
     <string name="todo_enable">启用待办清单</string>
     <string name="todo_enable_desc">允许模型读取和更新对话中的待办清单。关闭后保留已有清单。</string>
     <string name="settings_subagents">子代理</string>

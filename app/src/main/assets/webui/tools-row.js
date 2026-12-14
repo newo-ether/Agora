@@ -507,6 +507,7 @@ export function ChatToolsRow({ state }) {
   const required = ready ? JSON.stringify([
     ...(state.connected && state.interactions?.length ? [["interaction", `${state.connectionId || ""}:${state.openId || ""}`]] : []),
     ...(state.connected && state.openId && state.todo?.length ? [["todo", owner]] : []),
+    ...(state.connected && state.openId && state.goal ? [["goal", owner]] : []),
     ...(state.display?.subagentCapsuleDisplayMode === "grouped" && agents.length
       ? [[`subagents:${agentOwner}`, agentOwner]] : agents.map(agent => [`subagent:${agent.id}`, agentOwner])),
   ]) : undefined;
@@ -528,6 +529,7 @@ export function ChatToolsRow({ state }) {
     <div class="tools-track">
       <${InteractionBar} state=${state} enter=${enter} />
       <${TodoBar} state=${state} enter=${enter} />
+      <${TodoBar} state=${state} enter=${enter} goal=${true} />
       <${SubagentsBar} state=${state} enter=${enter} />
       <div class="tools-scroll-range" aria-hidden="true"></div>
     </div>

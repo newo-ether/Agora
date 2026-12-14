@@ -37,6 +37,8 @@ class GenerationPromptRenderingTest {
         }
         assertTrue(first.contains("<active_memory>\nactive memory\n</active_memory>"))
         assertTrue(first.contains("<skill_catalog>\nskill catalog\n</skill_catalog>"))
+        assertTrue(first.contains("<memory_catalog>\nmemory catalog\n</memory_catalog>"))
+        every { fixture.memoryManager.catalog() } returns "edited catalog"
         every { fixture.memoryManager.getActiveMemory() } returns "edited during run"
         every { fixture.skillManager.catalog() } returns "edited during run"
         listOf(emptyList(), listOf(tool("web_search")), listOf(tool("active_memory_update"))).forEach {
@@ -141,7 +143,7 @@ class GenerationPromptRenderingTest {
         val original = DefaultSystemPrompt.create(Locale.ENGLISH).copy(id = "prompt-id")
         val stored = MutableStateFlow(listOf(original))
         every { fixture.settings.systemPrompts } returns stored
-        val values = mapOf("active_memory" to "active memory", "skill_catalog" to "skill catalog")
+        val values = mapOf("active_memory" to "active memory", "skill_catalog" to "skill catalog", "memory_catalog" to "memory catalog")
         val removed = original.copy(systemItems = original.systemItems.map { item ->
             if (item.value.contains(HtmlPreviewGuidance.text)) {
                 item.copy(value = item.value.replace(HtmlPreviewGuidance.text, ""))

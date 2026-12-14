@@ -129,6 +129,8 @@ internal object PortableSettingsArchive {
         put("askUserEnabled", JsonPrimitive(sm.askUserEnabled.first()))
         put("askUserTimeoutMinutes", JsonPrimitive(sm.askUserTimeoutMinutes.first()))
         put("todoEnabled", JsonPrimitive(sm.todoEnabled.first()))
+        put("goalEnabled", JsonPrimitive(sm.plan.goalEnabled.first()))
+        put("planAfterCompact", JsonPrimitive(sm.plan.planAfterCompact.first()))
         put("subagentToolsEnabled", JsonPrimitive(sm.subagentToolsEnabled.first()))
         put("subagentDeleteEnabled", JsonPrimitive(sm.subagentDeleteEnabled.first()))
         val subagentMaxTotal = sm.subagentMaxTotal.first()
@@ -452,6 +454,8 @@ internal object PortableSettingsArchive {
         obj.boolean("askUserEnabled")?.let { sm.saveAskUserEnabled(it) }
         obj.int("askUserTimeoutMinutes")?.let { sm.saveAskUserTimeoutMinutes(it) }
         obj.boolean("todoEnabled")?.let { sm.saveTodoEnabled(it) }
+        obj.boolean("goalEnabled")?.let { sm.plan.saveGoalEnabled(it) }
+        obj.boolean("planAfterCompact")?.let { sm.plan.savePlanAfterCompact(it) }
         obj.boolean("subagentToolsEnabled")?.let { sm.saveSubagentToolsEnabled(it) }
         obj.boolean("subagentDeleteEnabled")?.let { sm.saveSubagentDeleteEnabled(it) }
         val subagentMaxTotal = obj.int("subagentMaxTotal")

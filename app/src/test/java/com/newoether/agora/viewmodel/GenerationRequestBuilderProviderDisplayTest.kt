@@ -724,6 +724,7 @@ internal class RequestBuilderFixture(
         every { settings.askUserEnabled } returns MutableStateFlow(true)
         every { settings.askUserTimeoutMinutes } returns MutableStateFlow(5)
         every { settings.todoEnabled } returns MutableStateFlow(true)
+        stubPlan()
         every { settings.subagentToolsEnabled } returns MutableStateFlow(true)
         every { settings.subagentDeleteEnabled } returns MutableStateFlow(false)
         every { settings.localLowContextModeEnabled } returns MutableStateFlow(false)

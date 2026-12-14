@@ -589,8 +589,14 @@
     <string name="message_source_loop">Vòng lặp</string>
     <string name="message_source_ask_user">Hỏi người dùng</string>
     <string name="message_source_unanswered">Chưa trả lời</string>
-    <string name="settings_todo">Danh sách việc cần làm</string>
-    <string name="settings_todo_desc">Danh sách công việc của cuộc trò chuyện do mô hình quản lý</string>
+    <string name="settings_todo">Kế hoạch</string>
+    <string name="settings_todo_desc">Mục tiêu và việc cần làm</string>
+    <string name="goal_enable">Bật mục tiêu</string>
+    <string name="goal_enable_desc">Cho phép mô hình đọc và cập nhật mục tiêu.</string>
+    <string name="plan_inject">Kế hoạch sau khi nén</string>
+    <string name="plan_inject_desc">Thêm mục tiêu và việc đã bật sau bản tóm tắt mới nhất.</string>
+    <string name="prompt_plain">Văn bản thuần</string>
+    <string name="prompt_required">Giữ đúng một {{prompt}}.</string>
     <string name="todo_enable">Bật danh sách việc cần làm</string>
     <string name="todo_enable_desc">Cho phép mô hình đọc và cập nhật danh sách công việc của cuộc trò chuyện. Tắt tùy chọn này vẫn giữ các danh sách hiện có.</string>
     <string name="settings_subagents">Tác nhân phụ</string>

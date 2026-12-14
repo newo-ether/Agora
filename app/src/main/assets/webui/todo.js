@@ -1,5 +1,5 @@
 import { Fragment } from "./vendor/preact.mjs";
-import { useLayoutEffect, useRef, useState } from "./vendor/preact-hooks.mjs";
+import { useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-hooks.mjs";
 import { html } from "./html.js";
 import { t } from "./i18n.js";
 import { DetailSheet } from "./detail-sheet.js";
@@ -11,9 +11,15 @@ const PENDING = "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 
 const PROGRESS = "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z";
 
 /** Room owns the list; only the outgoing capsule retains an invalidated owner's payload. */
-export function TodoBar({ state, enter = true }) {
+export function TodoBar({ state, enter = true, goal = false }) {
   const owner = `${state.connectionId || ""}:${state.openId || ""}:${state.composer?.seq ?? ""}`;
-  const items = state.connected && state.openId ? state.todo || [] : [];
+  const goalItems = useMemo(() => state.goal ? [{
+    content: state.goal.objective,
+    status: ({ active: "in_progress", complete: "completed" })[state.goal.status] || "pending",
+    label: t.goalStatuses[state.goal.status],
+  }] : [], [state.goal]);
+  const items = state.connected && state.openId ? (goal ? goalItems : state.todo || []) : [];
+  const title = goal ? t.goalTitle : t.todoTitle;
   const desired = useRef(null);
   desired.current = items.length ? { owner, items } : null;
   const [shown, setShown] = useState(desired.current);
@@ -23,7 +29,7 @@ export function TodoBar({ state, enter = true }) {
   const active = !!items.length && shown?.owner === owner;
   const displayed = active ? items : shown?.items || [];
   const completed = displayed.filter(item => item.status === "completed").length;
-  const progress = t.todoProgress(completed, displayed.length);
+  const progress = goal ? displayed[0]?.label : t.todoProgress(completed, displayed.length);
   useLayoutEffect(() => {
     if (selected.current !== owner || !active) setOpened(false);
     selected.current = owner;
@@ -32,20 +38,20 @@ export function TodoBar({ state, enter = true }) {
   }, [owner, active, items, shown]);
   if (!shown) return null;
   return html`<${Fragment}>
-    <${ToolItem} key=${shown.owner} toolKey="todo" identity=${shown.owner} active=${active}
+    <${ToolItem} key=${shown.owner} toolKey=${goal ? "goal" : "todo"} identity=${shown.owner} active=${active}
       reduced=${reduced} enter=${enter}
       onExited=${() => setShown(desired.current)}>
       <button type="button" class="todo-capsule" ref=${button} disabled=${!active}
-        aria-expanded=${opened && active} aria-label=${`${t.todoTitle}, ${progress}`}
+        aria-expanded=${opened && active} aria-label=${`${title}, ${progress}`}
         onClick=${() => { if (active) setOpened(true); }}>
-        ${icon(CHECKLIST)}<strong>${t.todoTitle}</strong><span>${progress}</span>
+        ${icon(goal ? "M14 6l-1-2H5v17h2v-7h5l1 2h7V6z" : CHECKLIST)}<strong>${title}</strong><span>${progress}</span>
       </button>
     </${ToolItem}>
-    ${opened && active && selected.current === owner && html`<${DetailSheet} title=${t.todoTitle} headerTrailing=${progress}
+    ${opened && active && selected.current === owner && html`<${DetailSheet} title=${title} headerTrailing=${progress}
       display=${state.display} focusReturn=${button} onClose=${() => setOpened(false)}>
       <div class="todo-list" role="list">
         ${items.map((item, index) => html`<div class="todo-item" role="listitem" key=${index} data-status=${item.status}>
-          <span class="todo-status" role="img" aria-label=${t.todoStatuses[item.status]}>
+          <span class="todo-status" role="img" aria-label=${item.label || t.todoStatuses[item.status]}>
             ${icon(item.status === "completed" ? ICON_CHECK_CIRCLE : item.status === "in_progress" ? PROGRESS : PENDING)}
           </span><span class="todo-content">${item.content}</span>
         </div>`)}

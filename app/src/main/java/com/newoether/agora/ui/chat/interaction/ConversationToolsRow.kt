@@ -64,7 +64,7 @@ internal fun BoxScope.ChatConversationToolsOverlay(
     onHeightChanged: (Float) -> Unit,
     onMessageInsetChanged: (Float) -> Unit = {},
 ) {
-    val todo by viewModel.currentConversationTodo.collectAsState()
+    val plan by viewModel.currentPlan.collectAsState()
     val family by viewModel.currentSubagentFamily.collectAsState()
     val capsuleDisplayMode by viewModel.settings.subagentCapsuleDisplayMode.collectAsState()
     val loaded by viewModel.loadedMessagesConversationId.collectAsState()
@@ -73,13 +73,16 @@ internal fun BoxScope.ChatConversationToolsOverlay(
     ChatUserInteractionBarHost(viewModel, conversationId, autoWrapCodeBlocks) { waiting, revealKey, expanded, expansion, interaction ->
         ConversationToolsRow(
             conversationId = conversationId,
-            items = todo.second.takeIf { todo.first == conversationId }.orEmpty(),
+            items = plan.second.todos.takeIf { plan.first == conversationId }.orEmpty(),
+            goal = plan.second.goal?.takeIf { plan.first == conversationId }?.let {
+                conversationGoal(it.objective, it.status)
+            },
             agents = subagents?.agents.orEmpty(),
             familyId = subagents?.familyId,
             subagentCapsuleDisplayMode = capsuleDisplayMode,
             hasInteraction = waiting,
             contentReady = conversationId == null || loaded == conversationId &&
-                todo.first == conversationId && subagents != null,
+                plan.first == conversationId && subagents != null,
             interactionRevealKey = revealKey,
             interactionExpanded = expanded,
             interactionExpansion = expansion,

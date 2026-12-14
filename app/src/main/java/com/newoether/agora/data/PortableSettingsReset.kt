@@ -85,6 +85,8 @@ internal fun clearPortableSettings(prefs: MutablePreferences) {
     prefs.remove(ASK_USER_ENABLED)
     prefs.remove(ASK_USER_TIMEOUT_MINUTES)
     prefs.remove(TODO_ENABLED)
+    prefs.remove(GOAL_ENABLED)
+    prefs.remove(PLAN_AFTER_COMPACT)
     prefs.remove(SUBAGENT_TOOLS_ENABLED)
     prefs.remove(SUBAGENT_DELETE_ENABLED)
     prefs.remove(SUBAGENT_MAX_TOTAL)

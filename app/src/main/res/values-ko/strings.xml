@@ -586,8 +586,14 @@
     <string name="message_source_loop">루프</string>
     <string name="message_source_ask_user">질문</string>
     <string name="message_source_unanswered">답변 없음</string>
-    <string name="settings_todo">할 일 목록</string>
-    <string name="settings_todo_desc">모델이 관리하는 대화 체크리스트</string>
+    <string name="settings_todo">계획</string>
+    <string name="settings_todo_desc">대화 목표 및 할 일 관리</string>
+    <string name="goal_enable">목표 활성화</string>
+    <string name="goal_enable_desc">모델이 대화 목표를 읽고 변경하도록 허용합니다.</string>
+    <string name="plan_inject">압축 후 계획 추가</string>
+    <string name="plan_inject_desc">최근 요약 뒤에 활성화된 목표와 할 일을 추가합니다.</string>
+    <string name="prompt_plain">일반 텍스트</string>
+    <string name="prompt_required">{{prompt}}를 하나만 유지하세요.</string>
     <string name="todo_enable">할 일 목록 활성화</string>
     <string name="todo_enable_desc">모델이 대화 체크리스트를 읽고 수정하도록 허용합니다. 꺼도 기존 목록은 유지됩니다.</string>
     <string name="settings_subagents">하위 에이전트</string>

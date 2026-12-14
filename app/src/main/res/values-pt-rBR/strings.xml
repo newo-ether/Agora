@@ -586,8 +586,14 @@
     <string name="message_source_loop">Loop</string>
     <string name="message_source_ask_user">Pergunta</string>
     <string name="message_source_unanswered">Sem resposta</string>
-    <string name="settings_todo">Lista de tarefas</string>
-    <string name="settings_todo_desc">Lista de tarefas da conversa gerenciada pelo modelo</string>
+    <string name="settings_todo">Plano</string>
+    <string name="settings_todo_desc">Meta e tarefas da conversa</string>
+    <string name="goal_enable">Ativar meta</string>
+    <string name="goal_enable_desc">Permitir que o modelo leia e atualize a meta.</string>
+    <string name="plan_inject">Plano após compactação</string>
+    <string name="plan_inject_desc">Adicionar os itens ativos após o último resumo.</string>
+    <string name="prompt_plain">Texto simples</string>
+    <string name="prompt_required">Mantenha um único {{prompt}}.</string>
     <string name="todo_enable">Ativar lista de tarefas</string>
     <string name="todo_enable_desc">Permitir que o modelo leia e atualize a lista de tarefas da conversa. Desativar mantém as listas existentes.</string>
     <string name="settings_subagents">Subagentes</string>

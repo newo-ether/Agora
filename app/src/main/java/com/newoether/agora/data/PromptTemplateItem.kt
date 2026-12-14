@@ -26,6 +26,7 @@ object PredefinedVariables {
     const val SENT_DATE_PATTERN = "yyyy-MM-dd EEE"
     const val ACTIVE_MEMORY = "active_memory"
     const val SKILL_CATALOG = "skill_catalog"
+    const val MEMORY_CATALOG = "memory_catalog"
     const val CURRENT_MODEL_ID = "current_model_id"
     const val MESSAGE_MODEL_ID = "message_model_id"
     // Legacy alias retained for saved templates. New templates use CURRENT_MODEL_ID.
@@ -40,6 +41,7 @@ object PredefinedVariables {
         SENT_DATE,
         ACTIVE_MEMORY,
         SKILL_CATALOG,
+        MEMORY_CATALOG,
         CURRENT_MODEL_ID,
         MESSAGE_MODEL_ID,
     )
@@ -54,6 +56,7 @@ object PredefinedVariables {
         SENT_DATE to "2026-05-09 Sat",
         ACTIVE_MEMORY to "[Example memory content]",
         SKILL_CATALOG to "- example.md: Example skill description",
+        MEMORY_CATALOG to "- notes.md: Project notes",
         CURRENT_MODEL_ID to Constants.EXAMPLE_MODEL_ID,
         MESSAGE_MODEL_ID to "gpt-4.1",
         MODEL_ID to Constants.EXAMPLE_MODEL_ID,

@@ -32,6 +32,8 @@ private fun GenerationContext.narrowPermissions(restrictions: List<GenerationCon
         subagentToolsEnabled = allowed { it.subagentToolsEnabled },
         subagentDeleteEnabled = allowed { it.subagentDeleteEnabled },
         todoEnabled = allowed { it.todoEnabled },
+        goalEnabled = allowed { it.goalEnabled },
+        planAfterCompact = allowed { it.planAfterCompact },
         accessSavedMemories = allowed { it.accessSavedMemories },
         accessActiveMemory = allowed { it.accessActiveMemory },
         skillReadAccess = allowed { it.skillReadAccess },

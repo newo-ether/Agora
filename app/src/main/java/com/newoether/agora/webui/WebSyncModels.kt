@@ -70,6 +70,7 @@ internal sealed interface WebSyncEvent {
     data class Todo(
         val conversationId: String?, val seq: Long,
         val items: List<com.newoether.agora.model.ConversationTodoItem>,
+        val goal: com.newoether.agora.model.PlanGoal? = null,
     ) : WebSyncEvent
     @Serializable @SerialName("subagents")
     data class Subagents(

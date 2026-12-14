@@ -129,7 +129,7 @@ test("Todo keeps the shared detail bottom safe-area spacing and literal selectab
   assert.match(css, /\.todo-list\s*\{\s*padding:\s*4px 24px calc\(32px \+ env\(safe-area-inset-bottom\)\);\s*\}/);
   assert.match(css, /\.todo-content\s*\{[^}]*user-select:\s*text/);
   assert.match(todo, /role="listitem"/);
-  assert.match(todo, /aria-label=\$\{t\.todoStatuses\[item.status\]\}/);
+  assert.match(todo, /aria-label=\$\{item\.label \|\| t\.todoStatuses\[item.status\]\}/);
   assert.match(todo, /<span class="todo-content">\$\{item.content\}<\/span>/);
   assert.doesNotMatch(todo, /type="checkbox"|contenteditable|sync\.(?:setting|send|submit|update)/);
 });
@@ -137,6 +137,7 @@ test("Todo keeps the shared detail bottom safe-area spacing and literal selectab
 test("Todo renders a real Preact Fragment through the production HTM parser", () => {
   const context = vm.createContext({
     Fragment, html: htm.bind(h),
+    useMemo: factory => factory(),
     useRef: current => ({ current }),
     useState: initial => [initial, () => {}],
     useLayoutEffect: () => {},

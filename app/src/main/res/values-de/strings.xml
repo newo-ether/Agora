@@ -586,8 +586,14 @@
     <string name="message_source_loop">Schleife</string>
     <string name="message_source_ask_user">Rückfrage</string>
     <string name="message_source_unanswered">Nicht beantwortet</string>
-    <string name="settings_todo">Aufgabenliste</string>
-    <string name="settings_todo_desc">Vom Modell verwaltete Aufgabenliste der Unterhaltung</string>
+    <string name="settings_todo">Plan</string>
+    <string name="settings_todo_desc">Ziel und Aufgaben der Unterhaltung</string>
+    <string name="goal_enable">Ziel aktivieren</string>
+    <string name="goal_enable_desc">Das Modell darf das Ziel lesen und ersetzen.</string>
+    <string name="plan_inject">Plan nach Komprimierung</string>
+    <string name="plan_inject_desc">Aktivierte Ziele und Aufgaben nach der letzten Zusammenfassung einfügen.</string>
+    <string name="prompt_plain">Klartext</string>
+    <string name="prompt_required">Genau ein {{prompt}} beibehalten.</string>
     <string name="todo_enable">Aufgabenliste aktivieren</string>
     <string name="todo_enable_desc">Dem Modell erlauben, die Aufgabenliste der Unterhaltung zu lesen und zu aktualisieren. Beim Deaktivieren bleiben vorhandene Listen erhalten.</string>
     <string name="settings_subagents">Unteragenten</string>

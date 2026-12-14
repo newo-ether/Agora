@@ -106,6 +106,15 @@ class MemoryManager(context: Context) {
     @Synchronized
     fun getMetaJson(): String = metadata.readJson()
 
+    /** Read the index only. Keep descriptions on one line and prevent forged closing tags. */
+    fun catalog(): String = listFiles().joinToString("\n") { info ->
+        val description = info.description.trim().takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
+        "- " + (info.name + description)
+            .replace('\n', ' ').replace('\r', ' ')
+            .replace("<", "&lt;").replace(">", "&gt;")
+    }
+
+
     @Synchronized
     fun saveMetaJson(jsonString: String) {
         metadata.replaceJson(jsonString)

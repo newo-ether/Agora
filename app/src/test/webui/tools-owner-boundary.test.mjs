@@ -18,8 +18,13 @@ function harness(name) {
   const context = vm.createContext({
     html, Fragment, ToolItem() {}, DetailSheet() {}, InteractionBar() {}, TodoBar() {}, SubagentsBar() {},
     attachScrollbar() { return () => {}; },
-    t: { todoTitle: "Todo", todoProgress: (done, total) => `${done}/${total}`,
+    t: { goalTitle: "Goal", goalStatuses: { active: "Active", paused: "Paused" }, todoTitle: "Todo", todoProgress: (done, total) => `${done}/${total}`,
       todoStatuses: { pending: "Pending", in_progress: "In progress", completed: "Completed" } }, icon: value => value, ICON_CHECK_CIRCLE,
+    useMemo(factory, deps) {
+      const at = index++, old = hooks[at];
+      if (!old || deps.some((value, i) => value !== old.deps[i])) hooks[at] = { value: factory(), deps };
+      return hooks[at].value;
+    },
     useRef(initial) { const at = index++; return hooks[at] || (hooks[at] = { current: initial }); },
     useState(initial) {
       const at = index++, hook = hooks[at] || (hooks[at] = { value: initial });
@@ -52,7 +57,7 @@ function harness(name) {
     throw new Error(`${name} did not settle`);
   }
   return { settlements, flush,
-    render(value, enter = true) { props = { state: value, enter }; return flush(); },
+    render(value, enter = true, goal = false) { props = { state: value, enter, goal }; return flush(); },
     dispose() { hooks.forEach(hook => hook?.cleanup?.()); },
   };
 }
@@ -234,5 +239,21 @@ test("ChatToolsRow closes the gate for every replacement and rejects obsolete se
   f.settlements[1]("session:latest:3", latest.viewport.props["data-tools-required"]);
   assert.ok(rowTools(f.flush()).children.every(node => node.props.enter));
   assert.equal(f.settlements.length, 2);
+  f.dispose();
+});
+
+test("Open Goal updates its status independently of Todo then leaves on clear", () => {
+  const f = harness("TodoBar");
+  const base = state("root", 1);
+  const update = status => f.render({ ...base, goal: { objective: "Compile", status } }, true, true);
+  const initial = update("active");
+  assert.equal(capsule(initial).props.toolKey, "goal");
+  capsule(initial).props.children.props.onClick();
+  const sheet = f.flush().props.children[1];
+  assert.equal(sheet.props.title, "Goal");
+  assert.equal(sheet.props.headerTrailing, "Active");
+  const paused = update("paused").props.children[1];
+  assert.equal(paused.props.headerTrailing, "Paused");
+  assert.equal(capsule(f.render(base, true, true)).props.active, false);
   f.dispose();
 });

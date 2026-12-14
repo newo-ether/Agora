@@ -45,13 +45,14 @@ private fun projectNearestContextCompact(
             append(compact.text.trim())
             append('\n')
             append(CONTEXT_SUMMARY_CLOSE_TAG)
+            compact.compactPlan?.let { append("\n\n").append(it) }
             if (appendContinuationForApi) {
                 append("\n\n")
                 append(API_COMPACT_CONTINUATION_TEXT)
             }
         }
     } else {
-        compact.text
+        compact.compactPlan?.let { compact.text + "\n\n" + it } ?: compact.text
     }
     return buildList(providerVisible.size - index) {
         add(

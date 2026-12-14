@@ -195,6 +195,7 @@ internal class NativeConversationGraphImporter(
                     subagentResultStatus = conversation.subagentResultStatus,
                     // Restored work is dormant and must not trigger fresh paid generations.
                     subagentDeliveredResultId = conversation.subagentResultId,
+                    goalJson = com.newoether.agora.model.PlanGoal.decode(conversation.goalJson)?.encode(),
                     todoJson = com.newoether.agora.model.ConversationTodo.encode(
                         com.newoether.agora.model.ConversationTodo.decode(conversation.todoJson),
                     ),

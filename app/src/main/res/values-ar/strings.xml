@@ -586,8 +586,14 @@
     <string name="message_source_loop">حلقة</string>
     <string name="message_source_ask_user">سؤال</string>
     <string name="message_source_unanswered">بلا إجابة</string>
-    <string name="settings_todo">قائمة المهام</string>
-    <string name="settings_todo_desc">قائمة مهام المحادثة يديرها النموذج</string>
+    <string name="settings_todo">الخطة</string>
+    <string name="settings_todo_desc">هدف المحادثة والمهام</string>
+    <string name="goal_enable">تفعيل الهدف</string>
+    <string name="goal_enable_desc">السماح للنموذج بقراءة الهدف وتحديثه.</string>
+    <string name="plan_inject">الخطة بعد الضغط</string>
+    <string name="plan_inject_desc">إضافة الهدف والمهام المفعلة بعد آخر ملخص.</string>
+    <string name="prompt_plain">نص عادي</string>
+    <string name="prompt_required">احتفظ بعنصر {{prompt}} واحد فقط.</string>
     <string name="todo_enable">تفعيل قائمة المهام</string>
     <string name="todo_enable_desc">السماح للنموذج بقراءة قائمة مهام المحادثة وتحديثها. يحتفظ إيقاف هذا الخيار بالقوائم الحالية.</string>
     <string name="settings_subagents">الوكلاء الفرعيون</string>
