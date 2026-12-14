@@ -426,8 +426,9 @@ the existing file picker. The two welcome buttons share their width. Each editor
 Settings child page from a row without a trailing chevron. Keep the two catalogs separate.
 Show the name, quantization and size or progress. Omit repository links, license lines and footer notes. Download directly in the row,
 crossfading the action into a circular indicator. Tap the ring to pause, then resume or cancel
-in place. Pause retains partial bytes and Cancel removes them. Offer a default-off mmproj checkbox
-only for chat models with a matching pinned projector. Show the extra size and combined progress.
+in place. Pause retains partial bytes and Cancel removes them. Offer a default-off Vision pill
+only for chat models with a matching pinned projector. Fade the outlined pill and empty circle
+to a filled pill with a checked circle, keeping its size stable. Show the extra size and combined progress.
 Both files must pass verification before handoff to onboarding or the editor. A text model alone
 does not enable vision. Verify length,
 GGUF header and SHA-256 against the pinned revision before handing the file to the active
