@@ -22,15 +22,9 @@ import { runSpring } from "../html.js";
 //   Ripple.kt           a Press adds a wave and a Release or Cancel is what ends it, so a held press
 //                       holds the wave; the state layer only carries hover, focus and drag.
 //
-// material.css turns the single progress value into the shader's radius, centre and alpha. The
-// sparkle pattern is not drawn (owner decision, 2026-10-12).
-//
-// The wave's play state is a data attribute and never a class. Every control here renders its own
-// `class` from component state, so a control whose class changes the moment it is selected - a
-// conversation row gaining `selected`, for instance - would rewrite the attribute Preact owns and
-// erase a wave still running underneath it. A wave can therefore only end two ways, exactly as in
-// Compose: a new press on that same control, or that control's own release.
-//
+// Paint each wave on its own clock in the control's background. Changes to a class owned by
+// Preact leave the waves intact. The sparkle pattern is omitted by design.
+
 // The selector here and the one in material.css's ripple section are the same list: a control
 // either has the layer and the wave, or it is not clickable and has neither.
 const HOSTS = [
@@ -52,50 +46,118 @@ const BOUNDED_EXTRA_RADIUS = 10;
 const SHADER_RADIUS_SCALE = 2.3;
 /** The shader's in_maxRadius for a bounded ripple on a box. */
 const maxRadius = (box) => (Math.hypot(box.width, box.height) / 2 + BOUNDED_EXTRA_RADIUS) * SHADER_RADIUS_SCALE;
-const GEOMETRY = ["--md-wave-max", "--md-wave-ox", "--md-wave-oy", "--md-wave-cx", "--md-wave-cy"];
-/** The wave's play state: held, released while growing, then fading out. */
-const WAVE = "data-md-wave";
-// App Reduce Motion: the state layer stays and changes instantly, the wave does not run at all.
-const reduced = () => document.querySelector(".shell")?.dataset.reduceMotion === "true";
-
-/**
- * The controls whose wave is in one state.
- *
- * Read straight off the DOM instead of a module-level set: a wave whose host is unmounted mid-exit
- * never reports its own animation end, so a set here would only ever grow.
- */
-const waving = (state) => [...document.querySelectorAll(`[${WAVE}=\"${state}\"]`)];
-
-/** Grows a wave from the press point and holds it there until the press ends. */
-function press(host, x, y) {
-  if (reduced()) return;
-  const box = host.getBoundingClientRect();
-  if (!box.width || !box.height) return;
-  const style = host.style;
-  style.setProperty("--md-wave-max", `${maxRadius(box)}px`);
-  style.setProperty("--md-wave-ox", `${x - box.left}px`);
-  style.setProperty("--md-wave-oy", `${y - box.top}px`);
-  style.setProperty("--md-wave-cx", `${box.width / 2}px`);
-  style.setProperty("--md-wave-cy", `${box.height / 2}px`);
-  // A press on a control that is still waving is a new wave and restarts from the new press point;
-  // every other control keeps the wave it is already running.
-  host.removeAttribute(WAVE);
-  void host.offsetWidth;
-  host.setAttribute(WAVE, "in");
-}
-/** RippleAnimationSession.computeDelay: the exit starts only once the 450ms enter has finished. */
-function release() {
-  for (const host of waving("in")) {
-    const entering = host.getAnimations().some(animation => animation.animationName === "md-wave-enter" && animation.playState === "running");
-    host.setAttribute(WAVE, entering ? "released" : "out");
+// Each simultaneous press gets its own animated CSS number. Slots are reused across hosts
+// and after exit, so registrations grow only with peak overlap on a single control.
+const clocks = [];
+function clock(slot) {
+  if (!clocks[slot]) {
+    const name = `--md-wave-p-${slot}`;
+    CSS.registerProperty({ name, syntax: "<number>", inherits: false, initialValue: "0" });
+    clocks[slot] = name;
   }
+  return clocks[slot];
 }
-function settled(host) {
-  host.removeAttribute(WAVE);
-  for (const property of GEOMETRY) host.style.removeProperty(property);
+
+// RippleShader softCircle: sample 1 - smoothstep(0.5, 1.5, distance/radius).
+const stops = [[1, "0 33.333"], [.95703, 41.667], [.84375, 50], [.68359, 58.333],
+  [.5, 66.667], [.31641, 75], [.15625, 83.333], [.04297, 91.667]];
+function gradient(property, x, y) {
+  const p = `var(${property})`;
+  const move = `min(${p} * 2, 1)`;
+  const center = origin => `calc(${origin}px + (50% - ${origin}px) * ${move})`;
+  const alpha = `min(clamp(0, ${p} / 0.13, 1), 1 - clamp(0, (${p} - 0.4) / 0.6, 1))`;
+  const colors = stops.map(([weight, offset]) =>
+    `rgb(from currentColor r g b / calc(0.1 * ${alpha} * ${weight})) ${offset}%`);
+  return `radial-gradient(circle calc(var(--md-wave-max) * 1.5 * ${p}) at ${center(x)} ${center(y)}, ${colors.join(",")}, transparent 100%)`;
 }
+
+const reduced = () => document.querySelector(".shell")?.dataset.reduceMotion === "true";
+function createWaves() {
+  const hosts = new Map();
+  const held = new Map();
+  const geometry = new ResizeObserver(entries => {
+    for (const { target } of entries) {
+      if (hosts.has(target)) target.style.setProperty("--md-wave-max", `${maxRadius(target.getBoundingClientRect())}px`);
+    }
+  });
+
+  function paint(host, layers) {
+    if (layers.size) {
+      host.style.setProperty("--md-waves", [...layers.values()].map(w => w.image).join(","));
+    } else {
+      hosts.delete(host);
+      geometry.unobserve(host);
+      host.style.removeProperty("--md-waves");
+      host.style.removeProperty("--md-wave-max");
+    }
+  }
+
+  function release(id) {
+    const wave = held.get(id);
+    if (!wave) return;
+    held.delete(id);
+    wave.released = true;
+    if (wave.entered) wave.exit();
+  }
+
+  function press(host, x, y, id) {
+    if (reduced() || !globalThis.CSS?.registerProperty) return;
+    const box = host.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    release(id);
+    const layers = hosts.get(host) ?? new Map();
+    if (!layers.size) {
+      hosts.set(host, layers);
+      geometry.observe(host);
+      host.style.setProperty("--md-wave-max", `${maxRadius(box)}px`);
+    }
+    let slot = 0;
+    while (layers.has(slot)) slot++;
+    const property = clock(slot);
+    const wave = { image: gradient(property, x - box.left, y - box.top), id };
+    layers.set(slot, wave);
+    held.set(id, wave);
+    paint(host, layers);
+    function animate(from, to, duration, easing, finish) {
+      const animation = host.animate([{ [property]: from }, { [property]: to }], {
+        duration, easing, fill: "forwards",
+      });
+      animation.onfinish = finish;
+      wave.cancel = () => { animation.onfinish = null; animation.cancel(); };
+    }
+    wave.exit = () => {
+      wave.cancel();
+      animate(.5, 1, 375, "linear", () => {
+        wave.cancel();
+        layers.delete(slot);
+        paint(host, layers);
+      });
+    };
+    animate(0, .5, 450, "cubic-bezier(0.4, 0, 0.2, 1)", () => {
+      wave.entered = true;
+      if (wave.released) wave.exit();
+    });
+  }
+
+  function prune() {
+    if (!hosts.size) return;
+    const stop = reduced();
+    for (const [host, layers] of hosts) {
+      if (!stop && host.isConnected) continue;
+      for (const wave of layers.values()) {
+        wave.cancel();
+        if (held.get(wave.id) === wave) held.delete(wave.id);
+      }
+      layers.clear();
+      paint(host, layers);
+    }
+  }
+  return { press, release, prune, releaseAll: () => held.forEach((_, id) => release(id)) };
+}
+
 /** One delegated listener per interaction keeps every list, menu and dialog covered without wiring. */
 export function installTouchFeedback() {
+  const waves = createWaves();
   const switches = new WeakMap();
   function drawSwitch(node, value) {
     node.style.setProperty("--switch-size", value.size);
@@ -125,6 +187,7 @@ export function installTouchFeedback() {
     }, current => drawSwitch(node, current));
   }
   const switchChanges = new MutationObserver(records => {
+    waves.prune();
     for (const record of records) {
       if (record.type === "attributes" && record.target.matches(".tool-switch")) animateSwitch(record.target);
       else if (record.type === "attributes") document.querySelectorAll(".tool-switch").forEach(animateSwitch);
@@ -156,28 +219,18 @@ export function installTouchFeedback() {
       animateSwitch(node);
     });
   }
-  const geometry = new ResizeObserver(entries => {
-    for (const { target: host } of entries) {
-      if (!host.isConnected || !host.hasAttribute(WAVE)) { geometry.unobserve(host); continue; }
-      const box = host.getBoundingClientRect();
-      host.style.setProperty("--md-wave-max", `${maxRadius(box)}px`);
-      host.style.setProperty("--md-wave-cx", `${box.width / 2}px`);
-      host.style.setProperty("--md-wave-cy", `${box.height / 2}px`);
-    }
-  });
   addEventListener("pointerdown", (event) => {
     const host = event.target.closest?.(HOSTS);
     if (!host || host.matches(DEAD) || host.querySelector("input:disabled") || event.target.closest(DEAD)) return;
     pressSwitch(host);
-    press(host, event.clientX, event.clientY);
-    if (host.hasAttribute(WAVE)) geometry.observe(host);
+    waves.press(host, event.clientX, event.clientY, event.pointerId);
   }, { passive: true, capture: true });
   // A Release or a Cancel is what ends a wave. A touch that turns into a scroll is cancelled by the
   // browser, so a fling over a list fades its wave out exactly like Compose drops the press.
   addEventListener("pointerup", releaseSwitches, { passive: true, capture: true });
   addEventListener("pointercancel", releaseSwitches, { passive: true, capture: true });
-  addEventListener("pointerup", release, { passive: true, capture: true });
-  addEventListener("pointercancel", release, { passive: true, capture: true });
+  addEventListener("pointerup", event => waves.release(event.pointerId), { passive: true, capture: true });
+  addEventListener("pointercancel", event => waves.release(event.pointerId), { passive: true, capture: true });
   // Keyboard activation is a press too, so it grows from the middle and holds until the key is up.
   addEventListener("keydown", (event) => {
     if (event.repeat || (event.key !== " " && event.key !== "Enter")) return;
@@ -185,18 +238,11 @@ export function installTouchFeedback() {
     if (!host || host.matches(DEAD) || host.querySelector("input:disabled") || event.target.closest(DEAD)) return;
     pressSwitch(host);
     const box = host.getBoundingClientRect();
-    press(host, box.left + box.width / 2, box.top + box.height / 2);
-    if (host.hasAttribute(WAVE)) geometry.observe(host);
+    waves.press(host, box.left + box.width / 2, box.top + box.height / 2, event.key);
   }, { passive: true, capture: true });
   addEventListener("keyup", releaseSwitches, { passive: true, capture: true });
-  addEventListener("keyup", release, { passive: true, capture: true });
+  addEventListener("keyup", event => waves.release(event.key), { passive: true, capture: true });
   addEventListener("blur", (event) => {
-    if (event.target === window) { releaseSwitches(); release(); }
-  }, { passive: true, capture: true });
-  addEventListener("animationend", (event) => {
-    if (event.animationName === "md-wave-enter" && event.target.getAttribute(WAVE) === "released") {
-      event.target.setAttribute(WAVE, "out");
-    }
-    if (event.animationName === "md-wave-exit") { geometry.unobserve(event.target); settled(event.target); }
+    if (event.target === window) { releaseSwitches(); waves.releaseAll(); }
   }, { passive: true, capture: true });
 }

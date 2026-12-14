@@ -1684,11 +1684,10 @@ app starts it again from `MainActivity.onResume`; it is never started from the b
 The `webui_*` keys, including the password hash, are device-local and never enter the portable
 settings archive.
 Every clickable control in the page shows one Material 3 touch feedback owner:
-WebUI press waves complete their original 225ms FastOutSlowIn radius and linear centre travel even
-when released early, then fade over 150ms linear. A held wave stays at its finished geometry and 10%
-alpha until release, without a repeating pulse. An early release uses final alpha immediately but
-never snaps radius/centre to their targets. The existing CSS animation completion owns that handoff;
-no timeout, retry or second indication owner participates.
+WebUI presses overlap independently, including repeated taps on one control. Each wave keeps
+its own origin, progress and release. Its 450ms FastOutSlowIn entry completes before a 375ms
+linear exit. Held waves wait for the matching release or cancel. Browser animation completion
+drives the handoff. Remove all layers on host removal or activation of Reduce Motion.
 `webui/material/ripple.js` delegates press detection once from the entry, and
 `webui/material/material.css` paints both parts inside the control's
 own background with registered custom properties, or through one pointer-transparent inherited
