@@ -9,8 +9,8 @@ import { t } from "./i18n.js";
 import { icon, ICON_ADD, ICON_ARROW_UPWARD, ICON_EXPAND_ALL, ICON_COLLAPSE_ALL, ICON_MORE_VERT, ICON_STOP, ICON_CHECK, ICON_CLOSE, ICON_ATTACH_FILE, ICON_BUILD } from "./icons.js";
 import { sync } from "./sync.js";
 import { ChatToolsRow } from "./tools-row.js";
-import { ComposerSettings, thinkingSummary } from "./composer-settings.js";
-import { ICON_NEUROLOGY, ICON_MEMORY, ICON_SPEED, ICON_TERMINAL, ICON_LANGUAGE, ICON_COMPRESS, ICON_TUNE, ICON_GOOGLE, ICON_OPENAI } from "./icons.js";
+import { ComposerSettings, ThinkingMenuItem } from "./composer-settings.js";
+import { ICON_MEMORY, ICON_SPEED, ICON_TERMINAL, ICON_LANGUAGE, ICON_COMPRESS, ICON_TUNE, ICON_GOOGLE, ICON_OPENAI } from "./icons.js";
 import { ICON_IMAGE, ICON_VIDEO } from "./icons.js";
 
 /** The phone's `contextUsagePercent`: whole percent of the window already used, reserve excluded. */
@@ -108,7 +108,8 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
   const capabilityAvailable = settingsAvailable && !controls?.lowContextModeEnabled;
   const capabilityEnabled = capabilityAvailable && !state.pendingAction;
   const validPanel = toolPanel && toolPanel.connectionId === state.connectionId && toolPanel.seq === state.composer?.seq &&
-    !!controls && (toolPanel.kind === "thinking" || (controls.openAiServiceTierAvailable && state.composer.modelValid));
+    !!controls && (toolPanel.kind === "thinking" ? controls.thinkingEfforts.length > 0 :
+      controls.openAiServiceTierAvailable && state.composer.modelValid);
   useEffect(() => { setToolsOpen(false); setToolPanel(null); setEditor(null); setContextOpen(false); }, [state.openId, state.connectionId]);
   useEffect(() => { setToolsSheet(null); }, [state.openId, state.connectionId, state.composer?.seq]);
   useEffect(() => { if (!contextReady) setContextOpen(false); }, [contextReady]);
@@ -732,13 +733,7 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
         ${controls?.showLowContextMode && html`<button class="dropdown-item" role="menuitemcheckbox" aria-checked=${controls.lowContextModeEnabled}
           data-pending=${settingsAvailable && !!state.pendingAction} disabled=${!settingsEditable} onClick=${() => sync.setting("lowContextModeEnabled", !controls.lowContextModeEnabled)}>
           ${icon(ICON_MEMORY)}<span class="tool-label">${t.lowContext}</span><span class="tool-switch" data-checked=${controls.lowContextModeEnabled}></span></button>`}
-        <div class="dropdown-item tool-split" data-disabled=${!settingsAvailable}>
-          ${icon(ICON_NEUROLOGY, "0 0 960 960")}<button class="tool-label" role="menuitem" disabled=${!settingsAvailable} onClick=${() => openTool("thinking")}>
-            ${t.thinking}<small>${thinkingSummary(controls)}</small></button>
-          <button class="tool-switch" data-checked=${!!controls?.displayedThinkingEnabled} role="menuitemcheckbox" aria-label=${t.thinking}
-            aria-checked=${!!controls?.displayedThinkingEnabled} data-pending=${settingsAvailable && !!state.pendingAction && (controls?.thinkingCanDisable || !controls?.displayedThinkingEnabled)} disabled=${!settingsEditable || (!controls?.thinkingCanDisable && controls?.displayedThinkingEnabled)}
-            onClick=${() => sync.setting("thinkingEnabled", !controls.displayedThinkingEnabled)}></button>
-        </div>
+        <${ThinkingMenuItem} controls=${controls} available=${settingsAvailable} pending=${!!state.pendingAction} openTool=${openTool} />
         ${controls?.isGemini && [["codeExecutionEnabled", t.codeExecution, ICON_TERMINAL], ["googleSearchEnabled", t.googleSearch, ICON_GOOGLE]].map(([key, label, path]) => html`
           <button class="dropdown-item provider-capability" role="menuitemcheckbox" aria-checked=${controls[key]} data-pending=${capabilityAvailable && !!state.pendingAction} disabled=${!capabilityEnabled} onClick=${() => sync.setting(key, !controls[key])}>
             ${icon(path)}<span class="tool-label">${label}</span><small class="provider-badge">Gemini</small><span class="tool-switch" data-checked=${controls[key]}></span></button>`)}

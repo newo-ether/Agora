@@ -31,7 +31,12 @@ function fixture(patch = {}, statePatch = {}) {
   });
   vm.runInContext(source.replace(/^import .*;\r?\n/gm, "").replace(/export /g, ""), context);
   const target = { kind: "thinking", seq: 1, connectionId: "fixture" };
-  return { state, commands, target, render() {
+  return { state, commands, target, menu() {
+    return context.ThinkingMenuItem({
+      controls: state.composer.controls, available: true, pending: !!state.pendingAction,
+      openTool: kind => commands.push(["open", kind]),
+    });
+  }, render() {
     cursor = 0;
     const tree = context.ComposerSettings({ state, target, onClose() {} });
     const nodes = [];
@@ -43,6 +48,30 @@ function fixture(patch = {}, statePatch = {}) {
 }
 const byLabel = (nodes, label) => nodes.find(node => node.props?.["aria-label"] === label);
 const event = value => ({ currentTarget: { value } });
+
+test("the whole Thinking row toggles when there are no efforts, including budget-only models", () => {
+  for (const thinkingSupportsBudget of [false, true]) {
+    const f = fixture({ thinkingEfforts: [], thinkingSupportsBudget });
+    const row = f.menu();
+    assert.equal(row.props.role, "menuitemcheckbox");
+    assert.equal(row.props["aria-checked"], true);
+    row.props.onClick();
+    f.state.composer.controls.displayedThinkingEnabled = false;
+    f.menu().props.onClick();
+    assert.deepEqual(f.commands, [["thinkingEnabled", false], ["thinkingEnabled", true]]);
+    f.state.pendingAction = 1;
+    assert.equal(f.menu().props.disabled, true);
+  }
+  assert.equal(fixture({ thinkingEfforts: [], thinkingCanDisable: false }).menu().props.disabled, true);
+});
+
+test("a model with efforts keeps separate editor and switch actions while thinking is off", () => {
+  const f = fixture({ displayedThinkingEnabled: false });
+  const [, label, toggle] = f.menu().props.children;
+  label.props.onClick();
+  toggle.props.onClick();
+  assert.deepEqual(f.commands, [["open", "thinking"], ["thinkingEnabled", true]]);
+});
 
 test("unsupported budgets retain the Advanced entry and a disabled switch", () => {
   const f = fixture({ thinkingSupportsBudget: false });

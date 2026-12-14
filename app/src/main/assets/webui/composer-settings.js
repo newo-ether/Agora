@@ -13,6 +13,27 @@ export function thinkingSummary(controls) {
   return t.efforts[controls.displayedThinkingLevel] ?? controls.displayedThinkingLevel;
 }
 
+export function ThinkingMenuItem({ controls, available, pending, openTool }) {
+  const checked = !!controls?.displayedThinkingEnabled;
+  const canToggle = available && (!checked || controls.thinkingCanDisable);
+  const toggle = () => sync.setting("thinkingEnabled", !checked);
+  const glyph = icon(ICON_NEUROLOGY, "0 0 960 960");
+  const label = html`${t.thinking}<small>${thinkingSummary(controls)}</small>`;
+  if (!controls?.thinkingEfforts.length) {
+    return html`<button class="dropdown-item" role="menuitemcheckbox" aria-checked=${checked}
+      disabled=${!canToggle || pending} data-pending=${canToggle && pending} onClick=${toggle}>
+      ${glyph}<span class="tool-label">${label}</span><span class="tool-switch" data-checked=${checked}></span>
+    </button>`;
+  }
+  return html`<div class="dropdown-item tool-split" data-disabled=${!available}>
+    ${glyph}<button class="tool-label" role="menuitem" disabled=${!available} onClick=${() => openTool("thinking")}>
+      ${label}</button>
+    <button class="tool-switch" data-checked=${checked} role="menuitemcheckbox" aria-label=${t.thinking}
+      aria-checked=${checked} data-pending=${canToggle && pending} disabled=${!canToggle || pending}
+      onClick=${toggle}></button>
+  </div>`;
+}
+
 /** The native control panels' presentation; model policy and accepted values come from sync. */
 export function ComposerSettings({ state, target, focusReturn, onClose }) {
   const controls = state.composer.controls;

@@ -1625,9 +1625,11 @@ Settings entry/anchor motion uses DefaultSpatial (700, 0.9); exit uses FastEffec
 translating the full measured surface rather than clipping its height. Reduced Motion snaps travel.
 The body uses 16px insets and a 24px trailing spacer; panel text and rows follow the native
 ThinkingControlPanel/OpenAiServiceTierControlPanel, including 32px header-to-slider spacing.
-A toggle-only model shows On or Off in both the menu and editor, with no effort slider.
-Its saved effort remains available for models that support levels.
-The chat Thinking editor always retains its Advanced entry and Budget switch. Unsupported model
+When the model has no effort choices, the entire Thinking menu row toggles in place without
+opening a sheet. Respect mandatory thinking and pending writes. Toggle-only models show On or
+Off. Preserve saved effort and budget choices. Models with effort choices keep the editor
+available even when thinking is off, with the switch as a separate action.
+The chat Thinking editor retains its Advanced entry and Budget switch. Unsupported model
 budgets remain visible but disabled, without changing saved choices or request capability policy.
 Both clients use the same nearest budget preset for the slider value label, keep the effective
 budget in the summary, commit only changed slider values on release, and keep the Thinking editor

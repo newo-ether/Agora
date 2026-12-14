@@ -275,7 +275,7 @@ internal fun ChatBottomBar(
             }
         }
     }
-    val showThinkingSheetState = rememberSaveable { mutableStateOf(false) }
+    val showThinkingSheetState = rememberSaveable(thinkingCapability.supportsEffort) { mutableStateOf(false) }
     var showThinkingSheet by showThinkingSheetState
     val showOpenAiServiceTierSheetState = rememberSaveable { mutableStateOf(false) }
     var showOpenAiServiceTierSheet by showOpenAiServiceTierSheetState
@@ -468,12 +468,8 @@ internal fun ChatBottomBar(
                             showLowContextMode = showLowContextMode,
                             lowContextModeEnabled = lowContextModeEnabled,
                             onLowContextModeToggle = onLowContextModeToggle,
-                            thinkingEnabled = displayedThinkingEnabled,
-                            thinkingLevel = displayedThinking.effort,
-                            thinkingBudgetEnabled = displayedThinkingBudgetEnabled,
-                            thinkingBudgetTokens = displayedThinkingBudgetTokens,
+                            thinking = displayedThinking,
                             onThinkingToggle = onThinkingToggle,
-                            thinkingCanDisable = thinkingCapability.canDisableThinking,
                             selectedProvider = selectedProvider,
                             isModelValid = isModelValid,
                             codeExecutionEnabled = codeExecutionEnabled,
@@ -544,7 +540,7 @@ internal fun ChatBottomBar(
     }
 
     ChatBottomBarOverlayHost(
-        showThinkingSheet = showThinkingSheet,
+        showThinkingSheet = showThinkingSheet && thinkingCapability.supportsEffort,
         onDismissThinkingSheet = { showThinkingSheet = false },
         thinkingEnabled = displayedThinkingEnabled,
         thinkingLevel = displayedThinkingLevel,
