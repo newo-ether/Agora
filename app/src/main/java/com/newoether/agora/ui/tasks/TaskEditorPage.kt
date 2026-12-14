@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -60,7 +59,6 @@ import com.newoether.agora.data.modelProviderNameShown
 import java.util.Calendar
 import com.newoether.agora.ui.chat.ChatDeleteConfirmDialog
 import com.newoether.agora.ui.chat.ChatDeleteDialogPhase
-import com.newoether.agora.ui.common.InlineLoadingRow
 import com.newoether.agora.ui.components.SystemPromptPickerDialog
 import com.newoether.agora.viewmodel.executionSummariesForTask
 import com.newoether.agora.viewmodel.runTaskNow
@@ -360,21 +358,14 @@ internal fun TaskDetailPage(
             )
         }
         if (!executionsLoaded) {
-            // The history section owns the wait, so the rest of the page stays put while it loads.
-            item(key = "task_detail_history_loading") {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 1.dp,
-                ) {
-                    InlineLoadingRow(text = stringResource(R.string.loading_label))
-                }
+            items(TASK_HISTORY_PLACEHOLDERS, key = { "task_detail_history_loading_$it" }) { index ->
+                TaskHistorySkeleton(index, historyFade())
+                if (index < TASK_HISTORY_PLACEHOLDERS - 1) Spacer(Modifier.height(STACK_GAP))
             }
         } else if (executions.isEmpty()) {
-            item {
+            item(key = "task_detail_history_empty") {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = historyFade().fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 1.dp,
@@ -406,6 +397,7 @@ internal fun TaskDetailPage(
         } else if (executions.isNotEmpty()) {
             itemsIndexed(executions, key = { _, e -> e.conversation.id }) { index, execution ->
                 ExecutionRow(
+                    modifier = historyFade(),
                     execution = execution,
                     customProviders = customProviders,
                     shape = stackedShape(index, executions.size),

@@ -817,6 +817,11 @@ Each transition snapshot includes its own text and running-status color;
 unchanged countdown ticks do not restart this transition. Reduced Motion retains this opacity-only
 feedback. The card's controls and task execution lifecycle are not part of this transition.
 
+While the first execution snapshot is outstanding, only the Task history section renders three
+noninteractive stacked rows with the Remote list's shimmer capsules. Use the execution row's
+title, status, preview and action slots. The LazyColumn fades the placeholders out and the keyed
+rows or empty state in over 200 ms without placement travel. Retained snapshots skip loading.
+
 Task execution-history rows render Failed status and its timestamp with the neutral
 `onSurfaceVariant` color at 70% alpha for a more muted appearance. Success retains `primary`;
 the global theme error role remains available
@@ -1330,7 +1335,10 @@ Its existing scroll owner targets the direct generation parent over 600ms with C
 leaving the message column's existing 140px top content padding visible, just as native
 `scrollToItem(index, 0)` does. Retained suffix removal must not change that settled target;
 Reduced Motion snaps only the scroll, while user input cancels it and reports failure. Clearing an
-aborted request restores the surviving rows over 180ms linear opacity. Completion requires committed
+aborted request restores the surviving rows over 180ms linear opacity. A path-only placeholder
+does not consume an incoming reply's entrance. During an edit the previous user payload remains
+inert in the same measured bubble until its replacement arrives. Only the replacement text fades
+in over 180ms, and its disclosure starts collapsed. Completion requires committed
 state, settled scroll and the old target off the active path before retained rows are released.
 The existing MessageList bottom-follow owner consumes them only when that message is on the ready
 path; queue admission alone does not move the reader. User input releases bottom following as before.
