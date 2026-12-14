@@ -96,11 +96,29 @@ class SystemPromptHtmlPreviewEditorTest {
     @Test fun plainAndVisualShareOneDocumentAndSaveStructuredItems() {
         showEditor(entry(listOf(text("Keep {{time}} literal "))))
         compose.onAllNodes(hasSetTextAction())[1].performTextReplacement("""\{{time}} {{memory_catalog}}""")
-        compose.onNodeWithText("Plain text").assertExists()
+        compose.onNodeWithText("Plain Text").assertExists()
         compose.onAllNodes(isToggleable()).onFirst().performClick()
         compose.onNodeWithContentDescription("Save").performClick()
         compose.runOnIdle {
             assertEquals(listOf("{{time}} ", "memory_catalog"), saves.single().systemItems.map { it.value })
+        }
+    }
+
+    @Test fun messageRoleLabelsFollowTheTabAndSaveTheSamePromptKey() {
+        showEditor(entry(emptyList()))
+        for ((tab, label) in listOf("User" to "User Message", "Assistant" to "Assistant Reply")) {
+            compose.onNodeWithText(tab).performClick()
+            compose.onNodeWithText("[$label]", substring = true).assertExists()
+            compose.onAllNodes(isToggleable()).onFirst().performClick()
+            compose.onNode(hasSetTextAction() and hasText("{{prompt}}", substring = true)).assertExists()
+            compose.onAllNodes(isToggleable()).onFirst().performClick()
+        }
+        compose.onNodeWithContentDescription("Save").performClick()
+        compose.runOnIdle {
+            val saved = saves.single()
+            for (items in listOf(saved.userItems, saved.assistantItems)) {
+                assertEquals(1, items.count { it.type == PromptItemType.PREDEFINED && it.value == "prompt" })
+            }
         }
     }
 

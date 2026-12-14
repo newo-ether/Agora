@@ -257,6 +257,9 @@ Revised 2026-11-22 (owner-approved): request ledger, statistics-card layout, in-
 
 ## Appearance defaults
 
+- Motion & Feedback groups Reduce Motion and Haptic Feedback. Chat Display starts with Stick to
+  Bottom, Message Scroll Buttons and Blur Effects. Reordering retains the existing preference keys.
+
 - When no appearance preference has been persisted, the app uses the Forest color scheme with the
   Tonal Spot scheme style and keeps Dynamic Color disabled.
 - Startup placeholders, invalid stored color-scheme fallbacks, and theme defaults must resolve to
@@ -280,6 +283,14 @@ Revised 2026-11-22 (owner-approved): request ledger, statistics-card layout, in-
 - AMOLED follows the portable Settings contract in `import-export.md`. Verification covers both
   endpoints, unchanged container/content roles, all presets/styles, default-off behavior, locale
   parity, and complete export/restore/Replace wiring. Device visual acceptance remains owner-tested.
+
+## System prompt editor
+
+Rich and plain views edit one source. The field consumes leftover vertical drag and fling distance.
+Material decoration surrounds the scrollable text, and rounded variable backgrounds track the actual
+glyph layout. The Plain Text switch has one pill-shaped hit area including its label. The picker uses
+the Settings Memory document icon for Memory Catalog. Picker, chip and preview identify the user
+message or assistant reply for the current role. Each message template still requires one `{{prompt}}`.
 
 ## Structure and spacing
 

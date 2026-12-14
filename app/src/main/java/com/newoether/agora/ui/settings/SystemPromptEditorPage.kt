@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
@@ -46,7 +47,7 @@ import com.newoether.agora.ui.components.rememberUnsavedChangesBack
 import com.newoether.agora.ui.components.sheetOptionClickable
 
 @Composable
-private fun variableDisplayName(key: String): String = when (key) {
+private fun variableDisplayName(key: String, tab: Int): String = when (key) {
     PredefinedVariables.TIME -> "Current Time"
     PredefinedVariables.DATE -> "Current Date"
     PredefinedVariables.SENT_TIME -> "Send Time"
@@ -57,7 +58,11 @@ private fun variableDisplayName(key: String): String = when (key) {
     PredefinedVariables.CURRENT_MODEL_ID -> "Current Model ID"
     PredefinedVariables.MESSAGE_MODEL_ID -> "Message Model ID"
     PredefinedVariables.MODEL_ID -> "Current Model ID (Legacy)"
-    PredefinedVariables.PROMPT -> "Prompt"
+    PredefinedVariables.PROMPT -> when (tab) {
+        1 -> stringResource(R.string.template_user_message)
+        2 -> stringResource(R.string.template_assistant_reply)
+        else -> "Prompt"
+    }
     else -> stringResource(R.string.unknown)
 }
 
@@ -67,7 +72,7 @@ private fun variableIcon(key: String): ImageVector = when (key) {
     PredefinedVariables.SENT_TIME -> Icons.Rounded.History
     PredefinedVariables.SENT_DATE -> Icons.Rounded.CalendarMonth
     PredefinedVariables.ACTIVE_MEMORY -> Icons.Rounded.Memory
-    PredefinedVariables.MEMORY_CATALOG -> Icons.Rounded.Memory
+    PredefinedVariables.MEMORY_CATALOG -> Icons.Rounded.Description
     PredefinedVariables.SKILL_CATALOG -> Icons.Rounded.Extension
     PredefinedVariables.CURRENT_MODEL_ID,
     PredefinedVariables.MESSAGE_MODEL_ID,
@@ -229,7 +234,7 @@ fun SystemPromptEditorPage(
                     plain = plain,
                     onPlainChange = { plain = it },
                     onInsert = { showVariablePicker = true },
-                    label = { variableDisplayName(it) },
+                    label = { variableDisplayName(it, tab) },
                 )
             }
 
@@ -257,7 +262,9 @@ fun SystemPromptEditorPage(
             ) {
                 val previewText = PredefinedVariables.compile(
                     items = remember(document, document.state.text) { document.items() },
-                    runtimeValues = PredefinedVariables.EXAMPLE_VALUES
+                    runtimeValues = mapOf(
+                        PredefinedVariables.PROMPT to "[${variableDisplayName(PredefinedVariables.PROMPT, selectedTab)}]",
+                    ),
                 )
                 Text(
                     text = previewText.ifEmpty { stringResource(R.string.template_preview_empty) },
@@ -287,7 +294,7 @@ fun SystemPromptEditorPage(
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 for (key in availableVars) {
                     SettingsItem(
-                        headlineContent = { Text(variableDisplayName(key)) },
+                        headlineContent = { Text(variableDisplayName(key, selectedTab)) },
                         supportingContent = { Text("{{$key}}") },
                         leadingContent = {
                             Icon(variableIcon(key), contentDescription = null, tint = MaterialTheme.colorScheme.primary)

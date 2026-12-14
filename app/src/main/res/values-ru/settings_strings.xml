@@ -106,6 +106,8 @@
     <string name="template_empty_hint">Нет элементов. Добавьте текст или переменные ниже.</string>
     <string name="template_add_text">Добавить текст</string>
     <string name="template_add_variable">Добавить переменную</string>
+    <string name="template_user_message">Сообщение пользователя</string>
+    <string name="template_assistant_reply">Ответ ассистента</string>
     <string name="template_preview">Предпросмотр</string>
     <string name="template_preview_empty">(Пусто)</string>
     <string name="template_variable_picker_title">Выбрать переменную</string>

@@ -107,6 +107,8 @@
     <string name="template_empty_hint">暫無項目。請在下方新增文字或變數。</string>
     <string name="template_add_text">新增文字</string>
     <string name="template_add_variable">新增變數</string>
+    <string name="template_user_message">使用者訊息內文</string>
+    <string name="template_assistant_reply">助理回覆內文</string>
     <string name="template_preview">預覽</string>
     <string name="template_preview_empty">（空）</string>
     <string name="template_variable_picker_title">選擇變數</string>

@@ -106,6 +106,8 @@
     <string name="template_empty_hint">Nenhum item. Adicione texto ou variáveis abaixo.</string>
     <string name="template_add_text">Adicionar texto</string>
     <string name="template_add_variable">Adicionar variável</string>
+    <string name="template_user_message">Mensagem do usuário</string>
+    <string name="template_assistant_reply">Resposta do assistente</string>
     <string name="template_preview">Pré-visualização</string>
     <string name="template_preview_empty">(Vazio)</string>
     <string name="template_variable_picker_title">Escolher variável</string>

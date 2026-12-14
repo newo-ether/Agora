@@ -106,6 +106,8 @@
     <string name="template_empty_hint">項目がありません。下にテキストまたは変数を追加してください。</string>
     <string name="template_add_text">テキストを追加</string>
     <string name="template_add_variable">変数を追加</string>
+    <string name="template_user_message">ユーザーのメッセージ</string>
+    <string name="template_assistant_reply">アシスタントの返信</string>
     <string name="template_preview">プレビュー</string>
     <string name="template_preview_empty">(空)</string>
     <string name="template_variable_picker_title">変数を選択</string>

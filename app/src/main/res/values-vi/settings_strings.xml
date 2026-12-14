@@ -106,6 +106,8 @@
     <string name="template_empty_hint">Không có mục nào. Thêm văn bản hoặc biến bên dưới.</string>
     <string name="template_add_text">Thêm văn bản</string>
     <string name="template_add_variable">Thêm biến</string>
+    <string name="template_user_message">Tin nhắn của người dùng</string>
+    <string name="template_assistant_reply">Phản hồi của trợ lý</string>
     <string name="template_preview">Xem trước</string>
     <string name="template_preview_empty">(Trống)</string>
     <string name="template_variable_picker_title">Chọn biến</string>

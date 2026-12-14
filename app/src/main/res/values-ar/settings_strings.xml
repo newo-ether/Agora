@@ -106,6 +106,8 @@
     <string name="template_empty_hint">لا توجد عناصر. أضف نصًا أو متغيرات أدناه.</string>
     <string name="template_add_text">إضافة نص</string>
     <string name="template_add_variable">إضافة متغير</string>
+    <string name="template_user_message">رسالة المستخدم</string>
+    <string name="template_assistant_reply">رد المساعد</string>
     <string name="template_preview">معاينة</string>
     <string name="template_preview_empty">(فارغ)</string>
     <string name="template_variable_picker_title">اختيار متغير</string>

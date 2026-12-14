@@ -119,6 +119,8 @@
     <string name="template_empty_hint">暂无项目。请在下方添加文本或变量。</string>
     <string name="template_add_text">添加文本</string>
     <string name="template_add_variable">添加变量</string>
+    <string name="template_user_message">用户消息正文</string>
+    <string name="template_assistant_reply">助手回复正文</string>
     <string name="template_preview">预览</string>
     <string name="template_preview_empty">（空）</string>
     <string name="template_variable_picker_title">选择变量</string>

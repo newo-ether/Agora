@@ -106,6 +106,8 @@
     <string name="template_empty_hint">항목이 없습니다. 아래에 텍스트나 변수를 추가하세요.</string>
     <string name="template_add_text">텍스트 추가</string>
     <string name="template_add_variable">변수 추가</string>
+    <string name="template_user_message">사용자 메시지</string>
+    <string name="template_assistant_reply">어시스턴트 답변</string>
     <string name="template_preview">미리보기</string>
     <string name="template_preview_empty">(비어 있음)</string>
     <string name="template_variable_picker_title">변수 선택</string>
