@@ -48,6 +48,28 @@ class MarkdownReferenceRenderingTest {
     private var lazyState: LazyListState? = null
     private val definitions = (1..48).joinToString("\n") { "[Z$it]: https://example.com/$it" }
 
+    @Test fun taskMarkersAreReadOnlyCheckboxesInStreamingAndFinalLists() {
+        content.value = "- [x] **Done**\n- [ ] Next\n  - [X] Nested\n- Plain `[x]`"
+        streaming.value = true
+        host()
+        awaitText("Nested")
+        fun checkMarkers() {
+            val boxes = compose.onAllNodes(isToggleable(), useUnmergedTree = true)
+            boxes.assertCountEquals(3)
+            boxes[0].assertIsOn().assertHasNoClickAction()
+            boxes[1].assertIsOff().assertHasNoClickAction()
+            boxes[2].assertIsOn().assertHasNoClickAction()
+            // Inline code may have its own span and padding. Only that literal may survive.
+            val text = texts().joinToString("") { it.text }
+            assertTrue(text, "Plain" in text)
+            assertEquals(text, 1, text.windowed(3).count { it == "[x]" })
+        }
+        checkMarkers()
+        compose.runOnIdle { streaming.value = false }
+        compose.waitForIdle()
+        checkMarkers()
+    }
+
     @Test fun streamingDefinitionsResolveStableTextAndKeepHeightThroughTerminalization() {
         content.value = "Answer [Z1].\n\n"
         streaming.value = true

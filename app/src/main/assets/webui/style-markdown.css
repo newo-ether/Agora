@@ -38,6 +38,28 @@
 .md-list { margin: 0; padding: 4px 0; list-style: none; }
 .md-list li { display: flex; padding: 4px 0; }
 .md-marker { flex: none; white-space: pre; }
+.md-marker > input[type="checkbox"] {
+  appearance: none;
+  width: 1.125em;
+  height: 1.125em;
+  margin: 0 .375em 0 0;
+  font: inherit;
+  vertical-align: middle;
+  border: 2px solid var(--md-on-surface-variant);
+  border-radius: 3px;
+  background: transparent;
+}
+.md-marker > input:checked { border-color: var(--md-primary); background: var(--md-primary); }
+.md-marker > input:checked::before {
+  content: "";
+  display: block;
+  width: 34%;
+  height: 66%;
+  margin: 0 auto;
+  border: solid var(--md-on-primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
 ul.md-list > li > .md-marker { padding-bottom: 4px; }
 .md-item { flex: 1; min-width: 0; }
 .md-item > p + p { margin-top: var(--md-block); }

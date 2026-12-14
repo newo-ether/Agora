@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,6 +24,10 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CollectionItemInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -216,6 +221,19 @@ internal fun rememberChatMarkdownAssets(
     ) {
         lateinit var components: MarkdownComponents
         components = markdownComponents(
+            // GFM already separates task markers from their body. Keep the source and offsets intact.
+            checkbox = { model ->
+                val checked = model.content.substring(model.node.startOffset, model.node.endOffset)
+                    .contains("[x]", ignoreCase = true)
+                Checkbox(
+                    checked = checked,
+                    onCheckedChange = null,
+                    modifier = Modifier.padding(end = 4.dp).semantics {
+                        role = Role.Checkbox
+                        toggleableState = ToggleableState(checked)
+                    },
+                )
+            },
             text = { model ->
                 SearchHighlightedMarkdownText(
                     model = model,

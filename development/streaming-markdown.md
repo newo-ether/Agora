@@ -10,6 +10,10 @@ incremental append-only scan, stable/live block split, off-main parsing, long-do
 cadence, and stream-to-terminal renderer continuity. A caller must not keep a second streaming
 Markdown algorithm or switch to a different terminal renderer merely because streaming ended.
 
+Render parsed GFM task markers as read-only checkboxes in Android and WebUI, including nested
+items and uppercase X. Use one marker per item. Leave code, normal lists, source positions and
+the original Markdown intact. A message checklist has no connection to editable Plan state.
+
 Native reference definitions are document metadata. Definitions parsed in a later live or stable
 block resolve references in earlier stable text without reparsing that text's AST. Definition labels
 use the parser's case/whitespace normalization; the first definition wins. Inline/autolink annotation

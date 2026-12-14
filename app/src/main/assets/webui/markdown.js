@@ -231,12 +231,15 @@ marked.use({
       if (!supportsImageSnapshot(token.href)) return Renderer.prototype.image.call(this, token);
       return `<span class="markdown-image-slot" data-shell-image="${escapeHtml(token.href)}" data-image-ordinal="${token.imageOrdinal}" data-image-label="${escapeHtml(token.text || "")}"></span>`;
     },
-    // MarkdownListItems: the marker ("• " or "<n>. ") beside a column that holds the item.
+    // The list marker owns the task state, including when marked nests the checkbox in a paragraph.
+    checkbox() { return ""; },
     list(token) {
       const depth = Math.min(listDepth, MAX_LIST_DEPTH);
       listDepth += 1;
       const items = token.items.map((item, index) => {
-        const marker = token.ordered ? `${token.start + index}. ` : "• ";
+        const marker = item.task
+          ? `<input type="checkbox" disabled${item.checked ? " checked" : ""}>`
+          : token.ordered ? `${token.start + index}. ` : "• ";
         return `<li><span class="md-marker">${marker}</span>` +
           `<div class="md-item">${this.parser.parse(item.tokens)}</div></li>`;
       }).join("");
