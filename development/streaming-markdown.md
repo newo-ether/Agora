@@ -140,6 +140,11 @@ at output alpha zero. Existing glyphs retain their metadata and never replay whe
 arrives, Markdown is reparsed or promoted, Compose recomposes, LazyColumn evicts or rehydrates a row,
 the row scrolls off-screen and back, or generation becomes terminal.
 
+Resolve visible glyphs against their source offsets. Closing code fences, pending lines,
+indentation, emphasis delimiters and link destinations must not shift earlier glyph ages.
+Native and WebUI support CJK prose touching either side of emphasized punctuation, inline code
+and links. Preserve literal code, escaped markers, original source offsets and link targets.
+
 The approved constant is `k = 2.0 s^-1`: `rawAlpha(t) = k * elapsed(t)` and
 `alpha(t) = clamp(rawAlpha(t), 0, 1)`. Alpha is zero at birth, 0.2 at 100 ms, 0.5 at 250 ms, and one
 at 500 ms. Delta identity and all position encoding, delay fields, spatial bands, positive starting

@@ -669,12 +669,8 @@ internal fun SearchHighlightedMarkdownText(
         } else annotated
     }
     val streamingFadeSpec = LocalStreamingGlyphFadeSpec.current
-    val nodeFade = remember(streamingFadeSpec, model.content, textNode) {
-        streamingFadeSpec.nodeFade(
-            blockContent = model.content,
-            nodeStart = textNode.startOffset,
-            nodeEnd = textNode.endOffset,
-        )
+    val nodeFade = remember(streamingFadeSpec, model.content, textNode, base.text) {
+        streamingFadeSpec?.inlineFade(model.content, textNode, base.text)
     }
     val fadeColor = style.color
         .takeUnless { it == Color.Unspecified }

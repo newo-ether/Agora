@@ -134,20 +134,13 @@ internal fun SearchHighlightedMarkdownCode(
     autoWrap: Boolean = true,
 ) {
     val streamingFadeSpec = LocalStreamingGlyphFadeSpec.current
-    val nodeFade = remember(streamingFadeSpec, model.content, model.node) {
-        streamingFadeSpec.nodeFade(
-            blockContent = model.content,
-            nodeStart = model.node.startOffset,
-            nodeEnd = model.node.endOffset,
-        )
-    }
     // Every state — idle, streaming (fade), and search — renders through the header-bearing
     // [SearchHighlightedMarkdownCodeText] path so the copy button is always present. Falling back
     // to the library's plain fence at terminal is what made the button vanish once the streaming
     // fade stopped. With spec == null and no fade the highlight is a no-op, so the idle block is
     // just plain code text under the same copy header.
 
-    val sourceRange = if (spec == null) {
+    val sourceRange = if (spec == null && streamingFadeSpec == null) {
         null
     } else {
         remember(model.content, model.node, fenced) {
@@ -189,7 +182,9 @@ internal fun SearchHighlightedMarkdownCode(
                 sourceMatches = sourceMatches,
                 highlightColor = highlightColor,
                 activeHighlightColor = activeHighlightColor,
-                nodeFade = nodeFade,
+                nodeFade = remember(streamingFadeSpec, model.content, sourceRange, code) {
+                    sourceRange?.let { streamingFadeSpec?.codeFade(model.content, it, code) }
+                },
                 autoWrap = autoWrap,
             )
         }
@@ -417,7 +412,7 @@ internal fun ChatCodeBlockAction(
     }
 }
 
-private fun markdownCodeSourceRange(
+internal fun markdownCodeSourceRange(
     content: String,
     node: ASTNode,
     fenced: Boolean,
