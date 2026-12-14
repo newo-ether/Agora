@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">Controla quão profundamente o modelo raciocina antes de responder</string>
     <string name="thinking_use_budget">Usar orçamento de raciocínio</string>
     <string name="thinking_budget_input_label">Orçamento (tokens)</string>
+    <string name="thinking_control_on">Ativado</string>
     <string name="thinking_control_off">Desativado</string>
     <string name="thinking_control_auto">Automático</string>
     <string name="thinking_control_quick">Rápido</string>

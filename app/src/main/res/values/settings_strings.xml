@@ -201,6 +201,7 @@
     <string name="thinking_effort_desc">Controls how thoroughly the model reasons before answering</string>
     <string name="thinking_use_budget">Use Thinking Budget</string>
     <string name="thinking_budget_input_label">Budget (tokens)</string>
+    <string name="thinking_control_on">On</string>
     <string name="thinking_control_off">Off</string>
     <string name="thinking_control_auto">Auto</string>
     <string name="thinking_control_quick">Quick</string>

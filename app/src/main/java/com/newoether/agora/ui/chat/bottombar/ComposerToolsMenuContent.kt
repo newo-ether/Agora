@@ -36,7 +36,7 @@ internal fun ComposerToolsMenuContent(
     lowContextModeEnabled: Boolean,
     onLowContextModeToggle: (Boolean) -> Unit,
     thinkingEnabled: Boolean,
-    thinkingLevel: String,
+    thinkingLevel: String?,
     thinkingBudgetEnabled: Boolean,
     thinkingBudgetTokens: Int,
     onThinkingToggle: (Boolean) -> Unit,

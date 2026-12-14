@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">Điều khiển mức độ mô hình suy luận kỹ càng trước khi trả lời</string>
     <string name="thinking_use_budget">Sử dụng giới hạn suy nghĩ</string>
     <string name="thinking_budget_input_label">Giới hạn (token)</string>
+    <string name="thinking_control_on">Bật</string>
     <string name="thinking_control_off">Tắt</string>
     <string name="thinking_control_auto">Tự động</string>
     <string name="thinking_control_quick">Nhanh</string>

@@ -20,7 +20,7 @@ function fixture(patch = {}, statePatch = {}) {
   const context = vm.createContext({
     html: htm.bind(h), DetailSheet: () => null, sliderStyle: () => ({}), icon: () => null,
     ICON_NEUROLOGY: "thinking", ICON_SPEED: "tier", ICON_CHEVRON_DOWN: "down",
-    t: { off: "Off", thinking: "Thinking", thinkingEffort: "Thinking Effort", efforts: { low: "Low", high: "High" },
+    t: { on: "On", off: "Off", thinking: "Thinking", thinkingEffort: "Thinking Effort", efforts: { low: "Low", high: "High" },
       tokens: value => `${value} tokens`, useBudget: "Use Thinking Budget", budget: "Budget (tokens)",
       advanced: "Advanced", hideAdvanced: "Hide advanced", tiers: { auto: "Auto", priority: "Priority" } },
     sync: { attachmentTarget: () => ({ seq: 1 }), setting: (...args) => { commands.push(args); return true; } },
@@ -90,6 +90,15 @@ test("pending commands fence all writes without capability dimming or hiding Adv
   }
   assert.equal(nodes.find(node => node.props?.class === "tool-budget-content").props["data-disabled"], false);
   assert.ok(nodes.find(node => node.props?.class === "tool-advanced"));
+});
+
+test("toggle-only models show On instead of stale High and can turn off", () => {
+  const f = fixture({ thinkingSupportsBudget: false, thinkingEfforts: [] });
+  const nodes = f.render();
+  assert.ok(nodes.some(node => node.props?.children === "On"));
+  assert.ok(!nodes.some(node => node.props?.["aria-label"] === "Thinking Effort"));
+  byLabel(nodes, "Thinking").props.onClick();
+  assert.deepEqual(f.commands[0].slice(0, 2), ["thinkingEnabled", false]);
 });
 
 test("mandatory thinking cannot be switched off and empty efforts keep an empty disabled label", () => {

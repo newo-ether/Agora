@@ -469,7 +469,7 @@ internal fun ChatBottomBar(
                             lowContextModeEnabled = lowContextModeEnabled,
                             onLowContextModeToggle = onLowContextModeToggle,
                             thinkingEnabled = displayedThinkingEnabled,
-                            thinkingLevel = displayedThinkingLevel,
+                            thinkingLevel = displayedThinking.effort,
                             thinkingBudgetEnabled = displayedThinkingBudgetEnabled,
                             thinkingBudgetTokens = displayedThinkingBudgetTokens,
                             onThinkingToggle = onThinkingToggle,

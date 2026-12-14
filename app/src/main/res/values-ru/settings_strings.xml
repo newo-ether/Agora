@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">Управляет тем, насколько тщательно модель рассуждает перед ответом</string>
     <string name="thinking_use_budget">Использовать бюджет размышления</string>
     <string name="thinking_budget_input_label">Бюджет (токены)</string>
+    <string name="thinking_control_on">Включено</string>
     <string name="thinking_control_off">Выкл.</string>
     <string name="thinking_control_auto">Авто</string>
     <string name="thinking_control_quick">Быстро</string>

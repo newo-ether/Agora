@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">모델이 답변 전에 얼마나 철저히 추론할지 제어합니다</string>
     <string name="thinking_use_budget">사고 예산 사용</string>
     <string name="thinking_budget_input_label">예산(토큰)</string>
+    <string name="thinking_control_on">켜짐</string>
     <string name="thinking_control_off">꺼짐</string>
     <string name="thinking_control_auto">자동</string>
     <string name="thinking_control_quick">빠름</string>

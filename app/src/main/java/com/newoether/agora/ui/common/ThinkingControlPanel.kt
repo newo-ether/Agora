@@ -74,6 +74,7 @@ fun ThinkingControlPanel(
     settingsRevision: Long = 0,
     knownSelection: Boolean = true,
 ) {
+    val toggleOnly = availableEfforts?.isEmpty() == true && !budgetControlsEnabled
     val normalizedEffort = if (availableEfforts == null) ThinkingLevels.normalize(level) else level
     // A caller that knows the selected model passes that model's accepted efforts. Without one
     // (the global default page) every documented level is offered; no provider-name range exists.
@@ -126,7 +127,10 @@ fun ThinkingControlPanel(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = thinkingControlShortLabel(enabled, normalizedEffort, budgetEnabled, budgetTokens, normalizeLevel = availableEfforts == null),
+                        text = thinkingControlShortLabel(
+                            enabled, normalizedEffort.takeUnless { availableEfforts?.isEmpty() == true },
+                            budgetEnabled, budgetTokens, normalizeLevel = availableEfforts == null,
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp)
@@ -137,10 +141,10 @@ fun ThinkingControlPanel(
                     Switch(checked = enabled, onCheckedChange = onEnabledChange, enabled = controlsEnabled && (allowDisable || !enabled))
                 }
             }
-            Spacer(modifier = Modifier.height(32.dp))
+            if (!toggleOnly) Spacer(modifier = Modifier.height(32.dp))
         }
 
-        Row(
+        if (!toggleOnly) Row(
             modifier = Modifier.fillMaxWidth().alpha(if (sliderEnabled) 1f else 0.38f),
             verticalAlignment = Alignment.Top
         ) {
@@ -394,15 +398,15 @@ private fun MaybeAnimatedVisibility(
 @Composable
 fun thinkingControlShortLabel(
     enabled: Boolean,
-    level: String,
+    level: String?,
     budgetEnabled: Boolean = false,
     budgetTokens: Int = ThinkingLevels.DefaultBudgetTokens,
     normalizeLevel: Boolean = true,
 ): String {
     if (!enabled) return stringResource(R.string.thinking_control_off)
-    val effortText = effortLabel(if (normalizeLevel) ThinkingLevels.normalize(level) else level)
-    if (!budgetEnabled) return effortText
-    return stringResource(R.string.thinking_budget_tokens, budgetTokens.coerceAtLeast(1))
+    if (budgetEnabled) return stringResource(R.string.thinking_budget_tokens, budgetTokens.coerceAtLeast(1))
+    if (level == null) return stringResource(R.string.thinking_control_on)
+    return effortLabel(if (normalizeLevel) ThinkingLevels.normalize(level) else level)
 }
 
 @Composable

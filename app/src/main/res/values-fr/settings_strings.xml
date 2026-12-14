@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">Contrôle avec quelle profondeur le modèle raisonne avant de répondre</string>
     <string name="thinking_use_budget">Utiliser un budget de réflexion</string>
     <string name="thinking_budget_input_label">Budget (tokens)</string>
+    <string name="thinking_control_on">Activé</string>
     <string name="thinking_control_off">Désactivé</string>
     <string name="thinking_control_auto">Auto</string>
     <string name="thinking_control_quick">Rapide</string>

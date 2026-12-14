@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">يتحكم في مدى تعمق النموذج في التفكير قبل الإجابة</string>
     <string name="thinking_use_budget">استخدام ميزانية التفكير</string>
     <string name="thinking_budget_input_label">الميزانية (رموز)</string>
+    <string name="thinking_control_on">مفعّل</string>
     <string name="thinking_control_off">إيقاف</string>
     <string name="thinking_control_auto">تلقائي</string>
     <string name="thinking_control_quick">سريع</string>

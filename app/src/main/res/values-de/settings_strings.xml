@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">Steuert, wie gründlich das Modell vor der Antwort nachdenkt</string>
     <string name="thinking_use_budget">Nachdenkbudget verwenden</string>
     <string name="thinking_budget_input_label">Budget (tokens)</string>
+    <string name="thinking_control_on">Ein</string>
     <string name="thinking_control_off">Aus</string>
     <string name="thinking_control_auto">Automatisch</string>
     <string name="thinking_control_quick">Schnell</string>

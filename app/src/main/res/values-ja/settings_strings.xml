@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">回答前にモデルがどれだけ徹底的に推論するかを制御します</string>
     <string name="thinking_use_budget">思考予算を使用</string>
     <string name="thinking_budget_input_label">予算（トークン）</string>
+    <string name="thinking_control_on">オン</string>
     <string name="thinking_control_off">オフ</string>
     <string name="thinking_control_auto">自動</string>
     <string name="thinking_control_quick">高速</string>
