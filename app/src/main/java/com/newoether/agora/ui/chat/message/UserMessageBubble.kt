@@ -211,12 +211,12 @@ internal fun UserMessageBubble(
         Box {
             Surface(
             shape = shape,
-            color = backgroundColor,
+            color = navigationFill(navigationHighlight, backgroundColor),
+            contentColor = textColor,
             modifier = Modifier
                 .widthIn(min = USER_BUBBLE_MIN_WIDTH, max = USER_BUBBLE_MAX_WIDTH)
                 .then(contextAlpha)
                 .clip(shape)
-                .then(navigationFlash(navigationHighlight, shape))
                 .combinedClickable(
                     enabled = !showEditor && showActions,
                     hapticFeedbackEnabled = false,
@@ -373,7 +373,7 @@ internal fun UserMessageBubble(
                     if (subagentResult != null) {
                         SubagentResultSummary(result = subagentResult, textColor = textColor)
                     } else if (askUser != null || message.text.isNotEmpty()) {
-                        BoundedMessageBody(message.id, message.text, textColor, searchHighlight) {
+                        BoundedMessageBody(message.text, textColor, searchHighlight, onSelectText) {
                             CollapsibleMessageBody(
                                 messageKey = message.id,
                                 searchActive = !searchHighlight?.query.isNullOrBlank(),

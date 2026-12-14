@@ -6,6 +6,10 @@ Agora stores conversations as message trees. Editing an earlier message or regen
 
 Use the conversation drawer to create, rename, search, pin, archive, or delete conversations. Inside a chat, branch controls let you move between sibling replies where alternatives exist.
 
+Scroll to reveal the buttons on the right. The middle arrows jump between your own messages. Open **More → Message Navigation** to jump to any message, including a reply. The destination lights up briefly.
+
+For an unusually long message, **Read Full Message** opens the same panel as long-pressing the bubble and choosing **Select Text**. Use Copy there to copy the entire message.
+
 ## Send and generate
 
 The bottom bar selects the model and shows estimated context occupancy. During a normal generation—including Compact—the send control follows the same generation state: it becomes **Stop** when no draft or attachment is waiting, and remains **Send** when content can be queued. Queued content is sent automatically after the active generation finishes.

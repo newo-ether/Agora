@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.newoether.agora.R
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageSegment
@@ -200,6 +199,7 @@ internal fun SegmentDetailSheet(
     titleOverride: String? = null,
     directMarkdownContent: String? = null,
     directSelectableTextContent: String? = null,
+    selectionSearch: SearchHighlightSpec? = null,
     emptyStreamingText: String? = null,
     errorText: String? = null,
     detailFooter: (@Composable () -> Unit)? = null,
@@ -278,7 +278,7 @@ internal fun SegmentDetailSheet(
         val sheetState = rememberSmoothBottomSheetState()
 
         LaunchedEffect(detailPageIndex) {
-            if (detailPageIndex >= 0) {
+            if (detailPageIndex >= 0 && directSelectableTextContent == null) {
                 scrollState.scrollTo(0)
                 lazyDetailListState.scrollToItem(0)
             }
@@ -305,7 +305,7 @@ internal fun SegmentDetailSheet(
             contentAtTop = {
                 when {
                     showSegmentListPage -> segmentListScrollState.value == 0
-                    usesVirtualizedSingleMarkdown ->
+                    directSelectableTextContent != null || usesVirtualizedSingleMarkdown ->
                         lazyDetailListState.firstVisibleItemIndex == 0 &&
                             lazyDetailListState.firstVisibleItemScrollOffset == 0
                     else -> scrollState.value == 0
@@ -376,25 +376,10 @@ internal fun SegmentDetailSheet(
                                     .fillMaxSize()
                                     .noOpBringIntoView(),
                             ) { revealModifier, onReady ->
-                                NoAutoScrollSelectionContainer(
-                                    modifier = revealModifier.fillMaxSize(),
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .verticalScroll(scrollState)
-                                            .padding(horizontal = 24.dp)
-                                            .padding(top = 12.dp, bottom = smoothSheetBottomPadding())
-                                            .onSizeChanged { onReady() },
-                                    ) {
-                                        SearchHighlightedPlainText(
-                                            text = directSelectableTextContent,
-                                            style = ChatType.userBody.copy(fontSize = 14.sp),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            spec = null,
-                                        )
-                                    }
-                                }
+                                SelectableMessageBody(
+                                    directSelectableTextContent, selectionSearch, lazyDetailListState,
+                                    revealModifier.fillMaxSize(), onReady,
+                                )
                             }
                         } else if (usesVirtualizedSingleMarkdown) {
                             DetailContentReveal(

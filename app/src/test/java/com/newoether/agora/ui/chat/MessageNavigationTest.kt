@@ -7,6 +7,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MessageNavigationTest {
+    @Test fun highlightStartsAtRequestAndSurvivesArrivalUntilCleared() {
+        val nav = MessageNavigation()
+        nav.destination = "next"
+        assertEquals("next", nav.flash)
+        nav.settledFlash = "next"
+        nav.destination = null
+        assertEquals("next", nav.flash)
+        nav.reset()
+        assertNull(nav.flash)
+    }
+
     @Test fun arrowsSkipAssistantRowsAndStopAtBounds() {
         val messages = listOf(Participant.USER, Participant.MODEL, Participant.MODEL, Participant.USER)
             .mapIndexed { i, role -> ChatMessage(id = i.toString(), text = "same", participant = role) }

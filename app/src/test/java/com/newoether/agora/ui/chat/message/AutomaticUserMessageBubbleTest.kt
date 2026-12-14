@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -115,6 +117,36 @@ class AutomaticUserMessageBubbleTest {
     private fun openMenu() {
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
             .performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+    }
+
+    @Test
+    fun oversizedInputOpensTheSameSelectionActionFromButtonAndLongPress() {
+        val raw = "Long message 😀\n".repeat(1000)
+        var selected = 0
+        content { bubble(message(null, raw), onSelectText = { selected++ }) }
+        compose.onNodeWithText(label(R.string.read_full_message)).performClick()
+        assertEquals(1, selected)
+        openMenu()
+        compose.onNodeWithText(label(R.string.select_text)).performClick()
+        assertEquals(2, selected)
+        compose.onNodeWithText(raw, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun selectableReaderJumpsToActiveHitAndCopiesEvenOffscreenText() {
+        val prefix = "Long message 😀\r\n".repeat(1000)
+        val raw = prefix + "needle at the end"
+        lateinit var clipboard: ClipboardManager
+        content {
+            clipboard = LocalClipboardManager.current
+            val spec = SearchHighlightSpec(
+                "needle", prefix.length until prefix.length + "needle".length, null, emptyList(), emptyList(),
+            ) { _, _, _ -> }
+            SelectableMessageBody(raw, spec, rememberLazyListState(), Modifier.fillMaxSize()) {}
+        }
+        compose.onNodeWithText("needle at the end", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription(label(R.string.copy)).performClick()
+        compose.runOnIdle { assertEquals(raw, clipboard.getText()?.text) }
     }
 
     private fun textColor(text: String): Color {

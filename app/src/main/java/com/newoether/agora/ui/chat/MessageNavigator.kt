@@ -10,7 +10,10 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import com.newoether.agora.ui.settings.CollapsingSettingsTitleBar
+import com.newoether.agora.ui.settings.SettingsTitleAreaHeight
+import com.newoether.agora.ui.settings.settingsTitleTravel
+import com.newoether.agora.ui.chat.message.navigationFill
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -108,7 +111,7 @@ internal fun BoxScope.MessageNavigator(
                     }
                 } else if (nav.seek(list, target.id, motion.allowProgrammaticScrollMotion, minimum)) {
                     nav.focus = target.id
-                    nav.flash = target.id
+                    nav.settledFlash = target.id
                 }
             } finally {
                 if (nav.job == coroutineContext.job) {
@@ -116,8 +119,8 @@ internal fun BoxScope.MessageNavigator(
                     nav.phase = if (fromRail) RailPhase.Hold else RailPhase.Hidden
                 }
             }
-            delay(930)
-            nav.flash = null
+            delay(390)
+            nav.settledFlash = null
         }
         nav.job?.start()
     }
@@ -178,12 +181,20 @@ private fun NavigationIndex(
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         DialogWindowEdgeToEdge()
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.safeDrawingPadding().padding(horizontal = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
-                    Text(stringResource(R.string.message_navigation), style = MaterialTheme.typography.titleLarge)
-                }
-                LazyColumn(state = rememberLazyListState((current - 3).coerceAtLeast(0))) {
+            Column(Modifier.safeDrawingPadding()) {
+                CollapsingSettingsTitleBar(
+                    title = stringResource(R.string.message_navigation),
+                    backDescription = stringResource(R.string.back),
+                    fraction = 1f,
+                    statusBarTop = 0.dp,
+                    titleAreaHeight = SettingsTitleAreaHeight,
+                    titleTravel = settingsTitleTravel,
+                    onBack = onBack,
+                )
+                LazyColumn(
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    state = rememberLazyListState((current - 3).coerceAtLeast(0)),
+                ) {
                     itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
                         val payload by remember(row.id, observe) { observe(row.id) }.collectAsState(initial = null)
                         val message = payload ?: row
@@ -203,8 +214,11 @@ private fun NavigationIndex(
                             Surface(
                                 modifier = Modifier.widthIn(max = 330.dp),
                                 shape = RoundedCornerShape(20.dp),
-                                color = if (user) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = if (index == current) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                                color = navigationFill(
+                                    active = index == current,
+                                    base = if (user) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                ),
+                                contentColor = if (user) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                             ) {
                                 Text(
                                     text.ifEmpty { message.modelName ?: if (user) stringResource(R.string.navigation_user)

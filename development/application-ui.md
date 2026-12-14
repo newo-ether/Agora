@@ -2068,7 +2068,7 @@ acceptance remains manual.
 
 ## 40. Android message navigation
 
-Main chat and Remote share one navigator. Appearance → Message Scroll Buttons defaults to on.
+Main chat and Remote share one navigator. Appearance → Chat Display → Message Scroll Buttons defaults to on.
 A touch drag reveals a vertical capsule. Slow or stopped scrolling starts a short grace period.
 The four buttons each have a 48 dp circular ripple. Use the existing top and bottom controls
 and seek controller. Previous and next skip everything except real user messages.
@@ -2076,7 +2076,9 @@ and seek controller. Previous and next skip everything except real user messages
 More → Message Navigation remains available with the buttons off. Its full-screen list renders
 one line per message and observes visible payloads. Choosing an entry closes the list and seeks
 by message ID, including the offset of an assistant reply inside a turn after hydration. Use a
-brief outline for users and a leading accent for replies. Reduced Motion skips spatial transitions.
+filled highlight from the moment a target is chosen through arrival, then fade it out. Tint the
+user bubble itself and use the rounded 20 dp selection background for a reply. The index uses the
+docked Settings title bar, a circular back button and a filled current row. Reduced Motion skips spatial transitions.
 New touches interrupt a seek. No second scroll owner or blocking overlay is involved.
 
 ## 15. Verification

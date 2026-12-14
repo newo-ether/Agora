@@ -29,7 +29,9 @@ internal class MessageNavigation {
     var phase by mutableStateOf(RailPhase.Hidden)
     var destination by mutableStateOf<String?>(null)
     var focus by mutableStateOf<String?>(null)
-    var flash by mutableStateOf<String?>(null)
+    // Mark the destination before the first seek frame, even when it hydrates mid-scroll.
+    var settledFlash by mutableStateOf<String?>(null)
+    val flash get() = destination ?: settledFlash
     var job: Job? = null
     val seeking get() = phase == RailPhase.Seek || destination != null
     val visible get() = phase != RailPhase.Hidden
@@ -41,7 +43,7 @@ internal class MessageNavigation {
         job?.cancel()
         phase = RailPhase.Hidden
         focus = null
-        flash = null
+        settledFlash = null
         destination = null
     }
 
