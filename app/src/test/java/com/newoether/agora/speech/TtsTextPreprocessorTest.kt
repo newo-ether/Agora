@@ -6,6 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TtsTextPreprocessorTest {
+    @Test fun citationDoesNotConsumeTheBracesFollowingIt() {
+        val text = "Hello:contentReference[oaicite:23]{index=12}{world}"
+        assertEquals("Hello{world}", TtsTextPreprocessor.prepareForSpeech(text))
+    }
+
     @Test
     fun symbolsDoNotEndTheTurnOrSplitSupplementaryLetters() {
         val chunks = StreamingTtsChunker()

@@ -33,6 +33,13 @@ class SystemPromptHtmlPreviewEditorTest {
     private var backs = 0
     private val removedAction = "Add HTML Preview Guidance"
 
+    @Test fun onlyCompleteUnescapedVariablesBecomeChips() {
+        val doc = PromptDocument(emptyList(), message = false)
+        val value = """\{{time}} {{memory_catalog}}{{skill_catalog}} {{time} {{unknown}}"""
+        assertEquals(listOf("memory_catalog", "skill_catalog"), doc.markers(value).map { it.groupValues[1] }.toList())
+    }
+
+
     @Test
     fun defaultPromptKeepsOneTextItemPerVariableGap() {
         val items = DefaultSystemPrompt.create(Locale.ENGLISH).systemItems

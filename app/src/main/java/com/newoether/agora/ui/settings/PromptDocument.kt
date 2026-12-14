@@ -67,6 +67,7 @@ internal class PromptDocument(private val original: List<PromptTemplateItem>, va
     }
 
     companion object {
-        private val tokens = Regex("""\\(?:\\|\{\{)|\{\{([a-zA-Z0-9_]+)}}""")
+        // Android ICU rejects unescaped closing braces even when the host JDK accepts them.
+        private val tokens = Regex("""\\(?:\\|\{\{)|\{\{([a-zA-Z0-9_]+)\}\}""")
     }
 }
