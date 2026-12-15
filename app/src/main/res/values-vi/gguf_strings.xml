@@ -1,4 +1,5 @@
 <resources>
+    <string name="gguf_source_desc">Áp dụng khi bắt đầu hoặc tiếp tục tải xuống.</string>
     <string name="gguf_recommended">Mô hình đề xuất</string>
     <string name="gguf_chat">Trò chuyện cục bộ</string>
     <string name="gguf_search">Tìm kiếm ngữ nghĩa</string>

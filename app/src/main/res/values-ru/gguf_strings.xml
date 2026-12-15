@@ -1,4 +1,5 @@
 <resources>
+    <string name="gguf_source_desc">Для новых и возобновляемых загрузок.</string>
     <string name="gguf_recommended">Рекомендуемые модели</string>
     <string name="gguf_chat">Локальный чат</string>
     <string name="gguf_search">Семантический поиск</string>

@@ -1,4 +1,5 @@
 <resources>
+    <string name="gguf_source_desc">ينطبق على التنزيلات الجديدة والمستأنفة.</string>
     <string name="gguf_recommended">النماذج المقترحة</string>
     <string name="gguf_chat">دردشة محلية</string>
     <string name="gguf_search">بحث دلالي</string>

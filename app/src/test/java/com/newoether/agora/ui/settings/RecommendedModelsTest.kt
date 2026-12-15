@@ -37,6 +37,16 @@ class RecommendedModelsTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val temp = TemporaryFolder()
 
+    private fun switchDownloadSource() {
+        compose.onNodeWithText("Hugging Face").assertIsDisplayed()
+        compose.onNodeWithText("Download Source").performClick()
+        compose.onNodeWithText("beta.hf-mirror.com").assertExists()
+        compose.onNodeWithText("hf-cdn.sufy.com").assertExists()
+        compose.onNodeWithText("hf-mirror.net").performClick()
+        compose.onNodeWithText("hf-mirror.net").assertIsDisplayed()
+        compose.onNodeWithText("Hugging Face").assertDoesNotExist()
+    }
+
     @Test fun returningFromEmbeddingCatalogPreservesDraft() {
         val vm = mockk<ChatViewModel>(relaxed = true)
         val initial = EmbeddingModelConfig(name = "", type = EmbeddingModelType.LOCAL)
@@ -47,6 +57,7 @@ class RecommendedModelsTest {
         }
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Draft")
         compose.onNodeWithText("Recommended Models").performClick()
+        switchDownloadSource()
         compose.onNodeWithText("EmbeddingGemma 2").assertIsDisplayed()
         compose.onNodeWithText("mmproj", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Apache-2.0", substring = true).assertDoesNotExist()
@@ -81,6 +92,8 @@ class RecommendedModelsTest {
         val option = compose.onNodeWithText("Vision +${formatSize(extra)}")
         compose.onNodeWithText("mmproj", substring = true).assertDoesNotExist()
         option.assertIsDisplayed().assertIsNotSelected().performClick().assertIsSelected()
+        switchDownloadSource()
+        option.assertIsSelected()
         compose.onNodeWithText(formatSize(model.size + extra), substring = true).assertExists()
         option.performClick().assertIsNotSelected()
         compose.onNodeWithText(formatSize(model.size), substring = true).assertExists()

@@ -1,5 +1,12 @@
 package com.newoether.agora.data
 
+internal enum class GgufSource(val host: String, val label: String = host) {
+    HUGGING_FACE("huggingface.co", "Hugging Face"),
+    HF_MIRROR_NET("hf-mirror.net"),
+    SUFY("hf-cdn.sufy.com"),
+    HF_MIRROR_BETA("beta.hf-mirror.com"),
+}
+
 internal data class VisionProjector(val file: String, val size: Long, val sha256: String)
 
 internal data class RecommendedGguf(
@@ -14,7 +21,7 @@ internal data class RecommendedGguf(
     val license: String = "Apache-2.0",
     val projector: VisionProjector? = null,
 ) {
-    val url get() = "https://huggingface.co/$repo/resolve/$revision/$file"
+    fun url(source: GgufSource) = "https://${source.host}/$repo/resolve/$revision/$file"
     val quantization get() = file.substringAfterLast('-').removeSuffix(".gguf")
     // Keep the recipe and immutable artifact in the saved path. A new selection
     // creates a new configuration ID, never a reinterpretation of an existing index.

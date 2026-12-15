@@ -1,4 +1,5 @@
 <resources>
+    <string name="gguf_source_desc">Aplica-se a downloads novos e retomados.</string>
     <string name="gguf_recommended">Modelos recomendados</string>
     <string name="gguf_chat">Chat local</string>
     <string name="gguf_search">Busca semântica</string>

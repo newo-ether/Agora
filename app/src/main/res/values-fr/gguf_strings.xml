@@ -1,4 +1,5 @@
 <resources>
+    <string name="gguf_source_desc">Pour les nouveaux téléchargements et les reprises.</string>
     <string name="gguf_recommended">Modèles recommandés</string>
     <string name="gguf_chat">Discussion locale</string>
     <string name="gguf_search">Recherche sémantique</string>

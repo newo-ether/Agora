@@ -424,6 +424,10 @@ sign-out action below the title. Account details remain in Settings.
 Local onboarding and new local chat and embedding editors offer Recommended Models alongside
 the existing file picker. The two welcome buttons share their width. Each editor opens a standard
 Settings child page from a row without a trailing chevron. Keep the two catalogs separate.
+Both catalogs start with the Voice download source dropdown. Default to Hugging Face when
+opening the catalog, retain the selection across recreation, and apply it on start or resume.
+The model and optional Vision file use the same host for each attempt. Changing hosts preserves
+partial downloads and never changes the pinned repository, revision, size or digest.
 Show the name, quantization and size or progress. Omit repository links, license lines and footer notes.
 The entire model card, including the download icon and space around Vision, shares one bounded
 ripple clipped to the card shape. Vision and Cancel keep independent actions. Download directly in the row,
