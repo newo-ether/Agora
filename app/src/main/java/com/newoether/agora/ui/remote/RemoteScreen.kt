@@ -9,9 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -55,6 +52,7 @@ import com.newoether.agora.ui.chat.ChatDeleteConfirmDialog
 import com.newoether.agora.ui.chat.ChatDeleteDialogPhase
 import com.newoether.agora.ui.chat.DrawerConversationIndicator
 import com.newoether.agora.ui.chat.resolveDrawerConversationIndicator
+import com.newoether.agora.ui.components.InfoDialog
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 import com.newoether.agora.ui.motion.MotionAwareLinearProgressIndicator
 import com.newoether.agora.ui.common.LocalAgoraHaptics
@@ -342,22 +340,14 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
 
 @Composable
 private fun RemoteSessionInfoDialog(session: RemoteSession, dismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = dismiss,
-        title = { Text(stringResource(R.string.info)) },
-        text = {
-            SelectionContainer {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(session.displayTitle(stringResource(R.string.new_chat)), style = MaterialTheme.typography.titleMedium)
-                    if (session.cwd.isNotBlank()) Text(session.cwd)
-                    Text(session.id, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+    InfoDialog(
+        title = stringResource(R.string.info),
+        lines = buildList {
+            add(session.displayTitle(stringResource(R.string.new_chat)))
+            session.displayDirectory().takeIf { it.isNotBlank() }?.let { add(it) }
         },
-        confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.ok)) } },
+        onDismiss = dismiss,
+        selectable = true,
     )
 }
 

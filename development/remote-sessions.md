@@ -285,8 +285,10 @@ source/native scope. Outgoing transitions cannot overwrite the current page's re
 Local drawer rows already use the eager ViewModel snapshot and retained drawer composition;
 no second local cache or scroll owner is introduced.
 
-Every Codex Desktop session has a More menu. Info shows the selectable title, working directory and
-session ID from the listed row, including for read-only sessions. Only granted actions appear.
+Every Codex Desktop session has a More menu. Info uses the shared Message Info dialog style and
+shows only the selectable display title and nonblank working directory, including for read-only
+sessions. Use the same Windows path display as the session row and omit the session ID.
+Only granted actions appear.
 Sessions keeps row detail/More menus and read-only navigation available while rename, archive
 or another native mutation is pending. Busy admission belongs to the conflicting mutation,
 not the menu trigger or unrelated read-only controls. Opening a menu never submits a mutation.
