@@ -113,9 +113,25 @@ class PromptDocumentFieldTest {
         assertEquals(3, layout().layoutInput.text.spanStyles.size)
     }
 
+    @Test fun promptActionPillsAlignAndKeepTheirBoundsWhenToggled() {
+        host("hello")
+        val add = compose.onNodeWithText("Add Variable")
+        val plain = compose.onNodeWithText("Plain Text")
+        val left = add.fetchSemanticsNode().boundsInRoot
+        val right = plain.assertIsNotSelected().fetchSemanticsNode().boundsInRoot
+        assertEquals(44f, left.height, 1f)
+        assertEquals(140f, left.width, 1f)
+        assertEquals(left.height, right.height, 1f)
+        assertEquals(left.top, right.top, 1f)
+        assertEquals(6f, right.left - left.right, 1f)
+        plain.performClick()
+        assertEquals(right, plain.assertIsSelected().fetchSemanticsNode().boundsInRoot)
+        assertEquals(left, add.fetchSemanticsNode().boundsInRoot)
+    }
+
     @Test fun plainPasteStaysLiteralUntilRichModeIsSelected() {
         host("")
-        compose.onNode(isToggleable()).performClick()
+        compose.onNodeWithText("Plain Text").performClick()
         val field = compose.onNode(hasSetTextAction())
         field.performClick()
         compose.runOnIdle {
@@ -125,7 +141,7 @@ class PromptDocumentFieldTest {
         field.performSemanticsAction(SemanticsActions.PasteText) { it() }
         assertEquals("{{prompt}}{{date}}", layout().layoutInput.text.text)
         assertTrue(layout().layoutInput.text.spanStyles.isEmpty())
-        compose.onNode(isToggleable()).performClick()
+        compose.onNodeWithText("Plain Text").performClick()
         assertEquals(2, layout().layoutInput.text.spanStyles.size)
         assertEquals("{{prompt}}{{date}}", document.state.text.toString())
     }
@@ -133,7 +149,7 @@ class PromptDocumentFieldTest {
     @Test fun plainTextPreservesTheRichEditorBodyTypography() {
         host(" Body text")
         val rich = layout().layoutInput
-        compose.onNode(isToggleable()).performClick()
+        compose.onNodeWithText("Plain Text").performClick()
         val plain = layout().layoutInput
         assertTrue(plain.text.text.contains("{{prompt}}"))
         assertEquals(rich.style, plain.style)
@@ -147,7 +163,7 @@ class PromptDocumentFieldTest {
             compose.runOnIdle { assertEquals(100, outer.value) }
             repeat(5) { field.performTouchInput { swipeDown() } }
             compose.runOnIdle { assertEquals(100, outer.value) }
-            compose.onNode(isToggleable()).performClick()
+            compose.onNodeWithText("Plain Text").performClick()
         }
         compose.onNodeWithTag("outside").performTouchInput { swipeUp() }
         compose.runOnIdle { assertTrue(outer.value > 100) }
@@ -191,7 +207,7 @@ class PromptDocumentFieldTest {
         assertTrue(chipWidths().isEmpty())
         repeat(4) { field.performTouchInput { swipeDown() } }
         assertEquals(widths, chipWidths())
-        compose.onNode(isToggleable()).performClick()
+        compose.onNodeWithText("Plain Text").performClick()
         assertTrue(chipWidths().isEmpty())
     }
 }

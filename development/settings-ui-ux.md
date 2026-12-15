@@ -296,7 +296,9 @@ Revised 2026-11-22 (owner-approved): request ledger, statistics-card layout, in-
 Rich and plain views edit one source with identical body typography. The field consumes leftover
 vertical drag and fling distance.
 Material decoration surrounds the scrollable text, and rounded variable backgrounds track the actual
-glyph layout. The Plain Text switch has one pill-shaped hit area including its label. The picker uses
+glyph layout. Add Variable uses the selected role pill's width and height as minimums. Plain Text
+uses the same height and the outlined selection pill from Vision. Keep these actions together
+with the role tab gap and allow wrapping for long translations. The picker uses
 the Settings Memory document icon for Memory Catalog. Picker, chip and preview identify the user
 message or assistant reply for the current role. Each message template still requires one `{{prompt}}`.
 
@@ -386,6 +388,9 @@ in the existing editor. Source links retain the established external-link icon a
   one centered slot and crossfades over 250 ms without changing its geometry. Its failure notice uses
   surfaceContainerHigh with full onSurfaceVariant gray text, not error-colored content or fill.
 - Rows remain clickable as a whole and expose one clear semantic action.
+- MCP Custom Headers fades and animates each row's height above a persistent Add Header action.
+  Remove a deleted header from the draft immediately, including during the exit animation.
+  Reduced Motion changes the height immediately.
 - When an Add bottom sheet launches a destination, dialog, or platform picker, the tap starts that
   action and `sheetState.hide()` together. The sheet remains composed until hide completes; one
   in-flight/generation guard rejects double taps and stale hide completion. Reduced Motion applies
@@ -443,7 +448,8 @@ ripple clipped to the card shape. Vision and Cancel keep independent actions. Do
 crossfading the action into a circular indicator. Tap the ring to pause, then resume or cancel
 in place. Pause retains partial bytes and Cancel removes them. Offer a default-off Vision pill
 only for chat models with a matching pinned projector. Fade the outlined pill and empty circle
-to a filled pill with a checked circle, keeping its size stable. Show the extra size and combined progress.
+to a filled pill, keeping its size stable. Draw the check from its short stroke to its long stroke
+and reverse it on deselection. Reduced Motion snaps the check. Show extra size and combined progress.
 Both files must pass verification before handoff to onboarding or the editor. A text model alone
 does not enable vision. Verify length,
 GGUF header and SHA-256 against the pinned revision before handing the file to the active

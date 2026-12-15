@@ -2,18 +2,12 @@ package com.newoether.agora.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -259,41 +253,11 @@ internal fun VisionDownloadChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val selection = updateTransition(selected, label = "vision-selection")
-    val fill by selection.animateColor({ tween(220) }, label = "fill") {
-        if (it) colors.primaryContainer else colors.primaryContainer.copy(alpha = 0f)
-    }
-    val content by selection.animateColor({ tween(220) }, label = "content") {
-        if (it) colors.onPrimaryContainer else colors.onSurfaceVariant
-    }
-    val outline by selection.animateColor({ tween(220) }, label = "outline") {
-        colors.outline.copy(alpha = if (it) 0f else 1f)
-    }
-    FilterChip(
+    SettingsSelectionPill(
+        label = stringResource(R.string.gguf_vision, size),
         selected = selected,
-        onClick = onClick,
         enabled = enabled,
+        onClick = onClick,
         modifier = modifier,
-        shape = CircleShape,
-        border = BorderStroke(1.dp, if (enabled) outline else outline.copy(alpha = outline.alpha * 0.38f)),
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = fill,
-            selectedContainerColor = fill,
-            labelColor = content,
-            selectedLabelColor = content,
-            iconColor = content,
-            selectedLeadingIconColor = content,
-        ),
-        leadingIcon = {
-            Crossfade(targetState = selected, animationSpec = tween(220), label = "vision-check") { checked ->
-                Icon(
-                    if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                    contentDescription = null,
-                    modifier = Modifier.size(FilterChipDefaults.IconSize),
-                )
-            }
-        },
-        label = { Text(stringResource(R.string.gguf_vision, size)) },
     )
 }
