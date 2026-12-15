@@ -1,6 +1,7 @@
 // Chrome strings. They follow the browser; message cards use the phone's strings from the sync.
 const TEXT = {
   en: {
+    deliveryHint: "Long-press or right-click for Send As",
     delivery: "Send As", linkMode: "Sandbox Link", reviewMode: "Review",
     embed: { image: "Embed Image", pdf: "Embed Pages", video: "Embed Frames", file: "Embed Text" },
     linkScope: "Tools can read the whole original, including unselected pages and audio.",
@@ -136,6 +137,7 @@ const TEXT = {
     failed: "Could not reach Agora. Check that the phone is on the same network.",
   },
   zh: {
+    deliveryHint: "长按或右键修改发送方式",
     delivery: "发送方式", linkMode: "沙箱链接", reviewMode: "待处理",
     embed: { image: "内嵌图片", pdf: "内嵌页面", video: "内嵌视频帧", file: "内嵌文本" },
     linkScope: "工具可读取完整原件，包括未选页面或音频。",

@@ -8,6 +8,66 @@ import { icon, ICON_CLOSE, ICON_VIDEO, ICON_ERROR, ICON_BROKEN_IMAGE, ICON_CHEVR
 import { sync } from "./sync.js";
 import { Markdown } from "./markdown.js";
 
+// Keep the pointer timer across decoder rerenders, but never across attachment owners.
+function useDeliveryGesture(id, open, activate) {
+  const press = useRef({ timer: null });
+  const stop = () => {
+    clearTimeout(press.current.timer);
+    press.current.timer = null;
+  };
+  useLayoutEffect(() => () => {
+    stop();
+    press.current = {};
+  }, [id, !!open]);
+  if (!open) return { onClick: activate };
+  function show() {
+    stop();
+    if (press.current.opened) return;
+    press.current.opened = true;
+    open();
+  }
+  return {
+    onPointerDown(event) {
+      stop();
+      if (!event.isPrimary) return;
+      const { pointerId, clientX: x, clientY: y } = event;
+      press.current = { pointerId, x, y };
+      if (event.button === 0) press.current.timer = setTimeout(show, 500);
+    },
+    onPointerMove(event) {
+      const p = press.current;
+      if (p.pointerId === event.pointerId && Math.hypot(event.clientX - p.x, event.clientY - p.y) > 10) {
+        stop();
+        p.moved = true;
+      }
+    },
+    onPointerUp: stop,
+    onTouchEnd(event) {
+      // Otherwise the browser can retarget the release click to the newly opened dialog.
+      if (press.current.opened && event.cancelable) event.preventDefault();
+    },
+    onPointerCancel() { stop(); press.current.moved = true; },
+    onPointerLeave: stop,
+    onBlur: stop,
+    onContextMenu(event) {
+      event.preventDefault();
+      if (!press.current.moved) show();
+    },
+    onKeyDown(event) {
+      if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      press.current.opened = false;
+      show();
+    },
+    onClick(event) {
+      // A synthesized click follows a long press on some touch browsers.
+      if (event?.detail && (press.current.opened || press.current.moved)) return;
+      activate();
+    },
+  };
+}
+
 export function AttachmentTile({ attachment: a, editable, onPreview, onDelivery }) {
   const source = a.state === "READY" && !a.unavailable
     ? a.type === "image" ? sync.attachmentUrl(a.id, "source") : a.type === "video" && a.framePreviewCount ? sync.attachmentUrl(a.id, "frame") : null : null;
@@ -78,10 +138,21 @@ export function AttachmentTile({ attachment: a, editable, onPreview, onDelivery 
     motion.current.animations.forEach(({ animation }) => animation.cancel());
     motion.current.animations.clear();
   }, []);
-  const canPreview = !blocked && a.state === "READY" && (a.type === "file" ? a.text != null : a.type === "pdf" ? a.pagePreviewCount > 0 : !source || decoded);
+  const canPreview = !blocked && a.state === "READY" && (a.type === "file" ? a.text != null
+    : a.type === "pdf" ? a.pagePreviewCount > 0
+    : a.type === "video" && a.storage !== "APP_PRIVATE" ? decoded : !source || decoded);
+  const canChange = !!(editable && a.canChange && !blocked && onDelivery);
+  const gesture = useDeliveryGesture(a.id, canChange && onDelivery, activate);
   const caption = a.blocked ? t.reviewMode : a.storage === "LOCAL_SANDBOX_PENDING" ? t.linkMode :
     a.type === "video" && a.framePreviewCount ? t.frames(a.framePreviewCount) :
     a.type === "pdf" && a.pagePreviewCount ? t.pagesSelected(a.pagePreviewCount) : t.embed?.[a.type];
+  const label = retry ? t.retry : a.name || t.attachments;
+  const hint = canChange ? [caption, t.deliveryHint].filter(Boolean).join(" · ") : null;
+  function activate() {
+    if (retry) return a.transfer ? sync.retryPaste(a.transfer) : sync.attachmentCommand("attachment_retry", a.id);
+    if (canPreview) onPreview();
+    else if (canChange && !busy) onDelivery();
+  }
   return html`<div class="attachment-tile" ref=${host} data-state=${presentation}>
     ${source && html`<img key=${source} class="attachment-decode" ref=${decoder} src=${source} alt=""
       onLoad=${event => { if (decoder.current === event.currentTarget && event.currentTarget.isConnected) setLoadedSource(source); }}
@@ -114,12 +185,12 @@ export function AttachmentTile({ attachment: a, editable, onPreview, onDelivery 
     </div>
     ${retry && a.transfer && html`<button type="button" class="transfer-download"
       onClick=${() => sync.downloadPaste(a.transfer)}>${t.download}</button>`}
-    <button class="attachment-preview" type="button" title=${a.name || t.attachments} aria-label=${retry ? t.retry : a.name || t.attachments}
-      disabled=${retry ? !editable : !canPreview} onClick=${() => retry ? (a.transfer ? sync.retryPaste(a.transfer) : sync.attachmentCommand("attachment_retry", a.id)) : onPreview()}></button>
+    <button class="attachment-preview" type="button" ...${gesture}
+      title=${hint ? label + " · " + hint : label} aria-label=${label} aria-description=${hint}
+      aria-keyshortcuts=${canChange ? "Shift+F10" : null}
+      disabled=${retry ? !editable : !canPreview && !canChange}></button>
     <button class="attachment-remove" type="button" title=${t.remove} aria-label=${t.remove} disabled=${!editable || a.waiting}
       onClick=${() => a.transfer ? sync.discardPaste(a.transfer) : sync.attachmentCommand("attachment_remove", a.id)}>${icon(ICON_CLOSE)}</button>
-    ${a.canChange && html`<button class="delivery-chip" type="button" disabled=${!editable} data-blocked=${a.blocked}
-      onClick=${onDelivery}>${caption}</button>`}
   </div>`;
 }
 

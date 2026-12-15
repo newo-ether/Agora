@@ -603,7 +603,7 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
         ${deliveryBlocked && html`<div role="status" class="delivery-warning">${t.resolveMode}</div>`}
         ${tiles.length > 0 && html`<div class="attachment-row edge-fade-x" aria-label=${t.attachments}>
           ${tiles.map(a => html`<${AttachmentTile} key=${`${state.connectionId}:${state.composer?.seq}:${a.id}`}
-            attachment=${a} editable=${editable} onDelivery=${() => setDelivery({ ...sync.attachmentTarget(), id: a.id })} onPreview=${() => preview(a)} />`)}
+            attachment=${a} editable=${editable} onDelivery=${() => setDelivery({ connectionId: state.connectionId, seq: state.composer?.seq, id: a.id })} onPreview=${() => preview(a)} />`)}
         </div>`}
         <input class="attachment-input" type="file" ref=${picker} onChange=${event => {
           const captured = pickerTarget.current;

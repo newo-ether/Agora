@@ -12,7 +12,7 @@ const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes)
 
 function tile(attachment) {
   const hooks = [];
-  let cursor = 0, previews = 0;
+  let cursor = 0, previews = 0, deliveries = 0, timer;
   const context = vm.createContext({
     html: htm.bind(h), icon: () => null, Spinner() {},
     ICON_VIDEO: "video", ICON_ERROR: "error", ICON_BROKEN_IMAGE: "broken", ICON_CLOSE: "close",
@@ -22,16 +22,19 @@ function tile(attachment) {
     useState(value) { const i = cursor++; if (!(i in hooks)) hooks[i] = typeof value === "function" ? value() : value;
       return [hooks[i], next => { hooks[i] = typeof next === "function" ? next(hooks[i]) : next; }]; },
     useLayoutEffect() {},
+    setTimeout(fn) { timer = fn; return fn; },
+    clearTimeout(fn) { if (timer === fn) timer = null; },
   });
   vm.runInContext(source("attachments.js").replace(/^import\b[\s\S]*?;\r?\n/gm, "").replace(/\bexport /g, ""), context);
   let tree;
-  function render(patch = {}) {
+  function render(patch = {}, editable = true) {
     attachment = { ...attachment, ...patch };
     cursor = 0;
-    tree = context.AttachmentTile({ attachment, editable: true, onPreview() { previews++; } });
+    tree = context.AttachmentTile({ attachment, editable, onDelivery() { deliveries++; }, onPreview() { previews++; } });
     return tree;
   }
-  return { render, get previews() { return previews; },
+  return { render, fireHold() { timer?.(); }, get deliveries() { return deliveries; },
+    get previews() { return previews; },
     button: () => nodes(tree).find(node => node.props.class === "attachment-preview"),
     decode(success = true) {
       const image = nodes(tree).find(node => node.props.class === "attachment-decode");
@@ -80,6 +83,60 @@ test("sandbox video thumbnail resolves its frame and opens after successful deco
   assert.equal(nodes(f.render()).find(node => node.props.class === "attachment-decode").props.src, "/owned/video/frame");
   f.decode();
   assert.equal(f.button().props.disabled, false);
+});
+
+test("a hold opens Send As once even with a native context menu and a trailing click", () => {
+  const f = tile({ id: "photo", type: "image", state: "READY", canChange: true });
+  f.render();
+  f.decode();
+  const p = f.button().props;
+  const down = { isPrimary: true, button: 0, pointerId: 1, clientX: 0, clientY: 0 };
+  p.onPointerDown(down);
+  f.fireHold();
+  assert.equal(f.deliveries, 1);
+  let prevented = false;
+  p.onContextMenu({ preventDefault() { prevented = true; } });
+  assert.ok(prevented);
+  p.onPointerUp();
+  prevented = false;
+  p.onTouchEnd({ cancelable: true, preventDefault() { prevented = true; } });
+  assert.ok(prevented);
+  p.onClick({ detail: 1 });
+  assert.equal(f.deliveries, 1);
+  assert.equal(f.previews, 0);
+  p.onPointerDown(down);
+  p.onPointerUp();
+  f.fireHold();
+  p.onClick({ detail: 1 });
+  assert.equal(f.previews, 1);
+  assert.equal(f.deliveries, 1);
+});
+
+test("drag and cancellation suppress editing while right click and keyboard open Send As", () => {
+  const f = tile({ id: "doc", type: "file", text: "test", state: "READY", canChange: true });
+  f.render();
+  const p = f.button().props;
+  const down = { isPrimary: true, button: 0, pointerId: 1, clientX: 5, clientY: 5 };
+  const menu = { preventDefault() {} };
+  p.onPointerDown(down);
+  p.onPointerMove({ ...down, clientX: 35 });
+  f.fireHold();
+  p.onClick({ detail: 1 });
+  p.onPointerDown(down);
+  p.onPointerCancel();
+  f.fireHold();
+  p.onContextMenu(menu);
+  assert.equal(f.deliveries, 0);
+  assert.equal(f.previews, 0);
+  p.onPointerDown({ ...down, button: 2 });
+  p.onContextMenu(menu);
+  assert.equal(f.deliveries, 1);
+  p.onKeyDown({ ...menu, shiftKey: true, key: "F10" });
+  assert.equal(f.deliveries, 2);
+  f.render({}, false);
+  assert.equal(f.button().props.onContextMenu, undefined);
+  f.render({ unavailable: true });
+  assert.equal(f.button().props.onPointerDown, undefined);
 });
 
 function composerPreview(attachments, viewer, statePatch = {}) {

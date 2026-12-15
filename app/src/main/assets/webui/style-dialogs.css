@@ -360,10 +360,9 @@
 .interaction-option, .prompt-option { --md-component-transition: background-color 120ms linear, color 120ms linear; }
 .shell[data-reduce-motion="true"] :is(.interaction-option, .prompt-option) { transition: none; }
 
-.attachment-tile:has(.delivery-chip) { flex-basis: 112px; width: 112px; }
-.attachment-tile:has(.delivery-chip) .attachment-visual { margin: auto; }
-.attachment-tile:has(.delivery-chip) .attachment-preview { left: 24px; }
-.attachment-tile:has(.delivery-chip) .attachment-remove { inset-inline-end: 19px; }
-.delivery-chip { display: block; max-width: 100%; min-height: 30px; margin: 4px auto 0; padding: 4px 10px; background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-size: 12px; border-radius: 20px; border: 0; cursor: pointer; }
-.delivery-chip[data-blocked="true"], .delivery-warning { color: var(--md-error); }
-.delivery-warning { font-size: 13px; padding: 4px 12px; }
+.attachment-preview[aria-keyshortcuts] {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.delivery-warning { color: var(--md-error); font-size: 13px; padding: 4px 12px; }
