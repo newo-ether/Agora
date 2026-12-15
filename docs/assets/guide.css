@@ -1,12 +1,6 @@
-@font-face {
-  font-family: Outfit;
-  src: url("Outfit-VF.ttf") format("truetype");
-  font-weight: 100 900;
-  font-display: swap;
-}
 :root {
-  --md-text-font: Outfit, system-ui, sans-serif;
-  --md-code-font: ui-monospace, Consolas, monospace;
+  --md-text-font: "Mi Outfit", system-ui, sans-serif;
+  --md-code-font: ui-monospace, Consolas, "Mi Outfit", monospace;
 }
 [data-md-color-scheme="default"] {
   color-scheme: light;

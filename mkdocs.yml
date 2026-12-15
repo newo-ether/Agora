@@ -5,6 +5,7 @@ repo_url: https://github.com/newo-ether/Agora
 repo_name: newo-ether/Agora
 
 extra_css:
+  - assets/mi-outfit.css
   - assets/guide.css
 
 theme:
