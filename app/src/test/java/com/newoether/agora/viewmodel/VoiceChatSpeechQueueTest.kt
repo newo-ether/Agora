@@ -1,6 +1,9 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.model.CitationPolicy
+import com.newoether.agora.model.MessageSegment
+import com.newoether.agora.model.toMessageSegment
 import com.newoether.agora.model.MessageSource
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.ModelConstants
@@ -41,6 +44,58 @@ class VoiceChatSpeechQueueTest {
     private fun queue() = VoiceChatSpeechQueue(StreamingTtsChunker())
 
     private fun VoiceChatSpeechQueue.Update.spoken() = chunks.joinToString(" ")
+
+    private val sourceUrl = "https://sre.google/" + "long-path/".repeat(20)
+    private val citation = requireNotNull(
+        CitationPolicy.create(provider = "openai", kind = "url", title = "Site Reliability", url = sourceUrl),
+    ).toMessageSegment()
+
+    @Test
+    fun citationsDoNotFlushEveryDeltaOrSpeakSourceLabels() {
+        val speech = queue()
+        speech.beginSession(emptyList())
+        val first = "这是第一句完整的回答。"
+        val second = "他们从设计之初就假定，自己的系统一定会坏。"
+        val third = "再看看[普通链接]($sourceUrl)的内容。"
+        val note = ":contentReference[oaicite:3]{index=3}([sre.google]($sourceUrl))"
+        val full = first + note + second + "\n\n" + third
+        val chunks = mutableListOf<String>()
+        for (length in first.length..full.length) {
+            val text = full.take(length)
+            val row = answer("m", text, MessageStatus.THINKING).copy(
+                segments = buildLiveSegments(listOf(citation), text, ""),
+            )
+            chunks += speech.onUpdate(listOf(row), loading = true, idle = true).chunks
+        }
+        val done = answer("m", full).copy(segments = listOf(citation))
+        chunks += speech.onUpdate(listOf(done), loading = false, idle = true).chunks
+        assertEquals(listOf(first, second, "再看看普通链接的内容。"), chunks)
+    }
+
+    @Test
+    fun onlyRealToolOrThoughtBoundariesFlushAnUnpunctuatedAnswer() {
+        val prose = MessageSegment("answer", "这句话还没有标点")
+        val row = answer("m", prose.content, MessageStatus.THINKING)
+        assertFalse(speakableTailClosed(row.copy(segments = listOf(citation))))
+        for (type in listOf("thought", "tool")) {
+            val boundary = MessageSegment(type, "private")
+            assertTrue(speakableTailClosed(row.copy(segments = listOf(prose, boundary, citation))))
+            assertFalse(speakableTailClosed(row.copy(segments = listOf(boundary, prose, citation))))
+        }
+    }
+
+    @Test
+    fun citationMarkersCrossingHardLimitsNeverConsumeProse() {
+        val marker = ":contentReference[oaicite:1]{index=1}"
+        for (limit in 12..28) {
+            val chunks = StreamingTtsChunker(firstChunkSoftMaxChars = limit, maxChunkChars = limit)
+            val before = "前".repeat(11)
+            val after = "后".repeat(22)
+            val text = before + marker + after + "。"
+            val spoken = (1..text.length).flatMap { chunks.onMarkdownUpdate(text.take(it)) } + chunks.flush()
+            assertEquals("limit=$limit", before + after + "。", spoken.joinToString(""))
+        }
+    }
 
     @Test
     fun insertedUserAndToolRowsNeitherSpeakNorResetTheChunker() {
