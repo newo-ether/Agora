@@ -71,7 +71,22 @@ body[data-md-color-primary="custom"] {
 .manual .start .twemoji {color: var(--icon-on-primary)}
 .md-header__button:not(.md-logo):hover {background: var(--raised); opacity: 1}
 .md-select__inner {border-radius: .85rem; overflow: hidden}
-.md-select__list {max-height: 72dvh; overflow: auto}
+/* Give the scroller the same height as its clipping panel. */
+.md-select:is(:hover, :focus-within) .md-select__inner {
+  max-height: calc(100vh - 4rem);
+  max-height: calc(100dvh - 4rem);
+  max-height: round(down, 100dvh - 4rem, 1.8rem);
+}
+.md-select__list {max-height: inherit; overflow: auto; overscroll-behavior-y: contain}
+@media screen and (max-width: 59.984375em) {
+  .md-select__inner {
+    inset-inline: auto 0;
+    width: max-content;
+    max-width: calc(100vw - 4rem);
+    transform: translateY(.3rem);
+  }
+  .md-select:is(:hover, :focus-within) .md-select__inner {transform: translateY(0)}
+}
 .md-select__link:is(:hover,:focus-visible) {background: var(--selected)}
 .md-search-result__meta {background: var(--raised); color: var(--muted)}
 @media screen and (min-width: 60em) {
