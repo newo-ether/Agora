@@ -162,6 +162,10 @@ class ChatRuntime(
             executionCoordinator.tryWithConversationLock(conversationId) { block() }
         },
         removeRuntime = registry::remove,
+        hasProcessOwner = { id ->
+            registry.get(id) != null || conversations.subagentJobs.value[id] != null ||
+                id in executionCoordinator.admittedGenerationIds.value
+        },
         stopGeneration = { conversationId, origin -> generationStop.stopAndAwait(conversationId, origin) },
         deletedElsewhereText = { appContext.getString(R.string.conversation_deleted_elsewhere) },
         deletedByParentText = { appContext.getString(R.string.subagent_deleted_by_parent) },
