@@ -1,31 +1,37 @@
-site_name: Agora User Manual
+site_name: Agora
 site_description: Guide for configuring and using Agora
 site_url: https://newo-ether.github.io/Agora/
 repo_url: https://github.com/newo-ether/Agora
 repo_name: newo-ether/Agora
 
+extra_css:
+  - assets/guide.css
+
 theme:
   name: material
+  logo: assets/agora.svg
+  favicon: assets/agora.svg
+  icon:
+    repo: fontawesome/brands/github
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-7
         name: Switch to dark
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Switch to light
-  font:
-    text: Inter
-    code: JetBrains Mono
+  font: false
   features:
     - navigation.tracking
+    - toc.follow
     - navigation.top
     - search.highlight
     - search.share
@@ -60,6 +66,7 @@ plugins:
             Local Models: 本地模型
             PDF Import: PDF 导入
             Data Portability: 数据迁移
+            Network Proxy: 网络代理
             FAQ: 常见问题
             Models: 模型
             Manage Models: 管理模型
@@ -429,6 +436,10 @@ plugins:
 markdown_extensions:
   - admonition
   - attr_list
+  - md_in_html
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - pymdownx.details
   - pymdownx.superfences
   - pymdownx.highlight

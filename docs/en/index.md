@@ -1,40 +1,63 @@
-# Agora User Manual
+---
+title: User manual
+hide:
+  - navigation
+---
 
-Agora is an Android client for hosted and on-device models. Use an API key, a supported account sign-in or a local model. Regular conversations are stored on the device. [Remote sessions](conversations.md#remote) connect to a computer running Filo.
+<div class="manual" lang="en" dir="ltr" markdown="1">
 
-## Start here
+# User manual { #agora-user-manual }
 
-- [Getting Started](getting-started.md)
-- [Providers](provider.md) and [Models](models.md)
-- [Conversations](conversations.md)
-- [Context and Compact](context.md)
-- [Privacy & Security](privacy.md)
+<div class="actions" markdown="1">
 
-## Configure generation
+[Get started :material-arrow-right:](getting-started.md){ .start }
+[FAQ](faq.md){ .faq }
 
-- [Generation Parameters](generation.md)
-- [Title Generation](title-generation.md)
-- [Image Transcription](transcription.md)
-- [Image Generation](image-generation.md)
-- [System Prompts](system-prompts.md)
+</div>
 
-## Extend Agora
+## Start here { #start-here }
 
-- [Agentic Tools](tools.md)
-- [MCP Servers](mcp.md)
-- [Automation](automation.md)
-- [Web Search](web-search.md)
-- [Remote Shell / Conch](shell.md)
-- [Sandbox](sandbox.md)
+- [:material-dns-outline: API providers](provider.md)
+- [:material-shape-outline: Models](models.md)
+- [:material-chat-outline: Conversations](conversations.md)
+- [:material-text-box-multiple-outline: Context and Compact](context.md)
+- [:material-shield-lock-outline: Privacy and security](privacy.md)
 
-## Knowledge and data
+## Configure generation { #configure-generation }
 
-- [Conversation Search](search.md)
-- [Embedding / RAG](embedding.md)
-- [Memory & Cache](memory.md)
-- [Skills](skills.md)
-- [Local Models](local-model.md)
-- [PDF Import](pdf-import.md)
-- [Import & Export](import-export.md)
+- [:material-tune-variant: Generation parameters](generation.md)
+- [:material-script-text-outline: System prompts](system-prompts.md)
+- [:material-format-title: Title generation](title-generation.md)
+- [:material-text-recognition: Image transcription](transcription.md)
+- [:material-image-outline: Image generation](image-generation.md)
 
-Use [Appearance](appearance.md), [Language](language.md), and [Network Proxy](proxy.md) for device-level behavior. The documentation site falls back to the maintained English page when a translation is unavailable.
+## Extend Agora { #extend-agora }
+
+- [:material-puzzle-outline: Agentic tools](tools.md)
+- [:material-connection: MCP servers](mcp.md)
+- [:material-clock-outline: Automation](automation.md)
+- [:material-web: Web search](web-search.md)
+- [:material-console: Remote shell / Conch](shell.md)
+- [:material-cube-outline: Sandbox](sandbox.md)
+- [:material-monitor: Remote sessions with Filo](conversations.md#remote)
+
+## Knowledge and data { #knowledge-and-data }
+
+- [:material-magnify: Conversation search](search.md)
+- [:material-vector-polyline: Embedding and RAG](embedding.md)
+- [:material-database-outline: Memory and cache](memory.md)
+- [:material-lightning-bolt-outline: Skills](skills.md)
+- [:material-file-document-outline: PDF import](pdf-import.md)
+- [:material-swap-vertical: Import and export](import-export.md)
+
+## Device and app { #device }
+
+- [:material-chip: Local models](local-model.md)
+- [:material-palette-outline: Appearance](appearance.md)
+- [:material-translate: Language](language.md)
+- [:material-lan: Network proxy](proxy.md)
+- [:material-information-outline: About Agora](about.md)
+
+Regular conversations stay on your device. [Remote sessions](conversations.md#remote) connect to a computer running Filo. Untranslated pages appear in English.
+
+</div>
