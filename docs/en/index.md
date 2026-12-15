@@ -1,40 +1,63 @@
-# Agora User Manual
+---
+title: User manual
+hide:
+  - navigation
+---
 
-Agora is an Android client for hosted and on-device models. Use an API key, a supported account sign-in or a local model. Regular conversations are stored on the device. [Remote sessions](conversations.md#remote) connect to a computer running Filo.
+<div class="manual" lang="en" dir="ltr" markdown="1">
 
-## Start here
+# User manual { #agora-user-manual }
 
-- [Getting Started](getting-started.md)
-- [Providers](provider.md) and [Models](models.md)
-- [Conversations](conversations.md)
-- [Context and Compact](context.md)
-- [Privacy & Security](privacy.md)
+<div class="actions" markdown="1">
 
-## Configure generation
+[Get started :material-arrow-right:](getting-started.md){ .start }
+[FAQ](faq.md){ .faq }
 
-- [Generation Parameters](generation.md)
-- [Title Generation](title-generation.md)
-- [Image Transcription](transcription.md)
-- [Image Generation](image-generation.md)
-- [System Prompts](system-prompts.md)
+</div>
 
-## Extend Agora
+## Start here { #start-here }
 
-- [Agentic Tools](tools.md)
-- [MCP Servers](mcp.md)
-- [Automation](automation.md)
-- [Web Search](web-search.md)
-- [Remote Shell / Conch](shell.md)
-- [Sandbox](sandbox.md)
+- [:agora-api: API providers](provider.md)
+- [:agora-layers: Models](models.md)
+- [:agora-chat: Conversations](conversations.md)
+- [:agora-memory: Context and Compact](context.md)
+- [:agora-verified-user: Privacy and security](privacy.md)
 
-## Knowledge and data
+## Configure generation { #configure-generation }
 
-- [Conversation Search](search.md)
-- [Embedding / RAG](embedding.md)
-- [Memory & Cache](memory.md)
-- [Skills](skills.md)
-- [Local Models](local-model.md)
-- [PDF Import](pdf-import.md)
-- [Import & Export](import-export.md)
+- [:agora-tune: Generation parameters](generation.md)
+- [:agora-psychology: System prompts](system-prompts.md)
+- [:agora-edit: Title generation](title-generation.md)
+- [:agora-image-search: Image transcription](transcription.md)
+- [:agora-add-photo-alternate: Image generation](image-generation.md)
 
-Use [Appearance](appearance.md), [Language](language.md), and [Network Proxy](proxy.md) for device-level behavior. The documentation site falls back to the maintained English page when a translation is unavailable.
+## Extend Agora { #extend-agora }
+
+- [:agora-build: Agentic tools](tools.md)
+- [:agora-mcp: MCP servers](mcp.md)
+- [:agora-repeat: Automation](automation.md)
+- [:agora-language: Web search](web-search.md)
+- [:agora-terminal: Remote shell / Conch](shell.md)
+- [:agora-terminal: Sandbox](sandbox.md)
+- [:agora-devices: Remote sessions with Filo](conversations.md#remote)
+
+## Knowledge and data { #knowledge-and-data }
+
+- [:agora-search: Conversation search](search.md)
+- [:agora-layers: Embedding and RAG](embedding.md)
+- [:agora-description: Memory and cache](memory.md)
+- [:agora-extension: Skills](skills.md)
+- [:agora-attach-file: PDF import](pdf-import.md)
+- [:agora-storage: Import and export](import-export.md)
+
+## Device and app { #device }
+
+- [:agora-local-model: Local models](local-model.md)
+- [:agora-palette: Appearance](appearance.md)
+- [:agora-translate: Language](language.md)
+- [:agora-lan: Network proxy](proxy.md)
+- [:agora-info: About Agora](about.md)
+
+Regular conversations stay on your device. [Remote sessions](conversations.md#remote) connect to a computer running Filo. Untranslated pages appear in English.
+
+</div>
