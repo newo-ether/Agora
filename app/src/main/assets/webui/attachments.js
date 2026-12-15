@@ -194,6 +194,15 @@ export function AttachmentTile({ attachment: a, editable, onPreview, onDelivery 
   </div>`;
 }
 
+function deliveryExplanation(a, link, count) {
+  if (link) return a.canLink ? t.linkScope[a.type] ?? t.linkScope.original : t.linkBlocked;
+  if (!a.canEmbed) return a.type === "file" ? t.resolveMode : t.visionRequired;
+  if (a.type === "file") return t.embedScope.file;
+  if (!Number.isSafeInteger(count) || count < 0) return null;
+  const tokens = count === a.preparedImageCount ? a.preparedImageTokens : a.tokensPerImage * count;
+  return Number.isSafeInteger(tokens) ? t.embedScope[a.type](tokens) : null;
+}
+
 export function AttachmentEditor({ attachment: a, editable, onPreview, onClose }) {
   const dialog = useRef(null);
   const pdf = a.type === "pdf";
@@ -209,6 +218,11 @@ export function AttachmentEditor({ attachment: a, editable, onPreview, onClose }
   const sliceMs = countMode ? Math.floor((a.durationMs || 0) / Math.max(2, frames)) : interval * 1000;
   const loading = pdf && thumbnails && a.pagePreviewCount !== a.pageCount;
   const valid = link ? a.canLink : editing && !a.canEmbed ? false : pdf ? pages.length > 0 && !loading : a.type !== "video" || Number.isInteger(frames) && frames >= 2 && frames <= 2147483647;
+  const unchangedVideo = a.storage === "APP_PRIVATE" && a.state !== "FAILED" &&
+    frames === a.frameCount && sliceMs === a.intervalMs;
+  const imageCount = pdf ? pages.length : a.type !== "video" ? 1 :
+    unchangedVideo && a.framePreviewCount ? a.framePreviewCount : frames;
+  const explanation = editing && deliveryExplanation(a, link, imageCount);
   const exitAction = useRef(null);
   const target = sync.attachmentTarget();
   const dismiss = useDialog(dialog, () => {
@@ -223,21 +237,22 @@ export function AttachmentEditor({ attachment: a, editable, onPreview, onClose }
   }
   function cancel() { if (editing) dismiss(); else finish("attachment_remove"); }
   const title = editing ? t.delivery : pdf ? t.pdfTitle : t.videoTitle;
-  return html`<dialog ref=${dialog} class="attachment-editor" aria-label=${title}
+  return html`<dialog ref=${dialog} class="attachment-editor" data-delivery=${editing || null} aria-label=${title}
     onCancel=${event => { event.preventDefault(); cancel(); }} onClick=${event => { if (event.target === dialog.current) cancel(); }} onKeyDown=${event => event.stopPropagation()}>
     <section><h2>${title}</h2>
-    ${editing && html`<p>${a.name}</p><div class="video-modes">
+    ${editing && html`<p class="delivery-name">${a.name}</p><div class="delivery-modes" role="group" aria-label=${title}>
       ${a.canLink && html`<button type="button" aria-pressed=${link} onClick=${() => setLink(true)}>${t.linkMode}</button>`}
       ${a.canEmbed && html`<button type="button" aria-pressed=${!link} onClick=${() => setLink(false)}>${t.embed[a.type]}</button>`}
     </div>`}
-    ${link ? html`<p>${a.canLink ? t.linkScope : t.resolveMode}</p>` : pdf ? html`<p>${t.pdfSubtitle(a.pageCount)}</p><div class="attachment-editor-row"><span>${t.pagesSelected(pages.length)}</span>
+    ${explanation && html`<p class="delivery-explanation" role="status" data-warning=${link ? !a.canLink : !a.canEmbed}>${explanation}</p>`}
+    ${link || (editing && !a.canEmbed) ? null : pdf ? html`${!editing && html`<p>${t.pdfSubtitle(a.pageCount)}</p>`}<div class="attachment-editor-row"><span>${t.pagesSelected(pages.length)}</span>
       <button type="button" disabled=${loading || !editable} onClick=${() => setPages(pages.length === a.pageCount ? [] : Array.from({ length: a.pageCount }, (_, i) => i))}>${pages.length === a.pageCount ? t.deselectAll : t.selectAll}</button></div>
       ${loading ? html`<div class="pdf-loading"><${Spinner} size=${18} stroke=${3} /><p>${t.renderingPages(a.previewDone || 0, a.previewTotal || a.pageCount)}</p></div>` : html`
       <div class="pdf-grid">${Array.from({ length: a.pageCount }, (_, i) => html`<div class="pdf-page" data-selected=${pages.includes(i)} key=${i}>
         <button type="button" aria-label=${t.page(i + 1)} onClick=${() => thumbnails ? onPreview(i) : setPages(pages.includes(i) ? pages.filter(n => n !== i) : [...pages, i])}>${thumbnails && html`<img src=${sync.attachmentUrl(a.id, "page", i)} alt=${t.page(i + 1)} />`}<span>${i + 1}</span></button>
         <input type="checkbox" aria-label=${t.page(i + 1)} checked=${pages.includes(i)} disabled=${!editable}
           onChange=${() => setPages(pages.includes(i) ? pages.filter(page => page !== i) : [...pages, i])} />
-      </div>`)}</div>`}` : a.type !== "video" ? null : html`<p>${t.silentFrames}</p><p>${t.duration(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`)}</p>
+      </div>`)}</div>`}` : a.type !== "video" ? null : html`${!editing && html`<p>${t.silentFrames}</p>`}<p>${t.duration(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`)}</p>
       ${a.storage !== "LOCAL_SANDBOX_PENDING" && html`<video class="video-edit-preview" src=${sync.attachmentUrl(a.id, "source")} preload="metadata" muted></video>`}
       <div class="video-modes">${[true, false].map(mode => html`<button type="button" aria-pressed=${countMode === mode} onClick=${() => setCountMode(mode)}>${mode ? t.byFrameCount : t.byInterval}</button>`)}</div>
       ${countMode ? html`<label>${t.frames(frames || 2)}<input type="number" min="2" max="2147483647" value=${count} aria-invalid=${!valid} onInput=${event => setCount(event.currentTarget.value)} /></label><p>${t.betweenFrames(sliceMs < 1000 ? `${sliceMs}ms` : `${Math.round(sliceMs / 1000)}s`)}</p>`

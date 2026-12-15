@@ -1531,6 +1531,10 @@ retry/removal, PDF page selection and video slicing use the same Composer owners
 On editable WebUI draft thumbnails, long press, context menu or Shift+F10 opens Send As.
 Tap previews or retries. A thumbnail without a preview can open Send As directly.
 Scrolling, cancellation and a completed hold must not trigger a second action.
+WebUI Send As mirrors Android PillTabSwitcher (44 px high, 6 px gap, 8 px inner corners,
+1.13 selected weight). Use the native one-sentence explanation for each type and mode.
+The phone supplies the selected model's prepared and fallback token estimates. Changing page
+or frame count must update the estimate without reprocessing or uploading the attachment.
 Browser attachment columns match AttachmentPreviewRow: 64px thumbnails, 8px corners and gaps,
 5px column top and 8px row bottom/side insets. The remove badge is 18px black at 80% with a 10px
 white glyph, offset 5px above and beyond the thumbnail's logical end. File/PDF and unavailable

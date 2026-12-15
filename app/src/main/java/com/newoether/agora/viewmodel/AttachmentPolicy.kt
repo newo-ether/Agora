@@ -59,10 +59,10 @@ internal fun ConversationComposerController.canSend(items: List<SelectedAttachme
     return items.none { current.conflict(it) }
 }
 
-/** No file IO. Prepared pixels determine cost, not the size of the source video or document. */
-internal fun AttachmentPolicy.imageCost(item: SelectedAttachment, count: Int): Long {
+/** Pass null for an unprepared page or frame. No file IO is needed for either estimate. */
+internal fun AttachmentPolicy.imageCost(item: SelectedAttachment?, count: Int): Long {
     val estimator = com.newoether.agora.api.util.ContextTokenEstimator.forModel(modelId)
-    if (item.imageArtifacts.isEmpty() || item.storage.isLocalSandbox || item.imageArtifacts.size != count) {
+    if (item == null || item.imageArtifacts.isEmpty() || item.storage.isLocalSandbox || item.imageArtifacts.size != count) {
         return estimator.imageTokens(com.newoether.agora.api.util.tokens.ImageDescriptor()) * count
     }
     return item.imageArtifacts.sumOf {

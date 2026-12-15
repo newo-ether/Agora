@@ -2,6 +2,7 @@ package com.newoether.agora.webui
 
 import com.newoether.agora.viewmodel.canReconfigure
 import com.newoether.agora.viewmodel.canEmbed
+import com.newoether.agora.viewmodel.imageCost
 
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.CustomProviderConfig
@@ -272,6 +273,14 @@ internal class WebUiSync(
                                                     put("canLink", mode?.links == true)
                                                     put("canEmbed", attachment.canEmbed() && (attachment.type == "file" || mode?.vision != false))
                                                     put("blocked", mode?.conflict(attachment) == true)
+                                                    if (mode != null && mode.vision && attachment.type != "file" && attachment.canReconfigure()) {
+                                                        put("tokensPerImage", mode.imageCost(item = null, count = 1))
+                                                        val prepared = attachment.imageArtifacts.size
+                                                        if (prepared > 0 && !attachment.storage.isLocalSandbox) {
+                                                            put("preparedImageCount", prepared)
+                                                            put("preparedImageTokens", mode.imageCost(attachment, prepared))
+                                                        }
+                                                    }
                                                     put("lazyPages", (attachment.pageCount ?: 0) > com.newoether.agora.viewmodel.PDF_EAGER_PAGES)
                                                     attachment.originalPages?.let { selected ->
                                                         put("originalPages", JsonArray(selected.sorted().map(::JsonPrimitive)))

@@ -139,6 +139,32 @@ test("drag and cancellation suppress editing while right click and keyboard open
   assert.equal(f.button().props.onPointerDown, undefined);
 });
 
+for (const [language, folder] of [["en", "values"], ["zh", "values-zh"]]) {
+  test(`Send As matches Android ${language} explanations, warnings and changing image counts`, () => {
+    const context = vm.createContext({ navigator: { language }, document: { documentElement: {} } });
+    vm.runInContext(source("i18n.js").replace("export const t", "const t"), context);
+    vm.runInContext(source("attachments.js").replace(/^import\b[\s\S]*?;\r?\n/gm, "").replace(/\bexport /g, ""), context);
+    const resources = fs.readFileSync(new URL(`../../res/${folder}/settings_strings.xml`, root), "utf8");
+    const native = (name, tokens) => resources.split(`<string name="delivery_${name}">`)[1]
+      .split("</string>")[0].replace("%1$d", String(tokens));
+    const explain = (type, link, count, patch) => context.deliveryExplanation({
+      type, canLink: true, canEmbed: true, tokensPerImage: 100,
+      preparedImageCount: 2, preparedImageTokens: 125, ...patch,
+    }, link, count);
+    for (const type of ["file", "image", "video", "pdf"]) {
+      assert.equal(explain(type, true, 1), native(type === "pdf" || type === "video" ? "link_" + type : "link_original"));
+    }
+    assert.equal(explain("file", false, 1), native("embed_text"));
+    assert.equal(explain("image", false, 1), native("embed_image", 100));
+    for (const type of ["video", "pdf"]) {
+      assert.equal(explain(type, false, 2), native("embed_" + type, 125));
+      assert.equal(explain(type, false, 3), native("embed_" + type, 300));
+    }
+    assert.equal(explain("image", true, 1, { canLink: false }), native("blocked"));
+    assert.equal(explain("image", false, 1, { canEmbed: false }), native("vision"));
+  });
+}
+
 function composerPreview(attachments, viewer, statePatch = {}) {
   const code = source("composer.js");
   const start = code.indexOf("  const viewedId =");
