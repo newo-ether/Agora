@@ -24,6 +24,10 @@
 
 只有配置 API Key 时才有应用层加密。空 Key 服务器接收明文 JSON；若 URL 为 HTTPS，则只依赖 TLS。详见[Shell 设置](shell.md)。
 
+## 所有版本都支持 Alpine 沙盒吗？ { #sandbox-availability }
+
+F-Droid 版本提供本手册介绍的本地沙盒功能。Google Play 版本不提供这项功能。
+
 ## 如何备份？
 
 使用**设置 → 导入与导出**。`.agora` 是 ZIP 归档，可选择类别并可选包含机密。详见[导入与导出](import-export.md)。

@@ -134,13 +134,18 @@ body[data-md-color-primary="custom"] {
 .md-main__inner:has(.manual) {margin-top: 0; max-width: 50rem}
 .md-content__inner:has(> .manual)::before {display: none}
 .md-content__inner:has(> .manual) {margin: 0 auto; max-width: 36rem; padding: 1.55rem 1rem}
+.manual {overflow-wrap: anywhere; hyphens: auto}
 .manual .headerlink {display: none}
 .md-typeset .manual h1 {font-size: clamp(2.15rem,5vw,3.35rem); line-height: 1.1; letter-spacing: -.035em; font-weight: 520; margin: 0; padding-inline: .1rem}
 :lang(zh) .manual h1 {letter-spacing: -.025em}
 .manual .actions p {display: flex; gap: .2rem; margin: 1.15rem 0 .45rem}
-.md-typeset .actions a {display: flex; align-items: center; justify-content: center; min-height: 2.65rem; gap: .75rem; padding: .6rem 1.35rem; font-size: .84rem; font-weight: 550; line-height: 1.24}
+.md-typeset .actions a {display: flex; text-align: center; align-items: center; justify-content: center; min-height: 2.65rem; gap: .75rem; padding: .6rem 1.35rem; font-size: .84rem; font-weight: 550; line-height: 1.24}
 .md-typeset .actions .start {color: var(--on-primary); background: var(--primary); border-radius: 2rem .45rem .45rem 2rem}
 .md-typeset .actions .faq {color: var(--on-container); background: var(--container); border-radius: .45rem 2rem 2rem .45rem}
+[dir=rtl] .actions .start {border-radius: .45rem 2rem 2rem .45rem}
+[dir=rtl] .actions .faq {border-radius: 2rem .45rem .45rem 2rem}
+[dir=rtl] .manual .start .twemoji {transform: scaleX(-1)}
+[dir=rtl] .manual li a::after {transform: translateX(.1rem) scaleX(-1)}
 .md-typeset .actions a:is(:hover,:focus-visible) {border-radius: 2rem}
 .md-typeset .actions a:active {border-radius: .7rem; transform: scale(.975)}
 .md-typeset .manual h2 {font-size: .83rem; font-weight: 580; color: var(--primary); margin: .65rem 0 .6rem; padding: 1rem .9rem 0; letter-spacing: 0}
@@ -166,7 +171,7 @@ body[data-md-color-primary="custom"] {
 .manual li a::after {
   content: "";
   flex: none;
-  margin-left: auto;
+  margin-inline-start: auto;
   /* Preserve the original text width while rendering the full-size glyph. */
   width: .56rem;
   transform: translateX(-.1rem);
