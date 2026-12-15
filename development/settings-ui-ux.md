@@ -79,7 +79,9 @@ layout, states, density, or interaction design has been approved.
 
 - Above Image Quality, use one immediate-save dropdown row each for photos, videos, PDF and other files.
   Hide link choices while the sandbox is unavailable. Show the effective inline defaults when disabled.
-- The composer uses secondary pills for per-attachment changes. Selecting a thumbnail still previews it.
+  Rows span the group width with a minimum height of 64 dp.
+- Long-press the Android composer thumbnail for per-attachment changes. Tap to preview or retry.
+  Keep its column 64 dp wide without a persistent mode indicator.
   The draft sheet uses explicit Apply. Dismissal leaves the draft and defaults unchanged.
 
 ## Generation image quality

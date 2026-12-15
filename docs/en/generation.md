@@ -39,7 +39,7 @@ Context budgeting and Compact are configured separately under [Context](context.
 ## Attachments
 
 Choose separate defaults for photos, videos, PDFs and other files in **Generation → Attachments**.
-Tap the pill under a draft attachment to change just that item. Tapping the thumbnail opens its preview.
+On Android, long-press a draft thumbnail to change how that item is sent. Tap to preview it.
 An embedded video sends still frames without audio. An embedded PDF sends the selected pages as images.
 A sandbox link sends the path and file information. Tools can read the entire original, including
 unselected pages and audio. If sandbox access changes, resolve any flagged attachments before sending.

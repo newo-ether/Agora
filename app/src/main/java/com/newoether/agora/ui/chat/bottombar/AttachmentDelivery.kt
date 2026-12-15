@@ -5,11 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,39 +43,6 @@ internal fun DeliveryWarning(item: SelectedAttachment) {
     Text(stringResource(if (item.storage.isLocalSandbox) R.string.delivery_blocked else R.string.delivery_vision),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-}
-
-@Composable
-internal fun DeliveryChip(
-    item: SelectedAttachment, policy: AttachmentPolicy, editable: Boolean, edit: () -> Unit,
-) {
-    val link = item.storage.isLocalSandbox
-    val blocked = policy.conflict(item)
-    val canEdit = item.canReconfigure() && (policy.links || link || item.type in setOf("pdf", "video"))
-    val label = when {
-        blocked -> stringResource(R.string.delivery_pending)
-        link -> stringResource(R.string.delivery_link)
-        item.type == "pdf" && item.selectedPages != null ->
-            stringResource(R.string.delivery_page_count, item.selectedPages.orEmpty().size)
-        item.type == "video" && item.frameCount != null ->
-            stringResource(R.string.delivery_frame_count, item.processedFrames?.size ?: item.frameCount ?: 0)
-        else -> stringResource(embedLabel(item.type))
-    }
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = CircleShape, onClick = edit, enabled = editable && canEdit,
-        color = if (blocked) colors.errorContainer else colors.secondaryContainer,
-        contentColor = if (blocked) colors.onErrorContainer else colors.onSecondaryContainer,
-        modifier = Modifier.padding(top = 4.dp).heightIn(min = 30.dp),
-    ) {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (link && !blocked) Icon(Icons.Rounded.Link, null, Modifier.size(14.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false))
-            if (canEdit) Icon(Icons.Rounded.ExpandMore, null, Modifier.size(14.dp))
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

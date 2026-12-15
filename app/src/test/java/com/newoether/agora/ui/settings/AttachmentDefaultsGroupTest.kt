@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import com.newoether.agora.data.AttachmentModes
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -28,6 +29,9 @@ class AttachmentDefaultsGroupTest {
                     modes = modes.copy(video = link)
                 }
             }
+        }
+        for (label in listOf("Photos", "Videos", "PDF", "Other Files")) {
+            compose.onNodeWithText(label).assertWidthIsEqualTo(360.dp).assertHeightIsAtLeast(64.dp)
         }
         compose.onNodeWithText("Videos").performClick()
         compose.onNodeWithText("Embed Frames").performClick()

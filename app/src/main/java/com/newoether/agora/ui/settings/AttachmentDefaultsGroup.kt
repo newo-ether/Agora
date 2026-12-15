@@ -68,7 +68,9 @@ internal fun AttachmentDefaultsGroup(
                                 }
                             }
                         },
-                        modifier = if (available) Modifier.clickable { expanded = true } else Modifier,
+                        modifier = Modifier.fillMaxWidth()
+                            .then(if (available) Modifier.clickable { expanded = true } else Modifier)
+                            .heightIn(min = 64.dp),
                     )
                 }
             },

@@ -48,6 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImagePainter
@@ -63,6 +65,8 @@ import com.newoether.agora.ui.chat.VideoPosterThumbnail
 import com.newoether.agora.ui.chat.rememberMediaLoadingVisible
 import com.newoether.agora.ui.chat.toMediaLoadPresentation
 import com.newoether.agora.ui.common.LocalAgoraHaptics
+import com.newoether.agora.ui.settings.embedLabel
+import com.newoether.agora.viewmodel.canReconfigure
 
 private const val ATTACHMENT_STATUS_CROSSFADE_MS = 200
 
@@ -230,43 +234,39 @@ internal fun AttachmentPreviewRow(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .width(if (policy != null) 112.dp else 64.dp)
+                    .width(64.dp)
                     .padding(top = 5.dp),
             ) {
                 Box {
+                    val canEdit = editable && policy != null && attachment.canReconfigure() &&
+                        (policy.links || attachment.storage.isLocalSandbox || isPdf || isVideo)
+                    val edit: (() -> Unit)? = if (canEdit) {
+                        { haptics.longPress(); editing = attachment.localId }
+                    } else null
+                    val text = attachment.preparedText
+                    val tap: (() -> Unit)? = when {
+                        unavailable -> null
+                        targetPresentation == AttachmentPreviewPresentation.IMPORT_FAILED ||
+                            targetPresentation == AttachmentPreviewPresentation.MEDIA_ERROR ->
+                            if (editable) ({ haptics.selection(); onRetry(attachment.localId) }) else null
+                        !isReady -> null
+                        isFile && text != null && attachment.storage.canPreview && onFileContentClick != null ->
+                            ({ onFileContentClick(attachment.fileName ?: uriString, text) })
+                        isPdf && firstPdfPage >= 0 && attachment.storage.canPreview && onPdfPagesClick != null ->
+                            ({ onPdfPagesClick(pdfPages, firstPdfPage) })
+                        mediaIndex != null && onAllMediaClick != null -> ({ onAllMediaClick(allMediaUrls, mediaIndex) })
+                        else -> null
+                    }
+                    val sendAs = stringResource(R.string.delivery_title)
+                    val mode = stringResource(if (attachment.storage.isLocalSandbox) R.string.delivery_link
+                        else embedLabel(attachment.type))
                     val clickableModifier = when {
-                        unavailable || !isReady -> Modifier
-                        isFile -> {
-                            val preparedText = attachment.preparedText
-                            if (!attachment.storage.canPreview || preparedText == null) {
-                                Modifier
-                            } else if (onFileContentClick != null) {
-                                Modifier.clickable {
-                                    onFileContentClick(
-                                        attachment.fileName ?: uriString,
-                                        preparedText,
-                                    )
-                                }
-                            } else {
-                                Modifier
-                            }
-                        }
-                        isPdf -> {
-                            if (onPdfPagesClick != null && attachment.storage.canPreview && firstPdfPage >= 0) {
-                                Modifier.clickable {
-                                    onPdfPagesClick(pdfPages, firstPdfPage)
-                                }
-                            } else {
-                                Modifier
-                            }
-                        }
-                        mediaIndex != null -> Modifier.combinedClickable(
-                            onClick = {
-                                onAllMediaClick?.invoke(allMediaUrls, mediaIndex)
-                            },
-                            onLongClick = { haptics.longPress() },
+                        edit != null -> Modifier.combinedClickable(
+                            onClick = tap ?: edit, onClickLabel = if (tap == null) sendAs else null,
+                            onLongClick = edit, onLongClickLabel = sendAs,
                             hapticFeedbackEnabled = false,
                         )
+                        tap != null -> Modifier.clickable(onClick = tap)
                         else -> Modifier
                     }
                     Crossfade(
@@ -276,18 +276,14 @@ internal fun AttachmentPreviewRow(
                         modifier = Modifier
                             .size(64.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .then(clickableModifier),
+                            .then(clickableModifier)
+                            .semantics { if (policy != null) stateDescription = mode },
                     ) { (presentation, showLoading) ->
                         AttachmentPresentationContent(
                             presentation = presentation,
                             showLoading = showLoading,
                             attachment = attachment,
                             mediaPainter = mediaPainter,
-                            editable = editable,
-                            onRetry = {
-                                haptics.selection()
-                                onRetry(attachment.localId)
-                            },
                         )
                     }
                     Box(
@@ -310,9 +306,6 @@ internal fun AttachmentPreviewRow(
                             modifier = Modifier.size(10.dp),
                         )
                     }
-                }
-                if (policy != null) {
-                    DeliveryChip(attachment, policy, editable) { editing = attachment.localId }
                 }
                 Crossfade(
                     targetState = presentedState.first,
@@ -357,8 +350,6 @@ private fun AttachmentPresentationContent(
     showLoading: Boolean,
     attachment: SelectedAttachment,
     mediaPainter: AsyncImagePainter,
-    editable: Boolean,
-    onRetry: () -> Unit,
 ) {
     val shape = RoundedCornerShape(8.dp)
     Box(
@@ -406,8 +397,7 @@ private fun AttachmentPresentationContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(shape)
-                        .background(Color.Black.copy(alpha = 0.25f))
-                        .clickable(enabled = editable, onClick = onRetry),
+                        .background(Color.Black.copy(alpha = 0.25f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
