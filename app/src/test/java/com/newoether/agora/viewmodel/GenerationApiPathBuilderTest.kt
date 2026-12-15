@@ -440,7 +440,7 @@ class GenerationApiPathBuilderTest {
     }
 
     @Test
-    fun `prompt cache key is scoped to the official OpenAI provider`() = runTest {
+    fun `session identity is scoped independently of the prompt cache switch`() = runTest {
         val repository = mockk<ConversationRepository>(relaxed = true)
         val builder = GenerationApiPathBuilder(
             conversations = repository,
@@ -470,6 +470,20 @@ class GenerationApiPathBuilderTest {
 
         assertEquals("conversation", enabled.providerConfig.promptCacheKey)
         assertEquals(null, disabled.providerConfig.promptCacheKey)
+        assertEquals(null, enabled.providerConfig.sessionId)
+        suspend fun session(provider: String, id: String) = builder.build(
+            GenerationApiPathRequest(
+                parentId = message.id,
+                conversationId = id,
+                config = generationConfig(provider),
+                context = GenerationContext(),
+                loadedMessages = listOf(message),
+            ),
+        ).providerConfig.sessionId
+        assertEquals("first", session(Constants.PROVIDER_CHATGPT, "first"))
+        assertEquals("second", session(Constants.PROVIDER_CHATGPT, "second"))
+        assertEquals("first", session(Constants.PROVIDER_OPENCODE_GO, "first"))
+        assertEquals(null, session(Constants.PROVIDER_OPENAI, "first"))
     }
 
     @Test

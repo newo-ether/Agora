@@ -87,6 +87,10 @@ ordinary Provider owns request serialization; UI visibility must not create a se
 ### OpenAI, ChatGPT Account and custom OpenAI prompt caching
 
 Ordinary requests use the conversation ID as `prompt_cache_key` across turns and tool rounds.
+ChatGPT Account also sends the stable conversation ID in the `session-id` header, independently
+of the cache key. Missing IDs and IDs outside visible ASCII are omitted from this header.
+OpenCode Go keeps its own `x-opencode-session` header. The diagnostic summary reports presence,
+continuity and agreement with the cache key as booleans. Verify reuse with observed cached tokens.
 On GPT-6.2 and later, project the compiled system messages as leading `developer` messages,
 preserving their content once and in order. Top-level `instructions` on these models are
 outside the [cacheable prefix](https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -100,7 +104,7 @@ legacy top-level counter. Writes are part of input and must never inflate hits o
 On GPT-5.6+ Responses with a conversation cache key, keep implicit lookup for
 growing history and add one explicit breakpoint to the last input text of the
 leading developer messages where supported. ChatGPT Account on GPT-6.3 Astra
-uses the conversation key alone from the first request. Its endpoint rejects
+uses the conversation key without explicit breakpoints from the first request. Its endpoint rejects
 `prompt_cache_options`. Leave lifetime selection to the service.
 
 When a pre-stream 400 or 422 explicitly rejects the cache options or breakpoint,

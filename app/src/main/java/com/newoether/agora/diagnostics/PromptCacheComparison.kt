@@ -10,6 +10,7 @@ internal class PromptCacheComparison {
     private data class Request(
         val context: DiagnosticRequestContext,
         val key: String?,
+        val sessionId: String?,
         val input: JsonArray,
         val controls: JsonObject,
     )
@@ -20,7 +21,7 @@ internal class PromptCacheComparison {
         val context = event.context
         if (context.requestKind !in setOf("chat", "tool_continuation")) return ""
         return when (val payload = event.payload) {
-            is DiagnosticEventPayload.HttpRequest -> compare(context, payload.body)
+            is DiagnosticEventPayload.HttpRequest -> compare(context, payload)
             is DiagnosticEventPayload.WireLine -> {
                 val request = previous ?: return ""
                 if (request.context.requestId == null || request.context.requestId != context.requestId ||
@@ -36,7 +37,8 @@ internal class PromptCacheComparison {
         }
     }
 
-    private fun compare(context: DiagnosticRequestContext, body: CapturedDiagnosticText): String {
+    private fun compare(context: DiagnosticRequestContext, request: DiagnosticEventPayload.HttpRequest): String {
+        val body = request.body
         val prior = previous
         previous = null
         if (body.truncated || context.conversationIdHash == null) return ""
@@ -44,13 +46,18 @@ internal class PromptCacheComparison {
         val input = json["input"] as? JsonArray ?: return ""
         val controls = JsonObject(json - "input" - "prompt_cache_key")
         val key = json.cacheKey()
-        previous = Request(context, key, input, controls)
+        val sessionId = request.headers.entries.firstOrNull { it.key.equals("session-id", ignoreCase = true) }
+            ?.value?.takeIf(String::isNotBlank)
+        previous = Request(context, key, sessionId, input, controls)
         return buildString {
             append(" cacheKeyPresent=" + (key != null))
+            append(" sessionIdPresent=" + (sessionId != null))
+            if (sessionId != null && key != null) append(" sessionIdMatchesCacheKey=" + (sessionId == key))
             if (prior == null || prior.context.conversationIdHash != context.conversationIdHash ||
                 prior.context.provider != context.provider || prior.context.model != context.model
             ) return@buildString
             if (key != null && prior.key != null) append(" cacheKeyStable=" + (prior.key == key))
+            if (sessionId != null && prior.sessionId != null) append(" sessionIdStable=" + (prior.sessionId == sessionId))
             append(" controlsStable=" + (prior.controls == controls))
             val changed = prior.input.indices.firstOrNull { input.getOrNull(it) != prior.input[it] }
             append(" inputPrefixStable=" + (changed == null))

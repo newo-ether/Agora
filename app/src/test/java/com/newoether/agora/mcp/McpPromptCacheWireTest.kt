@@ -100,6 +100,24 @@ class McpPromptCacheWireTest {
         assertStableWire(Transport.ACCOUNT)
 
     @Test
+    fun chatGptAccountOmitsMissingOrUnsafeSessionHeadersWithoutDroppingCacheKey() {
+        val transport = Transport.ACCOUNT
+        RecordingServer(transport).use { server ->
+            val history = listOf(ChatMessage(id = "u", text = "hello", participant = Participant.USER))
+            for (id in listOf(null, "", "bad\r\nheader", "非 ASCII")) {
+                val config = ProviderConfig(
+                    apiKey = "", modelId = transport.model, baseUrl = server.baseUrl,
+                    systemPrompt = SYSTEM_PROMPT, maxContextWindow = 32_768,
+                    thinkingEnabled = false, promptCacheKey = CACHE_KEY, sessionId = id,
+                )
+                val bytes = capture(server, transport, config, history, expectedSession = null)
+                val body = Json.parseToJsonElement(bytes.decodeToString()).jsonObject
+                assertEquals(CACHE_KEY, body.getValue("prompt_cache_key").jsonPrimitive.content)
+            }
+        }
+    }
+
+    @Test
     fun openAiAndCustomUseDeveloperPrefixOnBothTransportsAndRespectRelayOptOut() {
         for (transport in listOf(Transport.CHAT, Transport.RESPONSES)) {
             RecordingServer(transport).use { server ->
@@ -254,6 +272,7 @@ class McpPromptCacheWireTest {
             thinkingEnabled = false,
             responsesApiEnabled = transport == Transport.RESPONSES,
             promptCacheKey = CACHE_KEY,
+            sessionId = CACHE_KEY,
             anthropicCacheEnabled = cacheEnabled,
             anthropicCacheTtl = ttl,
         )
@@ -357,6 +376,7 @@ class McpPromptCacheWireTest {
         config: ProviderConfig,
         history: List<ChatMessage>,
         provider: LlmProvider = transport.provider(),
+        expectedSession: String? = if (transport == Transport.ACCOUNT) CACHE_KEY else null,
     ): ByteArray {
         val definitions = mcp.definitions(context)
         assertEntryDefinitions(definitions)
@@ -367,7 +387,7 @@ class McpPromptCacheWireTest {
         }
         assertTrue("${transport.name}: $events", events.none { it is StreamEvent.Error })
         assertTrue(events.any { it is StreamEvent.TextChunk && it.text == "ok" })
-        return server.takeRequest()
+        return server.takeRequest(expectedSession)
     }
 
     private fun listServers(): String = runBlocking {
@@ -569,12 +589,12 @@ class McpPromptCacheWireTest {
 
     private class RecordingServer(transport: Transport) : AutoCloseable {
         private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        private val requests = LinkedBlockingQueue<ByteArray>()
+        private val requests = LinkedBlockingQueue<Pair<String?, ByteArray>>()
         val baseUrl = "http://127.0.0.1:${server.address.port}/v1"
 
         init {
             server.createContext("/") { exchange ->
-                requests.add(exchange.requestBody.use { it.readBytes() })
+                requests.add(exchange.requestHeaders.getFirst("session-id") to exchange.requestBody.use { it.readBytes() })
                 val bytes = transport.response().toByteArray()
                 exchange.responseHeaders.add("Content-Type", if (transport == Transport.OLLAMA) "application/x-ndjson" else "text/event-stream")
                 exchange.sendResponseHeaders(200, bytes.size.toLong())
@@ -583,7 +603,11 @@ class McpPromptCacheWireTest {
             server.start()
         }
 
-        fun takeRequest(): ByteArray = checkNotNull(requests.poll(1, TimeUnit.SECONDS))
+        fun takeRequest(expectedSession: String?): ByteArray {
+            val (session, body) = checkNotNull(requests.poll(1, TimeUnit.SECONDS))
+            assertEquals("session-id", expectedSession, session)
+            return body
+        }
         override fun close() = server.stop(0)
     }
 
