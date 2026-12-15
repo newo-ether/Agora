@@ -33,7 +33,7 @@ hide:
 
 ## 扩展与工具 { #_3 }
 
-- [:agora-build: 代理工具](tools.md)
+- [:agora-build: 工具调用](tools.md)
 - [:agora-mcp: MCP 服务器](mcp.md)
 - [:agora-repeat: 自动化](automation.md)
 - [:agora-language: 网络搜索](web-search.md)

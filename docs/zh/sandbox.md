@@ -30,4 +30,4 @@
 
 PRoot 提供 Linux 用户态环境，不提供独立内核或硬件虚拟机，也不会获得 Android Root。命令仍可使用应用已经获得的权限。VPN、私有 DNS、门户网络或 Android 后台策略可能影响下载与联网。
 
-另见[代理工具](tools.md)和[隐私与安全](privacy.md)。
+另见[工具调用](tools.md)和[隐私与安全](privacy.md)。

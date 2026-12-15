@@ -63,7 +63,7 @@ plugins:
             Conversations: 对话
             API Providers: API 提供商
             System Prompts: 系统提示词
-            Agentic Tools: 代理工具
+            Agentic Tools: 工具调用
             Overview: 概述
             Web Search: 网络搜索
             Remote Shell (Conch): 远程 Shell (Conch)
@@ -103,7 +103,7 @@ plugins:
             Conversations: 對話
             API Providers: API 服務商
             System Prompts: 系統提示詞
-            Agentic Tools: 代理工具
+            Agentic Tools: 工具調用
             Overview: 概述
             Web Search: 網路搜尋
             Remote Shell (Conch): 遠端 Shell (Conch)
