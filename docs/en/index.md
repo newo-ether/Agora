@@ -17,46 +17,46 @@ hide:
 
 ## Start here { #start-here }
 
-- [:material-dns-outline: API providers](provider.md)
-- [:material-shape-outline: Models](models.md)
-- [:material-chat-outline: Conversations](conversations.md)
-- [:material-text-box-multiple-outline: Context and Compact](context.md)
-- [:material-shield-lock-outline: Privacy and security](privacy.md)
+- [:agora-api: API providers](provider.md)
+- [:agora-layers: Models](models.md)
+- [:agora-chat: Conversations](conversations.md)
+- [:agora-memory: Context and Compact](context.md)
+- [:agora-verified-user: Privacy and security](privacy.md)
 
 ## Configure generation { #configure-generation }
 
-- [:material-tune-variant: Generation parameters](generation.md)
-- [:material-script-text-outline: System prompts](system-prompts.md)
-- [:material-format-title: Title generation](title-generation.md)
-- [:material-text-recognition: Image transcription](transcription.md)
-- [:material-image-outline: Image generation](image-generation.md)
+- [:agora-tune: Generation parameters](generation.md)
+- [:agora-psychology: System prompts](system-prompts.md)
+- [:agora-edit: Title generation](title-generation.md)
+- [:agora-image-search: Image transcription](transcription.md)
+- [:agora-add-photo-alternate: Image generation](image-generation.md)
 
 ## Extend Agora { #extend-agora }
 
-- [:material-puzzle-outline: Agentic tools](tools.md)
-- [:material-connection: MCP servers](mcp.md)
-- [:material-clock-outline: Automation](automation.md)
-- [:material-web: Web search](web-search.md)
-- [:material-console: Remote shell / Conch](shell.md)
-- [:material-cube-outline: Sandbox](sandbox.md)
-- [:material-monitor: Remote sessions with Filo](conversations.md#remote)
+- [:agora-build: Agentic tools](tools.md)
+- [:agora-mcp: MCP servers](mcp.md)
+- [:agora-repeat: Automation](automation.md)
+- [:agora-language: Web search](web-search.md)
+- [:agora-terminal: Remote shell / Conch](shell.md)
+- [:agora-terminal: Sandbox](sandbox.md)
+- [:agora-devices: Remote sessions with Filo](conversations.md#remote)
 
 ## Knowledge and data { #knowledge-and-data }
 
-- [:material-magnify: Conversation search](search.md)
-- [:material-vector-polyline: Embedding and RAG](embedding.md)
-- [:material-database-outline: Memory and cache](memory.md)
-- [:material-lightning-bolt-outline: Skills](skills.md)
-- [:material-file-document-outline: PDF import](pdf-import.md)
-- [:material-swap-vertical: Import and export](import-export.md)
+- [:agora-search: Conversation search](search.md)
+- [:agora-layers: Embedding and RAG](embedding.md)
+- [:agora-description: Memory and cache](memory.md)
+- [:agora-extension: Skills](skills.md)
+- [:agora-attach-file: PDF import](pdf-import.md)
+- [:agora-storage: Import and export](import-export.md)
 
 ## Device and app { #device }
 
-- [:material-chip: Local models](local-model.md)
-- [:material-palette-outline: Appearance](appearance.md)
-- [:material-translate: Language](language.md)
-- [:material-lan: Network proxy](proxy.md)
-- [:material-information-outline: About Agora](about.md)
+- [:agora-local-model: Local models](local-model.md)
+- [:agora-palette: Appearance](appearance.md)
+- [:agora-translate: Language](language.md)
+- [:agora-lan: Network proxy](proxy.md)
+- [:agora-info: About Agora](about.md)
 
 Regular conversations stay on your device. [Remote sessions](conversations.md#remote) connect to a computer running Filo. Untranslated pages appear in English.
 

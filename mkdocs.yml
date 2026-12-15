@@ -9,24 +9,32 @@ extra_css:
 
 theme:
   name: material
+  custom_dir: overrides
   logo: assets/agora.svg
   favicon: assets/agora.svg
   icon:
-    repo: fontawesome/brands/github
+    repo: agora/code
+    menu: agora/menu
+    alternate: agora/translate
+    search: agora/search
+    previous: agora/arrow-back
+    share: agora/share
+    close: agora/close
+    top: agora/keyboard-double-arrow-up
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
       primary: custom
       accent: custom
       toggle:
-        icon: material/brightness-7
+        icon: agora/light-mode
         name: Switch to dark
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       primary: custom
       accent: custom
       toggle:
-        icon: material/brightness-4
+        icon: agora/dark-mode
         name: Switch to light
   font: false
   features:
@@ -440,6 +448,9 @@ markdown_extensions:
   - pymdownx.emoji:
       emoji_index: !!python/name:material.extensions.emoji.twemoji
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
+      options:
+        custom_icons:
+          - overrides/.icons
   - pymdownx.details
   - pymdownx.superfences
   - pymdownx.highlight
