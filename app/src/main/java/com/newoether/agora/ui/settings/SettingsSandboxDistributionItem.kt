@@ -88,49 +88,20 @@ internal fun SettingsSandboxMirrorItem(
     enabled: Boolean,
     onSelect: (SandboxMirror) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    LaunchedEffect(enabled) {
-        if (!enabled) expanded = false
-    }
-    SettingsItem(
-        headlineContent = { Text(stringResource(R.string.sandbox_mirror)) },
-        supportingContent = { Text(stringResource(R.string.sandbox_mirror_desc)) },
-        leadingContent = { Icon(Icons.Rounded.Public, null, tint = MaterialTheme.colorScheme.primary) },
-        trailingContent = {
-            Box {
-                SandboxSetupLabel(mirrorLabel(mirror), enabled, singleLine = true)
-                AgoraDropdownMenu(
-                    expanded = expanded && enabled,
-                    onDismissRequest = { expanded = false },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    tonalElevation = 16.dp,
-                ) {
-                    SandboxMirror.entries.forEach { choice ->
-                        AgoraDropdownMenuItem(
-                            text = { Text(mirrorLabel(choice)) },
-                            leadingIcon = {
-                                if (choice == mirror) {
-                                    Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
-                                }
-                            },
-                            enabled = enabled,
-                            onClick = {
-                                expanded = false
-                                if (enabled && choice != mirror) onSelect(choice)
-                            },
-                        )
-                    }
-                }
-            }
+    val official = stringResource(R.string.sandbox_mirror_official)
+    SpeechDropdownItem(
+        title = stringResource(R.string.speech_download_source),
+        description = stringResource(R.string.sandbox_mirror_desc),
+        icon = Icons.Rounded.Public,
+        selectedLabel = mirror.host ?: official,
+        options = SandboxMirror.entries.map { it.id to (it.host ?: official) },
+        selectedKey = mirror.id,
+        enabled = enabled,
+        onSelect = { id ->
+            val choice = SandboxMirror.fromId(id)
+            if (choice != mirror) onSelect(choice)
         },
-        modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { expanded = true },
     )
-}
-
-@Composable
-private fun mirrorLabel(mirror: SandboxMirror): String = when (mirror) {
-    SandboxMirror.TUNA -> stringResource(R.string.sandbox_mirror_tuna)
-    SandboxMirror.OFFICIAL -> stringResource(R.string.sandbox_mirror_official)
 }
 
 @Composable

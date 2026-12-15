@@ -26,16 +26,7 @@ internal class ProotAlpinePackages(
      * tooling live in `community`. Both indexes are read and every archive is fetched from the
      * repository that published it.
      */
-    private val repositories = when (mirror) {
-        SandboxMirror.TUNA -> listOf(
-            "http://mirrors.tuna.tsinghua.edu.cn/alpine/v3.21/main",
-            "http://mirrors.tuna.tsinghua.edu.cn/alpine/v3.21/community",
-        )
-        SandboxMirror.OFFICIAL -> listOf(
-            "http://dl-cdn.alpinelinux.org/alpine/v3.21/main",
-            "http://dl-cdn.alpinelinux.org/alpine/v3.21/community",
-        )
-    }
+    private val repositories = mirror.alpineRepositories
 
     fun prepare(forceBaseWorld: Boolean = false) {
         if (forceBaseWorld) {

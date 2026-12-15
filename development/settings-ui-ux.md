@@ -108,6 +108,13 @@ applies immediately and does not start a download. Once the selected system is r
 its installed dashboard, with its own version, packages and quick-install suggestions. A completed
 reset returns to the setup rows. There is no Save action.
 
+The sandbox uses the same Download Source title and dropdown as voice and local models.
+Show Official first (the default), then mirrors.aliyun.com, mirrors.huaweicloud.com,
+mirrors.nju.edu.cn and mirrors.tuna.tsinghua.edu.cn. Retain stored source IDs. Use the
+chosen mirror for package repositories and Alpine and Ubuntu archives with official fallback.
+Debian uses the existing pinned OCI download chain. Preserve archive verification for every source.
+Disable and dismiss the picker while an operation is busy.
+
 The Upgrade action on an installed dashboard and the not-installed Install action fade once
 between their enabled and disabled paints when their state switches: the `primary` fill and its
 `onPrimary` label cross to the component's ordinary disabled colors, and back on re-enable, over

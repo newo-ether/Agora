@@ -337,10 +337,8 @@
     <string name="sandbox_verifying_rootfs">Vérification du téléchargement…</string>
     <string name="sandbox_validating_rootfs">Validation du système Linux…</string>
     <string name="sandbox_preparing_rootfs">Préparation…</string>
-    <string name="sandbox_mirror">Source des logiciels</string>
     <string name="sandbox_mirror_desc">Télécharger le système Linux et les paquets depuis cette source</string>
     <string name="sandbox_mirror_official">Officielle</string>
-    <string name="sandbox_mirror_tuna">Miroir chinois (TUNA)</string>
     <string name="sandbox_mirror_applied">Sources de paquets mises à jour</string>
     <string name="sandbox_mirror_failed">Impossible de mettre à jour les sources de paquets</string>
     <string name="sandbox_install_failed">Échec de l\'installation</string>

@@ -337,10 +337,8 @@
     <string name="sandbox_verifying_rootfs">ダウンロードを検証中…</string>
     <string name="sandbox_validating_rootfs">Linux システムを検証中…</string>
     <string name="sandbox_preparing_rootfs">準備中…</string>
-    <string name="sandbox_mirror">ソフトウェアソース</string>
     <string name="sandbox_mirror_desc">このソースから Linux システムとパッケージをダウンロードします</string>
     <string name="sandbox_mirror_official">公式</string>
-    <string name="sandbox_mirror_tuna">中国ミラー (TUNA)</string>
     <string name="sandbox_mirror_applied">パッケージソースを更新しました</string>
     <string name="sandbox_mirror_failed">パッケージソースを更新できませんでした</string>
     <string name="sandbox_install_failed">インストールに失敗しました</string>

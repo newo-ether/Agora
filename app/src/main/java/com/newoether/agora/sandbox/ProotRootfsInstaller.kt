@@ -281,27 +281,16 @@ internal class ProotRootfsInstaller(
         }
     }
 
-    private fun alpineRepository(mirror: SandboxMirror): String = when (mirror) {
-        SandboxMirror.TUNA -> "http://mirrors.tuna.tsinghua.edu.cn/alpine/v3.21/main"
-        SandboxMirror.OFFICIAL -> "http://dl-cdn.alpinelinux.org/alpine/v3.21/main"
-    }
-
-    private fun alpineCommunityRepository(mirror: SandboxMirror): String = when (mirror) {
-        SandboxMirror.TUNA -> "http://mirrors.tuna.tsinghua.edu.cn/alpine/v3.21/community"
-        SandboxMirror.OFFICIAL -> "http://dl-cdn.alpinelinux.org/alpine/v3.21/community"
-    }
-
     /** `main` alone hides every `community` package, including pip, npm and most language tooling. */
     private fun repositoriesFileContent(mirror: SandboxMirror): String =
-        alpineRepository(mirror) + "\n" + alpineCommunityRepository(mirror) + "\n"
+        mirror.alpineRepositories.joinToString("\n", postfix = "\n")
 
     private val plainHttpHosts = listOf(
         "deb.debian.org",
         "security.debian.org",
         "ports.ubuntu.com",
-        "mirrors.tuna.tsinghua.edu.cn",
         "dl-cdn.alpinelinux.org",
-    )
+    ) + SandboxMirror.entries.mapNotNull { it.host }
 
     /**
      * Repairs a rootfs installed while the guest repositories still used HTTPS: TLS verification
@@ -320,20 +309,12 @@ internal class ProotRootfsInstaller(
 
     // Plain HTTP for the guest repositories: package authenticity comes from apt/apk GPG signatures,
     // while TLS inside the guest depends on the device network path and kept failing verification.
-    private fun debianBase(mirror: SandboxMirror): String = when (mirror) {
-        SandboxMirror.TUNA -> "http://mirrors.tuna.tsinghua.edu.cn/debian"
-        SandboxMirror.OFFICIAL -> "http://deb.debian.org/debian"
-    }
+    private fun debianBase(mirror: SandboxMirror) = "http://${mirror.host ?: "deb.debian.org"}/debian"
 
-    private fun debianSecurityBase(mirror: SandboxMirror): String = when (mirror) {
-        SandboxMirror.TUNA -> "http://mirrors.tuna.tsinghua.edu.cn/debian-security"
-        SandboxMirror.OFFICIAL -> "http://security.debian.org/debian-security"
-    }
+    private fun debianSecurityBase(mirror: SandboxMirror) =
+        "http://${mirror.host ?: "security.debian.org"}/debian-security"
 
-    private fun ubuntuPortsBase(mirror: SandboxMirror): String = when (mirror) {
-        SandboxMirror.TUNA -> "http://mirrors.tuna.tsinghua.edu.cn/ubuntu-ports"
-        SandboxMirror.OFFICIAL -> "http://ports.ubuntu.com/ubuntu-ports"
-    }
+    private fun ubuntuPortsBase(mirror: SandboxMirror) = "http://${mirror.host ?: "ports.ubuntu.com"}/ubuntu-ports"
 
     private fun aptSourcesFileContent(
         distribution: SandboxDistribution,
@@ -355,7 +336,7 @@ internal class ProotRootfsInstaller(
 
     private fun packageIndexUrl(distribution: SandboxDistribution, mirror: SandboxMirror): String =
         when (distribution) {
-            SandboxDistribution.ALPINE -> "${alpineRepository(mirror)}/aarch64/APKINDEX.tar.gz"
+            SandboxDistribution.ALPINE -> "${mirror.alpineRepositories.first()}/aarch64/APKINDEX.tar.gz"
             SandboxDistribution.DEBIAN -> "${debianBase(mirror)}/dists/trixie/Release"
             SandboxDistribution.UBUNTU -> "${ubuntuPortsBase(mirror)}/dists/noble/Release"
         }
@@ -420,22 +401,18 @@ internal class ProotRootfsInstaller(
         internal fun archiveUrls(
             distribution: SandboxDistribution,
             mirror: SandboxMirror,
-        ): List<String> = when (mirror) {
-            SandboxMirror.OFFICIAL -> listOf(officialArchiveUrl(distribution))
-            SandboxMirror.TUNA -> when (distribution) {
-                SandboxDistribution.ALPINE -> listOf(
-                    "https://mirrors.tuna.tsinghua.edu.cn/alpine/v3.21/releases/aarch64/alpine-minirootfs-3.21.0-aarch64.tar.gz",
-                    officialArchiveUrl(distribution),
-                )
-                SandboxDistribution.UBUNTU -> listOf(
-                    "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-arm64.tar.gz",
-                    officialArchiveUrl(distribution),
-                )
-                // TUNA does not mirror the Debian OCI blobs; these proxies front the same pinned file.
+        ): List<String> {
+            val official = officialArchiveUrl(distribution)
+            val host = mirror.host ?: return listOf(official)
+            val path = URL(official).path
+            return when (distribution) {
+                SandboxDistribution.ALPINE -> listOf("https://$host$path", official)
+                SandboxDistribution.UBUNTU -> listOf("https://$host/ubuntu-cdimage$path", official)
+                // Package mirrors do not host the pinned Debian OCI blob. Keep its existing proxies.
                 SandboxDistribution.DEBIAN -> listOf(
-                    "https://ghfast.top/https://raw.githubusercontent.com/$DEBIAN_ROOTFS_PATH",
-                    "https://ghproxy.net/https://raw.githubusercontent.com/$DEBIAN_ROOTFS_PATH",
-                    officialArchiveUrl(distribution),
+                    "https://ghfast.top/$official",
+                    "https://ghproxy.net/$official",
+                    official,
                 )
             }
         }

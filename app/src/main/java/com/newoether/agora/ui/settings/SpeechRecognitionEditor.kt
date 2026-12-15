@@ -375,9 +375,10 @@ internal fun SpeechDropdownItem(
     selectedLabel: String,
     options: List<Pair<String, String>>,
     selectedKey: String,
+    enabled: Boolean = true,
     onSelect: (String) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember(enabled) { mutableStateOf(false) }
     SettingsItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(description) },
@@ -387,7 +388,8 @@ internal fun SpeechDropdownItem(
                 Text(
                     selectedLabel,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = if (enabled) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                     textAlign = TextAlign.End,
                     modifier = Modifier.widthIn(max = 120.dp),
                 )
@@ -400,6 +402,7 @@ internal fun SpeechDropdownItem(
                     options.forEach { (key, label) ->
                         AgoraDropdownMenuItem(
                             text = { Text(label) },
+                            enabled = enabled,
                             leadingIcon = {
                                 if (key == selectedKey) {
                                     Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
@@ -414,6 +417,6 @@ internal fun SpeechDropdownItem(
                 }
             }
         },
-        modifier = Modifier.clickable { expanded = true },
+        modifier = Modifier.clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button) { expanded = true },
     )
 }
