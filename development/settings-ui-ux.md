@@ -297,7 +297,8 @@ Rich and plain views edit one source with identical body typography. The field c
 vertical drag and fling distance.
 Material decoration surrounds the scrollable text, and rounded variable backgrounds track the actual
 glyph layout. Add Variable uses the selected role pill's width and height as minimums. Plain Text
-uses the same height and the outlined selection pill from Vision. Keep these actions together
+uses the same height and the outlined selection pill from Vision. Its selected fill and content
+match Add Variable's secondaryContainer and onSecondaryContainer. Keep these actions together
 with the role tab gap and allow wrapping for long translations. The picker uses
 the Settings Memory document icon for Memory Catalog. Picker, chip and preview identify the user
 message or assistant reply for the current role. Each message template still requires one `{{prompt}}`.

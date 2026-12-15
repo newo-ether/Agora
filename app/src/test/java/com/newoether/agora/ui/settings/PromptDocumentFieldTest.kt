@@ -127,6 +127,19 @@ class PromptDocumentFieldTest {
         plain.performClick()
         assertEquals(right, plain.assertIsSelected().fetchSemanticsNode().boundsInRoot)
         assertEquals(left, add.fetchSemanticsNode().boundsInRoot)
+        compose.runOnIdle {
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            try {
+                view.draw(Canvas(bitmap))
+                // Sample above the labels, inside the solid part of each pill.
+                for (bounds in listOf(left, right)) {
+                    val fill = bitmap.getPixel(bounds.center.x.toInt(), bounds.top.toInt() + 6)
+                    assertEquals(chipColor.toArgb(), fill)
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }
     }
 
     @Test fun plainPasteStaysLiteralUntilRichModeIsSelected() {

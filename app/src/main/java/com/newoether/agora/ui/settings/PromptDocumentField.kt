@@ -126,6 +126,8 @@ internal fun PromptDocumentField(
                     selected = plain,
                     onClick = { onPlainChange(!plain) },
                     modifier = Modifier.heightIn(min = PillTabHeight),
+                    selectedContainerColor = colors.secondaryContainer,
+                    selectedContentColor = colors.onSecondaryContainer,
                 )
             }
         }

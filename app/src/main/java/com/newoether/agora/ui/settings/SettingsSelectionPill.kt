@@ -35,14 +35,16 @@ internal fun SettingsSelectionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    selectedContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    selectedContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
 ) {
     val colors = MaterialTheme.colorScheme
     val selection = updateTransition(selected, label = "pill-selection")
     val fill by selection.animateColor({ tween(220) }, label = "fill") {
-        if (it) colors.primaryContainer else colors.primaryContainer.copy(alpha = 0f)
+        if (it) selectedContainerColor else selectedContainerColor.copy(alpha = 0f)
     }
     val content by selection.animateColor({ tween(220) }, label = "content") {
-        if (it) colors.onPrimaryContainer else colors.onSurfaceVariant
+        if (it) selectedContentColor else colors.onSurfaceVariant
     }
     val outline by selection.animateColor({ tween(220) }, label = "outline") {
         colors.outline.copy(alpha = if (it) 0f else 1f)
