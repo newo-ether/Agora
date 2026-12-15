@@ -1,7 +1,7 @@
 package com.newoether.agora.ui.chat
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -272,35 +273,23 @@ internal fun NavigationRows(
                 val preview by remember(row.id, observe, unanswered) {
                     observe(row.id).mapNotNull { it?.navigationPreview(unanswered) }
                 }.collectAsState(initial = null)
-                val text = preview ?: remember(row, unanswered) {
-                    row.navigationPreview(unanswered)?.takeIf { it.isNotEmpty() }
-                }
-                val fill = navigationFill(
-                    active = index == current,
-                    base = if (user) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                )
                 Box(
                     modifier = Modifier.fillMaxWidth().height(maxOf(48.dp, bubbleHeight + 8.dp))
                         .clickable(interactionSource = interaction, indication = null) { onSelect(row) }
                         .padding(vertical = 4.dp),
                     contentAlignment = if (user) Alignment.CenterEnd else Alignment.CenterStart,
                 ) {
-                    // Both layers share the same outside edge. The placeholder never stretches
-                    // to the measured preview width, even when a whole viewport hydrates at once.
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = text == null,
-                        enter = EnterTransition.None,
-                        exit = fadeOut(tween(180)),
-                    ) {
-                        Surface(Modifier.size(compactWidth, bubbleHeight), shape, fill.copy(alpha = 0.45f)) {
-                            Spacer(Modifier.fillMaxSize().indication(interaction, ripple(bounded = false)))
-                        }
-                    }
-                    if (text != null) {
-                        val opacity = remember { Animatable(0f) }
-                        LaunchedEffect(Unit) { opacity.animateTo(1f, tween(180)) }
+                    // Reserve only the row until we can measure the hydrated preview.
+                    preview?.let { text ->
+                        var measured by remember { mutableStateOf(false) }
+                        val opacity = animateFloatAsState(if (measured) 1f else 0f, tween(180))
+                        val fill = navigationFill(
+                            active = index == current,
+                            base = if (user) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        )
                         Surface(
                             modifier = Modifier.height(bubbleHeight).widthIn(min = compactWidth, max = bubbleLimit)
+                                .onSizeChanged { measured = true }
                                 .graphicsLayer { alpha = opacity.value },
                             shape = shape,
                             color = fill,

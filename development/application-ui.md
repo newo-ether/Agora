@@ -2080,8 +2080,9 @@ Disable the top or bottom action when less than 24 dp remains to that edge, acco
 More → Message Navigation remains available with the buttons off. Its full-screen list renders
 the selected path in order using stable message IDs. Remote uses only its admitted nodes.
 Determine interrupted reply membership before showing the list. Each row reserves a single
-font-scaled line. Pin the bubble to the role's outside edge. Observe previews lazily and
-crossfade a compact placeholder into the measured bubble and text over 180 ms. Short previews
+font-scaled line. Pin the bubble to the role's outside edge. Observe previews lazily and leave
+the row blank until the hydrated preview is measured. Fade the bubble and text in together
+over 180 ms, without showing a placeholder or provisional topology text. Short previews
 wrap their content with a 48 dp minimum. Long ones ellipsize at 86% of usable width or 330 dp,
 whichever is smaller. Never animate width, move the scroll anchor, or disable a pending row
 during hydration. Omit standalone stop and error labels,

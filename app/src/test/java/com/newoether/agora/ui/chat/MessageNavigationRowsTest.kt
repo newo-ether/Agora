@@ -30,10 +30,11 @@ class MessageNavigationRowsTest {
 
     @Test fun delayedPreviewsFitTheirTextWithoutMovingTheRowsOrTheOutsideEdge() {
         val sources = mutableMapOf<String, MutableStateFlow<ChatMessage?>>()
+        val topology = rows.toMutableList().apply { this[801] = rows[801].copy(text = "Partial preview") }
         var selected: String? = null
         compose.setContent {
             Box(Modifier.size(340.dp, 240.dp)) {
-                NavigationRows(rows, 0, { sources.getOrPut(it) { MutableStateFlow(null) } }, null) { selected = it.id }
+                NavigationRows(topology, 0, { sources.getOrPut(it) { MutableStateFlow(null) } }, null) { selected = it.id }
             }
         }
         val list = compose.onNode(hasScrollAction())
@@ -43,6 +44,10 @@ class MessageNavigationRowsTest {
         val initial = bounds()
         assertTrue(sources.size < 50)
         assertFalse("400" in sources)
+        compose.onNodeWithText("Partial preview").assertDoesNotExist()
+        val pending = compose.onAllNodes(hasClickAction(), useUnmergedTree = true)
+        pending[0].onChildren().assertCountEquals(0)
+        pending[1].onChildren().assertCountEquals(0)
         buttons[0].performClick()
         compose.mainClock.autoAdvance = false
         compose.runOnIdle {
