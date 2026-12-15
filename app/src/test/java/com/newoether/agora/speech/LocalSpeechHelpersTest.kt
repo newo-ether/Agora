@@ -1,5 +1,6 @@
 package com.newoether.agora.speech
 
+import com.newoether.agora.data.ModelDownloadSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,10 +49,33 @@ class LocalSpeechHelpersTest {
     }
 
     @Test
+    fun modelSourceOrderAndStoredVoiceIdsStayConsistent() {
+        assertEquals(
+            listOf("Hugging Face", "hf-mirror.net", "hf-mirror.com", "hf-cdn.sufy.com", "beta.hf-mirror.com"),
+            ModelDownloadSource.entries.map { it.label },
+        )
+        assertEquals(ModelDownloadSource.HF_MIRROR, ModelDownloadSource.fromId("hf-mirror"))
+        for (id in listOf("huggingface", "", "unknown", null)) {
+            assertEquals(ModelDownloadSource.HUGGING_FACE, ModelDownloadSource.fromId(id))
+        }
+        for (source in ModelDownloadSource.entries) {
+            assertEquals(source, ModelDownloadSource.fromId(source.id))
+        }
+    }
+
+    @Test
     fun sourceUrlUsesPinnedRevision() {
         val model = LocalSpeechModels.all.first()
-        val url = LocalSpeechSource.HF_MIRROR.url(model, model.files.first())
+        val url = ModelDownloadSource.HF_MIRROR.url(model.repo, model.revision, model.files.first().path)
         assertEquals("https://hf-mirror.com/${model.repo}/resolve/${model.revision}/${model.files.first().path}", url)
+        val matcha = LocalTtsModels.all.first { it.id == LocalTtsModels.MATCHA_ZH_EN_ID }
+        val vocoder = matcha.files.first { it.repoOverride != null }
+        for (source in ModelDownloadSource.entries) {
+            assertEquals(
+                "https://${source.host}/${vocoder.repoOverride}/resolve/${vocoder.revisionOverride}/${vocoder.path}",
+                source.ttsUrl(matcha, vocoder),
+            )
+        }
     }
 
     @Test

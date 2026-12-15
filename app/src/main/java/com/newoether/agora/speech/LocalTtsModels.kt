@@ -1,10 +1,12 @@
 package com.newoether.agora.speech
 
+import com.newoether.agora.data.ModelDownloadSource
+
 /** Which sherpa-onnx offline TTS family a preset loads; decides the OfflineTtsConfig shape. */
 internal enum class LocalTtsModelKind { KOKORO, SUPERTONIC, MATCHA }
 
 /**
- * One file of an on-device TTS model, pinned by size and SHA-256 so either mirror yields identical
+ * One file of an on-device TTS model, pinned by size and SHA-256 so every source yields identical
  * bytes. [repoOverride] and [revisionOverride] allow fetching a shared vocoder from its own repo.
  */
 internal data class LocalTtsModelFile(
@@ -37,10 +39,10 @@ internal data class LocalTtsModel(
     val totalBytes: Long get() = files.sumOf { it.size }
 }
 
-internal fun LocalSpeechSource.ttsUrl(model: LocalTtsModel, file: LocalTtsModelFile): String {
+internal fun ModelDownloadSource.ttsUrl(model: LocalTtsModel, file: LocalTtsModelFile): String {
     val repo = file.repoOverride ?: model.repo
     val revision = file.revisionOverride ?: model.revision
-    return "$host/$repo/resolve/$revision/${file.path}"
+    return url(repo, revision, file.path)
 }
 
 internal object LocalTtsModels {

@@ -43,8 +43,7 @@
     <string name="speech_local_model">モデル</string>
     <string name="speech_local_model_desc">大きいモデルほど高精度ですが遅くなります</string>
     <string name="speech_download_source">ダウンロード元</string>
-    <string name="speech_download_source_desc">ファイルは固定の SHA-256 で検証されます</string>
-    <string name="speech_source_hf_mirror">hf-mirror.com（中国）</string>
+    <string name="speech_download_source_desc">新規または再開するダウンロードに適用されます。</string>
     <string name="speech_model_missing">未ダウンロード</string>
     <string name="speech_model_missing_desc">%1$s、この端末に保存</string>
     <string name="speech_model_downloading">ダウンロード中</string>

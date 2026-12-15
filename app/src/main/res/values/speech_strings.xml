@@ -43,8 +43,7 @@
     <string name="speech_local_model">Model</string>
     <string name="speech_local_model_desc">Larger models are more accurate but slower</string>
     <string name="speech_download_source">Download Source</string>
-    <string name="speech_download_source_desc">Files are checked against pinned SHA-256 digests</string>
-    <string name="speech_source_hf_mirror">hf-mirror.com (China)</string>
+    <string name="speech_download_source_desc">Applies to new and resumed downloads.</string>
     <string name="speech_model_missing">Not Downloaded</string>
     <string name="speech_model_missing_desc">%1$s, stored on this device</string>
     <string name="speech_model_downloading">Downloading</string>

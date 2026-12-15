@@ -1,5 +1,4 @@
 <resources>
-    <string name="gguf_source_desc">开始或继续下载时生效。</string>
     <string name="gguf_recommended">推荐模型</string>
     <string name="gguf_chat">本地聊天</string>
     <string name="gguf_search">语义搜索</string>

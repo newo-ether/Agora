@@ -17,7 +17,6 @@ import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.data.GgufSource
+import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.data.RecommendedGguf
 import com.newoether.agora.data.recommendedGgufs
 import com.newoether.agora.speech.formatSize
@@ -85,7 +84,7 @@ internal fun RecommendedModelsPage(
 ) {
     val context = LocalContext.current
     var active by remember(imports) { mutableStateOf<RecommendedGguf?>(null) }
-    var source by rememberSaveable { mutableStateOf(GgufSource.HUGGING_FACE) }
+    var source by rememberSaveable { mutableStateOf(ModelDownloadSource.DEFAULT) }
     val downloads = remember(context, embedding) {
         val directory = File(context.noBackupFilesDir, "gguf-downloads")
         recommendedGgufs.filter { it.embedding == embedding }.map { GgufDownload(directory, it) }
@@ -94,15 +93,7 @@ internal fun RecommendedModelsPage(
         SettingsGroup(
             title = stringResource(R.string.speech_general),
             items = listOf({
-                SpeechDropdownItem(
-                    title = stringResource(R.string.speech_download_source),
-                    description = stringResource(R.string.gguf_source_desc),
-                    icon = Icons.Rounded.Public,
-                    selectedLabel = source.label,
-                    options = GgufSource.entries.map { it.host to it.label },
-                    selectedKey = source.host,
-                    onSelect = { host -> source = GgufSource.entries.first { it.host == host } },
-                )
+                ModelDownloadSourceItem(source) { source = it }
             }),
         )
         SettingsGroup(
@@ -135,7 +126,7 @@ internal fun RecommendedDownloadRow(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onReady: (DownloadedGguf) -> Unit,
-    source: GgufSource = GgufSource.HUGGING_FACE,
+    source: ModelDownloadSource = ModelDownloadSource.DEFAULT,
 ) {
     val context = LocalContext.current
     val model = download.model

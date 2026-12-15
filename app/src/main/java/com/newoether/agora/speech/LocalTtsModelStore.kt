@@ -1,5 +1,7 @@
 package com.newoether.agora.speech
 
+import com.newoether.agora.data.ModelDownloadSource
+
 import android.content.Context
 import android.os.StatFs
 import com.newoether.agora.api.HttpClient
@@ -58,7 +60,7 @@ internal class LocalTtsModelStore(context: Context, private val scope: Coroutine
         return model.files.all { File(dir, it.path).let { f -> f.isFile && f.length() == it.size } }
     }
 
-    fun download(model: LocalTtsModel, source: LocalSpeechSource) {
+    fun download(model: LocalTtsModel, source: ModelDownloadSource) {
         synchronized(jobs) {
             if (jobs[model.id]?.isActive == true) return
             jobs[model.id] = scope.launch(Dispatchers.IO) {
@@ -88,7 +90,7 @@ internal class LocalTtsModelStore(context: Context, private val scope: Coroutine
         set(model, LocalSpeechModelStatus.Missing)
     }
 
-    private suspend fun runDownload(model: LocalTtsModel, source: LocalSpeechSource) {
+    private suspend fun runDownload(model: LocalTtsModel, source: ModelDownloadSource) {
         val dir = directory(model)
         File(dir, MARKER).delete()
         val present = model.files.sumOf { file ->

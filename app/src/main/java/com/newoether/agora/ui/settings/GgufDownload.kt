@@ -1,6 +1,6 @@
 package com.newoether.agora.ui.settings
 
-import com.newoether.agora.data.GgufSource
+import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.data.RecommendedGguf
 import com.newoether.agora.speech.sha256
 import java.io.File
@@ -36,7 +36,7 @@ internal class GgufDownload(
 
     suspend fun fetchSelection(
         includeProjector: Boolean,
-        source: GgufSource = GgufSource.HUGGING_FACE,
+        source: ModelDownloadSource = ModelDownloadSource.DEFAULT,
         progress: (Long) -> Unit,
     ) {
         val extra = projector?.takeIf { includeProjector }
@@ -77,7 +77,7 @@ internal class GgufDownload(
         }
     }
 
-    suspend fun fetch(source: GgufSource = GgufSource.HUGGING_FACE, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun fetch(source: ModelDownloadSource = ModelDownloadSource.DEFAULT, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
         lock.withLock {
             slot.verifiedBy = null
             directory.mkdirs()
@@ -113,7 +113,7 @@ internal class GgufDownload(
         }
     }
 
-    private suspend fun transfer(source: GgufSource, progress: (Long) -> Unit) = coroutineScope {
+    private suspend fun transfer(source: ModelDownloadSource, progress: (Long) -> Unit) = coroutineScope {
         val offset = part.length()
         val request = Request.Builder().url(model.url(source)).header("Accept-Encoding", "identity")
             .apply { if (offset > 0) header("Range", "bytes=$offset-") }

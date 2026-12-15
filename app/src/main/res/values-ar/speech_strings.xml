@@ -43,8 +43,7 @@
     <string name="speech_local_model">النموذج</string>
     <string name="speech_local_model_desc">النماذج الأكبر أدق لكنها أبطأ</string>
     <string name="speech_download_source">مصدر التنزيل</string>
-    <string name="speech_download_source_desc">يتم التحقق من الملفات ببصمات SHA-256 ثابتة</string>
-    <string name="speech_source_hf_mirror">hf-mirror.com (الصين)</string>
+    <string name="speech_download_source_desc">ينطبق على التنزيلات الجديدة والمستأنفة.</string>
     <string name="speech_model_missing">غير منزّل</string>
     <string name="speech_model_missing_desc">%1$s، يُحفظ على هذا الجهاز</string>
     <string name="speech_model_downloading">جارٍ التنزيل</string>

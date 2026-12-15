@@ -3,7 +3,7 @@ package com.newoether.agora.speech
 /** Which sherpa-onnx offline model family a preset loads; decides the recognizer config shape. */
 internal enum class LocalSpeechModelKind { SENSE_VOICE, QWEN3_ASR, NEMO_TRANSDUCER }
 
-/** One file of a model, pinned by size and SHA-256 so either mirror yields identical bytes. */
+/** One file of a model, pinned by size and SHA-256 so every source yields identical bytes. */
 internal data class LocalSpeechModelFile(val path: String, val size: Long, val sha256: String)
 
 /**
@@ -23,22 +23,6 @@ internal data class LocalSpeechModel(
     val supportsVocabulary: Boolean = false,
 ) {
     val totalBytes: Long get() = files.sumOf { it.size }
-}
-
-/** Download host. Both serve the same Hugging Face repositories; the pinned digests decide trust. */
-internal enum class LocalSpeechSource(val id: String, val host: String) {
-    HF_MIRROR("hf-mirror", "https://hf-mirror.com"),
-    HUGGING_FACE("huggingface", "https://huggingface.co"),
-    ;
-
-    fun url(model: LocalSpeechModel, file: LocalSpeechModelFile): String =
-        "$host/${model.repo}/resolve/${model.revision}/${file.path}"
-
-    companion object {
-        val DEFAULT = HF_MIRROR
-
-        fun fromId(id: String?): LocalSpeechSource = entries.firstOrNull { it.id == id } ?: DEFAULT
-    }
 }
 
 internal object LocalSpeechModels {

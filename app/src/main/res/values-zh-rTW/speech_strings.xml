@@ -43,8 +43,7 @@
     <string name="speech_local_model">模型</string>
     <string name="speech_local_model_desc">模型越大越準，也越慢</string>
     <string name="speech_download_source">下載來源</string>
-    <string name="speech_download_source_desc">檔案依固定的 SHA-256 校驗</string>
-    <string name="speech_source_hf_mirror">hf-mirror.com（中國）</string>
+    <string name="speech_download_source_desc">開始或繼續下載時生效。</string>
     <string name="speech_model_missing">未下載</string>
     <string name="speech_model_missing_desc">%1$s，儲存在本機</string>
     <string name="speech_model_downloading">正在下載</string>

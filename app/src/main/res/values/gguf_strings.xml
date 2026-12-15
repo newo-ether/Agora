@@ -1,5 +1,4 @@
 <resources>
-    <string name="gguf_source_desc">Applies to new and resumed downloads.</string>
     <string name="gguf_recommended">Recommended Models</string>
     <string name="gguf_chat">Local Chat</string>
     <string name="gguf_search">Semantic Search</string>

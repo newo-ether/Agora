@@ -34,7 +34,7 @@ import com.newoether.agora.data.SpeechEngineType
 import com.newoether.agora.data.TextToSpeechConfig
 import com.newoether.agora.data.TtsProtocols
 import com.newoether.agora.speech.LocalSpeechModelStatus
-import com.newoether.agora.speech.LocalSpeechSource
+import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.speech.LocalTtsModels
 import com.newoether.agora.speech.SpeechLanguages
 import com.newoether.agora.speech.SystemTtsVoiceOption
@@ -95,7 +95,7 @@ internal fun TextToSpeechEditor(
             voice = initial.voice.ifBlank { local?.defaultVoiceId.orEmpty() },
             language = initial.language,
             speed = initial.speed,
-            downloadSource = LocalSpeechSource.fromId(initial.downloadSource).id,
+            downloadSource = ModelDownloadSource.fromId(initial.downloadSource).id,
         )
     }
     var draft by remember(initial.id) { mutableStateOf(start) }
@@ -172,7 +172,7 @@ internal fun TextToSpeechEditor(
                 LocalTtsModelGroup(
                     store = viewModel.speechOutput.localModels,
                     model = localModel,
-                    source = LocalSpeechSource.fromId(draft.downloadSource),
+                    source = ModelDownloadSource.fromId(draft.downloadSource),
                     onModelChange = { next ->
                         draft = draft.copy(
                             presetId = next.id,

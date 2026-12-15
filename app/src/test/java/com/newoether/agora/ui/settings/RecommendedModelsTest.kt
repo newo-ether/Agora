@@ -11,13 +11,20 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import com.newoether.agora.data.CustomEndpointProtocol
 import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.data.EmbeddingModelType
+import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.data.recommendedGgufs
+import com.newoether.agora.speech.LocalSpeechModelStore
+import com.newoether.agora.speech.LocalSpeechModels
+import com.newoether.agora.speech.LocalTtsModelStore
+import com.newoether.agora.speech.LocalTtsModels
 import com.newoether.agora.speech.formatSize
 import com.newoether.agora.ui.onboarding.ApiKeyPage
 import com.newoether.agora.ui.onboarding.WelcomeRecommendations
 import com.newoether.agora.util.Constants
 import com.newoether.agora.viewmodel.ChatViewModel
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
@@ -40,11 +47,37 @@ class RecommendedModelsTest {
     private fun switchDownloadSource() {
         compose.onNodeWithText("Hugging Face").assertIsDisplayed()
         compose.onNodeWithText("Download Source").performClick()
-        compose.onNodeWithText("beta.hf-mirror.com").assertExists()
-        compose.onNodeWithText("hf-cdn.sufy.com").assertExists()
+        compose.onAllNodesWithText("Hugging Face").assertCountEquals(2)
+        for (source in ModelDownloadSource.entries.drop(1)) {
+            compose.onNodeWithText(source.label).assertExists()
+        }
         compose.onNodeWithText("hf-mirror.net").performClick()
         compose.onNodeWithText("hf-mirror.net").assertIsDisplayed()
         compose.onNodeWithText("Hugging Face").assertDoesNotExist()
+    }
+
+    @Test fun speechRecognitionUsesTheSameSources() {
+        val store = mockk<LocalSpeechModelStore>()
+        every { store.status } returns MutableStateFlow(emptyMap())
+        compose.setContent {
+            var source by remember { mutableStateOf(ModelDownloadSource.DEFAULT) }
+            MaterialTheme {
+                LocalSpeechModelGroup(store, LocalSpeechModels.all.first(), source, {}) { source = it }
+            }
+        }
+        switchDownloadSource()
+    }
+
+    @Test fun textToSpeechUsesTheSameSources() {
+        val store = mockk<LocalTtsModelStore>()
+        every { store.status } returns MutableStateFlow(emptyMap())
+        compose.setContent {
+            var source by remember { mutableStateOf(ModelDownloadSource.DEFAULT) }
+            MaterialTheme {
+                LocalTtsModelGroup(store, LocalTtsModels.all.first(), source, {}) { source = it }
+            }
+        }
+        switchDownloadSource()
     }
 
     @Test fun returningFromEmbeddingCatalogPreservesDraft() {

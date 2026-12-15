@@ -1,6 +1,6 @@
 package com.newoether.agora.ui.settings
 
-import com.newoether.agora.data.GgufSource
+import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.data.embeddingInput
 import com.newoether.agora.data.recommendedGgufs
 import java.io.File
@@ -22,7 +22,7 @@ class GgufDownloadTest {
             supported.map { it.modelId }.toSet())
         for (item in supported) {
             val extra = requireNotNull(item.projectorFile())
-            for (source in GgufSource.entries) {
+            for (source in ModelDownloadSource.entries) {
                 assertEquals(item.url(source).substringBeforeLast('/') + "/mmproj-F16.gguf", extra.url(source))
             }
             assertTrue(extra.size > 0 && extra.prefix.startsWith("mmproj_"))
@@ -74,7 +74,7 @@ class GgufDownloadTest {
         for (item in chat) {
             assertTrue(item.size > 0L)
             assertTrue(item.file.endsWith(".gguf") && !item.file.contains("mmproj"))
-            assertTrue(item.url(GgufSource.HUGGING_FACE).contains("/resolve/${item.revision}/"))
+            assertTrue(item.url(ModelDownloadSource.HUGGING_FACE).contains("/resolve/${item.revision}/"))
         }
     }
 
@@ -126,7 +126,7 @@ class GgufDownloadTest {
         val vision = "GGUF-vision".toByteArray()
         val hash = MessageDigest.getInstance("SHA-256").digest(vision).joinToString("") { "%02x".format(it) }
         val pair = model.copy(projector = model.projector!!.copy(size = vision.size.toLong(), sha256 = hash))
-        for (source in GgufSource.entries) {
+        for (source in ModelDownloadSource.entries) {
             val dir = temp.newFolder()
             File(dir, pair.sha256 + ".part").writeText("GGUF")
             val requests = mutableListOf<String>()
@@ -169,7 +169,7 @@ class GgufDownloadTest {
         assertEquals("hi", embeddingInput(qwen.prefix, "hi", false))
         assertEquals("hi", embeddingInput("manual.gguf", "hi", true))
         for (item in recommendedGgufs) {
-            for (source in GgufSource.entries) {
+            for (source in ModelDownloadSource.entries) {
                 assertEquals("https://${source.host}/${item.repo}/resolve/${item.revision}/${item.file}", item.url(source))
             }
             assertTrue(item.sha256.matches(Regex("[a-f0-9]{64}")))

@@ -424,8 +424,10 @@ sign-out action below the title. Account details remain in Settings.
 Local onboarding and new local chat and embedding editors offer Recommended Models alongside
 the existing file picker. The two welcome buttons share their width. Each editor opens a standard
 Settings child page from a row without a trailing chevron. Keep the two catalogs separate.
-Both catalogs start with the Voice download source dropdown. Default to Hugging Face when
-opening the catalog, retain the selection across recreation, and apply it on start or resume.
+Both catalogs start with the same Download Source row as local TTS and STT. All four use the
+same labels in this order: Hugging Face, hf-mirror.net, hf-mirror.com, hf-cdn.sufy.com,
+beta.hf-mirror.com. Default to Hugging Face and honor existing voice profile selections.
+Keep each catalog selection across recreation and apply it on start or resume.
 The model and optional Vision file use the same host for each attempt. Changing hosts preserves
 partial downloads and never changes the pinned repository, revision, size or digest.
 Show the name, quantization and size or progress. Omit repository links, license lines and footer notes.

@@ -1,5 +1,4 @@
 <resources>
-    <string name="gguf_source_desc">새로 시작하거나 재개하는 다운로드에 적용됩니다.</string>
     <string name="gguf_recommended">추천 모델</string>
     <string name="gguf_chat">로컬 채팅</string>
     <string name="gguf_search">의미 검색</string>

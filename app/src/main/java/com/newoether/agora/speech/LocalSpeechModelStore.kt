@@ -1,5 +1,7 @@
 package com.newoether.agora.speech
 
+import com.newoether.agora.data.ModelDownloadSource
+
 import android.content.Context
 import android.os.StatFs
 import com.newoether.agora.api.HttpClient
@@ -69,7 +71,7 @@ internal class LocalSpeechModelStore(context: Context, private val scope: Corout
         return model.files.all { File(dir, it.path).let { f -> f.isFile && f.length() == it.size } }
     }
 
-    fun download(model: LocalSpeechModel, source: LocalSpeechSource) {
+    fun download(model: LocalSpeechModel, source: ModelDownloadSource) {
         synchronized(jobs) {
             if (jobs[model.id]?.isActive == true) return
             jobs[model.id] = scope.launch(Dispatchers.IO) {
@@ -99,7 +101,7 @@ internal class LocalSpeechModelStore(context: Context, private val scope: Corout
         set(model, LocalSpeechModelStatus.Missing)
     }
 
-    private suspend fun runDownload(model: LocalSpeechModel, source: LocalSpeechSource) {
+    private suspend fun runDownload(model: LocalSpeechModel, source: ModelDownloadSource) {
         val dir = directory(model)
         File(dir, MARKER).delete()
         val present = model.files.sumOf { file ->
@@ -135,7 +137,7 @@ internal class LocalSpeechModelStore(context: Context, private val scope: Corout
             val before = part.takeIf { it.isFile && it.length() <= file.size }?.length() ?: 0L
             done -= before
             if (before < file.size) {
-                fetch(source.url(model, file), part, file.size) { written ->
+                fetch(source.url(model.repo, model.revision, file.path), part, file.size) { written ->
                     val totalDone = (done + written).coerceIn(0L, model.totalBytes)
                     set(model, LocalSpeechModelStatus.Downloading(totalDone, model.totalBytes))
                 }

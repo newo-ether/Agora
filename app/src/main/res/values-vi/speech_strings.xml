@@ -43,8 +43,7 @@
     <string name="speech_local_model">Mô hình</string>
     <string name="speech_local_model_desc">Mô hình lớn chính xác hơn nhưng chậm hơn</string>
     <string name="speech_download_source">Nguồn tải</string>
-    <string name="speech_download_source_desc">Tệp được kiểm tra bằng SHA-256 cố định</string>
-    <string name="speech_source_hf_mirror">hf-mirror.com (Trung Quốc)</string>
+    <string name="speech_download_source_desc">Áp dụng khi bắt đầu hoặc tiếp tục tải xuống.</string>
     <string name="speech_model_missing">Chưa tải</string>
     <string name="speech_model_missing_desc">%1$s, lưu trên thiết bị này</string>
     <string name="speech_model_downloading">Đang tải</string>
