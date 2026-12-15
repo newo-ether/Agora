@@ -174,9 +174,10 @@ internal fun RecommendedDownloadRow(
         else -> R.string.speech_model_download
     })
     val toggle = if (running) onStop else onStart
-    Column {
+    Column(
+        modifier = Modifier.fillMaxWidth().clickable(enabled = canAct, onClickLabel = action, onClick = toggle),
+    ) {
         SettingsItem(
-            modifier = Modifier.clickable(enabled = canAct, onClickLabel = action, onClick = toggle),
             bottomPadding = if (projector == null) 16.dp else 0.dp,
             headlineContent = { Text(model.title) },
             leadingContent = { Icon(LocalModelIcon, null, tint = MaterialTheme.colorScheme.primary) },
@@ -202,7 +203,8 @@ internal fun RecommendedDownloadRow(
                             }
                         }) { Icon(Icons.Rounded.Close, stringResource(R.string.cancel)) }
                     }
-                    IconButton(enabled = canAct, onClick = toggle) {
+                    // The card owns the press and ripple, including touches on the download icon.
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         Crossfade(targetState = running, animationSpec = tween(250), label = "gguf-download") { busy ->
                             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                                 when {
@@ -212,7 +214,12 @@ internal fun RecommendedDownloadRow(
                                         progress = { (bytes.toFloat() / total).coerceIn(0f, 1f) },
                                         modifier = Modifier.fillMaxSize(), strokeWidth = 2.dp,
                                     )
-                                    else -> Icon(if (bytes > 0) Icons.Rounded.PlayArrow else Icons.Rounded.Download, action)
+                                    else -> Icon(
+                                        if (bytes > 0) Icons.Rounded.PlayArrow else Icons.Rounded.Download,
+                                        action,
+                                        tint = if (canAct) LocalContentColor.current
+                                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                    )
                                 }
                                 if (busy && !verifying) Icon(Icons.Rounded.Pause, action, Modifier.size(14.dp))
                             }

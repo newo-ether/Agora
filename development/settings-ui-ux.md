@@ -424,7 +424,9 @@ sign-out action below the title. Account details remain in Settings.
 Local onboarding and new local chat and embedding editors offer Recommended Models alongside
 the existing file picker. The two welcome buttons share their width. Each editor opens a standard
 Settings child page from a row without a trailing chevron. Keep the two catalogs separate.
-Show the name, quantization and size or progress. Omit repository links, license lines and footer notes. Download directly in the row,
+Show the name, quantization and size or progress. Omit repository links, license lines and footer notes.
+The entire model card, including the download icon and space around Vision, shares one bounded
+ripple clipped to the card shape. Vision and Cancel keep independent actions. Download directly in the row,
 crossfading the action into a circular indicator. Tap the ring to pause, then resume or cancel
 in place. Pause retains partial bytes and Cancel removes them. Offer a default-off Vision pill
 only for chat models with a matching pinned projector. Fade the outlined pill and empty circle

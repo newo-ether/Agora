@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -113,7 +114,14 @@ class RecommendedModelsTest {
             compose.waitUntil(5000) {
                 compose.onAllNodesWithContentDescription("Resume").fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithContentDescription("Resume").performClick()
+            val card = compose.onNode(hasText(model.title) and hasClickAction())
+            val vision = compose.onNodeWithText("Vision +${formatSize(requireNotNull(model.projector).size)}")
+            val bounds = card.fetchSemanticsNode().boundsInRoot
+            val chip = vision.fetchSemanticsNode().boundsInRoot
+            assertTrue(bounds.bottom > chip.bottom)
+            vision.performTouchInput { click() }.assertIsSelected()
+            compose.onNodeWithContentDescription("Resume").assertIsDisplayed()
+            card.performTouchInput { click(Offset((chip.left - bounds.left) / 2, chip.center.y - bounds.top)) }
             val ring = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
             compose.onNode(ring, useUnmergedTree = true).assertIsDisplayed()
             compose.onNodeWithContentDescription("Pause").performClick()
