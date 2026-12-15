@@ -346,6 +346,14 @@ internal fun RemoteConversation(
                 MessageNavigator(
                     navigation, scroll, showRail, !active || switching || interaction.searchActive,
                     barHeight + with(density) { toolsHeight.toDp() }, observe,
+                    // Classify interrupted replies from admitted nodes without fetching remote history.
+                    terminalAnswerIds = if (navigation.indexOpen) remember(state.messageGroups) {
+                        state.messageGroups.filter { group ->
+                            group.stub.status == MessageStatus.ERROR && group.nodes.any {
+                                !it.error && it.activity == null && (it.hasContent ?: (it.textLength > 0))
+                            }
+                        }.mapTo(mutableSetOf()) { it.stub.id }
+                    } else null,
                 )
                 ChatBottomScrollButton(
                     showBottomButton && !navigation.visible,

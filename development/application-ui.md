@@ -2078,7 +2078,11 @@ and seek controller. Previous and next skip everything except real user messages
 Disable the top or bottom action when less than 24 dp remains to that edge, accounting for content padding and the final sentinel.
 
 More → Message Navigation remains available with the buttons off. Its full-screen list renders
-one line per message and observes visible payloads. Omit standalone stop and error labels,
+the selected path in order using stable message IDs. Remote uses only its admitted nodes.
+Determine interrupted reply membership before showing the list. Each row reserves a single
+font-scaled line and a fixed bubble width (86% of usable width, capped at 330 dp), aligned by
+role. Observe previews lazily and fade in only the text. Hydration never resizes the bubble,
+moves the scroll anchor, or disables a pending row. Omit standalone stop and error labels,
 including legacy errors. Keep partial answer text when it arrives. Never use a provider ID as
 a placeholder. Choosing an entry closes the list and seeks
 by message ID, including the offset of an assistant reply inside a turn after hydration. Use a
