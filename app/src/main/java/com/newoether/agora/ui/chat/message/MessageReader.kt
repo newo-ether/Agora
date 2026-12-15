@@ -10,13 +10,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.onSizeChanged
-import com.newoether.agora.R
 import com.newoether.agora.ui.components.smoothSheetBottomPadding
 import com.newoether.agora.util.NoAutoScrollSelectionContainer
 import com.newoether.agora.ui.theme.ChatType
@@ -75,17 +73,13 @@ internal fun BoundedMessageBody(
         val index = blocks.indexOfFirst { (active?.first ?: -1) in it }.coerceAtLeast(0)
         val range = blocks[index]
         val excerpt = source.substring(range)
-        Column {
+        FullMessagePreview(onRead = onSelectText) {
             SearchHighlightedPlainText(
                 text = excerpt,
                 style = style,
                 color = color,
                 spec = spec?.forSourceSlice(range.first, excerpt.length),
-                modifier = Modifier.heightIn(max = 320.dp),
             )
-            TextButton(onClick = onSelectText, colors = ButtonDefaults.textButtonColors(contentColor = color)) {
-                Text(stringResource(R.string.read_full_message))
-            }
         }
     }
 }

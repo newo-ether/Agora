@@ -615,7 +615,9 @@ their own images.
 
 Android bounds the preview for extreme user text. Beyond 8,192 UTF-16 units or a bounded
 measurement overflowing two screens, 4,096 pixels or 100 lines, show a bounded excerpt and
-Read Full Message. Both this action and the long-press Select Text action open the same Select Text
+Read Full Message. Reuse the collapsed Expand preview's 320 dp cap, 64 dp fade and physical-left
+capsule overlay. Keep the label clear even when it wraps. Both this action and the long-press
+Select Text action open the same Select Text
 sheet. Selectable text follows the header divider directly, with no search or copy toolbar.
 Its lazy blocks preserve UTF-16 offsets, surrogate pairs and CRLF, and open at the active
 conversation search match. The message menu's Copy action uses the original text. This path avoids
