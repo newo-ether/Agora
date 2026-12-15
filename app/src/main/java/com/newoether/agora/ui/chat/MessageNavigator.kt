@@ -260,45 +260,59 @@ internal fun NavigationRows(
     val lineHeight = with(LocalDensity.current) { maxOf(style.lineHeight.toDp(), 24.sp.toDp()) }
     val unanswered = stringResource(R.string.message_source_unanswered)
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        val width = minOf(330.dp, maxWidth * 0.86f)
+        val bubbleLimit = minOf(330.dp, maxWidth * 0.86f)
+        val bubbleHeight = lineHeight + 20.dp
+        val compactWidth = minOf(48.dp, bubbleLimit)
+        val shape = RoundedCornerShape(20.dp)
         LazyColumn(Modifier.fillMaxSize(), state = state) {
             items(entries, key = { rows[it].id }) { index ->
                 val row = rows[index]
                 val user = row.participant == Participant.USER
                 val interaction = remember { MutableInteractionSource() }
+                val preview by remember(row.id, observe, unanswered) {
+                    observe(row.id).mapNotNull { it?.navigationPreview(unanswered) }
+                }.collectAsState(initial = null)
+                val text = preview ?: remember(row, unanswered) {
+                    row.navigationPreview(unanswered)?.takeIf { it.isNotEmpty() }
+                }
+                val fill = navigationFill(
+                    active = index == current,
+                    base = if (user) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                )
                 Box(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth().height(maxOf(48.dp, bubbleHeight + 8.dp))
                         .clickable(interactionSource = interaction, indication = null) { onSelect(row) }
                         .padding(vertical = 4.dp),
                     contentAlignment = if (user) Alignment.CenterEnd else Alignment.CenterStart,
                 ) {
-                    Surface(
-                        modifier = Modifier.size(width, lineHeight + 20.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        color = navigationFill(
-                            active = index == current,
-                            base = if (user) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ),
-                        contentColor = if (user) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    // Both layers share the same outside edge. The placeholder never stretches
+                    // to the measured preview width, even when a whole viewport hydrates at once.
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = text == null,
+                        enter = EnterTransition.None,
+                        exit = fadeOut(tween(180)),
                     ) {
-                        // Keep margin presses centered inside the clipped bubble, even while empty.
-                        Box(
-                            Modifier.fillMaxSize().indication(interaction, ripple(bounded = false))
-                                .padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.CenterStart,
+                        Surface(Modifier.size(compactWidth, bubbleHeight), shape, fill.copy(alpha = 0.45f)) {
+                            Spacer(Modifier.fillMaxSize().indication(interaction, ripple(bounded = false)))
+                        }
+                    }
+                    if (text != null) {
+                        val opacity = remember { Animatable(0f) }
+                        LaunchedEffect(Unit) { opacity.animateTo(1f, tween(180)) }
+                        Surface(
+                            modifier = Modifier.height(bubbleHeight).widthIn(min = compactWidth, max = bubbleLimit)
+                                .graphicsLayer { alpha = opacity.value },
+                            shape = shape,
+                            color = fill,
+                            contentColor = if (user) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                         ) {
-                            val preview by remember(row.id, observe, unanswered) {
-                                observe(row.id).mapNotNull { it?.navigationPreview(unanswered) }
-                            }.collectAsState(initial = null)
-                            val text = preview ?: remember(row, unanswered) {
-                                row.navigationPreview(unanswered)?.takeIf { it.isNotEmpty() }
-                            }
-                            if (text != null) {
-                                val opacity = remember { Animatable(0f) }
-                                LaunchedEffect(Unit) { opacity.animateTo(1f, tween(180)) }
+                            Box(
+                                Modifier.fillMaxHeight().indication(interaction, ripple(bounded = false))
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Text(
                                     text.ifEmpty { stringResource(if (user) R.string.navigation_user else R.string.navigation_assistant) },
-                                    modifier = Modifier.graphicsLayer { alpha = opacity.value },
                                     style = style, softWrap = false, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }

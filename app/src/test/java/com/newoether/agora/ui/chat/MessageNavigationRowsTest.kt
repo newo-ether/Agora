@@ -28,7 +28,7 @@ class MessageNavigationRowsTest {
         ChatMessage(id = "$it", text = "", participant = if (it % 2 == 0) Participant.USER else Participant.MODEL)
     }
 
-    @Test fun delayedPreviewsLeaveScrollAnchorAndBubbleBoundsUnchanged() {
+    @Test fun delayedPreviewsFitTheirTextWithoutMovingTheRowsOrTheOutsideEdge() {
         val sources = mutableMapOf<String, MutableStateFlow<ChatMessage?>>()
         var selected: String? = null
         compose.setContent {
@@ -44,18 +44,41 @@ class MessageNavigationRowsTest {
         assertTrue(sources.size < 50)
         assertFalse("400" in sources)
         buttons[0].performClick()
+        compose.mainClock.autoAdvance = false
         compose.runOnIdle {
             assertEquals("800", selected)
-            sources.getValue("800").value = rows[800].copy(text = "Hi")
+            sources.getValue("800").value = rows[800].copy(text = "🥹")
             sources.getValue("801").value = rows[801].copy(text = "消息🙂".repeat(80))
+            sources.getValue("802").value = rows[802].copy(text = "A short question")
+            sources.getValue("803").value = rows[803].copy(text = "🤐")
         }
-        compose.onNodeWithText("Hi").assertExists()
+        fun bubble(text: String) = compose.onNodeWithText(text, useUnmergedTree = true)
+            .onParent().fetchSemanticsNode().boundsInRoot
+        compose.mainClock.advanceTimeBy(96)
+        val duringFade = bubble("🥹")
+        val longDuringFade = bubble("消息🙂".repeat(80))
         assertEquals(initial, bounds())
-        fun bubble() = compose.onNodeWithText("Hi", useUnmergedTree = true).onParent().fetchSemanticsNode().boundsInRoot
-        val short = bubble()
-        compose.runOnIdle { sources.getValue("800").value = rows[800].copy(text = "Hi".repeat(100)) }
-        val long = compose.onNodeWithText("Hi".repeat(100), useUnmergedTree = true).onParent().fetchSemanticsNode().boundsInRoot
-        assertEquals(short, long)
+        compose.mainClock.autoAdvance = true
+        val short = bubble("🥹")
+        val reply = bubble("🤐")
+        val full = bubble("消息🙂".repeat(80))
+        val medium = bubble("A short question")
+        assertEquals(duringFade, short)
+        assertEquals(longDuringFade, full)
+        assertTrue("Single emoji $short", short.width in 48f..72f)
+        assertTrue(short.width < medium.width && medium.width < full.width)
+        assertEquals(initial[0].width * 0.86f, full.width, 1f)
+        assertEquals(initial[0].right, short.right, 0f)
+        assertEquals(initial[1].left, full.left, 0f)
+        assertEquals(full.left, reply.left, 0f)
+        assertEquals(short.height, full.height, 0f)
+        assertEquals(initial, bounds())
+        val longText = "Hi".repeat(160)
+        compose.runOnIdle { sources.getValue("800").value = rows[800].copy(text = longText) }
+        val long = bubble(longText)
+        assertEquals(full.width, long.width, 0f)
+        assertEquals(short.right, long.right, 0f)
+        assertEquals(short.top, long.top, 0f)
         assertEquals(initial, bounds())
     }
 
