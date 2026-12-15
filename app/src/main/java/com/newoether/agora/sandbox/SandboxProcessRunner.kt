@@ -1,5 +1,6 @@
 package com.newoether.agora.sandbox
 
+import com.newoether.agora.util.DebugLog
 import com.newoether.agora.util.SHELL_COMMAND_OUTPUT_MAX_BYTES
 import com.newoether.agora.util.readBoundedShellOutput
 import java.io.File
@@ -35,6 +36,10 @@ internal data class SandboxProcessIdentity(val pid: Int, val startTicks: String,
         }.getOrNull()
     }
 }
+
+/** How long a SIGKILLed process may take to reap before it is abandoned. */
+private const val TERMINATE_GRACE_MS = 5_000L
+private const val TERMINATE_LOG_TAG = "SandboxProcessRunner"
 
 /** Owns process teardown and output draining for both package commands and retained jobs. */
 internal object SandboxProcessRunner {
@@ -151,12 +156,54 @@ internal object SandboxProcessRunner {
         }
     }
 
+
+    /** SIGKILL every descendant of [rootPid], leaves first. Best effort: failures are ignored. */
+    private fun killDescendants(rootPid: Long) {
+        if (rootPid <= 0L) return
+        val children = HashMap<Long, MutableList<Long>>()
+        val dirs = File("/proc").listFiles() ?: return
+        for (dir in dirs) {
+            val pid = dir.name.toLongOrNull() ?: continue
+            val stat = runCatching { File(dir, "stat").readText() }.getOrNull() ?: continue
+            val close = stat.lastIndexOf(')')
+            if (close < 0 || close + 2 >= stat.length) continue
+            val ppid = stat.substring(close + 2).trim().split(Regex("\\s+")).getOrNull(1)?.toLongOrNull() ?: continue
+            children.getOrPut(ppid) { ArrayList() }.add(pid)
+        }
+        val order = ArrayList<Long>()
+        fun walk(pid: Long, depth: Int) {
+            if (depth > 8) return
+            children[pid]?.forEach { child -> walk(child, depth + 1); order.add(child) }
+        }
+        walk(rootPid, 0)
+        for (pid in order.asReversed()) {
+            runCatching {
+                val killer = ProcessBuilder("kill", "-9", pid.toString()).start()
+                killer.waitFor()
+            }
+        }
+    }
+
     private suspend fun terminate(process: Process) = withContext(NonCancellable + Dispatchers.IO) {
         if (runCatching { process.exitValue() }.isSuccess) return@withContext
         process.destroy()
         if (withTimeoutOrNull(2_000) { waitForExit(process) } == null) {
             process.destroyForcibly()
-            waitForExit(process)
+            // SIGKILL is not instantaneous, but it must never be waited for without a bound.
+            // A tracee stuck in uninterruptible IO never reaps, and terminate() runs under
+            // NonCancellable while the caller holds the shared mutation lock, so waiting here
+            // wedges every later command until the app is restarted. Give it a grace period,
+            // then abandon the corpse and let the caller report a timeout.
+            if (withTimeoutOrNull(TERMINATE_GRACE_MS) { waitForExit(process) } == null) {
+                DebugLog.w(TERMINATE_LOG_TAG, "Sandbox process did not reap after SIGKILL; abandoning it")
+                // A setsid'd child leaves the process group, so the group kill above cannot reach it.
+                // Walk /proc and SIGKILL the whole descendant tree, deepest first: an abandoned corpse
+                // that still holds the rootfs is what turns one timeout into a dead sandbox.
+                val rootPid = runCatching {
+                    (Process::class.java.getMethod("pid").invoke(process) as? Long) ?: -1L
+                }.getOrDefault(-1L)
+                killDescendants(rootPid)
+            }
         }
     }
 }

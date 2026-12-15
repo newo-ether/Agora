@@ -37,8 +37,24 @@ internal class SandboxJobStore(
     private val directory: File,
     private val mutationMutex: Mutex,
     private val processBuilder: (String, String) -> ProcessBuilder,
+    /** 0 keeps the old unbounded wait (unit tests); production passes 30_000. */
+    private val queueWaitMs: Long = 0L,
     private val recoverProcess: suspend (SandboxProcessIdentity) -> Unit = {},
 ) {
+    /** Bounded acquisition: poll tryLock instead of suspending on the mutex forever. */
+    private suspend fun acquireMutationLock(timeoutMs: Long): Boolean {
+        if (timeoutMs <= 0L) {
+            mutationMutex.lock()
+            return true
+        }
+        val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            if (mutationMutex.tryLock()) return true
+            kotlinx.coroutines.delay(25)
+        }
+        return mutationMutex.tryLock()
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lifecycleMutex = Mutex()
     private val lock = Any()
@@ -144,7 +160,23 @@ internal class SandboxJobStore(
 
     private suspend fun execute(entry: Entry) {
         try {
-            val result = mutationMutex.withLock {
+            // A job that suspends on the mutation mutex forever is invisible to everyone behind it:
+            // its own timeout has not started, so the queue never advances and nothing says why.
+            // Poll with a bound and fail visibly instead.
+            if (!acquireMutationLock(queueWaitMs)) {
+                synchronized(lock) {
+                    entry.record = entry.record.copy(
+                        state = "failed",
+                        error = "Sandbox busy: another command is still running",
+                        exitCode = -1,
+                        finishedAt = now(),
+                        process = null,
+                    )
+                    runCatching { persist(entry) }
+                }
+                return
+            }
+            val result = try {
                 currentCoroutineContext().ensureActive()
                 val record = synchronized(lock) { entry.record }
                 SandboxProcessRunner.execute(processBuilder(record.command, record.workdir), record.timeoutMs,
@@ -156,6 +188,8 @@ internal class SandboxJobStore(
                         entry.output!!.append(text)
                         if (System.nanoTime() - entry.checkpointNanos >= 1_000_000_000L) persist(entry)
                     } })
+            } finally {
+                mutationMutex.unlock()
             }
             synchronized(lock) {
                 entry.record = entry.record.copy(
