@@ -426,6 +426,7 @@ class AppContainer(
         ChatRuntime(
             application = application,
             appContext = appContext,
+            speechStore = settingsManager.speechRecognition,
             conversations = conversationRepository,
             settings = settingsRepository,
             memoryManager = memoryManager,

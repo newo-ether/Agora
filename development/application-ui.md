@@ -2093,6 +2093,19 @@ remains tappable. Only the rounded message bubble draws the press ripple, includ
 tap lands in the row margin. Reduced Motion skips spatial transitions.
 New touches interrupt a seek. No second scroll owner or blocking overlay is involved.
 
+## 41. Composer voice input
+
+Main chat and Remote share the process-owned microphone controller. Explicit dictation starts
+a microphone foreground service while the app is visible. Recording and transcription survive
+backgrounding, page disposal and Activity recreation within the same process. The notification
+can stop recording into a draft or cancel the current session. Stale actions cannot affect a
+later recording. Keep settings tests page-bound and Voice Chat on its own call lifecycle.
+
+Deliver each transcript once to its original loaded composer. If the owner is away, retain the
+result in memory until it returns. Only an explicit Send with unchanged draft text, unchanged
+attachment selection and an eligible target may submit automatically. Otherwise insert into the
+draft. Cancellation discards in-flight results. Never restart microphone capture on process startup.
+
 ## 15. Verification
 
 Focused verification must cover the onboarding action's fixed 32 dp inset and 48 dp height, absence

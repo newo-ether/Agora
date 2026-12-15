@@ -15,6 +15,7 @@ import com.newoether.agora.speech.SpeechAudioFormat
 import com.newoether.agora.speech.SpeechCaptureSession
 import com.newoether.agora.speech.SpeechCaptureSessions
 import com.newoether.agora.speech.SpeechCloudPresets
+import com.newoether.agora.speech.SpeechInputService
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,9 +47,15 @@ data class SpeechLevels(
 
 /** Composer voice-input phase. Both active phases are bound to the composer that started them. */
 sealed interface SpeechInputState {
+    // Settings tests are page-bound and never own a foreground notification.
+    val sessionId: String? get() = null
     data object Idle : SpeechInputState
-    data class Recording(val ownerId: String) : SpeechInputState
-    data class Transcribing(val ownerId: String) : SpeechInputState
+    data class Recording(val ownerId: String, override val sessionId: String? = null) : SpeechInputState
+    data class Transcribing(
+        val ownerId: String,
+        override val sessionId: String? = null,
+        val sendPending: Boolean = false,
+    ) : SpeechInputState
 
     val activeOwnerId: String?
         get() = when (this) {
@@ -60,8 +67,8 @@ sealed interface SpeechInputState {
 
 /**
  * Speech-recognition settings plus the single composer capture session. Only one session can
- * exist process-wide because the microphone is exclusive. Results are delivered through the
- * callback given to [finish] (or [start] for the auto-stop at the duration cap) on the main thread.
+ * exist process-wide because the microphone is exclusive. Composer results wait for their
+ * original owner without retaining an Activity, input field or submit callback.
  */
 class SpeechInputController internal constructor(
     context: Context,
@@ -133,13 +140,48 @@ class SpeechInputController internal constructor(
         scope.launch { store.delete(id) }
     }
 
-    /**
-     * Starts capture for [ownerId]. Caller must already hold RECORD_AUDIO. [onAutoStop] receives
-     * the transcript when capture hits the duration cap; it goes to the draft, never auto-sends.
-     */
-    fun start(ownerId: String, onAutoStop: (ownerId: String, text: String) -> Unit): Boolean {
+    internal data class SendDraft(val text: String, val attachmentIds: List<String>)
+    internal data class Transcript(val text: String, val sendDraft: SendDraft?)
+    private val results = MutableStateFlow<Map<String, Transcript>>(emptyMap())
+    internal val pending = results.asStateFlow()
+
+    internal fun takeTranscript(ownerId: String): Transcript? {
+        val result = results.value[ownerId] ?: return null
+        results.value = results.value - ownerId
+        return result
+    }
+
+    private fun queueTranscript(ownerId: String, text: String, sendDraft: SendDraft? = null) {
+        results.value = results.value + (ownerId to Transcript(text, sendDraft))
+    }
+
+    internal fun start(ownerId: String): Boolean {
+        if (ownerId in results.value) return false
         val config = settings.value.takeIf { it.usable }?.active ?: return false
-        return startWithConfig(ownerId, config, onAutoStop)
+        val id = java.util.UUID.randomUUID().toString()
+        if (!startWithConfig(ownerId, config, { owner, text -> queueTranscript(owner, text) }, sessionId = id)) return false
+        return try {
+            SpeechInputService.start(appContext, id)
+            true
+        } catch (error: RuntimeException) {
+            onForegroundFailure(id, error)
+            false
+        }
+    }
+
+    internal fun onForegroundFailure(id: String, error: Throwable) {
+        if (state.value.sessionId != id) return
+        if (state.value is SpeechInputState.Recording) {
+            cancelAll("foreground_service_failed")
+            reportFailure(error)
+        } else DebugLog.w(TAG, "Foreground service failed during transcription", error)
+    }
+
+    internal fun finishComposer(ownerId: String, sendDraft: SendDraft? = null) {
+        if (state.value.sessionId == null) return
+        finish(ownerId, sendPending = sendDraft != null) { owner, text ->
+            queueTranscript(owner, text, sendDraft)
+        }
     }
 
     /**
@@ -152,6 +194,7 @@ class SpeechInputController internal constructor(
         onAutoStop: (ownerId: String, text: String) -> Unit,
         onAutoEmpty: (() -> Unit)? = null,
         onAutoError: ((String) -> Unit)? = null,
+        sessionId: String? = null,
     ): Boolean {
         if (_state.value != SpeechInputState.Idle) return false
         peak.set(0f)
@@ -170,7 +213,7 @@ class SpeechInputController internal constructor(
         session = created
         // The system recognizer manages audio focus itself.
         if (config.type != SpeechEngineType.SYSTEM) requestFocus()
-        _state.value = SpeechInputState.Recording(ownerId)
+        _state.value = SpeechInputState.Recording(ownerId, sessionId)
         val startedAt = System.nanoTime()
         _levels.value = SpeechLevels(startNanos = startedAt)
         val maxDurationMs = if (config.type == SpeechEngineType.CLOUD) {
@@ -204,6 +247,7 @@ class SpeechInputController internal constructor(
         ownerId: String,
         onEmpty: (() -> Unit)? = null,
         onError: ((String) -> Unit)? = null,
+        sendPending: Boolean = false,
         onText: (ownerId: String, text: String) -> Unit,
     ) {
         val current = _state.value as? SpeechInputState.Recording ?: return
@@ -211,7 +255,7 @@ class SpeechInputController internal constructor(
         val active = session ?: return
         stopTicking()
         abandonFocus()
-        _state.value = SpeechInputState.Transcribing(ownerId)
+        _state.value = SpeechInputState.Transcribing(ownerId, current.sessionId, sendPending)
         transcribeJob = scope.launch(Dispatchers.Main.immediate) {
             val result = runCatching { active.finish() }
             if (session !== active) return@launch
@@ -248,10 +292,12 @@ class SpeechInputController internal constructor(
         if (_state.value != SpeechInputState.Idle) DebugLog.w(TAG, "capture cancelled: $reason")
         stopTicking()
         abandonFocus()
+        // A cancelled finish can resume immediately on Main. Revoke its ownership first.
+        val active = session
+        session = null
         transcribeJob?.cancel()
         transcribeJob = null
-        session?.cancel()
-        session = null
+        active?.cancel()
         _state.value = SpeechInputState.Idle
         _levels.value = SpeechLevels()
         _elapsedMs.value = 0L

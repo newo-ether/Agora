@@ -35,6 +35,7 @@ import java.io.File
 class ChatRuntime(
     application: Application,
     appContext: Context,
+    speechStore: com.newoether.agora.data.SpeechRecognitionSettingsStore,
     conversations: ConversationRepository,
     settings: SettingsRepository,
     memoryManager: MemoryManager,
@@ -65,6 +66,14 @@ class ChatRuntime(
 
     /** Runtime-wide messages every connected client may show (for example RAG cache prompts). */
     val snackbarEvents: SharedFlow<SnackbarEvent> = _snackbarEvents.asSharedFlow()
+
+    // One phone microphone owner across Activity recreation. Headless clients never initialize it.
+    internal val speechInput by lazy {
+        SpeechInputController(
+            appContext, speechStore,
+            CoroutineScope(scope.coroutineContext + kotlinx.coroutines.Dispatchers.Main.immediate),
+        ) { _snackbarEvents.tryEmit(SnackbarEvent(it)) }
+    }
 
     /** Embedding subsystem: model CRUD + RAG cache + single-message indexing + key resolution. */
     val ragManager = RagManager(

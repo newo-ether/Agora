@@ -152,6 +152,11 @@
             android:foregroundServiceType="mediaProjection"
             android:exported="false" />
 
+        <service
+            android:name=".speech.SpeechInputService"
+            android:foregroundServiceType="microphone"
+            android:exported="false" />
+
         <!-- Keeps the microphone and the call notification alive while a Voice Chat runs in the background. -->
         <service
             android:name=".speech.VoiceCallService"

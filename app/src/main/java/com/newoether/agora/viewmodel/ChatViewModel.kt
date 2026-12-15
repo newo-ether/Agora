@@ -131,12 +131,7 @@ class ChatViewModel(
     /** Process-scoped embedding subsystem owned by [ChatRuntime]. */
     val ragManager: RagManager = chatRuntime.ragManager
     /** Speech-recognition settings and the composer's single microphone session. */
-    val speechInput = SpeechInputController(
-        context = appContext,
-        store = settingsManager.speechRecognition,
-        scope = viewModelScope,
-        emitSnackbar = { emitSnackbar(it) },
-    )
+    val speechInput = chatRuntime.speechInput
     /** Text-to-speech settings and the single assistant playback session. */
     val speechOutput = SpeechOutputController(
         context = appContext,
@@ -257,7 +252,6 @@ class ChatViewModel(
         chatRuntime.requestBuilder.extraSystemPromptProvider = null
         dataControl.destroy()
         voiceChat.release()
-        speechInput.cancelAll()
         speechOutput.releaseAll()
         shellMarkdownMedia.release()
     }

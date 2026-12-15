@@ -282,11 +282,17 @@ internal fun ChatBottomBar(
     LaunchedEffect(openAiServiceTierAvailable) {
         if (!openAiServiceTierAvailable) showOpenAiServiceTierSheet = false
     }
-    val voice = rememberComposerVoice(composerOwnerId, enabled = composerSnapshot.loaded && !submission.isFrozen) {
-        textFieldState.insertTranscript(it)
-    }
-    val latestSnapshot by rememberUpdatedState(composerSnapshot)
     val voiceCanSend = composerSnapshot.loaded && isModelValid && !isSwitching && !isStopping && !submission.isFrozen
+    val voice = rememberComposerVoice(
+        composerOwnerId, composerSnapshot.loaded && !isSwitching && !submission.isFrozen,
+        textFieldState, composerSnapshot.attachments, voiceCanSend,
+    ) {
+        submissionController.submit(
+            ownerId = composerOwnerId,
+            text = textFieldState.text.toString(),
+            attachmentIds = composerSnapshot.attachments.map { it.localId },
+        )
+    }
     ChatComposerLayout(
         textFieldState = textFieldState,
         focusRequester = focusRequester,
@@ -523,15 +529,7 @@ internal fun ChatBottomBar(
                     ComposerVoiceSendAction(
                         isActionable = active.phase == ComposerVoicePhase.RECORDING && voiceCanSend,
                         isBusy = active.sendPending,
-                        onClick = {
-                            active.finishAndSend {
-                                submissionController.submit(
-                                    ownerId = composerOwnerId,
-                                    text = textFieldState.text.toString(),
-                                    attachmentIds = latestSnapshot.attachments.map { it.localId },
-                                )
-                            }
-                        },
+                        onClick = active.finishAndSend,
                     )
                 },
                 voiceChatEntry = voiceChatEntry,
