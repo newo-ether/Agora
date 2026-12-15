@@ -33,4 +33,5 @@ internal data class WebUiComposerState(
     val systemPrompts: List<SystemPromptEntry> = emptyList(),
     val activeSystemPromptId: String? = null,
     val sandboxAttachments: Boolean = false,
+    val delivery: com.newoether.agora.viewmodel.AttachmentPolicy? = null,
 )

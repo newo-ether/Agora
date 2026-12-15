@@ -53,3 +53,24 @@ internal class ComposerOwnerSession {
         return next
     }
 }
+
+internal suspend fun ComposerDraftController.reloadAndMergeLocked(ownerId: String, session: ComposerOwnerSession) {
+    val current = session.state.value
+    val loadedDraft = load(ownerId).toSnapshot()
+    val textProjectionVersion = current.textProjectionVersion +
+        if (loadedDraft.text != current.text) 1L else 0L
+    val loaded = loadedDraft.copy(textProjectionVersion = textProjectionVersion)
+    val remaining = loaded.attachments.associateByTo(linkedMapOf()) { it.localId }
+    val merged = buildList {
+        session.state.value.attachments.forEach { attachment ->
+            if (attachment.localId in session.transientAttachmentIds) {
+                add(attachment)
+            } else {
+                remaining.remove(attachment.localId)?.let(::add)
+            }
+        }
+        addAll(remaining.values)
+    }
+    session.durable = loaded
+    session.publish(loaded.copy(attachments = merged))
+}

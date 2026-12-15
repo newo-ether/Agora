@@ -580,4 +580,22 @@
     <string name="install_guide_run_command">Скопируйте и выполните команду</string>
     <string name="conch_guide_finish">Добавьте устройство, указав адрес службы и ключ API из установщика.</string>
     <string name="filo_guide_finish">По запросу выберите учётную запись Windows и источники. Затем добавьте устройство, указав URL службы и токен доступа из установщика.</string>
+    <string name="delivery_title">Способ отправки</string>
+    <string name="delivery_link">Ссылка в песочнице</string>
+    <string name="delivery_image">Встроить изображение</string>
+    <string name="delivery_frames">Встроить кадры</string>
+    <string name="delivery_pages">Встроить страницы</string>
+    <string name="delivery_text">Встроить текст</string>
+    <string name="delivery_files">Другие файлы</string>
+    <string name="delivery_pending">Проверить</string>
+    <string name="delivery_apply">Применить</string>
+    <string name="delivery_page_count">Страниц: %1$d</string>
+    <string name="delivery_frame_count">Кадров: %1$d</string>
+    <string name="delivery_default">Только для новых вложений. Ссылка передаёт путь и сведения о файле. Инструменты могут прочитать весь оригинал.</string>
+    <string name="delivery_off">Песочница отключена. Доступно только встраивание. Настройки ссылок сохранены.</string>
+    <string name="delivery_blocked">Ссылка недоступна. Восстановите доступ, смените способ отправки или удалите вложение.</string>
+    <string name="delivery_whole">Инструменты могут прочитать весь оригинал, включая звук и невыбранные страницы.</string>
+    <string name="delivery_silent">Кадры не содержат звука.</string>
+    <string name="delivery_vision">Добавьте проектор для изображений или смените модель.</string>
+    <string name="delivery_failed">Ошибка изменения. Повторите попытку или заново добавьте оригинал.</string>
 </resources>

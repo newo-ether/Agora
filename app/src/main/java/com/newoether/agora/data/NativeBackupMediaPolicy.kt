@@ -287,6 +287,7 @@ internal object NativeBackupMediaPolicy {
         return copy(
             uri = primary?.second.orEmpty(),
             localPath = primary?.first,
+            draftOriginal = draftOriginal?.let(rewritePath),
             processedFrames = frames,
             preRenderedPaths = pages,
             imageArtifacts = artifacts,

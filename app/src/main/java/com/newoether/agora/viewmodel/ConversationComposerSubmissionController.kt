@@ -258,6 +258,7 @@ internal class ConversationComposerSubmissionController(
             composers.awaitProcessing(request.ownerId, request.attachmentIds.toSet())
             markStage("resolve-ready-attachments")
             val settledComposer = composers.state(request.ownerId).value
+            if (!composers.canSend(settledComposer.attachments)) return
             val acceptedAdmission = admission.withSettledComposerDraft(
                 acceptedText = request.text,
                 settledAttachments = settledComposer.attachments,
@@ -274,7 +275,7 @@ internal class ConversationComposerSubmissionController(
                         }
                     } + request.inlineAttachments
                 ).map { attachment ->
-                    attachment.copy(storage = attachment.storage.transferForSend())
+                    attachment.copy(storage = attachment.storage.transferForSend(), draftOriginal = null, originalMimeType = null)
                 }
             if (request.text.isBlank() && readyAttachments.isEmpty()) return
             if (!startSubmitting(owner, request)) return

@@ -224,6 +224,7 @@ internal fun VoiceChatComposerBackdrop(
     val hasVision = state.liveVisionMode != LiveVisionMode.OFF
     if (!hasVision && attachments.isEmpty()) return
     AttachmentPreviewRow(
+            delivery = rememberDeliveryOwner(composerOwnerId, composerController),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.Bottom,
             edgeFade = true,

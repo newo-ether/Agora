@@ -1,5 +1,8 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.viewmodel.canReconfigure
+import com.newoether.agora.viewmodel.canEmbed
+
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.ConversationSettings
@@ -264,6 +267,15 @@ internal class WebUiSync(
                                             },
                                             it.attachments.map { attachment ->
                                                 buildJsonObject {
+                                                    val mode = it.delivery
+                                                    put("canChange", mode != null && attachment.canReconfigure())
+                                                    put("canLink", mode?.links == true)
+                                                    put("canEmbed", attachment.canEmbed() && (attachment.type == "file" || mode?.vision != false))
+                                                    put("blocked", mode?.conflict(attachment) == true)
+                                                    put("lazyPages", (attachment.pageCount ?: 0) > com.newoether.agora.viewmodel.PDF_EAGER_PAGES)
+                                                    attachment.originalPages?.let { selected ->
+                                                        put("originalPages", JsonArray(selected.sorted().map(::JsonPrimitive)))
+                                                    }
                                                     put("id", attachment.localId)
                                                     put("type", attachment.type)
                                                     put("name", attachment.fileName)
@@ -482,7 +494,7 @@ internal class WebUiSync(
                         "edit", "regenerate", "recompact" -> launch { session.rowCommand(command, visiblePath.value) }
                         "session_tools", "session_tool_toggle" ->
                             dispatchWebUiSessionToolsCommand(command, connectionId, session, connectionJob, outbound)
-                        "attachment_remove", "attachment_retry", "attachment_pdf", "attachment_video" ->
+                        "attachment_remove", "attachment_retry", "attachment_pdf", "attachment_video", "attachment_embed", "attachment_link" ->
                             session.attachmentCommand(command)
                         "setting" -> session.settingCommand(command)
                         "advanced", "compact", "system_prompt" -> session.editorCommand(command)

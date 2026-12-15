@@ -75,6 +75,13 @@ layout, states, density, or interaction design has been approved.
   relay-owned caching, negotiate relay policy, add block-level breakpoints, or retry with altered
   cache parameters. Provider settings must reach every applicable request caller.
 
+## Generation attachments
+
+- Above Image Quality, use one immediate-save dropdown row each for photos, videos, PDF and other files.
+  Hide link choices while the sandbox is unavailable. Show the effective inline defaults when disabled.
+- The composer uses secondary pills for per-attachment changes. Selecting a thumbnail still previews it.
+  The draft sheet uses explicit Apply. Dismissal leaves the draft and defaults unchanged.
+
 ## Generation image quality
 - Generation places its immediate-save Image Quality group last, after generation parameters.
   Its whole-row Quality Mode SettingsItem has a leading image icon, title,

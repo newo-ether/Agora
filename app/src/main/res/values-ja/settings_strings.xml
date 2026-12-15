@@ -580,4 +580,22 @@
     <string name="install_guide_run_command">コマンドをコピーして実行する</string>
     <string name="conch_guide_finish">インストーラーが表示したサービスアドレスと API キーでデバイスを追加します。</string>
     <string name="filo_guide_finish">指示に従って Windows アカウントと接続元を選び、インストーラーが表示したサービス URL とアクセストークンでデバイスを追加します。</string>
+    <string name="delivery_title">送信方法</string>
+    <string name="delivery_link">サンドボックスリンク</string>
+    <string name="delivery_image">画像を埋め込む</string>
+    <string name="delivery_frames">フレームを埋め込む</string>
+    <string name="delivery_pages">ページを埋め込む</string>
+    <string name="delivery_text">テキストを埋め込む</string>
+    <string name="delivery_files">その他のファイル</string>
+    <string name="delivery_pending">要確認</string>
+    <string name="delivery_apply">適用</string>
+    <string name="delivery_page_count">%1$d ページ</string>
+    <string name="delivery_frame_count">%1$d フレーム</string>
+    <string name="delivery_default">新しい添付にのみ適用。リンクはパスとファイル情報を送り、ツールは原本全体を読めます。</string>
+    <string name="delivery_off">サンドボックスはオフです。新規添付は埋め込みのみ。リンク設定は保持されます。</string>
+    <string name="delivery_blocked">リンクを使用できません。アクセスを復元するか、送信方法を変更するか、添付を削除してください。</string>
+    <string name="delivery_whole">ツールは未選択のページや音声を含む原本全体を読めます。</string>
+    <string name="delivery_silent">フレームに音声は含まれません。</string>
+    <string name="delivery_vision">視覚機能が必要です。ビジョンプロジェクターを追加するかモデルを変更してください。</string>
+    <string name="delivery_failed">変更できません。再試行するか原本を再度添付してください。</string>
 </resources>

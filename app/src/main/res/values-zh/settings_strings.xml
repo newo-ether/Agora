@@ -597,4 +597,22 @@
     <string name="install_guide_run_command">复制并执行命令</string>
     <string name="conch_guide_finish">用安装程序给出的服务地址和 API 密钥添加设备。</string>
     <string name="filo_guide_finish">按提示选择 Windows 账户和来源，然后用安装程序给出的服务 URL 和访问令牌添加设备。</string>
+    <string name="delivery_title">发送方式</string>
+    <string name="delivery_link">沙箱链接</string>
+    <string name="delivery_image">内嵌图片</string>
+    <string name="delivery_frames">内嵌视频帧</string>
+    <string name="delivery_pages">内嵌页面</string>
+    <string name="delivery_text">内嵌文本</string>
+    <string name="delivery_files">其他文件</string>
+    <string name="delivery_pending">待处理</string>
+    <string name="delivery_apply">应用</string>
+    <string name="delivery_page_count">%1$d 页</string>
+    <string name="delivery_frame_count">%1$d 帧</string>
+    <string name="delivery_default">只影响新添加的附件。链接仅发送路径和文件信息，工具可读取完整原件。</string>
+    <string name="delivery_off">沙箱已关闭，新附件只能内嵌。已保留链接偏好。</string>
+    <string name="delivery_blocked">链接不可用。请恢复沙箱访问、更改发送方式或移除附件。</string>
+    <string name="delivery_whole">工具可读取完整原件，包括未选页面或音频。</string>
+    <string name="delivery_silent">视频帧不包含声音。</string>
+    <string name="delivery_vision">当前模型需要视觉支持。请添加视觉组件或切换模型。</string>
+    <string name="delivery_failed">修改失败，请重试或重新添加原件。</string>
 </resources>

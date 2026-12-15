@@ -416,6 +416,7 @@ internal class AttachmentImportProcessor(
         }
         return ProcessResult.Ready(
             attachment = attachment.copy(
+                originalPages = selection?.toSet(),
                 selectedPages = pages.indices.toSet(),
                 preRenderedPaths = pages,
                 pixelWidth = artifacts.first().width,
@@ -464,7 +465,13 @@ internal class AttachmentImportProcessor(
         // Resolve display data through the ordinary owners, keeping the sandbox original byte-exact.
         val resolved = when (attachment.type) {
             "image" -> snapshotSandboxImage(attachment, stagedFile, outputOwner)
-            "pdf" -> processPdf(attachment, stagedFile.absolutePath, outputOwner)
+            "pdf" -> {
+                // A link exposes the whole file. Keep only a cover for display on new imports.
+                val preview = if (attachment.selectedPages == null) {
+                    attachment.copy(selectedPages = setOf(0))
+                } else attachment
+                processPdf(preview, stagedFile.absolutePath, outputOwner)
+            }
             // Sandbox videos stay original files: the Provider request carries only the sandbox
             // path, so slicing frames for the request would be wasted work.
             "video" -> ProcessResult.Ready(attachment.copy(importState = AttachmentImportState.READY))
@@ -489,6 +496,8 @@ internal class AttachmentImportProcessor(
                     published = true
                     ProcessResult.Ready(
                         attachment = resolved.attachment.copy(
+                            // The cover is display-only. Restore the last inline page selection on return.
+                            originalPages = attachment.originalPages,
                             fileName = fileName, fileSize = copy.bytesCopied,
                             localPath = target.absolutePath, sandboxPath = "/home/agora/$relativePath",
                         ),

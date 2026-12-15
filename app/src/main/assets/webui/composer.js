@@ -300,12 +300,16 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
   // (`menuAnchor(enabled = true)`); only the items inside its menu carry their own gates.
   const editable = composerReady && phase === "IDLE";
   useEffect(() => { setAddOpen(false); }, [state.openId, state.connectionId]);
+  const [delivery, setDelivery] = useState(null);
+  const changing = editable && delivery && delivery.connectionId === state.connectionId &&
+    delivery.seq === state.composer?.seq && attachments.find(a => a.canChange && a.id === delivery.id);
+  const deliveryBlocked = attachments.some(a => a.blocked);
   const viewedId = viewer?.file?.id ?? viewer?.items?.[viewer.index]?.id;
   const currentViewer = viewer && viewer.connectionId === state.connectionId && viewer.seq === state.composer?.seq &&
     attachments.some(a => a.id === viewedId && !a.unavailable);
   useEffect(() => { if (viewer && !currentViewer) setViewer(null); }, [viewer, currentViewer]);
-  const pending = state.connected && phase === "IDLE" && (attachments.find(a => a.type === "pdf" && a.state === "PROCESSING" && a.pageCount > 0 && a.selectedPages == null)
-    ?? attachments.find(a => a.type === "video" && a.state === "PROCESSING" && a.staged && a.frameCount == null));
+  const pending = state.connected && phase === "IDLE" && (attachments.find(a => a.storage !== "LOCAL_SANDBOX_PENDING" && a.type === "pdf" && a.state === "PROCESSING" && a.pageCount > 0 && a.selectedPages == null)
+    ?? attachments.find(a => a.storage !== "LOCAL_SANDBOX_PENDING" && a.type === "video" && a.state === "PROCESSING" && a.staged && a.frameCount == null));
   function choose(kind) {
     const node = picker.current;
     pickerTarget.current = { target: sync.attachmentTarget(), forced: state.composer?.sandboxAttachments ? "sandbox" : kind === "videos" ? "video" : kind === "files" ? null : "image" };
@@ -325,7 +329,7 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
   }
   const actionable = composerReady && !admitted.length && !pendingPastes.some(item => item.uploading || item.queued) && !state.pendingAction && !state.composer.stopping &&
     !["loading", "failed", "deleted"].includes(state.openStatus) &&
-    (waiting || (phase === "IDLE" && (stop || ((state.text.trim() || attachments.length || canDrain) && state.composer.modelValid))));
+    (waiting || (phase === "IDLE" && (stop || ((state.text.trim() || attachments.length || canDrain) && !deliveryBlocked && state.composer.modelValid))));
   function submit() {
     if (actionable) {
       if (stop && !busy) sync.stopGeneration();
@@ -596,9 +600,10 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
         </div>
         <div class="composer-input-clip" ref=${inputClip}>
         <div class="composer-input-content" ref=${inputContent}>
+        ${deliveryBlocked && html`<div role="status" class="delivery-warning">${t.resolveMode}</div>`}
         ${tiles.length > 0 && html`<div class="attachment-row edge-fade-x" aria-label=${t.attachments}>
           ${tiles.map(a => html`<${AttachmentTile} key=${`${state.connectionId}:${state.composer?.seq}:${a.id}`}
-            attachment=${a} editable=${editable} onPreview=${() => preview(a)} />`)}
+            attachment=${a} editable=${editable} onDelivery=${() => setDelivery({ ...sync.attachmentTarget(), id: a.id })} onPreview=${() => preview(a)} />`)}
         </div>`}
         <input class="attachment-input" type="file" ref=${picker} onChange=${event => {
           const captured = pickerTarget.current;
@@ -757,6 +762,8 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
         state=${state} target=${toolPanel} focusReturn=${toolsButton} onClose=${() => setToolPanel(null)} />`}
       ${validEditor && !retainedTools && html`<${ConversationEditor} key=${`${editor.connectionId}:${editor.seq}:${editor.kind}`} MoreMenu=${MoreMenu}
         editor=${editor} state=${state} focusReturn=${toolsButton} onClose=${() => setEditor(null)} />`}
+      ${!pending && changing && html`<${AttachmentEditor} key=${"delivery:" + changing.id} attachment=${changing} editable=${editable}
+        onClose=${() => setDelivery(null)} />`}
       ${pending && html`<${AttachmentEditor} key=${`${state.connectionId}:${state.composer.seq}:${pending.id}`} attachment=${pending} editable=${editable}
         onPreview=${index => setViewer({ ...sync.attachmentTarget(), items: Array.from({ length: pending.pagePreviewCount }, (_, i) => ({ ...pending, kind: "page", index: i })), index })} />`}
       ${currentViewer && html`<${AttachmentViewer} viewer=${viewer}

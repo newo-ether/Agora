@@ -585,4 +585,22 @@
     <string name="install_guide_run_command">複製並執行指令</string>
     <string name="conch_guide_finish">使用安裝程式提供的服務位址和 API 金鑰新增裝置。</string>
     <string name="filo_guide_finish">依提示選擇 Windows 帳戶和來源，然後使用安裝程式提供的服務 URL 和存取權杖新增裝置。</string>
+    <string name="delivery_title">傳送方式</string>
+    <string name="delivery_link">沙箱連結</string>
+    <string name="delivery_image">內嵌圖片</string>
+    <string name="delivery_frames">內嵌影格</string>
+    <string name="delivery_pages">內嵌頁面</string>
+    <string name="delivery_text">內嵌文字</string>
+    <string name="delivery_files">其他檔案</string>
+    <string name="delivery_pending">待處理</string>
+    <string name="delivery_apply">套用</string>
+    <string name="delivery_page_count">%1$d 頁</string>
+    <string name="delivery_frame_count">%1$d 幀</string>
+    <string name="delivery_default">僅影響新附件。連結只傳送路徑與檔案資訊，工具可讀取完整原檔。</string>
+    <string name="delivery_off">沙箱已關閉，新附件只能內嵌。已保留連結偏好。</string>
+    <string name="delivery_blocked">連結無法使用。請恢復沙箱存取、變更傳送方式或移除附件。</string>
+    <string name="delivery_whole">工具可讀取完整原檔，包括未選頁面或音訊。</string>
+    <string name="delivery_silent">影格不含聲音。</string>
+    <string name="delivery_vision">此模型需要視覺支援。請新增視覺元件或切換模型。</string>
+    <string name="delivery_failed">修改失敗，請重試或重新加入原檔。</string>
 </resources>

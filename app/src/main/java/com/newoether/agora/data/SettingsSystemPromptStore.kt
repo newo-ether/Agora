@@ -57,6 +57,7 @@ internal class SettingsSystemPromptStore(
         dataStore.edit { prefs ->
             val firstLaunchMissing = prefs[FIRST_LAUNCH_TIME] == null
             val looksLikeFreshInstall = firstLaunchMissing && prefs[ONBOARDING_COMPLETED] != true
+            if (looksLikeFreshInstall) SettingsAttachmentStore.initializeFresh(prefs)
             if (firstLaunchMissing) prefs[FIRST_LAUNCH_TIME] = now
             val current = runCatching { read(prefs) }.getOrDefault(emptyList())
             val migrated = migrateSystemPromptsOnStartup(current, locale)

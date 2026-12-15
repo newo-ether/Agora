@@ -106,6 +106,7 @@ class ChatViewModel(
         scope = viewModelScope,
         drafts = composerDrafts,
         processor = attachmentProcessor,
+        policy = { activeAttachmentPolicy() }, policyChanges = { attachmentPolicyFlow() },
         sandboxHomeDir = {
             sandboxFactory?.takeIf { it.isAvailable() }?.let {
                 File(application.filesDir, "sandbox-home")
@@ -236,7 +237,9 @@ class ChatViewModel(
 
     /** Local Sandbox attachments need the toggle on and a rootfs that is actually installed. */
     val sandboxAttachmentReady: Boolean
-        get() = settings.sandboxEnabled.value && sandboxManager?.isAvailableSync() == true
+        get() = settings.sandboxEnabled.value && sandboxManager?.let {
+            !it.isInstallingRootfs.value && it.isAvailableSync()
+        } == true
     val mcpServerSnapshots: StateFlow<Map<String, com.newoether.agora.mcp.McpServerSnapshot>>
         get() = mcpRegistry.snapshots
 

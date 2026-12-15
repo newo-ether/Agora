@@ -621,12 +621,18 @@ scaling, compression, frame extraction, PDF rendering, file text read, or additi
 Provider file reads, Base64, JSON serialization, and upload remain request encoding after accepted
 input and are not attachment import work.
 
-When Local Sandbox is enabled and available at admission, every new attachment (including camera,
-picker, clipboard and browser image/PDF/video/text files) is a sandbox file. Import preserves the
-original bytes at `/home/agora/attachments/<id>/<name>`. Storage ownership does not bypass the ordinary
-attachment MIME classification, PDF page selection, bounded text resolution, or
-Composer/message/full-screen/WebUI preview. A Sandbox video is the one exception to derived display
-work: it stays the original file with no frame extraction, reaches `READY` without slice configuration,
+At admission, resolve the attachment type and its independent default in Generation → Attachments.
+New installations embed images and prefer links for videos, PDFs and other files. Existing installations
+inherit the former global choice, including its implicit link default. The Local Sandbox must be enabled,
+installed and available to select a link. Disabling it makes new supported content inline and preserves
+preferences. An unavailable requested link or incompatible draft blocks submission until resolved.
+Every composer tile can retain its own choice. Apply changes just that draft item, preserving its id,
+order and immutable staged source. Never reproject historical or queued inputs from current preferences.
+Link import preserves the original bytes at `/home/agora/attachments/<id>/<name>`. A linked PDF
+uses its first page as a cover and exposes the entire document to tools. Inline PDFs above 24 pages use
+lazy Android page thumbnails and rasterize only selected pages for dispatch. Video automatic frame
+counts stop at 16, without changing the manual selection range.
+A linked video skips model frame extraction: it stays the original file with no frame extraction, reaches `READY` without slice configuration,
 never opens the slice dialog, and writes no frame artifact, because Provider requests carry only its
 sandbox path. Its tile, the message tile and the Markdown video card each show one display-only
 poster frame decoded by `MediaMetadataRetriever` into an in-memory cache of 16 entries at most

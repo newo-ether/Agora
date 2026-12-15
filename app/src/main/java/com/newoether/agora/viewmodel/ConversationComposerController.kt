@@ -24,6 +24,8 @@ internal class ConversationComposerController(
     private val drafts: ComposerDraftController,
     private val processor: AttachmentImportProcessor,
     private val sandboxHomeDir: () -> File? = { null },
+    private val policy: (() -> AttachmentPolicy)? = null,
+    val policyChanges: (() -> kotlinx.coroutines.flow.Flow<AttachmentPolicy>)? = null,
 ) {
     private val sessionsMutex = Mutex()
     private val sessions = java.util.concurrent.ConcurrentHashMap<String, ComposerOwnerSession>()
@@ -94,6 +96,8 @@ internal class ConversationComposerController(
         checkNotNull(sessions[ownerId]) { "Composer owner is not admitted" }.state
     }
 
+    fun attachmentPolicy(): AttachmentPolicy? = policy?.invoke()
+
     suspend fun freezeSubmission(
         ownerId: String, requestId: Long, text: String, attachmentIds: List<String>,
     ): ConversationComposerSnapshot? = withSession(ownerId) { session ->
@@ -105,9 +109,10 @@ internal class ConversationComposerController(
                     return@withLock null
                 }
                 val current = session.state.value
+                if (!canSend(current.attachments)) return@withLock null
                 val revisionBeforeFreeze = session.durable.revision
                 if (!session.persistSubmissionSources(ownerId, drafts) {
-                    reloadAndMergeLocked(ownerId, session)
+                    drafts.reloadAndMergeLocked(ownerId, session)
                 }) return@withLock null
                 session.frozenSubmissionId = requestId
                 // Preparation uses tap-time text. If newer text was already visible, accepted clear
@@ -225,11 +230,11 @@ internal class ConversationComposerController(
                 check(session.state.value.attachments.none { it.localId == attachment.localId }) {
                     "Attachment identity already belongs to this composer"
                 }
-                val processing = attachment.asProcessing()
+                val processing = (attachmentPolicy()?.admit(attachment) ?: attachment).asProcessing()
                 // Keep source ownership durable before a sandbox upload can be acknowledged.
                 if (processing.sourceText != null || processing.storage.isLocalSandbox) {
                     when (session.persistSandboxSource(ownerId, processing, drafts) {
-                        reloadAndMergeLocked(ownerId, session)
+                        drafts.reloadAndMergeLocked(ownerId, session)
                     }) {
                         SandboxSourceAdmission.REJECTED -> return@withLock false
                         SandboxSourceAdmission.RECOVERY -> return@withLock true
@@ -262,7 +267,7 @@ internal class ConversationComposerController(
         withSession(ownerId) { session ->
             ensureLoaded(ownerId, session)
             session.persistText(ownerId, text, drafts) {
-                reloadAndMergeLocked(ownerId, session)
+                drafts.reloadAndMergeLocked(ownerId, session)
             }
         }
 
@@ -270,9 +275,30 @@ internal class ConversationComposerController(
         withSession(ownerId) { session ->
             ensureLoaded(ownerId, session)
             session.persistText(ownerId, text, drafts, replaceText = true) {
-                reloadAndMergeLocked(ownerId, session)
+                drafts.reloadAndMergeLocked(ownerId, session)
             }
         }
+
+    /** Commit the new route before publishing it or cancelling work. Keep identity and draft order. */
+    suspend fun changeDelivery(
+        ownerId: String, attachmentId: String, link: Boolean,
+        pages: Set<Int>? = null,
+        frames: Int? = null,
+        intervalMs: Long? = null,
+    ): Boolean = withSession(ownerId) { session ->
+        ensureLoaded(ownerId, session)
+        withContext(NonCancellable) {
+            session.mutex.withLock {
+                val replacement = commitDeliveryLocked(
+                    session, drafts, attachmentPolicy() ?: return@withLock false,
+                    ownerId, attachmentId, link, pages, frames, intervalMs,
+                ) { drafts.reloadAndMergeLocked(ownerId, session) } ?: return@withLock false
+                val generation = session.nextGeneration(attachmentId)
+                session.registerJobLocked(attachmentId, generation, processingJob(ownerId, session, replacement, generation))
+                true
+            }
+        }
+    }
 
     suspend fun configurePdf(
         ownerId: String, attachmentId: String, selectedPages: Set<Int>,
@@ -310,7 +336,7 @@ internal class ConversationComposerController(
                         session.durable.attachments,
                     )
                     if (!persisted.succeeded || !persisted.matchesRequested) {
-                        if (persisted.succeeded) reloadAndMergeLocked(ownerId, session)
+                        if (persisted.succeeded) drafts.reloadAndMergeLocked(ownerId, session)
                         return@withLock failure()
                     }
                     session.durable = session.durable.copy(text = current.text, revision = persisted.revision)
@@ -394,7 +420,7 @@ internal class ConversationComposerController(
                         )
                         if (!result.succeeded) return@withLock false
                         if (!result.matchesRequested) {
-                            reloadAndMergeLocked(ownerId, session)
+                            drafts.reloadAndMergeLocked(ownerId, session)
                             continue
                         }
                         session.durable = requested.copy(revision = result.revision)
@@ -510,7 +536,10 @@ internal class ConversationComposerController(
                             session = session,
                             attachmentId = source.localId,
                             generation = generation,
-                            replacement = staged.attachment,
+                            replacement = staged.attachment.copy(
+                                draftOriginal = staged.attachment.localPath,
+                                originalMimeType = source.mimeType,
+                            ),
                             obsoleteTransient = source,
                             createdPaths = staged.createdPaths,
                             outputOwner = outputOwner,
@@ -581,6 +610,10 @@ internal class ConversationComposerController(
         generation: Long,
         outputOwner: Any,
     ) {
+        if (attachment.storage.isLocalSandbox && policy?.invoke()?.links == false) {
+            persistFailure(ownerId, session, attachment.localId, generation)
+            return
+        }
         if (attachment.shouldPreparePdfPreview()) {
             runPdfPreview(ownerId, session, attachment, generation, outputOwner)
             return
@@ -719,7 +752,7 @@ internal class ConversationComposerController(
                         return@withLock null
                     }
                     if (!result.matchesRequested) {
-                        reloadAndMergeLocked(ownerId, session)
+                        drafts.reloadAndMergeLocked(ownerId, session)
                         continue
                     }
                     committed = true
@@ -746,26 +779,6 @@ internal class ConversationComposerController(
         } finally {
             if (!committed && outputOwner == null) AttachmentFiles.deleteUnownedPaths(createdPaths)
         }
-    }
-    private suspend fun reloadAndMergeLocked(ownerId: String, session: ComposerOwnerSession) {
-        val current = session.state.value
-        val loadedDraft = drafts.load(ownerId).toSnapshot()
-        val textProjectionVersion = current.textProjectionVersion +
-            if (loadedDraft.text != current.text) 1L else 0L
-        val loaded = loadedDraft.copy(textProjectionVersion = textProjectionVersion)
-        val remaining = loaded.attachments.associateByTo(linkedMapOf()) { it.localId }
-        val merged = buildList {
-            session.state.value.attachments.forEach { attachment ->
-                if (attachment.localId in session.transientAttachmentIds) {
-                    add(attachment)
-                } else {
-                    remaining.remove(attachment.localId)?.let(::add)
-                }
-            }
-            addAll(remaining.values)
-        }
-        session.durable = loaded
-        session.publish(loaded.copy(attachments = merged))
     }
     private suspend fun finishJob(
         ownerId: String,

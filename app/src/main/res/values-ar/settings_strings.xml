@@ -580,4 +580,22 @@
     <string name="install_guide_run_command">انسخ الأمر وشغّله</string>
     <string name="conch_guide_finish">أضف الجهاز باستخدام عنوان الخدمة ومفتاح API اللذين يعرضهما برنامج التثبيت.</string>
     <string name="filo_guide_finish">اختر حساب Windows والمصادر عند الطلب، ثم أضف الجهاز باستخدام عنوان URL للخدمة ورمز الوصول اللذين يعرضهما برنامج التثبيت.</string>
+    <string name="delivery_title">إرسال كـ</string>
+    <string name="delivery_link">رابط البيئة المعزولة</string>
+    <string name="delivery_image">تضمين الصورة</string>
+    <string name="delivery_frames">تضمين الإطارات</string>
+    <string name="delivery_pages">تضمين الصفحات</string>
+    <string name="delivery_text">تضمين النص</string>
+    <string name="delivery_files">ملفات أخرى</string>
+    <string name="delivery_pending">مراجعة</string>
+    <string name="delivery_apply">تطبيق</string>
+    <string name="delivery_page_count">الصفحات %1$d</string>
+    <string name="delivery_frame_count">الإطارات %1$d</string>
+    <string name="delivery_default">للمرفقات الجديدة فقط. ترسل الروابط المسار ومعلومات الملف ويمكن للأدوات قراءة الملف بالكامل.</string>
+    <string name="delivery_off">البيئة المعزولة معطلة. يتوفر التضمين فقط. تم حفظ تفضيلات الروابط.</string>
+    <string name="delivery_blocked">الرابط غير متاح. استعد الوصول أو غيّر طريقة الإرسال أو أزل المرفق.</string>
+    <string name="delivery_whole">يمكن للأدوات قراءة الملف بالكامل بما في ذلك الصوت والصفحات غير المحددة.</string>
+    <string name="delivery_silent">لا تتضمن الإطارات صوتًا.</string>
+    <string name="delivery_vision">أضف جهاز عرض بصريًا أو غيّر النموذج.</string>
+    <string name="delivery_failed">تعذر التغيير. حاول مجددًا أو أعد إضافة الملف.</string>
 </resources>

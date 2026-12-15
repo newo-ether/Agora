@@ -282,7 +282,11 @@ internal fun ChatBottomBar(
     LaunchedEffect(openAiServiceTierAvailable) {
         if (!openAiServiceTierAvailable) showOpenAiServiceTierSheet = false
     }
-    val voiceCanSend = composerSnapshot.loaded && isModelValid && !isSwitching && !isStopping && !submission.isFrozen
+    val delivery = if (composerSnapshot.attachments.isEmpty()) null else rememberDeliveryOwner(composerOwnerId, composerController)
+    val deliveryReady = delivery == null || delivery.policy?.let { policy ->
+        composerSnapshot.attachments.none(policy::conflict)
+    } == true
+    val voiceCanSend = deliveryReady && composerSnapshot.loaded && isModelValid && !isSwitching && !isStopping && !submission.isFrozen
     val voice = rememberComposerVoice(
         composerOwnerId, composerSnapshot.loaded && !isSwitching && !submission.isFrozen,
         textFieldState, composerSnapshot.attachments, voiceCanSend,
@@ -315,6 +319,7 @@ internal fun ChatBottomBar(
         if (composerSnapshot.attachments.isNotEmpty()) {
             AttachmentPreviewRow(
                 attachments = composerSnapshot.attachments,
+                delivery = delivery,
                 editable = !submission.isFrozen,
                 onRemove = { id -> activityLaunchScope.launch { withOwner(composerOwnerId) { composerController.remove(composerOwnerId, id) } } },
                 onRetry = { id -> activityLaunchScope.launch { withOwner(composerOwnerId) { composerController.retry(composerOwnerId, id) } } },
@@ -520,7 +525,7 @@ internal fun ChatBottomBar(
                 isLoading = isLoading,
                 isSwitching = isSwitching,
                 isStopping = isStopping,
-                isModelValid = isModelValid,
+                isModelValid = isModelValid && deliveryReady,
                 hasQueuedSends = queuedSends.isNotEmpty(),
                 onSendQueued = onSendQueuedNow,
                 onStopGeneration = onStopGeneration,

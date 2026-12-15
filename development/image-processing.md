@@ -20,12 +20,12 @@ The owner requires three invariants:
    reproducible model rules available. Encoded file size is not a substitute for pixel size.
 
 Sandbox-owned attachments follow application-ui.md: import keeps original file bytes and sends
-metadata/path markers rather than model image inputs. Their MIME resolution, page/frame selection,
-bounded text resolution and native/browser previews follow the ordinary attachment lifecycle.
+metadata/path markers rather than model image inputs. MIME resolution, bounded text and previews share the attachment lifecycle.
+A pending draft retains a private staged original for per-item changes. It is never a Provider image.
+A link uses a PDF cover or video poster. Selected pages and frames are embedded only on the inline route.
 Image resolve freezes a separate app-private byte-exact raster copy without re-encoding; PDF/video
 preview artifacts use the shared processor, and text retains its bounded resolved string. Native and
-browser thumbnails/full-screen viewers read these saved snapshots, with video browsing its saved
-frames. The editable original remains at `localPath`/`sandboxPath`; later original edits or deletion
+browser thumbnails/full-screen viewers read these saved snapshots, with linked video retaining its file route. The editable original remains at `localPath`/`sandboxPath`; later original edits or deletion
 cannot change the preview. Unsupported files have no preview duplicate. These display-only artifacts
 and resolved text remain excluded from Provider projection until an explicit tool read. Message
 removal reclaims only unreferenced private snapshots; pending abandonment also reclaims the unsent

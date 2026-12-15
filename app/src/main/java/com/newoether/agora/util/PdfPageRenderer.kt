@@ -95,6 +95,30 @@ object PdfPageRenderer {
         return paths
     }
 
+    // Visible page-picker thumbnails are display-only. Dispatch still uses the shared image processor.
+    private val thumbnailDispatcher = kotlinx.coroutines.Dispatchers.IO.limitedParallelism(2)
+
+    suspend fun thumbnail(context: Context, source: String, index: Int): Bitmap? =
+        kotlinx.coroutines.withContext(thumbnailDispatcher) {
+            val descriptor = openDescriptor(context, source) ?: return@withContext null
+            try {
+                PdfRenderer(descriptor).use { renderer ->
+                    renderer.openPage(index).use { page ->
+                        val scale = 320.0 / maxOf(page.width, page.height)
+                        createPageBitmap((scale * page.width).roundToInt().coerceAtLeast(1),
+                            (scale * page.height).roundToInt().coerceAtLeast(1)).also {
+                            page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                descriptor.close()
+                null
+            }
+        }
+
     private fun openDescriptor(context: Context, source: String): ParcelFileDescriptor? = try {
         when {
             File(source).isAbsolute -> ParcelFileDescriptor.open(File(source), ParcelFileDescriptor.MODE_READ_ONLY)

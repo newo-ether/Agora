@@ -560,11 +560,12 @@ class AppContainer(
                     uploadDirectory = appContext.filesDir,
                     compactFailureMessage = { com.newoether.agora.viewmodel.compactFailureMessage(appContext, it) },
                     onConversationOpened = chatRuntime.onConversationOpened,
-                    allowLocalSandbox = {
-                        settingsRepository.sandboxEnabled.value &&
-                            settingsRepository.attachmentMode.value ==
-                                com.newoether.agora.util.Constants.ATTACHMENT_MODE_SANDBOX_LINK &&
-                            sandboxManagerFactory.create().isAvailableSync()
+                    attachmentPolicy = {
+                        val enabled = settingsRepository.sandboxEnabled.value
+                        com.newoether.agora.viewmodel.AttachmentPolicy(
+                            settingsRepository.attachmentModes.value, enabled,
+                            enabled && sandboxManagerFactory.create().let { !it.isInstallingRootfs.value && it.isAvailableSync() },
+                        )
                     },
                     sandboxHomeDir = { sandboxManagerFactory.create().getSandboxHomeDir() },
                 )

@@ -580,4 +580,22 @@
     <string name="install_guide_run_command">명령 복사 및 실행</string>
     <string name="conch_guide_finish">설치 프로그램이 표시한 서비스 주소와 API 키로 기기를 추가하세요.</string>
     <string name="filo_guide_finish">안내에 따라 Windows 계정과 소스를 선택한 후, 설치 프로그램이 표시한 서비스 URL과 액세스 토큰으로 기기를 추가하세요.</string>
+    <string name="delivery_title">전송 방식</string>
+    <string name="delivery_link">샌드박스 링크</string>
+    <string name="delivery_image">이미지 삽입</string>
+    <string name="delivery_frames">프레임 삽입</string>
+    <string name="delivery_pages">페이지 삽입</string>
+    <string name="delivery_text">텍스트 삽입</string>
+    <string name="delivery_files">기타 파일</string>
+    <string name="delivery_pending">확인 필요</string>
+    <string name="delivery_apply">적용</string>
+    <string name="delivery_page_count">%1$d페이지</string>
+    <string name="delivery_frame_count">%1$d프레임</string>
+    <string name="delivery_default">새 첨부에만 적용됩니다. 링크는 경로와 파일 정보를 전송하며 도구가 원본 전체를 읽을 수 있습니다.</string>
+    <string name="delivery_off">샌드박스가 꺼져 있어 새 첨부는 삽입만 가능합니다. 링크 설정은 유지됩니다.</string>
+    <string name="delivery_blocked">링크를 사용할 수 없습니다. 접근 권한을 복구하거나 전송 방식을 변경하거나 첨부를 삭제하세요.</string>
+    <string name="delivery_whole">도구가 선택하지 않은 페이지나 오디오를 포함한 원본 전체를 읽을 수 있습니다.</string>
+    <string name="delivery_silent">프레임에는 소리가 없습니다.</string>
+    <string name="delivery_vision">비전 프로젝터를 추가하거나 모델을 변경하세요.</string>
+    <string name="delivery_failed">변경하지 못했습니다. 다시 시도하거나 원본을 다시 추가하세요.</string>
 </resources>

@@ -597,4 +597,22 @@
     <string name="install_guide_run_command">Copy and Run the Command</string>
     <string name="conch_guide_finish">Add the device with the service address and API key shown by the installer.</string>
     <string name="filo_guide_finish">Choose the Windows account and sources when prompted. Then add the device with the service URL and access token shown by the installer.</string>
+    <string name="delivery_title">Send As</string>
+    <string name="delivery_link">Sandbox Link</string>
+    <string name="delivery_image">Embed Image</string>
+    <string name="delivery_frames">Embed Frames</string>
+    <string name="delivery_pages">Embed Pages</string>
+    <string name="delivery_text">Embed Text</string>
+    <string name="delivery_files">Other Files</string>
+    <string name="delivery_pending">Review</string>
+    <string name="delivery_apply">Apply</string>
+    <string name="delivery_page_count">%1$d pages</string>
+    <string name="delivery_frame_count">%1$d frames</string>
+    <string name="delivery_default">Only new attachments are affected. Links send the path and file information. Tools can read the full original.</string>
+    <string name="delivery_off">Sandbox is off. New attachments can only be embedded. Link preferences are kept.</string>
+    <string name="delivery_blocked">Link unavailable. Restore sandbox access, change how the attachment is sent or remove it.</string>
+    <string name="delivery_whole">Tools can read the entire original, including unselected pages or audio.</string>
+    <string name="delivery_silent">Frames contain no audio.</string>
+    <string name="delivery_vision">This model needs vision support. Add a vision projector or switch models.</string>
+    <string name="delivery_failed">Change failed. Try again or add the original again.</string>
 </resources>

@@ -503,7 +503,9 @@ class ConversationComposerSubmissionControllerTest {
         private val prepareAdmission: Boolean = true,
         eagerScope: Boolean = false,
     ) {
-        val composers = mockk<ConversationComposerController>()
+        val composers = mockk<ConversationComposerController>().also { controller ->
+            every { controller.attachmentPolicy() } returns null
+        }
         val drafts = mockk<ComposerDraftController>()
         val events = mutableListOf<String>()
         val sentAttachments = mutableListOf<SelectedAttachment>()

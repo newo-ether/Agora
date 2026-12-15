@@ -580,4 +580,22 @@
     <string name="install_guide_run_command">Copier et exécuter la commande</string>
     <string name="conch_guide_finish">Ajoutez l’appareil avec l’adresse du service et la clé API fournies par l’installateur.</string>
     <string name="filo_guide_finish">À l’invite, choisissez le compte Windows et les sources. Ajoutez ensuite l’appareil avec l’URL du service et le jeton d’accès fournis par l’installateur.</string>
+    <string name="delivery_title">Envoyer comme</string>
+    <string name="delivery_link">Lien sandbox</string>
+    <string name="delivery_image">Intégrer une image</string>
+    <string name="delivery_frames">Intégrer des images</string>
+    <string name="delivery_pages">Intégrer des pages</string>
+    <string name="delivery_text">Intégrer le texte</string>
+    <string name="delivery_files">Autres fichiers</string>
+    <string name="delivery_pending">Vérifier</string>
+    <string name="delivery_apply">Appliquer</string>
+    <string name="delivery_page_count">%1$d pages</string>
+    <string name="delivery_frame_count">%1$d images</string>
+    <string name="delivery_default">Pour les nouvelles pièces jointes. Les liens envoient le chemin et les informations du fichier. Les outils peuvent lire tout le fichier.</string>
+    <string name="delivery_off">Sandbox désactivée. Seule l’intégration est disponible. Les préférences de lien sont conservées.</string>
+    <string name="delivery_blocked">Lien indisponible. Rétablissez l’accès, changez de mode ou retirez le fichier.</string>
+    <string name="delivery_whole">Les outils peuvent lire tout le fichier, y compris les pages non sélectionnées ou le son.</string>
+    <string name="delivery_silent">Les images sont sans son.</string>
+    <string name="delivery_vision">Ajoutez un projecteur visuel ou changez de modèle.</string>
+    <string name="delivery_failed">Échec. Réessayez ou ajoutez à nouveau le fichier.</string>
 </resources>

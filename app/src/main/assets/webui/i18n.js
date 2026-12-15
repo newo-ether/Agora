@@ -1,6 +1,11 @@
 // Chrome strings. They follow the browser; message cards use the phone's strings from the sync.
 const TEXT = {
   en: {
+    delivery: "Send As", linkMode: "Sandbox Link", reviewMode: "Review",
+    embed: { image: "Embed Image", pdf: "Embed Pages", video: "Embed Frames", file: "Embed Text" },
+    linkScope: "Tools can read the whole original, including unselected pages and audio.",
+    resolveMode: "Check the attachment mode, model and sandbox access, or remove the attachment.",
+    silentFrames: "Frames do not include audio.", applyMode: "Apply",
     title: "Agora",
     signInTitle: "Sign In",
     signInHint: "Enter the WebUI password set in the Agora app.",
@@ -131,6 +136,11 @@ const TEXT = {
     failed: "Could not reach Agora. Check that the phone is on the same network.",
   },
   zh: {
+    delivery: "发送方式", linkMode: "沙箱链接", reviewMode: "待处理",
+    embed: { image: "内嵌图片", pdf: "内嵌页面", video: "内嵌视频帧", file: "内嵌文本" },
+    linkScope: "工具可读取完整原件，包括未选页面或音频。",
+    resolveMode: "请检查发送方式、模型和沙箱访问权限，或移除附件。",
+    silentFrames: "视频帧不包含声音。", applyMode: "应用",
     title: "Agora",
     pinned: "置顶", pin: "置顶", unpin: "取消置顶", loading: "加载中",
     rename: "重命名", renameChat: "重命名对话", generateTitle: "生成标题",

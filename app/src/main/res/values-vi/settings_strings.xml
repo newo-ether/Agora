@@ -580,4 +580,22 @@
     <string name="install_guide_run_command">Sao chép và chạy lệnh</string>
     <string name="conch_guide_finish">Thêm thiết bị bằng địa chỉ dịch vụ và khóa API do trình cài đặt hiển thị.</string>
     <string name="filo_guide_finish">Khi được hỏi, chọn tài khoản Windows và các nguồn. Sau đó thêm thiết bị bằng URL dịch vụ và mã truy cập do trình cài đặt hiển thị.</string>
+    <string name="delivery_title">Gửi dưới dạng</string>
+    <string name="delivery_link">Liên kết hộp cát</string>
+    <string name="delivery_image">Nhúng ảnh</string>
+    <string name="delivery_frames">Nhúng khung hình</string>
+    <string name="delivery_pages">Nhúng trang</string>
+    <string name="delivery_text">Nhúng văn bản</string>
+    <string name="delivery_files">Tệp khác</string>
+    <string name="delivery_pending">Kiểm tra</string>
+    <string name="delivery_apply">Áp dụng</string>
+    <string name="delivery_page_count">%1$d trang</string>
+    <string name="delivery_frame_count">%1$d khung hình</string>
+    <string name="delivery_default">Chỉ áp dụng cho tệp mới. Liên kết gửi đường dẫn và thông tin tệp. Công cụ có thể đọc toàn bộ bản gốc.</string>
+    <string name="delivery_off">Hộp cát đã tắt. Chỉ có thể nhúng nội dung. Tùy chọn liên kết được giữ lại.</string>
+    <string name="delivery_blocked">Liên kết không khả dụng. Khôi phục quyền truy cập, đổi cách gửi hoặc gỡ tệp.</string>
+    <string name="delivery_whole">Công cụ có thể đọc toàn bộ bản gốc kể cả âm thanh hoặc trang chưa chọn.</string>
+    <string name="delivery_silent">Khung hình không có âm thanh.</string>
+    <string name="delivery_vision">Thêm bộ chiếu hình ảnh hoặc đổi mô hình.</string>
+    <string name="delivery_failed">Không thể thay đổi. Thử lại hoặc thêm lại bản gốc.</string>
 </resources>

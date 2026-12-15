@@ -119,8 +119,19 @@ internal fun AttachmentPreviewRow(
     leading: (@Composable () -> Unit)? = null,
     /** Scrolls edge to edge and fades whichever side still has hidden items, like the drawer list. */
     edgeFade: Boolean = false,
+    delivery: DeliveryOwner? = null,
 ) {
     val haptics = LocalAgoraHaptics.current
+    val policy = delivery?.policy
+    var editing by remember(delivery?.ownerId) { mutableStateOf<String?>(null) }
+    if (delivery != null && policy != null) {
+        val conflict = attachments.firstOrNull(policy::conflict)
+        if (conflict != null) DeliveryWarning(conflict)
+        val active = attachments.firstOrNull { it.localId == editing }
+        if (active != null && editable) {
+            DeliverySheet(delivery, active, policy, onRemove) { editing = null }
+        }
+    }
     val mediaAttachments = remember(attachments) {
         attachments.filter {
             !it.unavailable && it.importState == AttachmentImportState.READY &&
@@ -219,7 +230,7 @@ internal fun AttachmentPreviewRow(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .width(64.dp)
+                    .width(if (policy != null) 112.dp else 64.dp)
                     .padding(top = 5.dp),
             ) {
                 Box {
@@ -299,6 +310,9 @@ internal fun AttachmentPreviewRow(
                             modifier = Modifier.size(10.dp),
                         )
                     }
+                }
+                if (policy != null) {
+                    DeliveryChip(attachment, policy, editable) { editing = attachment.localId }
                 }
                 Crossfade(
                     targetState = presentedState.first,

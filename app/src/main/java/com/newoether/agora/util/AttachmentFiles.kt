@@ -83,7 +83,7 @@ object AttachmentFiles {
 
     internal fun ownedPaths(attachments: List<SelectedAttachment>): Set<String> = attachments
         .flatMapTo(linkedSetOf()) { attachment ->
-            (listOfNotNull(attachment.localPath) + attachment.processedFrames.orEmpty() +
+            (listOfNotNull(attachment.localPath, attachment.draftOriginal) + attachment.processedFrames.orEmpty() +
                 attachment.preRenderedPaths.orEmpty() + attachment.imageArtifacts
                     .filterNot { it.unavailable }.map { it.path }).filter(String::isNotBlank)
         }
