@@ -606,13 +606,15 @@
     <string name="delivery_files">其他文件</string>
     <string name="delivery_pending">待处理</string>
     <string name="delivery_apply">应用</string>
-    <string name="delivery_page_count">%1$d 页</string>
     <string name="delivery_frame_count">%1$d 帧</string>
-    <string name="delivery_default">只影响新添加的附件。链接仅发送路径和文件信息，工具可读取完整原件。</string>
-    <string name="delivery_off">沙箱已关闭，新附件只能内嵌。已保留链接偏好。</string>
     <string name="delivery_blocked">链接不可用。请恢复沙箱访问、更改发送方式或移除附件。</string>
-    <string name="delivery_whole">工具可读取完整原件，包括未选页面或音频。</string>
-    <string name="delivery_silent">视频帧不包含声音。</string>
+    <string name="delivery_link_pdf">工具可读取整份 PDF，包括未选中的页面。</string>
+    <string name="delivery_link_video">工具可读取完整视频，包括音频。</string>
+    <string name="delivery_link_original">模型收到文件路径，可通过沙箱打开原文件。</string>
+    <string name="delivery_embed_text">模型直接收到从文件中提取的文本。</string>
+    <string name="delivery_embed_image">模型直接看到这张图片，预计占用 %1$d 个 token。</string>
+    <string name="delivery_embed_pdf">模型只会看到所选页面的图片，预计占用 %1$d 个 token。</string>
+    <string name="delivery_embed_video">模型只会看到抽取的画面，不含音频，预计占用 %1$d 个 token。</string>
     <string name="delivery_vision">当前模型需要视觉支持。请添加视觉组件或切换模型。</string>
     <string name="delivery_failed">修改失败，请重试或重新添加原件。</string>
 </resources>

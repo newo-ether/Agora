@@ -589,13 +589,15 @@
     <string name="delivery_files">Andere Dateien</string>
     <string name="delivery_pending">Prüfen</string>
     <string name="delivery_apply">Anwenden</string>
-    <string name="delivery_page_count">%1$d Seiten</string>
     <string name="delivery_frame_count">%1$d Frames</string>
-    <string name="delivery_default">Nur für neue Anhänge. Links senden Pfad und Dateiinformationen. Tools können das gesamte Original lesen.</string>
-    <string name="delivery_off">Sandbox aus. Neue Anhänge sind nur eingebettet möglich. Link-Einstellungen bleiben erhalten.</string>
     <string name="delivery_blocked">Link nicht verfügbar. Zugriff wiederherstellen, Versandart ändern oder Anhang entfernen.</string>
-    <string name="delivery_whole">Tools können das ganze Original lesen, auch nicht gewählte Seiten oder Ton.</string>
-    <string name="delivery_silent">Frames enthalten keinen Ton.</string>
+    <string name="delivery_link_pdf">Tools können die gesamte PDF-Datei lesen, auch nicht ausgewählte Seiten.</string>
+    <string name="delivery_link_video">Tools haben Zugriff auf das gesamte Video einschließlich Ton.</string>
+    <string name="delivery_link_original">Das Modell erhält den Dateipfad und kann das Original in der Sandbox öffnen.</string>
+    <string name="delivery_embed_text">Das Modell erhält den extrahierten Text direkt.</string>
+    <string name="delivery_embed_image">Das Modell sieht das Bild direkt (ca. %1$d Tokens).</string>
+    <string name="delivery_embed_pdf">Das Modell sieht nur die ausgewählten Seiten als Bilder (ca. %1$d Tokens).</string>
+    <string name="delivery_embed_video">Das Modell sieht einzelne Bilder ohne Ton (ca. %1$d Tokens).</string>
     <string name="delivery_vision">Vision-Projektor hinzufügen oder Modell wechseln.</string>
     <string name="delivery_failed">Änderung fehlgeschlagen. Erneut versuchen oder Original neu hinzufügen.</string>
 </resources>

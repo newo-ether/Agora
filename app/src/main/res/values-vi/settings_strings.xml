@@ -589,13 +589,15 @@
     <string name="delivery_files">Tệp khác</string>
     <string name="delivery_pending">Kiểm tra</string>
     <string name="delivery_apply">Áp dụng</string>
-    <string name="delivery_page_count">%1$d trang</string>
     <string name="delivery_frame_count">%1$d khung hình</string>
-    <string name="delivery_default">Chỉ áp dụng cho tệp mới. Liên kết gửi đường dẫn và thông tin tệp. Công cụ có thể đọc toàn bộ bản gốc.</string>
-    <string name="delivery_off">Hộp cát đã tắt. Chỉ có thể nhúng nội dung. Tùy chọn liên kết được giữ lại.</string>
     <string name="delivery_blocked">Liên kết không khả dụng. Khôi phục quyền truy cập, đổi cách gửi hoặc gỡ tệp.</string>
-    <string name="delivery_whole">Công cụ có thể đọc toàn bộ bản gốc kể cả âm thanh hoặc trang chưa chọn.</string>
-    <string name="delivery_silent">Khung hình không có âm thanh.</string>
+    <string name="delivery_link_pdf">Công cụ có thể đọc toàn bộ PDF, kể cả các trang chưa chọn.</string>
+    <string name="delivery_link_video">Công cụ có thể truy cập toàn bộ video, bao gồm cả âm thanh.</string>
+    <string name="delivery_link_original">Mô hình nhận đường dẫn tệp và có thể mở bản gốc trong hộp cát.</string>
+    <string name="delivery_embed_text">Mô hình nhận trực tiếp văn bản đã trích xuất.</string>
+    <string name="delivery_embed_image">Mô hình xem ảnh trực tiếp (khoảng %1$d token).</string>
+    <string name="delivery_embed_pdf">Mô hình chỉ xem các trang đã chọn dưới dạng ảnh (khoảng %1$d token).</string>
+    <string name="delivery_embed_video">Mô hình xem các khung hình không có âm thanh (khoảng %1$d token).</string>
     <string name="delivery_vision">Thêm bộ chiếu hình ảnh hoặc đổi mô hình.</string>
     <string name="delivery_failed">Không thể thay đổi. Thử lại hoặc thêm lại bản gốc.</string>
 </resources>

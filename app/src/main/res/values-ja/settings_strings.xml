@@ -589,13 +589,15 @@
     <string name="delivery_files">その他のファイル</string>
     <string name="delivery_pending">要確認</string>
     <string name="delivery_apply">適用</string>
-    <string name="delivery_page_count">%1$d ページ</string>
     <string name="delivery_frame_count">%1$d フレーム</string>
-    <string name="delivery_default">新しい添付にのみ適用。リンクはパスとファイル情報を送り、ツールは原本全体を読めます。</string>
-    <string name="delivery_off">サンドボックスはオフです。新規添付は埋め込みのみ。リンク設定は保持されます。</string>
     <string name="delivery_blocked">リンクを使用できません。アクセスを復元するか、送信方法を変更するか、添付を削除してください。</string>
-    <string name="delivery_whole">ツールは未選択のページや音声を含む原本全体を読めます。</string>
-    <string name="delivery_silent">フレームに音声は含まれません。</string>
+    <string name="delivery_link_pdf">ツールは選択していないページを含む PDF 全体を読み取れます。</string>
+    <string name="delivery_link_video">ツールは音声を含む動画全体にアクセスできます。</string>
+    <string name="delivery_link_original">モデルはファイルのパスを受け取り、サンドボックスで元のファイルを開けます。</string>
+    <string name="delivery_embed_text">モデルは抽出したテキストを直接受け取ります。</string>
+    <string name="delivery_embed_image">モデルは画像を直接確認できます（約 %1$d トークン）。</string>
+    <string name="delivery_embed_pdf">モデルには選択したページだけが画像として届きます（約 %1$d トークン）。</string>
+    <string name="delivery_embed_video">モデルには音声を含まない静止画が届きます（約 %1$d トークン）。</string>
     <string name="delivery_vision">視覚機能が必要です。ビジョンプロジェクターを追加するかモデルを変更してください。</string>
     <string name="delivery_failed">変更できません。再試行するか原本を再度添付してください。</string>
 </resources>

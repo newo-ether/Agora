@@ -32,57 +32,46 @@ internal fun AttachmentDefaultsGroup(
         Triple("pdf", "PDF", Icons.Rounded.PictureAsPdf),
         Triple("file", stringResource(R.string.delivery_files), Icons.Rounded.AttachFile),
     )
-    Column {
-        SettingsGroup(title = stringResource(R.string.attachments_group_title), bottomPadding = 0.dp,
-            items = rows.map { (type, title, icon) ->
-                @Composable {
-                    var expanded by remember(available) { mutableStateOf(false) }
-                    val link = modes.link(type)
-                    SettingsItem(
-                        headlineContent = { Text(title) },
-                        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
-                        trailingContent = {
-                            Box {
-                                val label = when {
-                                    !enabled || !link -> embedLabel(type)
-                                    !available -> R.string.delivery_pending
-                                    else -> R.string.delivery_link
-                                }
-                                Text(stringResource(label), style = MaterialTheme.typography.labelLarge,
-                                    color = if (available) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.widthIn(max = 150.dp))
-                                if (available) AgoraDropdownMenu(
-                                    expanded = expanded, onDismissRequest = { expanded = false },
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 16.dp,
-                                ) {
-                                    listOf(true, false).forEach { option ->
-                                        AgoraDropdownMenuItem(
-                                            text = { Text(stringResource(if (option) R.string.delivery_link else embedLabel(type))) },
-                                            leadingIcon = {
-                                                if (link == option) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
-                                            },
-                                            onClick = { expanded = false; onSelect(type, option) },
-                                        )
-                                    }
+    SettingsGroup(title = stringResource(R.string.attachments_group_title),
+        items = rows.map { (type, title, icon) ->
+            @Composable {
+                var expanded by remember(available) { mutableStateOf(false) }
+                val link = modes.link(type)
+                SettingsItem(
+                    headlineContent = { Text(title) },
+                    leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
+                    trailingContent = {
+                        Box {
+                            val label = when {
+                                !enabled || !link -> embedLabel(type)
+                                !available -> R.string.delivery_pending
+                                else -> R.string.delivery_link
+                            }
+                            Text(stringResource(label), style = MaterialTheme.typography.labelLarge,
+                                color = if (available) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.widthIn(max = 150.dp))
+                            if (available) AgoraDropdownMenu(
+                                expanded = expanded, onDismissRequest = { expanded = false },
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 16.dp,
+                            ) {
+                                listOf(true, false).forEach { option ->
+                                    AgoraDropdownMenuItem(
+                                        text = { Text(stringResource(if (option) R.string.delivery_link else embedLabel(type))) },
+                                        leadingIcon = {
+                                            if (link == option) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                                        },
+                                        onClick = { expanded = false; onSelect(type, option) },
+                                    )
                                 }
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                            .then(if (available) Modifier.clickable { expanded = true } else Modifier)
-                            .heightIn(min = 64.dp),
-                    )
-                }
-            },
-        )
-        Text(
-            stringResource(when {
-                !enabled -> R.string.delivery_off
-                !available -> R.string.delivery_blocked
-                else -> R.string.delivery_default
-            }),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        )
-    }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                        .then(if (available) Modifier.clickable { expanded = true } else Modifier)
+                        .heightIn(min = 64.dp),
+                )
+            }
+        },
+    )
 }

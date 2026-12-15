@@ -589,13 +589,15 @@
     <string name="delivery_files">Otros archivos</string>
     <string name="delivery_pending">Revisar</string>
     <string name="delivery_apply">Aplicar</string>
-    <string name="delivery_page_count">%1$d páginas</string>
     <string name="delivery_frame_count">%1$d fotogramas</string>
-    <string name="delivery_default">Solo para adjuntos nuevos. El enlace envía la ruta y los datos del archivo. Las herramientas pueden leer el original completo.</string>
-    <string name="delivery_off">Sandbox desactivado. Solo se permite insertar contenido. Se conservan las preferencias de enlace.</string>
     <string name="delivery_blocked">Enlace no disponible. Restaura el acceso, cambia el modo o elimina el adjunto.</string>
-    <string name="delivery_whole">Las herramientas pueden leer todo el original, incluso el audio o las páginas no seleccionadas.</string>
-    <string name="delivery_silent">Los fotogramas no incluyen audio.</string>
+    <string name="delivery_link_pdf">Las herramientas pueden leer todo el PDF, incluso las páginas no seleccionadas.</string>
+    <string name="delivery_link_video">Las herramientas pueden acceder al vídeo completo, incluido el audio.</string>
+    <string name="delivery_link_original">El modelo recibe la ruta del archivo y puede abrir el original en el entorno aislado.</string>
+    <string name="delivery_embed_text">El modelo recibe directamente el texto extraído.</string>
+    <string name="delivery_embed_image">El modelo ve la imagen directamente (unos %1$d tokens).</string>
+    <string name="delivery_embed_pdf">El modelo solo ve las páginas seleccionadas como imágenes (unos %1$d tokens).</string>
+    <string name="delivery_embed_video">El modelo ve fotogramas sin audio (unos %1$d tokens).</string>
     <string name="delivery_vision">Añade un proyector visual o cambia de modelo.</string>
     <string name="delivery_failed">Error al cambiar. Inténtalo de nuevo o vuelve a añadir el original.</string>
 </resources>

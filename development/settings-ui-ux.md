@@ -82,7 +82,10 @@ layout, states, density, or interaction design has been approved.
   Rows span the group width with a minimum height of 64 dp.
 - Long-press the Android composer thumbnail for per-attachment changes. Tap to preview or retry.
   Keep its column 64 dp wide without a persistent mode indicator.
-  The draft sheet uses explicit Apply. Dismissal leaves the draft and defaults unchanged.
+  The draft sheet uses the horizontal PillTabSwitcher for available choices. Measure the new
+  description and controls immediately without animating the body height. Put one sentence
+  explaining the current choice just above the actions, with no settings footer. Apply commits the
+  selection. Dismissal leaves the draft and defaults unchanged.
 
 ## Generation image quality
 - Generation places its immediate-save Image Quality group last, after generation parameters.

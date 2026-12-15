@@ -130,7 +130,7 @@ internal fun AttachmentPreviewRow(
     var editing by remember(delivery?.ownerId) { mutableStateOf<String?>(null) }
     if (delivery != null && policy != null) {
         val conflict = attachments.firstOrNull(policy::conflict)
-        if (conflict != null) DeliveryWarning(conflict)
+        if (conflict != null) DeliveryWarning(conflict.storage.isLocalSandbox)
         val active = attachments.firstOrNull { it.localId == editing }
         if (active != null && editable) {
             DeliverySheet(delivery, active, policy, onRemove) { editing = null }

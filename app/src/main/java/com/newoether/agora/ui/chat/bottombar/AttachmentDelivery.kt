@@ -1,8 +1,6 @@
 package com.newoether.agora.ui.chat.bottombar
 
 import android.net.Uri
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,7 +19,7 @@ import com.newoether.agora.ui.chat.PdfPageSelectDialog
 import com.newoether.agora.ui.chat.VideoSliceDefaults
 import com.newoether.agora.ui.chat.VideoSliceDialog
 import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
-import com.newoether.agora.ui.settings.SettingsSelectionPill
+import com.newoether.agora.ui.settings.PillTabSwitcher
 import com.newoether.agora.ui.settings.embedLabel
 import com.newoether.agora.viewmodel.*
 import java.io.File
@@ -39,8 +37,8 @@ internal fun rememberDeliveryOwner(ownerId: String, controller: ConversationComp
 }
 
 @Composable
-internal fun DeliveryWarning(item: SelectedAttachment) {
-    Text(stringResource(if (item.storage.isLocalSandbox) R.string.delivery_blocked else R.string.delivery_vision),
+internal fun DeliveryWarning(link: Boolean) {
+    Text(stringResource(if (link) R.string.delivery_blocked else R.string.delivery_vision),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
 }
@@ -66,7 +64,11 @@ internal fun DeliverySheet(
     var applying by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val inlineAllowed = item.canEmbed() && (item.type == "file" || policy.vision)
-    val allowed = if (link) policy.links else inlineAllowed && (item.type != "pdf" || pages.isNotEmpty())
+    val options = buildList {
+        if (policy.links) add(true)
+        if (inlineAllowed) add(false)
+    }
+    val allowed = link in options && (link || item.type != "pdf" || pages.isNotEmpty())
     val changed = link != item.storage.isLocalSandbox || item.importState == AttachmentImportState.FAILED ||
         (!link && when (item.type) {
             "pdf" -> pages != item.originalPages
@@ -80,40 +82,40 @@ internal fun DeliverySheet(
     ) {
         DialogWindowEdgeToEdge()
         Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 12.dp).animateContentSize()) {
+            .padding(horizontal = 24.dp, vertical = 12.dp)) {
             Text(stringResource(R.string.delivery_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(item.fileName.orEmpty(), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
-            if (policy.conflict(item)) DeliveryWarning(item)
-            if (policy.links) {
-                SettingsSelectionPill(stringResource(R.string.delivery_link), link, { link = true },
-                    Modifier.fillMaxWidth(), !applying, colors.secondaryContainer, colors.onSecondaryContainer)
+            if (options.isNotEmpty()) {
+                PillTabSwitcher(
+                    tabs = options.map { isLink ->
+                        stringResource(if (isLink) R.string.delivery_link else embedLabel(item.type))
+                    },
+                    selectedIndex = options.indexOf(link),
+                    onSelect = { link = options[it] },
+                    enabled = !applying,
+                )
             }
-            if (item.canEmbed()) {
-                SettingsSelectionPill(stringResource(embedLabel(item.type)), !link, { link = false },
-                    Modifier.fillMaxWidth(), inlineAllowed && !applying, colors.secondaryContainer, colors.onSecondaryContainer)
-            }
-            AnimatedVisibility(link && policy.links) {
-                Text(stringResource(R.string.delivery_whole), style = MaterialTheme.typography.bodyMedium)
-            }
-            AnimatedVisibility(!link && item.type in setOf("video", "pdf")) {
-                Column {
-                    if (item.type == "video") Text(stringResource(R.string.delivery_silent), style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { picking = true }, enabled = !applying) {
+            // Measure the new body immediately. Only the switcher animates when modes change.
+            if (link !in options) {
+                DeliveryWarning(link)
+            } else {
+                if (!link && (item.type == "video" || item.type == "pdf")) {
+                    OutlinedButton(onClick = { picking = true }, enabled = !applying,
+                        modifier = Modifier.padding(top = 12.dp)) {
                         Text(if (item.type == "video") stringResource(R.string.delivery_frame_count, frames)
                             else stringResource(R.string.pdf_pages_selected, pages.size) + " / " + total)
                     }
                 }
-            }
-            if (!link && item.type != "file") {
                 val count = when (item.type) {
                     "video" -> if (changed) frames else item.processedFrames?.size ?: frames
                     "pdf" -> pages.size
                     else -> 1
                 }
-                val cost = remember(policy.modelId, item, count) { policy.imageCost(item, count) }
-                Text("≈ $cost tokens", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                Text(deliveryExplanation(item, policy, link, count),
+                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp))
             }
             if (failed) Text(stringResource(R.string.delivery_failed), color = colors.error)
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -144,4 +146,26 @@ internal fun DeliverySheet(
             initialFrames = frames, onConfirm = { frames = it.frameCount; interval = it.intervalMs; picking = false },
             onDismiss = { picking = false })
     }
+}
+
+@Composable
+private fun deliveryExplanation(
+    item: SelectedAttachment,
+    policy: AttachmentPolicy,
+    link: Boolean,
+    count: Int,
+): String {
+    if (link) return stringResource(when (item.type) {
+        "pdf" -> R.string.delivery_link_pdf
+        "video" -> R.string.delivery_link_video
+        else -> R.string.delivery_link_original
+    })
+    if (item.type == "file") return stringResource(R.string.delivery_embed_text)
+    val cost = remember(policy.modelId, item, count) { policy.imageCost(item, count) }
+    val label = when (item.type) {
+        "pdf" -> R.string.delivery_embed_pdf
+        "video" -> R.string.delivery_embed_video
+        else -> R.string.delivery_embed_image
+    }
+    return stringResource(label, cost)
 }

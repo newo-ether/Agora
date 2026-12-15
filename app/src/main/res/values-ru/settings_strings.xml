@@ -589,13 +589,15 @@
     <string name="delivery_files">Другие файлы</string>
     <string name="delivery_pending">Проверить</string>
     <string name="delivery_apply">Применить</string>
-    <string name="delivery_page_count">Страниц: %1$d</string>
     <string name="delivery_frame_count">Кадров: %1$d</string>
-    <string name="delivery_default">Только для новых вложений. Ссылка передаёт путь и сведения о файле. Инструменты могут прочитать весь оригинал.</string>
-    <string name="delivery_off">Песочница отключена. Доступно только встраивание. Настройки ссылок сохранены.</string>
     <string name="delivery_blocked">Ссылка недоступна. Восстановите доступ, смените способ отправки или удалите вложение.</string>
-    <string name="delivery_whole">Инструменты могут прочитать весь оригинал, включая звук и невыбранные страницы.</string>
-    <string name="delivery_silent">Кадры не содержат звука.</string>
+    <string name="delivery_link_pdf">Инструменты могут прочитать весь PDF, включая невыбранные страницы.</string>
+    <string name="delivery_link_video">Инструментам доступно всё видео со звуком.</string>
+    <string name="delivery_link_original">Модель получает путь к файлу и может открыть оригинал в песочнице.</string>
+    <string name="delivery_embed_text">Модель получает извлечённый текст напрямую.</string>
+    <string name="delivery_embed_image">Модель видит изображение напрямую (около %1$d токенов).</string>
+    <string name="delivery_embed_pdf">Модель видит только выбранные страницы в виде изображений (около %1$d токенов).</string>
+    <string name="delivery_embed_video">Модель видит отдельные кадры без звука (около %1$d токенов).</string>
     <string name="delivery_vision">Добавьте проектор для изображений или смените модель.</string>
     <string name="delivery_failed">Ошибка изменения. Повторите попытку или заново добавьте оригинал.</string>
 </resources>

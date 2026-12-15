@@ -30,6 +30,7 @@ class AttachmentDefaultsGroupTest {
                 }
             }
         }
+        compose.onNodeWithText("Only new attachments", substring = true).assertDoesNotExist()
         for (label in listOf("Photos", "Videos", "PDF", "Other Files")) {
             compose.onNodeWithText(label).assertWidthIsEqualTo(360.dp).assertHeightIsAtLeast(64.dp)
         }
@@ -39,6 +40,7 @@ class AttachmentDefaultsGroupTest {
             assertEquals(AttachmentModes(video = false), modes)
             enabled = false
         }
+        compose.onNodeWithText("Sandbox is off", substring = true).assertDoesNotExist()
         compose.onAllNodesWithText("Sandbox Link").assertCountEquals(0)
         compose.onNodeWithText("PDF").assertHasNoClickAction()
         compose.onNodeWithText("Embed Pages").assertIsDisplayed()
