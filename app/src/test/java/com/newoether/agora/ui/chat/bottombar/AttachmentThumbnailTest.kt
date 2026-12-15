@@ -10,18 +10,54 @@ import com.newoether.agora.data.AttachmentModes
 import com.newoether.agora.model.AttachmentStorage
 import com.newoether.agora.model.SelectedAttachment
 import com.newoether.agora.viewmodel.AttachmentPolicy
+import io.mockk.coEvery
 import io.mockk.mockk
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "en-w360dp-h800dp-mdpi")
 class AttachmentThumbnailTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun cancelSlidesDownBeforeClose() = checkExit("Cancel")
+
+    @Test fun removeWaitsForSlideDownBeforeDetachingThumbnail() = checkExit("Remove")
+
+    @Test fun successfulApplySlidesDownBeforeClose() = checkExit("Apply")
+
+    private fun checkExit(action: String) {
+        val policy = AttachmentPolicy(AttachmentModes(), true, true)
+        val owner = DeliveryOwner("draft", mockk(), policy)
+        val item = SelectedAttachment(uri = "note", type = "file", mimeType = "text/plain", draftOriginal = "note")
+        coEvery { owner.controller.changeDelivery("draft", item.localId, true, any(), any(), any()) } returns true
+        val events = mutableListOf<String>()
+        compose.setContent {
+            MaterialTheme {
+                DeliverySheet(owner, item, policy, { events += it }, { events += "closed" })
+            }
+        }
+        if (action == "Apply") compose.onNodeWithText("Sandbox Link").performClick()
+        val title = compose.onNodeWithText("Send As")
+        val top = title.getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText(action).performClick()
+        compose.mainClock.advanceTimeBy(96)
+        val during = title.getUnclippedBoundsInRoot().top
+        assertTrue("Expected movement from $top down to $during", during > top)
+        compose.runOnIdle { assertTrue(events.isEmpty()) }
+        compose.mainClock.advanceTimeBy(1200)
+        compose.runOnIdle {
+            val expected = if (action == "Remove") listOf("closed", item.localId) else listOf("closed")
+            assertEquals(expected, events)
+        }
+    }
 
     @Test fun pdfLinkNoticeOnlyAppliesToWholeDocument() {
         val policy = AttachmentPolicy(AttachmentModes(), enabled = true, available = true)
@@ -31,11 +67,44 @@ class AttachmentThumbnailTest {
         compose.setContent { MaterialTheme { DeliverySheet(owner, item, policy, {}, {}) } }
         val notice = compose.onNodeWithText("entire PDF", substring = true)
         notice.assertIsDisplayed()
+        val title = compose.onNodeWithText("Send As")
+        val start = title.getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Embed Pages").performClick()
+        val tops = sampleTitleTops(title)
+        assertTrue("Expected continuous expansion $start -> $tops", start > tops[10] && tops[10] > tops.last())
         notice.assertDoesNotExist()
         compose.onNodeWithText("selected pages as images", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Sandbox Link").performClick()
+        val shrinking = sampleTitleTops(title)
+        assertTrue("Expected continuous collapse $shrinking", tops.last() < shrinking[10] && shrinking[10] < start)
+        assertEquals(start, shrinking.last())
+        compose.mainClock.autoAdvance = true
         notice.assertIsDisplayed()
+    }
+
+    // Advance Android measurement and placement along with the animation clock on each frame.
+    private fun sampleTitleTops(title: SemanticsNodeInteraction) = List(32) {
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        title.getUnclippedBoundsInRoot().top
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "en-w440dp-h800dp-mdpi")
+    fun descriptionAloneResizesTheSheetGradually() {
+        val policy = AttachmentPolicy(AttachmentModes(), true, true)
+        val owner = DeliveryOwner("draft", mockk(), policy)
+        val item = SelectedAttachment(uri = "note", type = "file", mimeType = "text/plain",
+            draftOriginal = "note", storage = AttachmentStorage.LOCAL_SANDBOX_PENDING)
+        compose.setContent { MaterialTheme { DeliverySheet(owner, item, policy, {}, {}) } }
+        val title = compose.onNodeWithText("Send As")
+        val start = title.getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Embed Text").performClick()
+        val tops = sampleTitleTops(title)
+        assertTrue("Expected text-only resize $start -> $tops", start < tops[10] && tops[10] < tops.last())
     }
 
     @Test fun disabledSandboxRequiresExplicitSwitchFromOldLink() {

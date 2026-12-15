@@ -1,6 +1,13 @@
 package com.newoether.agora.ui.chat.bottombar
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +26,8 @@ import com.newoether.agora.ui.chat.PdfPageSelectDialog
 import com.newoether.agora.ui.chat.VideoSliceDefaults
 import com.newoether.agora.ui.chat.VideoSliceDialog
 import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
+import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
+import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet
 import com.newoether.agora.ui.settings.PillTabSwitcher
 import com.newoether.agora.ui.settings.embedLabel
 import com.newoether.agora.viewmodel.*
@@ -63,6 +72,30 @@ internal fun DeliverySheet(
     var picking by remember { mutableStateOf(false) }
     var applying by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    val busy = applying || closing
+    val spatial = LocalAgoraMotionPolicy.current.allowSpatialTransitions
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || !applying },
+    )
+    fun dismiss(removeAfterHide: Boolean = false) {
+        if (closing || applying) return
+        closing = true
+        scope.launch {
+            try {
+                if (spatial) sheetState.hide()
+                // Removing the last thumbnail also unmounts this sheet.
+                if (!spatial || !sheetState.isVisible) {
+                    close()
+                    if (removeAfterHide) remove(item.localId)
+                }
+            } finally {
+                closing = false
+            }
+        }
+    }
+
     val inlineAllowed = item.canEmbed() && (item.type == "file" || policy.vision)
     val options = buildList {
         if (policy.links) add(true)
@@ -75,9 +108,9 @@ internal fun DeliverySheet(
             "video" -> frames != item.frameCount || interval != item.sliceIntervalMs
             else -> false
         })
-    ModalBottomSheet(
-        onDismissRequest = { if (!applying) close() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    MotionAwareModalBottomSheet(
+        onDismissRequest = { if (!closing && !applying) close() },
+        sheetState = sheetState,
         containerColor = colors.surfaceContainer,
     ) {
         DialogWindowEdgeToEdge()
@@ -94,42 +127,42 @@ internal fun DeliverySheet(
                     },
                     selectedIndex = options.indexOf(link),
                     onSelect = { link = options[it] },
-                    enabled = !applying,
+                    enabled = !busy,
                 )
             }
-            // Measure the new body immediately. Only the switcher animates when modes change.
-            if (link !in options) {
-                DeliveryWarning(link)
-            } else {
-                if (!link && (item.type == "video" || item.type == "pdf")) {
-                    OutlinedButton(onClick = { picking = true }, enabled = !applying,
-                        modifier = Modifier.padding(top = 12.dp)) {
-                        Text(if (item.type == "video") stringResource(R.string.delivery_frame_count, frames)
-                            else stringResource(R.string.pdf_pages_selected, pages.size) + " / " + total)
-                    }
-                }
-                val count = when (item.type) {
-                    "video" -> if (changed) frames else item.processedFrames?.size ?: frames
-                    "pdf" -> pages.size
-                    else -> 1
-                }
-                Text(deliveryExplanation(item, policy, link, count),
-                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 12.dp))
+            val count = when (item.type) {
+                "video" -> if (changed) frames else item.processedFrames?.size ?: frames
+                "pdf" -> pages.size
+                else -> 1
             }
-            if (failed) Text(stringResource(R.string.delivery_failed), color = colors.error)
+            val details = DeliveryDetails(
+                picker = when {
+                    link || !inlineAllowed -> null
+                    item.type == "video" -> stringResource(R.string.delivery_frame_count, frames)
+                    item.type == "pdf" -> stringResource(R.string.pdf_pages_selected, pages.size) + " / " + total
+                    else -> null
+                },
+                explanation = if (link in options) deliveryExplanation(item, policy, link, count) else null,
+                warning = when {
+                    link !in options -> stringResource(if (link) R.string.delivery_blocked else R.string.delivery_vision)
+                    failed -> stringResource(R.string.delivery_failed)
+                    else -> null
+                },
+            )
+            DeliveryDetailsContent(details, !busy) { picking = true }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { remove(item.localId); close() }, enabled = !applying) {
+                TextButton(onClick = { dismiss(removeAfterHide = true) }, enabled = !busy) {
                     Text(stringResource(R.string.remove), color = colors.error)
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = close, enabled = !applying) { Text(stringResource(R.string.cancel)) }
-                Button(enabled = allowed && !applying && changed, onClick = {
+                TextButton(onClick = { dismiss() }, enabled = !busy) { Text(stringResource(R.string.cancel)) }
+                Button(enabled = allowed && !busy && changed, onClick = {
+                    if (closing || applying) return@Button
                     applying = true
                     scope.launch {
                         failed = !owner.controller.changeDelivery(owner.ownerId, item.localId, link, pages, frames, interval)
                         applying = false
-                        if (!failed) close()
+                        if (!failed) dismiss()
                     }
                 }) { Text(stringResource(R.string.delivery_apply)) }
             }
@@ -145,6 +178,35 @@ internal fun DeliverySheet(
         VideoSliceDialog(videoUri = Uri.fromFile(File(source)).toString(), durationMs = duration,
             initialFrames = frames, onConfirm = { frames = it.frameCount; interval = it.intervalMs; picking = false },
             onDismiss = { picking = false })
+    }
+}
+
+private data class DeliveryDetails(val picker: String?, val explanation: String?, val warning: String?)
+
+@Composable
+private fun DeliveryDetailsContent(details: DeliveryDetails, enabled: Boolean, onPick: () -> Unit) {
+    val spatial = LocalAgoraMotionPolicy.current.allowSpatialTransitions
+    // As in Thinking Advanced, fade and resize together. Only this region drives the sheet height.
+    AnimatedContent(
+        targetState = details,
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.TopStart,
+        transitionSpec = {
+            (fadeIn(tween(400)) togetherWith fadeOut(tween(400))).using(
+                SizeTransform { _, _ -> if (spatial) tween(400) else snap() },
+            )
+        },
+        label = "deliveryDetails",
+    ) { shown ->
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            shown.picker?.let {
+                OutlinedButton(onClick = onPick, enabled = enabled && shown == details) { Text(it) }
+            }
+            shown.explanation?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            shown.warning?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
     }
 }
 
