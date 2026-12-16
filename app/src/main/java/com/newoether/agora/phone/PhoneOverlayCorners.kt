@@ -107,17 +107,16 @@ internal fun phoneGlowBands(
     val startAngles = floatArrayOf(180f, 270f, 0f, 90f)
     val diagonals = listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to 1f)
     val geometry = (0..3).map { position ->
-        val platform = if (known) corners!![position] else null
-        val usePlatform = platform != null && platform.radius >= minRadius
-        val radius = when {
-            !known -> fallbackRadius
-            usePlatform -> platform!!.radius.toFloat()
-            else -> minRadius
-        }.coerceAtMost(min(w, h) / 2)
+        val platform = if (Build.VERSION.SDK_INT >= 31) {
+            corners?.get(position)?.takeIf { it.radius >= minRadius }?.let {
+                Triple(it.center.x.toFloat(), it.center.y.toFloat(), it.radius.toFloat())
+            }
+        } else null
+        val radius = (platform?.third ?: if (known) minRadius else fallbackRadius).coerceAtMost(min(w, h) / 2)
         val left = position == 0 || position == 3
         val upper = position < 2
-        val cx = if (usePlatform) platform!!.center.x.toFloat() else if (left) radius else w - radius
-        val cy = if (usePlatform) platform!!.center.y.toFloat() else if (upper) radius else h - radius
+        val cx = platform?.first ?: if (left) radius else w - radius
+        val cy = platform?.second ?: if (upper) radius else h - radius
         Triple(cx.coerceIn(0f, w), cy.coerceIn(0f, h), radius)
     }
     val edgeNormals = listOf(0f to -1f, 1f to 0f, 0f to 1f, -1f to 0f)

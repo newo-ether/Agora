@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.newoether.agora.R
 import com.newoether.agora.model.AttachmentImportState
@@ -203,6 +204,7 @@ internal fun ChatBottomBar(
     val submission by submissionState.collectAsState()
     val composer = composerState
     val context = LocalContext.current
+    val resources = LocalResources.current
     val haptics = LocalAgoraHaptics.current
     val activityLaunchScope = rememberCoroutineScope()
     suspend fun withOwner(ownerId: String, action: suspend () -> Unit): Boolean {
@@ -265,7 +267,7 @@ internal fun ChatBottomBar(
                                 if (!admitted) {
                                     // The clipboard still owns the original. Refuse admission visibly;
                                     // inserting it into the field would silently restore inline sending.
-                                    composer.rejectedMessage = context.getString(com.newoether.agora.R.string.attachment_copy_failed_image)
+                                    composer.rejectedMessage = resources.getString(com.newoether.agora.R.string.attachment_copy_failed_image)
                                 }
                             }
                         }

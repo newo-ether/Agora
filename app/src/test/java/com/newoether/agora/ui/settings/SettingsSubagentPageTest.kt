@@ -16,7 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.findRootCoordinates
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
@@ -87,7 +87,7 @@ class SettingsSubagentPageTest {
     @Composable
     private fun Host(content: @Composable () -> Unit) {
         scope = rememberCoroutineScope()
-        val context = LocalContext.current
+        val resources = LocalResources.current
         strings = listOf(
             R.string.subagents_enable,
             R.string.subagents_capsule_display_title,
@@ -105,7 +105,7 @@ class SettingsSubagentPageTest {
             R.string.delete,
             R.string.theme_mode,
             R.string.theme_mode_dark,
-        ).associateWith { context.getString(it) }
+        ).associateWith { resources.getString(it) }
         CompositionLocalProvider(
             LocalSettingsScrollRetention provides retention,
             LocalSettingsScrollPath provides listOf("subagents"),

@@ -61,11 +61,12 @@ class PhoneOverlayControlsTest {
 
     private fun start() {
         lease.claim(RunEffectIdentity("a", 1, "run", 0, "batch"), "A")
+        val epoch = requireNotNull(lease.held.value).epoch
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 AgoraTheme {
                     Box(Modifier.size(frameWidth, frameHeight)) {
-                        PhoneControls(runtime, lease.held.value!!.epoch, {}, { key, rect ->
+                        PhoneControls(runtime, epoch, {}, { key, rect ->
                             if (rect == null) bounds.remove(key) else bounds[key] = rect
                         })
                     }

@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
@@ -58,7 +58,7 @@ class SettingsInstallationGuidesTest {
 
     private fun show(conch: Boolean = true, largeFont: Boolean = false, rtl: Boolean = false) {
         compose.setContent {
-            val context = LocalContext.current
+            val resources = LocalResources.current
             val density = LocalDensity.current
             clipboard = LocalClipboardManager.current
             strings = listOf(
@@ -71,7 +71,7 @@ class SettingsInstallationGuidesTest {
                 R.string.conch_guide_user_mode, R.string.conch_guide_linger,
                 R.string.conch_guide_mode_preserved, R.string.filo_guide_selected_user,
                 R.string.filo_guide_scope, R.string.filo_guide_address_mapping,
-            ).associateWith { context.getString(it) }
+            ).associateWith { resources.getString(it) }
             CompositionLocalProvider(
                 LocalDensity provides Density(density.density, if (largeFont) 1.6f else density.fontScale),
                 LocalSettingsScrollRetentionActive provides active,

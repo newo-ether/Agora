@@ -11,7 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -47,11 +47,11 @@ class SettingsInteractionTimeoutTest {
 
     @Composable
     private fun Host(content: @Composable () -> Unit) {
-        val context = LocalContext.current
-        labels = presets.associateWith { context.getString(R.string.ask_user_timeout_minutes, it) }
-        timeoutTitle = context.getString(R.string.ask_user_timeout)
-        enableTitle = context.getString(R.string.ask_user_enable)
-        saveTitle = context.getString(R.string.provider_save)
+        val resources = LocalResources.current
+        labels = presets.associateWith { resources.getString(R.string.ask_user_timeout_minutes, it) }
+        timeoutTitle = resources.getString(R.string.ask_user_timeout)
+        enableTitle = resources.getString(R.string.ask_user_enable)
+        saveTitle = resources.getString(R.string.provider_save)
         CompositionLocalProvider(
             LocalSettingsScrollRetention provides null,
             LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = true),

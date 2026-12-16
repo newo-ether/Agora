@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -78,6 +79,7 @@ internal fun markdownVideoSource(link: String): MarkdownVideoSource? {
 @Composable
 internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val notify = LocalSnackbarMessage.current
     // Remote sessions have no media owner, so a Conch video stays an inert card there.
     val media = LocalShellMarkdownMedia.current
@@ -125,7 +127,7 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
     }
     val galleryEntry = rememberMarkdownMediaEntry(viewerUri)
     fun unavailable() {
-        notify(context.getString(R.string.markdown_link_file_unavailable))
+        notify(resources.getString(R.string.markdown_link_file_unavailable))
     }
     fun openVideo(uri: String?) {
         when {
