@@ -8,7 +8,7 @@ import com.newoether.agora.api.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
@@ -33,7 +32,7 @@ internal const val TTS_MODELS_DIR = "tts-models"
  */
 internal class LocalTtsModelStore(context: Context, private val scope: CoroutineScope) {
     private val root = File(context.applicationContext.filesDir, TTS_MODELS_DIR)
-    private val jobs = mutableMapOf<String, Job>()
+    private val jobs = ModelInstallJobs(scope)
     private val client = HttpClient.client.newBuilder()
         .readTimeout(60, TimeUnit.SECONDS)
         .callTimeout(0, TimeUnit.SECONDS)
@@ -61,43 +60,44 @@ internal class LocalTtsModelStore(context: Context, private val scope: Coroutine
     }
 
     fun download(model: LocalTtsModel, source: ModelDownloadSource) {
-        synchronized(jobs) {
-            if (jobs[model.id]?.isActive == true) return
-            jobs[model.id] = scope.launch(Dispatchers.IO) {
-                try {
-                    runDownload(model, source)
-                    set(model, LocalSpeechModelStatus.Installed)
-                } catch (e: CancellationException) {
+        jobs.start(model.id) {
+            try {
+                runDownload(model, source)
+                set(model, LocalSpeechModelStatus.Installed)
+            } catch (e: Exception) {
+                if (e is CancellationException || !currentCoroutineContext().isActive) {
                     set(model, initialStatus(model))
-                    throw e
-                } catch (e: Exception) {
-                    set(model, LocalSpeechModelStatus.Failed(e.message ?: e.javaClass.simpleName))
-                } finally {
-                    synchronized(jobs) { jobs.remove(model.id) }
+                    throw CancellationException("Model download cancelled", e)
                 }
+                set(model, LocalSpeechModelStatus.Failed(e.message ?: e.javaClass.simpleName))
             }
         }
     }
 
-    /** Stops a running download; partial files stay so the next attempt resumes. */
-    fun cancel(model: LocalTtsModel) {
-        synchronized(jobs) { jobs.remove(model.id) }?.cancel()
-    }
+    /** Stops a running download. Partial files stay so the next attempt resumes. */
+    fun cancel(model: LocalTtsModel) = jobs.cancel(model.id)
 
     suspend fun delete(model: LocalTtsModel) {
-        synchronized(jobs) { jobs.remove(model.id) }?.let { it.cancel(); it.join() }
-        withContext(Dispatchers.IO) { directory(model).deleteRecursively() }
-        set(model, LocalSpeechModelStatus.Missing)
+        jobs.delete(model.id) {
+            directory(model).deleteRecursively()
+            set(model, initialStatus(model))
+        }
     }
 
     private suspend fun runDownload(model: LocalTtsModel, source: ModelDownloadSource) {
         val dir = directory(model)
-        File(dir, MARKER).delete()
+        val marker = File(dir, MARKER)
+        if (marker.exists() && !marker.delete()) throw IOException("Cannot reset model revision")
+        set(model, LocalSpeechModelStatus.Verifying)
+        val verified = mutableSetOf<String>()
         val present = model.files.sumOf { file ->
             val target = File(dir, file.path)
             val part = File(dir, file.path + PART)
             when {
-                target.isFile && target.length() == file.size -> file.size
+                verifiedModelFile(target, file.size, file.sha256) -> {
+                    verified += file.path
+                    file.size
+                }
                 part.isFile && part.length() <= file.size -> part.length()
                 else -> {
                     if (part.isFile) part.delete()
@@ -120,7 +120,7 @@ internal class LocalTtsModelStore(context: Context, private val scope: Coroutine
         }
         for (file in model.files) {
             val target = File(dir, file.path)
-            if (target.isFile && target.length() == file.size) continue
+            if (file.path in verified) continue
             target.parentFile?.mkdirs()
             val part = File(dir, file.path + PART)
             val before = part.takeIf { it.isFile && it.length() <= file.size }?.length() ?: 0L
@@ -150,7 +150,8 @@ internal class LocalTtsModelStore(context: Context, private val scope: Coroutine
                 if (!part.renameTo(target)) throw IOException("Cannot move ${file.path} into place")
             }
         }
-        File(dir, MARKER).writeText(model.revision)
+        currentCoroutineContext().ensureActive()
+        marker.writeText(model.revision)
     }
 
     private suspend fun fetch(url: String, part: File, size: Long, onProgress: (Long) -> Unit) {
@@ -163,7 +164,7 @@ internal class LocalTtsModelStore(context: Context, private val scope: Coroutine
         val request = Request.Builder().url(url).apply {
             if (offset > 0) header("Range", "bytes=$offset-")
         }.build()
-        client.newCall(request).execute().use { response ->
+        client.newCall(request).consumeModelResponse { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for ${part.name.removeSuffix(PART)}")
             val append = offset > 0 && response.code == 206
             if (!append) offset = 0L
