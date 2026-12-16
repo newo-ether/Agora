@@ -30,6 +30,16 @@ internal fun searxngSearchUrl(configuredBaseUrl: String, query: String): String 
     return "$baseUrl/search?q=$encodedQuery&format=json"
 }
 
+internal const val DEEPSEEK_SEARCH_URL = "https://api.deepseek.com/v1/tools/search"
+
+internal fun deepSeekSearchRequestBody(query: String, numResults: Int): String =
+    Json.encodeToString(
+        buildJsonObject {
+            put("query", query)
+            put("count", numResults.coerceIn(1, 50))
+        }
+    )
+
 /** Exa answers without a key over MCP; the billed REST API takes an `x-api-key` header. */
 internal const val EXA_MCP_URL = "https://mcp.exa.ai/mcp"
 internal const val EXA_REST_URL = "https://api.exa.ai/search"
@@ -417,6 +427,44 @@ internal fun normalizeStandardSearchResponse(
     }.toString()
 }
 
+internal fun normalizeDeepSeekSearchResponse(
+    responseBody: String,
+    query: String,
+    numResults: Int,
+): String {
+    val results = (Json.parseToJsonElement(responseBody) as? JsonObject)
+        ?.get("results") as? JsonArray
+    val normalizedResults = buildJsonArray {
+        var added = 0
+        for (element in results.orEmpty()) {
+            if (added >= numResults.coerceIn(1, 10)) break
+            val objectValue = element as? JsonObject ?: continue
+            val url = (objectValue["url"] as? JsonPrimitive)?.content.orEmpty().trim()
+            if (url.isEmpty()) continue
+            val summary = (objectValue["summary"] as? JsonPrimitive)?.content.orEmpty().trim()
+            val snippet = (objectValue["snippet"] as? JsonPrimitive)?.content.orEmpty().trim()
+            add(buildJsonObject {
+                put("title", (objectValue["title"] as? JsonPrimitive)?.content.orEmpty())
+                put("url", url)
+                put("description", summary.ifEmpty { snippet })
+            })
+            added++
+        }
+    }
+    if (normalizedResults.isEmpty()) {
+        return buildJsonObject {
+            put("type", "web_search")
+            put("query", query)
+            put("error", "no_results")
+        }.toString()
+    }
+    return buildJsonObject {
+        put("type", "web_search")
+        put("query", query)
+        put("results", normalizedResults)
+    }.toString()
+}
+
 /**
  * Attach the backend that answered, so the tool card can name it. The provider is written here
  * once instead of in every branch, and an existing value (the no-key error path) wins.
@@ -437,6 +485,7 @@ internal fun webSearchProviderDisplayName(provider: String): String = when (prov
     "serper" -> "Serper"
     "tavily" -> "Tavily"
     "exa" -> "Exa"
+    "deepseek" -> "DeepSeek Search"
     "searxng" -> "SearXNG"
     "duckduckgo" -> "DuckDuckGo"
     else -> "Brave Search"
@@ -570,6 +619,24 @@ class WebSearchToolProvider : ToolProvider {
                     }.toString()
                 }
                 return exaOutcomeToToolJson(normalizeExaSearchResponse(response.body, numResults), query)
+            }
+
+            if (provider == "deepseek") {
+                val response = HttpClient.postTextResponse(
+                    DEEPSEEK_SEARCH_URL,
+                    deepSeekSearchRequestBody(query, numResults),
+                    mapOf("Authorization" to "Bearer $apiKey"),
+                    callTimeoutMillis = Constants.NETWORK_TOOL_TIMEOUT_MS,
+                )
+                if (!response.isSuccessful) {
+                    return buildJsonObject {
+                        put("type", "web_search")
+                        put("query", query)
+                        put("error", "search_error")
+                        put("message", response.body)
+                    }.toString()
+                }
+                return normalizeDeepSeekSearchResponse(response.body, query, numResults)
             }
 
             val body = when (provider) {

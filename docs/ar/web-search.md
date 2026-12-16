@@ -6,7 +6,7 @@
 
 ## المزوّدون { #providers }
 
-يدعم Agora Brave و Kagi و Serper و Tavily و Exa و SearXNG و DuckDuckGo. تتطلب معظمها أوراق اعتماد ؛ يتطلب SearXNG عنوان URL للمثيل. يعمل DuckDuckGo و Exa بدون مفتاح API. بشكل افتراضي ، تحاول Agora استخراج النتائج من DuckDuckGo. تقدم Exa نقطة نهاية عامة لـ MCP لا تتطلب أي مفتاح.
+يدعم Agora Brave و Kagi و Serper و Tavily و Exa و DeepSeek و SearXNG و DuckDuckGo. تتطلب معظمها أوراق اعتماد ؛ يتطلب SearXNG عنوان URL للمثيل. يعمل DuckDuckGo و Exa بدون مفتاح API. بشكل افتراضي ، تحاول Agora استخراج النتائج من DuckDuckGo. تقدم Exa نقطة نهاية عامة لـ MCP لا تتطلب أي مفتاح.
 
 يتم تمكين البحث على الويب بشكل افتراضي. عدد النتائج الافتراضي هو 5 ويمكن تعيينه من 1 إلى 10.
 
@@ -18,6 +18,12 @@ Exa هي واجهة برمجة تطبيقات بحث عصبية تقوم بإر�
 - **باستخدام مفتاح.** مفتاح من [dashboard.exa.ai](https://dashboard.exa.ai) يحول هذا المزود إلى نقطة نهاية REST المفوترة (`https://api.exa.ai/search`) مع `x-api-key` ، وطلب محتوى `highlights` مباشرة مثل JSON.
 
 ينتج كلا المسارين CAP للعد الذي تم تكوينه محليًا.
+
+## DeepSeek { #deepseek }
+
+DeepSeek Search هي واجهة بحث مستقلة من DeepSeek لنماذج LLM، وتُحتسب التكلفة لكل طلب. أدخل مفتاح DeepSeek API في إعدادات بحث الويب. وهي مستقلة عن مفتاح **DeepSeek Search** الذي يوفره المزود في حقل الرسالة.
+
+تُرسل الطلبات إلى `POST https://api.deepseek.com/v1/tools/search` مع `query` و`count` المكوّن (1–10). تُحدَّد النتائج محليًا وفقًا للحد المكوّن؛ ويُستخدم `summary` وصفًا للنموذج، أو `snippet` إذا كان `summary` فارغًا.
 
 ## تدفق البيانات { #data-flow }
 

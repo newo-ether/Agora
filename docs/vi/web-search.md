@@ -6,7 +6,7 @@ Nếu nhà cung cấp hỗ trợ dịch vụ tìm kiếm của riêng mình, b�
 
 ## Nhà cung cấp { #providers }
 
-Agora Hỗ trợ Brave, Kagi, Serper, Tavily, Exa, SearXNG, và DuckDuckGo. Hầu hết yêu cầu thông tin đăng nhập; SearXNG Yêu cầu URL cá thể. DuckDuckGo và EXA hoạt động mà không có khóa API. Theo mặc định, Agora cố gắng trích xuất kết quả từ DuckDuckGo. EXA cung cấp điểm cuối MCP công khai không yêu cầu khóa.
+Agora Hỗ trợ Brave, Kagi, Serper, Tavily, Exa, DeepSeek, SearXNG, và DuckDuckGo. Hầu hết yêu cầu thông tin đăng nhập; SearXNG Yêu cầu URL cá thể. DuckDuckGo và EXA hoạt động mà không có khóa API. Theo mặc định, Agora cố gắng trích xuất kết quả từ DuckDuckGo. EXA cung cấp điểm cuối MCP công khai không yêu cầu khóa.
 
 Tìm kiếm trên web được bật theo mặc định. Số kết quả mặc định là 5 và có thể được đặt từ 1–10.
 
@@ -18,6 +18,12 @@ Exa Là một API tìm kiếm thần kinh trả về các điểm nổi bật h�
 - **Có khóa.** Một khóa từ [dashboard.exa.ai](https://dashboard.exa.ai) chuyển nhà cung cấp đó sang điểm cuối REST (`https://api.exa.ai/search`) với `x-api-key`, yêu cầu nội dung `highlights` trực tiếp dưới dạng JSON.
 
 Cả hai đường dẫn giới hạn kết quả đến số lượng được cấu hình cục bộ.
+
+## DeepSeek { #deepseek }
+
+DeepSeek Search là API tìm kiếm độc lập của DeepSeek dành cho LLM, được tính phí theo từng yêu cầu. Nhập khóa API DeepSeek trong Cài đặt Tìm kiếm Web. Dịch vụ này tách biệt với công tắc **DeepSeek Search** của nhà cung cấp trong trường tin nhắn.
+
+Yêu cầu được gửi tới `POST https://api.deepseek.com/v1/tools/search` với `query` và `count` đã cấu hình (1–10). Số kết quả được giới hạn cục bộ; mô tả gửi cho mô hình dùng `summary`, hoặc `snippet` khi `summary` trống.
 
 ## Luồng dữ liệu { #data-flow }
 

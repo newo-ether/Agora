@@ -6,7 +6,7 @@
 
 ## 搜尋服務商 { #providers }
 
-支援 Brave、Kagi、Serper、Tavily、Exa、SearXNG 與 DuckDuckGo。多數服務需要認證資訊；SearXNG 需要執行個體 URL。DuckDuckGo 與 Exa 不需要 API Key：DuckDuckGo 是預設的盡力而為抓取，Exa 走公開的 MCP 端點。
+支援 Brave、Kagi、Serper、Tavily、Exa、DeepSeek、SearXNG 與 DuckDuckGo。多數服務需要認證資訊；SearXNG 需要執行個體 URL。DuckDuckGo 與 Exa 不需要 API Key：DuckDuckGo 是預設的盡力而為抓取，Exa 走公開的 MCP 端點。
 
 網頁搜尋預設開啟，結果數預設 5，可設定 1–10。
 
@@ -18,6 +18,12 @@ Exa 是神經搜尋 API，傳回網頁要點而不是普通摘要。查詢同時
 - **帶 Key。** 在 [dashboard.exa.ai](https://dashboard.exa.ai) 取得 Key 後，該服務改用計費的 REST 端點（`https://api.exa.ai/search`），透過 `x-api-key` 直接以 JSON 請求 `highlights` 內容。
 
 兩條路徑都會在本機把結果數截到設定的上限。
+
+## DeepSeek { #deepseek }
+
+DeepSeek Search 是 DeepSeek 為 LLM 提供的獨立搜尋 API，按次計費。需要在網頁搜尋設定中填寫 DeepSeek API Key；它獨立於輸入框選單中由服務商提供的 **DeepSeek Search** 開關。
+
+請求傳送到 `POST https://api.deepseek.com/v1/tools/search`，攜帶 `query` 與設定的結果數 `count`（1–10）。結果數會在本地按上限截斷；每條結果優先使用 `summary` 作為提供給模型的描述，`summary` 為空時回退到 `snippet`。
 
 ## 資料流向 { #data-flow }
 

@@ -6,7 +6,7 @@ Si el proveedor admite su propio servicio de búsqueda, también puede usarlo de
 
 ## Proveedores { #providers }
 
-Agora Apoya a Brave, Kagi, Serper, Tavily, Exa, SearXNG y DuckDuckGo. La mayoría requiere credenciales; SearXNG Requiere la URL de la instancia. DuckDuckGo y Exa funcionan sin una clave API. De forma predeterminada, Agora intenta extraer los resultados de DuckDuckGo. EXA ofrece un punto final MCP público que no requiere ninguna clave.
+Agora Apoya a Brave, Kagi, Serper, Tavily, Exa, DeepSeek, SearXNG y DuckDuckGo. La mayoría requiere credenciales; SearXNG Requiere la URL de la instancia. DuckDuckGo y Exa funcionan sin una clave API. De forma predeterminada, Agora intenta extraer los resultados de DuckDuckGo. EXA ofrece un punto final MCP público que no requiere ninguna clave.
 
 La búsqueda web está habilitada de forma predeterminada. El recuento de resultados predeterminado es 5 y se puede configurar de 1 a 10.
 
@@ -18,6 +18,12 @@ Exa es una API de búsqueda neuronal que devuelve puntos destacados de página e
 - **Con clave.** Una clave de [dashboard.exa.ai](https://dashboard.exa.ai) cambia ese proveedor al punto final de descanso facturado (`https://api.exa.ai/search`) con `x-api-key`, solicitando `highlights` contenido directamente como JSON.
 
 Ambas rutas limitan los resultados al conteo configurado localmente.
+
+## DeepSeek { #deepseek }
+
+DeepSeek Search es la API de búsqueda independiente de DeepSeek para LLM, facturada por solicitud. Introduce una clave API de DeepSeek en los ajustes de Búsqueda web. Es independiente del interruptor **DeepSeek Search** del proveedor en el campo de mensaje.
+
+Las solicitudes van a `POST https://api.deepseek.com/v1/tools/search` con `query` y el `count` configurado (1–10). Los resultados se limitan localmente; cada resultado usa `summary` como descripción para el modelo y recurre a `snippet` si `summary` está vacío.
 
 ## Flujo de datos { #data-flow }
 

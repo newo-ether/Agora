@@ -44,11 +44,18 @@ The generic provider dialog must expose providers in this exact order:
 4. Serper
 5. Tavily
 6. Exa
-7. SearXNG
+7. DeepSeek
+8. SearXNG
 
 OpenAI must not appear in the generic provider set, provider dialog, API-key settings surface,
 localized provider resources, or `WebSearchToolProvider` transport/normalization branches.
 Exa is the deterministic default. DuckDuckGo stays the first visible option.
+
+DeepSeek is the generic Search API provider, separate from the provider-hosted DeepSeek switch
+defined in section 1. It requires its own key in the generic Web Search settings and calls
+`POST https://api.deepseek.com/v1/tools/search` with the query and configured count (1–10). It
+must not reuse the selected model provider's DeepSeek credential or transport. Results are capped
+locally, and the model-facing description is `summary`, falling back to `snippet` when empty.
 
 ## 3. Compatibility and persistence
 

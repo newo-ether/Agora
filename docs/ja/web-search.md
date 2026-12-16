@@ -6,7 +6,7 @@
 
 ## プロバイダー { #providers }
 
-Agoraブレイブ、カギ、セルパー、タヴィリー、Exa、SearXNG、DuckDuckGoをサポートします。ほとんどの場合、資格情報が必要です。 SearXNG インスタンス URL が必要です。DuckDuckGo と EXA は API キーなしで動作します。 デフォルトでは、Agora は DuckDuckGo から結果を抽出しようとします。 EXA は、キーを必要としないパブリック MCP エンドポイントを提供します。
+Agoraブレイブ、カギ、セルパー、タヴィリー、Exa、DeepSeek、SearXNG、DuckDuckGoをサポートします。ほとんどの場合、資格情報が必要です。 SearXNG インスタンス URL が必要です。DuckDuckGo と EXA は API キーなしで動作します。 デフォルトでは、Agora は DuckDuckGo から結果を抽出しようとします。 EXA は、キーを必要としないパブリック MCP エンドポイントを提供します。
 
 Web 検索はデフォルトで有効になっています。デフォルトの結果カウントは 5 で、1 ～ 10 の範囲で設定できます。
 
@@ -18,6 +18,12 @@ Exa は、プレーン スニペットではなく、ページのハイライト
 - **キーあり。** [dashboard.exa.ai](https://dashboard.exa.ai)のキーは、そのプロバイダを `x-api-key` で請求された REST エンドポイント (`https://api.exa.ai/search`) に切り替え、`highlights` コンテンツを直接 JSON として要求します。
 
 どちらのパスも、結果をローカルで設定されたカウントに制限します。
+
+## DeepSeek { #deepseek }
+
+DeepSeek Search は DeepSeek が LLM 向けに提供する独立した検索 API で、リクエストごとに課金されます。ウェブ検索設定で DeepSeek API キーを入力します。入力欄メニューのプロバイダー提供の **DeepSeek Search** スイッチとは別に制御されます。
+
+リクエストは `query` と設定された `count`（1–10）を `POST https://api.deepseek.com/v1/tools/search` に送信します。結果数はローカルで上限に制限されます。各結果の説明には `summary` を優先してモデルに渡し、空の場合は `snippet` を使用します。
 
 ## データフロー { #data-flow }
 

@@ -6,7 +6,7 @@ Si le fournisseur prend en charge son propre service de recherche, vous pouvez �
 
 ## Fournisseurs { #providers }
 
-Agora Prend en charge Brave, Kagi, Serper, Tavily, Exa, SearXNG et DuckDuckGo. La plupart nécessitent des informations d'identification ; SearXNG nécessite l'URL d'instance. DuckDuckGo et EXA fonctionnent sans clé API. Par défaut, Agora essaie d'extraire les résultats de DuckDuckGo. EXA propose un point de terminaison MCP public qui ne nécessite aucune clé.
+Agora Prend en charge Brave, Kagi, Serper, Tavily, Exa, DeepSeek, SearXNG et DuckDuckGo. La plupart nécessitent des informations d'identification ; SearXNG nécessite l'URL d'instance. DuckDuckGo et EXA fonctionnent sans clé API. Par défaut, Agora essaie d'extraire les résultats de DuckDuckGo. EXA propose un point de terminaison MCP public qui ne nécessite aucune clé.
 
 La recherche sur le Web est activée par défaut. Le nombre de résultats par défaut est de 5 et peut être défini de 1 à 10.
 
@@ -18,6 +18,12 @@ Exa est une API de recherche neuronale qui renvoie des surbrillances de page plu
 - **Avec une clé.** Une clé de [dashboard.exa.ai](https://dashboard.exa.ai) bascule ce fournisseur vers le point de terminaison REST facturé (`https://api.exa.ai/search`) avec `x-api-key`, demandant `highlights` du contenu directement en tant que JSON.
 
 Les deux chemins de passage des résultats sont localisés sur le nombre configuré.
+
+## DeepSeek { #deepseek }
+
+DeepSeek Search est l'API de recherche indépendante de DeepSeek pour les LLM, facturée par requête. Saisissez une clé API DeepSeek dans les paramètres de Recherche web. Il est indépendant du commutateur **DeepSeek Search** du fournisseur dans le champ de message.
+
+Les requêtes sont envoyées à `POST https://api.deepseek.com/v1/tools/search` avec `query` et le `count` configuré (1–10). Les résultats sont plafonnés localement ; chaque résultat utilise `summary` comme description pour le modèle, ou `snippet` si `summary` est vide.
 
 ## Flux de données { #data-flow }
 
