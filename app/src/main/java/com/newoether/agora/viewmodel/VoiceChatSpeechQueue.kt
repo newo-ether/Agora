@@ -161,15 +161,14 @@ internal class VoiceChatSpeechQueue(private val chunker: StreamingTtsChunker) {
                 break
             }
 
-            val markdown = extractSpeakableMarkdown(tracked)
-            if (markdown.isNotEmpty()) {
-                firstTextSeen = true
-                chunks += chunker.onMarkdownUpdate(markdown, speakableTailClosed(tracked))
-                watermarkChars = chunker.consumedLength
-            }
+            val settled = tracked.isSettledAnswerRow()
+            val markdown = extractSpeakableMarkdown(tracked, settled)
+            if (markdown.isNotEmpty()) firstTextSeen = true
+            // An answer can shrink to just a silent citation. Replace any partial
+            // Markdown in the chunker before flush() can read its stale label.
+            chunks += chunker.onMarkdownUpdate(markdown, speakableTailClosed(tracked))
+            watermarkChars = chunker.consumedLength
 
-            val settled = tracked.status == MessageStatus.SUCCESS ||
-                tracked.status == MessageStatus.STOPPED
             if (!settled || flushed) break
 
             flushed = true

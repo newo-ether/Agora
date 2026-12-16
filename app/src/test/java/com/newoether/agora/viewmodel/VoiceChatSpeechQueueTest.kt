@@ -73,6 +73,110 @@ class VoiceChatSpeechQueueTest {
     }
 
     @Test
+    fun delayedSourcesNeverSpeakDomainsOrSkipFollowingParagraphs() {
+        val paragraphs = listOf(
+            "极限分甚至是 DeepSeek 更高，76.23 对 68.60。",
+            "但换到 Artificial Analysis 综合智能指数，还差整整 18 分。",
+            "有意思的是，DeepSeek 自己在官方模型卡里都明确承认。",
+            "所以说它在特定推理榜单上追平 Opus 5.5，有数据依据。",
+        )
+        val hosts = listOf("news.mydrivers.com", "artificialanalysis.ai", "huggingface.co")
+        val citations = hosts.map {
+            requireNotNull(CitationPolicy.create(provider = "openai", kind = "url", url = "https://$it/report"))
+                .toMessageSegment()
+        }
+        val full = paragraphs.mapIndexed { i, body ->
+            val host = hosts.getOrNull(i)
+            if (host == null) body else "$body ([$host](https://$host/report))"
+        }.joinToString("\n\n")
+        for (step in listOf(1, 7, full.length)) {
+            val speech = queue()
+            speech.beginSession(emptyList())
+            val chunks = mutableListOf<String>()
+            for (length in step..full.length step step) {
+                val text = full.take(length)
+                chunks += speech.onUpdate(listOf(answer("m", text, MessageStatus.THINKING)), true, true).chunks
+            }
+            assertEquals("stream step=$step", paragraphs.take(3).joinToString(""),
+                chunks.joinToString("").take(paragraphs.take(3).sumOf { it.length }))
+            chunks += speech.onUpdate(listOf(answer("m", full).copy(segments = citations)), false, true).chunks
+            assertEquals("final step=$step", paragraphs.joinToString(""), chunks.joinToString(""))
+        }
+    }
+
+    @Test
+    fun lateNamedCitationDoesNotMoveSpeechPastTheFollowingSentence() {
+        val speech = queue()
+        speech.beginSession(emptyList())
+        val first = "前面是完整的描述。"
+        val next = "但换到另一个指标，情况就不一样了。"
+        val raw = "$first([Site Reliability]($sourceUrl))\n\n$next"
+        val before = speech.onUpdate(listOf(answer("m", raw, MessageStatus.THINKING)), true, true)
+        val after = speech.onUpdate(listOf(answer("m", raw).copy(segments = listOf(citation))), false, true)
+        assertEquals(first + next, (before.chunks + after.chunks).joinToString(""))
+    }
+
+    @Test
+    fun annotationArrivingMidParagraphDoesNotEatItsFirstWords() {
+        val speech = queue()
+        speech.beginSession(emptyList())
+        val first = "这是第一段完整的回答。"
+        val next = "但换到另一个指标，情况就不一样了。"
+        val prefix = "$first ([sre.google]($sourceUrl))\n\n"
+        val live = answer("m", prefix + next.take(4), MessageStatus.THINKING)
+        val before = speech.onUpdate(listOf(live), true, true)
+        val done = answer("m", prefix + next).copy(segments = listOf(citation))
+        val after = speech.onUpdate(listOf(done), false, false)
+        assertEquals(next, after.chunks.joinToString(""))
+        assertEquals(listOf(first), before.chunks)
+    }
+
+    @Test
+    fun sourceOnlyReplyDoesNotFlushAnEarlierIncompleteLabel() {
+        val speech = queue()
+        speech.beginSession(emptyList())
+        val live = answer("m", "([sre.google]", MessageStatus.THINKING)
+        assertTrue(speech.onUpdate(listOf(live), true, true).chunks.isEmpty())
+        val done = answer("m", "([sre.google]($sourceUrl))").copy(segments = listOf(citation))
+        assertTrue(speech.onUpdate(listOf(done), false, true).chunks.isEmpty())
+    }
+
+    @Test
+    fun splitNestedTargetsAndAdjacentSourcesKeepTheFollowingText() {
+        val speech = queue()
+        speech.beginSession(emptyList())
+        val body = "前面有一段回答。"
+        val notes = "([www.sre.google](https://sre.google/topic_(A)))" +
+            "([huggingface.co](https://huggingface.co/model))"
+        val tail = "所以说这里紧接的是正文。"
+        val full = body + notes + tail
+        val chunks = full.indices.flatMap { i ->
+            val row = answer("m", full.take(i + 1), MessageStatus.THINKING)
+            speech.onUpdate(listOf(row), true, true).chunks
+        }
+        assertEquals(listOf(body, tail), chunks)
+        assertTrue(speech.onUpdate(listOf(answer("m", full)), false, true).chunks.isEmpty())
+    }
+
+    @Test
+    fun ordinaryParenthesizedLabelIsRestoredWhenTheReplySettlesWithoutMetadata() {
+        val speech = queue()
+        speech.beginSession(emptyList())
+        val full = "你可以查看([操作手册]($sourceUrl))了解详情。"
+        val live = speech.onUpdate(listOf(answer("m", full, MessageStatus.THINKING)), true, true)
+        val done = speech.onUpdate(listOf(answer("m", full)), false, true)
+        assertEquals("你可以查看(操作手册)了解详情。", (live.chunks + done.chunks).joinToString(""))
+    }
+
+    @Test
+    fun stoppingInsideTheSourceTargetKeepsTheProseOnly() {
+        val speech = queue()
+        speech.beginSession(emptyList())
+        val stopped = answer("m", "停在这里。([sre.google](https://sre.google/report", MessageStatus.STOPPED)
+        assertEquals(listOf("停在这里。"), speech.onUpdate(listOf(stopped), false, true).chunks)
+    }
+
+    @Test
     fun onlyRealToolOrThoughtBoundariesFlushAnUnpunctuatedAnswer() {
         val prose = MessageSegment("answer", "这句话还没有标点")
         val row = answer("m", prose.content, MessageStatus.THINKING)
