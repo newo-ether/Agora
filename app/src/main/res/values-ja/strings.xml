@@ -84,6 +84,8 @@
     <string name="about_developer_name">Newo Ether · 個人開発者</string>
     <string name="about_website">公式サイト</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">スポンサーになる</string>
+    <string name="about_sponsor_unavailable">GitHub Sponsors はまだご利用いただけません。</string>
     <string name="about_issue_tracker">課題トラッカー</string>
     <string name="about_contribute">貢献する</string>
     <string name="about_privacy_policy">プライバシーポリシー</string>

@@ -84,6 +84,8 @@
     <string name="about_developer_name">Newo Ether · Nhà phát triển độc lập</string>
     <string name="about_website">Trang web</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">Tài trợ</string>
+    <string name="about_sponsor_unavailable">GitHub Sponsors hiện chưa khả dụng.</string>
     <string name="about_issue_tracker">Theo dõi lỗi</string>
     <string name="about_contribute">Đóng góp</string>
     <string name="about_privacy_policy">Chính sách quyền riêng tư</string>

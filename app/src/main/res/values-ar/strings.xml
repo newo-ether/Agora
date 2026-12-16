@@ -84,6 +84,8 @@
     <string name="about_developer_name">Newo Ether · مطوّر منفرد</string>
     <string name="about_website">الموقع الإلكتروني</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">رعاية المشروع</string>
+    <string name="about_sponsor_unavailable">خدمة GitHub Sponsors غير متاحة حاليًا.</string>
     <string name="about_issue_tracker">متتبّع المشكلات</string>
     <string name="about_contribute">المساهمة</string>
     <string name="about_privacy_policy">سياسة الخصوصية</string>
