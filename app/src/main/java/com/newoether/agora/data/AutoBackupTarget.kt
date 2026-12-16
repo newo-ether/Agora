@@ -4,6 +4,12 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
+import java.util.Locale
 
 /** One `Agora_backup_*` artifact inside the configured destination. */
 internal data class BackupEntry(
@@ -40,11 +46,22 @@ private const val BACKUP_PREFIX = "Agora_backup_"
 private const val BACKUP_SUFFIX = ".agora"
 private const val TEMPORARY_SUFFIX = ".agora.tmp"
 
+private val backupTimestamp = DateTimeFormatter.ofPattern("uuuu-MM-dd_HH-mm-ss", Locale.ROOT)
+    .withResolverStyle(ResolverStyle.STRICT)
+
+private fun generatedName(name: String, suffix: String): Boolean {
+    if (name.length != BACKUP_PREFIX.length + 19 + suffix.length ||
+        !name.startsWith(BACKUP_PREFIX) || !name.endsWith(suffix)
+    ) return false
+    val stamp = name.substring(BACKUP_PREFIX.length, name.length - suffix.length)
+    return runCatching { LocalDateTime.parse(stamp, backupTimestamp).year > 0 }.getOrDefault(false)
+}
+
 internal fun isCompleteBackupName(name: String): Boolean =
-    name.startsWith(BACKUP_PREFIX) && name.endsWith(BACKUP_SUFFIX)
+    generatedName(name, BACKUP_SUFFIX)
 
 internal fun isTemporaryBackupName(name: String): Boolean =
-    name.startsWith(BACKUP_PREFIX) && name.endsWith(TEMPORARY_SUFFIX)
+    generatedName(name, TEMPORARY_SUFFIX)
 
 internal fun isBackupArtifactName(name: String): Boolean =
     isCompleteBackupName(name) || isTemporaryBackupName(name)
@@ -57,10 +74,12 @@ internal class FileBackupTarget(private val directory: File) : AutoBackupTarget 
     fun prepare(): Boolean = (directory.exists() && directory.canWrite()) || directory.mkdirs()
 
     override fun entries(): List<BackupEntry> =
-        directory.listFiles { candidate -> candidate.isFile && isBackupArtifactName(candidate.name) }
+        directory.listFiles { candidate ->
+            isBackupArtifactName(candidate.name) && Files.isRegularFile(candidate.toPath(), LinkOption.NOFOLLOW_LINKS)
+        }
             .orEmpty()
             .map { file ->
-                BackupEntry(file.name, file.lastModified(), Uri.fromFile(file), file)
+                BackupEntry(file.name, file.lastModified().takeIf { it > 0 }, Uri.fromFile(file), file)
             }
             .sortedByDescending { it.name }
 
@@ -110,12 +129,14 @@ internal class SafBackupTarget(
                 val name = cursor.stringOrNull(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                     ?: continue
                 if (!isBackupArtifactName(name)) continue
+                val mime = cursor.stringOrNull(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                if (mime.isNullOrBlank() || mime == DocumentsContract.Document.MIME_TYPE_DIR) continue
                 val documentId = cursor.stringOrNull(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                     ?: continue
                 val lastModified = cursor.longOrNull(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
                 entries += BackupEntry(
                     name = name,
-                    lastModified = lastModified,
+                    lastModified = lastModified?.takeIf { it > 0 },
                     uri = DocumentsContract.buildDocumentUriUsingTree(treeDocument, documentId),
                     file = null,
                 )
@@ -172,6 +193,7 @@ internal class SafBackupTarget(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
         )
     }
 }

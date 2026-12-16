@@ -34,6 +34,10 @@ class AutoBackupTargetTest {
         File(directory, "Agora_backup_2026-01-02_03-04-05.agora").writeText("old")
         File(directory, "Agora_backup_2026-02-02_03-04-05.agora").writeText("new")
         File(directory, "Agora_backup_2026-03-02_03-04-05.agora.tmp").writeText("partial")
+        File(directory, "Agora_backup_notes.agora").createNewFile()
+        File(directory, "Agora_backup_keep.agora.tmp").createNewFile()
+        File(directory, "Agora_backup_2026-02-29_00-00-00.agora").createNewFile()
+        File(directory, "Agora_backup_2026-02-28_00-00-00 (1).agora").createNewFile()
         File(directory, "notes.txt").writeText("unrelated")
 
         val target = FileBackupTarget(directory)
@@ -100,6 +104,12 @@ class AutoBackupTargetTest {
             name = "Agora_backup_2026-02-01_00-00-00.agora",
             lastModified = 20L,
         )
+        provider.documents += FakeDocumentsProvider.Document(
+            "dir", "Agora_backup_2026-02-04_00-00-00.agora.tmp", 10L, DocumentsContract.Document.MIME_TYPE_DIR,
+        )
+        provider.documents += FakeDocumentsProvider.Document(
+            "unknown", "Agora_backup_2026-02-04_00-00-00.agora", 10L, null,
+        )
         provider.documents += FakeDocumentsProvider.Document("doc_note", "notes.txt", 30L)
 
         val target = SafBackupTarget(RuntimeEnvironment.getApplication(), treeUri())
@@ -159,7 +169,7 @@ class AutoBackupTargetTest {
 
 /** Minimal SAF provider: enough of the [DocumentsContract] protocol to drive [SafBackupTarget]. */
 class FakeDocumentsProvider : ContentProvider() {
-    data class Document(val id: String, val name: String, val lastModified: Long?)
+    data class Document(val id: String, val name: String, val lastModified: Long?, val mime: String? = "application/octet-stream")
 
     val documents = mutableListOf<Document>()
     val deleted = mutableListOf<String>()
@@ -178,10 +188,11 @@ class FakeDocumentsProvider : ContentProvider() {
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
             )
         )
         documents.forEach { document ->
-            cursor.addRow(arrayOf<Any?>(document.id, document.name, document.lastModified))
+            cursor.addRow(arrayOf<Any?>(document.id, document.name, document.lastModified, document.mime))
         }
         return cursor
     }

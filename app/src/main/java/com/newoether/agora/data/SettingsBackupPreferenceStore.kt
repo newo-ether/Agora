@@ -4,7 +4,20 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+
+internal data class BackupSettingsSnapshot(
+    val enabled: Boolean,
+    val periodHours: Int,
+    val categories: String,
+    val directory: String,
+    val deleteEnabled: Boolean,
+    val deletePeriodHours: Int,
+    val lastBackup: Long,
+) {
+    fun due(now: Long) = enabled && now - lastBackup >= periodHours * 3600_000L
+}
 
 /**
  * Owns the scheduled-backup and retention preferences: whether the periodic backup runs, how often,
@@ -20,6 +33,18 @@ internal class SettingsBackupPreferenceStore(private val dataStore: DataStore<Pr
     val autoDeleteEnabled: Flow<Boolean> = dataStore.data.map { it[AUTO_DELETE_ENABLED] ?: true }
     val autoDeletePeriodHours: Flow<Int> = dataStore.data.map { it[AUTO_DELETE_PERIOD_HOURS] ?: DEFAULT_DELETE_PERIOD_HOURS }
     val lastBackupTimestamp: Flow<Long> = dataStore.data.map { it[LAST_BACKUP_TIMESTAMP] ?: 0L }
+
+    suspend fun snapshot(): BackupSettingsSnapshot = dataStore.data.first().let { prefs ->
+        BackupSettingsSnapshot(
+            enabled = prefs[AUTO_BACKUP_ENABLED] ?: true,
+            periodHours = prefs[AUTO_BACKUP_PERIOD_HOURS] ?: DEFAULT_PERIOD_HOURS,
+            categories = prefs[AUTO_BACKUP_CATEGORIES] ?: DEFAULT_CATEGORIES,
+            directory = prefs[AUTO_BACKUP_DIRECTORY] ?: DEFAULT_DIRECTORY,
+            deleteEnabled = prefs[AUTO_DELETE_ENABLED] ?: true,
+            deletePeriodHours = prefs[AUTO_DELETE_PERIOD_HOURS] ?: DEFAULT_DELETE_PERIOD_HOURS,
+            lastBackup = prefs[LAST_BACKUP_TIMESTAMP] ?: 0L,
+        )
+    }
 
     suspend fun saveAutoBackupEnabled(enabled: Boolean) {
         dataStore.edit { it[AUTO_BACKUP_ENABLED] = enabled }

@@ -15,8 +15,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -38,7 +36,6 @@ class AutoBackupManager(
         private val backupMutex = Mutex()
         private const val NOTIFICATION_ID = 1001
         private const val CHANNEL_ID = "auto_backup"
-        private const val DEFAULT_BACKUP_DIRECTORY = "Download/Agora/Backup"
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -50,51 +47,31 @@ class AutoBackupManager(
      * Safe to call concurrently from any thread/coroutine — companion Mutex
      * guarantees exactly one backup runs at a time across all instances.
      */
-    suspend fun checkAndBackup(): BackupResult {
-        // Fast path — read settings without acquiring mutex
-        if (!settingsManager.autoBackupEnabled.safeRead(true)) return BackupResult.NOT_DUE
-
-        val lastBackup = settingsManager.lastBackupTimestamp.safeRead(0L)
-        val periodHours = settingsManager.autoBackupPeriodHours.safeRead(24)
-        val now = System.currentTimeMillis()
-        val periodMs = periodHours.toLong() * 3600_000L
-
-        if (now - lastBackup < periodMs) return BackupResult.NOT_DUE
-
-        // Acquire mutex for the actual backup
-        backupMutex.withLock {
-            // Re-check after acquiring lock (another thread may have just backed up)
-            val freshLastBackup = settingsManager.lastBackupTimestamp.safeRead(0L)
-            if (now - freshLastBackup < periodMs) return BackupResult.NOT_DUE
-
-            val backup = performBackup()
-            if (backup != null) {
-                val missingResourceCount = backup.export.missingResourceCount
-                runCatching { settingsManager.saveLastBackupTimestamp(now) }
-                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                cleanupOldBackups(backup.target)
-                if (missingResourceCount > 0) {
-                    sendMissingResourceNotification(missingResourceCount)
-                }
-                return BackupResult.SUCCESS
-            }
+    suspend fun checkAndBackup(): BackupResult = backupMutex.withLock {
+        val config = try {
+            settingsManager.backupPreferenceStore.snapshot()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            DebugLog.e("AutoBackup", "Backup settings unavailable", error)
             return BackupResult.FAILED
         }
-        // unreachable — withLock handles the return above
-        @Suppress("UNREACHABLE_CODE")
-        return BackupResult.NOT_DUE
+        val now = System.currentTimeMillis()
+        if (!config.due(now)) return BackupResult.NOT_DUE
+        val backup = performBackup(config) ?: return BackupResult.FAILED
+        runCatching { settingsManager.saveLastBackupTimestamp(now) }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        if (backup.export.missingResourceCount > 0) {
+            sendMissingResourceNotification(backup.export.missingResourceCount)
+        } else {
+            withContext(Dispatchers.IO) { cleanupOldBackups(backup.target, config) }
+        }
+        BackupResult.SUCCESS
     }
 
-    /**
-     * Read-only mirror of [checkAndBackup]'s fast-path due check. Lets the worker stay silent
-     * (no foreground promotion, no notification) when the hourly tick fires but nothing is due.
-     */
-    suspend fun isBackupDue(): Boolean {
-        if (!settingsManager.autoBackupEnabled.safeRead(true)) return false
-        val lastBackup = settingsManager.lastBackupTimestamp.safeRead(0L)
-        val periodHours = settingsManager.autoBackupPeriodHours.safeRead(24)
-        return System.currentTimeMillis() - lastBackup >= periodHours.toLong() * 3600_000L
-    }
+    // Worker preflight only. Read failures propagate so WorkManager can retry.
+    suspend fun isBackupDue(): Boolean =
+        settingsManager.backupPreferenceStore.snapshot().due(System.currentTimeMillis())
 
     fun destroy() {
         scope.cancel()
@@ -107,13 +84,13 @@ class AutoBackupManager(
         val target: AutoBackupTarget,
     )
 
-    private suspend fun performBackup(): BackupOutcome? =
+    private suspend fun performBackup(config: BackupSettingsSnapshot): BackupOutcome? =
         withContext(Dispatchers.IO) {
             try {
-                val target = resolveBackupTarget() ?: return@withContext null
+                val target = resolveBackupTarget(config.directory.trim()) ?: return@withContext null
                 val baseline = target.baseline()
                 try {
-                    exportBackup(target, baseline)
+                    exportBackup(target, baseline, config.categories)
                 } finally {
                     target.releaseBaseline(baseline)
                 }
@@ -129,8 +106,9 @@ class AutoBackupManager(
     private suspend fun exportBackup(
         target: AutoBackupTarget,
         baseline: File?,
+        selection: String,
     ): BackupOutcome? {
-        val categoryKeys = settingsManager.autoBackupCategories.safeRead("conversations,memories,system_prompts,settings")
+        val categoryKeys = selection
             .split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
 
         val categories = categoryKeys
@@ -185,11 +163,7 @@ class AutoBackupManager(
         return BackupOutcome(export, target)
     }
 
-    private suspend fun resolveBackupTarget(): AutoBackupTarget? {
-        val stored = settingsManager.autoBackupDirectory
-            .safeRead(DEFAULT_BACKUP_DIRECTORY)
-            .trim()
-
+    private fun resolveBackupTarget(stored: String): AutoBackupTarget? {
         // Storage Access Framework tree picked in settings.
         if (stored.startsWith("content://")) {
             val tree = runCatching { SafBackupTarget(context, Uri.parse(stored)) }.getOrNull()
@@ -222,25 +196,15 @@ class AutoBackupManager(
         )
     }
 
-    private suspend fun cleanupOldBackups(target: AutoBackupTarget) {
+    private fun cleanupOldBackups(target: AutoBackupTarget, config: BackupSettingsSnapshot) {
+        if (!config.deleteEnabled || config.deletePeriodHours <= config.periodHours) return
         val entries = runCatching { target.entries() }.getOrElse { error ->
             DebugLog.e("AutoBackup", "Failed to list backups for cleanup", error)
             return
         }
 
-        // An interrupted write is never a valid backup, so it goes regardless of retention.
-        entries.filter { isTemporaryBackupName(it.name) }.forEach(target::delete)
-
-        val deleteEnabled = settingsManager.autoDeleteEnabled.safeRead(true)
-        if (!deleteEnabled) return
-
-        val deletePeriodHours = settingsManager.autoDeletePeriodHours.safeRead(168)
-        val backupPeriodHours = settingsManager.autoBackupPeriodHours.safeRead(24)
-
-        // Defense: auto-delete must be strictly greater than backup period
-        if (deletePeriodHours <= backupPeriodHours) return
-
-        val cutoffTime = System.currentTimeMillis() - deletePeriodHours.toLong() * 3600_000L
+        entries.filter { isTemporaryBackupName(it.name) && it.lastModified != null }.forEach(target::delete)
+        val cutoffTime = System.currentTimeMillis() - config.deletePeriodHours * 3600_000L
 
         // One backup always survives: an expired retention window must never empty the directory.
         val kept = newestCompleteBackup(entries)?.name
@@ -302,12 +266,4 @@ class AutoBackupManager(
             DebugLog.e("AutoBackup", "Failed to show notification", e)
         }
     }
-
-    // ── Helpers ───────────────────────────────────────────────
-
-    /** Read a Flow's first value with error tolerance. */
-    private suspend fun <T> Flow<T>.safeRead(default: T): T =
-        try { first() } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (_: Exception) { default }
 }
