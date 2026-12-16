@@ -11,7 +11,7 @@ const RETRY_MAX_MS = 10_000;
 const CLOSE_VIOLATED_POLICY = 1008;
 
 const listeners = new Set();
-let state = {
+const initialState = () => ({
   conversations: [],
   listLoading: true,
   listHasMore: false,
@@ -55,7 +55,9 @@ let state = {
   connectionId: null,
   /** Identified presentation barrier; the command remains unexecuted until the cover is opaque. */
   switching: null,
-};
+});
+let state = initialState();
+let sessionEpoch = 0;
 const bodySizes = new Map();
 let watched = new Set();
 // Rows the list still draws (its displayed page) while the next page is being fetched; eviction
@@ -362,6 +364,7 @@ function receive(event, size) {
 
 function connect() {
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  const epoch = sessionEpoch;
   const ws = new WebSocket(`${scheme}//${location.host}/api/sync`);
   socket = ws;
   ws.onopen = () => {
@@ -399,7 +402,7 @@ function connect() {
       snackbar: state.pendingAction ? { id: ++noticeId, message: t.sendUnconfirmed } : state.snackbar });
     // A refused upgrade also arrives here, so the session decides between retrying and signing out.
     const signedIn = close.code !== CLOSE_VIOLATED_POLICY && (await sessionSignedIn().catch(() => true));
-    if (!running) return;
+    if (!running || epoch !== sessionEpoch || socket) return;
     if (!signedIn) {
       onSessionEnded();
       return;
@@ -563,6 +566,7 @@ export const sync = {
   },
   stop() {
     running = false;
+    sessionEpoch++;
     clearTimeout(retryTimer);
     const ws = socket;
     socket = null;
@@ -570,8 +574,12 @@ export const sync = {
     uploads.forEach(controller => controller.abort());
     editRevision = 0;
     openSeq = 0;
-    select(null, { connected: false, switching: null, composer: null, text: "", pendingAction: 0, snackbar: null, connectionId: null,
-      searchQuery: "", searchResults: [], searchLoading: false, searchFailed: false });
+    // A new sign-in must not inherit the previous browser session's drafts or files.
+    uploads.clear();
+    retryMs = 1_000;
+    onSessionEnded = () => {};
+    state = initialState();
+    select(null, state);
   },
   open(conversationId) {
     if (!state.connected || (conversationId === state.openId && !state.switching)) return;
@@ -678,7 +686,9 @@ export const sync = {
     const controller = new AbortController();
     const active = { ...paste, localId, controller, uploading: true, queued: false };
     update({ pendingPastes: state.pendingPastes.map(item => item === paste ? active : item) });
+    const epoch = sessionEpoch;
     const uploaded = await this.postAttachment(paste.file, paste.forcedType, target, id, controller);
+    if (epoch !== sessionEpoch) return false;
     const acknowledged = state.composer?.attachments?.some(a => a.id === localId);
     const wait = uploaded && !acknowledged && target.connectionId === state.connectionId && target.seq === openSeq;
     update({ admitted: wait ? [...state.admitted, { localId, name: paste.file.name }] : state.admitted,

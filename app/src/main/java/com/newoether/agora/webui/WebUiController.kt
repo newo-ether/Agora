@@ -11,6 +11,7 @@ import io.ktor.server.engine.embeddedServer
 import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -105,7 +106,7 @@ internal class WebUiController(
         markdownVideos = markdownVideos,
         htmlPreviewImage = htmlPreviewImage,
     )
-    private val serverLock = Mutex()
+    private val lifecycle = WebUiLifecycle(scope)
     private var engine: EmbeddedServer<*, *>? = null
     private var tlsFront: WebUiTlsFront? = null
     private val _status = MutableStateFlow<WebUiStatus>(WebUiStatus.Stopped)
@@ -169,38 +170,42 @@ internal class WebUiController(
         }
     }
 
-    suspend fun startServer() = serverLock.withLock {
-        if (engine != null) return@withLock
-        val port = store.port.first()
-        val https = store.https.first()
-        _status.value = WebUiStatus.Starting
-        _status.value = withContext(Dispatchers.IO) {
-            try {
-                // startHttps records the TLS backend port before the public port opens, so the
-                // session cookie of the very first login over TLS is already Secure.
-                servingHttps = https
-                publicPort = port
-                if (https) startHttps(port) else engine = startWebUiEngine(port, routes)
-                WebUiStatus.Running(port, https)
-            } catch (error: Exception) {
-                DebugLog.e(TAG, "WebUI server failed to start on port $port", error)
-                closeServer()
-                WebUiStatus.Failed(error.localizedMessage ?: error.javaClass.simpleName)
-            }
+    fun startServer() {
+        if (_status.value is WebUiStatus.Failed) _status.value = WebUiStatus.Starting
+        lifecycle.submit { if (engine == null) startLocked() }
+    }
+
+    fun stopServer() {
+        lifecycle.submit {
+            closeServer()
+            _status.value = WebUiStatus.Stopped
         }
     }
 
-    suspend fun stopServer() = serverLock.withLock {
-        if (engine == null) return@withLock
-        withContext(Dispatchers.IO) { closeServer() }
-        _status.value = WebUiStatus.Stopped
+    private suspend fun startLocked() {
+        _status.value = WebUiStatus.Starting
+        _status.value = try {
+            val port = store.port.first()
+            val https = store.https.first()
+            servingHttps = https
+            publicPort = port
+            if (https) startHttps(port) else engine = startWebUiEngine(port, routes)
+            WebUiStatus.Running(port, https)
+        } catch (error: Exception) {
+            closeServer()
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            DebugLog.e(TAG, "WebUI server failed to start", error)
+            WebUiStatus.Failed(error.localizedMessage ?: error.javaClass.simpleName)
+        }
     }
 
     private suspend fun restartIfRunning() {
-        if (serverLock.withLock { engine != null }) {
-            stopServer()
-            startServer()
-        }
+        lifecycle.submit {
+            if (engine != null) {
+                closeServer()
+                startLocked()
+            }
+        }.join()
     }
 
     /**
@@ -217,7 +222,7 @@ internal class WebUiController(
         tlsFront = WebUiTlsFront(identity, publicPort = port, tlsBackendPort = tlsPort, plainBackendPort = plainPort)
     }
 
-    /** Closes whatever is open; safe after a partial start. Call under [serverLock]. */
+    /** Closes whatever is open; safe after a partial start. Only called by [lifecycle]. */
     private fun closeServer() {
         tlsFront?.close()
         tlsFront = null
@@ -285,5 +290,14 @@ internal class WebUiController(
                 .filterIsInstance<Inet4Address>()
                 .distinct()
         }.getOrDefault(emptyList())
+    }
+}
+
+/** Register in caller order before dispatching IO. A service never blocks Main on a pending start. */
+internal class WebUiLifecycle(private val scope: CoroutineScope) {
+    private val lock = Mutex()
+
+    fun submit(operation: suspend () -> Unit) = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        lock.withLock { withContext(Dispatchers.IO) { operation() } }
     }
 }
