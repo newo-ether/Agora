@@ -20,7 +20,6 @@ internal object TtsTextPreprocessor {
     private val markdownLink = Regex("\\[([^\\]]+)]\\([^)]*\\)")
     private val rawUrl = Regex("https?://\\S+")
     private val reference = Regex(""":?contentReference\[oaicite:\d+\]\{index=\d+\}""", RegexOption.IGNORE_CASE)
-    private val sourceNote = Regex("""\(\[[^\]\n]+\]\(https?://[^\s)]*utm_source=chatgpt\.com[^\s)]*\)\)""")
     private val htmlTag = Regex("<[^>]+>")
     private val headingOrQuotePrefix = Regex("(?m)^\\s*(?:#{1,6}\\s+|>+\\s*|[-*+]\\s+|\\d+\\.\\s+)")
     private val horizontalRule = Regex("(?m)^\\s*([-*_]\\s*){3,}$")
@@ -40,7 +39,7 @@ internal object TtsTextPreprocessor {
         var text = markdown.replace("\r\n", "\n").replace('\r', '\n')
         text = CitationPolicy.stripPrivateMarkers(text)
         text = reference.replace(text, "")
-        text = sourceNote.replace(text, "")
+        if ("([" in text) text = SpeechSources().filter(text, emptySet(), settled = true)
         text = fencedCodeBlock.replace(text, "\n")
         text = displayMath.replace(text, "\n")
         text = inlineMath.replace(text) { it.groupValues[1] }

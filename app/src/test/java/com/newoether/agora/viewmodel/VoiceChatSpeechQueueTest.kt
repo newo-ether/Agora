@@ -169,6 +169,31 @@ class VoiceChatSpeechQueueTest {
     }
 
     @Test
+    fun lateInlineSourceBeforeSentenceBoundaryKeepsOnlyTheProse() {
+        val speech = queue()
+        speech.beginSession(emptyList())
+        val prefix = "说明一下。([Site Reliability]($sourceUrl))然后"
+        val before = speech.onUpdate(listOf(answer("m", prefix, MessageStatus.THINKING)), true, true)
+        val done = answer("m", prefix + "是正文。").copy(segments = listOf(citation))
+        val after = speech.onUpdate(listOf(done), false, false)
+        assertEquals("说明一下。然后是正文。", (before.chunks + after.chunks).joinToString(""))
+    }
+
+    @Test
+    fun inlineDescriptionStreamsPastItsTitleAndLateMetadataCannotSkipWords() {
+        val speech = queue()
+        speech.beginSession(emptyList())
+        val start = "这里是第一段。([操作手册]($sourceUrl))第二段应该完整出现。"
+        val last = "第三段也要完整出现。"
+        val chunks = start.indices.flatMap { i ->
+            speech.onUpdate(listOf(answer("m", start.take(i + 1), MessageStatus.THINKING)), true, true).chunks
+        }
+        assertEquals("这里是第一段。(操作手册)第二段应该完整出现。", chunks.joinToString(""))
+        val done = answer("m", start + last).copy(segments = listOf(citation))
+        assertEquals(last, speech.onUpdate(listOf(done), false, false).chunks.joinToString(""))
+    }
+
+    @Test
     fun stoppingInsideTheSourceTargetKeepsTheProseOnly() {
         val speech = queue()
         speech.beginSession(emptyList())

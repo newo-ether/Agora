@@ -9,7 +9,7 @@ import com.newoether.agora.data.SpeechEngineType
 import com.newoether.agora.data.SpeechRecognitionConfig
 import com.newoether.agora.model.AttachmentStorage
 import com.newoether.agora.model.ChatMessage
-import com.newoether.agora.model.CitationPolicy
+import com.newoether.agora.speech.SpeechSources
 import com.newoether.agora.model.SelectedAttachment
 import com.newoether.agora.model.toCitationRecord
 import com.newoether.agora.speech.CloudSpeechTranscriber
@@ -24,7 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.URI
 import java.util.UUID
 
 /** Lifecycle phase of an active Voice Chat session. */
@@ -78,62 +77,14 @@ internal fun synthesizeVoiceBarsFromLevel(level: Float): List<Float> {
     return weights.map { (clamped * it).coerceIn(0f, 1f) }
 }
 
-// Provider annotations can arrive several sentences after their Markdown wrappers.
-// Never let a provisional label advance the chunker's offset into the cleaned text.
-private val sourceLinkStart = Regex("""\(\[([^\]\r\n]+)]\((https?://)""", RegexOption.IGNORE_CASE)
-
-internal fun extractSpeakableMarkdown(message: ChatMessage, settled: Boolean): String {
+internal fun extractSpeakableMarkdown(message: ChatMessage, settled: Boolean, sources: SpeechSources): String {
     val answerSegments = message.segments
         ?.filter { it.type == "answer" && it.content.isNotBlank() }
         ?.joinToString("\n\n") { it.content }
     val markdown = answerSegments?.takeIf { it.isNotBlank() } ?: message.text
     if ("([" !in markdown) return markdown
     val urls = message.segments.orEmpty().mapNotNull { it.toCitationRecord()?.url }.toSet()
-    return buildString {
-        var copied = 0
-        for (match in sourceLinkStart.findAll(markdown)) {
-            val start = match.range.first
-            if (start < copied) continue
-            val target = match.groups[2]!!.range.first
-            val end = sourceLinkEnd(markdown, target)
-            if (end < 0) continue
-            // A stopped response may end before the outer closing parenthesis.
-            val partial = end >= markdown.lastIndex
-            if (partial && !settled) {
-                append(markdown, copied, start)
-                return@buildString
-            }
-            if (!partial && markdown[end + 1] != ')') continue
-            val url = CitationPolicy.safeHttpUrl(markdown.substring(target, end)) ?: continue
-            val host = URI(url).host.removePrefix("www.")
-            val title = match.groupValues[1].trim().lowercase().removePrefix("www.")
-            val source = url in urls || title == host || title == url.lowercase() ||
-                url.contains("utm_source=chatgpt.com", ignoreCase = true)
-            if (!source && settled) continue
-            append(markdown, copied, start)
-            // A descriptive parenthesized link could still be ordinary prose. Preserve its
-            // position until an annotation arrives or the row settles without one.
-            if (!source || partial) return@buildString
-            copied = end + 2
-        }
-        append(markdown, copied, markdown.length)
-    }
-}
-
-// Return the destination's closing parenthesis, the current end for a partial URL,
-// or -1 for text that cannot be a source target.
-private fun sourceLinkEnd(markdown: String, target: Int): Int {
-    var depth = 0
-    for (i in target until markdown.length) {
-        val ch = markdown[i]
-        if (ch.isWhitespace() || i - target > CitationPolicy.MAX_URL_CHARS) return -1
-        if (ch == '(') depth++
-        if (ch == ')') {
-            if (depth == 0) return i
-            depth--
-        }
-    }
-    return markdown.length
+    return sources.filter(markdown, urls, settled)
 }
 
 /** Citation metadata is appended after the live answer and never closes its speech stream. */

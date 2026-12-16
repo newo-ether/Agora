@@ -5,6 +5,7 @@ import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.isContextCompact
+import com.newoether.agora.speech.SpeechSources
 import com.newoether.agora.speech.StreamingTtsChunker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -53,6 +54,8 @@ internal class VoiceChatSpeechQueue(private val chunker: StreamingTtsChunker) {
         private set
     var watermarkChars: Int = 0
         private set
+
+    private val sources = SpeechSources()
 
     /** Row being read right now; null between rows and after a row was finished or dropped. */
     private var trackedId: String? = null
@@ -147,6 +150,7 @@ internal class VoiceChatSpeechQueue(private val chunker: StreamingTtsChunker) {
                 watermarkId = next.id
                 watermarkChars = 0
                 flushed = false
+                sources.reset()
                 chunker.reset()
                 streaming = true
             }
@@ -162,7 +166,7 @@ internal class VoiceChatSpeechQueue(private val chunker: StreamingTtsChunker) {
             }
 
             val settled = tracked.isSettledAnswerRow()
-            val markdown = extractSpeakableMarkdown(tracked, settled)
+            val markdown = extractSpeakableMarkdown(tracked, settled, sources)
             if (markdown.isNotEmpty()) firstTextSeen = true
             // An answer can shrink to just a silent citation. Replace any partial
             // Markdown in the chunker before flush() can read its stale label.
@@ -200,6 +204,7 @@ internal class VoiceChatSpeechQueue(private val chunker: StreamingTtsChunker) {
 
     /** Drops the open row without moving the anchor: its remaining text is never read. */
     private fun drop() {
+        sources.reset()
         trackedId = null
         streaming = false
         chunker.reset()
