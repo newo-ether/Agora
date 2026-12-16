@@ -466,9 +466,7 @@ fun ChatApp(
                 }
             ) { padding -> Box(modifier = Modifier.fillMaxSize()) {
                     val topBarH = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
-                    val pivotY =
-                        ((windowHeightDp + topBarH.value / 2f - bottomBarHeight.value) / 2f)
-                            .coerceAtLeast(0f) / windowHeightDp
+                    val pivotY = chatContentPivotY(windowHeightDp, topBarH, bottomBarHeight)
                     AnimatedContent(
                         targetState = Pair(isNewChatMode, showLaunchContent),
                         transitionSpec = {

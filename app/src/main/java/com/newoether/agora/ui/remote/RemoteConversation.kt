@@ -1,6 +1,7 @@
 package com.newoether.agora.ui.remote
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -20,15 +21,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.inferModelAlias
 import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.model.ToolImageAttachment
 import com.newoether.agora.model.StableMessageList
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.remote.*
@@ -41,9 +48,35 @@ import com.newoether.agora.ui.components.AnimatedBlobBackground
 import com.newoether.agora.ui.components.clearFocusOnTap
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.util.gradientBlur
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.AgoraExposedDropdownMenu
+
+// newSession clears the live message groups immediately. Keep the last displayed rows
+// and their original hydration bindings only for the lifetime of the outgoing list.
+private class RemoteHistoryFrame(
+    val owner: String,
+    val rows: List<ChatMessage>,
+    val messages: List<ChatMessage>,
+    val scroll: ChatScrollCoordinator,
+    val navigation: MessageNavigation,
+    val interaction: ConversationInteractionProjection,
+    val streaming: ChatMessage?,
+    val loading: Boolean,
+    val switching: Boolean,
+    val leadingSpace: Int,
+    val messageInset: Dp,
+    val observe: (String) -> Flow<ChatMessage?>,
+    val initialMessage: (String) -> ChatMessage?,
+    val loadToolImage: suspend (String, String) -> ToolImageAttachment,
+)
+
+private val exitingHistory = Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -173,7 +206,6 @@ internal fun RemoteConversation(
     }
     val interaction = rememberConversationInteractionState(owner, messageState, scroll.listState, searchMessages,
         searchAllMessages = searchAllMessages)
-    val searchMatch = interaction.searchMatches.getOrNull(interaction.searchMatchIndex)
     BackHandler(active && interaction.searchActive) {
         interaction.dismissSearch()
         focusManager.clearFocus()
@@ -297,51 +329,86 @@ internal fun RemoteConversation(
             )
         }) { _ ->
             Box(Modifier.fillMaxSize()) {
-                CompositionLocalProvider(com.newoether.agora.ui.chat.message.LocalToolImageLoader provides loadToolImage) {
-                MessageList(messages = StableMessageList(renderMessages.value), allMessages = StableMessageList(messages),
-                    authoritativeMessages = StableMessageList(messages), conversationId = owner,
-                    state = scroll.listState, overscrollEffect = historyOverscroll, onMediaClick = onMediaClick, messageActionsEnabled = false, readOnlyActions = true, parseInlineDollarMath = inlineMath,
-                    autoWrapCodeBlocks = autoWrapCodeBlocks,
-                    isLoading = generationVisible, isSwitching = switching, streamingMessage = streaming,
-                    searchQuery = if (interaction.searchActive) interaction.searchQuery else "",
-                    activeSearchMatch = searchMatch,
-                    searchScrollRequestKey = interaction.searchScrollRequestKey,
-                    onSearchMatchDistance = interaction::recordSearchMatchDistance,
-                    onSearchTurnsChanged = interaction::recordSearchTurns,
-                    navigation = navigation,
-                    streamingAutoFollowEnabled = follow.enabled && stickToBottom && !navigation.seeking,
-                    streamingAutoFollowPaused = follow.paused,
-                    streamingTailWithinAttachThreshold = scroll.isWithinAbsoluteBottomAttachThreshold,
-                    streamingTailController = scroll.streamingTailController,
-                    toolCallDisplayMode = toolCallDisplayMode, thinkingSegmentDisplayMode = thinkingSegmentDisplayMode,
-                    autoExpandActiveGroup = autoExpandActiveGroup,
-                    modifier = Modifier.fillMaxSize().gradientBlur(blurAtTopDp = if (blur) 8f else 0f,
-                        blurAtBottomDp = 0f, fadeHeightDp = 40f, bottomOverlayHeight = barHeight + with(density) { spacer.outerHeightPx.toDp() } + 12.dp),
-                    bottomBarHeight = barHeight + messageInset, viewportHeight = scroll.viewportHeightPx,
-                    messageHeights = scroll.messageHeights, observeMessage = observe, initialMessage = initialMessage,
-                    programmaticScrollActive = navigation.seeking || animatedScrollRequest?.conversationId == owner,
-                    onMessageHydrated = scroll::recordMessageHydrated,
-                    lifecycleAppearanceRegistry = scroll.messageLifecycleAppearanceRegistry,
-                    lifecycleEntranceTargetMessageId = animatedScrollRequest?.takeIf { it.conversationId == owner }?.targetMessageId,
-                    leadingContentLayer = {
-                        Box(
-                            modifier = Modifier.matchParentSize().offset(y = (-30).dp),
-                            contentAlignment = Alignment.TopCenter,
-                        ) {
-                            AnimatedVisibility(
-                                visibleState = historyProgress,
-                                enter = fadeIn(tween(300)),
-                                exit = fadeOut(tween(300)),
-                            ) {
-                                MotionAwareCircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
+                val windowHeight = with(density) { chatWindow.containerSize.height.toDp().value.coerceAtLeast(1f) }
+                val pivotY = chatContentPivotY(windowHeight, topBarHeight, barHeight)
+                AnimatedContent(
+                    // Remote has no separate launch screen. Only a change of draft mode animates.
+                    targetState = state.isDraft to true,
+                    transitionSpec = { chatMainContentTransition(motion, pivotY) },
+                    modifier = Modifier.fillMaxSize(),
+                    label = "RemoteChatContent",
+                ) { (draft, _) ->
+                    if (!draft) {
+                        var lastFrame by remember { mutableStateOf<RemoteHistoryFrame?>(null) }
+                        val frame = if (state.isDraft) {
+                            lastFrame ?: return@AnimatedContent
+                        } else {
+                            val current = RemoteHistoryFrame(
+                                owner, renderMessages.value, messages, scroll, navigation, interaction,
+                                streaming, generationVisible, switching, leadingSpace, messageInset,
+                                observe, initialMessage, loadToolImage,
+                            )
+                            SideEffect { lastFrame = current }
+                            current
                         }
-                    },
-                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 140.dp + leadingSpace.dp, bottom = barHeight + messageInset + 8.dp))
+                        val search = frame.interaction
+                        val historyModifier = if (state.isDraft) exitingHistory else Modifier
+                        CompositionLocalProvider(com.newoether.agora.ui.chat.message.LocalToolImageLoader provides frame.loadToolImage) {
+                            MessageList(messages = StableMessageList(frame.rows), allMessages = StableMessageList(frame.messages),
+                                authoritativeMessages = StableMessageList(frame.messages), conversationId = frame.owner,
+                                state = frame.scroll.listState, overscrollEffect = historyOverscroll, onMediaClick = onMediaClick, messageActionsEnabled = false, readOnlyActions = true, parseInlineDollarMath = inlineMath,
+                                autoWrapCodeBlocks = autoWrapCodeBlocks,
+                                isLoading = frame.loading, isSwitching = frame.switching, streamingMessage = frame.streaming,
+                                searchQuery = if (search.searchActive) search.searchQuery else "",
+                                activeSearchMatch = search.searchMatches.getOrNull(search.searchMatchIndex),
+                                searchScrollRequestKey = search.searchScrollRequestKey,
+                                onSearchMatchDistance = search::recordSearchMatchDistance,
+                                onSearchTurnsChanged = search::recordSearchTurns,
+                                navigation = frame.navigation,
+                                streamingAutoFollowEnabled = !state.isDraft && follow.enabled && stickToBottom && !navigation.seeking,
+                                streamingAutoFollowPaused = follow.paused,
+                                streamingTailWithinAttachThreshold = frame.scroll.isWithinAbsoluteBottomAttachThreshold,
+                                streamingTailController = frame.scroll.streamingTailController,
+                                toolCallDisplayMode = toolCallDisplayMode, thinkingSegmentDisplayMode = thinkingSegmentDisplayMode,
+                                autoExpandActiveGroup = autoExpandActiveGroup,
+                                modifier = historyModifier.fillMaxSize().gradientBlur(blurAtTopDp = if (blur) 8f else 0f,
+                                    blurAtBottomDp = 0f, fadeHeightDp = 40f, bottomOverlayHeight = barHeight + with(density) { spacer.outerHeightPx.toDp() } + 12.dp),
+                                bottomBarHeight = barHeight + frame.messageInset, viewportHeight = frame.scroll.viewportHeightPx,
+                                messageHeights = frame.scroll.messageHeights, observeMessage = frame.observe, initialMessage = frame.initialMessage,
+                                programmaticScrollActive = frame.navigation.seeking || animatedScrollRequest?.conversationId == frame.owner,
+                                onMessageHydrated = frame.scroll::recordMessageHydrated,
+                                lifecycleAppearanceRegistry = frame.scroll.messageLifecycleAppearanceRegistry,
+                                lifecycleEntranceTargetMessageId = animatedScrollRequest?.takeIf { it.conversationId == frame.owner }?.targetMessageId,
+                                leadingContentLayer = {
+                                    Box(
+                                        modifier = Modifier.matchParentSize().offset(y = (-30).dp),
+                                        contentAlignment = Alignment.TopCenter,
+                                    ) {
+                                        AnimatedVisibility(
+                                            visibleState = historyProgress,
+                                            enter = fadeIn(tween(300)),
+                                            exit = fadeOut(tween(300)),
+                                        ) {
+                                            MotionAwareCircularProgressIndicator(
+                                                modifier = Modifier.size(20.dp),
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    }
+                                },
+                                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 140.dp + frame.leadingSpace.dp, bottom = barHeight + frame.messageInset + 8.dp))
+                        }
+                    }
+                    if (draft == state.isDraft && (!switching || state.error || newChatEntry)) {
+                        RemoteEmptyConversation(
+                            state = state,
+                            active = active,
+                            topBarHeight = topBarHeight,
+                            bottomBarHeight = barHeight,
+                            onRetry = vm::retryConnection,
+                        )
+                    }
                 }
                 MessageNavigator(
                     navigation, scroll, showRail, !active || switching || interaction.searchActive,
@@ -362,15 +429,6 @@ internal fun RemoteConversation(
                     scroll.requestAbsoluteBottomScroll()
                 }
 
-                if (!switching || state.error || newChatEntry) {
-                    RemoteEmptyConversation(
-                        state = state,
-                        active = active,
-                        topBarHeight = topBarHeight,
-                        bottomBarHeight = barHeight,
-                        onRetry = vm::retryConnection,
-                    )
-                }
                 key(owner) {
                     ChatSwitchingOverlay(
                         isSwitching = (switching && !state.error && !newChatEntry) ||

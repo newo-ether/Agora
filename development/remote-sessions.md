@@ -531,7 +531,10 @@ attachments and model/settings choices. Repeated requests coalesce, and late che
 client/selection fences. Entering New Chat itself starts no immediate check, creation or Send.
 Within chat, New Chat replaces the current conversation in place using the original title,
 composer and scroll owners; the enclosing settings navigation must not create another page.
-The Sessions FAB enters that same local draft. The original attachment plus/menu offers
+The in-chat plus uses the main chat body transition, fading the original session rows out
+while the new draft welcome enters. Keep the composer, top bar and loading cover outside
+this transition. The Sessions FAB enters that same local draft without a second entrance.
+The original attachment plus/menu offers
 Photos and Files with raw draft copies; Camera and Videos are absent. Picking does not
 upload or create a native task; upload begins only on Send. Model catalog reads admitted by prior navigation
 may finish; draft entry/refresh does not start them. Actual model loading says Loading…,
