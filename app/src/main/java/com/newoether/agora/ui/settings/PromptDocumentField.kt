@@ -105,31 +105,28 @@ internal fun PromptDocumentField(
     )
     var layout by remember(document) { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // Match the selected role pill, but allow longer translations to grow and wrap.
-            val roleWidth = selectedPillWidth(maxWidth, 3)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(PillTabSpacing),
-                verticalArrangement = Arrangement.spacedBy(PillTabSpacing),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(PillTabSpacing),
+            verticalArrangement = Arrangement.spacedBy(PillTabSpacing),
+        ) {
+            FilledTonalButton(
+                onClick = onInsert,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.heightIn(min = PillTabHeight),
             ) {
-                FilledTonalButton(
-                    onClick = onInsert,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    modifier = Modifier.sizeIn(minWidth = roleWidth, minHeight = PillTabHeight),
-                ) {
-                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.template_add_variable))
-                }
-                SettingsSelectionPill(
-                    label = stringResource(R.string.prompt_plain),
-                    selected = plain,
-                    onClick = { onPlainChange(!plain) },
-                    modifier = Modifier.heightIn(min = PillTabHeight),
-                    selectedContainerColor = colors.secondaryContainer,
-                    selectedContentColor = colors.onSecondaryContainer,
-                )
+                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.template_add_variable))
             }
+            SettingsSelectionPill(
+                label = stringResource(R.string.prompt_plain),
+                selected = plain,
+                onClick = { onPlainChange(!plain) },
+                modifier = Modifier.heightIn(min = PillTabHeight),
+                selectedContainerColor = colors.secondaryContainer,
+                selectedContentColor = colors.onSecondaryContainer,
+            )
         }
         CompositionLocalProvider(LocalClipboard provides promptClipboard(document, plain)) {
             BasicTextField(

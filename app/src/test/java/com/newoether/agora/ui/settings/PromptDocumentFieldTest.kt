@@ -120,7 +120,9 @@ class PromptDocumentFieldTest {
         val left = add.fetchSemanticsNode().boundsInRoot
         val right = plain.assertIsNotSelected().fetchSemanticsNode().boundsInRoot
         assertEquals(44f, left.height, 1f)
-        assertEquals(140f, left.width, 1f)
+        // At mdpi the action wraps 10dp padding on each side, an 18dp icon, a 6dp gap and the label.
+        val label = compose.onNodeWithText("Add Variable", useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals(label.boundsInRoot.width + 44f, left.width, 1f)
         assertEquals(left.height, right.height, 1f)
         assertEquals(left.top, right.top, 1f)
         assertEquals(6f, right.left - left.right, 1f)

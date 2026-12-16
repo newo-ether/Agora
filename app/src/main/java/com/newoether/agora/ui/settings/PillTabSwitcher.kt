@@ -39,9 +39,6 @@ internal val PillTabHeight = 44.dp
 internal val PillTabSpacing = 6.dp
 private const val SelectedTabWeight = 1.13f
 
-internal fun selectedPillWidth(width: Dp, tabs: Int): Dp =
-    (width - PillTabSpacing * (tabs - 1)) * SelectedTabWeight / (SelectedTabWeight + tabs - 1)
-
 /**
  * Expressive segmented "pill" tab switcher: a row of equal-weight tabs where the selected tab
  * springs to a full-pill shape, grows slightly wider (bouncy), and fills with the primary color,

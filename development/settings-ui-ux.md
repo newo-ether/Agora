@@ -310,7 +310,7 @@ Revised 2026-11-22 (owner-approved): request ledger, statistics-card layout, in-
 Rich and plain views edit one source with identical body typography. The field consumes leftover
 vertical drag and fling distance.
 Material decoration surrounds the scrollable text, and rounded variable backgrounds track the actual
-glyph layout. Add Variable uses the selected role pill's width and height as minimums. Plain Text
+glyph layout. Add Variable wraps its icon and translated label, with the role pill's minimum height. Plain Text
 uses the same height and the outlined selection pill from Vision. Its selected fill and content
 match Add Variable's secondaryContainer and onSecondaryContainer. Keep these actions together
 with the role tab gap and allow wrapping for long translations. The picker uses
