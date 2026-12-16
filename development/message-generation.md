@@ -502,7 +502,7 @@ Provider completion with no answer, thought, follow-up, guidance, or other succe
 ordinary generation error. Terminal persistence must include a nonblank error value so every
 consumer can render the shared error bar.
 
-Agora-owned network requests share `NetworkRetryPolicy`: one initial attempt and five retries.
+Agora-owned network requests share `NetworkRetryPolicy`. Providers retry up to five times after the initial attempt.
 Classification inspects exception types and their cause chains, with message matching only as a
 fallback. EOF, premature stream termination, socket reset/abort/closed/broken pipe, timeouts,
 connect/DNS failures, interrupted TLS connections and transient HTTP/2 resets retry. HTTP
@@ -523,11 +523,11 @@ only their current request/image, preserving completed images. Actual model toke
 remain terminal unless an independent response-read failure occurred. Formatting-only output stays
 held by the existing normalizer and is discarded on retry.
 
-Backoff uses equal jitter within 0.5–1, 1–2, 2–4, 4–8 and 8–16 seconds. Retry-After seconds or HTTP
+Provider retries wait 5, 5, 5, 30 and 30 seconds. Retry-After seconds or HTTP
 dates are a minimum delay and are never shortened. Stop cancels requests and backoff. A retry stays
 on the same endpoint; known permanent HTTP failures do not trigger OpenAI endpoint fallback.
-Other Agora model-list, MCP, web/search, image-download and tool/control requests use the same
-budget silently, without new UI messages. Side-effectful requests replay only after a proven
+Other Agora model-list, MCP, web/search, image-download and tool/control requests retry up to three
+times at five-second intervals silently, without new UI messages. Side-effectful requests replay only after a proven
 pre-send connection failure or reliable deduplication; an unknown execution outcome is terminal.
 Filo and Remote transport keep their separate contract and are excluded from this retry policy.
 

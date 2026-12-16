@@ -244,11 +244,8 @@ internal class McpProtocolClient(
                 retryAfter = (failure as? NetworkHttpException)?.retryAfter
                 when {
                     failure is McpSessionExpiredException -> false
+                    method == "tools/call" -> progress.canRetryWrite(failure)
                     failure is NetworkHttpException -> failure.statusCode in NetworkRetryPolicy.HTTP_CODES
-                    // A tool call has side effects: replay it only when the server never answered
-                    // and the failure was not a timeout, so the tool cannot run twice.
-                    method == "tools/call" ->
-                        NetworkRetryPolicy.isReplayableUnanswered(failure, progress.statusCode)
                     else -> NetworkRetryPolicy.isTransient(failure)
                 }
             },

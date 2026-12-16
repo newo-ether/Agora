@@ -77,10 +77,10 @@ object NetworkRetryPolicy {
     fun isTimeout(failure: Throwable): Boolean =
         causes(failure).any { it is InterruptedIOException }
 
-    /** Safe to replay even with side effects: nothing came back and the failure was not a timeout,
-     *  so the work either never reached the server or died with the socket. */
+    /** An EOF or reset may follow a committed write even when headers never arrived. */
     fun isReplayableUnanswered(failure: Throwable, statusCode: Int? = null): Boolean =
-        statusCode == null && !isTimeout(failure) && isTransient(failure)
+        statusCode == null && (failure is ConnectException || failure is UnknownHostException) &&
+            !isTimeout(failure) && isTransient(failure)
 
     /** Fixed five-second spacing; a server-provided Retry-After is only a floor. */
     fun delayMillis(

@@ -16,11 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Contract for the Conch request replay policy: a failure where the server never answered and no
- * timeout occurred is retried three times, while a timeout, a complete HTTP answer or a broken
- * response body is never replayed, so a command cannot run twice.
- */
+/** Only read-only requests may recover from ambiguous disconnects. */
 class ConchNetworkRetryTest {
     private enum class Behaviour {
         CLOSE_BEFORE_RESPONSE_THEN_ANSWER,
@@ -160,6 +156,7 @@ class ConchNetworkRetryTest {
                 "http://127.0.0.1:${server.localPort}/jobs/list",
                 "{}",
                 emptyMap(),
+                replaySafe = ConchNetwork.isReadOnly("/jobs/list"),
                 callTimeoutMillis = 10_000,
                 wait = noWait,
             )
@@ -170,9 +167,8 @@ class ConchNetworkRetryTest {
         }
     }
 
-    /** Unanswered failures stop after three retries instead of reconnecting forever. */
     @Test
-    fun repeatedUnansweredFailuresStopAfterThreeRetries() {
+    fun executionIsNotReplayedAfterLosingTheResponse() {
         val (server, connections) = startFakeConch(Behaviour.CLOSE_BEFORE_RESPONSE_ALWAYS)
         try {
             val failure = runCatching {
@@ -185,7 +181,7 @@ class ConchNetworkRetryTest {
                 )
             }.exceptionOrNull()
             assertTrue(failure is java.io.IOException)
-            assertEquals(4, connections.get())
+            assertEquals(1, connections.get())
         } finally {
             server.close()
         }
@@ -286,6 +282,7 @@ class ConchNetworkRetryTest {
                 "http://127.0.0.1:${trap.port}/jobs/list",
                 "{}",
                 emptyMap(),
+                replaySafe = ConchNetwork.isReadOnly("/jobs/list"),
                 callTimeoutMillis = 20_000,
                 wait = noWait,
             )

@@ -268,6 +268,9 @@ object HttpClient {
                 mark("tls_end", "version=${handshake?.tlsVersion}")
             override fun connectEnd(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy, protocol: Protocol?) =
                 mark("connect_end", "protocol=$protocol")
+            override fun requestHeadersStart(call: Call) {
+                call.request().tag(NetworkRequestProgress::class.java)?.sending = true
+            }
             override fun requestBodyStart(call: Call) = mark("request_body_start")
             override fun requestBodyEnd(call: Call, byteCount: Long) = mark("request_body_end", "bytes=$byteCount")
             override fun responseHeadersStart(call: Call) = mark("response_headers_start")

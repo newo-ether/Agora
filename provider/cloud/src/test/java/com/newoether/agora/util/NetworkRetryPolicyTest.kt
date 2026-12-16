@@ -46,7 +46,7 @@ class NetworkRetryPolicyTest {
         assertEquals(2, NetworkRetryPolicy.causes(first).size)
         assertTrue(NetworkRetryPolicy.isReplayableUnanswered(ConnectException()))
         assertTrue(NetworkRetryPolicy.isReplayableUnanswered(UnknownHostException()))
-        assertTrue(NetworkRetryPolicy.isReplayableUnanswered(EOFException()))
+        assertFalse(NetworkRetryPolicy.isReplayableUnanswered(EOFException()))
         assertFalse(NetworkRetryPolicy.isReplayableUnanswered(SocketTimeoutException()))
         assertFalse(NetworkRetryPolicy.isReplayableUnanswered(EOFException(), 200))
         assertFalse(NetworkRetryPolicy.isReplayableUnanswered(IOException("invalid JSON")))
