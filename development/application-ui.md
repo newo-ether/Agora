@@ -131,13 +131,14 @@ IME/navigation insets, composer-expansion spacer ownership, and scroll ownership
 Expanded composer mode receives no lift and retains its exact background-color cover with 20 dp
 compact-at-screen-top gradient geometry.
 
-The top gradient blur and bottom alpha mask share one viewport graphics layer. The layer records
-the existing `DstIn` mask before applying the remembered horizontal/vertical RenderEffect chain;
-ChatApp must not stack a second offscreen mask layer inside a blur layer. The blur retains its
-full-resolution 9-tap passes, 5 dp maximum scale, 150 dp top falloff, and sub-0.5-pixel bypass.
-Blur Effects off and Android below API 33 retain the same mask without constructing RuntimeShader.
-The mask caches its brush and stops until drawing size or fade geometry changes. Content redraws
-must not reconstruct them, and composer geometry changes must not recompile the blur shaders.
+Main and Remote chat use a progressive Dual Kawase filter on the top 150 dp of the message
+foreground. Honor the requested 8 dp maximum without the separate edge filter's 5 dp cap.
+Record the list once, crop the top with sampling margin and use actual half- and quarter-size
+buffers. Blend premultiplied RGBA back into the sharp foreground, retaining full detail below
+the band. The top blend and final bottom DstIn mask share one isolated viewport destination.
+Never blur the background or read pixels back to the CPU. Blur Effects off and Android below
+API 33 retain the mask without creating runtime shaders. Cache the brush by geometry and
+reuse shader programs across scrolling and composer changes.
 
 ## 6. MCP page-entry refresh
 
