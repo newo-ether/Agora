@@ -147,7 +147,7 @@ class DataExporter(
     )
 
     /** Captured JSONL spool file plus the byte-slice index describing its layout. */
-    private class ExportedSpool(
+    internal class ExportedSpool(
         val file: File,
         val index: ExportSpoolIndex,
         /** Conversations whose baseline item is copied as is; the spool holds only their header. */
@@ -396,7 +396,7 @@ class DataExporter(
      * conversation is copied while its slice streams, the entry payload is assembled record by
      * record, and only dedup maps plus the index remain resident across conversations.
      */
-    private suspend fun writeConversationArchive(
+    internal suspend fun writeConversationArchive(
         zip: ZipArchiveOutputStream,
         spool: ExportedSpool,
         baseline: NativeBackupV5Baseline?,
