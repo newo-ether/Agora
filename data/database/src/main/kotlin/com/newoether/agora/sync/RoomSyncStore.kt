@@ -54,7 +54,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
 
     suspend fun canReceiveFull(pair: String, root: String): Boolean {
         require(validId(pair) && validId(root))
-        val binding = sync.binding(root) ?: return sync.activeCount(pair) < 128
+        val binding = sync.binding(root) ?: return true
         return binding.pair == pair && binding.conversationId != null && binding.full
     }
 
@@ -68,13 +68,21 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             check(sync.local(conversationId) == expected)
             val binding = SyncRoot(expected?.root ?: freshId(), pair, conversationId, allowFull)
             if (expected == null) {
-                requireCapacity(pair)
                 checkNotNull(dao.getConversation(conversationId)) { "Conversation unavailable." }
                 sync.bind(binding)
             } else if (!expected.full && full) check(sync.upgrade(binding.root) == 1)
             snapshot(binding, media)
             binding.root
         }
+    }
+
+    // Persist only the grant during first send. Live generations are not exportable yet.
+    suspend fun shareNew(pair: String, conversationId: String): String {
+        require(validId(pair))
+        check(database.inTransaction()) { "A new chat grant must belong to the admission transaction." }
+        val root = freshId()
+        sync.bind(SyncRoot(root, pair, conversationId, full = true))
+        return root
     }
 
     suspend fun unshare(pair: String, conversationId: String) {
@@ -99,8 +107,11 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         sync.purgeRetiredDetails()
     }
 
-    private suspend fun requireCapacity(pair: String) {
-        check(sync.activeCount(pair) < 128) { "A device pair can share up to 128 conversations." }
+    // Revalidate a single grant rather than loading every root before each file chunk.
+    suspend fun isShared(pair: String, root: String): Boolean {
+        require(validId(pair) && validId(root))
+        val grant = sync.binding(root) ?: return false
+        return grant.pair == pair && grant.conversationId != null
     }
 
     suspend fun export(pair: String): List<SyncChat> {
@@ -108,7 +119,9 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         return sync.active(pair).mapNotNull { exportRoot(pair, it.root) }
     }
 
-    suspend fun exportRoot(pair: String, root: String): SyncChat? {
+    suspend fun exportRoot(pair: String, root: String): SyncChat? = exportRoot(pair, root) {}
+
+    suspend fun exportRoot(pair: String, root: String, failure: (String) -> Unit): SyncChat? {
         require(validId(pair) && validId(root))
         return try {
             val expected = sync.binding(root)?.takeIf { it.pair == pair && it.conversationId != null } ?: return null
@@ -116,11 +129,14 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             database.withTransaction {
                 if (sync.binding(root) == expected) snapshot(expected, media) else null
             }
-        } catch (_: UnsupportedHistory) {
+        } catch (error: UnsupportedHistory) {
+            failure(error.code)
             null
         } catch (_: IllegalArgumentException) {
+            failure("unsupported")
             null
         } catch (_: IOException) {
+            failure("media")
             null
         }
     }
@@ -130,30 +146,44 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         if (id != null) {
             preflight(id, true)
             sync.messages(id).forEach { row ->
-                TreeContent.read(row).paths().forEach { media.index(it) }
+                TreeContent.read(row).paths().forEach {
+                    try {
+                        media.index(it)
+                    } catch (_: IllegalArgumentException) {
+                        throw UnsupportedHistory("media")
+                    }
+                }
             }
         }
         media
     }
 
     private suspend fun preflight(id: String, full: Boolean) {
+        if (dao.getLiveRun(id) != null) throw UnsupportedHistory("busy")
         val budget = if (full) TREE_BYTES else MAX_BYTES
-        supported(sync.runCount(id) in 1..(if (full) TREE_RUNS else MAX_RUNS))
-        supported(sync.messageCount(id) in 1..(if (full) TREE_MESSAGES else MAX_MESSAGES))
-        supported(sync.payloadSize(id) <= budget)
-        supported(sync.extraBytes(id) <= TREE_BYTES)
-        supported(sync.segmentBytes(id) <= (if (full) TREE_BYTES else 1024 * 1024))
+        fun withinLimits(ok: Boolean) { if (!ok) throw UnsupportedHistory("limit") }
+        withinLimits(sync.runCount(id) in 1..(if (full) TREE_RUNS else MAX_RUNS))
+        withinLimits(sync.messageCount(id) in 1..(if (full) TREE_MESSAGES else MAX_MESSAGES))
+        withinLimits(sync.payloadSize(id) <= budget)
+        withinLimits(sync.extraBytes(id) <= TREE_BYTES)
+        withinLimits(sync.segmentBytes(id) <= (if (full) TREE_BYTES else 1024 * 1024))
         supported(full || sync.unsupportedCount(id) == 0)
     }
 
-    private suspend fun snapshot(binding: SyncRoot, media: LocalMedia): SyncChat {
+    private suspend fun snapshot(binding: SyncRoot, media: LocalMedia, revised: Boolean = false): SyncChat {
         val id = checkNotNull(binding.conversationId)
         val conversation = dao.getConversation(id) ?: throw UnsupportedHistory()
         supported(conversation.origin == "user" && conversation.parentConversationId == null &&
             conversation.taskId == null)
         preflight(id, binding.full)
-        val runs = dao.getRunsForConversationSnapshot(id)
+        val allRuns = dao.getRunsForConversationSnapshot(id)
+        if (allRuns.any { !it.status.isTerminal }) throw UnsupportedHistory("busy")
+        supported(allRuns.none { it.legacyAmbiguous })
         val messages = sync.messages(id)
+        val owners = messages.mapTo(hashSetOf()) { it.runId }
+        val runs = allRuns.filter { it.id in owners }
+        val parents = allRuns.associate { it.id to it.parentRunId }
+        val edited = hashSetOf<String>()
         val facts = sync.facts(binding.root)
         val runIds = localToWire(facts, RUN, runs.map { it.id })
         val messageIds = localToWire(facts, MESSAGE, messages.map { it.id })
@@ -163,9 +193,15 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             binding.root,
             conversation.title,
             runs.map { row ->
-                supported(row.status.isTerminal && !row.legacyAmbiguous)
+                // Local branch removal may retain an empty structural ancestor.
+                var parent = row.parentRunId
+                var hops = 0
+                while (parent != null && parent !in owners) {
+                    supported(++hops <= allRuns.size && parent in parents)
+                    parent = parents[parent]
+                }
                 SyncRun(
-                    runIds.getValue(row.id), row.parentRunId?.let { runIds[it] ?: throw UnsupportedHistory() },
+                    runIds.getValue(row.id), parent?.let { runIds[it] ?: throw UnsupportedHistory() },
                     row.status.ordinal, row.startedAt, checkNotNull(row.endedAt),
                 )
             }.sortedBy { it.id },
@@ -179,7 +215,13 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                     val canonical = body.encoded()
                     val saved = previous[row.id]
                     if (saved != null) {
-                        supported(saved.fingerprint == commitment(canonical))
+                        if (saved.fingerprint != commitment(canonical)) {
+                            // An altered file must never be silently reauthorized by an edit.
+                            if (saved.wire.contains(MEDIA_PREFIX) || canonical?.contains(MEDIA_PREFIX) == true) {
+                                throw UnsupportedHistory("media")
+                            }
+                            edited.add(runIds.getValue(row.runId))
+                        }
                         saved.wire
                     } else {
                         if (canonical != null) details += SyncDetail(binding.root, row.id, commitment(canonical), canonical)
@@ -203,10 +245,20 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             throw UnsupportedHistory()
         }
         val mapped = result.facts(runIds.invert(), messageIds.invert()).toSet()
-        // Local deletes and in-place rewrites require edit semantics beyond the prototype.
-        // Refuse to send or accept more history in that incarnation until explicitly re-shared.
-        supported(mapped.containsAll(facts))
-        sync.remember((mapped - facts.toSet()).toList())
+        val old = facts.associateBy { it.wireId }
+        val additions = mapped - facts.toSet()
+        val runByMessage = result.messages.associate { it.id to it.runId }
+        for (fact in additions) {
+            val owner = if (fact.kind == RUN) fact.wireId else runByMessage.getValue(fact.wireId)
+            if (fact.wireId in old || owner in old) edited.add(owner)
+        }
+        if (edited.isNotEmpty()) {
+            supported(binding.full && !revised)
+            sync.reissue(result, facts, edited)
+            return snapshot(binding, media, revised = true)
+        }
+        supported(binding.full || mapped.containsAll(facts))
+        if (additions.isNotEmpty()) sync.remember(additions.toList())
         if (details.isNotEmpty()) sync.rememberDetails(details)
         return result
     }
@@ -259,27 +311,30 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
 
     private suspend fun merge(
         pair: String,
-        incoming: SyncChat,
+        offered: SyncChat,
         before: SyncRoot?,
         content: Map<String, TreeContent>,
         localMedia: LocalMedia,
         media: IncomingMedia,
     ): Boolean = database.withTransaction {
-        val binding = sync.binding(incoming.root)
+        val binding = sync.binding(offered.root)
         require(binding == before) {
             "Conversation no longer shared with this device."
         }
         val local = binding?.let { snapshot(it, localMedia) }
+        val known = sync.facts(offered.root)
+        val incoming = offered.withoutRetiredHistory(local, known)
         val existingRuns = local?.runs.orEmpty().associateBy { it.id }
         val existingMessages = local?.messages.orEmpty().associateBy { it.id }
-        for (run in incoming.runs) require(existingRuns[run.id]?.equals(run) != false)
+        for (run in offered.runs) require(existingRuns[run.id]?.equals(run) != false)
         val enrich = mutableSetOf<String>()
-        for (message in incoming.messages) {
+        val visible = incoming.messages.mapTo(hashSetOf()) { it.id }
+        for (message in offered.messages) {
             val existing = existingMessages[message.id] ?: continue
             require(existing.copy(detail = message.detail) == message)
             if (message.detail != null && existing.detail != message.detail) {
                 require(existing.detail == null && content.getValue(message.id).kind == null)
-                enrich += message.id
+                if (message.id in visible) enrich += message.id
             }
         }
 
@@ -296,7 +351,6 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             ).validate()
         }
         val conversationId = binding?.conversationId ?: UUID.randomUUID().toString()
-        val known = sync.facts(incoming.root)
         val runMap = wireToLocal(known, RUN, incoming.runs.map { it.id })
         val inlineCalls = incoming.messages.asSequence()
             .filter { content.getValue(it.id).kind == "result" }
@@ -317,7 +371,6 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         val selectionOrder = messages.sortedBy { it.parentId in inlineCalls && it.id !in parents }
         val now = System.currentTimeMillis()
         if (binding == null) {
-            requireCapacity(pair)
             check(dao.getConversation(conversationId) == null)
             dao.upsertConversation(ChatEntity(
                 id = conversationId,
@@ -402,9 +455,8 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         return encodeSelectionMap(selected)
     }
 
-    private class UnsupportedHistory : IllegalStateException(
-        "Share a settled conversation with available attachments. " +
-            "Start a new share after deleting or changing previously shared messages.",
+    private class UnsupportedHistory(val code: String = "unsupported") : IllegalStateException(
+        "Share a settled conversation with available attachments.",
     )
 
     private fun supported(value: Boolean) {

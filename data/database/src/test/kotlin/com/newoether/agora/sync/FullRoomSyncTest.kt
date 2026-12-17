@@ -2,6 +2,7 @@ package com.newoether.agora.sync
 
 import android.app.Application
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.data.local.ChatDatabase
 import com.newoether.agora.data.local.MessageEntity
@@ -78,6 +79,77 @@ class FullRoomSyncTest {
         file.parentFile!!.mkdirs()
         file.writeBytes(bytes)
         return SyncBlob(hash, bytes.size.toLong(), file.absolutePath)
+    }
+
+    @Test fun firstSendSharesOnlyInsideTheAdmissionTransaction() = runBlocking {
+        exercise { db, store ->
+            val id = "new-chat"
+            val chat = com.newoether.agora.data.local.ChatEntity(id = id, title = "Chat", lastUpdated = 3, dataChangedAt = 3)
+            db.chatDao().upsertConversation(chat)
+            assertTrue(runCatching { store.shareNew(pair, id) }.isFailure)
+            assertTrue(runCatching {
+                db.withTransaction {
+                    store.shareNew(pair, id)
+                    error("Admission was rejected")
+                }
+            }.isFailure)
+            assertTrue(store.shared(pair).isEmpty())
+            db.withTransaction { store.shareNew(pair, id) }
+            assertEquals(setOf(id), store.full(pair).keys)
+            assertTrue(store.export(pair).isEmpty())
+        }
+    }
+
+    @Test fun localEditKeepsItsRevisionAndAdmitsAnUnrelatedSiblingAfterRestart() = runBlocking {
+        exercise { db, store ->
+            val old = history().copy(full = true)
+            store.apply(pair, old)
+            val id = store.full(pair).keys.single()
+            val inputId = db.syncHistoryDao().messages(id).single().id
+            val original = checkNotNull(db.chatDao().getMessage(inputId))
+            db.chatDao().upsertMessage(original.copy(text = "Edited"))
+            val edited = checkNotNull(store.exportRoot(pair, root))
+            assertNotEquals(input, edited.messages.single().id)
+            assertNotEquals(run, edited.runs.single().id)
+            val reopened = RoomSyncStore(db, context)
+            assertFalse(reopened.apply(pair, old))
+            assertEquals(edited, reopened.exportRoot(pair, root))
+            val concurrent = old.copy(
+                runs = old.runs + SyncRun(tool, null, 2, 5, 6),
+                messages = old.messages + SyncMessage(result, null, tool, 0, 0, 4, 5, "Sibling", null),
+            )
+            assertTrue(reopened.apply(pair, concurrent))
+            assertFalse(reopened.apply(pair, concurrent))
+            assertEquals(setOf("Edited", "Sibling"), db.syncHistoryDao().messages(id).map { it.text }.toSet())
+            val forged = old.copy(messages = listOf(old.messages.single().copy(text = "Forged")))
+            assertTrue(runCatching { reopened.apply(pair, forged) }.isFailure)
+        }
+    }
+
+    @Test fun localDeletionIgnoresReplayAndLateChildrenButAcceptsANewBranch() = runBlocking {
+        exercise { db, store ->
+            val old = history().copy(
+                full = true,
+                messages = history().messages + SyncMessage(answer, input, run, 1, 1, 4, 3, "Deleted", null),
+            )
+            store.apply(pair, old)
+            val id = store.full(pair).keys.single()
+            val target = db.syncHistoryDao().messages(id).single { it.text == "Deleted" }
+            assertTrue(db.chatDao().deleteMessageSubtree(id, target.id, listOf(target.id), emptyList(), "{}", "{}", 5L))
+            val reopened = RoomSyncStore(db, context)
+            assertEquals(input, reopened.exportRoot(pair, root)!!.messages.single().id)
+            assertFalse(reopened.apply(pair, old))
+            val concurrent = old.copy(
+                runs = old.runs + listOf(SyncRun(tool, run, 2, 5, 6), SyncRun("8".repeat(64), run, 2, 7, 8)),
+                messages = old.messages + listOf(
+                    SyncMessage(result, answer, tool, 0, 0, 4, 5, "Hidden", null),
+                    SyncMessage("9".repeat(64), input, "8".repeat(64), 0, 1, 4, 7, "Sibling", null),
+                ),
+            )
+            assertTrue(reopened.apply(pair, concurrent))
+            assertFalse(reopened.apply(pair, concurrent))
+            assertEquals(setOf("Hello", "Sibling"), db.syncHistoryDao().messages(id).map { it.text }.toSet())
+        }
     }
 
     @Test fun toolsAndVerifiedMediaRemainPortableAndNeverBecomeLiveWork() = runBlocking {

@@ -101,9 +101,6 @@ interface SyncHistoryDao {
     @Query("UPDATE sync_roots SET full = 1 WHERE pair = :pair AND conversationId IS NOT NULL AND full = 0")
     suspend fun includeSharedHistory(pair: String): Int
 
-    @Query("SELECT count(*) FROM sync_roots WHERE pair = :pair AND conversationId IS NOT NULL")
-    suspend fun activeCount(pair: String): Int
-
     @Query("SELECT * FROM sync_roots WHERE root = :root")
     suspend fun binding(root: String): SyncRoot?
 
@@ -136,6 +133,13 @@ interface SyncHistoryDao {
 
     @Query("SELECT * FROM sync_facts WHERE root = :root")
     suspend fun facts(root: String): List<SyncFact>
+
+    // Free the local key for a new immutable revision without losing the old wire barrier.
+    @Query("UPDATE sync_facts SET localId = 'retired:' || wireId WHERE root = :root AND wireId IN (:ids)")
+    suspend fun detachFacts(root: String, ids: List<String>)
+
+    @Query("DELETE FROM sync_details WHERE root = :root AND localId IN (:ids)")
+    suspend fun clearDetails(root: String, ids: List<String>)
 
     @Insert
     suspend fun remember(facts: List<SyncFact>)

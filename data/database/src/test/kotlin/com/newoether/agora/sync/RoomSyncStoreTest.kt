@@ -240,6 +240,28 @@ class RoomSyncStoreTest {
         }
     }
 
+    @Test fun activeGrantsSpanPagesWithoutReopeningRetiredBindings() = runBlocking {
+        database().use { db ->
+            val store = RoomSyncStore(db)
+            val keys = (1..129).map { it.toString(16).padStart(64, '0') }
+            for (key in keys) {
+                assertTrue(store.canReceiveFull(pair, key))
+                assertTrue(store.apply(pair, history().copy(root = key, full = true)))
+            }
+            val active = store.shared(pair)
+            assertEquals(129, active.size)
+            val last = keys.last()
+            assertTrue(store.isShared(pair, last))
+            assertFalse(store.isShared(other, last))
+            val id = active.entries.single { it.value == last }.key
+            store.unshare(pair, id)
+            assertFalse(store.isShared(pair, last))
+            assertFalse(store.canReceiveFull(pair, last))
+            assertNotEquals(last, store.share(pair, id))
+            assertEquals(129, store.shared(pair).size)
+        }
+    }
+
     private suspend fun append(db: ChatDatabase, id: String, rid: String, parent: String?, message: String?) {
         db.chatDao().insertRun(RunEntity(
             rid, id, parent, RunStatus.COMPLETED, null, 6, 7, endedAt = 7, endReason = RunEndReason.MODEL_COMPLETED,
