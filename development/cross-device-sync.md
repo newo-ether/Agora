@@ -35,3 +35,32 @@ changes and pending replication together, and inbound history and applied
 frontiers together. Do not load entire histories during startup. Direct
 Dispatch requires separate authenticated admission. No provider, network,
 credential store or schema dependency belongs in the pure projection.
+
+## Two-device text prototype
+
+Room schema 53 adds only pair-scoped root bindings and immutable ID
+commitments. Existing chats and restored archives receive no grants.
+The database module owns RoomSyncStore. The transport supplies an authenticated
+pair identity and checks that it is still current before every exchange.
+The store maps portable IDs to fresh local IDs on receipt, validates both
+ancestry graphs independently and adds terminal Runs and messages through the
+ordinary Room DAOs in a single transaction with their identity mappings.
+Neither local credentials, pending work nor the current branch cursor travel.
+Only initial creation imports a title. Existing titles and branch selections
+remain local. The full settled graph is the durable retry source for this
+prototype. A later incremental transport must preserve the atomicity requirements
+above when introducing a separate outbox.
+
+Each pair can have up to 128 active roots. A snapshot is bounded to 256 Runs,
+512 messages and 384 KiB of portable text. The store checks local media,
+automation and unsupported segments before admitting a share. It pauses a
+busy, oversized or incompatible root independently. Local deletion or
+unsharing permanently retires the original binding. Forgetting a peer
+retires all that pair's bindings while retaining local chats. Deleting or
+rewriting an already shared node stops that incarnation from accepting or
+exporting further history. Re-sharing requires explicit opt-in and a new
+root. Full edit and shared Trash semantics remain later work.
+
+RoomSyncStoreTest covers migration from 52, durable replay across restart,
+concurrent branches on two stores, rollback after a forced write failure,
+busy and malformed input, peer isolation and explicit re-sharing.
