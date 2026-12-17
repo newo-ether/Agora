@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -284,6 +285,24 @@ class ChatDrawerContentTest {
         assertTrue(source.contains("color = selectionContentColor"))
         assertTrue(source.contains("DrawerStatus(indicator, selectionIndicatorColor)"))
         assertTrue(source.contains(".height(44.dp)"))
+    }
+
+    @Test
+    fun syncedLabelOnlyReservesEndSpaceWhileAnIndicatorIsVisible() {
+        var indicator by mutableStateOf(DrawerConversationIndicator.NONE)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.testTag("slot")) {
+                    DrawerStatus(indicator, MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        val slot = compose.onNodeWithTag("slot")
+        slot.assertWidthIsEqualTo(0.dp)
+        compose.runOnIdle { indicator = DrawerConversationIndicator.UNREAD }
+        slot.assertWidthIsEqualTo(26.dp)
+        compose.runOnIdle { indicator = DrawerConversationIndicator.NONE }
+        slot.assertWidthIsEqualTo(0.dp)
     }
 
     @Test

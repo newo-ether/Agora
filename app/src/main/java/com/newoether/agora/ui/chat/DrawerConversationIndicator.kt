@@ -2,6 +2,11 @@ package com.newoether.agora.ui.chat
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Alignment
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -76,6 +81,22 @@ internal fun Map<String?, InteractionKind>.drawerInteraction(id: String): Intera
 
 @Composable
 internal fun DrawerStatus(indicator: DrawerConversationIndicator, tint: Color) {
+    val width = animateDpAsState(
+        if (indicator == DrawerConversationIndicator.NONE) 0.dp else 26.dp,
+        animationSpec = tween(200),
+        label = "drawerIndicatorWidth",
+    )
+    if (width.value == 0.dp && indicator == DrawerConversationIndicator.NONE) return
+    Box(
+        Modifier.width(width.value).height(18.dp).padding(start = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        IndicatorContent(indicator, tint)
+    }
+}
+
+@Composable
+private fun IndicatorContent(indicator: DrawerConversationIndicator, tint: Color) {
     AnimatedVisibility(indicator == DrawerConversationIndicator.GENERATING,
         enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
         MotionAwareCircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = tint)
