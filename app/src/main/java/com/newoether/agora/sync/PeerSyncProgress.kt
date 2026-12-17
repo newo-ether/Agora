@@ -76,7 +76,7 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
                 states[root] = if (root in confirmed) "Synced" else "Some chats pending"
             }
             else -> {
-                if (status == "Upgrade required" || status == "Sync blocked") confirmed.remove(root)
+                if (status == "Sync blocked") confirmed.remove(root)
                 states[root] = status
             }
         }

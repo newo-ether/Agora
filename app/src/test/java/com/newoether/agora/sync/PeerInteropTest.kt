@@ -51,7 +51,7 @@ class PeerInteropTest {
             val root = receive("root")
             RoomRunner("peer", pair).use { room ->
                 val applied = mutableMapOf<String, String>()
-                suspend fun round(expectAccepted: Boolean = true) {
+                suspend fun round() {
                     Socket().use { raw ->
                         PeerTransport.connect(raw, profile.host, bytes(profile.desktop[2]), profile.keys).use { tls ->
                             val protocol = PeerProtocol(profile, tls.inputStream, tls.outputStream, room.incoming,
@@ -59,7 +59,7 @@ class PeerInteropTest {
                                 canReceiveFull = { room.store.canReceiveFull(pair, it) })
                             protocol.authenticateSession()
                             val allowed: suspend (String) -> Boolean = { room.store.shared(pair).containsValue(it) }
-                            check(protocol.sendRoots(room.store.shared(pair).values, { room.store.exportRoot(pair, it) }, allowed) == expectAccepted)
+                            check(protocol.sendRoots(room.store.shared(pair).values, { room.store.exportRoot(pair, it) }, allowed))
                             check(protocol.receiveChats({ room.store.apply(pair, it) }, applied, allowed))
                         }
                     }
@@ -106,14 +106,7 @@ class PeerInteropTest {
                 round()
                 check(room.snapshot(tree).messages.size == 6)
                 send("repeat-tree", "ok")
-                receive("upgrade")
-                val original = room.store.shared(pair).entries.single { it.value == root }.key
-                check(room.store.share(pair, original, full = true) == root)
-                round(expectAccepted = false)
-                send("blocked", "ok")
-                receive("approved")
-                round()
-                send("upgraded", "ok")
+                check(room.store.full(pair).containsValue(root))
                 receive("added")
                 round()
                 check(room.snapshot(root).messages.any { it.text == "continuous test" })

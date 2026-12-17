@@ -78,9 +78,9 @@ internal class PeerProtocol(
                 } else input.packet()
             }
             if (response.first() == 9L) {
-                val upgrade = response[1] == 2L
-                expect(response, listOf(9, if (upgrade) 2 else 1, id))
-                progress(key, if (upgrade) "Upgrade required" else "Sync blocked")
+                val refused = response[1] == 2L
+                expect(response, listOf(9, if (refused) 2 else 1, id))
+                progress(key, "Sync blocked")
                 complete = false
                 continue
             }
@@ -124,7 +124,7 @@ internal class PeerProtocol(
             expect(offer, listOf(5, if (full) 3 else 2, root, listOf(id)))
             if (full && !canReceiveFull(key)) {
                 output.packet(listOf(9, 2, id))
-                progress(key, "Upgrade required")
+                progress(key, "Sync blocked")
                 complete = false
                 continue
             }

@@ -47,7 +47,7 @@ class PeerChatContentTest {
                     PeerChatContent(
                         conversations = chats,
                         paired = true,
-                        shares = PeerShares(setOf("2", "240"), setOf("240")),
+                        shares = PeerShares(setOf("2", "240")),
                         statuses = statuses,
                         listState = list,
                         refreshing = false,
@@ -63,6 +63,15 @@ class PeerChatContentTest {
     @Test
     fun allChatsAndSearchReachEndAndStatusDoesNotRepositionList() {
         open()
+        compose.onNodeWithText("Conversation Sync").assertDoesNotExist()
+        val fieldHeight = compose.onNode(hasSetTextAction()).fetchSemanticsNode().size.height
+        compose.runOnIdle {
+            val items = list.layoutInfo.visibleItemsInfo
+            val search = items.single { it.key == "sync_search" }
+            val first = items.single { it.key == "chat:0" }
+            assertEquals(search.offset + search.size, first.offset)
+            assertEquals(fieldHeight + 20, search.size)
+        }
         val column = compose.onNode(hasScrollToIndexAction())
         fun end() {
             val count = compose.runOnIdle { list.layoutInfo.totalItemsCount }
@@ -86,7 +95,7 @@ class PeerChatContentTest {
     }
 
     @Test
-    fun fullShareNeedsConsentAndLegacyChatCanStopWithoutUpgrade() {
+    fun everyEnabledChatSharesItsTreeAndCanStopDirectly() {
         open()
         compose.onNodeWithText("Result 0").performClick()
         compose.onNodeWithText("tool calls, results and attachments", substring = true).assertIsDisplayed()
@@ -94,7 +103,7 @@ class PeerChatContentTest {
         compose.onNodeWithText("Share").performClick()
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(5)
         compose.onNodeWithText("Result 2").performClick()
-        compose.onNodeWithText("both devices", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Upgrade").assertDoesNotExist()
         compose.onNodeWithText("Stop Sharing").performClick()
         compose.runOnIdle { assertEquals(listOf("0" to true, "2" to false), changes) }
     }

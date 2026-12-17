@@ -69,9 +69,9 @@ busy and malformed input, peer isolation and explicit re-sharing.
 
 Room schema 54 adds an explicit full-history grant and a record of the
 validated representation for each shared message with extra content.
-All existing grants remain text-only. Both ends of a previously shared
-conversation must opt in before they can exchange full history under its
-current root. A fresh full-history root from an authenticated peer starts
+All active grants include full history. The service promotes legacy text
+grants for the current pair before its first exchange, preserving root IDs
+and leaving paused devices offline. A fresh root from an authenticated peer starts
 as a new local conversation. A retired binding stays retired.
 
 Full history covers all settled branches, tool calls and results, thoughts,
@@ -96,6 +96,6 @@ One full root allows 4,096 runs, 8,192 messages, 12 MiB of text and details,
 and 1,024 distinct files of up to 128 MiB each and 512 MiB combined. Android
 also bounds each materialized message payload to 1,500,000 bytes for SQLite
 cursor safety. Active generations, unsupported content or missing managed
-bytes pause the affected root. FullRoomSyncTest exercises consent upgrades,
+bytes pause the affected root. FullRoomSyncTest exercises automatic scope migration,
 historical tool rows, verified media, duplicate delivery, credential filtering
 and rollback.

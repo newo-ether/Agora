@@ -41,6 +41,12 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         return sync.active(pair).associate { checkNotNull(it.conversationId) to it.root }
     }
 
+    // Keep the original root and identities. Retired grants are permanent barriers.
+    suspend fun includeSharedHistory(pair: String): Int {
+        require(validId(pair))
+        return sync.includeSharedHistory(pair)
+    }
+
     suspend fun full(pair: String): Map<String, String> {
         require(validId(pair))
         return sync.active(pair).filter { it.full }.associate { checkNotNull(it.conversationId) to it.root }
@@ -52,7 +58,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         return binding.pair == pair && binding.conversationId != null && binding.full
     }
 
-    suspend fun share(pair: String, conversationId: String, full: Boolean = false): String {
+    suspend fun share(pair: String, conversationId: String, full: Boolean = true): String {
         require(validId(pair))
         val expected = sync.local(conversationId)
         check(expected == null || expected.pair == pair) { "This conversation already belongs to a different device pair." }
@@ -397,7 +403,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
     }
 
     private class UnsupportedHistory : IllegalStateException(
-        "Share a settled conversation. Tools or attachments require full sharing. " +
+        "Share a settled conversation with available attachments. " +
             "Start a new share after deleting or changing previously shared messages.",
     )
 

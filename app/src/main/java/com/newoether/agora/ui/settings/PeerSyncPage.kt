@@ -35,6 +35,7 @@ import com.newoether.agora.AgoraApplication
 import com.newoether.agora.R
 import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.sync.PeerSyncService
+import com.newoether.agora.ui.icons.SyncDesktopIcon
 import com.newoether.agora.ui.motion.IdentityLabelCrossfade
 import com.newoether.agora.ui.theme.MonoFamily
 import com.newoether.agora.viewmodel.ChatViewModel
@@ -57,7 +58,7 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     PeerChatList(viewModel, peer, state.paired, onBack) {
         SettingsGroupColumn {
             SettingsGroup(
-                title = stringResource(R.string.settings_group_network),
+                title = stringResource(R.string.remote_devices),
                 items = buildList {
                     add {
                         val toggle: (Boolean) -> Unit = { enable -> if (enable) peer.resume() else peer.stop() }
@@ -68,7 +69,7 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             supportingContent = {
                                 IdentityLabelCrossfade(peerStatus(state.status)) { Text(stringResource(it)) }
                             },
-                            leadingContent = { PeerIcon(Icons.Rounded.Sync) },
+                            leadingContent = { PeerIcon(SyncDesktopIcon) },
                             trailingContent = if (!state.paired) null else {
                                 { Switch(checked = state.enabled, onCheckedChange = null) }
                             },
@@ -184,12 +185,11 @@ private fun PeerJoin(viewModel: ChatViewModel, peer: PeerSyncService) {
     }
 }
 
-internal enum class PeerSharing { LOCAL, TEXT, FULL }
+internal enum class PeerSharing { LOCAL, FULL }
 
-internal data class PeerShares(val active: Set<String>, val full: Set<String>) {
+internal data class PeerShares(val active: Set<String>) {
     fun mode(id: String): PeerSharing = when (id) {
-        in full -> PeerSharing.FULL
-        in active -> PeerSharing.TEXT
+        in active -> PeerSharing.FULL
         else -> PeerSharing.LOCAL
     }
 }
@@ -219,7 +219,7 @@ private fun PeerChatList(
     LaunchedEffect(peer, paired, generation) {
         try {
             if (paired) shares = withContext(Dispatchers.IO) {
-                PeerShares(peer.shared().keys.toSet(), peer.fullShared().keys.toSet())
+                PeerShares(peer.shared().keys.toSet())
             }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { viewModel.emitSnackbar(unavailable) }
@@ -289,19 +289,12 @@ internal fun PeerChatContent(
     ) {
         item(key = "sync_header") { header() }
         if (!paired) return@CollapsingSettingsLazyScaffold
-        item(key = "sync_scope") {
+        item(key = "sync_conversations") {
             Spacer(Modifier.height(24.dp))
             SettingsGroupLabel(stringResource(R.string.conversations))
-            SettingsGroupRow(0, 2) {
-                SettingsItem(
-                    headlineContent = { Text(stringResource(R.string.peer_selection)) },
-                    supportingContent = { Text(stringResource(R.string.peer_scope)) },
-                    leadingContent = { PeerIcon(Icons.Rounded.Lock) },
-                )
-            }
         }
         item(key = "sync_search") {
-            SettingsGroupRow(1, 2) {
+            SettingsGroupRow(0, if (shares == null) 1 else 2) {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     OutlinedTextField(
                         value = query,
@@ -326,11 +319,10 @@ internal fun PeerChatContent(
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
         }
         val bindings = shares ?: return@CollapsingSettingsLazyScaffold
         if (chats.isEmpty()) item(key = "sync_empty") {
-            SettingsGroupRow(0, 1) {
+            SettingsGroupRow(1, 2) {
                 SettingsItem(
                     headlineContent = { Text(stringResource(R.string.conversations)) },
                     supportingContent = { Text(stringResource(R.string.tool_listed_no_conversations)) },
@@ -340,7 +332,7 @@ internal fun PeerChatContent(
         }
         itemsIndexed(chats, key = { _, chat -> "chat:" + chat.id }) { index, chat ->
             val mode = bindings.mode(chat.id)
-            SettingsGroupRow(index, chats.size) {
+            SettingsGroupRow(index + 1, chats.size + 1) {
                 PeerChatRow(chat, mode, statuses.value[chat.id]) {
                     review = PeerChoice(chat, mode)
                 }
@@ -359,8 +351,7 @@ internal fun PeerChatContent(
 @Composable
 private fun PeerChatRow(chat: ChatConversation, mode: PeerSharing, status: String?, onReview: () -> Unit) {
     val enabled = mode != PeerSharing.LOCAL
-    val action = if (mode == PeerSharing.TEXT) Modifier.clickable(onClick = onReview)
-        else Modifier.toggleable(enabled, role = Role.Switch) { onReview() }
+    val action = Modifier.toggleable(enabled, role = Role.Switch) { onReview() }
     SettingsItem(
         modifier = action,
         headlineContent = {
@@ -369,7 +360,6 @@ private fun PeerChatRow(chat: ChatConversation, mode: PeerSharing, status: Strin
         supportingContent = {
             val scope = stringResource(when (mode) {
                 PeerSharing.LOCAL -> R.string.peer_local
-                PeerSharing.TEXT -> R.string.peer_text
                 PeerSharing.FULL -> R.string.peer_full
             })
             val detail = if (status.isNullOrBlank() || status == "Some chats pending") R.string.peer_pending_chat
@@ -380,8 +370,7 @@ private fun PeerChatRow(chat: ChatConversation, mode: PeerSharing, status: Strin
         },
         leadingContent = { PeerIcon(Icons.AutoMirrored.Rounded.Chat) },
         trailingContent = {
-            if (mode == PeerSharing.TEXT) Text(stringResource(R.string.peer_upgrade), color = MaterialTheme.colorScheme.primary)
-            else Switch(checked = enabled, onCheckedChange = null)
+            Switch(checked = enabled, onCheckedChange = null)
         },
     )
 }
@@ -401,10 +390,6 @@ private fun ReviewPeerShare(choice: PeerChoice, onDismiss: () -> Unit, onChoice:
                     fontWeight = FontWeight.Medium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(if (full) R.string.peer_retained else R.string.peer_consent))
-                if (choice.mode == PeerSharing.TEXT) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(stringResource(R.string.peer_upgrade_desc))
-                }
             }
         },
         dismissButton = {
@@ -435,7 +420,6 @@ internal fun peerStatus(status: String) = when (status) {
     "Some chats pending" -> R.string.peer_pending
     "Transferring attachments" -> R.string.peer_transferring
     "Syncing" -> R.string.peer_syncing
-    "Upgrade required" -> R.string.peer_upgrade_required
     "Sync blocked" -> R.string.peer_blocked
     "Pairing failed" -> R.string.peer_failed
     "Pairing expired" -> R.string.peer_expired

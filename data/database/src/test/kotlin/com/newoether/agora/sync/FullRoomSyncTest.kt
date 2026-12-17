@@ -107,7 +107,7 @@ class FullRoomSyncTest {
         }
     }
 
-    @Test fun textGrantRequiresExplicitUpgradeAndKeepsOneRoot() = runBlocking {
+    @Test fun automaticHistoryIncludesOnlyActiveConversationsOfThisPair() = runBlocking {
         exercise { db, store ->
             val text = history()
             val rich = text.copy(full = true, messages = listOf(text.messages.single().copy(
@@ -118,13 +118,17 @@ class FullRoomSyncTest {
             assertFalse(store.canReceiveFull(pair, root))
             assertTrue(runCatching { store.apply(pair, rich) }.isFailure)
             assertEquals(text, store.exportRoot(pair, root))
-            assertEquals(root, store.share(pair, id, full = true))
+            assertEquals(0, store.includeSharedHistory("9".repeat(64)))
+            assertEquals(1, store.includeSharedHistory(pair))
+            assertEquals(0, store.includeSharedHistory(pair))
+            assertEquals(root, store.full(pair)[id])
             assertTrue(store.canReceiveFull(pair, root))
             assertTrue(store.apply(pair, rich))
             assertFalse(store.apply(pair, text))
             assertEquals(42, db.syncHistoryDao().messages(id).single().tokenCount)
             assertEquals(rich, store.exportRoot(pair, root))
             store.unshare(pair, id)
+            assertEquals(0, store.includeSharedHistory(pair))
             assertFalse(store.canReceiveFull(pair, root))
         }
     }

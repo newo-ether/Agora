@@ -142,6 +142,16 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 }
             }
             val active = checkNotNull(current)
+            try {
+                grants.withLock {
+                    currentCoroutineContext().ensureActive()
+                    if (store.includeSharedHistory(active.pair) > 0) changes.tryEmit(Unit)
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                publish(generation, PeerSyncState(false, true, "Storage unavailable"))
+                return@launch
+            }
             val applied = mutableMapOf<String, String>()
             var backoff = 2000L
             while (isActive) {
@@ -190,7 +200,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 progress = { root, status ->
                     synchronized(this) {
                         check(generation == version)
-                        if (status == "Sync blocked" || status == "Upgrade required") rejected.add(root)
+                        if (status == "Sync blocked") rejected.add(root)
                         else if (root in rejected) return@PeerProtocol
                         progress.report(root, status, pending[root])
                     }
@@ -211,13 +221,12 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 val stamp = pending[root]
                 when {
                     stamp == null || chats.getLiveRun(stamp.conversationId) != null -> "Some chats pending"
-                    stamp.full -> "Sync blocked"
-                    else -> "Upgrade required"
+                    else -> "Sync blocked"
                 }
             }
             val received = protocol.receiveChats({ chat ->
                 currentCoroutineContext().ensureActive()
-                if (store.apply(pair, chat)) changes.tryEmit(Unit)
+                if (store.apply(pair, if (chat.full) chat else chat.copy(full = true))) changes.tryEmit(Unit)
             }, applied, allowed)
             sent && received && chatStatuses.value.values.all { it == "Synced" }
         }
@@ -278,10 +287,6 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
 
     suspend fun shared(): Map<String, String> = withContext(Dispatchers.IO) {
         profile?.let { store.shared(it.pair) }.orEmpty()
-    }
-
-    suspend fun fullShared(): Map<String, String> = withContext(Dispatchers.IO) {
-        profile?.let { store.full(it.pair) }.orEmpty()
     }
 
     suspend fun share(conversationId: String) = updateShare(conversationId, true)

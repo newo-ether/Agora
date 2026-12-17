@@ -98,6 +98,9 @@ interface SyncHistoryDao {
     @Query("SELECT * FROM sync_roots WHERE pair = :pair AND conversationId IS NOT NULL ORDER BY root")
     suspend fun active(pair: String): List<SyncRoot>
 
+    @Query("UPDATE sync_roots SET full = 1 WHERE pair = :pair AND conversationId IS NOT NULL AND full = 0")
+    suspend fun includeSharedHistory(pair: String): Int
+
     @Query("SELECT count(*) FROM sync_roots WHERE pair = :pair AND conversationId IS NOT NULL")
     suspend fun activeCount(pair: String): Int
 
