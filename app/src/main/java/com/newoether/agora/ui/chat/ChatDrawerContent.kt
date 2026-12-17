@@ -179,6 +179,7 @@ internal fun ChatDrawerContent(
     val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
 
     val conversationList by viewModel.conversations.collectAsState()
+    val peerStatuses = rememberDrawerPeerStatuses(drawerVisible && conversationList != null)
     val conversations = conversationList.orEmpty()
     val conversationKeys = remember(conversations) { drawerConversationKeys(conversations) }
     val conversationsByKey = remember(conversations) {
@@ -516,6 +517,7 @@ internal fun ChatDrawerContent(
                                                         color = selectionContentColor,
                                                     )
                                                 }
+                                                DrawerPeerLabel(peerStatuses.value[conversation.id], selectionIndicatorColor)
                                                 Spacer(modifier = Modifier.width(8.dp))
                                                 Box(
                                                     modifier = Modifier.size(18.dp),
