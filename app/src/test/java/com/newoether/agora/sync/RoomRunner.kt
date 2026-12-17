@@ -18,16 +18,17 @@ import java.util.UUID
 // Host with RobolectricTestRunner, Config(sdk=[35],application=Application::class), SQLiteMode.Mode.NATIVE.
 class RoomRunner(name: String, val pair: String) : AutoCloseable {
     private val context = ApplicationProvider.getApplicationContext<Application>()
+    val incoming = java.io.File(context.noBackupFilesDir, "peer-incoming/$pair")
     private val file = "sync-test-${UUID.randomUUID()}-${name.filter(Char::isLetterOrDigit)}.db"
     private fun open() = Room.databaseBuilder(context, ChatDatabase::class.java, file).build()
     private var database = open()
-    var store = RoomSyncStore(database)
+    var store = RoomSyncStore(database, context)
         private set
 
     fun reopen() {
         database.close()
         database = open()
-        store = RoomSyncStore(database)
+        store = RoomSyncStore(database, context)
     }
 
     suspend fun append(text: String, reply: String, root: String? = null): String {
@@ -62,6 +63,28 @@ class RoomRunner(name: String, val pair: String) : AutoCloseable {
             ))
         }
         return store.share(pair, id)
+    }
+
+    suspend fun mediaFixture(): String {
+        val sample = ByteArray(800031) { (it % 179).toByte() }
+        val digest = hash(sample).hex()
+        incoming.mkdirs()
+        val file = java.io.File(incoming, "$digest.part").also { it.writeBytes(sample) }
+        val root = nonce().hex()
+        val run = nonce().hex()
+        val input = nonce().hex()
+        val detail = """{"images":["agora-media:$digest"]}"""
+        val answer = """{"segments":[{"type":"tool","toolCallId":"tool1","toolName":"demo","toolResult":"done","toolState":"succeeded"}]}"""
+        check(store.apply(pair, SyncChat(
+            root, "Phone tree", listOf(com.newoether.agora.model.sync.SyncRun(run, null, 2, 1, 6)),
+            listOf(
+                com.newoether.agora.model.sync.SyncMessage(input, null, run, 0, 0, 4, 1, "input", null, detail),
+                com.newoether.agora.model.sync.SyncMessage(nonce().hex(), input, run, 1, 1, 4, 2, "done", null, answer),
+            ), full = true,
+            blobs = listOf(com.newoether.agora.model.sync.SyncBlob(digest, sample.size.toLong(), file.path)),
+        )))
+        file.delete()
+        return root
     }
 
     suspend fun snapshot(root: String): SyncChat = store.export(pair).single { it.root == root }

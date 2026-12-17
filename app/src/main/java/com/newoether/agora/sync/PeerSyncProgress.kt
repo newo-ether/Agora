@@ -1,0 +1,85 @@
+package com.newoether.agora.sync
+
+import android.os.SystemClock
+import com.newoether.agora.data.local.ShareStamp
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Snapshots stay in Room. Only delivery watermarks and UI state live here. */
+internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.elapsedRealtime() }) {
+    private val updated = Channel<Unit>(Channel.CONFLATED)
+    private val mutable = MutableStateFlow<Map<String, String>>(emptyMap())
+    val statuses: StateFlow<Map<String, String>> = mutable
+    private val states = mutableMapOf<String, String>()
+    private val confirmed = mutableMapOf<String, Long>()
+    private var stamps = emptyMap<String, ShareStamp>()
+    private var offline: String? = null
+
+    @Synchronized
+    fun observe(rows: List<ShareStamp>) {
+        val next = rows.associateBy { it.root }
+        if (next == stamps) return
+        states.keys.retainAll(next.keys)
+        confirmed.keys.retainAll(next.keys)
+        for ((root, row) in next) {
+            if (stamps[root] == row) continue
+            states[root] = "Some chats pending"
+            confirmed.remove(root)
+        }
+        stamps = next
+        refresh()
+        updated.trySend(Unit)
+    }
+
+    suspend fun waitForChanges() {
+        if (withTimeoutOrNull(7000L) { updated.receive() } != null) {
+            // Coalesce rapid streaming checkpoints without starving other chats.
+            kotlinx.coroutines.delay(600L)
+            updated.tryReceive()
+        }
+    }
+
+    @Synchronized
+    fun network(status: String?) {
+        offline = status
+        if (status != null) {
+            confirmed.clear()
+            states.replaceAll { _, _ -> "Some chats pending" }
+        }
+        refresh()
+    }
+
+    private fun refresh() {
+        mutable.value = stamps.values.associate {
+            it.conversationId to (offline ?: states[it.root] ?: "Some chats pending")
+        }
+    }
+
+    @Synchronized
+    fun pending(roots: Collection<String>): Map<String, ShareStamp?> = roots
+        .filter { root -> confirmed[root]?.let { elapsed() - it > 300000 } ?: true }
+        .associateWith { stamps[it] }
+
+    @Synchronized
+    fun report(root: String, status: String, original: ShareStamp?) {
+        if (root !in stamps) return
+        when (status) {
+            "Synced" -> {
+                if (original != stamps[root]) return
+                confirmed[root] = elapsed()
+                states[root] = status
+            }
+            "Received" -> {
+                if (states[root] != "Syncing" && states[root] != "Transferring attachments") return
+                states[root] = if (root in confirmed) "Synced" else "Some chats pending"
+            }
+            else -> {
+                if (status == "Upgrade required" || status == "Sync blocked") confirmed.remove(root)
+                states[root] = status
+            }
+        }
+        refresh()
+    }
+}

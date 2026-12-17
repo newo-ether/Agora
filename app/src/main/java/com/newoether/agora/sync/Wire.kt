@@ -14,7 +14,12 @@ internal fun bytes(value: Any?, size: Int = 32): ByteArray =
 internal fun fields(value: Any?, count: Int = -1): Fields =
     (value as List<*>).also { require(count < 0 || it.size == count) }
 internal fun hash(value: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(value)
-internal fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
+internal fun ByteArray.hex() = buildString(size * 2) {
+    for (byte in this@hex) {
+        append("0123456789abcdef"[(byte.toInt() ushr 4) and 15])
+        append("0123456789abcdef"[byte.toInt() and 15])
+    }
+}
 internal fun String.binary(): ByteArray {
     require(length == 64 && all { it in 'a'..'f' || it in '0'..'9' })
     return ByteArray(32) { substring(it * 2, it * 2 + 2).toInt(16).toByte() }
@@ -24,9 +29,12 @@ internal fun expect(actual: Any?, expected: Any?) = require(MessageDigest.isEqua
 private const val LIMIT = 1_048_576
 
 // Only the bounded deterministic CBOR types permitted by the sync contract.
-internal fun pack(value: Any?): ByteArray {
+internal const val TREE_LIMIT = 16 * 1024 * 1024
+
+internal fun pack(value: Any?, tree: Boolean = false): ByteArray {
+    val limit = if (tree) TREE_LIMIT else LIMIT
     val output = ByteArrayOutputStream()
-    var budget = 8192
+    var budget = if (tree) 128000 else 8192
     fun head(type: Int, n: Long) {
         require(n >= 0)
         val code = when {
@@ -49,7 +57,7 @@ internal fun pack(value: Any?): ByteArray {
             is Long -> head(0, item)
             is Int -> head(0, item.toLong())
             is ByteArray -> {
-                require(item.size <= LIMIT)
+                require(item.size <= limit)
                 head(2, item.size.toLong())
                 output.write(item)
             }
@@ -61,22 +69,22 @@ internal fun pack(value: Any?): ByteArray {
                 output.write(data)
             }
             is List<*> -> {
-                require(item.size <= 1024)
+                require(item.size <= (if (tree) 8192 else 1024))
                 head(4, item.size.toLong())
                 item.forEach { put(it, depth + 1) }
             }
             else -> error("Unsupported sync field")
         }
-        require(output.size() <= LIMIT)
+        require(output.size() <= limit)
     }
     put(value, 0)
     return output.toByteArray()
 }
 
-internal fun unpack(data: ByteArray): Fields {
-    require(data.size in 1..LIMIT)
+internal fun unpack(data: ByteArray, tree: Boolean = false): Fields {
+    require(data.size in 1..(if (tree) TREE_LIMIT else LIMIT))
     var cursor = 0
-    var budget = 8192
+    var budget = if (tree) 128000 else 8192
     fun next(): Int {
         require(cursor < data.size)
         return data[cursor++].toInt() and 255
@@ -99,7 +107,7 @@ internal fun unpack(data: ByteArray): Fields {
         require(n <= data.size - cursor)
         val count = n.toInt()
         if (type == 4) {
-            require(count <= 1024)
+            require(count <= (if (tree) 8192 else 1024))
             return List(count) { read(depth + 1) }
         }
         cursor += count

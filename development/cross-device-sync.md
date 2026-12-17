@@ -64,3 +64,38 @@ root. Full edit and shared Trash semantics remain later work.
 RoomSyncStoreTest covers migration from 52, durable replay across restart,
 concurrent branches on two stores, rollback after a forced write failure,
 busy and malformed input, peer isolation and explicit re-sharing.
+
+## Full conversation history
+
+Room schema 54 adds an explicit full-history grant and a record of the
+validated representation for each shared message with extra content.
+All existing grants remain text-only. Both ends of a previously shared
+conversation must opt in before they can exchange full history under its
+current root. A fresh full-history root from an authenticated peer starts
+as a new local conversation. A retired binding stays retired.
+
+Full history covers all settled branches, tool calls and results, thoughts,
+citations, compact rows and supported attachments. Each endpoint remaps
+protocol row IDs, tool-round links and attachment references into its own
+namespace. Imported runs have terminal status and no active slot. Import
+never invokes tools, resumes jobs or installs provider continuation state.
+The local projection strips tool targets, signatures and raw provider state
+and filters recognizable credentials and local paths in tool fields. The
+user's message text and attached files are shared content and may themselves
+contain sensitive information.
+
+Only app-managed bytes are eligible. The wire representation uses
+`agora-media:<sha256>`. A received file must match its declared hash and
+length before a local message can reference it. The receiver reuses a
+verified match in the same conversation or creates a new private file.
+Rollback removes files owned solely by the failed import. Message details
+retain their validated wire representation across retries while the local
+projection is unchanged, including JSON escaping differences between peers.
+
+One full root allows 4,096 runs, 8,192 messages, 12 MiB of text and details,
+and 1,024 distinct files of up to 128 MiB each and 512 MiB combined. Android
+also bounds each materialized message payload to 1,500,000 bytes for SQLite
+cursor safety. Active generations, unsupported content or missing managed
+bytes pause the affected root. FullRoomSyncTest exercises consent upgrades,
+historical tool rows, verified media, duplicate delivery, credential filtering
+and rollback.

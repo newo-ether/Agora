@@ -51,13 +51,15 @@ class PeerInteropTest {
             val root = receive("root")
             RoomRunner("peer", pair).use { room ->
                 val applied = mutableMapOf<String, String>()
-                suspend fun round() {
+                suspend fun round(expectAccepted: Boolean = true) {
                     Socket().use { raw ->
                         PeerTransport.connect(raw, profile.host, bytes(profile.desktop[2]), profile.keys).use { tls ->
-                            val protocol = PeerProtocol(profile, tls.inputStream, tls.outputStream)
+                            val protocol = PeerProtocol(profile, tls.inputStream, tls.outputStream, room.incoming,
+                                cached = { room.store.exportRoot(pair, it) },
+                                canReceiveFull = { room.store.canReceiveFull(pair, it) })
                             protocol.authenticateSession()
                             val allowed: suspend (String) -> Boolean = { room.store.shared(pair).containsValue(it) }
-                            check(protocol.sendRoots(room.store.shared(pair).values, { room.store.exportRoot(pair, it) }, allowed))
+                            check(protocol.sendRoots(room.store.shared(pair).values, { room.store.exportRoot(pair, it) }, allowed) == expectAccepted)
                             check(protocol.receiveChats({ room.store.apply(pair, it) }, applied, allowed))
                         }
                     }
@@ -83,6 +85,39 @@ class PeerInteropTest {
                 val another = room.append("手机发起的会话", "second answer")
                 round()
                 send("phone-root", another)
+                val tree = receive("tree")
+                val expected = ByteArray(833311) { (it % 251).toByte() }
+                room.incoming.mkdirs()
+                val partial = File(room.incoming, hash(expected).hex() + ".part")
+                partial.writeBytes(expected.copyOf(530000).also { it[270000] = 42 })
+                round()
+                val rich = room.snapshot(tree)
+                check(rich.full && rich.messages.size == 4)
+                check(rich.messages.any { it.detail?.contains("toolResult") == true })
+                check(File(rich.blobs.single().path).readBytes().contentEquals(expected))
+                check(!partial.exists())
+                room.reopen()
+                room.append("new input", "after first delivery", tree)
+                val media = room.mediaFixture()
+                round()
+                send("files", media)
+                receive("verified")
+                applied.clear()
+                round()
+                check(room.snapshot(tree).messages.size == 6)
+                send("repeat-tree", "ok")
+                receive("upgrade")
+                val original = room.store.shared(pair).entries.single { it.value == root }.key
+                check(room.store.share(pair, original, full = true) == root)
+                round(expectAccepted = false)
+                send("blocked", "ok")
+                receive("approved")
+                round()
+                send("upgraded", "ok")
+                receive("added")
+                round()
+                check(room.snapshot(root).messages.any { it.text == "continuous test" })
+                send("continuous", "ok")
                 check(receive("done") == "ok")
             }
         }
