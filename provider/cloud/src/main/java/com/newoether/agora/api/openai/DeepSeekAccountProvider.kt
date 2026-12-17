@@ -1,6 +1,7 @@
 package com.newoether.agora.api.openai
 
 import com.newoether.agora.api.HttpClient
+import com.newoether.agora.api.DiscoveredModel
 import com.newoether.agora.api.ModelFetchEmptyResultException
 import com.newoether.agora.api.OAuthBackedProvider
 import com.newoether.agora.api.OAuthTokenSource
@@ -41,6 +42,13 @@ class DeepSeekAccountProvider(
         }
         ids.ifEmpty { throw ModelFetchEmptyResultException() }.sorted()
     }
+
+    /**
+     * The account endpoint answers only its own shape, so metadata discovery must follow
+     * [fetchModels] exactly instead of the base class's generic list path.
+     */
+    override suspend fun fetchModelsWithMetadata(apiKey: String, baseUrl: String?): List<DiscoveredModel> =
+        fetchModels(apiKey, baseUrl).map { DiscoveredModel(it) }
 
     private suspend fun accountHeaders(): Map<String, String> {
         val token = tokenSource.accessToken() ?: throw IOException("Not signed in to DeepSeek")

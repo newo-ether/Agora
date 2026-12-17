@@ -135,6 +135,7 @@ class WebUiChatSessionTest {
         registry = registry,
         executionCoordinator = ConversationExecutionCoordinator(),
         settings = settings,
+        contextWindowForModel = { null },
         transfers = mockk<ConversationSettingsTransferCoordinator>(relaxed = true),
         attachmentProcessor = spyk(AttachmentImportProcessor(
             mockk<Application> { every { filesDir } returns uploadDirectory },
@@ -166,10 +167,7 @@ class WebUiChatSessionTest {
         onConversationOpened = openedOwners::add,
     ) }
 
-    @After
-    fun tearDown() {
-        scope.cancel()
-    }
+    @After fun tearDown() { scope.cancel() }
     @Test
     fun forkNavigationRequiresTheExactCurrentOpenTarget() = runBlocking {
         session.start()

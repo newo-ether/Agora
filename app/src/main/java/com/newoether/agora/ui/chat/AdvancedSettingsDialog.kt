@@ -23,6 +23,8 @@ import java.util.Locale
 fun AdvancedSettingsDialog(
     overrides: ConversationSettings,
     globalDefaults: ConversationSettings,
+    /** Selected model's native context window; null keeps the full legacy preset list. */
+    nativeContextWindow: Int? = null,
     onSave: (ConversationSettings) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -53,12 +55,14 @@ fun AdvancedSettingsDialog(
                 val fmt2: (Float) -> String = { v -> String.format(Locale.US, "%.2f", v) }
                 val gDefaults = globalDefaults
 
-                // Context Window
+                // Context Window: the slider follows the conversation model's native window —
+                // the exact maximum stays selectable and nothing above it is offered. The
+                // default row already carries the effective budget for this model.
                 AdvancedParamRow(
                     label = stringResource(R.string.context_window),
                     value = contextWindow?.let(ContextBudget::normalize),
-                    defaultVal = gDefaults.contextWindow?.let(ContextBudget::normalize),
-                    presets = ContextBudget.PRESETS,
+                    defaultVal = gDefaults.contextWindow,
+                    presets = ContextBudget.presetsFor(nativeContextWindow),
                     format = ContextBudget::compactLabel,
                     onChange = { contextWindow = it },
                     onReset = { contextWindow = null }
@@ -215,7 +219,7 @@ private fun AdvancedParamRow(
     onChange: (Int) -> Unit,
     onReset: () -> Unit
 ) {
-    fun toIndex(v: Int) = presets.indices.minByOrNull { kotlin.math.abs(presets[it] - v) } ?: 3
+    fun toIndex(v: Int) = presets.indices.minByOrNull { kotlin.math.abs(presets[it] - v) } ?: presets.lastIndex
     val hasDefault = defaultVal != null
     val effective = value ?: defaultVal ?: 4096
     val index = toIndex(effective)
@@ -269,7 +273,7 @@ private fun AdvancedParamRow(
                 onChange(presets[kotlin.math.round(it).toInt().coerceIn(0, presets.lastIndex)])
             },
             valueRange = 0f..(presets.size - 1).toFloat(),
-            steps = presets.size - 2,
+            steps = (presets.size - 2).coerceAtLeast(0),
             modifier = Modifier.fillMaxWidth()
         )
     }

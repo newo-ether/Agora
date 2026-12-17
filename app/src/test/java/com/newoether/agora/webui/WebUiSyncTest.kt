@@ -304,7 +304,7 @@ class WebUiSyncTest {
             googleSearchEnabled = false, thinkingEnabled = true, thinkingLevel = "medium", thinkingBudgetEnabled = false,
             thinkingBudgetTokens = 4096, openAiServiceTierEnabled = true, openAiServiceTier = "priority",
             webSearchEnabled = true, shellEnabled = false, lowContextModeEnabled = true)
-        val controls = com.newoether.agora.presentation.resolveEffectiveConversationControls(null, null, global, com.newoether.agora.util.Constants.PROVIDER_OPENAI, true, emptyList())
+        val controls = com.newoether.agora.presentation.resolveEffectiveConversationControls(null, null, global, com.newoether.agora.util.Constants.PROVIDER_OPENAI, true, emptyList(), nativeContextWindow = null)
         composerState.emit(WebUiComposerState(null, ConversationComposerSubmissionSnapshot(), controls = controls))
         val projected = received().single { it.type == "composer" }["controls"]!!.jsonObject
         assertEquals("true", projected.string("openAiWebSearchAvailable"))
@@ -775,6 +775,7 @@ class WebUiSyncTest {
         executionCoordinator = executionCoordinator,
         hydration = hydration,
         customProviders = customProviders,
+        contextWindowForModel = { null },
         display = display,
         openChatSession = { session },
         forkShare = forkShare,
