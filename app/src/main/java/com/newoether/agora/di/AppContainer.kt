@@ -553,6 +553,7 @@ class AppContainer(
             customProviders = settingsRepository.customProviders,
             openChatSession = { scope ->
                 com.newoether.agora.webui.WebUiChatSession(
+                    peerDraft = com.newoether.agora.viewmodel.PeerNewChatScope(application as? com.newoether.agora.AgoraApplication, scope),
                     generation = chatRuntime.messageGeneration,
                     generationStop = chatRuntime.generationStop,
                     clients = chatRuntime.clients,

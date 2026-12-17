@@ -50,16 +50,22 @@ class PeerInteropTest {
             send("pair", pair)
             val root = receive("root")
             RoomRunner("peer", pair).use { room ->
-                val applied = mutableMapOf<String, String>()
-                suspend fun round() {
+                val inventory = PeerInventory()
+                val applied = inventory.receipts
+                suspend fun round(outgoing: MutableSet<String>? = null) {
                     Socket().use { raw ->
                         PeerTransport.connect(raw, profile.host, bytes(profile.desktop[2]), profile.keys).use { tls ->
                             val protocol = PeerProtocol(profile, tls.inputStream, tls.outputStream, room.incoming,
                                 cached = { room.store.exportRoot(pair, it) },
-                                canReceiveFull = { room.store.canReceiveFull(pair, it) })
+                                canReceiveFull = { room.store.canReceiveFull(pair, it) },
+                                inventory = inventory,
+                                progress = { key, status -> if (status == "Synced") outgoing?.remove(key) },
+                            )
                             protocol.authenticateSession()
-                            val allowed: suspend (String) -> Boolean = { room.store.shared(pair).containsValue(it) }
-                            check(protocol.sendRoots(room.store.shared(pair).values, { room.store.exportRoot(pair, it) }, allowed))
+                            val allowed: suspend (String) -> Boolean = { room.store.isShared(pair, it) }
+                            val roots = outgoing?.toList() ?: room.store.shared(pair).values
+                            val sent = protocol.sendRoots(roots, { room.store.exportRoot(pair, it) }, allowed)
+                            check(sent == (roots.size <= PeerInventory.PAGE_SIZE))
                             check(protocol.receiveChats({ room.store.apply(pair, it) }, applied, allowed))
                         }
                     }
@@ -111,6 +117,25 @@ class PeerInteropTest {
                 round()
                 check(room.snapshot(root).messages.any { it.text == "continuous test" })
                 send("continuous", "ok")
+
+                val before = room.store.shared(pair).values.toSet()
+                val desktop = receive("desktop-pages").lines()
+                check(desktop.size == 129)
+                val phone = (0..128).map { room.append("phone page $it", "answer") }
+                val pending = phone.toMutableSet()
+                round(pending)
+                check(pending.size == 1)
+                round(pending)
+                check(pending.isEmpty())
+                // The desktop also offers newly received roots, so it may need three pages.
+                round(pending)
+                round(pending)
+                val grants = room.store.shared(pair)
+                check(grants.size == before.size + 258)
+                check(grants.values.toSet() == before + desktop + phone)
+                val last = checkNotNull(room.store.exportRoot(pair, desktop.last()))
+                check(last.messages.any { it.text == "desktop page 128" })
+                send("phone-pages", phone.joinToString("\n"))
                 check(receive("done") == "ok")
             }
         }

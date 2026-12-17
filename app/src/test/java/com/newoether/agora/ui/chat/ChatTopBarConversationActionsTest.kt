@@ -32,7 +32,10 @@ import com.newoether.agora.viewmodel.ConversationComposerSubmissionController
 import com.newoether.agora.viewmodel.VoiceAudioDeviceCoordinator
 import com.newoether.agora.viewmodel.VoiceAudioDeviceState
 import com.newoether.agora.viewmodel.VoiceChatController
+import com.newoether.agora.viewmodel.NewChatSync
+import com.newoether.agora.viewmodel.PeerNewChatScope
 import io.mockk.every
+import io.mockk.verify
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -64,6 +67,29 @@ class ChatTopBarConversationActionsTest {
             SemanticsActions.GetTextLayoutResult,
         ) { it(layouts) }
         return layouts.single().layoutInput.style.color
+    }
+
+    @Test
+    fun newChatDisplaysAndOverridesTheVisibleSyncAudience() {
+        val scope = mockk<PeerNewChatScope>(relaxed = true)
+        val state = MutableStateFlow<NewChatSync?>(NewChatSync(true, true, "Desktop A", false))
+        every { scope.state } returns state
+        content {
+            ChatTopBar(
+                isNewChatMode = true, conversations = emptyList(), currentConversationId = null,
+                totalTokens = 0, contextTokenBudget = 1024, peerDraft = scope,
+                onOpenDrawer = {}, onSystemPromptClick = {}, onNewChat = {},
+            )
+        }
+        compose.onNodeWithText("Desktop A").assertExists()
+        openMenu()
+        compose.onNodeWithText(label(R.string.peer_start)).performClick()
+        verify(exactly = 1) { scope.select(false, "Desktop A") }
+        state.value = NewChatSync(true, false, "Desktop A", true)
+        compose.onNodeWithText(label(R.string.peer_review)).assertExists()
+        openMenu()
+        compose.onNodeWithText(label(R.string.peer_local)).performClick()
+        verify(exactly = 2) { scope.select(false, "Desktop A") }
     }
 
     @Test

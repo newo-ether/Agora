@@ -33,6 +33,7 @@ internal data class DirectAcceptedInputRequest(
     val touchConversationOnAdmission: Boolean,
     val newConversationSettings: ConversationSettings? = null,
     val newChatPersistSnapshot: NewChatPersistEntity? = null,
+    val onFirstInput: (suspend (String) -> Unit)? = null,
     val alreadyHoldsLock: Boolean,
     /** Client that issued this Send; null for automatic sends (queue drain, Loop cycle). */
     val origin: ChatClient?,
@@ -251,6 +252,7 @@ internal class DirectAcceptedInputEffectExecutor(
                         newConversation = request.newConversation,
                         newConversationSettings = request.newConversationSettings,
                         newChatPersistSnapshot = request.newChatPersistSnapshot,
+                        onFirstInput = request.onFirstInput,
                         source = MessageSource.forAutomationRequestKind(request.requestKind),
                     ),
                     beforeRoomCommit = {

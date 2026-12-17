@@ -39,7 +39,7 @@ const TEXT = {
     searchHint: "Search conversations...", clearSearch: "Clear search",
     searchNoResults: "No results", searchFailed: "Search failed", searchRoleUser: "User", searchRoleModel: "Model",
     remote: "Remote",
-    newChat: "New Chat",
+    newChat: "New Chat", syncChat: "Sync Chat", localChat: "On this device", reviewSync: "Review sync",
     // Product name, never translated. ChatWelcomeContent reads welcome_to_agora on the phone.
     welcome: "Agora WebUI",
     settings: "Settings",
@@ -186,7 +186,7 @@ const TEXT = {
     searchHint: "搜索对话...", clearSearch: "清除搜索",
     searchNoResults: "无搜索结果", searchFailed: "搜索失败", searchRoleUser: "用户", searchRoleModel: "模型",
     remote: "远程",
-    newChat: "新对话",
+    newChat: "新对话", syncChat: "同步对话", localChat: "仅在本机", reviewSync: "检查同步范围",
     // Product name, never translated. ChatWelcomeContent reads welcome_to_agora on the phone.
     welcome: "Agora WebUI",
     settings: "设置",

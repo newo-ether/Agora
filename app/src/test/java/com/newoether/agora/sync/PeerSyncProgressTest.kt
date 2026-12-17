@@ -39,6 +39,23 @@ class PeerSyncProgressTest {
     }
 
     @Test
+    fun retriesPreserveTheLastSuccessfulConfirmationUntilUnshared() {
+        val progress = PeerSyncProgress { 0L }
+        val first = ShareStamp("local", "root", true, 1)
+        progress.observe(listOf(first))
+        progress.report("root", "Synced", first)
+        val confirmed = progress.lastConfirmed.value.getValue("local")
+        progress.report("root", "Missing attachment", first)
+        assertEquals(first, progress.pending(listOf("root"))["root"])
+        assertEquals("Missing attachment", progress.statuses.value["local"])
+        progress.retry("local")
+        assertEquals("Some chats pending", progress.statuses.value["local"])
+        assertEquals(confirmed, progress.lastConfirmed.value["local"])
+        progress.observe(emptyList())
+        assertTrue(progress.lastConfirmed.value.isEmpty())
+    }
+
+    @Test
     fun largeSnapshotNeverContainsLocalPathsAndCannotUseTextConsent() {
         val root = "0".repeat(64)
         val run = "1".repeat(64)

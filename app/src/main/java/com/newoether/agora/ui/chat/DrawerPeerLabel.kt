@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,14 +20,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun rememberDrawerPeerStatuses(visible: Boolean): State<Map<String, String>> {
+internal fun rememberDrawerPeer(visible: Boolean): com.newoether.agora.sync.PeerSyncService? {
     val application = LocalContext.current.applicationContext as? AgoraApplication
-    return produceState<Map<String, String>>(emptyMap(), visible, application) {
-        if (visible && application != null) {
-            val service = withContext(Dispatchers.IO) { application.requireContainer().peerSync }
-            service.chatStatuses.collect { value = it }
-        } else value = emptyMap()
-    }
+    return produceState<com.newoether.agora.sync.PeerSyncService?>(null, visible, application) {
+        value = if (visible && application != null) {
+            withContext(Dispatchers.IO) { application.requireContainer().peerSync }
+        } else null
+    }.value
 }
 
 @Composable
@@ -37,6 +35,8 @@ internal fun DrawerPeerLabel(status: String?, tint: Color) {
     val label = when (status) {
         "Waiting for desktop", "Waiting for phone", "Some chats pending" -> R.string.peer_pending_chat
         "Transferring attachments", "Connecting" -> R.string.peer_syncing
+        "Generation active" -> R.string.peer_pending_chat
+        "Missing attachment", "History limit", "Unsupported history" -> R.string.peer_blocked
         else -> peerStatus(status)
     }
     IdentityLabelCrossfade(label, Modifier.padding(start = 6.dp).widthIn(max = 88.dp)) {

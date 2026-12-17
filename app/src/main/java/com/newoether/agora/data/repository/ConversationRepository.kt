@@ -276,6 +276,7 @@ class ConversationRepository(
         conversationSettingsJson: String?,
         expectedNewChatPersist: NewChatPersistEntity?,
         at: Long = System.currentTimeMillis(),
+        onFirstInput: (suspend (String) -> Unit)? = null,
     ): RunGraphCommit {
         lateinit var graph: RunGraphCommit
         var scheduled = false
@@ -293,6 +294,7 @@ class ConversationRepository(
                 at,
             )
             claimMessageDirectories(graph.messages)
+            onFirstInput?.invoke(conversation.id)
             scheduled = when {
                 previousRaw == null -> false
                 previous == null -> enqueueAttachmentReconcile()

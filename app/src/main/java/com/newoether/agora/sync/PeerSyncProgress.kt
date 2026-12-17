@@ -10,8 +10,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Snapshots stay in Room. Only delivery watermarks and UI state live here. */
 internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.elapsedRealtime() }) {
     private val updated = Channel<Unit>(Channel.CONFLATED)
+    private val retryNow = Channel<Unit>(Channel.CONFLATED)
     private val mutable = MutableStateFlow<Map<String, String>>(emptyMap())
     val statuses: StateFlow<Map<String, String>> = mutable
+    private val confirmations = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val lastConfirmed: StateFlow<Map<String, Long>> = confirmations
     private val states = mutableMapOf<String, String>()
     private val confirmed = mutableMapOf<String, Long>()
     private var stamps = emptyMap<String, ShareStamp>()
@@ -28,9 +31,27 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
             states[root] = "Some chats pending"
             confirmed.remove(root)
         }
+        val retained = next.values.mapNotNull {
+            it.conversationId.takeIf { id -> stamps[it.root]?.conversationId == id }
+        }.toSet()
+        confirmations.value = confirmations.value.filterKeys { it in retained }
         stamps = next
         refresh()
         updated.trySend(Unit)
+    }
+
+    @Synchronized
+    fun retry(conversationId: String) {
+        val stamp = stamps.values.firstOrNull { it.conversationId == conversationId } ?: return
+        confirmed.remove(stamp.root)
+        states[stamp.root] = "Some chats pending"
+        refresh()
+        if (offline != null) retryNow.trySend(Unit)
+        updated.trySend(Unit)
+    }
+
+    suspend fun waitForRetry(wait: Long) {
+        withTimeoutOrNull(wait) { retryNow.receive() }
     }
 
     suspend fun waitForChanges() {
@@ -69,6 +90,8 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
             "Synced" -> {
                 if (original != stamps[root]) return
                 confirmed[root] = elapsed()
+                val chat = stamps.getValue(root).conversationId
+                confirmations.value = confirmations.value + (chat to System.currentTimeMillis())
                 states[root] = status
             }
             "Received" -> {
@@ -76,10 +99,15 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
                 states[root] = if (root in confirmed) "Synced" else "Some chats pending"
             }
             else -> {
-                if (status == "Sync blocked") confirmed.remove(root)
+                if (status.isBlockedSync()) confirmed.remove(root)
                 states[root] = status
             }
         }
         refresh()
     }
+}
+
+internal fun String.isBlockedSync() = when (this) {
+    "Sync blocked", "Generation active", "Missing attachment", "History limit", "Unsupported history" -> true
+    else -> false
 }

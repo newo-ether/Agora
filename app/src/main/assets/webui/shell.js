@@ -356,6 +356,7 @@ export function Shell({ onSignedOut }) {
           onRequestRename=${(request) => setRowDialog({ ...request, type: "rename" })}
           onRequestDelete=${(request) => setRowDialog({ ...request, type: "delete" })}
           search=${state.conversationSearch}
+          newChatSync=${state.openId == null && state.composer?.newChatSync}
           onSystemPrompt=${() => openPageAction("system_prompt")}
           promptEnabled=${state.connected && !!state.composer?.systemPrompt && !state.composer?.controls?.lowContextModeEnabled && !state.pendingAction}
           onFork=${() => openPageAction("fork")} onShare=${() => openPageAction("share")} pageBusy=${!!state.pageAction}

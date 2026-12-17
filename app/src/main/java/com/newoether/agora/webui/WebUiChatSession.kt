@@ -9,7 +9,6 @@ import com.newoether.agora.data.modelDisplayName
 import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.thinkingCapabilityForSelectedModel
 import com.newoether.agora.presentation.EffectiveConversationControls
-import com.newoether.agora.presentation.resolveEffectiveConversationControls
 import com.newoether.agora.presentation.withGenerationParameters
 import com.newoether.agora.presentation.validGenerationParameters
 import com.newoether.agora.viewmodel.CompactRequest
@@ -109,6 +108,7 @@ internal class WebUiChatSession(
     private val allowLocalSandbox: () -> Boolean = { false },
     private val attachmentPolicy: (() -> com.newoether.agora.viewmodel.AttachmentPolicy)? = null,
     sandboxHomeDir: () -> File? = { null },
+    private val peerDraft: com.newoether.agora.viewmodel.PeerNewChatScope? = null,
     private val onConversationOpened: (String) -> Unit = {},
 ) : ChatClient {
     /** Where this session shows; [browserSeq] is the browser's last open request it follows. */
@@ -148,6 +148,7 @@ internal class WebUiChatSession(
     private val composers = ConversationComposerController(
         scope = scope,
         drafts = drafts,
+        peerDraft = peerDraft,
         processor = attachmentProcessor,
         sandboxHomeDir = sandboxHomeDir,
         policy = attachmentPolicy?.let { { currentAttachmentPolicy()!! } },
@@ -196,19 +197,9 @@ internal class WebUiChatSession(
         val reference = ModelId.parse(model).providerName
         return providerDisplayName(reference, settings.customProviders.value)
     }
-    private fun effectiveControls(id: String?): EffectiveConversationControls = resolveEffectiveConversationControls(
-        id, if (id == null) newChatSettings.value else settings.conversationSettings.value[id],
-        ConversationSettings(
-            contextWindow = settings.maxContextWindow.value, codeExecutionEnabled = settings.codeExecutionEnabled.value,
-            googleSearchEnabled = settings.googleSearchEnabled.value, thinkingEnabled = settings.thinkingEnabled.value,
-            thinkingLevel = settings.thinkingLevel.value, thinkingBudgetEnabled = settings.thinkingBudgetEnabled.value,
-            thinkingBudgetTokens = settings.thinkingBudgetTokens.value, webSearchEnabled = settings.webSearchEnabled.value,
-            shellEnabled = settings.shellEnabled.value, lowContextModeEnabled = settings.localLowContextModeEnabled.value,
-            openAiServiceTierEnabled = settings.openAiServiceTierEnabled.value, openAiServiceTier = settings.openAiServiceTier.value,
-        ),
-        selectedProvider(id),
-        settings.openAiResponsesApiEnabled.value, settings.customProviders.value,
-        selectedModel = activeModel.value?.takeIf { it.first == id }?.second.orEmpty(),
+    private fun effectiveControls(id: String?) = webComposerControls(
+        settings, id, newChatSettings.value, selectedProvider(id),
+        activeModel.value?.takeIf { it.first == id }?.second.orEmpty(),
     )
 
     private fun currentAttachmentPolicy() = attachmentPolicy?.invoke()?.forModel(
@@ -218,6 +209,7 @@ internal class WebUiChatSession(
     private val submission = ConversationComposerSubmissionController(
         scope = scope,
         composers = composers,
+        peerDraft = peerDraft,
         drafts = drafts,
         captureTarget = { ownerId ->
             val current = openId.value
@@ -284,6 +276,7 @@ internal class WebUiChatSession(
                 settings.localToolIncapableModels,
             ) { _, _, _, _ -> Unit }) { _, _ -> Unit }
             .combine(modelLabels) { _, _ -> Unit }
+            .combine(peerDraft?.state ?: flowOf(null)) { _, _ -> Unit }
             .combine(controlChanges) { _, _ -> Unit }
             .combine(runtime?.queuedSends ?: flowOf(emptyList())) { _, _ -> Unit }
             .combine(runtime?.generating ?: flowOf(false)) { _, _ -> Unit }
@@ -324,6 +317,7 @@ internal class WebUiChatSession(
                             compacting,
                             selectedSystemPrompt.value?.takeIf { it.first == selected.conversationId }?.second,
                             settings.systemPrompts.value, settings.activeSystemPromptId.value,
+                            newChatSync = peerDraft?.state?.value?.takeIf { selected.conversationId == null },
                             delivery = currentAttachmentPolicy(),
                             sandboxAttachments = attachmentPolicy?.invoke()?.let { it.available && it.modes.file } ?: allowLocalSandbox(),
                         )
@@ -377,17 +371,22 @@ internal class WebUiChatSession(
     }
 
     /** Applies one ordered browser edit to the canonical composer owner. */
-    suspend fun edit(text: String, revision: Long, seq: Long) = ownerMutex.withLock {
+    suspend fun edit(text: String, revision: Long, seq: Long, sync: WebSyncCommand? = null) = ownerMutex.withLock {
         if (seq != target.value.browserSeq || revision <= editRevision.value) return@withLock
         val owner = retainedOwner ?: return@withLock
+        if (owner == NEW_CHAT_WORKSPACE_ID && text.isNotEmpty()) peerDraft?.browser(sync?.syncEnabled, sync?.syncDevice)
         composers.updateText(owner, text)
         composers.persistText(owner, text)
         editRevision.value = revision
     }
 
-    suspend fun send(text: String, seq: Long = target.value.browserSeq, commandId: Long = 0L) = ownerMutex.withLock {
+    suspend fun send(text: String, seq: Long = target.value.browserSeq, commandId: Long = 0L, sync: WebSyncCommand? = null) = ownerMutex.withLock {
         if (seq != target.value.browserSeq) return@withLock
         val owner = retainedOwner ?: return@withLock
+        if (owner == NEW_CHAT_WORKSPACE_ID && peerDraft?.browser(sync?.syncEnabled, sync?.syncDevice) == false) {
+            actionId.value = commandId
+            return@withLock
+        }
         composers.updateText(owner, text)
         submission.submit(owner, text, composers.state(owner).value.attachments.map { it.localId })
         actionId.value = commandId
@@ -396,6 +395,12 @@ internal class WebUiChatSession(
     suspend fun cancelWaiting(seq: Long, commandId: Long) = ownerMutex.withLock {
         if (seq != target.value.browserSeq) return@withLock
         retainedOwner?.let(submission::cancelWaiting)
+        actionId.value = commandId
+    }
+
+    suspend fun selectNewChatSync(enabled: Boolean, device: String?, seq: Long, commandId: Long) = ownerMutex.withLock {
+        if (seq != target.value.browserSeq || retainedOwner != NEW_CHAT_WORKSPACE_ID) return@withLock
+        if (!submission.isFrozen(NEW_CHAT_WORKSPACE_ID)) peerDraft?.select(enabled, device)
         actionId.value = commandId
     }
 

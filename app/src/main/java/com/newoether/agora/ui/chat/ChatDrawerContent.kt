@@ -179,7 +179,13 @@ internal fun ChatDrawerContent(
     val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
 
     val conversationList by viewModel.conversations.collectAsState()
-    val peerStatuses = rememberDrawerPeerStatuses(drawerVisible && conversationList != null)
+    val peer = rememberDrawerPeer(drawerVisible && conversationList != null)
+    val peerStatuses = peer?.chatStatuses?.collectAsState()
+    val peerReady = peer?.state?.collectAsState()?.value?.paired == true && peer.pairId != null
+    var peerDetails by remember { mutableStateOf<String?>(null) }
+    if (peerReady) peerDetails?.let { id ->
+        PeerChatDetails(peer, id) { peerDetails = null }
+    }
     val conversations = conversationList.orEmpty()
     val conversationKeys = remember(conversations) { drawerConversationKeys(conversations) }
     val conversationsByKey = remember(conversations) {
@@ -517,7 +523,7 @@ internal fun ChatDrawerContent(
                                                         color = selectionContentColor,
                                                     )
                                                 }
-                                                DrawerPeerLabel(peerStatuses.value[conversation.id], selectionIndicatorColor)
+                                                DrawerPeerLabel(peerStatuses?.value?.get(conversation.id), selectionIndicatorColor)
                                                 DrawerStatus(indicator, selectionIndicatorColor)
                                             }
                                         }
@@ -530,6 +536,13 @@ internal fun ChatDrawerContent(
                                             onDismissRequest = { showMenu = false },
                                             offset = pressOffset
                                         ) {
+                                            if (peerReady) DrawerPeerActions(
+                                                viewModel, peer, conversation.id,
+                                                peerStatuses?.value?.containsKey(conversation.id) == true,
+                                                enabled = menuEnabled,
+                                                details = { peerDetails = conversation.id },
+                                                dismiss = { showMenu = false },
+                                            )
                                             AgoraDropdownMenuItem(
                                                 text = { Text(stringResource(if (conversation.isPinned) {
                                                     R.string.unpin_conversation

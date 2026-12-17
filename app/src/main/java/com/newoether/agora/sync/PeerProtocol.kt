@@ -13,6 +13,7 @@ internal class PeerProtocol(
     private val progress: (String, String) -> Unit = { _, _ -> },
     cached: suspend (String) -> SyncChat? = { null },
     private val canReceiveFull: suspend (String) -> Boolean = { false },
+    private val inventory: PeerInventory = PeerInventory(),
 ) {
     private val media = PeerMedia(profile, input, output, staging, progress, cached)
     private val local = profile.keys.id
@@ -42,8 +43,8 @@ internal class PeerProtocol(
         allowed: suspend (String) -> Boolean,
         unavailable: suspend (String) -> String = { "Some chats pending" },
     ): Boolean {
-        var complete = true
-        for (key in roots) {
+        var complete = roots.size <= PeerInventory.PAGE_SIZE
+        for (key in inventory.page(roots)) {
             val chat = read(key)
             if (chat == null || !allowed(chat.root)) {
                 progress(key, unavailable(key))
@@ -115,7 +116,7 @@ internal class PeerProtocol(
             }
             val root = bytes(header[2])
             val key = root.hex()
-            require(seen.size < 128 && seen.add(key))
+            PeerInventory.accept(seen, key)
             val scopeId = bytes(fields(header[3], 1)[0])
             expect(header, listOf(5, 1, root, listOf(scopeId)))
             val offer = fields(input.packet(), 4)
@@ -150,7 +151,6 @@ internal class PeerProtocol(
                     complete = false
                     continue
                 }
-                if (applied.size >= 128) applied.clear()
                 applied[key] = id.hex()
             }
             output.packet(listOf(7, profile.record(5, remote, id, 1)))

@@ -376,6 +376,7 @@ internal class WebUiSync(
                                                 } }))
                                             },
                                             sandboxAttachments = it.sandboxAttachments,
+                                            newChatSync = it.newChatSync,
                                         )
                                     }.distinctUntilChanged().collect { outbound.send(it) }
                             }
@@ -488,10 +489,11 @@ internal class WebUiSync(
                             session.open(command.conversationId, command.seq)
                         }
                         COMMAND_WATCH -> watched.value = command.messageIds.toSet()
-                        COMMAND_DRAFT -> session.edit(command.text.orEmpty(), command.revision, command.seq)
-                        COMMAND_SEND -> session.send(command.text.orEmpty(), command.seq, command.actionId)
+                        COMMAND_DRAFT -> session.edit(command.text.orEmpty(), command.revision, command.seq, command.takeIf { it.syncEnabled != null })
+                        COMMAND_SEND -> session.send(command.text.orEmpty(), command.seq, command.actionId, command.takeIf { it.syncEnabled != null })
                         COMMAND_CANCEL_WAITING -> session.cancelWaiting(command.seq, command.actionId)
                         COMMAND_STOP -> session.stop(command.seq)
+                        "new_chat_sync" -> session.selectNewChatSync(command.enabled ?: continue, command.device, command.seq, command.actionId)
                         COMMAND_MODEL -> session.selectModel(command.modelId.orEmpty(), command.seq, command.actionId)
                         COMMAND_REMOVE_QUEUED -> session.removeQueued(command.queuedId.orEmpty(), command.seq)
                         COMMAND_SEND_QUEUED -> session.sendQueued(command.seq, command.actionId)

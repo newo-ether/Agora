@@ -175,6 +175,8 @@ internal fun ChatTopBar(
             }
         },
         onNewChat = onNewChat,
+        peerDraft = if (isNewChatMode) viewModel.conversationComposer.peerDraft else null,
+        peerDraftEditable = com.newoether.agora.viewmodel.NEW_CHAT_WORKSPACE_ID !in submittingOwnerIds,
         voiceAudioControl = if (voiceCallActive) {
             {
                 VoiceAudioDeviceControl(
@@ -230,6 +232,8 @@ internal fun ChatTopBar(
     trailingActions: (@Composable RowScope.() -> Unit)? = null,
     newChatEnabled: Boolean = true,
     newChatDescription: String? = null,
+    peerDraft: com.newoether.agora.viewmodel.PeerNewChatScope? = null,
+    peerDraftEditable: Boolean = true,
     moreMenuContent: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     voiceAudioControl: (@Composable () -> Unit)? = null,
 ) {
@@ -575,6 +579,9 @@ internal fun ChatTopBar(
                     }
                 }
 
+                if (isNewChatMode && peerDraft != null && moreMenuContent == null) {
+                    NewChatAudience(peerDraft)
+                }
                 Spacer(modifier = Modifier.width(16.dp))
 
                 // Actions capsule: new chat, options menu; the new-chat slot crossfades into the
@@ -637,6 +644,9 @@ internal fun ChatTopBar(
                                     },
                                 )
                                 if (moreMenuContent != null) moreMenuContent { moreMenuOpen = false } else {
+                                if (isNewChatMode && peerDraft != null) {
+                                    NewChatSyncItem(peerDraft, peerDraftEditable) { moreMenuOpen = false }
+                                }
                                 AgoraDropdownMenuItem(
                                     text = { Text(stringResource(R.string.conversation_search)) },
                                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },

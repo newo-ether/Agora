@@ -51,15 +51,19 @@ remain local. The full settled graph is the durable retry source for this
 prototype. A later incremental transport must preserve the atomicity requirements
 above when introducing a separate outbox.
 
-Each pair can have up to 128 active roots. A snapshot is bounded to 256 Runs,
+Each direction sends at most 128 distinct roots per authenticated exchange.
+More active grants use later exchanges, rotating by root ID after each
+attempt even if the attempt fails. Reusing a cached receipt requires a
+current binding, and an omitted root has no implied receipt. The wire format
+is unchanged so an older peer can refuse grants over its storage limit.
+
+A text-only snapshot is bounded to 256 Runs,
 512 messages and 384 KiB of portable text. The store checks local media,
 automation and unsupported segments before admitting a share. It pauses a
 busy, oversized or incompatible root independently. Local deletion or
 unsharing permanently retires the original binding. Forgetting a peer
-retires all that pair's bindings while retaining local chats. Deleting or
-rewriting an already shared node stops that incarnation from accepting or
-exporting further history. Re-sharing requires explicit opt-in and a new
-root. Full edit and shared Trash semantics remain later work.
+retires all that pair's bindings while retaining local chats. The original text-only format requires a fresh grant
+after rewriting history. Both current peers use the full format below.
 
 RoomSyncStoreTest covers migration from 52, durable replay across restart,
 concurrent branches on two stores, rollback after a forced write failure,
@@ -72,6 +76,18 @@ the desktop address and an eight-character prefix of the phone device ID.
 System device names stay local. The peer switch pauses or resumes exchange.
 Each conversation switch updates sharing directly. Forgetting the paired
 device still requires a separate confirmation.
+
+Sync New Chats starts off independently on each device. Enabling it affects
+only future ordinary chats. New Chat shows the audience and offers a per-draft
+override. The first accepted input and the full-history grant commit in one
+transaction. A pause or a different pairing requires reviewing an existing
+shared draft. A network outage preserves the selection. The drawer offers
+sharing controls and per-chat details with retry.
+
+In full history, rewriting an exported generation creates a new portable
+branch and preserves earlier history on the peer. A locally removed branch
+and subsequent descendants stay excluded on replay. Other branches remain
+eligible. Shared Trash and synchronized deletion are deferred.
 
 Room schema 54 adds an explicit full-history grant and a record of the
 validated representation for each shared message with extra content.

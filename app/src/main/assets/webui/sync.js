@@ -106,6 +106,9 @@ function update(patch) {
 
 function send(command) {
   if (socket?.readyState !== WebSocket.OPEN) return false;
+  const scope = state.openId == null && state.composer?.newChatSync;
+  if (scope && ["draft", "send"].includes(command.type))
+    command = { ...command, syncDevice: scope.device, syncEnabled: scope.enabled };
   socket.send(JSON.stringify(command));
   return true;
 }

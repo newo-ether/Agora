@@ -40,11 +40,44 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
     private val incoming = File(context.noBackupFilesDir, "peer-incoming")
     private val progress = PeerSyncProgress()
     val chatStatuses = progress.statuses
+    val lastConfirmed = progress.lastConfirmed
     private var observer: Job? = null
     private val grants = Mutex()
     private var forgetting = false
     private val file = AtomicFile(File(context.noBackupFilesDir, "peer-sync-v1"))
     private val setting = context.getSharedPreferences("peer-sync-runtime", Context.MODE_PRIVATE)
+    private val autoForPair = MutableStateFlow(setting.getString("autoForPair", null))
+    val newChatsFor: StateFlow<String?> = autoForPair
+
+    val pairId: String? get() = profile?.pair
+    @Volatile var pauseGeneration = setting.getLong("pauseGeneration", 0L)
+        private set
+    val audience: String get() = "Desktop · " + pairId.orEmpty().take(8).uppercase()
+
+    @Synchronized
+    fun setNewChats(enable: Boolean, audience: String?) {
+        val pair = pairId ?: return
+        if (forgetting || pair != audience) return
+        val value = pair.takeIf { enable }
+        setting.edit().putString("autoForPair", value).apply()
+        autoForPair.value = value
+    }
+
+    // Called inside the first-input Room transaction. Do not wait on the grants mutex
+    // here: a manual grant may already own it while waiting for this same database.
+    suspend fun grantNew(expectedPair: String, expectedGeneration: Long, conversationId: String) {
+        fun validate() = synchronized(this) {
+            check(!forgetting && state.value.enabled && pairId == expectedPair && pauseGeneration == expectedGeneration)
+        }
+        validate()
+        store.shareNew(expectedPair, conversationId)
+        validate()
+    }
+
+    fun retry(conversationId: String) {
+        if (state.value.enabled) progress.retry(conversationId)
+    }
+
     private val mutableState = MutableStateFlow(PeerSyncState())
     val state: StateFlow<PeerSyncState> = mutableState
     private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -80,7 +113,9 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
             watch.watchShares(paired.pair).distinctUntilChanged().collect { rows ->
                 synchronized(this@PeerSyncService) {
                     if (profile === paired) {
+                        val previousChats = chatStatuses.value.keys
                         progress.observe(rows)
+                        if (chatStatuses.value.keys != previousChats) changes.tryEmit(Unit)
                         if (state.value.status == "Synced" && chatStatuses.value.any { it.value != "Synced" }) {
                             mutableState.value = PeerSyncState(true, true, "Some chats pending")
                         }
@@ -155,18 +190,18 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 publish(generation, PeerSyncState(false, true, "Storage unavailable"))
                 return@launch
             }
-            val applied = mutableMapOf<String, String>()
+            val inventory = PeerInventory()
             var backoff = 2000L
             while (isActive) {
                 try {
-                    val complete = open(generation) { raw -> exchange(raw, active, applied, generation) }
+                    val complete = open(generation) { raw -> exchange(raw, active, inventory, generation) }
                     publish(generation, PeerSyncState(true, true, if (complete) "Synced" else "Some chats pending"))
                     backoff = 2000L
                     progress.waitForChanges()
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     publish(generation, PeerSyncState(true, true, "Waiting for desktop"))
-                    delay(backoff + kotlin.random.Random.nextLong(500L))
+                    progress.waitForRetry(backoff + kotlin.random.Random.nextLong(500L))
                     backoff = minOf(backoff * 2, 30000L)
                 }
             }
@@ -193,23 +228,26 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
         }
     }
 
-    private suspend fun exchange(raw: Socket, peer: PhoneProfile, applied: MutableMap<String, String>, generation: Long): Boolean {
+    private suspend fun exchange(raw: Socket, peer: PhoneProfile, inventory: PeerInventory, generation: Long): Boolean {
         val pair = peer.pair
         return PeerTransport.connect(raw, peer.host, bytes(peer.desktop[2]), peer.keys).use { tls ->
             val roots = store.shared(pair).values
+            inventory.receipts.keys.retainAll(roots.toHashSet())
             val pending = progress.pending(roots)
             val rejected = mutableSetOf<String>()
+            val failures = mutableMapOf<String, String>()
             val protocol = PeerProtocol(peer, tls.inputStream, tls.outputStream, File(incoming, pair),
                 progress = { root, status ->
                     synchronized(this) {
                         check(generation == version)
-                        if (status == "Sync blocked") rejected.add(root)
-                        else if (root in rejected) return@PeerProtocol
+                        if (root in rejected) return@PeerProtocol
+                        if (status.isBlockedSync()) rejected.add(root)
                         progress.report(root, status, pending[root])
                     }
                 },
                 cached = { store.exportRoot(pair, it) },
                 canReceiveFull = { store.canReceiveFull(pair, it) },
+                inventory = inventory,
             )
             protocol.authenticateSession()
             synchronized(this) {
@@ -218,19 +256,25 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
             }
             val allowed: suspend (String) -> Boolean = { root ->
                 currentCoroutineContext().ensureActive()
-                store.shared(pair).containsValue(root)
+                store.isShared(pair, root)
             }
-            val sent = protocol.sendRoots(pending.keys, { store.exportRoot(pair, it) }, allowed) { root ->
+            val sent = protocol.sendRoots(pending.keys, { root ->
+                store.exportRoot(pair, root) { failures[root] = it }
+            }, allowed) { root ->
                 val stamp = pending[root]
                 when {
-                    stamp == null || chats.getLiveRun(stamp.conversationId) != null -> "Some chats pending"
+                    stamp == null -> "Some chats pending"
+                    failures[root] == "busy" || chats.getLiveRun(stamp.conversationId) != null -> "Generation active"
+                    failures[root] == "media" -> "Missing attachment"
+                    failures[root] == "limit" -> "History limit"
+                    failures[root] == "unsupported" -> "Unsupported history"
                     else -> "Sync blocked"
                 }
             }
             val received = protocol.receiveChats({ chat ->
                 currentCoroutineContext().ensureActive()
                 if (store.apply(pair, if (chat.full) chat else chat.copy(full = true))) changes.tryEmit(Unit)
-            }, applied, allowed)
+            }, inventory.receipts, allowed)
             sent && received && chatStatuses.value.values.all { it == "Synced" }
         }
     }
@@ -251,13 +295,16 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
         job = null
         runCatching { socket?.close() }
         socket = null
-        setting.edit().putBoolean("enabled", false).apply()
+        pauseGeneration++
+        setting.edit().putBoolean("enabled", false).putLong("pauseGeneration", pauseGeneration).apply()
         mutableState.value = PeerSyncState(false, profile != null, if (profile != null) "Paused" else "Off")
     }
 
     @Synchronized
     fun forget() {
         if (forgetting) return
+        setting.edit().remove("autoForPair").apply()
+        autoForPair.value = null
         forgetting = true
         val previous = job
         stop()
@@ -292,11 +339,12 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
         profile?.let { store.shared(it.pair) }.orEmpty()
     }
 
-    suspend fun share(conversationId: String) = updateShare(conversationId, true)
-    suspend fun unshare(conversationId: String) = updateShare(conversationId, false)
+    suspend fun share(conversationId: String, audience: String? = pairId) = updateShare(conversationId, true, audience)
+    suspend fun unshare(conversationId: String, audience: String? = pairId) = updateShare(conversationId, false, audience)
 
-    private suspend fun updateShare(id: String, enable: Boolean) = withContext(Dispatchers.IO) {
+    private suspend fun updateShare(id: String, enable: Boolean, audience: String?) = withContext(Dispatchers.IO) {
         val paired = checkNotNull(profile)
+        check(audience == paired.pair)
         grants.withLock {
             synchronized(this@PeerSyncService) { check(!forgetting && profile === paired) }
             if (enable) store.share(paired.pair, id, full = true) else store.unshare(paired.pair, id)

@@ -6,9 +6,10 @@ import kotlinx.coroutines.sync.Mutex
 import com.newoether.agora.util.AttachmentFiles
 
 /** One admitted draft owner. The controller retains ownership of its lifetime and locking. */
-internal class ComposerOwnerSession {
+internal class ComposerOwnerSession(private val newChat: PeerNewChatScope? = null) {
     fun publish(snapshot: ConversationComposerSnapshot) {
         AttachmentFiles.setLivePaths(this, AttachmentFiles.ownedPaths(snapshot.attachments))
+        newChat?.composing(snapshot, restored = !state.value.loaded)
         state.value = snapshot.copy(ingressRetryVersion = ingressRetryVersion)
     }
     val mutex = Mutex()

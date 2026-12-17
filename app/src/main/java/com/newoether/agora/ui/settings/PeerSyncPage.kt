@@ -90,6 +90,20 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     }
                 },
             )
+            val audience = peer.pairId
+            if (state.paired && audience != null) {
+                val autoFor by peer.newChatsFor.collectAsState()
+                val auto = autoFor == audience
+                SettingsGroup(stringResource(R.string.peer_preferences), items = listOf({
+                    SettingsItem(
+                        modifier = Modifier.toggleable(auto, role = Role.Switch) { peer.setNewChats(it, audience) },
+                        headlineContent = { Text(stringResource(R.string.peer_new_chats)) },
+                        supportingContent = { Text(stringResource(R.string.peer_new_desc)) },
+                        leadingContent = { PeerIcon(com.newoether.agora.ui.icons.SyncDesktopIcon) },
+                        trailingContent = { Switch(checked = auto, onCheckedChange = null) },
+                    )
+                }))
+            }
             val code = state.comparison
             if (code != null) {
                 SettingsGroup(stringResource(R.string.peer_verify), items = listOf({
@@ -229,18 +243,19 @@ private fun PeerChatList(
     header: @Composable () -> Unit,
 ) {
     val conversations by viewModel.conversations.collectAsState()
+    val audience = peer.pairId
     val statuses = peer.chatStatuses.collectAsState()
     val error = stringResource(R.string.peer_unsupported)
     val unavailable = stringResource(R.string.peer_storage)
     var generation by remember { mutableIntStateOf(0) }
     val busy = remember { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
-    var shares by remember(paired) { mutableStateOf<PeerShares?>(null) }
+    var shares by remember(paired, audience) { mutableStateOf<PeerShares?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     LaunchedEffect(peer, paired) {
         if (paired) peer.historyChanges.collect { generation++ }
     }
-    LaunchedEffect(peer, paired, generation) {
+    LaunchedEffect(peer, paired, audience, generation) {
         try {
             if (paired) shares = withContext(Dispatchers.IO) {
                 PeerShares(peer.shared().keys.toSet())
@@ -264,7 +279,7 @@ private fun PeerChatList(
                 scope.launch {
                     try {
                         withContext(Dispatchers.IO) {
-                            if (share) peer.share(id) else peer.unshare(id)
+                            if (share) peer.share(id, audience) else peer.unshare(id, audience)
                         }
                         generation++
                     } catch (e: CancellationException) { throw e }
@@ -357,7 +372,7 @@ internal fun PeerChatContent(
             val mode = bindings.mode(chat.id)
             SettingsGroupRow(index + 1, chats.size + 1) {
                 PeerChatRow(chat, mode, statuses.value[chat.id]) {
-                    if (shares?.mode(chat.id) == mode) onChange(chat.id, mode == PeerSharing.LOCAL)
+                    if (shares.mode(chat.id) == mode) onChange(chat.id, mode == PeerSharing.LOCAL)
                 }
             }
         }
@@ -403,6 +418,10 @@ internal fun peerStatus(status: String) = when (status) {
     "Some chats pending" -> R.string.peer_pending
     "Transferring attachments" -> R.string.peer_transferring
     "Syncing" -> R.string.peer_syncing
+    "Generation active" -> R.string.peer_generation_active
+    "Missing attachment" -> R.string.peer_missing_attachment
+    "History limit" -> R.string.peer_history_limit
+    "Unsupported history" -> R.string.peer_invalid_history
     "Sync blocked" -> R.string.peer_blocked
     "Pairing failed" -> R.string.peer_failed
     "Pairing expired" -> R.string.peer_expired

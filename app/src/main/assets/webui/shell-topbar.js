@@ -10,7 +10,7 @@ import { sync } from "./sync.js";
  * ChatTopBar: title capsule (menu + brand, or the conversation title at conversationTitleSolo)
  * and actions capsule (new chat + more).
  */
-export function TopBar({ title, storedTitle, subtitle, conversationId, parentConversationId, drawerOpen, onToggleDrawer, menuButton, reduceMotion, onSignedOut, connected, onFork, onShare, pageBusy, onSystemPrompt, promptEnabled, search, generating, conversationActionsEnabled, onRequestRename, onRequestDelete }) {
+export function TopBar({ title, storedTitle, subtitle, conversationId, parentConversationId, drawerOpen, onToggleDrawer, menuButton, reduceMotion, onSignedOut, connected, onFork, onShare, pageBusy, onSystemPrompt, newChatSync, promptEnabled, search, generating, conversationActionsEnabled, onRequestRename, onRequestDelete }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [retainedMenu, setRetainedMenu] = useState(null);
   const activeMenu = useRef(null);
@@ -219,6 +219,10 @@ export function TopBar({ title, storedTitle, subtitle, conversationId, parentCon
     ${(menuOpen || retainedMenu) && html`<${MoreMenu} expanded=${menuOpen} reduceMotion=${reduceMotion}
       anchor=${moreButton} onSignOut=${signOut} onClose=${closeMenu}
       pageActionsEnabled=${connected && !!conversationId && !pageBusy && !generating}
+      newChatSync=${newChatSync} onSyncChat=${connected && newChatSync ? () => {
+        closeMenu();
+        sync.editorCommand("new_chat_sync", { enabled: !newChatSync.enabled, device: newChatSync.device }, sync.attachmentTarget());
+      } : null}
       promptEnabled=${promptEnabled} onSystemPrompt=${() => { closeMenu(); onSystemPrompt(); }}
       onSearch=${() => { closeMenu(); sync.conversationSearch(""); }}
       onFork=${() => { closeMenu(); onFork(); }} onShare=${() => { closeMenu(); onShare(); }}

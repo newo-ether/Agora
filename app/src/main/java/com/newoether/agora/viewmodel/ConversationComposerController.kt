@@ -25,6 +25,7 @@ internal class ConversationComposerController(
     private val processor: AttachmentImportProcessor,
     private val sandboxHomeDir: () -> File? = { null },
     private val policy: (() -> AttachmentPolicy)? = null,
+    val peerDraft: PeerNewChatScope? = null,
     val policyChanges: (() -> kotlinx.coroutines.flow.Flow<AttachmentPolicy>)? = null,
 ) {
     private val sessionsMutex = Mutex()
@@ -40,7 +41,6 @@ internal class ConversationComposerController(
         }
     }
 
-    /** Admits one exact owner until the matching [release] call. */
     suspend fun load(ownerId: String): ConversationComposerSnapshot = load(ownerId, selected = false)
 
     /** Admits the exact UI-selected owner and prioritizes its queued attachment work. */
@@ -53,7 +53,9 @@ internal class ConversationComposerController(
     ): ConversationComposerSnapshot {
         val session = withContext(NonCancellable) {
             sessionsMutex.withLock {
-                sessions.getOrPut(ownerId, ::ComposerOwnerSession).also {
+                sessions.getOrPut(ownerId) {
+                    ComposerOwnerSession(peerDraft.takeIf { ownerId == NEW_CHAT_WORKSPACE_ID })
+                }.also {
                     it.retainCount += 1
                     if (selected) {
                         it.selectedRetainCount += 1
