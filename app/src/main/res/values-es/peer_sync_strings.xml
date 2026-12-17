@@ -17,11 +17,6 @@
     <string name="peer_unsupported">No se pudo actualizar el uso compartido. Comprueba que el chat haya terminado y que todos los archivos estén disponibles.</string>
     <string name="peer_local">En este dispositivo</string>
     <string name="peer_full">Chat completo</string>
-    <string name="peer_share">Compartir</string>
-    <string name="peer_share_title">¿Compartir el chat completo?</string>
-    <string name="peer_stop">Dejar de compartir</string>
-    <string name="peer_stop_title">¿Dejar de compartir?</string>
-    <string name="peer_consent">El dispositivo vinculado recibirá las ramas actuales y futuras, incluidas llamadas a herramientas, resultados y adjuntos. Pueden contener datos privados.</string>
     <string name="peer_pending_chat">Pendiente</string>
     <string name="peer_transferring">Transfiriendo adjuntos</string>
     <string name="peer_syncing">Sincronizando</string>

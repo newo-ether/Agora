@@ -50,6 +50,9 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
     private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val historyChanges: SharedFlow<Unit> = changes
     @Volatile private var profile: PhoneProfile? = null
+    // Use the enrolled identities. No device names are sent over the network.
+    val desktopAddress: String? get() = profile?.host
+    val phoneTag: String? get() = profile?.keys?.id?.hex()?.take(8)?.uppercase()
     private var job: Job? = null
     private var socket: Socket? = null
     private var version = 0L

@@ -17,11 +17,6 @@
     <string name="peer_unsupported">Não foi possível atualizar o compartilhamento. Confira se a conversa terminou e se todos os arquivos estão disponíveis.</string>
     <string name="peer_local">Neste dispositivo</string>
     <string name="peer_full">Conversa completa</string>
-    <string name="peer_share">Compartilhar</string>
-    <string name="peer_share_title">Compartilhar a conversa inteira?</string>
-    <string name="peer_stop">Parar de compartilhar</string>
-    <string name="peer_stop_title">Parar de compartilhar?</string>
-    <string name="peer_consent">O dispositivo pareado receberá todas as ramificações atuais e futuras, incluindo chamadas de ferramentas, resultados e anexos. Esses itens podem conter dados privados.</string>
     <string name="peer_pending_chat">Pendente</string>
     <string name="peer_transferring">Transferindo anexos</string>
     <string name="peer_syncing">Sincronizando</string>

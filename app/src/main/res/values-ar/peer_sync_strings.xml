@@ -17,11 +17,6 @@
     <string name="peer_unsupported">تعذّر تحديث المشاركة. تحقّق من انتهاء المحادثة وتوفر الملفات كلها.</string>
     <string name="peer_local">على هذا الجهاز</string>
     <string name="peer_full">المحادثة كاملة</string>
-    <string name="peer_share">مشاركة</string>
-    <string name="peer_share_title">هل تريد مشاركة المحادثة كاملة؟</string>
-    <string name="peer_stop">إيقاف المشاركة</string>
-    <string name="peer_stop_title">هل تريد إيقاف المشاركة؟</string>
-    <string name="peer_consent">سيتلقى الجهاز المقترن كل الفروع الحالية والمستقبلية بما فيها استدعاءات الأدوات والنتائج والمرفقات. قد تتضمن هذه العناصر بيانات خاصة.</string>
     <string name="peer_pending_chat">قيد الانتظار</string>
     <string name="peer_transferring">جارٍ نقل المرفقات</string>
     <string name="peer_syncing">جارٍ التزامن</string>

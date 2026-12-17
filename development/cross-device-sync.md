@@ -67,6 +67,12 @@ busy and malformed input, peer isolation and explicit re-sharing.
 
 ## Full conversation history
 
+Devices lists the local phone and paired computer. Both endpoints display
+the desktop address and an eight-character prefix of the phone device ID.
+System device names stay local. The peer switch pauses or resumes exchange.
+Each conversation switch updates sharing directly. Forgetting the paired
+device still requires a separate confirmation.
+
 Room schema 54 adds an explicit full-history grant and a record of the
 validated representation for each shared message with extra content.
 All active grants include full history. The service promotes legacy text
@@ -84,7 +90,9 @@ and filters recognizable credentials and local paths in tool fields. The
 user's message text and attached files are shared content and may themselves
 contain sensitive information.
 
-Only app-managed bytes are eligible. The wire representation uses
+Only app-managed bytes are eligible. The importer's filesDir previews must
+match the exact `img_<UUID>.img` format. Canonical-path, regular-file and
+size checks still apply. The wire representation uses
 `agora-media:<sha256>`. A received file must match its declared hash and
 length before a local message can reference it. The receiver reuses a
 verified match in the same conversation or creates a new private file.

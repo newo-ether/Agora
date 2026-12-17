@@ -17,11 +17,6 @@
     <string name="peer_unsupported">Could not update sharing. Check that the chat has finished and all files are available.</string>
     <string name="peer_local">On this device</string>
     <string name="peer_full">Full conversation</string>
-    <string name="peer_share">Share</string>
-    <string name="peer_share_title">Share Full Conversation?</string>
-    <string name="peer_stop">Stop Sharing</string>
-    <string name="peer_stop_title">Stop Sharing?</string>
-    <string name="peer_consent">Your paired device will receive all current and future branches, including tool calls, results and attachments. These may contain private data.</string>
     <string name="peer_pending_chat">Pending</string>
     <string name="peer_transferring">Transferring attachments</string>
     <string name="peer_syncing">Syncing</string>

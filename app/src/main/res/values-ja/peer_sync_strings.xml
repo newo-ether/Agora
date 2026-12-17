@@ -17,11 +17,6 @@
     <string name="peer_unsupported">共有設定を変更できませんでした。生成が終了し、すべてのファイルが利用できることを確認してください。</string>
     <string name="peer_local">この端末のみ</string>
     <string name="peer_full">チャット全体</string>
-    <string name="peer_share">共有</string>
-    <string name="peer_share_title">チャット全体を共有しますか？</string>
-    <string name="peer_stop">共有を停止</string>
-    <string name="peer_stop_title">共有を停止しますか？</string>
-    <string name="peer_consent">ペアリングした端末は現在と今後のすべての分岐を受信します。ツールの呼び出し、結果、添付ファイルも含まれ、個人情報を含む場合があります。</string>
     <string name="peer_pending_chat">待機中</string>
     <string name="peer_transferring">添付ファイルを転送中</string>
     <string name="peer_syncing">同期中</string>

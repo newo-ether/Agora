@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
@@ -95,16 +96,31 @@ class PeerChatContentTest {
     }
 
     @Test
+    fun pairedDesktopShowsItsAddressAndKeepsForgetSeparateFromPause() {
+        var paused = false
+        var forget = false
+        compose.setContent {
+            MaterialTheme {
+                PairedDesktopRow("192.168.0.5", true, "Synced", { paused = !it }, { forget = true })
+            }
+        }
+        compose.onNodeWithText("Synced · 192.168.0.5").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Forget Device").performClick()
+        compose.runOnIdle { assertTrue(forget && !paused) }
+        compose.onNodeWithText("Windows").performClick()
+        compose.runOnIdle { assertTrue(paused) }
+    }
+
+    @Test
     fun everyEnabledChatSharesItsTreeAndCanStopDirectly() {
         open()
         compose.onNodeWithText("Result 0").performClick()
-        compose.onNodeWithText("tool calls, results and attachments", substring = true).assertIsDisplayed()
-        compose.runOnIdle { assertTrue(changes.isEmpty()) }
-        compose.onNodeWithText("Share").performClick()
+        compose.onNodeWithText("Share Full Conversation?").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(listOf("0" to true), changes) }
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(5)
         compose.onNodeWithText("Result 2").performClick()
         compose.onNodeWithText("Upgrade").assertDoesNotExist()
-        compose.onNodeWithText("Stop Sharing").performClick()
+        compose.onNodeWithText("Stop Sharing?").assertDoesNotExist()
         compose.runOnIdle { assertEquals(listOf("0" to true, "2" to false), changes) }
     }
 }

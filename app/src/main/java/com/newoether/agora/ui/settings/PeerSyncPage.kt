@@ -4,7 +4,8 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -12,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -35,7 +34,6 @@ import com.newoether.agora.AgoraApplication
 import com.newoether.agora.R
 import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.sync.PeerSyncService
-import com.newoether.agora.ui.icons.SyncDesktopIcon
 import com.newoether.agora.ui.motion.IdentityLabelCrossfade
 import com.newoether.agora.ui.theme.MonoFamily
 import com.newoether.agora.viewmodel.ChatViewModel
@@ -61,26 +59,25 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 title = stringResource(R.string.remote_devices),
                 items = buildList {
                     add {
-                        val toggle: (Boolean) -> Unit = { enable -> if (enable) peer.resume() else peer.stop() }
                         SettingsItem(
-                            modifier = if (state.paired) Modifier.toggleable(state.enabled, role = Role.Switch,
-                                onValueChange = toggle) else Modifier,
-                            headlineContent = { Text(stringResource(R.string.remote_connection)) },
+                            headlineContent = {
+                                Text(android.os.Build.MODEL.ifBlank { "Android" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
                             supportingContent = {
-                                IdentityLabelCrossfade(peerStatus(state.status)) { Text(stringResource(it)) }
+                                val label = stringResource(R.string.peer_local)
+                                val detail = if (!state.paired && state.status != "Off") {
+                                    stringResource(peerStatus(state.status))
+                                } else peer.phoneTag
+                                Text(detail?.let { "$label · $it" } ?: label)
                             },
-                            leadingContent = { PeerIcon(SyncDesktopIcon) },
-                            trailingContent = if (!state.paired) null else {
-                                { Switch(checked = state.enabled, onCheckedChange = null) }
-                            },
+                            leadingContent = { PeerIcon(Icons.Rounded.PhoneAndroid) },
                         )
                     }
                     if (state.paired) add {
-                        SettingsItem(
-                            modifier = Modifier.clickable { forget = true },
-                            headlineContent = { Text(stringResource(R.string.peer_forget)) },
-                            supportingContent = { Text(stringResource(R.string.peer_retained)) },
-                            leadingContent = { PeerIcon(Icons.Rounded.LinkOff) },
+                        PairedDesktopRow(
+                            peer.desktopAddress, state.enabled, state.status,
+                            onToggle = { if (it) peer.resume() else peer.stop() },
+                            onForget = { forget = true },
                         )
                     }
                     if (!state.paired && state.enabled) add {
@@ -122,6 +119,35 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             )
         }
     }
+}
+
+@Composable
+internal fun PairedDesktopRow(
+    address: String?,
+    enabled: Boolean,
+    status: String,
+    onToggle: (Boolean) -> Unit,
+    onForget: () -> Unit,
+) {
+    SettingsItem(
+        modifier = Modifier.toggleable(enabled, role = Role.Switch, onValueChange = onToggle),
+        headlineContent = { Text("Windows") },
+        supportingContent = {
+            IdentityLabelCrossfade(peerStatus(status)) {
+                val label = stringResource(it)
+                Text(if (address == null) label else "$label · $address")
+            }
+        },
+        leadingContent = { PeerIcon(Icons.Rounded.Computer) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onForget) {
+                    Icon(Icons.Rounded.LinkOff, stringResource(R.string.peer_forget))
+                }
+                Switch(checked = enabled, onCheckedChange = null)
+            }
+        },
+    )
 }
 
 @Composable
@@ -194,8 +220,6 @@ internal data class PeerShares(val active: Set<String>) {
     }
 }
 
-private data class PeerChoice(val chat: ChatConversation, val mode: PeerSharing)
-
 @Composable
 private fun PeerChatList(
     viewModel: ChatViewModel,
@@ -267,7 +291,6 @@ internal fun PeerChatContent(
     header: @Composable () -> Unit,
 ) {
     var query by remember(paired) { mutableStateOf("") }
-    var review by remember(paired) { mutableStateOf<PeerChoice?>(null) }
     val latestRefresh by rememberUpdatedState(onRefresh)
     LaunchedEffect(listState, paired) {
         if (paired) snapshotFlow { listState.canScrollBackward && !listState.canScrollForward }
@@ -334,24 +357,17 @@ internal fun PeerChatContent(
             val mode = bindings.mode(chat.id)
             SettingsGroupRow(index + 1, chats.size + 1) {
                 PeerChatRow(chat, mode, statuses.value[chat.id]) {
-                    review = PeerChoice(chat, mode)
+                    if (shares?.mode(chat.id) == mode) onChange(chat.id, mode == PeerSharing.LOCAL)
                 }
             }
-        }
-    }
-    review?.let { choice ->
-        val id = choice.chat.id
-        ReviewPeerShare(choice, onDismiss = { review = null }) { share ->
-            review = null
-            if (shares?.mode(id) == choice.mode) onChange(id, share)
         }
     }
 }
 
 @Composable
-private fun PeerChatRow(chat: ChatConversation, mode: PeerSharing, status: String?, onReview: () -> Unit) {
+private fun PeerChatRow(chat: ChatConversation, mode: PeerSharing, status: String?, onToggle: () -> Unit) {
     val enabled = mode != PeerSharing.LOCAL
-    val action = Modifier.toggleable(enabled, role = Role.Switch) { onReview() }
+    val action = Modifier.toggleable(enabled, role = Role.Switch) { onToggle() }
     SettingsItem(
         modifier = action,
         headlineContent = {
@@ -371,39 +387,6 @@ private fun PeerChatRow(chat: ChatConversation, mode: PeerSharing, status: Strin
         leadingContent = { PeerIcon(Icons.AutoMirrored.Rounded.Chat) },
         trailingContent = {
             Switch(checked = enabled, onCheckedChange = null)
-        },
-    )
-}
-
-@Composable
-private fun ReviewPeerShare(choice: PeerChoice, onDismiss: () -> Unit, onChoice: (Boolean) -> Unit) {
-    val full = choice.mode == PeerSharing.FULL
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(stringResource(if (full) R.string.peer_stop_title else R.string.peer_share_title),
-                fontWeight = FontWeight.Bold)
-        },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(choice.chat.title.ifBlank { stringResource(R.string.new_chat) },
-                    fontWeight = FontWeight.Medium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(12.dp))
-                Text(stringResource(if (full) R.string.peer_retained else R.string.peer_consent))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        },
-        confirmButton = {
-            if (choice.mode != PeerSharing.LOCAL) {
-                TextButton(onClick = { onChoice(false) }) {
-                    Text(stringResource(R.string.peer_stop), color = MaterialTheme.colorScheme.error)
-                }
-            }
-            if (!full) {
-                TextButton(onClick = { onChoice(true) }) { Text(stringResource(R.string.peer_share)) }
-            }
         },
     )
 }

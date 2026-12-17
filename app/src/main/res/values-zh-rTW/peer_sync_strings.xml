@@ -17,11 +17,6 @@
     <string name="peer_unsupported">無法更新共享設定。請確認生成已結束且所有檔案均可用。</string>
     <string name="peer_local">僅在本機</string>
     <string name="peer_full">完整對話</string>
-    <string name="peer_share">共享</string>
-    <string name="peer_share_title">共享完整對話？</string>
-    <string name="peer_stop">停止共享</string>
-    <string name="peer_stop_title">停止共享？</string>
-    <string name="peer_consent">已配對的裝置將收到現有及日後的所有分支，包含工具呼叫、結果和附件。這些內容可能包含私人資料。</string>
     <string name="peer_pending_chat">待同步</string>
     <string name="peer_transferring">正在傳送附件</string>
     <string name="peer_syncing">同步中</string>

@@ -17,11 +17,6 @@
     <string name="peer_unsupported">Không cập nhật được chia sẻ. Hãy kiểm tra cuộc trò chuyện đã kết thúc và các tệp đều khả dụng.</string>
     <string name="peer_local">Trên thiết bị này</string>
     <string name="peer_full">Toàn bộ cuộc trò chuyện</string>
-    <string name="peer_share">Chia sẻ</string>
-    <string name="peer_share_title">Chia sẻ toàn bộ cuộc trò chuyện?</string>
-    <string name="peer_stop">Dừng chia sẻ</string>
-    <string name="peer_stop_title">Dừng chia sẻ?</string>
-    <string name="peer_consent">Thiết bị đã ghép nối sẽ nhận tất cả các nhánh hiện tại và tương lai, bao gồm lệnh gọi công cụ, kết quả và tệp đính kèm. Những nội dung này có thể chứa dữ liệu riêng tư.</string>
     <string name="peer_pending_chat">Đang chờ</string>
     <string name="peer_transferring">Đang chuyển tệp đính kèm</string>
     <string name="peer_syncing">Đang đồng bộ</string>
