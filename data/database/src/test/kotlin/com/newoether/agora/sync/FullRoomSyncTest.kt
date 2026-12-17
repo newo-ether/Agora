@@ -133,6 +133,37 @@ class FullRoomSyncTest {
         }
     }
 
+    @Test fun importedImagePreviewsAndToolMediaShareWithoutAllowingOtherPrivateFiles() = runBlocking {
+        exercise { db, store ->
+            store.apply(pair, history())
+            val id = store.shared(pair).keys.single()
+            store.unshare(pair, id)
+            val parent = db.syncHistoryDao().messages(id).single()
+            val previews = List(14) { n ->
+                File(context.filesDir, "img_${java.util.UUID.randomUUID()}.img").apply { writeBytes(byteArrayOf(n.toByte())) }
+            }
+            val tools = List(14) { n ->
+                File(context.filesDir, "tool-media/test/$n.jpg").apply {
+                    parentFile!!.mkdirs()
+                    writeBytes(byteArrayOf(42, n.toByte()))
+                }
+            }
+            db.chatDao().insertMessage(MessageEntity(
+                "imported", id, parent.id, "", participant = Participant.USER, timestamp = 6,
+                runId = parent.runId, runSequence = 1, images = (previews + tools).map { it.path },
+            ))
+            val shared = store.share(pair, id)
+            val tree = checkNotNull(store.exportRoot(pair, shared))
+            assertEquals(28, tree.blobs.size)
+            assertEquals(28, TreeContent.parse(tree.messages.single { it.sequence == 1L }).images.size)
+            assertFalse(tree.messages.any { it.detail?.contains(context.filesDir.path) == true })
+            for (name in listOf("img_secret.img", previews.first().name + ".bak", "private", "img_" + "-".repeat(36) + ".img")) {
+                val other = File(context.filesDir, name).apply { writeBytes(bytes) }
+                assertTrue(runCatching { LocalMedia(context).index(other.path) }.isFailure)
+            }
+        }
+    }
+
     @Test fun alteredBytesExternalPathsAndSensitiveFieldsFailClosed() = runBlocking {
         exercise { db, store ->
             val staged = staged()

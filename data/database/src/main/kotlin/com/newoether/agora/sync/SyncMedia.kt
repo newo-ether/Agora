@@ -15,6 +15,8 @@ internal const val MEDIA_PREFIX = "agora-media:"
 internal const val FILE_LIMIT = 128L * 1024 * 1024
 internal const val TOTAL_LIMIT = 512L * 1024 * 1024
 private val buckets = setOf("images", "tool-media", "attachments", "run-inputs", "fork-attachments")
+// AttachmentImportProcessor stores managed previews directly under filesDir.
+private val importedImage = Regex("""img_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.img""")
 private val importedVideo = Regex("vid_import_[0-9a-fA-F-]{36}\\.[a-zA-Z0-9]{1,10}")
 
 internal fun mediaHash(ref: String): String {
@@ -30,7 +32,8 @@ private fun privateFile(context: Context, raw: String): File {
     } else input
     require(file.isAbsolute && file == file.canonicalFile && file.toPath().startsWith(base.toPath()))
     val relative = file.relativeTo(base)
-    require(relative.toPath().getName(0).toString() in buckets || importedVideo.matches(relative.path))
+    require(relative.toPath().getName(0).toString() in buckets ||
+        importedImage.matches(relative.path) || importedVideo.matches(relative.path))
     require(Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS))
     return file
 }
