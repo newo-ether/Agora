@@ -79,6 +79,9 @@ interface SyncHistoryDao {
     @Query("UPDATE sync_roots SET conversationId = NULL WHERE pair = :pair AND conversationId IS NOT NULL")
     suspend fun retirePair(pair: String)
 
+    @Query("UPDATE sync_roots SET conversationId = NULL WHERE conversationId IS NOT NULL")
+    suspend fun retireOrphanedBindings()
+
     @Query("SELECT * FROM sync_facts WHERE root = :root")
     suspend fun facts(root: String): List<SyncFact>
 

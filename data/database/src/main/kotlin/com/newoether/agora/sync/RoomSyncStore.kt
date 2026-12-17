@@ -53,21 +53,27 @@ class RoomSyncStore(private val database: ChatDatabase) {
         database.withTransaction { sync.retirePair(pair) }
     }
 
+    /** Only after explicit Forget when the single pairing credential cannot be opened. */
+    suspend fun forgetLostIdentity() = database.withTransaction { sync.retireOrphanedBindings() }
+
     private suspend fun requireCapacity(pair: String) {
         check(sync.activeCount(pair) < 128) { "A device pair can share up to 128 conversations." }
     }
 
     suspend fun export(pair: String): List<SyncChat> {
         require(validId(pair))
-        return sync.active(pair).mapNotNull { binding ->
-            try {
-                database.withTransaction {
-                    if (sync.binding(binding.root) == binding) snapshot(binding) else null
-                }
-            } catch (_: UnsupportedHistory) {
-                // A busy or edited conversation cannot invalidate a different root's snapshot.
-                null
+        return sync.active(pair).mapNotNull { exportRoot(pair, it.root) }
+    }
+
+    suspend fun exportRoot(pair: String, root: String): SyncChat? {
+        require(validId(pair) && validId(root))
+        return try {
+            database.withTransaction {
+                val binding = sync.binding(root)
+                if (binding?.pair == pair && binding.conversationId != null) snapshot(binding) else null
             }
+        } catch (_: UnsupportedHistory) {
+            null
         }
     }
 

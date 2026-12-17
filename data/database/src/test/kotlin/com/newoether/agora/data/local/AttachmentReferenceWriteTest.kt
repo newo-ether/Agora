@@ -124,6 +124,9 @@ class AttachmentReferenceWriteTest {
                 val changed = columns.joinToString(" OR ") { "OLD.$it IS NOT NEW.$it" }
                 raw.execSQL("CREATE TRIGGER attachment_refs_${table}_update AFTER UPDATE OF ${columns.joinToString(",")} ON $table WHEN $changed BEGIN $mark END")
             }
+            // The fixture starts from today's schema. The v45 installation had no sync tables.
+            raw.execSQL("DROP TABLE sync_facts")
+            raw.execSQL("DROP TABLE sync_roots")
             raw.version = 45
             raw.setTransactionSuccessful()
         } finally { raw.endTransaction() }

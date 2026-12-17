@@ -182,6 +182,39 @@ class RoomSyncStoreTest {
         }
     }
 
+    @Test fun lostIdentityRetiresGrantsWithoutLosingLocalHistory() = runBlocking {
+        database().use { db ->
+            val store = RoomSyncStore(db)
+            val source = history()
+            assertTrue(store.apply(pair, source))
+            val id = store.shared(pair).keys.single()
+            assertEquals(source, store.exportRoot(pair, source.root))
+            assertNull(store.exportRoot(other, source.root))
+            store.forgetLostIdentity()
+            assertNull(store.exportRoot(pair, source.root))
+            assertTrue(runCatching { store.apply(pair, source) }.isFailure)
+            val replacement = store.share(other, id)
+            assertNotEquals(source.root, replacement)
+            assertEquals(1, db.chatDao().getAllConversationIds().size)
+            assertEquals(source.messages.size, store.exportRoot(other, replacement)?.messages?.size)
+        }
+    }
+
+    @Test fun cannotBindOverlappingIdsOrImpossibleTimestamps() = runBlocking {
+        database().use { db ->
+            val store = RoomSyncStore(db)
+            val source = history()
+            val wrong = listOf(
+                source.copy(root = source.runs.first().id),
+                source.copy(root = source.messages.first().id),
+                source.copy(messages = source.messages.map { it.copy(timestamp = Long.MAX_VALUE) }),
+                source.copy(runs = source.runs.map { it.copy(endedAt = Long.MAX_VALUE) }),
+            )
+            for (candidate in wrong) assertTrue(runCatching { store.apply(pair, candidate) }.isFailure)
+            assertTrue(db.chatDao().getAllConversationIds().isEmpty())
+        }
+    }
+
     @Test fun failedCommitRollsBackGraphAndBindingsAndRetryAppliesOnce() = runBlocking {
         database().use { db ->
             val store = RoomSyncStore(db)

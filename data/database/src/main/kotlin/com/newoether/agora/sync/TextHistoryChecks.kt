@@ -48,16 +48,19 @@ private fun String.sizeInBytes(max: Int): Int {
 }
 
 internal fun SyncChat.validate() {
+    val timestampRange = 0L..253402300799999L
     require(validId(root) && runs.size in 1..MAX_RUNS && messages.size in 1..MAX_MESSAGES)
     var total = title.sizeInBytes(4096)
     val ids = runs.mapTo(hashSetOf()) { run ->
-        require(validId(run.id) && run.status in 2..4 && run.startedAt >= 0 && run.endedAt >= 0)
+        require(validId(run.id) && run.id != root && run.status in 2..4)
+        require(run.startedAt in timestampRange && run.endedAt in timestampRange)
         run.id
     }
     require(ids.size == runs.size)
     val positions = hashSetOf<Pair<String, Long>>()
     for (message in messages) {
-        require(validId(message.id) && message.runId in ids && message.timestamp >= 0)
+        require(validId(message.id) && message.id != root && message.id !in ids)
+        require(message.runId in ids && message.timestamp in timestampRange)
         require(message.role in 0..2 && message.status in 4..6)
         require(message.sequence >= 0 && positions.add(message.runId to message.sequence))
         total += message.text.sizeInBytes(MAX_BYTES) + (message.model?.sizeInBytes(4096) ?: 0)

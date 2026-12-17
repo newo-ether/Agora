@@ -1,0 +1,128 @@
+package com.newoether.agora.sync
+
+import com.newoether.agora.model.sync.SyncChat
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.concurrent.CancellationException
+
+internal class PeerProtocol(
+    private val profile: PhoneProfile,
+    private val input: InputStream,
+    private val output: OutputStream,
+) {
+    private val local = profile.keys.id
+    private val remote = profile.remoteId
+    private val roster = profile.rosterId
+    private val audience = listOf(local, remote).sortedBy { it.hex() }
+    private val end = listOf(5, 0, null, listOf(roster))
+    private val empty = emptyList<Any>()
+    private fun scope(root: ByteArray) = listOf(2, root, roster, empty, audience, false, empty, null)
+    private fun want(a: ByteArray, b: ByteArray) = listOf(6, listOf(a, b).sortedBy { it.hex() })
+
+    fun authenticateSession() {
+        val hello = listOf(1, 1, 0, profile.owner, local, nonce(), roster)
+        output.packet(hello)
+        val reply = fields(input.packet(), 7)
+        expect(reply, listOf(1, 1, 1, profile.owner, remote, bytes(reply[5]), roster))
+        val session = hash(domain("session", hello, reply))
+        output.packet(listOf(2, profile.keys.sign(domain("proof", session, 0))))
+        val proof = fields(input.packet(), 2)
+        expect(proof[0], 2)
+        verify(bytes(profile.desktop[0]), domain("proof", session, 1), bytes(proof[1], 64))
+    }
+
+    suspend fun sendRoots(
+        roots: Collection<String>,
+        read: suspend (String) -> SyncChat?,
+        allowed: suspend (String) -> Boolean,
+    ): Boolean {
+        var complete = true
+        for (key in roots) {
+            val chat = read(key)
+            if (chat == null || !allowed(chat.root)) {
+                complete = false
+                continue
+            }
+            val root = chat.root.binary()
+            val payload = try {
+                chat.payload()
+            } catch (_: IllegalArgumentException) {
+                complete = false
+                continue
+            }
+            val scopeRecord = profile.record(*scope(root).toTypedArray())
+            val scopeId = hash(pack(scopeRecord))
+            val edit = profile.record(3, root, scopeId, empty, 1, payload)
+            val id = hash(pack(edit))
+            output.packet(listOf(5, 1, root, listOf(scopeId)))
+            output.packet(listOf(5, 2, root, listOf(id)))
+            var response = input.packet()
+            if (response.first() == 6L) {
+                expect(response, want(scopeId, id))
+                require(allowed(chat.root))
+                output.packet(listOf(7, scopeRecord))
+                output.packet(listOf(7, edit))
+                response = input.packet()
+            }
+            if (response.first() == 9L) {
+                expect(response, listOf(9, 1, id))
+                complete = false
+                continue
+            }
+            expect(fields(response, 2)[0], 7)
+            expect(profile.read(fields(response[1], 2)), listOf(5, local, id, 1))
+        }
+        output.packet(end)
+        return complete
+    }
+
+    private fun transfer(id: ByteArray): Fields {
+        val packet = fields(input.packet(), 2)
+        expect(packet[0], 7)
+        val record = fields(packet[1], 2)
+        expect(hash(pack(record)), id)
+        return profile.read(record)
+    }
+
+    suspend fun receiveChats(
+        apply: suspend (SyncChat) -> Unit,
+        applied: MutableMap<String, String>,
+        stillShared: suspend (String) -> Boolean,
+    ): Boolean {
+        var complete = true
+        val seen = mutableSetOf<String>()
+        while (true) {
+            val header = fields(input.packet(), 4)
+            if (header[2] == null) {
+                expect(header, end)
+                return complete
+            }
+            val root = bytes(header[2])
+            val key = root.hex()
+            require(seen.size < 128 && seen.add(key))
+            val scopeId = bytes(fields(header[3], 1)[0])
+            expect(header, listOf(5, 1, root, listOf(scopeId)))
+            val offer = fields(input.packet(), 4)
+            val id = bytes(fields(offer[3], 1)[0])
+            expect(offer, listOf(5, 2, root, listOf(id)))
+            if (applied[key] != id.hex() || !stillShared(key)) {
+                output.packet(want(scopeId, id))
+                expect(transfer(scopeId), scope(root))
+                val edit = fields(transfer(id), 6)
+                val body = bytes(edit[5], -1)
+                expect(edit, listOf(3, root, scopeId, empty, 1, body))
+                try {
+                    apply(parseChat(body, root))
+                } catch (e: RuntimeException) {
+                    if (e is CancellationException || (e !is IllegalArgumentException && e !is IllegalStateException)) throw e
+                    output.packet(listOf(9, 1, id))
+                    complete = false
+                    continue
+                }
+                if (applied.size >= 128) applied.clear()
+                applied[key] = id.hex()
+            }
+            output.packet(listOf(7, profile.record(5, remote, id, 1)))
+        }
+    }
+}
