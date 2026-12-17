@@ -21,6 +21,33 @@ import org.junit.Test
 
 class ApiPathAssemblerTest {
     @Test
+    fun importedDesktopPass_keepsAllParallelResultsWithoutReplayingCalls() {
+        val user = message("u", null, Participant.USER, 0)
+        val call = message(
+            "peer_call_1", "u", Participant.MODEL, 1,
+            toolJson = toolSegments(toolSegment("c1"), toolSegment("c2")),
+        )
+        val first = message(
+            "result_1", call.id, Participant.USER, 2,
+            toolJson = toolSegments(toolSegment("c1", result = "first")),
+        )
+        val last = message(
+            "result_2", call.id, Participant.USER, 3,
+            toolJson = toolSegments(toolSegment("c2", result = "second")),
+        )
+        val answer = message("a", last.id, Participant.MODEL, 4)
+        for (path in listOf(listOf(user, call, answer), listOf(user, call, last, answer))) {
+            val assembled = ApiPathAssembler.assemble(path, listOf(user, call, last, first, answer))
+            assertEquals(listOf("u", call.id, "a"), assembled.map { it.id })
+            val projected = projectProviderMessages(assembled, includeStoredTranscriptions = false)[1]
+            assertNull(projected.toolCall)
+            assertTrue(projected.text.contains("first"))
+            assertTrue(projected.text.contains("second"))
+            assertEquals(2, projected.text.split("[Archived tool result]").size - 1)
+        }
+    }
+
+    @Test
     fun protocolRowsReachableFromAncestryAndSideChain_areEmittedExactlyOnce() {
         val user = message("u", null, Participant.USER, 0)
         val model = message("m", "u", Participant.MODEL, 1, toolJson = "aggregated")

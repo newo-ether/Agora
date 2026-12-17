@@ -1,12 +1,14 @@
 package com.newoether.agora.data.local
 
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Upsert
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 
@@ -25,6 +27,25 @@ data class SyncRoot(
     @PrimaryKey val root: String,
     val pair: String,
     val conversationId: String?,
+    @ColumnInfo(defaultValue = "0") val full: Boolean = false,
+)
+
+// Retain the exact authenticated JSON on re-export across runtimes. Removing the message
+// also drops the payload. ID-only barriers remain in sync_facts.
+@Entity(
+    tableName = "sync_details",
+    primaryKeys = ["root", "localId"],
+    foreignKeys = [ForeignKey(
+        entity = MessageEntity::class, parentColumns = ["id"], childColumns = ["localId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index(value = ["localId"])],
+)
+data class SyncDetail(
+    val root: String,
+    val localId: String,
+    val fingerprint: String,
+    val wire: String,
 )
 
 // Facts are immutable. In particular a local branch disappearing must not let a replay insert
@@ -54,10 +75,26 @@ data class SyncMessageRow(
     val text: String,
     val modelName: String?,
     val toolCallJson: String?,
+    val images: List<String>,
+    val attachmentMeta: String?,
+    val thoughts: String?,
+    val thoughtTitle: String?,
+    val thoughtTimeMs: Long?,
+    val tokenCount: Int,
+    val consumedAtPass: Int?,
 )
+
+data class ShareStamp(val conversationId: String, val root: String, val full: Boolean, val dataChangedAt: Long)
 
 @Dao
 interface SyncHistoryDao {
+    @Query("""
+        SELECT c.id AS conversationId, s.root, s.full, c.dataChangedAt
+        FROM sync_roots s JOIN conversations c ON c.id = s.conversationId
+        WHERE s.pair = :pair ORDER BY s.root
+    """)
+    fun watchShares(pair: String): kotlinx.coroutines.flow.Flow<List<ShareStamp>>
+
     @Query("SELECT * FROM sync_roots WHERE pair = :pair AND conversationId IS NOT NULL ORDER BY root")
     suspend fun active(pair: String): List<SyncRoot>
 
@@ -72,6 +109,18 @@ interface SyncHistoryDao {
 
     @Insert
     suspend fun bind(row: SyncRoot)
+
+    @Query("UPDATE sync_roots SET full = 1 WHERE root = :root AND conversationId IS NOT NULL")
+    suspend fun upgrade(root: String): Int
+
+    @Query("SELECT * FROM sync_details WHERE root = :root")
+    suspend fun details(root: String): List<SyncDetail>
+
+    @Upsert
+    suspend fun rememberDetails(details: List<SyncDetail>)
+
+    @Query("DELETE FROM sync_details WHERE root IN (SELECT root FROM sync_roots WHERE conversationId IS NULL)")
+    suspend fun purgeRetiredDetails()
 
     @Query("UPDATE sync_roots SET conversationId = NULL WHERE pair = :pair AND conversationId = :id")
     suspend fun retire(pair: String, id: String)
@@ -110,7 +159,17 @@ interface SyncHistoryDao {
     suspend fun segmentBytes(id: String): Long
 
     @Query("""
-        SELECT id, parentId, runId, runSequence, participant, status, timestamp, text, modelName, toolCallJson
+        SELECT coalesce(sum(length(cast(images AS BLOB)) +
+            coalesce(length(cast(attachmentMeta AS BLOB)), 0) +
+            coalesce(length(cast(thoughts AS BLOB)), 0) +
+            coalesce(length(cast(thoughtTitle AS BLOB)), 0)), 0)
+        FROM messages WHERE conversationId = :id
+    """)
+    suspend fun extraBytes(id: String): Long
+
+    @Query("""
+        SELECT id, parentId, runId, runSequence, participant, status, timestamp, text, modelName, toolCallJson,
+               images, attachmentMeta, thoughts, thoughtTitle, thoughtTimeMs, tokenCount, consumedAtPass
         FROM messages WHERE conversationId = :id ORDER BY id
     """)
     suspend fun messages(id: String): List<SyncMessageRow>

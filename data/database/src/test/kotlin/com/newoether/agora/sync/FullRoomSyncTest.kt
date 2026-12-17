@@ -1,0 +1,221 @@
+package com.newoether.agora.sync
+
+import android.app.Application
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.newoether.agora.data.local.ChatDatabase
+import com.newoether.agora.data.local.MessageEntity
+import com.newoether.agora.data.local.RunEntity
+import com.newoether.agora.model.MessageSegment
+import com.newoether.agora.model.Participant
+import com.newoether.agora.model.RunEndReason
+import com.newoether.agora.model.RunStatus
+import com.newoether.agora.model.sync.SyncBlob
+import com.newoether.agora.model.sync.SyncChat
+import com.newoether.agora.model.sync.SyncMessage
+import com.newoether.agora.model.sync.SyncRun
+import java.io.File
+import java.security.MessageDigest
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.SQLiteMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
+class FullRoomSyncTest {
+    private val context get() = ApplicationProvider.getApplicationContext<Application>()
+    private val pair = "1".repeat(64)
+    private val run = "2".repeat(64)
+    private val root = "3".repeat(64)
+    private val input = "4".repeat(64)
+    private val tool = "5".repeat(64)
+    private val result = "6".repeat(64)
+    private val answer = "7".repeat(64)
+    private val bytes = "history".toByteArray()
+    private val hash = MessageDigest.getInstance("SHA-256").digest(bytes).hexDigest()
+
+    private fun history() = SyncChat(
+        root, "Chat", listOf(SyncRun(run, null, 2, 1, 4)),
+        listOf(SyncMessage(input, null, run, 0, 0, 4, 1, "Hello", null)),
+    )
+
+    private fun historyWithMedia(blob: SyncBlob): SyncChat {
+        val ref = MEDIA_PREFIX + blob.hash
+        val call = """{"type":"tool","toolCallId":"call_1","toolName":"demo","toolState":"succeeded","toolResult":"OK"}"""
+        val image = """{"path":"$ref","mimeType":"image/png","sizeBytes":7}"""
+        return history().copy(
+            full = true, blobs = listOf(blob),
+            messages = listOf(
+                history().messages.single().copy(
+                    detail = """{"images":["$ref"],"attachmentMeta":{"items":[{"type":"image","image_index":0,"imageArtifacts":[$image]}]}}""",
+                ),
+                SyncMessage(tool, input, run, 1, 1, 4, 2, "", null, """{"kind":"tool","segments":[$call]}"""),
+                SyncMessage(result, tool, run, 2, 0, 4, 3, "OK", null,
+                    """{"kind":"result","segments":[{"type":"tool","toolCallId":"call_1","toolImages":[$image]}]}"""),
+                SyncMessage(answer, result, run, 3, 1, 4, 4, "Answer", null,
+                    """{"thoughts":"Thinking","segments":[{"type":"tool","toolCallId":"call_1","toolRoundId":"$tool"}]}"""),
+            ),
+        )
+    }
+
+    private suspend fun exercise(block: suspend (ChatDatabase, RoomSyncStore) -> Unit) {
+        val db = Room.inMemoryDatabaseBuilder(context, ChatDatabase::class.java).build()
+        try {
+            block(db, RoomSyncStore(db, context))
+        } finally {
+            db.close()
+        }
+    }
+
+    private fun staged(): SyncBlob {
+        val file = File(context.noBackupFilesDir, "peer-incoming/$pair/$hash.part")
+        file.parentFile!!.mkdirs()
+        file.writeBytes(bytes)
+        return SyncBlob(hash, bytes.size.toLong(), file.absolutePath)
+    }
+
+    @Test fun toolsAndVerifiedMediaRemainPortableAndNeverBecomeLiveWork() = runBlocking {
+        exercise { db, store ->
+            val incoming = historyWithMedia(staged())
+            assertTrue(store.canReceiveFull(pair, root))
+            assertTrue(store.apply(pair, incoming))
+            val id = store.full(pair).keys.single()
+            assertNull(db.chatDao().getLiveRun(id))
+            val exported = store.exportRoot(pair, root)!!
+            assertEquals(incoming.messages, exported.messages)
+            assertEquals(1, exported.blobs.size)
+            val owned = File(exported.blobs.single().path)
+            assertNotEquals(owned.path, incoming.blobs.single().path)
+            assertArrayEquals(bytes, owned.readBytes())
+            val rows = db.syncHistoryDao().messages(id)
+            val call = rows.single { it.id.startsWith("tool_") }
+            val final = rows.single { it.text == "Answer" }
+            val segment = Json.decodeFromString<List<MessageSegment>>(final.toolCallJson!!).single()
+            assertEquals(call.id, segment.toolRoundId)
+            assertNull(rows.single { it.id.startsWith("result_") }.consumedAtPass)
+            assertFalse(exported.messages.any { it.detail?.contains(context.filesDir.path) == true })
+            File(incoming.blobs.single().path).delete()
+            assertFalse(store.apply(pair, incoming))
+            assertEquals(owned.path, store.exportRoot(pair, root)!!.blobs.single().path)
+            assertEquals(4, db.syncHistoryDao().messageCount(id))
+        }
+    }
+
+    @Test fun textGrantRequiresExplicitUpgradeAndKeepsOneRoot() = runBlocking {
+        exercise { db, store ->
+            val text = history()
+            val rich = text.copy(full = true, messages = listOf(text.messages.single().copy(
+                detail = """{"tokenCount":42}""",
+            )))
+            store.apply(pair, text)
+            val id = store.shared(pair).keys.single()
+            assertFalse(store.canReceiveFull(pair, root))
+            assertTrue(runCatching { store.apply(pair, rich) }.isFailure)
+            assertEquals(text, store.exportRoot(pair, root))
+            assertEquals(root, store.share(pair, id, full = true))
+            assertTrue(store.canReceiveFull(pair, root))
+            assertTrue(store.apply(pair, rich))
+            assertFalse(store.apply(pair, text))
+            assertEquals(42, db.syncHistoryDao().messages(id).single().tokenCount)
+            assertEquals(rich, store.exportRoot(pair, root))
+            store.unshare(pair, id)
+            assertFalse(store.canReceiveFull(pair, root))
+        }
+    }
+
+    @Test fun alteredBytesExternalPathsAndSensitiveFieldsFailClosed() = runBlocking {
+        exercise { db, store ->
+            val staged = staged()
+            File(staged.path).writeText("altered")
+            assertTrue(runCatching { store.apply(pair, historyWithMedia(staged)) }.isFailure)
+            val external = File(context.filesDir, "private").apply { writeBytes(bytes) }
+            assertTrue(runCatching { store.apply(pair, historyWithMedia(staged.copy(path = external.path))) }.isFailure)
+            for (detail in listOf(
+                """{"images":["file:///private"]}""",
+                """{"segments":[{"type":"tool","signature":"forbidden"}]}""",
+                """{"segments":[{"type":"tool","toolArgs":"password=abc"}]}""",
+                """{"segments":[{"type":"tool","toolState":"running"}]}""",
+            )) {
+                val bad = history().copy(full = true, messages = listOf(history().messages.first().copy(detail = detail)))
+                assertTrue(runCatching { store.apply(pair, bad) }.isFailure)
+            }
+            assertArrayEquals(bytes, external.readBytes())
+            assertTrue(db.chatDao().getAllConversationIds().isEmpty())
+        }
+    }
+
+    @Test fun desktopInlineRoundPreservesVisibleCallAndSelectsResultWithContinuation() = runBlocking {
+        exercise { db, store ->
+            val sibling = "0".repeat(64)
+            val detail = """{"kind":"result","segments":[{"type":"tool","toolResult":"ok"}]}"""
+            val source = history().copy(full = true, messages = listOf(
+                history().messages.single(),
+                SyncMessage(tool, input, run, 1, 1, 4, 2, "", null,
+                    """{"segments":[{"type":"tool","toolName":"lookup"}]}"""),
+                SyncMessage(sibling, tool, run, 2, 0, 4, 3, "", null, detail),
+                SyncMessage(result, tool, run, 3, 0, 4, 3, "", null, detail),
+                SyncMessage(answer, result, run, 4, 1, 4, 4, "Answer", null),
+            ).sortedBy { it.id })
+            assertTrue(store.apply(pair, source))
+            val id = store.full(pair).keys.single()
+            val rows = db.syncHistoryDao().messages(id)
+            val visible = rows.single { it.id.startsWith(SYNC_INLINE_TOOL_PREFIX) }
+            val selections = Json.decodeFromString<Map<String, String>>(
+                db.chatDao().getConversation(id)!!.selectedBranchesJson!!,
+            )
+            assertEquals(rows.single { it.text == "Answer" }.parentId, selections[visible.id])
+            assertEquals(source, store.exportRoot(pair, root))
+        }
+    }
+
+    @Test fun localToolRowsExportHistoryWithoutProtocolStateTargetsOrCredentials() = runBlocking {
+        exercise { db, store ->
+            store.apply(pair, history())
+            val id = store.shared(pair).keys.single()
+            val parent = db.syncHistoryDao().messages(id).single()
+            db.chatDao().insertRun(RunEntity(
+                "r", id, parent.runId, RunStatus.COMPLETED, null, 6, 7, endedAt = 7,
+                endReason = RunEndReason.MODEL_COMPLETED,
+            ))
+            val segments = """[{"type":"tool","toolName":"lookup","toolArgs":"password=abc",
+                "toolResult":"file:///private/x","toolResultText":"https://example.org",
+                "signature":"opaque","toolTarget":"/data/local/tmp"}]"""
+            db.chatDao().insertMessage(MessageEntity(
+                "tool_1", id, parent.id, "", participant = Participant.MODEL, timestamp = 6,
+                runId = "r", runSequence = 0, toolCallJson = segments,
+            ))
+            assertNull(store.exportRoot(pair, root))
+            store.share(pair, id, full = true)
+            val exported = store.exportRoot(pair, root)!!.messages.single { it.role == 1 }
+            val body = TreeContent.parse(exported)
+            assertEquals("tool", body.kind)
+            val segment = body.segments.single()
+            assertEquals("{}", segment.toolArgs)
+            assertEquals("[redacted]", segment.toolResult)
+            assertEquals("https://example.org", segment.toolResultText)
+            assertNull(segment.signature)
+            assertNull(segment.toolTarget)
+            assertEquals(segments, db.chatDao().getMessage("tool_1")!!.toolCallJson)
+        }
+    }
+
+    @Test fun failedCommitDoesNotLeaveNewManagedFiles() = runBlocking {
+        exercise { db, store ->
+            val dir = File(context.filesDir, "images")
+            val initial = dir.list().orEmpty().toSet()
+            db.openHelper.writableDatabase.execSQL("""
+                CREATE TRIGGER reject_sync BEFORE INSERT ON sync_facts
+                BEGIN SELECT RAISE(ABORT, 'simulated failure'); END
+            """)
+            assertTrue(runCatching { store.apply(pair, historyWithMedia(staged())) }.isFailure)
+            assertEquals(initial, dir.list().orEmpty().toSet())
+            assertTrue(store.shared(pair).isEmpty())
+        }
+    }
+}

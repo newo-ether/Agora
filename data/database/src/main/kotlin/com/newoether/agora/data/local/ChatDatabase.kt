@@ -35,6 +35,7 @@ import com.newoether.agora.data.local.migration.MIGRATION_49_50
 import com.newoether.agora.data.local.migration.MIGRATION_50_51
 import com.newoether.agora.data.local.migration.MIGRATION_51_52
 import com.newoether.agora.data.local.migration.MIGRATION_52_53
+import com.newoether.agora.data.local.migration.MIGRATION_53_54
 import com.newoether.agora.data.local.migration.MIGRATION_45_46
 import com.newoether.agora.data.local.migration.MIGRATION_43_44
 import com.newoether.agora.data.local.migration.MIGRATION_42_43
@@ -66,6 +67,7 @@ import java.util.concurrent.Executor
         UsageLedgerRow::class,
         SyncRoot::class,
         SyncFact::class,
+        SyncDetail::class,
     ],
     version = ChatDatabase.CURRENT_VERSION,
     exportSchema = true
@@ -102,7 +104,7 @@ abstract class ChatDatabase : RoomDatabase() {
     abstract fun syncHistoryDao(): SyncHistoryDao
 
     companion object {
-        const val CURRENT_VERSION = 53
+        const val CURRENT_VERSION = 54
         const val DB_NAME = "agora_db"
 
         val ALL_MIGRATIONS = listOf(
@@ -298,6 +300,7 @@ abstract class ChatDatabase : RoomDatabase() {
             MIGRATION_50_51,
             MIGRATION_51_52,
             MIGRATION_52_53,
+            MIGRATION_53_54,
         )
 
         fun inspectCompatibility(context: Context): DatabaseCompatibility {

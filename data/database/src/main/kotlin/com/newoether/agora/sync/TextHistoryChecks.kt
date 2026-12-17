@@ -12,31 +12,34 @@ import java.security.SecureRandom
 internal const val MAX_RUNS = 256
 internal const val MAX_MESSAGES = 512
 internal const val MAX_BYTES = 384 * 1024
+internal const val TREE_RUNS = 4096
+internal const val TREE_MESSAGES = 8192
+internal const val TREE_BYTES = 12 * 1024 * 1024
 internal const val RUN = "run"
 internal const val MESSAGE = "message"
 
 private val random = SecureRandom()
 private const val HEX = "0123456789abcdef"
 
-private fun ByteArray.hex() = buildString(size * 2) {
-    for (byte in this@hex) {
+internal fun ByteArray.hexDigest() = buildString(size * 2) {
+    for (byte in this@hexDigest) {
         append(HEX[(byte.toInt() and 255) ushr 4])
         append(HEX[byte.toInt() and 15])
     }
 }
 
-internal fun freshId() = ByteArray(32).also(random::nextBytes).hex()
+internal fun freshId() = ByteArray(32).also(random::nextBytes).hexDigest()
 internal fun validId(id: String) = id.length == 64 && id.all { it in HEX }
 
 // Local integrity guard for the durable ID mapping. This digest is never transmitted.
-private fun commitment(vararg parts: Any?): String {
+internal fun commitment(vararg parts: Any?): String {
     val digest = MessageDigest.getInstance("SHA-256")
     for (value in parts) {
         val data = value?.toString()?.encodeToByteArray(throwOnInvalidSequence = true)
         digest.update(ByteBuffer.allocate(4).putInt(data?.size ?: -1).array())
         if (data != null) digest.update(data)
     }
-    return digest.digest().hex()
+    return digest.digest().hexDigest()
 }
 
 internal fun SyncRun.digest() = commitment(id, parentId, status, startedAt, endedAt)
@@ -49,7 +52,12 @@ private fun String.sizeInBytes(max: Int): Int {
 
 internal fun SyncChat.validate() {
     val timestampRange = 0L..253402300799999L
-    require(validId(root) && runs.size in 1..MAX_RUNS && messages.size in 1..MAX_MESSAGES)
+    val maxBytes = if (full) TREE_BYTES else MAX_BYTES
+    require(validId(root) && runs.size in 1..(if (full) TREE_RUNS else MAX_RUNS))
+    require(messages.size in 1..(if (full) TREE_MESSAGES else MAX_MESSAGES))
+    require(blobs.size <= 1024 && (full || blobs.isEmpty()))
+    require(blobs.all { validId(it.hash) && it.size in 0..FILE_LIMIT })
+    require(blobs.distinctBy { it.hash }.size == blobs.size && blobs.sumOf { it.size } <= TOTAL_LIMIT)
     var total = title.sizeInBytes(4096)
     val ids = runs.mapTo(hashSetOf()) { run ->
         require(validId(run.id) && run.id != root && run.status in 2..4)
@@ -63,8 +71,10 @@ internal fun SyncChat.validate() {
         require(message.runId in ids && message.timestamp in timestampRange)
         require(message.role in 0..2 && message.status in 4..6)
         require(message.sequence >= 0 && positions.add(message.runId to message.sequence))
-        total += message.text.sizeInBytes(MAX_BYTES) + (message.model?.sizeInBytes(4096) ?: 0)
-        require(total <= MAX_BYTES)
+        require(full || message.detail == null)
+        total += message.text.sizeInBytes(maxBytes) + (message.model?.sizeInBytes(4096) ?: 0)
+        total += message.detail?.sizeInBytes(1_500_000) ?: 0
+        require(total <= maxBytes)
     }
     require(positions.mapTo(hashSetOf()) { it.first } == ids)
     // Regeneration may create a Run with no user message. Its parent and the message parent
