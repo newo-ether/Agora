@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_title">Синхронизация устройств</string>
+    <string name="peer_desc">Делитесь выбранными чатами между своими устройствами</string>
+    <string name="peer_forget">Забыть устройство</string>
+    <string name="peer_retained">Оба устройства сохранят существующие чаты.</string>
+    <string name="peer_cancel">Отменить это приглашение.</string>
+    <string name="peer_verify">Проверить код</string>
+    <string name="peer_compare">Подтвердите, только если все группы совпадают на обоих устройствах.</string>
+    <string name="peer_forget_title">Забыть устройство?</string>
+    <string name="peer_pair">Связать устройство</string>
+    <string name="peer_scan">Сканировать QR-код</string>
+    <string name="peer_lan">Подключите оба устройства к одной частной сети.</string>
+    <string name="peer_invite">Вставить приглашение</string>
+    <string name="peer_expiry">Действует две минуты.</string>
+    <string name="peer_invalid">Приглашение недействительно или устарело</string>
+    <string name="peer_unsupported">Выберите завершённый текстовый чат без вложений и инструментов.</string>
+    <string name="peer_scope">Включены текущие и будущие текстовые ветки. Удаление действует только локально.</string>
+    <string name="peer_more">Найдите другие чаты через поиск.</string>
+    <string name="peer_off">Выключено</string>
+    <string name="peer_phone">Ожидание телефона</string>
+    <string name="peer_connecting">Подключение</string>
+    <string name="peer_wait">Ожидание компьютера</string>
+    <string name="peer_paired">Устройства связаны</string>
+    <string name="peer_synced">Синхронизировано</string>
+    <string name="peer_paused">Приостановлено</string>
+    <string name="peer_pending">Некоторые чаты ожидают синхронизации</string>
+    <string name="peer_failed">Сбой сопряжения</string>
+    <string name="peer_expired">Время сопряжения истекло</string>
+    <string name="peer_storage">Хранилище недоступно</string>
+    <string name="peer_tls">Требуется TLS 1.3</string>
+    <string name="peer_connection">Ошибка подключения</string>
+</resources>

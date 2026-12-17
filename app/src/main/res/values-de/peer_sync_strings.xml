@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_title">Gerätesynchronisierung</string>
+    <string name="peer_desc">Ausgewählte Chats zwischen deinen Geräten teilen</string>
+    <string name="peer_forget">Gerät entfernen</string>
+    <string name="peer_retained">Vorhandene Chats bleiben auf beiden Geräten erhalten.</string>
+    <string name="peer_cancel">Diese Einladung abbrechen.</string>
+    <string name="peer_verify">Code prüfen</string>
+    <string name="peer_compare">Bestätige nur, wenn alle Gruppen auf beiden Geräten übereinstimmen.</string>
+    <string name="peer_forget_title">Gerät entfernen?</string>
+    <string name="peer_pair">Gerät koppeln</string>
+    <string name="peer_scan">QR-Code scannen</string>
+    <string name="peer_lan">Verbinde beide Geräte mit demselben privaten Netzwerk.</string>
+    <string name="peer_invite">Einladung einfügen</string>
+    <string name="peer_expiry">Läuft in zwei Minuten ab.</string>
+    <string name="peer_invalid">Einladung ungültig oder abgelaufen</string>
+    <string name="peer_unsupported">Wähle einen abgeschlossenen Textchat ohne Anhänge und Tools.</string>
+    <string name="peer_scope">Aktuelle und künftige Textzweige werden geteilt. Löschungen gelten nur lokal.</string>
+    <string name="peer_more">Suche nach weiteren Chats.</string>
+    <string name="peer_off">Aus</string>
+    <string name="peer_phone">Warte auf das Telefon</string>
+    <string name="peer_connecting">Verbindung wird hergestellt</string>
+    <string name="peer_wait">Warte auf den Computer</string>
+    <string name="peer_paired">Gekoppelt</string>
+    <string name="peer_synced">Synchronisiert</string>
+    <string name="peer_paused">Pausiert</string>
+    <string name="peer_pending">Einige Chats stehen noch aus</string>
+    <string name="peer_failed">Kopplung fehlgeschlagen</string>
+    <string name="peer_expired">Kopplung abgelaufen</string>
+    <string name="peer_storage">Speicher nicht verfügbar</string>
+    <string name="peer_tls">TLS 1.3 erforderlich</string>
+    <string name="peer_connection">Verbindung fehlgeschlagen</string>
+</resources>

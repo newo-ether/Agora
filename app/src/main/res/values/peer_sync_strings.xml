@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_title">Device Sync</string>
+    <string name="peer_desc">Share selected chats between your devices</string>
+    <string name="peer_forget">Forget Device</string>
+    <string name="peer_retained">Both devices keep existing chats.</string>
+    <string name="peer_cancel">Cancel this invitation.</string>
+    <string name="peer_verify">Verify Code</string>
+    <string name="peer_compare">Only approve if every group matches on both devices.</string>
+    <string name="peer_forget_title">Forget Device?</string>
+    <string name="peer_pair">Pair Device</string>
+    <string name="peer_scan">Scan QR Code</string>
+    <string name="peer_lan">Use the same private network on both devices.</string>
+    <string name="peer_invite">Paste Invitation</string>
+    <string name="peer_expiry">Expires in two minutes.</string>
+    <string name="peer_invalid">Invalid or expired invitation</string>
+    <string name="peer_unsupported">Select a finished text chat without attachments or tools.</string>
+    <string name="peer_scope">Includes current and future text branches. Deletions stay local.</string>
+    <string name="peer_more">Search to see more chats.</string>
+    <string name="peer_off">Off</string>
+    <string name="peer_phone">Waiting for phone</string>
+    <string name="peer_connecting">Connecting</string>
+    <string name="peer_wait">Waiting for desktop</string>
+    <string name="peer_paired">Paired</string>
+    <string name="peer_synced">Synced</string>
+    <string name="peer_paused">Paused</string>
+    <string name="peer_pending">Some chats pending</string>
+    <string name="peer_failed">Pairing failed</string>
+    <string name="peer_expired">Pairing expired</string>
+    <string name="peer_storage">Storage unavailable</string>
+    <string name="peer_tls">TLS 1.3 required</string>
+    <string name="peer_connection">Connection failed</string>
+</resources>

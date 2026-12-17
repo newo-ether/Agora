@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_title">设备同步</string>
+    <string name="peer_desc">在你的设备之间同步指定对话</string>
+    <string name="peer_forget">取消配对</string>
+    <string name="peer_retained">两台设备都会保留已有对话。</string>
+    <string name="peer_cancel">取消本次邀请。</string>
+    <string name="peer_verify">核对验证码</string>
+    <string name="peer_compare">请逐组核对两台设备上的验证码，完全一致后再确认。</string>
+    <string name="peer_forget_title">取消配对？</string>
+    <string name="peer_pair">配对设备</string>
+    <string name="peer_scan">扫描二维码</string>
+    <string name="peer_lan">请让两台设备连接同一专用网络。</string>
+    <string name="peer_invite">粘贴邀请</string>
+    <string name="peer_expiry">邀请两分钟后过期。</string>
+    <string name="peer_invalid">邀请无效或已过期</string>
+    <string name="peer_unsupported">请选择已结束且不含附件和工具调用的纯文本对话。</string>
+    <string name="peer_scope">同步当前和今后新增的文字分支。删除仅在本机生效。</string>
+    <string name="peer_more">搜索以查看更多对话。</string>
+    <string name="peer_off">已关闭</string>
+    <string name="peer_phone">等待手机连接</string>
+    <string name="peer_connecting">正在连接</string>
+    <string name="peer_wait">等待电脑连接</string>
+    <string name="peer_paired">已配对</string>
+    <string name="peer_synced">已同步</string>
+    <string name="peer_paused">已暂停</string>
+    <string name="peer_pending">部分对话待同步</string>
+    <string name="peer_failed">配对失败</string>
+    <string name="peer_expired">配对已过期</string>
+    <string name="peer_storage">存储不可用</string>
+    <string name="peer_tls">需要 TLS 1.3</string>
+    <string name="peer_connection">连接失败</string>
+</resources>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_title">Sincronização de dispositivos</string>
+    <string name="peer_desc">Compartilhe conversas selecionadas entre seus dispositivos</string>
+    <string name="peer_forget">Esquecer dispositivo</string>
+    <string name="peer_retained">Os dois dispositivos mantêm as conversas existentes.</string>
+    <string name="peer_cancel">Cancelar este convite.</string>
+    <string name="peer_verify">Verificar código</string>
+    <string name="peer_compare">Confirme apenas se todos os grupos forem idênticos nos dois dispositivos.</string>
+    <string name="peer_forget_title">Esquecer dispositivo?</string>
+    <string name="peer_pair">Parear dispositivo</string>
+    <string name="peer_scan">Ler código QR</string>
+    <string name="peer_lan">Conecte os dois dispositivos à mesma rede privada.</string>
+    <string name="peer_invite">Colar convite</string>
+    <string name="peer_expiry">Expira em dois minutos.</string>
+    <string name="peer_invalid">Convite inválido ou expirado</string>
+    <string name="peer_unsupported">Selecione uma conversa de texto concluída sem anexos nem ferramentas.</string>
+    <string name="peer_scope">Inclui as ramificações de texto atuais e futuras. As exclusões são locais.</string>
+    <string name="peer_more">Pesquise para ver mais conversas.</string>
+    <string name="peer_off">Desativado</string>
+    <string name="peer_phone">Aguardando o celular</string>
+    <string name="peer_connecting">Conectando</string>
+    <string name="peer_wait">Aguardando o computador</string>
+    <string name="peer_paired">Pareado</string>
+    <string name="peer_synced">Sincronizado</string>
+    <string name="peer_paused">Em pausa</string>
+    <string name="peer_pending">Algumas conversas pendentes</string>
+    <string name="peer_failed">Falha no pareamento</string>
+    <string name="peer_expired">Pareamento expirado</string>
+    <string name="peer_storage">Armazenamento indisponível</string>
+    <string name="peer_tls">Requer TLS 1.3</string>
+    <string name="peer_connection">Falha na conexão</string>
+</resources>

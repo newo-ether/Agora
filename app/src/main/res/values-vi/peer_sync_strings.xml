@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_title">Đồng bộ thiết bị</string>
+    <string name="peer_desc">Chia sẻ các cuộc trò chuyện đã chọn giữa các thiết bị của bạn</string>
+    <string name="peer_forget">Quên thiết bị</string>
+    <string name="peer_retained">Cả hai thiết bị đều giữ các cuộc trò chuyện hiện có.</string>
+    <string name="peer_cancel">Hủy lời mời này.</string>
+    <string name="peer_verify">Xác minh mã</string>
+    <string name="peer_compare">Chỉ chấp thuận nếu tất cả các nhóm đều khớp trên cả hai thiết bị.</string>
+    <string name="peer_forget_title">Quên thiết bị?</string>
+    <string name="peer_pair">Ghép nối thiết bị</string>
+    <string name="peer_scan">Quét mã QR</string>
+    <string name="peer_lan">Kết nối cả hai thiết bị với cùng một mạng riêng.</string>
+    <string name="peer_invite">Dán lời mời</string>
+    <string name="peer_expiry">Hết hạn sau hai phút.</string>
+    <string name="peer_invalid">Lời mời không hợp lệ hoặc đã hết hạn</string>
+    <string name="peer_unsupported">Chọn cuộc trò chuyện văn bản đã hoàn tất, không có tệp đính kèm hay công cụ.</string>
+    <string name="peer_scope">Bao gồm các nhánh văn bản hiện tại và tương lai. Thao tác xóa chỉ áp dụng trên thiết bị này.</string>
+    <string name="peer_more">Tìm kiếm để xem thêm cuộc trò chuyện.</string>
+    <string name="peer_off">Tắt</string>
+    <string name="peer_phone">Đang chờ điện thoại</string>
+    <string name="peer_connecting">Đang kết nối</string>
+    <string name="peer_wait">Đang chờ máy tính</string>
+    <string name="peer_paired">Đã ghép nối</string>
+    <string name="peer_synced">Đã đồng bộ</string>
+    <string name="peer_paused">Đã tạm dừng</string>
+    <string name="peer_pending">Một số cuộc trò chuyện đang chờ</string>
+    <string name="peer_failed">Ghép nối thất bại</string>
+    <string name="peer_expired">Ghép nối đã hết hạn</string>
+    <string name="peer_storage">Bộ nhớ không khả dụng</string>
+    <string name="peer_tls">Yêu cầu TLS 1.3</string>
+    <string name="peer_connection">Kết nối thất bại</string>
+</resources>

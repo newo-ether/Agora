@@ -122,6 +122,9 @@ class AppContainer(
 
     @Volatile
     private var processServicesStarted = false
+    internal val peerSync by lazy {
+        com.newoether.agora.sync.PeerSyncService(appContext, database, appScope)
+    }
 
     /** Starts necessary process work after the narrow conversation list has published. */
     @Synchronized
@@ -131,6 +134,9 @@ class AppContainer(
         taskManager.start()
         automationScheduler.start()
         processServicesStarted = true
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            if (peerSync.state.value.enabled) peerSync.resume()
+        }
         appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 if (database.maintenanceDebtDao().hasDebt()) MaintenanceDebtWorker.schedule()
