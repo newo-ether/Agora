@@ -7,6 +7,7 @@ plugins {
 }
 
 import java.util.Properties
+import java.io.FileInputStream
 
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("local.properties")
@@ -14,8 +15,20 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(keystorePropertiesFile.reader())
 }
 
-fun signingInput(prop: String, localKey: String, default: String): String =
-    (findProperty(prop) as String?) ?: keystoreProperties.getProperty(localKey, default)
+// New unified signing schema: SIGNING_* env vars (CI / sign-release.sh wrapper)
+// take precedence, then -P xnet* props, then local.properties store* keys.
+fun signingInput(prop: String, localKey: String, default: String): String {
+    val env = when (prop) {
+        "xnetStoreFile" -> System.getenv("SIGNING_STORE_FILE")
+        "xnetStorePassword" -> System.getenv("SIGNING_STORE_PASSWORD")
+        "xnetKeyAlias" -> System.getenv("SIGNING_KEY_ALIAS")
+        "xnetKeyPassword" -> System.getenv("SIGNING_KEY_PASSWORD")
+        else -> null
+    }
+    return env
+        ?: (findProperty(prop) as String?)
+        ?: keystoreProperties.getProperty(localKey, default)
+}
 
 android {
     namespace = "com.newoether.agora"
