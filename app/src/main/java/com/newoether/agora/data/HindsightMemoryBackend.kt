@@ -343,7 +343,14 @@ class HindsightMemoryBackend(
         bankInPath: Boolean = true,
         send: suspend (url: String, headers: Map<String, String>) -> HindsightHttpResponse,
     ): JsonResponse {
-        if (!config.isComplete) return JsonResponse.Unavailable(unconfiguredOrInvalid(config))
+        // Bank listing needs no bank id, so completeness is scoped per endpoint; otherwise the
+        // picker would report "not configured" for a server that only lacks a bank choice.
+        if (config.baseUrl.isBlank()) {
+            return JsonResponse.Unavailable("Hindsight memory is not configured: set a base URL.")
+        }
+        if (bankInPath && config.bankId.isBlank()) {
+            return JsonResponse.Unavailable("Hindsight memory is not configured: set a base URL and a bank id.")
+        }
         val url = endpoint(config, segments, query, bankInPath)
             ?: return JsonResponse.Unavailable("Hindsight base URL is invalid: ${config.baseUrl.trim()}")
         val headers = config.apiKey.trim().takeIf(String::isNotEmpty)
@@ -365,13 +372,6 @@ class HindsightMemoryBackend(
             ?: return JsonResponse.Failed("Hindsight returned a non-JSON response.")
         return JsonResponse.Ok(json)
     }
-
-    private fun unconfiguredOrInvalid(config: HindsightMemoryConfig): String =
-        if (!config.isComplete) {
-            "Hindsight memory is not configured: set a base URL and a bank id."
-        } else {
-            "Hindsight base URL is invalid: ${config.baseUrl.trim()}"
-        }
 
     private fun endpoint(
         config: HindsightMemoryConfig,

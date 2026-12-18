@@ -3,6 +3,7 @@ package com.newoether.agora.data
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -207,6 +208,37 @@ class HindsightMemoryBackendTest {
         assertTrue(result.isSuccess)
         assertEquals(listOf(HindsightBank("agora", "Agora", 12)), result.banks)
         assertEquals("http://localhost:8888/v1/default/banks", transport.gets.single().url)
+    }
+
+    @Test
+    fun listBanksRequestsServerWithoutExplicitBankId() = runTest {
+        val transport = FakeTransport()
+        transport.body = """{"banks":[{"bank_id":"agora","name":"Agora","fact_count":1}]}"""
+        val result = HindsightMemoryBackend(transport).listBanks(config.copy(bankId = ""))
+        assertEquals(listOf(HindsightBank("agora", "Agora", 1)), result.banks)
+        assertEquals(1, transport.gets.size)
+    }
+
+    @Test
+    fun listBanksReportsRejectedCredentialsDistinctly() = runTest {
+        val transport = FakeTransport()
+        transport.code = 401
+        transport.body = """{"detail":"bad key"}"""
+        val result = HindsightMemoryBackend(transport).listBanks(config.copy(bankId = ""))
+        assertNull(result.banks.firstOrNull())
+        val error = requireNotNull(result.error)
+        assertTrue(error.contains("401"))
+        assertTrue(error.contains("the API key was rejected"))
+        assertTrue(error.contains("bad key"))
+        assertEquals(1, transport.gets.size)
+    }
+
+    @Test
+    fun listBanksWithoutBaseUrlNeverTouchesTransport() = runTest {
+        val transport = FakeTransport()
+        val result = HindsightMemoryBackend(transport).listBanks(config.copy(baseUrl = ""))
+        assertTrue(result.error!!.contains("not configured: set a base URL"))
+        assertTrue(transport.gets.isEmpty())
     }
 
     @Test
