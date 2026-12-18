@@ -426,6 +426,12 @@
     <string name="memory_delete_text">Are you sure you want to delete \'%1$s\'? This cannot be undone.</string>
     <string name="memory_add_title">Add Memory</string>
     <string name="memory_create">Create</string>
+    <string name="hindsight_memory_title">Hindsight Memory</string>
+    <string name="hindsight_memory_enable">Use Hindsight Memory</string>
+    <string name="hindsight_memory_enable_desc">Adds recall, retain and reflect tools backed by a Hindsight server</string>
+    <string name="hindsight_memory_base_url">Hindsight Base URL</string>
+    <string name="hindsight_memory_bank_id">Bank ID</string>
+    <string name="hindsight_memory_api_key">API Key</string>
 
     <!-- Snackbar Messages -->
     <string name="models_syncing">Syncing...</string>

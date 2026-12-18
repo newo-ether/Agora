@@ -600,4 +600,10 @@
     <string name="delivery_embed_video">Модель видит отдельные кадры без звука (около %1$d токенов).</string>
     <string name="delivery_vision">Добавьте проектор для изображений или смените модель.</string>
     <string name="delivery_failed">Ошибка изменения. Повторите попытку или заново добавьте оригинал.</string>
+    <string name="hindsight_memory_title">Hindsight-память</string>
+    <string name="hindsight_memory_enable">Использовать Hindsight-память</string>
+    <string name="hindsight_memory_enable_desc">Добавляет инструменты recall, retain и reflect на основе сервера Hindsight</string>
+    <string name="hindsight_memory_base_url">Базовый URL Hindsight</string>
+    <string name="hindsight_memory_bank_id">ID банка</string>
+    <string name="hindsight_memory_api_key">API-ключ</string>
 </resources>

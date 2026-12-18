@@ -8,11 +8,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
@@ -23,7 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
+import com.newoether.agora.data.repository.setHindsightMemoryApiKey
+import com.newoether.agora.data.repository.setHindsightMemoryBankId
+import com.newoether.agora.data.repository.setHindsightMemoryBaseUrl
+import com.newoether.agora.data.repository.setHindsightMemoryEnabled
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.ui.components.clearFocusOnTap
@@ -40,6 +47,7 @@ import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val accessSavedMemories by viewModel.settings.accessSavedMemories.collectAsState()
     val accessActiveMemory by viewModel.settings.accessActiveMemory.collectAsState()
+    val hindsightSettings by viewModel.settings.hindsightMemory.collectAsState()
     val catalogRevision by viewModel.memoryManager.catalogRevision.collectAsState()
     val activeMemoryRevision by viewModel.memoryManager.activeMemoryRevision.collectAsState()
     val scope = rememberCoroutineScope()
@@ -108,6 +116,37 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 },
                                 modifier = Modifier.clickable { viewModel.settings.setAccessActiveMemory(!accessActiveMemory) }
                             )
+                        }
+                    )
+                )
+
+                SettingsGroup(
+                    title = stringResource(R.string.hindsight_memory_title),
+                    items = listOf(
+                        {
+                            SettingsItem(
+                                headlineContent = { Text(stringResource(R.string.hindsight_memory_enable)) },
+                                supportingContent = { Text(stringResource(R.string.hindsight_memory_enable_desc)) },
+                                leadingContent = { Icon(Icons.Rounded.Memory, null, tint = MaterialTheme.colorScheme.primary) },
+                                trailingContent = {
+                                    Switch(checked = hindsightSettings.enabled, onCheckedChange = { viewModel.settings.setHindsightMemoryEnabled(it) })
+                                },
+                                modifier = Modifier.clickable { viewModel.settings.setHindsightMemoryEnabled(!hindsightSettings.enabled) }
+                            )
+                        },
+                        {
+                            SettingsIconContent(icon = Icons.Rounded.Link) {
+                                HindsightConnectionFields(
+                                    initialUrl = hindsightSettings.config.baseUrl,
+                                    initialBankId = hindsightSettings.config.bankId,
+                                    initialApiKey = hindsightSettings.config.apiKey,
+                                    onSave = { url, bankId, apiKey ->
+                                        viewModel.settings.setHindsightMemoryBaseUrl(url)
+                                        viewModel.settings.setHindsightMemoryBankId(bankId)
+                                        viewModel.settings.setHindsightMemoryApiKey(apiKey)
+                                    },
+                                )
+                            }
                         }
                     )
                 )
@@ -485,5 +524,50 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 }) { Text(stringResource(R.string.provider_cancel)) }
             }
         )
+    }
+}
+
+@Composable
+private fun HindsightConnectionFields(
+    initialUrl: String,
+    initialBankId: String,
+    initialApiKey: String,
+    onSave: (url: String, bankId: String, apiKey: String) -> Unit,
+) {
+    var url by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var bankId by remember(initialBankId) { mutableStateOf(initialBankId) }
+    var apiKey by remember(initialApiKey) { mutableStateOf(initialApiKey) }
+    val urlValid = url.isBlank() || url.trim().startsWith("http://") || url.trim().startsWith("https://")
+    val changed = url.trim() != initialUrl.trim() ||
+        bankId.trim() != initialBankId.trim() ||
+        apiKey != initialApiKey
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        McpLabeledField(
+            label = stringResource(R.string.hindsight_memory_base_url),
+            value = url,
+            onValueChange = { url = it },
+            isError = !urlValid,
+            keyboardType = KeyboardType.Uri,
+            placeholder = "https://api.hindsight.ai",
+        )
+        McpLabeledField(
+            label = stringResource(R.string.hindsight_memory_bank_id),
+            value = bankId,
+            onValueChange = { bankId = it },
+        )
+        McpLabeledField(
+            label = stringResource(R.string.hindsight_memory_api_key),
+            value = apiKey,
+            onValueChange = { apiKey = it },
+            password = true,
+        )
+        TextButton(
+            onClick = { onSave(url.trim(), bankId.trim(), apiKey) },
+            enabled = urlValid && changed,
+        ) {
+            Icon(Icons.Rounded.Save, stringResource(R.string.save))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.save))
+        }
     }
 }

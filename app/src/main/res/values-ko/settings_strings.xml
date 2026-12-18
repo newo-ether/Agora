@@ -600,4 +600,10 @@
     <string name="delivery_embed_video">모델은 소리 없이 추출한 프레임만 봅니다(약 %1$d토큰).</string>
     <string name="delivery_vision">비전 프로젝터를 추가하거나 모델을 변경하세요.</string>
     <string name="delivery_failed">변경하지 못했습니다. 다시 시도하거나 원본을 다시 추가하세요.</string>
+    <string name="hindsight_memory_title">Hindsight 메모리</string>
+    <string name="hindsight_memory_enable">Hindsight 메모리 사용</string>
+    <string name="hindsight_memory_enable_desc">Hindsight 서버 기반 recall·retain·reflect 도구를 추가합니다</string>
+    <string name="hindsight_memory_base_url">Hindsight 기본 URL</string>
+    <string name="hindsight_memory_bank_id">뱅크 ID</string>
+    <string name="hindsight_memory_api_key">API 키</string>
 </resources>

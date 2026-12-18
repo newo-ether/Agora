@@ -600,4 +600,10 @@
     <string name="delivery_embed_video">Das Modell sieht einzelne Bilder ohne Ton (ca. %1$d Tokens).</string>
     <string name="delivery_vision">Vision-Projektor hinzufügen oder Modell wechseln.</string>
     <string name="delivery_failed">Änderung fehlgeschlagen. Erneut versuchen oder Original neu hinzufügen.</string>
+    <string name="hindsight_memory_title">Hindsight-Gedächtnis</string>
+    <string name="hindsight_memory_enable">Hindsight-Gedächtnis verwenden</string>
+    <string name="hindsight_memory_enable_desc">Fügt Recall-, Retain- und Reflect-Werkzeuge hinzu, die auf einem Hindsight-Server basieren</string>
+    <string name="hindsight_memory_base_url">Hindsight-Basis-URL</string>
+    <string name="hindsight_memory_bank_id">Bank-ID</string>
+    <string name="hindsight_memory_api_key">API-Schlüssel</string>
 </resources>

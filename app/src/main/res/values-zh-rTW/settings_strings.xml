@@ -605,4 +605,10 @@
     <string name="delivery_embed_video">模型只會看到擷取的畫面，不含音訊，預估使用 %1$d 個 token。</string>
     <string name="delivery_vision">此模型需要視覺支援。請新增視覺元件或切換模型。</string>
     <string name="delivery_failed">修改失敗，請重試或重新加入原檔。</string>
+    <string name="hindsight_memory_title">Hindsight 記憶</string>
+    <string name="hindsight_memory_enable">使用 Hindsight 記憶</string>
+    <string name="hindsight_memory_enable_desc">新增由 Hindsight 伺服器支援的 recall、retain 和 reflect 工具</string>
+    <string name="hindsight_memory_base_url">Hindsight 基礎 URL</string>
+    <string name="hindsight_memory_bank_id">記憶庫 ID</string>
+    <string name="hindsight_memory_api_key">API 金鑰</string>
 </resources>

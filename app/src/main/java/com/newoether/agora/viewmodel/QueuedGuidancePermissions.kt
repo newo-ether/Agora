@@ -44,6 +44,8 @@ private fun GenerationContext.narrowPermissions(restrictions: List<GenerationCon
         askUserEnabled = allowed { it.askUserEnabled },
         automationToolsEnabled = allowed { it.automationToolsEnabled },
         mcpToolsEnabled = allowed { it.mcpToolsEnabled },
+        hindsightMemoryEnabled = allowed { it.hindsightMemoryEnabled } &&
+            restrictions.all { it.hindsightMemoryBaseUrl == hindsightMemoryBaseUrl && it.hindsightMemoryBankId == hindsightMemoryBankId },
         shellEnabled = allowed { it.shellEnabled },
         sandboxEnabled = allowed { it.sandboxEnabled },
         sandboxSharedStorageEnabled = allowed { it.sandboxSharedStorageEnabled },

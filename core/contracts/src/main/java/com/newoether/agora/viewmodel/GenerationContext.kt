@@ -57,6 +57,11 @@ data class GenerationContext(
     val foregroundServiceManagedExternally: Boolean = false,
     val shellEnabled: Boolean = false,
     val mcpToolsEnabled: Boolean = false,
+    /** Hindsight long-term memory tools; requires a configured Hindsight HTTP endpoint. */
+    val hindsightMemoryEnabled: Boolean = false,
+    val hindsightMemoryBaseUrl: String = "",
+    val hindsightMemoryBankId: String = "",
+    val hindsightMemoryApiKey: String = "",
     val shellDevices: List<com.newoether.agora.data.ShellDeviceConfig> = emptyList(),
     val sandboxEnabled: Boolean = false,
     val sandboxSharedStorageEnabled: Boolean = false,

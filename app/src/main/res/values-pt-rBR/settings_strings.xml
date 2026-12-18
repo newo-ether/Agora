@@ -600,4 +600,10 @@
     <string name="delivery_embed_video">O modelo vê quadros sem áudio (cerca de %1$d tokens).</string>
     <string name="delivery_vision">Adicione um projetor visual ou troque de modelo.</string>
     <string name="delivery_failed">Falha na alteração. Tente novamente ou adicione o original de novo.</string>
+    <string name="hindsight_memory_title">Memória Hindsight</string>
+    <string name="hindsight_memory_enable">Usar memória Hindsight</string>
+    <string name="hindsight_memory_enable_desc">Adiciona ferramentas recall, retain e reflect apoiadas em um servidor Hindsight</string>
+    <string name="hindsight_memory_base_url">URL base do Hindsight</string>
+    <string name="hindsight_memory_bank_id">ID do banco</string>
+    <string name="hindsight_memory_api_key">Chave de API</string>
 </resources>

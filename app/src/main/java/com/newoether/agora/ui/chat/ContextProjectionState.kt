@@ -36,6 +36,7 @@ internal fun rememberContextProjectionInvalidationKey(
     val sandboxSharedStorageEnabled by settings.sandboxSharedStorageEnabled.collectAsState()
     val mcpToolsEnabled by settings.mcpToolsEnabled.collectAsState()
     val mcpServers by viewModel.mcpServerSnapshots.collectAsState()
+    val hindsight by settings.hindsightMemory.collectAsState()
     val activeMemoryRevision by viewModel.memoryManager.activeMemoryRevision.collectAsState()
     val memoryCatalogRevision by viewModel.memoryManager.catalogRevision.collectAsState()
     val selectedPlan by viewModel.currentPlan.collectAsState()
@@ -65,6 +66,9 @@ internal fun rememberContextProjectionInvalidationKey(
         sandboxSharedStorageEnabled,
         mcpToolsEnabled,
         mcpServers,
+        hindsight.enabled,
+        hindsight.config.baseUrl,
+        hindsight.config.bankId,
         activeMemoryRevision,
         memoryCatalogRevision,
         selectedPlan,
