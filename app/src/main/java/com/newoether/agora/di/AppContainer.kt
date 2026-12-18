@@ -543,6 +543,7 @@ class AppContainer(
     // Built on the first browser connection, so app start never touches conversation data here.
     private val webUiSync: com.newoether.agora.webui.WebUiSync by lazy {
         com.newoether.agora.webui.WebUiSync(
+            peerSync = { peerSync },
             conversations = conversationRepository,
             registry = conversationStateRegistry,
             executionCoordinator = conversationExecutionCoordinator,

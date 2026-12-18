@@ -2,6 +2,10 @@ package com.newoether.agora.webui
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.local.DrawerConversationRow
+import com.newoether.agora.data.local.ChatEntity
+import com.newoether.agora.data.local.SyncRoot
+import com.newoether.agora.sync.PeerRecord
+import com.newoether.agora.sync.PeerSyncService
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.model.ThinkingSegmentDisplayModes
 import com.newoether.agora.model.ToolCallDisplayModes
@@ -45,7 +49,21 @@ class WebUiConversationMenuTest {
     private val list = MutableStateFlow(
         listOf(DrawerConversationRow("a", "Alpha", false, false), DrawerConversationRow("b", "Beta", false, false)),
     )
+    private var binding: SyncRoot? = null
+    private val peer = mockk<PeerSyncService> {
+        every { pairId } returns "pair"
+        every { audience } returns "Desktop · test"
+        coEvery { managedChats() } answers { listOf(PeerRecord(checkNotNull(binding).root, "b", "Beta")) }
+        coEvery { manage("root", "trash", "pair") } returns null
+    }
     private val conversations = mockk<ConversationRepository> {
+        coEvery { getConversation("b") } returns ChatEntity("b", "Beta")
+        coEvery { isHiddenBySync("b") } returns false
+        every { database } returns mockk {
+            every { syncHistoryDao() } returns mockk {
+                coEvery { local("b") } answers { binding }
+            }
+        }
         every { observeDrawerConversations(any()) } answers { list.map { rows -> rows.take(firstArg<Int>()) } }
         every { subagentJobs } returns MutableStateFlow(emptyMap())
         every { subagentGenerationIds } returns MutableStateFlow(emptySet())
@@ -62,7 +80,7 @@ class WebUiConversationMenuTest {
     private val lifecycle = mockk<ConversationLifecycleController> {
         every { setPinned(any(), any()) } just Runs
         every { rename(any(), any()) } just Runs
-        every { delete(any(), any(), isNull(), any()) } answers {
+        every { deleteLocal(any(), any(), any()) } answers {
             deleteOrigin = firstArg<Any>()
             deleteOutcome?.let { outcome -> lastArg<(Boolean) -> Unit>().invoke(outcome) }
             deleteAccepted
@@ -71,6 +89,7 @@ class WebUiConversationMenuTest {
     private val openTarget = MutableStateFlow(WebUiChatSession.OpenTarget(null, browserSeq = 0L, movedByServer = false))
     private val transitions = com.newoether.agora.viewmodel.BranchReplacementTransitionCoordinator()
     private val session = mockk<WebUiChatSession> {
+        every { isSubmissionFrozen(any()) } returns false
         every { openTarget } returns this@WebUiConversationMenuTest.openTarget
         every { snackbars } returns MutableSharedFlow<String>(extraBufferCapacity = 4)
         every { scrollRequests } returns MutableSharedFlow<WebSyncEvent.ScrollToBottom>(extraBufferCapacity = 4)
@@ -136,11 +155,86 @@ class WebUiConversationMenuTest {
         verify(exactly = 1) { lifecycle.rename(any(), any()) }
     }
 
+    private suspend fun preview(send: suspend (String) -> Unit, received: () -> List<JsonObject>): JsonObject {
+        val connection = received().single { it.type == "connection" }.string("connectionId")
+        send("""{"type":"conversation_delete_preview","conversationId":"b","actionId":4,"connectionId":"$connection"}""")
+        return received().single { it.type == "conversation_delete_preview" }
+    }
+
+    private fun JsonObject.confirm(action: Int, id: String = "b") =
+        """{"type":"conversation_delete","conversationId":"$id","actionId":$action,"connectionId":${get("connectionId")},"requestId":${get("requestId")}}"""
+
+    @Test
+    fun branchConfirmationRejectsRootChangesAndCannotTrashAConversation() = runTest {
+        openTarget.value = WebUiChatSession.OpenTarget("b", 1L, false)
+        val deletes = WebConversationDeletes("session", session, conversations, lifecycle) { peer }
+        val command = WebSyncCommand("conversation_delete_preview", conversationId = "b", messageId = "m",
+            actionId = 1L, seq = 1L, connectionId = "session")
+        suspend fun offer(): WebSyncCommand {
+            var token: String? = null
+            deletes.handle(command) { token = (it as WebSyncEvent.ConversationDeletePreview).requestId }
+            return command.copy(type = "delete", actionId = 2L, requestId = checkNotNull(token))
+        }
+        binding = SyncRoot("root", "pair", "b")
+        val old = offer()
+        binding = SyncRoot("other", "pair", "b")
+        assertTrue(!deletes.authorizeBranch(old))
+        assertTrue(!deletes.authorizeBranch(offer().copy(messageId = "other")))
+        deletes.handle(offer().copy(type = "conversation_delete", messageId = null)) {
+            assertTrue(!(it as WebSyncEvent.ConversationDelete).success)
+        }
+        assertTrue(deletes.authorizeBranch(offer()))
+        coVerify(exactly = 0) { peer.manage(any(), any(), any()) }
+    }
+
+    @Test
+    fun sharedDeleteRequiresScopeAndMovesToTrashOnlyOnce() = sync { send, received ->
+        binding = SyncRoot("root", "pair", "b")
+        val offer = preview(send, received)
+        assertEquals("Android · Desktop · test", offer.string("device"))
+        send(offer.confirm(5))
+        assertEquals("true", received().single { it.type == "conversation_delete" }.string("success"))
+        send(offer.confirm(6))
+        assertEquals("false", received().single { it.type == "conversation_delete" }.string("success"))
+        coVerify(exactly = 1) { peer.manage("root", "trash", "pair") }
+        verify(exactly = 0) { lifecycle.deleteLocal(any(), any(), any()) }
+    }
+
+    @Test
+    fun localConfirmationDoesNotCarryOverToNewShare() = sync { send, received ->
+        val offer = preview(send, received)
+        binding = SyncRoot("root", "pair", "b")
+        send(offer.confirm(5))
+        assertEquals("false", received().single { it.type == "conversation_delete" }.string("success"))
+        coVerify(exactly = 0) { peer.manage(any(), any(), any()) }
+        verify(exactly = 0) { lifecycle.deleteLocal(any(), any(), any()) }
+    }
+
+    @Test
+    fun sharedConfirmationDoesNotBecomeALocalDelete() = sync { send, received ->
+        binding = SyncRoot("root", "pair", "b")
+        val offer = preview(send, received)
+        binding = null
+        send(offer.confirm(5))
+        assertEquals("false", received().single { it.type == "conversation_delete" }.string("success"))
+        coVerify(exactly = 0) { peer.manage(any(), any(), any()) }
+        verify(exactly = 0) { lifecycle.deleteLocal(any(), any(), any()) }
+    }
+
+    @Test
+    fun confirmationCannotSwitchRowsOrBeReplayed() = sync { send, received ->
+        val offer = preview(send, received)
+        send(offer.confirm(5, "a"))
+        send(offer.confirm(6))
+        assertEquals(listOf("false", "false"), received().filter { it.type == "conversation_delete" }.map { it.string("success") })
+        verify(exactly = 0) { lifecycle.deleteLocal(any(), any(), any()) }
+    }
+
     @Test
     fun deleteRunsTheConversationLifecycleOwnerWithThisConnectionAsOriginAndAnswersItsActionId() = sync { send, received ->
-        received()
+        val offer = preview(send, received)
         generating.value = setOf("b")
-        send("""{"type":"conversation_delete","conversationId":"b","actionId":7}""")
+        send(offer.confirm(7))
         val event = received().single { it.type == "conversation_delete" }
         assertEquals("b", event.string("conversationId"))
         assertEquals("7", event.string("actionId"))
@@ -150,10 +244,10 @@ class WebUiConversationMenuTest {
 
     @Test
     fun aDeleteTheConversationOwnerRefusesIsAnsweredAsAFailureWithoutTouchingStorage() = sync { send, received ->
-        received()
+        val offer = preview(send, received)
         deleteAccepted = false
         deleteOutcome = null
-        send("""{"type":"conversation_delete","conversationId":"b","actionId":9}""")
+        send(offer.confirm(9))
         val event = received().single { it.type == "conversation_delete" }
         assertEquals("9", event.string("actionId"))
         assertEquals("false", event.string("success"))
@@ -165,7 +259,7 @@ class WebUiConversationMenuTest {
         received()
         send("""{"type":"conversation_delete","conversationId":"b"}""")
         assertTrue(received().none { it.type == "conversation_delete" })
-        verify(exactly = 0) { lifecycle.delete(any(), any(), any(), any()) }
+        verify(exactly = 0) { lifecycle.deleteLocal(any(), any(), any()) }
     }
 
     @Test
@@ -194,6 +288,7 @@ class WebUiConversationMenuTest {
         block: suspend TestScope.(send: suspend (String) -> Unit, received: () -> List<JsonObject>) -> Unit,
     ) = runTest {
         val sync = WebUiSync(
+            peerSync = { peer },
             conversations = conversations,
             registry = registry,
             executionCoordinator = ConversationExecutionCoordinator(),

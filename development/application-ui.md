@@ -1180,9 +1180,14 @@ Each drawer conversation row's browser menu offers `Pin`/`Unpin`, `Generate Titl
 uses the Refresh icon and remains unavailable while selection is loading or disconnected. It routes directly to
 `MessageGenerationController.generateTitle(conversationId, session)`; that existing owner reads title
 preferences, calls the model, persists the result and reports notices to the originating browser.
-Pin, Rename and Delete use `ConversationLifecycleController`, never the repository, so a browser delete
-is the same cross-client transaction as the phone's: refused while a send is admitted, and every client
-still showing the conversation follows the surviving-parent-or-New-Chat selection rule. Rename mirrors `ChatRenameDialog` - the field opens
+Pin, Rename and local conversation deletion use `ConversationLifecycleController`. A local delete
+rechecks that the conversation is still local in the deletion transaction. Shared deletion uses
+the device sync lifecycle and moves the conversation to Shared Trash on both devices for 30 days.
+Before confirming a conversation or branch deletion, the browser requests `conversation_delete_preview`.
+Its single-use receipt binds the socket, selection, conversation, optional message and sharing scope.
+The dialog identifies both devices for shared deletions. Shared branches are removed on both devices
+without trashing the conversation, and Compact removal stays local. A stale receipt requires another
+preview and explicit confirmation. Rename mirrors `ChatRenameDialog` - the field opens
 on the stored title and an untouched Save writes nothing - and delete mirrors `ChatDeleteConfirmDialog`:
 `CONFIRM`, then `PENDING` with a progress action that cannot be dismissed, then `FAILED` offering
 Retry. Only the connection that asked receives that conversation's `conversation_delete` answer, keyed

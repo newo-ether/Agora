@@ -12,22 +12,14 @@ const CLOSE_VIOLATED_POLICY = 1008;
 
 const listeners = new Set();
 const initialState = () => ({
-  conversations: [],
-  listLoading: true,
-  listHasMore: false,
-  listLimit: 0,
-  searchQuery: "",
-  searchResults: [],
-  searchLoading: false,
-  searchFailed: false,
+  conversations: [], listLoading: true, listHasMore: false, listLimit: 0,
+  searchQuery: "", searchResults: [], searchLoading: false, searchFailed: false,
   conversationSearch: null,
   display: null,
   openId: null,
   /** "loading" | "ready" | "deleted" | "failed" while a conversation is open. */
   openStatus: null,
-  path: [],
-  generating: false,
-  streaming: null,
+  path: [], generating: false, streaming: null,
   bodies: new Map(),
   connected: false,
   composer: null,
@@ -35,12 +27,8 @@ const initialState = () => ({
   context: null,
   text: "",
   pendingAction: 0,
-  pageAction: null,
-  pageResult: null,
-  shareText: null,
-  /** This connection's own drawer-row delete: the command in flight and the answer it got. */
-  conversationDelete: null,
-  conversationDeleteResult: null,
+  pageAction: null, pageResult: null, shareText: null,
+  deletePreview: null, conversationDelete: null, conversationDeleteResult: null,
   todo: [], goal: null, subagents: [], parentConversationId: null,
   // A real first event for each projection, including empty; reset at every selection/connection.
   initialToolsReady: 0,
@@ -288,6 +276,11 @@ function receive(event, size) {
         ...(state.switching?.id === event.actionId ? { switching: { ...state.switching, result: event,
           confirmation: event.success && state.switching.confirmation } } : {}) });
       break;
+    case "conversation_delete_preview":
+      if (state.deletePreview && event.connectionId === state.connectionId && event.actionId === state.deletePreview.actionId &&
+          event.conversationId === state.deletePreview.conversationId && event.seq === state.deletePreview.seq)
+        update({ deletePreview: { ...event, ready: true } });
+      break;
     case "conversation_delete":
       // Only the request this browser sent settles its own dialog. A delete started by another
       // client arrives as a shorter list, and as Deleted when it took the open conversation.
@@ -310,7 +303,7 @@ function receive(event, size) {
       if (event.conversationId !== request?.command.conversationId || event.seq !== openSeq ||
           request.command.actionId !== event.actionId || request.phase !== "loading") return;
       update({ pendingAction: event.actionId >= state.pendingAction ? 0 : state.pendingAction,
-        switching: { ...request, target: event.path, result: event,
+        switching: { ...request, target: event.success ? event.path : state.path, result: event,
           confirmation: event.success && request.confirmation } });
       break;
     }
@@ -526,7 +519,7 @@ export const sync = {
       const command = { type, connectionId: state.connectionId, conversationId: state.openId, messageId, seq: openSeq,
         actionId: ++nextAction, ...(type === "branch" ? { direction: values.direction,
           branchAnchorMessageId: entry.branchAnchorMessageId, branchAnchorParentId: entry.branchAnchorParentId,
-          branchIndex: entry.branchIndex, totalBranches: entry.totalBranches } : {}) };
+          branchIndex: entry.branchIndex, totalBranches: entry.totalBranches } : { requestId: values.requestId }) };
       update({ switching: { id: command.actionId, command, phase: "covering", confirmation: !!values.confirmation } });
       return command;
     }
@@ -545,20 +538,24 @@ export const sync = {
   renameConversation(conversationId, title) {
     return send({ type: "conversation_rename", conversationId, text: title });
   },
-  /**
-   * Ask the phone's conversation owner to delete one drawer row. The list it sends back is the
-   * success signal; the returned command is what settles the dialog through its own result.
-   */
-  deleteConversation(conversationId) {
-    if (!state.connected || state.conversationDelete || state.switching) return null;
-    const command = { type: "conversation_delete", conversationId, actionId: ++nextAction,
+  previewDelete(conversationId, messageId) {
+    const command = { type: "conversation_delete_preview", conversationId, messageId, actionId: ++nextAction,
       connectionId: state.connectionId, seq: openSeq };
+    if (!state.connected || !state.connectionId || state.conversationDelete || state.switching || !send(command)) return null;
+    update({ deletePreview: command });
+    return command.actionId;
+  },
+  deleteConversation(conversationId, preview) {
+    if (!state.connected || state.conversationDelete || state.switching || !preview?.requestId || preview !== state.deletePreview ||
+        preview.connectionId !== state.connectionId || preview.seq !== openSeq || preview.conversationId !== conversationId) return null;
+    const command = { type: "conversation_delete", conversationId, actionId: ++nextAction,
+      connectionId: state.connectionId, seq: openSeq, requestId: preview.requestId };
     if (conversationId === state.openId) {
-      update({ conversationDelete: command, conversationDeleteResult: null,
+      update({ deletePreview: null, conversationDelete: command, conversationDeleteResult: null,
         switching: { id: command.actionId, command, phase: "covering", confirmation: true } });
     } else {
       if (!send(command)) return null;
-      update({ conversationDelete: command, conversationDeleteResult: null });
+      update({ deletePreview: null, conversationDelete: command, conversationDeleteResult: null });
     }
     return command;
   },

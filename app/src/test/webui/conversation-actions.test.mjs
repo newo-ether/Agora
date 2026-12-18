@@ -16,12 +16,33 @@ function fixture() {
   vm.runInContext(source.replace(/^import .*;\r?\n/gm, "").replace(/export /g, ""), context);
   context.transport = { readyState: 1, send: text => sent.push(JSON.parse(text)) };
   vm.runInContext('socket = transport; update({ connected: true, openId: "running", openStatus: "ready", conversations: [{ id: "running", generating: true }], generating: true })', context);
+  vm.runInContext(`function confirmedDelete(conversationId) {
+    update({ deletePreview: { conversationId, connectionId: state.connectionId, seq: openSeq, requestId: "proof" } });
+    return sync.deleteConversation(conversationId, state.deletePreview);
+  }`, context);
   return { sent, evaluate: code => vm.runInContext(code, context) };
 }
 
+test("a delete needs its current socket, sequence, target and one-use server preview", () => {
+  const f = fixture();
+  assert.equal(f.evaluate('sync.deleteConversation("b")'), null);
+  f.evaluate('update({ connectionId: "here" }); sync.previewDelete("b")');
+  const offer = { ...f.sent[0], requestId: "ticket", device: "Desktop · Android · test" };
+  assert.equal(offer.type, "conversation_delete_preview");
+  f.evaluate(`receive(${JSON.stringify({ ...offer, connectionId: "elsewhere" })}, 0)`);
+  assert.equal(f.evaluate('sync.deleteConversation("b", state.deletePreview)'), null);
+  f.evaluate(`receive(${JSON.stringify(offer)}, 0); const preview = state.deletePreview;`);
+  assert.equal(f.evaluate('preview.device'), offer.device);
+  assert.equal(f.evaluate('sync.deleteConversation("a", preview)'), null);
+  assert.equal(f.evaluate('openSeq++; sync.deleteConversation("b", preview)'), null);
+  assert.equal(f.evaluate('openSeq--; sync.deleteConversation("b", preview).requestId'), offer.requestId);
+  assert.equal(f.evaluate('state.deletePreview'), null);
+  assert.equal(f.sent.length, 2);
+});
+
 test("running conversations route pin, title, rename and delete without a generation guard", () => {
   const f = fixture();
-  f.evaluate('sync.pin("running", true); sync.generateTitle("running"); sync.renameConversation("running", "Named"); sync.deleteConversation("background")');
+  f.evaluate('sync.pin("running", true); sync.generateTitle("running"); sync.renameConversation("running", "Named"); confirmedDelete("background")');
   assert.deepEqual(f.sent.map(command => command.type), ["pin", "conversation_title", "conversation_rename", "conversation_delete"]);
   assert.equal(f.sent[1].conversationId, "running");
 });
@@ -35,7 +56,7 @@ test("title routing still refuses loading and disconnected requests", () => {
 
 test("running selected delete keeps confirmation covering and rejects duplicate commands", () => {
   const f = fixture();
-  f.evaluate('sync.deleteConversation("running")');
+  f.evaluate('confirmedDelete("running")');
   assert.equal(f.sent.length, 0);
   assert.equal(f.evaluate('state.switching.phase'), "covering");
   assert.equal(f.evaluate('state.switching.confirmation'), true);
@@ -50,7 +71,7 @@ function childFixture() {
   f.evaluate(`openSeq = 7; update({ connectionId: "session", openId: "child", openStatus: "ready",
     parentConversationId: "parent", subagents: [{ id: "child", title: "Child" }],
     composer: { conversationId: "child", seq: 7, phase: "IDLE", attachments: [], queue: [] } });
-    sync.deleteConversation("child"); sync.covered(state.switching.id);`);
+    confirmedDelete("child"); sync.covered(state.switching.id);`);
   const command = f.sent[0];
   assert.equal(command.type, "conversation_delete");
   assert.equal(command.conversationId, "child");

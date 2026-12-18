@@ -128,7 +128,8 @@ export function MessageList({ state, label, onPageAction }) {
   }, [state.connectionId, state.openId, state.switching, deleteDialog]);
   function requestDelete(message, deletesConversation) {
     const target = sync.interactionTarget();
-    if (target) setDeleteDialog({ ...target, messageId: message.id, compactOnly: !!message.compact, deletesConversation });
+    if (target) setDeleteDialog({ ...target, messageId: message.id, compactOnly: !!message.compact, deletesConversation,
+      previewId: message.compact ? null : sync.previewDelete(target.conversationId, message.id) });
   }
   const sheetWatchedId = sheet?.conversationId === state.openId ? sheet.messageId : null;
   const watchedSheet = useRef(sheetWatchedId);

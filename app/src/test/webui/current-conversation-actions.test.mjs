@@ -73,7 +73,15 @@ function harness(name, { state = chatState(), effects = false } = {}) {
         conversationId: currentState.openId,
       } : null,
       renameConversation: (conversationId, title) => commands.push({ type: "rename", conversationId, title }),
-      deleteConversation: conversationId => {
+      previewDelete: conversationId => {
+        const action = ++actionId;
+        currentState = { ...currentState, deletePreview: { actionId: action, conversationId,
+          connectionId: currentState.connectionId, ready: true, requestId: "valid" } };
+        return action;
+      },
+      deleteConversation: (conversationId, offer) => {
+        assert.equal(offer?.conversationId, conversationId);
+        assert.equal(offer?.requestId, "valid");
         const command = { type: "delete", conversationId, actionId: ++actionId };
         commands.push(command);
         return command;
@@ -86,7 +94,7 @@ function harness(name, { state = chatState(), effects = false } = {}) {
     },
   });
   for (const file of ["icons.js", "i18n.js", "menu.js", "shell-drawer.js", "shell-topbar.js",
-    "shell-dialogs.js", "shell.js"]) {
+    "shell-dialogs.js", "message-actions.js", "shell.js"]) {
     vm.runInContext(prepare(source(file)), context, { filename: file });
   }
   const render = (nextProps = props) => {
@@ -279,7 +287,9 @@ test("top-right Delete reuses exact-actionId pending, failure and retry with the
   s.stateTo({ ...s.state, conversationDeleteResult: { actionId: first.actionId, success: false } }); s.render();
   dialog = s.component("ConversationDeleteDialog").props;
   assert.equal(dialog.failed, true);
-  dialog.onConfirm(); s.render();
+  dialog.onRetry(); s.render();
+  assert.equal(s.commands.at(-1), first);
+  s.component("ConversationDeleteDialog").props.onConfirm(); s.render();
   const retry = s.commands.at(-1);
   assert.equal(retry.conversationId, "child");
   assert.notEqual(retry.actionId, first.actionId);
@@ -289,6 +299,34 @@ test("top-right Delete reuses exact-actionId pending, failure and retry with the
   s.stateTo({ ...s.state, conversationDeleteResult: { actionId: retry.actionId, success: true } }); s.render();
   assert.equal(s.component("ConversationDeleteDialog").props.complete, true);
   assert.equal(s.commands.some(command => command.type === "open"), false);
+});
+
+test("Delete shows shared audience and retention only after a valid preview", () => {
+  const f = harness("ConversationDeleteDialog");
+  const device = "Android · Desktop · ABCD";
+  const title = "Move to Shared Trash?";
+  f.render({ loading: true });
+  assert.equal(f.find(node => node.props.class === "destructive").props.disabled, true);
+  f.render({ device });
+  assert.ok(text(f.tree).includes(title));
+  assert.ok(text(f.tree).includes(device));
+  assert.ok(text(f.tree).includes("30 days"));
+  f.render({ device: null });
+  assert.ok(text(f.tree).includes("this device only"));
+  assert.equal(text(f.tree).includes(title), false);
+});
+
+test("a shared branch warns about both devices even at the visible root, while compact stays local", () => {
+  const f = harness("MessageDeleteDialog");
+  const device = "Desktop · Android · ABCD";
+  const state = chatState({ deletePreview: { device, actionId: 7, ready: true, requestId: "proof" } });
+  const request = { previewId: 7, deletesConversation: true };
+  f.render({ state, request });
+  assert.ok(text(f.tree).includes(device));
+  assert.ok(text(f.tree).includes("will not go to Shared Trash"));
+  f.render({ state, request: { ...request, compactOnly: true } });
+  assert.equal(text(f.tree).includes(device), false);
+  assert.ok(text(f.tree).includes("Only this compact message"));
 });
 
 test("Rename seeds raw text, untouched Save writes nothing, edited Save keeps the captured owner", () => {

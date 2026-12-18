@@ -1,6 +1,7 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.deleteConversationWithChildren
 import com.newoether.agora.util.DebugLog
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
@@ -52,6 +53,17 @@ internal class ConversationLifecycleController(
         conversationId: String,
         expectedMessageIds: Set<String>? = null,
         onResult: (Boolean) -> Unit = {},
+    ): Boolean = deleteChecked(origin, conversationId, expectedMessageIds, false, onResult)
+
+    fun deleteLocal(origin: ChatClient, conversationId: String, onResult: (Boolean) -> Unit): Boolean =
+        deleteChecked(origin, conversationId, null, true, onResult)
+
+    private fun deleteChecked(
+        origin: ChatClient,
+        conversationId: String,
+        expectedMessageIds: Set<String>?,
+        localOnly: Boolean,
+        onResult: (Boolean) -> Unit,
     ): Boolean {
         val request = Any()
         if (clients.isSubmissionFrozen(conversationId) || pendingDeletes.putIfAbsent(conversationId, request) != null) {
@@ -141,7 +153,8 @@ internal class ConversationLifecycleController(
                     } + clients.showing(conversationId).map { viewer ->
                         DeletedViewer(viewer, conversationId, parentConversationId)
                     }
-                    conversations.deleteConversation(conversationId)
+                    if (localOnly) conversations.deleteConversationWithChildren(conversationId, localOnly = true)
+                    else conversations.deleteConversation(conversationId)
                     deletedConversationIds = childConversationIds + conversationId
                     deleted = true
                 }

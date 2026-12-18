@@ -1,8 +1,13 @@
 package com.newoether.agora.data.repository
 
-internal suspend fun ConversationRepository.deleteConversationWithChildren(id: String) {
+internal suspend fun ConversationRepository.deleteConversationWithChildren(id: String, localOnly: Boolean = false) {
     prepareConversationDeletion(id)
     val scheduled = withSemanticTransaction(updatedAt = System.currentTimeMillis()) {
+        // A share can start while the UI waits for a running generation to stop.
+        if (localOnly) {
+            check(database?.syncHistoryDao()?.local(id) == null && !isHiddenBySync(id))
+            checkNotNull(chatDao.getConversation(id))
+        }
         var scheduled = false
         for (ownedId in chatDao.getSubagentIds(id) + id) {
             val owner = chatDao.getConversationDraftAttachmentReference(ownedId) ?: continue

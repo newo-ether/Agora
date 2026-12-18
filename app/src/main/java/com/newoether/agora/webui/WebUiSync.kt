@@ -104,6 +104,7 @@ internal class WebUiSync(
     private val contextAccounting: WebUiContextAccounting,
     private val search: suspend (String) -> List<Pair<MessageEntity, Float>>,
     private val projectionDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val peerSync: (() -> com.newoether.agora.sync.PeerSyncService)? = null,
 ) {
     private val connections = java.util.concurrent.ConcurrentHashMap<String, Pair<String, WebUiChatSession>>()
 
@@ -386,6 +387,7 @@ internal class WebUiSync(
                         }
                     }
                 }
+                val deletes = WebConversationDeletes(connectionId, session, conversations, conversationLifecycle, peerSync)
                 for (text in incoming) {
                     val command = runCatching {
                         json.decodeFromString(WebSyncCommand.serializer(), text)
@@ -480,8 +482,10 @@ internal class WebUiSync(
                             }
                         }
                         "list_more" -> if (command.tokens == listLimit.value) listLimit.value += DRAWER_PAGE_SIZE
-                        "pin", "conversation_title", "conversation_rename", "conversation_delete" ->
-                            routeConversationMenu(command, session, conversationLifecycle, generation) { event ->
+                        "pin", "conversation_title", "conversation_rename" ->
+                            routeConversationMenu(command, session, conversationLifecycle, generation)
+                        "conversation_delete_preview", "conversation_delete" ->
+                            deletes.handle(command) { event ->
                                 if (connectionJob.isActive) launch { outbound.send(event) }
                             }
                         COMMAND_OPEN -> {
@@ -500,6 +504,14 @@ internal class WebUiSync(
                         "branch_fade", "branch_scroll", "branch_complete" -> acknowledgeBranchReplacement(session, command, connectionId, visiblePath.value)
                         "branch", "delete" -> {
                             if (command.connectionId != connectionId) continue
+                            if (command.type == "delete" &&
+                                command.messageId?.startsWith(com.newoether.agora.util.Constants.COMPACT_MSG_PREFIX) != true &&
+                                !deletes.authorizeBranch(command)
+                            ) {
+                                outbound.send(WebSyncEvent.RowAction(command.conversationId ?: continue, command.seq,
+                                    command.actionId, emptyList(), false))
+                                continue
+                            }
                             launch { session.rowCommand(command, visiblePath.value) { outbound.send(it) } }
                         }
                         "edit", "regenerate", "recompact" -> launch { session.rowCommand(command, visiblePath.value) }
