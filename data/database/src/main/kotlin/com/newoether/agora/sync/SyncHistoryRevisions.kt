@@ -44,13 +44,18 @@ internal suspend fun SyncHistoryDao.reissue(
     changed.chunked(500).forEach { detachFacts(chat.root, it) }
 }
 
-internal fun SyncChat.withoutRetiredHistory(local: SyncChat?, known: List<SyncFact>): SyncChat {
-    if (local?.full != true) return this
-    val visible = local.runs.mapTo(hashSetOf()) { it.id }
-    local.messages.mapTo(visible) { it.id }
+internal fun SyncChat.withoutRetiredHistory(
+    local: SyncChat?,
+    known: List<SyncFact>,
+    removed: List<String> = emptyList(),
+): SyncChat {
+    if (local?.full != true && removed.isEmpty()) return this
+    val visible = local?.runs.orEmpty().mapTo(hashSetOf()) { it.id }
+    local?.messages.orEmpty().mapTo(visible) { it.id }
     val retired = known.filterNot { it.wireId in visible }.associateBy { it.wireId }
-    if (retired.isEmpty()) return this
-    val hidden = hashSetOf<String>()
+    if (retired.isEmpty() && removed.isEmpty()) return this
+    // Explicit removal evidence survives eviction, including IDs never imported locally.
+    val hidden = removed.toHashSet()
     for (run in runs) retired[run.id]?.let { fact ->
         require(fact.kind == RUN && fact.digest == run.digest())
         hidden.add(run.id)

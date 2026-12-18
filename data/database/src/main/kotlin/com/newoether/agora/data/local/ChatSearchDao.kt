@@ -26,7 +26,7 @@ internal const val CITATION_MESSAGE_PAGE_QUERY = """
     FROM messages m
     CROSS JOIN conversations c
     WHERE m.conversationId = c.id
-      AND c.taskId IS NULL
+      AND c.taskId IS NULL AND $VISIBLE_ALIASED_CONVERSATION
       AND c.parentConversationId IS NULL
       AND m.toolCallJson LIKE '%"type":"citation"%'
       AND m.participant = 'MODEL'
@@ -46,7 +46,7 @@ data class KeywordSearchRow(
 
 // Both ranking paths and final hydration share the same history visibility boundary.
 internal const val HISTORY_MESSAGE_ELIGIBILITY = """
-    c.taskId IS NULL AND c.parentConversationId IS NULL
+    c.taskId IS NULL AND $VISIBLE_ALIASED_CONVERSATION AND c.parentConversationId IS NULL
     AND m.participant IN ('USER', 'MODEL') AND m.text != ''
     AND substr(m.id, 1, 5) != 'tool_'
     AND substr(m.id, 1, 7) != 'result_'
@@ -190,7 +190,7 @@ interface ChatSearchDao : SemanticMetadataDao {
         CROSS JOIN semantic_sources s ON e.messageId = s.messageId
         CROSS JOIN conversations c ON s.conversationId = c.id
         WHERE e.id IN (:ids) AND e.modelId = :modelId AND $CURRENT_EMBEDDING
-          AND c.taskId IS NULL AND c.parentConversationId IS NULL
+          AND c.taskId IS NULL AND $VISIBLE_ALIASED_CONVERSATION AND c.parentConversationId IS NULL
           AND s.historyEligible = 1 AND s.searchLength >= :minimumTextLength
         ORDER BY e.id
         """,
@@ -211,7 +211,7 @@ interface ChatSearchDao : SemanticMetadataDao {
         LEFT JOIN messages m ON s.messageId IS NULL AND m.id = e.messageId
         CROSS JOIN conversations c ON c.id = COALESCE(s.conversationId, m.conversationId)
         WHERE e.id IN (:ids) AND e.modelId = :modelId AND $CURRENT_EMBEDDING
-          AND c.taskId IS NULL AND c.parentConversationId IS NULL
+          AND c.taskId IS NULL AND $VISIBLE_ALIASED_CONVERSATION AND c.parentConversationId IS NULL
           AND CASE WHEN s.messageId IS NOT NULL
               THEN s.historyEligible = 1 AND s.searchLength >= :minimumTextLength
               ELSE ($HISTORY_MESSAGE_ELIGIBILITY) AND LENGTH(m.text) >= :minimumTextLength END
@@ -233,7 +233,7 @@ interface ChatSearchDao : SemanticMetadataDao {
         CROSS JOIN conversations c ON s.conversationId = c.id
         CROSS JOIN messages f ON f.id = e.messageId
         WHERE e.id IN (:ids) AND e.modelId = :modelId AND $CURRENT_EMBEDDING
-          AND c.taskId IS NULL AND c.parentConversationId IS NULL
+          AND c.taskId IS NULL AND $VISIBLE_ALIASED_CONVERSATION AND c.parentConversationId IS NULL
           AND s.historyEligible = 1 AND s.searchLength >= :minimumTextLength
           AND $SEMANTIC_SEARCH_FILTER
         ORDER BY e.id
@@ -259,7 +259,7 @@ interface ChatSearchDao : SemanticMetadataDao {
         CROSS JOIN conversations c ON c.id = COALESCE(s.conversationId, m.conversationId)
         CROSS JOIN messages f ON f.id = e.messageId
         WHERE e.id IN (:ids) AND e.modelId = :modelId AND $CURRENT_EMBEDDING
-          AND c.taskId IS NULL AND c.parentConversationId IS NULL
+          AND c.taskId IS NULL AND $VISIBLE_ALIASED_CONVERSATION AND c.parentConversationId IS NULL
           AND CASE WHEN s.messageId IS NOT NULL
               THEN s.historyEligible = 1 AND s.searchLength >= :minimumTextLength
               ELSE ($HISTORY_MESSAGE_ELIGIBILITY) AND LENGTH(m.text) >= :minimumTextLength END
@@ -306,21 +306,21 @@ interface ChatSearchDao : SemanticMetadataDao {
     @Query("SELECT m.* FROM messages m INNER JOIN conversations c ON m.conversationId = c.id WHERE m.id IN (:ids) AND $HISTORY_MESSAGE_ELIGIBILITY")
     suspend fun getSearchableMessagesByIds(ids: List<String>): List<MessageEntity>
 
-    @Query("SELECT EXISTS(SELECT 1 FROM messages m INNER JOIN conversations c ON m.conversationId = c.id WHERE m.id = :messageId AND c.taskId IS NULL AND m.participant IN ('USER', 'MODEL') AND m.text != '' AND m.id NOT LIKE 'tool_%' AND m.id NOT LIKE 'result_%' AND m.id NOT LIKE 'compact_%')")
+    @Query("SELECT EXISTS(SELECT 1 FROM messages m INNER JOIN conversations c ON m.conversationId = c.id WHERE m.id = :messageId AND c.taskId IS NULL AND $VISIBLE_ALIASED_CONVERSATION AND m.participant IN ('USER', 'MODEL') AND m.text != '' AND m.id NOT LIKE 'tool_%' AND m.id NOT LIKE 'result_%' AND m.id NOT LIKE 'compact_%')")
     suspend fun isMessageSearchable(messageId: String): Boolean
 
-    @Query("SELECT * FROM conversations WHERE id = :conversationId AND taskId IS NULL AND (parentConversationId IS NULL OR parentConversationId = :ownerConversationId)")
+    @Query("SELECT * FROM conversations WHERE id = :conversationId AND $VISIBLE_CONVERSATION AND taskId IS NULL AND (parentConversationId IS NULL OR parentConversationId = :ownerConversationId)")
     suspend fun getSearchableConversation(conversationId: String, ownerConversationId: String? = null): ChatEntity?
 
 
-    @Query("SELECT COUNT(*) FROM conversations WHERE taskId IS NULL AND parentConversationId IS NULL")
+    @Query("SELECT COUNT(*) FROM conversations WHERE taskId IS NULL AND parentConversationId IS NULL AND $VISIBLE_CONVERSATION")
     suspend fun getSearchableConversationCount(): Int
 
     @Query(
         """
         SELECT *
         FROM conversations
-        WHERE taskId IS NULL AND parentConversationId IS NULL
+        WHERE taskId IS NULL AND parentConversationId IS NULL AND $VISIBLE_CONVERSATION
         ORDER BY lastUpdated ASC, id ASC
         LIMIT :limit OFFSET :offset
         """
@@ -334,7 +334,7 @@ interface ChatSearchDao : SemanticMetadataDao {
         """
         SELECT *
         FROM conversations
-        WHERE taskId IS NULL AND parentConversationId IS NULL
+        WHERE taskId IS NULL AND parentConversationId IS NULL AND $VISIBLE_CONVERSATION
         ORDER BY lastUpdated DESC, id DESC
         LIMIT :limit OFFSET :offset
         """

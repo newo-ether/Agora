@@ -10,6 +10,7 @@ import com.newoether.agora.data.local.SyncFact
 import com.newoether.agora.data.local.SyncDetail
 import com.newoether.agora.data.local.SyncMessageRow
 import com.newoether.agora.data.local.SyncRoot
+import com.newoether.agora.data.local.SyncLifecycle
 import com.newoether.agora.data.local.encodeSelectionMap
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.MessageStatus
@@ -54,6 +55,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
 
     suspend fun canReceiveFull(pair: String, root: String): Boolean {
         require(validId(pair) && validId(root))
+        if (!PeerLifecycle(database).canSyncRoot(pair, root)) return false
         val binding = sync.binding(root) ?: return true
         return binding.pair == pair && binding.conversationId != null && binding.full
     }
@@ -68,8 +70,9 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             check(sync.local(conversationId) == expected)
             val binding = SyncRoot(expected?.root ?: freshId(), pair, conversationId, allowFull)
             if (expected == null) {
-                checkNotNull(dao.getConversation(conversationId)) { "Conversation unavailable." }
+                val chat = checkNotNull(dao.getConversation(conversationId)) { "Conversation unavailable." }
                 sync.bind(binding)
+                initialize(binding, chat, local = true)
             } else if (!expected.full && full) check(sync.upgrade(binding.root) == 1)
             snapshot(binding, media)
             binding.root
@@ -81,13 +84,29 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         require(validId(pair))
         check(database.inTransaction()) { "A new chat grant must belong to the admission transaction." }
         val root = freshId()
-        sync.bind(SyncRoot(root, pair, conversationId, full = true))
+        val binding = SyncRoot(root, pair, conversationId, full = true)
+        sync.bind(binding)
+        initialize(binding, checkNotNull(dao.getConversation(conversationId)), local = true)
         return root
+    }
+
+    private suspend fun initialize(binding: SyncRoot, chat: ChatEntity, local: Boolean) {
+        val old = sync.state(binding.root)
+        check(old == null || old.mode == "reopening" && old.pair == binding.pair)
+        val initial = PeerMetadata.initial(binding.root, chat.title, chat.isPinned, local)
+        val state = old?.wire?.let(PeerMetadata::decode) ?: initial
+        sync.saveState(SyncLifecycle(binding.root, binding.pair, chat.id, "active", state.encode()))
+        if (old != null) sync.applyLabels(chat.id, state.title!!.value, state.pin!!.value, System.currentTimeMillis())
     }
 
     suspend fun unshare(pair: String, conversationId: String) {
         require(validId(pair))
         database.withTransaction {
+            sync.local(conversationId)?.takeIf { it.pair == pair }?.let {
+                check(!sync.isHidden(conversationId))
+                sync.clearState(it.root)
+                sync.clearRemoved(it.root)
+            }
             sync.retire(pair, conversationId)
             sync.purgeRetiredDetails()
         }
@@ -96,6 +115,8 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
     suspend fun forget(pair: String) {
         require(validId(pair))
         database.withTransaction {
+            check(!sync.hasRetainedTrash(pair)) { "Resolve shared Trash and recoveries before forgetting this device." }
+            sync.forgetState(pair)
             sync.retirePair(pair)
             sync.purgeRetiredDetails()
         }
@@ -110,6 +131,8 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
     // Revalidate a single grant rather than loading every root before each file chunk.
     suspend fun isShared(pair: String, root: String): Boolean {
         require(validId(pair) && validId(root))
+        if (sync.state(root)?.mode == "empty") return false
+        if (!PeerLifecycle(database).canSyncRoot(pair, root)) return false
         val grant = sync.binding(root) ?: return false
         return grant.pair == pair && grant.conversationId != null
     }
@@ -124,10 +147,11 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
     suspend fun exportRoot(pair: String, root: String, failure: (String) -> Unit): SyncChat? {
         require(validId(pair) && validId(root))
         return try {
+            if (!isShared(pair, root)) return null
             val expected = sync.binding(root)?.takeIf { it.pair == pair && it.conversationId != null } ?: return null
             val media = prepareLocal(expected.conversationId.takeIf { expected.full })
             database.withTransaction {
-                if (sync.binding(root) == expected) snapshot(expected, media) else null
+                if (sync.binding(root) == expected && isShared(pair, root)) snapshot(expected, media) else null
             }
         } catch (error: UnsupportedHistory) {
             failure(error.code)
@@ -141,7 +165,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         }
     }
 
-    private suspend fun prepareLocal(id: String?): LocalMedia = withContext(Dispatchers.IO) {
+    internal suspend fun prepareLocal(id: String?): LocalMedia = withContext(Dispatchers.IO) {
         val media = LocalMedia(context)
         if (id != null) {
             preflight(id, true)
@@ -276,6 +300,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
 
     suspend fun apply(pair: String, chat: SyncChat): Boolean {
         require(validId(pair))
+        check(PeerLifecycle(database).canSyncRoot(pair, chat.root))
         val incoming = chat.copy(
             runs = chat.runs.toList(), messages = chat.messages.toList(), blobs = chat.blobs.toList(),
         )
@@ -290,7 +315,8 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                 segment.toolRoundId == null || content[segment.toolRoundId]?.kind == "tool"
             })
         }
-        val localMedia = prepareLocal(before?.conversationId?.takeIf { before.full })
+        val empty = sync.state(chat.root)?.mode == "empty"
+        val localMedia = prepareLocal(before?.conversationId?.takeIf { before.full && !empty })
         val media = IncomingMedia(context, pair)
         return withContext(Dispatchers.IO) {
             try {
@@ -317,13 +343,19 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         localMedia: LocalMedia,
         media: IncomingMedia,
     ): Boolean = database.withTransaction {
+        check(PeerLifecycle(database).canSyncRoot(pair, offered.root))
         val binding = sync.binding(offered.root)
         require(binding == before) {
             "Conversation no longer shared with this device."
         }
-        val local = binding?.let { snapshot(it, localMedia) }
+        val state = sync.state(offered.root)
+        val local = binding?.let {
+            if (state?.mode == "empty") SyncChat(offered.root, "", emptyList(), emptyList(), full = true)
+            else snapshot(it, localMedia)
+        }
         val known = sync.facts(offered.root)
-        val incoming = offered.withoutRetiredHistory(local, known)
+        val removed = state?.wire?.let(PeerMetadata::decode)?.removed.orEmpty()
+        val incoming = offered.withoutRetiredHistory(local, known, removed)
         val existingRuns = local?.runs.orEmpty().associateBy { it.id }
         val existingMessages = local?.messages.orEmpty().associateBy { it.id }
         for (run in offered.runs) require(existingRuns[run.id]?.equals(run) != false)
@@ -380,9 +412,19 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                 selectedBranchesJson = initialSelections(selectionOrder, messageMap, SyncMessage::id, SyncMessage::parentId),
                 selectedRunBranchesJson = initialSelections(runs, runMap, SyncRun::id, SyncRun::parentId),
             ))
-            sync.bind(SyncRoot(incoming.root, pair, conversationId, incoming.full))
+            val created = SyncRoot(incoming.root, pair, conversationId, incoming.full)
+            sync.bind(created)
+            initialize(created, checkNotNull(dao.getConversation(conversationId)), local = false)
         } else {
-            check(dao.touchConversationData(conversationId, now) == 1)
+            if (state?.mode == "empty") {
+                sync.saveState(state.copy(mode = "active"))
+                check(dao.updateSelectionsForRunDeletion(
+                    conversationId,
+                    initialSelections(selectionOrder, messageMap, SyncMessage::id, SyncMessage::parentId),
+                    initialSelections(runs, runMap, SyncRun::id, SyncRun::parentId),
+                    now,
+                ) == 1)
+            } else check(dao.touchConversationData(conversationId, now) == 1)
         }
         for (run in runs) {
             if (run.id in existingRuns) continue

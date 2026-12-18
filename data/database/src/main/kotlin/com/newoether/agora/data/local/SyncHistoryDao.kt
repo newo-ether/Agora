@@ -87,15 +87,16 @@ data class SyncMessageRow(
 data class ShareStamp(val conversationId: String, val root: String, val full: Boolean, val dataChangedAt: Long)
 
 @Dao
-interface SyncHistoryDao {
+interface SyncHistoryDao : SyncLifecycleDao {
     @Query("""
         SELECT c.id AS conversationId, s.root, s.full, c.dataChangedAt
         FROM sync_roots s JOIN conversations c ON c.id = s.conversationId
-        WHERE s.pair = :pair ORDER BY s.root
+        WHERE s.pair = :pair AND $VISIBLE_ALIASED_CONVERSATION ORDER BY s.root
     """)
     fun watchShares(pair: String): kotlinx.coroutines.flow.Flow<List<ShareStamp>>
 
-    @Query("SELECT * FROM sync_roots WHERE pair = :pair AND conversationId IS NOT NULL ORDER BY root")
+    @Query("SELECT * FROM sync_roots WHERE pair = :pair AND conversationId IS NOT NULL " +
+        "AND root NOT IN (SELECT root FROM sync_lifecycle WHERE mode NOT IN ('active','paused')) ORDER BY root")
     suspend fun active(pair: String): List<SyncRoot>
 
     @Query("UPDATE sync_roots SET full = 1 WHERE pair = :pair AND conversationId IS NOT NULL AND full = 0")

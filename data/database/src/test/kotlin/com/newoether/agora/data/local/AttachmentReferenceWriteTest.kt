@@ -104,6 +104,8 @@ class AttachmentReferenceWriteTest {
         val raw = database.openHelper.writableDatabase
         raw.beginTransaction()
         try {
+            raw.execSQL("DROP TABLE sync_lifecycle")
+            raw.execSQL("DROP TABLE sync_removed")
             raw.execSQL("DROP TABLE sync_details")
             raw.execSQL("DROP TABLE sync_facts")
             raw.execSQL("DROP TABLE sync_roots")
@@ -145,6 +147,8 @@ class AttachmentReferenceWriteTest {
                 raw.execSQL("CREATE TRIGGER attachment_refs_${table}_update AFTER UPDATE OF ${columns.joinToString(",")} ON $table WHEN $changed BEGIN $mark END")
             }
             // The fixture starts from today's schema. The v45 installation had no sync tables.
+            raw.execSQL("DROP TABLE sync_lifecycle")
+            raw.execSQL("DROP TABLE sync_removed")
             raw.execSQL("DROP TABLE sync_details")
             raw.execSQL("DROP TABLE sync_facts")
             raw.execSQL("DROP TABLE sync_roots")

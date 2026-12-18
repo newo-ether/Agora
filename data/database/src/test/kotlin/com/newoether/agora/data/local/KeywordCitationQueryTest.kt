@@ -21,6 +21,8 @@ class KeywordCitationQueryTest {
         database = SQLiteDatabase.create(null)
         database.execSQL("CREATE TABLE conversations (id TEXT PRIMARY KEY, taskId TEXT, parentConversationId TEXT)")
         database.execSQL("CREATE INDEX index_conversations_taskId ON conversations(taskId)")
+        database.execSQL("CREATE TABLE sync_lifecycle (root TEXT PRIMARY KEY, conversationId TEXT, mode TEXT)")
+        database.execSQL("CREATE INDEX index_sync_lifecycle_conversationId ON sync_lifecycle(conversationId)")
         database.execSQL("CREATE TABLE messages (id TEXT PRIMARY KEY, conversationId TEXT, participant TEXT, toolCallJson TEXT)")
         database.execSQL("CREATE INDEX index_messages_conversationId ON messages(conversationId)")
         database.execSQL("INSERT INTO conversations VALUES ('root', NULL, NULL), ('task', 'scheduled', NULL), ('child', NULL, 'root')")
@@ -64,6 +66,15 @@ class KeywordCitationQueryTest {
         assertFalse(instructions.toString(), instructions.any {
             it == "Sort" || it == "SorterOpen" || it == "SorterSort"
         })
+    }
+
+    @Test
+    fun hiddenHistoryIsNotSearchableUntilRestored() {
+        insert("a", "root", "MODEL", "[{\"type\":\"citation\"}]")
+        database.execSQL("INSERT INTO sync_lifecycle VALUES ('key', 'root', 'trash')")
+        assertTrue(page("", 2).isEmpty())
+        database.execSQL("UPDATE sync_lifecycle SET mode='active'")
+        assertEquals(listOf("a"), page("", 2))
     }
 
     @Test
