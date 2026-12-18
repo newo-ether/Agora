@@ -1,4 +1,6 @@
-* Use the optional Linux sandbox with local attachments. Shared storage requires a separate switch and Android permission.
+* Pair with Agora Desktop for Windows to sync selected chats, branches, tool history and attachments. New chats stay local by default.
+* Use the optional Linux sandbox with attachments. Shared storage needs separate permission.
 * Toggle Thinking directly on models without effort levels.
 * Choose Vision downloads separately and see the extra space required.
 * Keep reasoning and template markers out of generated titles.
+* Improve semantic search, backups and scheduled tasks.

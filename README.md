@@ -9,7 +9,7 @@
   [![Platform: Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://developer.android.com)
   [![Kotlin](https://img.shields.io/badge/Kotlin-Native-blue.svg)](https://kotlinlang.org/)
 
-  [Website](https://agora.newoether.com) · [User Manual](https://newo-ether.github.io/Agora/) · [Agora Desktop](https://github.com/newo-ether/AgoraDesktop) (in development)
+  [Website](https://agora.newoether.com) · [User Manual](https://newo-ether.github.io/Agora/) · [**Get Agora Desktop for Windows**](https://github.com/newo-ether/AgoraDesktop/releases/latest)
 
   <img src="assets/feature_graphic.png" alt="Agora — A BYOK AI app that takes back your data sovereignty." width="100%" />
 </div>
@@ -27,8 +27,18 @@
 [![Google Play](https://img.shields.io/badge/Google_Play-Install-blue?logo=google-play)](https://play.google.com/store/apps/details?id=com.newoether.agora)
 &nbsp;&nbsp;
 [![GitHub Releases](https://img.shields.io/badge/GitHub-Releases-blue?logo=github)](https://github.com/newo-ether/Agora/releases)
+&nbsp;&nbsp;
+[![Agora Desktop for Windows x64](https://img.shields.io/badge/Windows_x64-Agora_Desktop-0078D4)](https://github.com/newo-ether/AgoraDesktop/releases/latest)
 
 Agora is an open-source Android client for using your own model accounts and endpoints. It stores conversations locally, sends model requests directly to the selected provider, supports non-linear message branches and Context Compact, and can extend agent runs with MCP, automation, search, memory, local models, and remote shell tools.
+
+### Continue a conversation on Windows
+
+[**Download Agora Desktop for Windows x64**](https://github.com/newo-ether/AgoraDesktop/releases/latest) to pick up a chat on your PC, including branches, tool history and attachments. Device Sync connects one Android device and one Windows PC directly over a private network with end-to-end encryption.
+
+Open **Settings → Device Sync** on both devices. Choose **Pair Device** on Windows, scan the QR code on Android and compare the codes before approving. Turn on **Sync Chat** for an existing conversation, or enable **Sync New Chats** on either device for future chats created there. Both devices need to be reachable for changes to transfer.
+
+[Desktop setup and source code](https://github.com/newo-ether/AgoraDesktop)
 
 ## Screenshots
 
