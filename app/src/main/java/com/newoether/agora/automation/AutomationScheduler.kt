@@ -37,6 +37,7 @@ class AutomationScheduler(
     private val taskRepository: TaskRepository,
     private val settings: SettingsRepository,
     private val scope: CoroutineScope,
+    private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     private data class Snapshot(
         val tasks: List<TaskEntity>,
@@ -90,7 +91,7 @@ class AutomationScheduler(
         var tasks = taskRepository.getAllTasks().first()
         var loops = taskRepository.observeActiveLoops().first()
         if (recalculateForClockChange) {
-            val now = System.currentTimeMillis()
+            val now = nowMillis()
             // A one-shot's instant is absolute, so a clock/timezone change must not move it —
             // only cron occurrences are re-derived from the new wall clock.
             tasks.filter { it.enabled && it.cronExpr.isNotBlank() }.forEach { task ->
@@ -124,19 +125,21 @@ class AutomationScheduler(
     }
 
     private suspend fun reschedule(snapshot: Snapshot) = schedulingMutex.withLock {
-        val now = System.currentTimeMillis()
+        val now = nowMillis()
         val useExact = snapshot.exactRequested && canScheduleExactAlarms()
 
         val activeTasks = snapshot.tasks.filter {
             it.enabled && it.name.isNotBlank() && it.prompt.isNotBlank() && when (val runAt = it.runAt) {
                 null -> it.cronExpr.isNotBlank() && CronExpression.isValid(it.cronExpr)
-                // One-shot: armable only while its instant is still ahead of us.
-                else -> runAt > now
+                // Doze can delay an armed one-shot past its due time. A Room or foreground
+                // emission must not cancel that pending broadcast while it is still valid.
+                else -> runAt > now || (it.nextRunAt == runAt && armedTasks[it.id]?.logicalFireAt == runAt)
             }
         }
         val activeTaskIds = activeTasks.mapTo(mutableSetOf()) { it.id }
         (armedTasks.keys - activeTaskIds).toList().forEach(::cancelTaskLocked)
         activeTasks.forEach { task ->
+            if (task.runAt?.let { it <= now } == true) return@forEach
             // nextRunAt may be 0 for an enabled task if a prior path cleared it without recomputing
             // (e.g. a future bug or a manual edit). Arm from cron in that case, and persist the
             // computed value so executeById's stale check matches and the alarm doesn't fire into
@@ -150,11 +153,11 @@ class AutomationScheduler(
             if (armedTasks[task.id] == desired) return@forEach
 
             val actualFireAt = logicalFireAt.coerceAtLeast(now + MIN_TRIGGER_DELAY_MS)
-            if (arm(actualFireAt, taskPendingIntent(task.id, logicalFireAt), useExact)) {
-                armedTasks[task.id] = desired
+            arm(actualFireAt, taskPendingIntent(task.id, logicalFireAt), desired, armedTasks[task.id])?.let { actual ->
+                armedTasks[task.id] = actual
                 DebugLog.d(
                     "AutomationScheduler",
-                    "armed task=${task.id} logical=$logicalFireAt actual=$actualFireAt exact=$useExact",
+                    "armed task=${task.id} logical=$logicalFireAt actual=$actualFireAt exact=${actual.exact}",
                 )
             }
         }
@@ -177,36 +180,45 @@ class AutomationScheduler(
             if (armedLoops[loop.conversationId] == desired) return@forEach
 
             val actualFireAt = logicalFireAt.coerceAtLeast(now + MIN_TRIGGER_DELAY_MS)
-            if (arm(actualFireAt, loopPendingIntent(loop.conversationId, logicalFireAt), useExact)) {
-                armedLoops[loop.conversationId] = desired
+            arm(
+                actualFireAt, loopPendingIntent(loop.conversationId, logicalFireAt),
+                desired, armedLoops[loop.conversationId],
+            )?.let { actual ->
+                armedLoops[loop.conversationId] = actual
                 DebugLog.d(
                     "AutomationScheduler",
-                    "armed loop=${loop.conversationId} logical=$logicalFireAt actual=$actualFireAt exact=$useExact",
+                    "armed loop=${loop.conversationId} logical=$logicalFireAt actual=$actualFireAt exact=${actual.exact}",
                 )
             }
         }
     }
 
-    private fun arm(triggerAt: Long, pendingIntent: PendingIntent, exact: Boolean): Boolean = try {
-        if (exact) {
+    private fun arm(
+        triggerAt: Long,
+        pendingIntent: PendingIntent,
+        desired: ArmedAlarm,
+        previous: ArmedAlarm?,
+    ): ArmedAlarm? = try {
+        if (desired.exact) {
             alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
         } else {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
         }
-        true
+        desired
     } catch (e: SecurityException) {
-        // Permission can be revoked between canScheduleExactAlarms() and setExact().
-        DebugLog.w("AutomationScheduler", "Exact alarm permission changed; using inexact", e)
-        try {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
-            true
-        } catch (fallback: RuntimeException) {
-            DebugLog.e("AutomationScheduler", "Failed to arm fallback alarm", fallback)
-            false
+        // Permission can change between the capability check and setExact(). Remember what
+        // Android accepted so the permission-granted refresh can upgrade the same occurrence.
+        if (desired.exact) {
+            DebugLog.w("AutomationScheduler", "Exact alarm permission changed; using inexact", e)
+            val fallback = desired.copy(exact = false)
+            if (previous == fallback) previous else arm(triggerAt, pendingIntent, fallback, previous)
+        } else {
+            DebugLog.e("AutomationScheduler", "Failed to arm inexact alarm", e)
+            null
         }
     } catch (e: RuntimeException) {
         DebugLog.e("AutomationScheduler", "Failed to arm alarm", e)
-        false
+        null
     }
 
     fun canScheduleExactAlarms(): Boolean =
@@ -244,7 +256,7 @@ class AutomationScheduler(
         if (foregroundLoopTimers[conversationId]?.logicalFireAt == logicalFireAt) return
         cancelForegroundLoopTimerLocked(conversationId)
         val job = scope.launch {
-            delay((logicalFireAt - System.currentTimeMillis()).coerceAtLeast(MIN_TRIGGER_DELAY_MS))
+            delay((logicalFireAt - nowMillis()).coerceAtLeast(MIN_TRIGGER_DELAY_MS))
             schedulingMutex.withLock {
                 val current = foregroundLoopTimers[conversationId]
                 if (
