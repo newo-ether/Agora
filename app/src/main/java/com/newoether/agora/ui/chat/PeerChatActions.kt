@@ -2,7 +2,6 @@ package com.newoether.agora.ui.chat
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Info
@@ -15,9 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import com.newoether.agora.R
@@ -31,20 +28,6 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-
-@Composable
-internal fun NewChatAudience(draft: PeerNewChatScope) {
-    val choice = draft.state.collectAsState().value ?: return
-    if (!choice.enabled && !choice.review) return
-    Text(
-        if (choice.review) stringResource(R.string.peer_review) else choice.device,
-        style = MaterialTheme.typography.labelMedium,
-        color = if (choice.review) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.widthIn(max = 144.dp),
-    )
-}
 
 @Composable
 internal fun NewChatSyncItem(draft: PeerNewChatScope, editable: Boolean, dismiss: () -> Unit) {

@@ -333,6 +333,7 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
   function submit() {
     if (actionable) {
       if (stop && !busy) sync.stopGeneration();
+      else if (!waiting && state.openId == null && state.composer.newChatSync?.review) sync.notify(t.reviewSync);
       else sync.submit();
     }
   }

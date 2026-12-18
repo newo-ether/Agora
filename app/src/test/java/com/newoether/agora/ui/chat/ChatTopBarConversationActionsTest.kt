@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.R
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
@@ -70,17 +71,16 @@ class ChatTopBarConversationActionsTest {
     }
 
     @Test
-    fun newChatWelcomeHidesLocalScopeAndRetainsDeliveryAndReviewHints() {
-        val scope = mockk<PeerNewChatScope>()
-        val state = MutableStateFlow<NewChatSync?>(NewChatSync(false, true, "Desktop A", false))
-        every { scope.state } returns state
-        content { NewChatAudience(scope) }
+    fun welcomeOnlyRendersTheGreeting() {
+        content {
+            ChatWelcomeContent(
+                bottomBarHeight = 0.dp, windowHeightDp = 600f, topBarH = 60.dp, newChatEntryId = 2,
+                newChatMotion = NewChatMotionPolicy(animateBackground = false, animateWelcomeText = false),
+            )
+        }
+        compose.onNodeWithText(label(R.string.welcome_to_agora)).assertExists()
         compose.onNodeWithText(label(R.string.peer_local)).assertDoesNotExist()
-        compose.onNodeWithText("Desktop A").assertDoesNotExist()
-        state.value = NewChatSync(true, true, "Desktop A", false)
-        compose.onNodeWithText("Desktop A").assertExists()
-        state.value = NewChatSync(true, false, "Desktop A", true)
-        compose.onNodeWithText(label(R.string.peer_review)).assertExists()
+        compose.onNodeWithText(label(R.string.peer_review)).assertDoesNotExist()
     }
 
     @Test

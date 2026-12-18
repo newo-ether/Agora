@@ -35,20 +35,18 @@ const WELCOME_GLYPH_STEP_MS = 100;
 // shows it static on every later visit.
 let welcomeTyped = false;
 
-function ChatWelcome({ reduceMotion, scope }) {
-  const audience = scope?.review ? t.reviewSync : scope?.enabled ? scope.device : "";
+function ChatWelcome({ reduceMotion }) {
   const typing = !reduceMotion && !welcomeTyped;
   welcomeTyped = true;
   // role="img" keeps the glyph-split spans out of the accessibility tree as one name.
   return html`
     <div class=${`chat-welcome welcome-enters ${typing ? "welcome-typing" : ""}`} role="img"
-      aria-label=${audience ? t.welcome + " · " + audience : t.welcome}>
+      aria-label=${t.welcome}>
       <span class="welcome-mark">${icon(ICON_WEB)}</span>
       <span class="welcome-text">${[...t.welcome].map((glyph, index) => html`<span
         class="welcome-glyph" style=${typing
           ? { animationDelay: `${(index + 1) * WELCOME_GLYPH_STEP_MS}ms` }
           : null}>${glyph}</span>`)}</span>
-      ${audience && html`<span class="welcome-audience">${audience}</span>`}
     </div>`;
 }
 
@@ -734,7 +732,7 @@ export function MessageList({ state, label, onPageAction }) {
         refreshBottom.current?.();
         pageAtEdge.current?.();
       }}>
-      ${showWelcome ? html`<${ChatWelcome} scope=${state.composer?.newChatSync} reduceMotion=${!!state.display?.reduceMotion} />`
+      ${showWelcome ? html`<${ChatWelcome} reduceMotion=${!!state.display?.reduceMotion} />`
         : html`<div class="message-column">
         <${PageProgress} key="older-page" edge="older" active=${!covered && !!loading && loading < 0 && pageLoading} />
         ${renderedPath.map((entry, index) => html`

@@ -78,9 +78,10 @@ Each conversation switch updates sharing directly. Forgetting the paired
 device still requires a separate confirmation.
 
 Sync New Chats starts off independently on each device. Enabling it affects
-only future ordinary chats. New Chat shows the audience and offers a per-draft
-override. The first accepted input and the full-history grant commit in one
-transaction. A pause or a different pairing requires reviewing an existing
+only future ordinary chats. The New Chat menu shows the audience and lets
+you override it for this draft. The title bar and welcome message contain
+no device label. The first accepted input and the full-history grant commit
+in one transaction. A pause or a different pairing requires reviewing an existing
 shared draft. A network outage preserves the selection. The drawer offers
 sharing controls and per-chat details with retry.
 

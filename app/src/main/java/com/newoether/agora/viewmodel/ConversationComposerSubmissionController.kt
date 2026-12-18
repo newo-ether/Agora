@@ -67,6 +67,7 @@ internal class ConversationComposerSubmissionController(
     ) -> Unit = { _, _ -> },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val peerDraft: PeerNewChatScope? = null,
+    private val onSyncReviewRequired: () -> Unit = {},
 ) {
     private class OwnerSubmission {
         val state = MutableStateFlow(ConversationComposerSubmissionSnapshot())
@@ -141,7 +142,10 @@ internal class ConversationComposerSubmissionController(
         inlineAttachments: List<SelectedAttachment> = emptyList(),
     ): Boolean {
         val destination = captureTarget(ownerId) ?: return false
-        val target = if (peerDraft == null) destination else peerDraft.capture(destination) ?: return false
+        val target = if (peerDraft == null) destination else peerDraft.capture(destination) ?: run {
+            onSyncReviewRequired()
+            return false
+        }
         val owner = owner(ownerId)
         val request = synchronized(owner) {
             if (owner.request != null) return false

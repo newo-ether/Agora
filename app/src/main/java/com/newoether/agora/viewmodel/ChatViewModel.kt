@@ -596,13 +596,13 @@ class ChatViewModel(
         )
     }
 
-    private val generationController: MessageGenerationController
-        get() = chatRuntime.messageGeneration
+    private val generationController: MessageGenerationController get() = chatRuntime.messageGeneration
     internal val conversationComposerSubmission by lazy {
         ConversationComposerSubmissionController(
             scope = viewModelScope,
             composers = conversationComposer,
             peerDraft = conversationComposer.peerDraft,
+            onSyncReviewRequired = { emitSnackbar(appContext.getString(R.string.peer_review)) },
             drafts = composerDrafts,
             captureTarget = { ownerId ->
                 generationController.captureForegroundSendTarget(

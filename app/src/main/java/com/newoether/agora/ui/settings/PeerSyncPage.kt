@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -364,7 +363,7 @@ internal fun PeerChatContent(
                 SettingsItem(
                     headlineContent = { Text(stringResource(R.string.conversations)) },
                     supportingContent = { Text(stringResource(R.string.tool_listed_no_conversations)) },
-                    leadingContent = { PeerIcon(Icons.AutoMirrored.Rounded.Chat) },
+                    leadingContent = { PeerIcon(Icons.Rounded.ChatBubbleOutline) },
                 )
             }
         }
@@ -399,7 +398,7 @@ private fun PeerChatRow(chat: ChatConversation, mode: PeerSharing, status: Strin
                 Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
-        leadingContent = { PeerIcon(Icons.AutoMirrored.Rounded.Chat) },
+        leadingContent = { PeerIcon(Icons.Rounded.ChatBubbleOutline) },
         trailingContent = {
             Switch(checked = enabled, onCheckedChange = null)
         },
