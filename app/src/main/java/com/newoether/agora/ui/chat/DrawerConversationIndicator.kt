@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -80,7 +81,13 @@ internal fun Map<String?, InteractionKind>.drawerInteraction(id: String): Intera
     else this[id] ?: this[null]
 
 @Composable
-internal fun DrawerStatus(indicator: DrawerConversationIndicator, tint: Color) {
+internal fun DrawerStatus(indicator: DrawerConversationIndicator, tint: Color, besideLabel: Boolean = false) {
+    if (besideLabel) {
+        Box(Modifier.size(18.dp), contentAlignment = Alignment.CenterEnd) {
+            IndicatorContent(indicator, tint)
+        }
+        return
+    }
     val width = animateDpAsState(
         if (indicator == DrawerConversationIndicator.NONE) 0.dp else 26.dp,
         animationSpec = tween(200),
@@ -99,7 +106,7 @@ internal fun DrawerStatus(indicator: DrawerConversationIndicator, tint: Color) {
 private fun IndicatorContent(indicator: DrawerConversationIndicator, tint: Color) {
     AnimatedVisibility(indicator == DrawerConversationIndicator.GENERATING,
         enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
-        MotionAwareCircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = tint)
+        MotionAwareCircularProgressIndicator(Modifier.size(18.dp).testTag("DrawerGenerating"), strokeWidth = 2.dp, color = tint)
     }
     AnimatedVisibility(indicator == DrawerConversationIndicator.QUESTION || indicator == DrawerConversationIndicator.APPROVAL,
         enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {

@@ -1,13 +1,16 @@
 package com.newoether.agora.ui.chat
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -38,8 +41,6 @@ internal fun DrawerTrailingStatus(status: String?, indicator: DrawerConversation
         DrawerStatus(indicator, tint)
         return
     }
-    // Keep the title and status bounds unchanged while indicators or labels crossfade.
-    Box(Modifier.width(26.dp)) { DrawerStatus(indicator, tint) }
     val label = when (status) {
         "Waiting for desktop", "Waiting for phone", "Some chats pending" -> R.string.peer_pending_chat
         "Transferring attachments", "Connecting" -> R.string.peer_syncing
@@ -47,15 +48,23 @@ internal fun DrawerTrailingStatus(status: String?, indicator: DrawerConversation
         "Missing attachment", "History limit", "Unsupported history" -> R.string.peer_blocked
         else -> peerStatus(status)
     }
-    IdentityLabelCrossfade(label, Modifier.padding(start = 6.dp).width(88.dp)) {
-        Text(
-            text = stringResource(it),
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.End,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = tint,
-        )
+    // Reserve the same title space, but align each fading indicator/label pair as a unit.
+    IdentityLabelCrossfade(label, Modifier.width(120.dp)) { textId ->
+        Row(
+            Modifier.fillMaxWidth().padding(start = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DrawerStatus(indicator, tint, besideLabel = true)
+            Text(
+                text = stringResource(textId),
+                modifier = Modifier.widthIn(max = 88.dp),
+                textAlign = TextAlign.End,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = tint,
+            )
+        }
     }
 }
