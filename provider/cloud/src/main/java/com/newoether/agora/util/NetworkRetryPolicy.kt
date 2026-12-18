@@ -41,6 +41,8 @@ object NetworkRetryPolicy {
         "connection reset", "connection aborted", "broken pipe", "connection shutdown",
         "ssl peer shut down incorrectly", "connection closed by peer", "unexpected eof",
         "stream was reset", "protocol_error", "refused_stream", "timed out", "timeout",
+        // OkHttp replaces EOF before the first HTTP/2 frame header with a plain IOException.
+        "required settings preface not received",
         "the server response could not be read", "incomplete encrypted event line",
     )
 

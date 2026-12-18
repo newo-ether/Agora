@@ -39,6 +39,19 @@ class NetworkRetryPolicyTest {
     }
 
     @Test
+    fun missingHttp2SettingsIsTransientButCannotProveAWriteWasNotSent() {
+        val detail = "Required SETTINGS preface not received"
+        val failure = IOException(detail)
+        assertTrue(NetworkRetryPolicy.isTransient(failure))
+        assertTrue(NetworkRetryPolicy.isTransient(IOException("stream failed", failure)))
+        assertFalse(NetworkRequestProgress().canRetryWrite(failure))
+        assertFalse(NetworkRetryPolicy.isTransient(IOException(detail, CertificateException())))
+        assertFalse(NetworkRetryPolicy.isTransient(IOException(detail, CancellationException())))
+        assertFalse(NetworkRetryPolicy.isTransient(NetworkHttpException(401, null, detail)))
+        assertFalse(NetworkRetryPolicy.isTransient(IOException("Expected a SETTINGS frame but was DATA")))
+    }
+
+    @Test
     fun causeCyclesAreBoundedAndSideEffectsReplayOnlyUnansweredFailures() {
         val first = IOException("first")
         val second = IOException("second", first)
