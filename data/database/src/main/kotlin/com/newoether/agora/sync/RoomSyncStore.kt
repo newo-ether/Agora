@@ -125,6 +125,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
     /** Only after explicit Forget when the single pairing credential cannot be opened. */
     suspend fun forgetLostIdentity() = database.withTransaction {
         sync.retireOrphanedBindings()
+        sync.detachLostIdentityState()
         sync.purgeRetiredDetails()
     }
 

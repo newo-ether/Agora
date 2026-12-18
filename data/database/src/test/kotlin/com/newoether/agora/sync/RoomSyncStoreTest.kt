@@ -200,6 +200,36 @@ class RoomSyncStoreTest {
         }
     }
 
+    @Test fun explicitForgetAfterKeyLossReleasesTrashAndRecoveryOnlyToLocalHistory() = runBlocking {
+        database().use { db ->
+            val store = RoomSyncStore(db)
+            val life = PeerLifecycle(db)
+            val source = history()
+            store.apply(pair, source)
+            val originalId = store.shared(pair).keys.single()
+            // The peer never saw the reply. It belongs in a separate local recovery.
+            val tombstone = PeerMetadata(root, null, null, System.currentTimeMillis(), false, listOf(user), emptyList())
+            assertTrue(life.apply(pair, root, tombstone.encode()))
+            val recoveryId = checkNotNull(life.list(pair).single { it.recovery }.conversationId)
+            assertNull(db.chatDao().getConversation(originalId))
+            assertNull(db.chatDao().getConversation(recoveryId))
+            assertTrue(runCatching { store.forget(pair) }.isFailure)
+
+            repeat(2) { store.forgetLostIdentity() }
+            assertNotNull(db.chatDao().getConversation(originalId))
+            assertNotNull(db.chatDao().getConversation(recoveryId))
+            assertEquals(setOf(originalId, recoveryId), db.chatDao().getAllConversationIds().toSet())
+            assertEquals(2, db.syncHistoryDao().messageCount(originalId))
+            assertEquals(1, db.syncHistoryDao().messageCount(recoveryId))
+            assertTrue(life.export(pair).isEmpty())
+            assertTrue(store.export(other).isEmpty())
+            assertFalse(life.canSyncRoot(pair, root))
+            assertTrue(runCatching { store.apply(other, source) }.isFailure)
+            assertNotEquals(root, store.share(other, originalId))
+            assertEquals(setOf(originalId), store.shared(other).keys)
+        }
+    }
+
     @Test fun cannotBindOverlappingIdsOrImpossibleTimestamps() = runBlocking {
         database().use { db ->
             val store = RoomSyncStore(db)

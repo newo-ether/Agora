@@ -132,6 +132,11 @@ interface SyncHistoryDao : SyncLifecycleDao {
     @Query("UPDATE sync_roots SET conversationId = NULL WHERE conversationId IS NOT NULL")
     suspend fun retireOrphanedBindings()
 
+    // The sole credential was explicitly forgotten. Keep permanent sync_roots barriers and
+    // empty placeholders, but release the retained local graphs from the visibility filter.
+    @Query("DELETE FROM sync_lifecycle WHERE mode IN ('active','paused','trash','recovery','removed','reopening')")
+    suspend fun detachLostIdentityState()
+
     @Query("SELECT * FROM sync_facts WHERE root = :root")
     suspend fun facts(root: String): List<SyncFact>
 
