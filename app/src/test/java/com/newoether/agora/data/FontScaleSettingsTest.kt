@@ -2,10 +2,14 @@ package com.newoether.agora.data
 
 import androidx.datastore.preferences.core.edit
 import com.newoether.agora.data.repository.SettingsRepository
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -28,19 +32,20 @@ class FontScaleSettingsTest {
             try {
                 val repository = SettingsRepository(manager, CoroutineScope(coroutineContext + job))
                 repository.awaitInitialLoad()
+                val fonts = repository.fontScales
                 assertScales(manager, ui = 100, chat = 100)
-                assertEquals(100, repository.uiFontScalePercent.value)
-                assertEquals(100, repository.chatFontScalePercent.value)
+                assertEquals(100, fonts.uiFontScalePercent.value)
+                assertEquals(100, fonts.chatFontScalePercent.value)
 
                 manager.saveCodeBlockFontSizeSp(18)
-                repository.setUiFontScalePercent(124).join()
-                repository.uiFontScalePercent.first { it == 120 }
-                assertEquals(100, repository.chatFontScalePercent.value)
+                fonts.setUiFontScalePercent(124).join()
+                fonts.uiFontScalePercent.first { it == 120 }
+                assertEquals(100, fonts.chatFontScalePercent.value)
                 assertScales(manager, ui = 120, chat = 100)
 
-                repository.setChatFontScalePercent(Int.MAX_VALUE).join()
-                repository.chatFontScalePercent.first { it == 150 }
-                assertEquals(120, repository.uiFontScalePercent.value)
+                fonts.setChatFontScalePercent(Int.MAX_VALUE).join()
+                fonts.chatFontScalePercent.first { it == 150 }
+                assertEquals(120, fonts.uiFontScalePercent.value)
                 assertEquals(18, manager.codeBlockFontSizeSp.first())
                 val saved = context.dataStore.data.first()
                 assertEquals(120, saved[UI_FONT_SCALE_PERCENT])
@@ -51,6 +56,45 @@ class FontScaleSettingsTest {
         }
         withImageQualityTestSettings(storageDirectory = directory) { reloaded, _ ->
             assertScales(reloaded, ui = 120, chat = 150)
+        }
+    }
+
+    @Test
+    fun settersPersistInCallOrderEvenWhenInitialDispatchRunsInReverse() = runTest {
+        withImageQualityTestSettings { manager, context ->
+            val caller = Thread.currentThread()
+            val delegate = StandardTestDispatcher(testScheduler)
+            val queued = ArrayDeque<Pair<CoroutineContext, Runnable>>()
+            var reverseDispatch = false
+            val dispatcher = object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    if (Thread.currentThread() == caller && reverseDispatch) queued.addFirst(context to block)
+                    else delegate.dispatch(context, block)
+                }
+            }
+            val job = Job(coroutineContext[Job])
+            try {
+                val repository = SettingsRepository(manager, CoroutineScope(coroutineContext + job + dispatcher))
+                repository.awaitInitialLoad()
+                val fonts = repository.fontScales
+
+                reverseDispatch = true
+                val writes = listOf(
+                    fonts.setUiFontScalePercent(150),
+                    fonts.setChatFontScalePercent(80),
+                    fonts.setUiFontScalePercent(100),
+                    fonts.setChatFontScalePercent(130),
+                )
+                reverseDispatch = false
+                queued.forEach { (context, block) -> delegate.dispatch(context, block) }
+                writes.joinAll()
+
+                val saved = context.dataStore.data.first()
+                assertEquals(100, saved[UI_FONT_SCALE_PERCENT])
+                assertEquals(130, saved[CHAT_FONT_SCALE_PERCENT])
+            } finally {
+                job.cancelAndJoin()
+            }
         }
     }
 

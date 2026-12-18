@@ -43,7 +43,7 @@ internal fun PhoneOverlayTheme(settings: SettingsRepository, content: @Composabl
     val amoled by settings.amoledEnabled.collectAsState()
     val font by settings.fontPreference.collectAsState()
     val fontPath by settings.customFontPath.collectAsState()
-    val uiFontScalePercent by settings.uiFontScalePercent.collectAsState()
+    val uiFontScalePercent by settings.fontScales.uiFontScalePercent.collectAsState()
     val codeBlockFontSizeSp by settings.codeBlockFontSizeSp.collectAsState()
     val reduce by settings.reduceMotion.collectAsState()
     AgoraTheme(

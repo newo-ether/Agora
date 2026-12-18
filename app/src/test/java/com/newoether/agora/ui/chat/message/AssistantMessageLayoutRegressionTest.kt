@@ -37,6 +37,7 @@ import com.newoether.agora.ui.chat.bottombar.ChatComposerLayout
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.theme.AgoraTheme
+import com.newoether.agora.ui.theme.WithChatFontSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -120,6 +121,9 @@ class AssistantMessageLayoutRegressionTest {
                         Text("App label")
                         MessageItem(user, { _, _ -> }, registry, showActions = false, totalBranches = 2)
                         MessageItem(assistant, { _, _ -> }, registry, totalBranches = 3)
+                        WithChatFontSize {
+                            MarkdownHtmlPreviewCard(link = "/storage/emulated/0/Download/missing.html")
+                        }
                         ChatComposerLayout(
                             textFieldState = remember { TextFieldState() },
                             focusRequester = remember { FocusRequester() },
@@ -134,7 +138,7 @@ class AssistantMessageLayoutRegressionTest {
             }
         }
 
-        val uiLabels = listOf("App label", "1 / 2", "1 / 3")
+        val uiLabels = listOf("App label", "1 / 2", "1 / 3", "CODE", resources.getString(R.string.retry))
         val chatLabels = listOf("Question prose", "Answer prose", placeholder)
         val codeLabel = "code line"
         val labels = uiLabels + chatLabels + codeLabel
@@ -159,8 +163,16 @@ class AssistantMessageLayoutRegressionTest {
                 assertEquals(label, largerChat.getValue(label), height, 0f)
             }
         }
+        val largerUi = labels.associateWith { textBounds(it).height }
         compose.runOnIdle { codeSize = 20 }
-        assertTrue(textBounds(codeLabel).height > largerChat.getValue(codeLabel))
+        for (label in labels) {
+            val height = textBounds(label).height
+            if (label == codeLabel) {
+                assertTrue("Code text should grow: $label", height > largerUi.getValue(label))
+            } else {
+                assertEquals(label, largerUi.getValue(label), height, 0f)
+            }
+        }
     }
 
     @Test

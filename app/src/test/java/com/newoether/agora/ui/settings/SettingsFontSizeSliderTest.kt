@@ -7,11 +7,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performSemanticsAction
-import com.newoether.agora.data.repository.SettingsRepository
-import io.mockk.every
-import io.mockk.mockk
+import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -25,21 +22,18 @@ import org.robolectric.annotation.Config
 class SettingsFontSizeSliderTest {
     @get:Rule val compose = createComposeRule()
 
-    private val persisted = MutableStateFlow(100)
+    private val persisted = mutableIntStateOf(100)
     private val writes = mutableListOf<Int>()
-    private val settings = mockk<SettingsRepository> {
-        every { uiFontScalePercent } returns persisted
-        every { setUiFontScalePercent(any()) } answers {
-            writes += firstArg<Int>()
-            Job()
-        }
-    }
+    private val reversal = Job()
 
     @Test
     fun returningToPersistedSizeBeforeEchoWritesBothSelections() {
         returnToPersistedSizeBeforeEcho()
 
         compose.runOnIdle { persisted.value = 150 }
+        assertSelectedSize(100)
+        compose.runOnIdle { reversal.complete() }
+        assertSelectedSize(100)
         compose.runOnIdle { persisted.value = 100 }
         assertSelectedSize(100)
     }
@@ -48,12 +42,30 @@ class SettingsFontSizeSliderTest {
     fun conflatedReversalDoesNotBlockLaterPersistedSize() {
         returnToPersistedSizeBeforeEcho()
 
+        compose.runOnIdle { reversal.complete() }
+        compose.waitForIdle()
         compose.runOnIdle { persisted.value = 120 }
         assertSelectedSize(120)
     }
 
+    @Test
+    fun cancelledReversalRestoresTheLastSavedSize() {
+        returnToPersistedSizeBeforeEcho()
+        compose.runOnIdle { persisted.value = 150 }
+        assertSelectedSize(100)
+        compose.runOnIdle { reversal.cancel() }
+        assertSelectedSize(150)
+    }
+
     private fun returnToPersistedSizeBeforeEcho() {
-        compose.setContent { MaterialTheme { UiFontSizeSlider(settings) } }
+        compose.setContent {
+            MaterialTheme {
+                UiFontSizeSlider(persisted.intValue) { selected ->
+                    writes += selected
+                    if (selected == 100) reversal else Job().apply { complete() }
+                }
+            }
+        }
         slider().performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(150f)) }
         slider().performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(100f)) }
         assertSelectedSize(100)

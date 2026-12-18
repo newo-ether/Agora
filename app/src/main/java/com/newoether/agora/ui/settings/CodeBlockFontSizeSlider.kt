@@ -40,13 +40,19 @@ import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
 import java.text.NumberFormat
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 
 @Composable
 internal fun UiFontSizeSlider(settings: SettingsRepository) {
-    val value by settings.uiFontScalePercent.collectAsState()
+    val value by settings.fontScales.uiFontScalePercent.collectAsState()
+    UiFontSizeSlider(value, settings.fontScales::setUiFontScalePercent)
+}
+
+@Composable
+internal fun UiFontSizeSlider(value: Int, onValueChange: (Int) -> Job) {
     FontSizeSlider(
         persistedValue = value,
-        onValueChange = settings::setUiFontScalePercent,
+        onValueChange = onValueChange,
         presets = FONT_SCALE_PERCENT_PRESETS,
         icon = Icons.Rounded.TextFields,
         title = stringResource(R.string.ui_font_size),
@@ -57,10 +63,10 @@ internal fun UiFontSizeSlider(settings: SettingsRepository) {
 
 @Composable
 internal fun ChatFontSizeSlider(settings: SettingsRepository) {
-    val value by settings.chatFontScalePercent.collectAsState()
+    val value by settings.fontScales.chatFontScalePercent.collectAsState()
     FontSizeSlider(
         persistedValue = value,
-        onValueChange = settings::setChatFontScalePercent,
+        onValueChange = settings.fontScales::setChatFontScalePercent,
         presets = FONT_SCALE_PERCENT_PRESETS,
         icon = Icons.Rounded.Chat,
         title = stringResource(R.string.chat_font_size),
@@ -72,7 +78,7 @@ internal fun ChatFontSizeSlider(settings: SettingsRepository) {
 @Composable
 internal fun CodeBlockFontSizeSlider(
     value: Int,
-    onValueChange: (Int) -> Unit,
+    onValueChange: (Int) -> Job,
     modifier: Modifier = Modifier,
 ) {
     FontSizeSlider(
@@ -97,7 +103,7 @@ private fun fontScaleLabel(percent: Int): String {
 @Composable
 private fun FontSizeSlider(
     persistedValue: Int,
-    onValueChange: (Int) -> Unit,
+    onValueChange: (Int) -> Job,
     presets: List<Int>,
     icon: ImageVector,
     title: String,
@@ -108,8 +114,13 @@ private fun FontSizeSlider(
     val gate = remember {
         PersistedSliderFeedbackGate(initialPersisted = persistedValue, toDisplay = { it })
     }
-    var pendingWrite by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(persistedValue) {
+    var pendingWrite by remember { mutableStateOf<Pair<Int, Job>?>(null) }
+    LaunchedEffect(persistedValue, pendingWrite) {
+        // A reversal can finish without a new StateFlow emission. Recheck on completion too.
+        val write = pendingWrite
+        write?.second?.join()
+        if (pendingWrite != write) return@LaunchedEffect
+        if (write?.second?.isCancelled == true) gate.expectPersisted(persistedValue)
         if (gate.reconcile(persistedValue)) pendingWrite = null
     }
     val valueText = formatValue(gate.displayed)
@@ -147,16 +158,13 @@ private fun FontSizeSlider(
                     onValueChange = { gate.updateFromGesture(it.roundToInt()) },
                     onValueChangeFinished = {
                         val selected = gate.displayed
-                        val needsWrite = selected != (pendingWrite ?: persistedValue)
-                        if (selected == persistedValue) {
-                            // A reversal can persist without a distinct StateFlow echo.
+                        val pending = pendingWrite
+                        if (pending == null && selected == persistedValue) {
                             gate.settleWithoutWrite(persistedValue)
-                            pendingWrite = null
                         } else {
                             gate.expectPersisted(selected)
-                            pendingWrite = selected
+                            if (selected != pending?.first) pendingWrite = selected to onValueChange(selected)
                         }
-                        if (needsWrite) onValueChange(selected)
                     },
                     valueRange = presets.first().toFloat()..presets.last().toFloat(),
                     steps = presets.size - 2,

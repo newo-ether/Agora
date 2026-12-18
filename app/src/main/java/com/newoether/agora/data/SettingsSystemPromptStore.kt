@@ -47,32 +47,6 @@ internal class SettingsSystemPromptStore(
         }
     }
 
-    suspend fun replaceTemplates(
-        id: String,
-        title: String,
-        systemItems: List<PromptTemplateItem>,
-        userItems: List<PromptTemplateItem>,
-        assistantItems: List<PromptTemplateItem>,
-    ) {
-        update { current ->
-            current.map { entry ->
-                if (entry.id == id) {
-                    entry.copy(
-                        title = title,
-                        content = "",
-                        systemItems = systemItems,
-                        userItems = PredefinedVariables.normalizeMessageTemplate(userItems),
-                        assistantItems = PredefinedVariables.normalizeMessageTemplate(assistantItems),
-                        userPrependItems = emptyList(),
-                        userPostpendItems = emptyList(),
-                    )
-                } else {
-                    entry
-                }
-            }
-        }
-    }
-
     suspend fun setActive(id: String?) {
         dataStore.edit {
             if (id == null) it.remove(ACTIVE_SYSTEM_PROMPT_ID) else it[ACTIVE_SYSTEM_PROMPT_ID] = id

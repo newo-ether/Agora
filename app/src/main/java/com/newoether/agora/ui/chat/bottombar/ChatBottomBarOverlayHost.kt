@@ -21,6 +21,7 @@ import com.newoether.agora.ui.common.OpenAiServiceTierControlPanel
 import com.newoether.agora.ui.common.ThinkingControlPanel
 import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet as ModalBottomSheet
+import com.newoether.agora.ui.theme.WithUiFontSize
 import com.newoether.agora.util.FileValidator
 import com.newoether.agora.viewmodel.ConversationComposerController
 import com.newoether.agora.viewmodel.ConversationComposerSnapshot
@@ -335,11 +336,17 @@ internal fun ChatAttachmentOverlayHost(
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             onDismissRequest = { composer.rejectedMessage = null },
-            title = { Text(stringResource(composer.rejectedTitleRes), fontWeight = FontWeight.Bold) },
-            text = { Text(composer.rejectedMessage!!) },
+            title = {
+                WithUiFontSize {
+                    Text(stringResource(composer.rejectedTitleRes), fontWeight = FontWeight.Bold)
+                }
+            },
+            text = { WithUiFontSize { Text(composer.rejectedMessage!!) } },
             confirmButton = {
-                TextButton(onClick = { composer.rejectedMessage = null }) {
-                    Text(stringResource(R.string.provider_close))
+                WithUiFontSize {
+                    TextButton(onClick = { composer.rejectedMessage = null }) {
+                        Text(stringResource(R.string.provider_close))
+                    }
                 }
             },
         )

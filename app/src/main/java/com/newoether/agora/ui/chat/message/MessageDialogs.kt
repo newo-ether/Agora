@@ -38,9 +38,8 @@ internal fun MessageActionMenu(
         onDismissRequest = onDismissRequest,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 16.dp,
-    ) {
-        WithUiFontSize { content() }
-    }
+        content = content,
+    )
 }
 
 /** Read-only message metadata (timestamp + resolved model name) shown from the overflow menu. */

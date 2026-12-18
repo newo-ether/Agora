@@ -41,6 +41,7 @@ import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import com.newoether.agora.ui.components.DialogWindowNoSystemDim
+import com.newoether.agora.ui.theme.WithUiFontSize
 
 /** Uses the ordinary code header and source leaf; only the body gains a browser alternative. */
 @Composable
@@ -94,16 +95,18 @@ internal fun HtmlPreviewCodeContent(
                 onClick = { menu = true },
             )
             AgoraDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (showingPreview) AgoraDropdownMenuItem(
-                    text = { Text(stringResource(R.string.html_preview_reload)) },
-                    leadingIcon = { Icon(Icons.Rounded.Refresh, null, Modifier.size(24.dp)) },
-                    onClick = { menu = false; onReload?.invoke(); revision++ },
-                )
-                AgoraDropdownMenuItem(
-                    text = { Text(stringResource(R.string.html_preview_share)) },
-                    leadingIcon = { Icon(Icons.Rounded.Share, null, Modifier.size(24.dp)) },
-                    onClick = { menu = false; export(true) },
-                )
+                WithUiFontSize {
+                    if (showingPreview) AgoraDropdownMenuItem(
+                        text = { Text(stringResource(R.string.html_preview_reload)) },
+                        leadingIcon = { Icon(Icons.Rounded.Refresh, null, Modifier.size(24.dp)) },
+                        onClick = { menu = false; onReload?.invoke(); revision++ },
+                    )
+                    AgoraDropdownMenuItem(
+                        text = { Text(stringResource(R.string.html_preview_share)) },
+                        leadingIcon = { Icon(Icons.Rounded.Share, null, Modifier.size(24.dp)) },
+                        onClick = { menu = false; export(true) },
+                    )
+                }
             }
         }
     })
