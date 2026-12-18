@@ -433,7 +433,10 @@ private fun RemoteDevices(state: RemoteState, vm: RemoteViewModel, onBack: () ->
                         headlineContent = { Text(stringResource(R.string.remote_no_devices),
                             color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         supportingContent = { Text(stringResource(R.string.remote_no_devices_desc)) },
-                        leadingContent = { Icon(Icons.Rounded.Devices, null) },
+                        leadingContent = {
+                            Icon(Icons.Rounded.Devices, null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                        },
                     )
                 }
                 state.devices.forEach { device -> add { key(device.id) {
