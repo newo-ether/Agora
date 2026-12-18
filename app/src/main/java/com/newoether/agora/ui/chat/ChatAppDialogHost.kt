@@ -177,7 +177,13 @@ internal fun ChatAppDialogHost(
             }
             if (!accepted) state.failDelete(id)
         }
-        ChatDeleteConfirmDialog(
+        ConversationDeleteDialog(
+            id = id,
+            viewModel = viewModel,
+            onTrashed = {
+                state.completeDelete(id)
+                haptics.destructiveConfirmed()
+            },
             phase = state.deleteConversationPhase,
             onConfirm = {
                 if (state.beginDelete(id)) {

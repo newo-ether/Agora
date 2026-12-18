@@ -1,31 +1,23 @@
 package com.newoether.agora.ui.chat
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.SyncDisabled
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import com.newoether.agora.R
 import com.newoether.agora.sync.PeerSyncService
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.icons.SyncDesktopIcon
-import com.newoether.agora.ui.settings.peerStatus
 import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.PeerNewChatScope
-import java.text.DateFormat
-import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -79,33 +71,5 @@ internal fun DrawerPeerActions(
         text = { Text(stringResource(R.string.peer_details)) },
         leadingIcon = { Icon(Icons.Rounded.Info, null) },
         onClick = { dismiss(); details() },
-    )
-}
-
-@Composable
-internal fun PeerChatDetails(peer: PeerSyncService, id: String, dismiss: () -> Unit) {
-    val state by peer.state.collectAsState()
-    val status = peer.chatStatuses.collectAsState().value[id]
-    val last = peer.lastConfirmed.collectAsState().value[id]
-    AlertDialog(
-        onDismissRequest = dismiss,
-        title = { Text(stringResource(R.string.peer_details)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(peer.audience, color = MaterialTheme.colorScheme.primary)
-                Text(stringResource(if (status == null) R.string.peer_local else peerStatus(status)))
-                if (last != null) Text(stringResource(R.string.peer_confirmed_at,
-                    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(last))))
-                if (status == "Sync blocked") Text(stringResource(R.string.peer_unsupported))
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = dismiss) { Text(stringResource(R.string.ok)) }
-        },
-        dismissButton = {
-            if (state.enabled && status != null && status != "Synced") {
-                TextButton(onClick = { peer.retry(id); dismiss() }) { Text(stringResource(R.string.retry)) }
-            }
-        },
     )
 }

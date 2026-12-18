@@ -75,6 +75,9 @@ class ConversationRepository(
     fun observeConversation(id: String): Flow<ChatConversation?> =
         chatDao.observeConversation(id).map { it?.toConversation() }
 
+    internal suspend fun isHiddenBySync(id: String): Boolean =
+        database?.syncHistoryDao()?.isHidden(id) == true
+
     fun observeNewChatPersist(): Flow<NewChatPersistEntity?> =
         chatDao.observeNewChatPersist()
 

@@ -20,6 +20,9 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.model.ChatConversation
+import com.newoether.agora.sync.PeerRecord
+import com.newoether.agora.ui.chat.activeRecord
+import com.newoether.agora.ui.chat.managementActions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -37,7 +40,7 @@ class PeerChatContentTest {
     private var refreshes = 0
     private val changes = mutableListOf<Pair<String, Boolean>>()
 
-    private fun open() {
+    private fun open(records: List<PeerRecord> = emptyList(), details: (PeerRecord) -> Unit = {}) {
         val chats = (0..240).map {
             ChatConversation(id = it.toString(), title = if (it % 2 == 0) "Result $it" else "Other $it")
         }
@@ -55,10 +58,52 @@ class PeerChatContentTest {
                         onRefresh = { refreshes++ },
                         onBack = {},
                         onChange = { id, enable -> changes.add(id to enable) },
+                        records = records,
+                        onDetails = details,
                     ) { Text("Connection") }
                 }
             }
         }
+    }
+
+    @Test
+    fun detailsAndRecoveryNeverToggleSharing() {
+        val active = PeerRecord("active", "2", "Result 2", paused = true)
+        val recovery = PeerRecord("new", "local", "Recovered branch", recovery = true, preview = "My offline reply")
+        var opened: PeerRecord? = null
+        open(listOf(active, recovery)) { opened = it }
+        compose.onNodeWithText("Recovered Changes").assertIsDisplayed()
+        compose.onNodeWithText("My offline reply").performClick()
+        compose.runOnIdle { assertEquals(recovery, opened) }
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(7)
+        compose.onNodeWithContentDescription("Sync Details").performClick()
+        compose.runOnIdle {
+            assertEquals(active, opened)
+            assertTrue(changes.isEmpty())
+        }
+    }
+
+    @Test
+    fun onlyTrashedRecordsCanBePurgedAndOnlyPendingTombstonesAreListed() {
+        val active = PeerRecord("1", "chat", "First", other = "Second")
+        val deleted = active.copy(root = "2", deleted = 123L)
+        val removed = active.copy(root = "3", removed = true)
+        val purged = deleted.copy(root = "4", purged = true)
+        val recovered = active.copy(root = "5", recovery = true)
+        val rows = listOf(active, deleted, removed, purged, recovered)
+        assertEquals(active, rows.activeRecord("chat"))
+        assertEquals(listOf("restore", "purge"), deleted.managementActions())
+        assertEquals(listOf("recover"), recovered.managementActions())
+        assertEquals(listOf("reopen"), removed.managementActions())
+        assertEquals(listOf("keep", "alternate", "pause", "copy", "remove", "trash"), active.managementActions())
+        assertTrue(purged.managementActions().isEmpty())
+        val unavailable = deleted.copy(conversationId = null)
+        assertTrue(unavailable.managementActions().isEmpty())
+        assertTrue(listOf(deleted).hasRetainedHistory())
+        assertTrue(listOf(recovered).hasRetainedHistory())
+        assertTrue(!listOf(unavailable, purged, removed, active).hasRetainedHistory())
+        assertEquals(listOf(deleted), peerSections(rows, emptySet())[PeerSection.TRASH])
+        assertEquals(listOf(deleted, purged), peerSections(rows, setOf("4"))[PeerSection.TRASH])
     }
 
     @Test

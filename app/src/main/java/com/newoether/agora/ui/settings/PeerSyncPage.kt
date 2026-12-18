@@ -32,7 +32,9 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.AgoraApplication
 import com.newoether.agora.R
 import com.newoether.agora.model.ChatConversation
+import com.newoether.agora.sync.PeerRecord
 import com.newoether.agora.sync.PeerSyncService
+import com.newoether.agora.ui.chat.PeerRecordSheet
 import com.newoether.agora.ui.motion.IdentityLabelCrossfade
 import com.newoether.agora.ui.theme.MonoFamily
 import com.newoether.agora.viewmodel.ChatViewModel
@@ -52,6 +54,10 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val peer = service ?: return
     val state by peer.state.collectAsState()
     var forget by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val retained = stringResource(R.string.peer_forget_retained)
+    val unavailable = stringResource(R.string.peer_storage)
+    var checking by remember { mutableStateOf(false) }
     PeerChatList(viewModel, peer, state.paired, onBack) {
         SettingsGroupColumn {
             SettingsGroup(
@@ -117,21 +123,39 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             } else if (!state.paired && !state.enabled) PeerJoin(viewModel, peer)
         }
         if (forget && state.paired) {
+            val audience = remember { peer.pairId }
             AlertDialog(
-                onDismissRequest = { forget = false },
+                onDismissRequest = { if (!checking) forget = false },
                 title = { Text(stringResource(R.string.peer_forget_title), fontWeight = FontWeight.Bold) },
                 text = { Text(stringResource(R.string.peer_retained)) },
                 confirmButton = {
-                    TextButton(onClick = { forget = false; peer.forget() }) {
+                    TextButton(enabled = !checking, onClick = {
+                        if (!checking) {
+                            checking = true
+                            scope.launch {
+                                try {
+                                    val blocked = audience != null && peer.managedChats().hasRetainedHistory()
+                                    check(peer.pairId == audience)
+                                    if (blocked) viewModel.emitSnackbar(retained) else peer.forget()
+                                } catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { viewModel.emitSnackbar(unavailable) }
+                                finally { checking = false; forget = false }
+                            }
+                        }
+                    }) {
                         Text(stringResource(R.string.peer_forget), color = MaterialTheme.colorScheme.error)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { forget = false }) { Text(stringResource(R.string.cancel)) }
+                    TextButton(enabled = !checking, onClick = { forget = false }) { Text(stringResource(R.string.cancel)) }
                 },
             )
         }
     }
+}
+
+internal fun List<PeerRecord>.hasRetainedHistory() = any {
+    it.recovery || (it.deleted > 0 && !it.purged && it.conversationId != null)
 }
 
 @Composable
@@ -250,18 +274,33 @@ private fun PeerChatList(
     val busy = remember { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
     var shares by remember(paired, audience) { mutableStateOf<PeerShares?>(null) }
+    var records by remember(paired, audience) { mutableStateOf<List<PeerRecord>>(emptyList()) }
+    var pending by remember(paired, audience) { mutableStateOf<Set<String>>(emptySet()) }
+    var details by remember(paired, audience) { mutableStateOf<PeerRecord?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     LaunchedEffect(peer, paired) {
         if (paired) peer.historyChanges.collect { generation++ }
     }
     LaunchedEffect(peer, paired, audience, generation) {
         try {
-            if (paired) shares = withContext(Dispatchers.IO) {
-                PeerShares(peer.shared().keys.toSet())
+            if (paired && audience != null) {
+                val loaded = peer.managedChats()
+                val active = peer.shared().keys.toSet()
+                if (peer.pairId == audience) {
+                    shares = PeerShares(active)
+                    records = loaded
+                    pending = loaded.filter { !it.recovery && peer.lifecyclePending(it.root) }.map { it.root }.toSet()
+                }
             }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { viewModel.emitSnackbar(unavailable) }
         finally { refreshing = false }
+    }
+    details?.let { record ->
+        PeerRecordSheet(viewModel, peer, record, audience) {
+            details = null
+            generation++
+        }
     }
     PeerChatContent(
         conversations = conversations,
@@ -272,6 +311,9 @@ private fun PeerChatList(
         refreshing = refreshing,
         onRefresh = { user -> refreshing = user; generation++ },
         onBack = onBack,
+        records = records,
+        pending = pending,
+        onDetails = { details = it },
         onChange = { id, share ->
             if (busy[id] != true && peer.state.value.paired) {
                 busy[id] = true
@@ -302,6 +344,9 @@ internal fun PeerChatContent(
     onRefresh: (Boolean) -> Unit,
     onBack: () -> Unit,
     onChange: (String, Boolean) -> Unit,
+    records: List<PeerRecord> = emptyList(),
+    pending: Set<String> = emptySet(),
+    onDetails: (PeerRecord) -> Unit = {},
     header: @Composable () -> Unit,
 ) {
     var query by remember(paired) { mutableStateOf("") }
@@ -317,6 +362,11 @@ internal fun PeerChatContent(
                 (it.id.contains(filter, true) || it.title.contains(filter, true))
         }
     }
+    val active = remember(records) {
+        records.filter { it.conversationId != null && !it.removed && !it.recovery && !it.purged && it.deleted == 0L }
+            .associateBy { it.conversationId }
+    }
+    val sections = remember(records, pending) { peerSections(records, pending) }
     CollapsingSettingsLazyScaffold(
         title = stringResource(R.string.peer_title),
         onBack = onBack,
@@ -326,6 +376,7 @@ internal fun PeerChatContent(
     ) {
         item(key = "sync_header") { header() }
         if (!paired) return@CollapsingSettingsLazyScaffold
+        peerManagementGroups(sections, pending, onDetails)
         item(key = "sync_conversations") {
             Spacer(Modifier.height(24.dp))
             SettingsGroupLabel(stringResource(R.string.conversations))
@@ -370,7 +421,13 @@ internal fun PeerChatContent(
         itemsIndexed(chats, key = { _, chat -> "chat:" + chat.id }) { index, chat ->
             val mode = bindings.mode(chat.id)
             SettingsGroupRow(index + 1, chats.size + 1) {
-                PeerChatRow(chat, mode, statuses.value[chat.id]) {
+                val record = active[chat.id]
+                val status = when {
+                    record?.paused == true -> "Paused"
+                    record?.root in pending && statuses.value[chat.id] == "Synced" -> "Some chats pending"
+                    else -> statuses.value[chat.id]
+                }
+                PeerChatRow(chat, mode, status, record?.let { { onDetails(it) } }) {
                     if (shares.mode(chat.id) == mode) onChange(chat.id, mode == PeerSharing.LOCAL)
                 }
             }
@@ -379,7 +436,13 @@ internal fun PeerChatContent(
 }
 
 @Composable
-private fun PeerChatRow(chat: ChatConversation, mode: PeerSharing, status: String?, onToggle: () -> Unit) {
+private fun PeerChatRow(
+    chat: ChatConversation,
+    mode: PeerSharing,
+    status: String?,
+    onDetails: (() -> Unit)?,
+    onToggle: () -> Unit,
+) {
     val enabled = mode != PeerSharing.LOCAL
     val action = Modifier.toggleable(enabled, role = Role.Switch) { onToggle() }
     SettingsItem(
@@ -400,7 +463,14 @@ private fun PeerChatRow(chat: ChatConversation, mode: PeerSharing, status: Strin
         },
         leadingContent = { Icon(Icons.Rounded.ChatBubbleOutline, null) },
         trailingContent = {
-            Switch(checked = enabled, onCheckedChange = null)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (enabled && onDetails != null) {
+                    IconButton(onClick = onDetails) {
+                        Icon(Icons.Rounded.Info, stringResource(R.string.peer_details))
+                    }
+                }
+                Switch(checked = enabled, onCheckedChange = null)
+            }
         },
     )
 }

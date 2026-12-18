@@ -141,6 +141,7 @@ internal fun MessageItem(
     onFork: (String) -> Unit = {},
     onShare: (String) -> Unit = {},
     deleteTargetMessageId: String = message.id,
+    conversationId: String? = null,
     conversationMessages: () -> List<ChatMessage> = { emptyList() },
     onRecompact: (String) -> Unit = {},
     onDelete: (String, (Boolean) -> Unit) -> Boolean = { _, _ -> false },
@@ -224,27 +225,42 @@ internal fun MessageItem(
     }
 
     pendingDelete?.let { pending ->
+        val target = com.newoether.agora.ui.chat.rememberDeleteTarget(conversationId) {
+            pendingDelete = null
+        } ?: return@let
+        // Removing even the last visible shared branch must leave its root available for unseen siblings.
+        val request = if (target.record == null) pending else pending.copy(deletesConversation = false)
+        val scopeNote = when {
+            target.record == null -> null
+            message.isContextCompact() -> stringResource(R.string.peer_local_delete_desc)
+            else -> stringResource(R.string.peer_branch_desc, target.devices)
+        }
         val onConfirmDelete = {
-            if (confirmedDelete == null) {
-                confirmedDelete = pending
+            if (target.peer?.pairId != target.audience) {
+                pendingDelete = null
+            } else if (confirmedDelete == null) {
+                confirmedDelete = request
             }
             Unit
         }
-        if (pending.deletesConversation) {
+        if (request.deletesConversation) {
             MessageDeleteDialog(
                 deletesConversation = true,
+                scopeNote = scopeNote,
                 pending = confirmedDelete != null,
                 onConfirm = onConfirmDelete,
                 onDismiss = { if (confirmedDelete == null) pendingDelete = null },
             )
         } else if (message.isContextCompact()) {
             ContextCompactDeleteDialog(
+                scopeNote = scopeNote,
                 pending = confirmedDelete != null,
                 onConfirm = onConfirmDelete,
                 onDismiss = { if (confirmedDelete == null) pendingDelete = null },
             )
         } else {
             MessageDeleteDialog(
+                scopeNote = scopeNote,
                 pending = confirmedDelete != null,
                 onConfirm = onConfirmDelete,
                 onDismiss = { if (confirmedDelete == null) pendingDelete = null },

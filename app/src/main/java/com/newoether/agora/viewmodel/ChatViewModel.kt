@@ -330,7 +330,7 @@ class ChatViewModel(
         get() = selectionController.selectedConversationGenerationSnapshot
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val currentConversation: StateFlow<ChatConversation?> = currentConversationId
-        .flatMapLatest { id -> if (id == null) flowOf(null) else convRepo.observeConversation(id) }
+        .flatMapLatest { id -> if (id == null) flowOf(null) else selectionController.observeSelectedChat(id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val unreadGenerationAcknowledger = UnreadGenerationAcknowledger(
         currentConversation = currentConversation,

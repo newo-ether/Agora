@@ -701,7 +701,12 @@ internal fun ChatTopBar(
                                     },
                                 )
                                 AgoraDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.delete), color = deleteColor) },
+                                    text = {
+                                        val statuses = rememberDrawerPeer(moreMenuOpen)?.chatStatuses?.collectAsState()
+                                        val shared = menuConversationId?.let { statuses?.value?.containsKey(it) } == true
+                                        val label = if (shared) R.string.peer_trash_action else R.string.delete
+                                        Text(stringResource(label), color = deleteColor)
+                                    },
                                     leadingIcon = {
                                         Icon(Icons.Rounded.Delete, contentDescription = null, tint = deleteColor)
                                     },

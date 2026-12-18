@@ -184,7 +184,7 @@ internal fun ChatDrawerContent(
     val peerReady = peer?.state?.collectAsState()?.value?.paired == true && peer.pairId != null
     var peerDetails by remember { mutableStateOf<String?>(null) }
     if (peerReady) peerDetails?.let { id ->
-        PeerChatDetails(peer, id) { peerDetails = null }
+        PeerChatDetails(viewModel, peer, id) { peerDetails = null }
     }
     val conversations = conversationList.orEmpty()
     val conversationKeys = remember(conversations) { drawerConversationKeys(conversations) }
@@ -603,7 +603,10 @@ internal fun ChatDrawerContent(
                                             AgoraDropdownMenuItem(
                                                 text = {
                                                     Text(
-                                                        stringResource(R.string.delete),
+                                                        stringResource(
+                                                            if (peerReady && peerStatuses?.value?.containsKey(conversation.id) == true)
+                                                                R.string.peer_trash_action else R.string.delete,
+                                                        ),
                                                         color = if (deleteEnabled) {
                                                             MaterialTheme.colorScheme.error
                                                         } else {

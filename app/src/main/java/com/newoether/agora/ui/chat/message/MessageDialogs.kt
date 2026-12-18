@@ -77,6 +77,7 @@ internal fun MessageInfoDialog(
 internal fun ContextCompactDeleteDialog(
     enabled: Boolean = true,
     pending: Boolean = false,
+    scopeNote: String? = null,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -93,7 +94,7 @@ internal fun ContextCompactDeleteDialog(
                 fontWeight = FontWeight.Bold,
             )
         },
-        text = { Text(stringResource(R.string.delete_compact_message_confirm)) },
+        text = { Text(stringResource(R.string.delete_compact_message_confirm) + scopeNote.suffix()) },
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
@@ -123,6 +124,7 @@ internal fun MessageDeleteDialog(
     deletesConversation: Boolean = false,
     enabled: Boolean = true,
     pending: Boolean = false,
+    scopeNote: String? = null,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -147,7 +149,7 @@ internal fun MessageDeleteDialog(
                 stringResource(
                     if (deletesConversation) R.string.delete_conversation_from_message_confirm
                     else R.string.delete_message_confirm,
-                ),
+                ) + scopeNote.suffix(),
             )
         },
         confirmButton = {
@@ -170,3 +172,5 @@ internal fun MessageDeleteDialog(
         }
     )
 }
+
+private fun String?.suffix(): String = this?.let { "\n\n$it" }.orEmpty()
