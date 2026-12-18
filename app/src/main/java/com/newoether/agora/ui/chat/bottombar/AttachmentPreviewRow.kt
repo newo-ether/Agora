@@ -47,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
 import com.newoether.agora.R
 import com.newoether.agora.model.AttachmentImportState
 import com.newoether.agora.model.SelectedAttachment
@@ -69,6 +72,12 @@ import com.newoether.agora.ui.settings.embedLabel
 import com.newoether.agora.viewmodel.canReconfigure
 
 private const val ATTACHMENT_STATUS_CROSSFADE_MS = 200
+private val previewEdge = 64.dp
+
+// The composer may retain this painter during send. Decode only the preview, even if the
+// canonical attachment was prepared at a high resolution for the model or full-screen viewer.
+internal fun previewRequest(context: android.content.Context, source: String, pixels: Int): ImageRequest =
+    ImageRequest.Builder(context).data(source).size(pixels, pixels).build()
 
 internal enum class AttachmentPreviewPresentation {
     INITIAL,
@@ -157,6 +166,8 @@ internal fun AttachmentPreviewRow(
         }
     }
     val rowState = rememberLazyListState()
+    val context = LocalContext.current
+    val previewPixels = with(LocalDensity.current) { previewEdge.roundToPx().coerceAtLeast(1) }
     val startFade by animateFloatAsState(
         if (edgeFade && rowState.canScrollBackward) 1f else 0f,
         tween(200),
@@ -208,7 +219,10 @@ internal fun AttachmentPreviewRow(
                 isFile || isPdf -> null
                 else -> attachment.previewImagePath ?: uriString
             }
-            val mediaPainter = rememberAsyncImagePainter(model = mediaModel)
+            val request = remember(context, mediaModel, previewPixels) {
+                mediaModel?.let { previewRequest(context, it, previewPixels) }
+            }
+            val mediaPainter = rememberAsyncImagePainter(model = request)
             val mediaLoadState = mediaPainter.state.toMediaLoadPresentation()
             val targetPresentation = attachmentPreviewPresentation(
                 unavailable = unavailable,
@@ -234,7 +248,7 @@ internal fun AttachmentPreviewRow(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .width(64.dp)
+                    .width(previewEdge)
                     .padding(top = 5.dp),
             ) {
                 Box {
@@ -274,7 +288,7 @@ internal fun AttachmentPreviewRow(
                         animationSpec = tween(ATTACHMENT_STATUS_CROSSFADE_MS),
                         label = "attachmentPresentation",
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(previewEdge)
                             .clip(RoundedCornerShape(8.dp))
                             .then(clickableModifier)
                             .semantics { if (policy != null) stateDescription = mode },

@@ -6,12 +6,15 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import coil.size.Size
 import com.newoether.agora.data.AttachmentModes
 import com.newoether.agora.model.AttachmentStorage
 import com.newoether.agora.model.SelectedAttachment
 import com.newoether.agora.viewmodel.AttachmentPolicy
 import io.mockk.coEvery
 import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -25,6 +28,13 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], application = Application::class, qualifiers = "en-w360dp-h800dp-mdpi")
 class AttachmentThumbnailTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun composerUsesABoundedDecodeWithoutChangingTheSource() = runBlocking {
+        val source = "file:///test/photo-8192.jpg"
+        val request = previewRequest(ApplicationProvider.getApplicationContext(), source, 192)
+        assertEquals(source, request.data)
+        assertEquals(Size(192, 192), request.sizeResolver.size())
+    }
 
     @Test fun cancelSlidesDownBeforeClose() = checkExit("Cancel")
 
