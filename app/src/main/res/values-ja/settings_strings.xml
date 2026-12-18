@@ -206,6 +206,10 @@
     <string name="advanced_generation_title">詳細設定</string>
     <string name="advanced_per_conversation">会話ごとの上書き</string>
     <string name="appearance_interface">インターフェース</string>
+    <string name="sidebar_width">サイドバーの幅</string>
+    <string name="sidebar_width_desc">チャットのサイドバーの幅を設定します。</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp（デフォルト）</string>
     <string name="appearance_theme_color">テーマと色</string>
     <string name="appearance_motion_feedback">モーションとフィードバック</string>
     <string name="appearance_chat_display">チャット表示</string>

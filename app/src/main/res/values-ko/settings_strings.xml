@@ -206,6 +206,10 @@
     <string name="advanced_generation_title">고급 설정</string>
     <string name="advanced_per_conversation">대화별 재정의</string>
     <string name="appearance_interface">인터페이스</string>
+    <string name="sidebar_width">사이드바 너비</string>
+    <string name="sidebar_width_desc">채팅 사이드바의 너비를 설정합니다.</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp (기본값)</string>
     <string name="appearance_theme_color">테마 및 색상</string>
     <string name="appearance_motion_feedback">모션 및 피드백</string>
     <string name="appearance_chat_display">채팅 표시</string>

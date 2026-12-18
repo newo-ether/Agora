@@ -176,6 +176,11 @@ class PortableSettingsArchiveTest {
             PortableSettingsArchive.restoreFromJsonObject(sidebarArchive, manager, true, false, null) { it }
             assertEquals(300, manager.sidebarWidthDp.first())
 
+            for ((width, expected) in listOf(249 to 240, 250 to 260, 281 to 280)) {
+                val archive = JsonObject(mapOf("sidebarWidthDp" to JsonPrimitive(width)))
+                PortableSettingsArchive.restoreFromJsonObject(archive, manager, false, false, null) { it }
+                assertEquals(expected, context.dataStore.data.first()[SIDEBAR_WIDTH_DP])
+            }
             val tooNarrow = JsonObject(mapOf("sidebarWidthDp" to JsonPrimitive(200)))
             PortableSettingsArchive.restoreFromJsonObject(tooNarrow, manager, false, false, null) { it }
             assertEquals(240, manager.sidebarWidthDp.first())

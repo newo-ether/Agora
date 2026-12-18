@@ -26,15 +26,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.DEFAULT_SIDEBAR_WIDTH_DP
-import com.newoether.agora.data.MAX_SIDEBAR_WIDTH_DP
-import com.newoether.agora.data.MIN_SIDEBAR_WIDTH_DP
+import com.newoether.agora.data.SIDEBAR_WIDTH_PRESETS
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.data.repository.setSidebarWidthDp
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 
 @Composable
-internal fun SidebarWidthSetting(settings: SettingsRepository) {
+internal fun SidebarWidthSettingsGroup(settings: SettingsRepository) {
+    SettingsGroup(
+        title = stringResource(R.string.appearance_interface),
+        items = listOf({ SidebarWidthSetting(settings) }),
+    )
+}
+
+@Composable
+private fun SidebarWidthSetting(settings: SettingsRepository) {
     val sidebarWidthDp by settings.sidebarWidthDp.collectAsState()
     var expanded by remember { mutableStateOf(false) }
     SettingsItem(
@@ -58,7 +65,7 @@ internal fun SidebarWidthSetting(settings: SettingsRepository) {
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     tonalElevation = 16.dp,
                 ) {
-                    for (widthDp in MIN_SIDEBAR_WIDTH_DP..MAX_SIDEBAR_WIDTH_DP step 20) {
+                    for (widthDp in SIDEBAR_WIDTH_PRESETS) {
                         val isSelected = widthDp == sidebarWidthDp
                         val labelRes = if (widthDp == DEFAULT_SIDEBAR_WIDTH_DP) {
                             R.string.sidebar_width_default_value
