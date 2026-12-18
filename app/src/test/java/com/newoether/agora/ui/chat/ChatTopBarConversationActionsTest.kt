@@ -14,6 +14,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -108,6 +110,39 @@ class ChatTopBarConversationActionsTest {
         openMenu()
         compose.onNodeWithText(label(R.string.peer_local)).performClick()
         verify(exactly = 2) { scope.select(false, "Desktop A") }
+    }
+
+    @Test
+    fun existingChatTogglesItsOwnGrantAndRejectsAStaleMenu() {
+        var owner by mutableStateOf("first")
+        var shared by mutableStateOf(true)
+        val callbacks = mutableListOf<String>()
+        content {
+            val id = owner
+            ChatTopBar(
+                isNewChatMode = false, conversations = emptyList(), currentConversationId = id,
+                totalTokens = 0, contextTokenBudget = 1024, conversationMetadataActionsEnabled = true,
+                onOpenDrawer = {}, onSystemPromptClick = {}, onNewChat = {},
+                existingSync = {
+                    ExistingChatSync(id, "Desktop A", shared) {
+                        callbacks += id
+                        shared = !shared
+                    }
+                },
+            )
+        }
+        val sync = compose.onNodeWithText(label(R.string.peer_start))
+        openMenu()
+        compose.onNodeWithText("Desktop A").assertExists()
+        sync.assertIsOn().performClick()
+        openMenu()
+        val stale = sync.assertIsOff().fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.runOnIdle { owner = "second" }
+        sync.assertDoesNotExist()
+        openMenu()
+        compose.runOnIdle { stale() }
+        sync.assertIsOff().performClick()
+        assertEquals(listOf("first", "second"), callbacks)
     }
 
     @Test

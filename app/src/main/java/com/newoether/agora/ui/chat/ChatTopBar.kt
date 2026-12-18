@@ -177,6 +177,7 @@ internal fun ChatTopBar(
         onNewChat = onNewChat,
         peerDraft = if (isNewChatMode) viewModel.conversationComposer.peerDraft else null,
         peerDraftEditable = com.newoether.agora.viewmodel.NEW_CHAT_WORKSPACE_ID !in submittingOwnerIds,
+        existingSync = { existingChatSync(viewModel, currentConversation) },
         voiceAudioControl = if (voiceCallActive) {
             {
                 VoiceAudioDeviceControl(
@@ -234,6 +235,7 @@ internal fun ChatTopBar(
     newChatDescription: String? = null,
     peerDraft: com.newoether.agora.viewmodel.PeerNewChatScope? = null,
     peerDraftEditable: Boolean = true,
+    existingSync: (@Composable () -> ExistingChatSync?)? = null,
     moreMenuContent: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     voiceAudioControl: (@Composable () -> Unit)? = null,
 ) {
@@ -641,8 +643,19 @@ internal fun ChatTopBar(
                                     },
                                 )
                                 if (moreMenuContent != null) moreMenuContent { moreMenuOpen = false } else {
+                                val peerChat = if (hasConversationTarget) existingSync?.invoke() else null
                                 if (isNewChatMode && peerDraft != null) {
                                     NewChatSyncItem(peerDraft, peerDraftEditable) { moreMenuOpen = false }
+                                } else if (hasConversationTarget && peerChat != null && peerChat.id == menuConversationId) {
+                                    ChatSyncItem(peerChat.device, peerChat.shared, enabled = deleteEnabled) {
+                                        if (latestMenuOpen && menuRequest != null && menuRequest === moreMenuRequest &&
+                                            latestDeleteEnabled && menuConversationId == latestConversationId
+                                        ) {
+                                            moreMenuOpen = false
+                                            moreMenuRequest = null
+                                            peerChat.toggle()
+                                        }
+                                    }
                                 }
                                 AgoraDropdownMenuItem(
                                     text = { Text(stringResource(R.string.conversation_search)) },
@@ -702,8 +715,7 @@ internal fun ChatTopBar(
                                 )
                                 AgoraDropdownMenuItem(
                                     text = {
-                                        val statuses = rememberDrawerPeer(moreMenuOpen)?.chatStatuses?.collectAsState()
-                                        val shared = menuConversationId?.let { statuses?.value?.containsKey(it) } == true
+                                        val shared = peerChat?.shared == true && peerChat.id == menuConversationId
                                         val label = if (shared) R.string.peer_trash_action else R.string.delete
                                         Text(stringResource(label), color = deleteColor)
                                     },
