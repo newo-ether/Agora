@@ -160,7 +160,7 @@ class PortableSettingsArchiveTest {
 
     @Test
     fun sidebarWidthRoundTripsAndDefaultsWhenMissingOnReplace() = runTest {
-        withRealSettings { manager, context ->
+        withImageQualityTestSettings { manager, context ->
             assertEquals(360, manager.sidebarWidthDp.first())
             manager.saveSidebarWidthDp(300)
             val exported = PortableSettingsArchive.toJsonObject(manager, false)
@@ -168,13 +168,13 @@ class PortableSettingsArchiveTest {
 
             val empty = JsonObject(emptyMap())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, false, false, null) { it }
-            assertEquals(300, SettingsManager(context).sidebarWidthDp.first())
+            assertEquals(300, manager.sidebarWidthDp.first())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, true, false, null) { it }
             assertEquals(360, manager.sidebarWidthDp.first())
 
             val sidebarArchive = JsonObject(mapOf("sidebarWidthDp" to exported.getValue("sidebarWidthDp")))
             PortableSettingsArchive.restoreFromJsonObject(sidebarArchive, manager, true, false, null) { it }
-            assertEquals(300, SettingsManager(context).sidebarWidthDp.first())
+            assertEquals(300, manager.sidebarWidthDp.first())
 
             val tooNarrow = JsonObject(mapOf("sidebarWidthDp" to JsonPrimitive(200)))
             PortableSettingsArchive.restoreFromJsonObject(tooNarrow, manager, false, false, null) { it }
@@ -186,7 +186,23 @@ class PortableSettingsArchiveTest {
 
     @Test
     fun cacheArchiveRoundTripAndLegacyStrategiesUseRealSettingsStorage() = runTest {
-        withRealSettings { manager, context ->
+        val directory = java.nio.file.Files.createTempDirectory("agora-cache-settings").toFile()
+        val context = mockk<android.content.Context>()
+        every { context.applicationContext } returns context
+        every { context.filesDir } returns directory
+        // The Android JVM stub selects pre-26 renameTo, which cannot replace files on Windows.
+        val movesClass = "androidx.datastore.core.FileMoves_androidKt"
+        val atomicMove = Class.forName(movesClass).getDeclaredMethod("atomicMoveTo", File::class.java, File::class.java)
+        mockkStatic(movesClass)
+        every { atomicMove.invoke(null, any<File>(), any<File>()) } answers {
+            java.nio.file.Files.move(firstArg<File>().toPath(), secondArg<File>().toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            true
+        }
+        try {
+            mockkObject(SecretCrypto)
+            every { SecretCrypto.encrypt(any()) } answers { firstArg<String>() }
+            every { SecretCrypto.decrypt(any()) } answers { firstArg<String>() }
+            val manager = SettingsManager(context)
             assertTrue(manager.anthropicCacheEnabled.first())
             assertEquals("1h", manager.anthropicCacheTtl.first())
             manager.saveAnthropicCacheEnabled(false)
@@ -225,34 +241,12 @@ class PortableSettingsArchiveTest {
             assertEquals("1h", imported.anthropicCacheTtl)
             assertFalse(manager.anthropicCacheEnabled.first())
             assertEquals("5m", manager.anthropicCacheTtl.first())
-        }
-    }
-
-    private suspend fun withRealSettings(block: suspend (SettingsManager, android.content.Context) -> Unit) {
-        val directory = java.nio.file.Files.createTempDirectory("agora-portable-settings").toFile()
-        val context = mockk<android.content.Context>()
-        every { context.applicationContext } returns context
-        every { context.filesDir } returns directory
-        // The Android JVM stub selects pre-26 renameTo, which cannot replace files on Windows.
-        val movesClass = "androidx.datastore.core.FileMoves_androidKt"
-        val atomicMove = Class.forName(movesClass).getDeclaredMethod("atomicMoveTo", File::class.java, File::class.java)
-        mockkStatic(movesClass)
-        every { atomicMove.invoke(null, any<File>(), any<File>()) } answers {
-            java.nio.file.Files.move(firstArg<File>().toPath(), secondArg<File>().toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-            true
-        }
-        try {
-            mockkObject(SecretCrypto)
-            every { SecretCrypto.encrypt(any()) } answers { firstArg<String>() }
-            every { SecretCrypto.decrypt(any()) } answers { firstArg<String>() }
-            block(SettingsManager(context), context)
         } finally {
             unmockkObject(SecretCrypto)
             unmockkStatic(movesClass)
             directory.deleteRecursively()
         }
     }
-
     @Test
     fun invalidCacheArchiveFailsBeforeAnySettingsWrite() = runTest {
         val manager = mockk<SettingsManager>(relaxed = true)
