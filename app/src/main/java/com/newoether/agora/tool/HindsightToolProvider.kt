@@ -231,16 +231,18 @@ internal class HindsightToolProvider(
                 outcome(backend.reflect(config, query, budget, settings.reflectTimeoutMs))
             }
 
-            MENTAL_MODELS -> {
-                val (tags, tagsMatch) = HindsightScope.mentalModelTags(settings) ?: (emptyList<String>() to null)
-                outcome(backend.listMentalModels(config, tags, tagsMatch, settings.reflectTimeoutMs))
-            }
-
-            MENTAL_MODEL_REFRESH -> {
-                val id = args.string("id")
-                    ?: return error("id is required: take it from hindsight_mental_models.")
-                val full = args.bool("full")
-                outcome(backend.refreshMentalModel(config, id, full, settings.reflectTimeoutMs))
+            MENTAL_MODELS, MENTAL_MODEL_REFRESH -> {
+                if (!ctx.hindsightMemoryMentalModelsEnabled) {
+                    return error("Mental models are disabled. Enable them in Settings > Memory.")
+                }
+                if (name == MENTAL_MODELS) {
+                    val (tags, tagsMatch) = HindsightScope.mentalModelTags(settings) ?: (emptyList<String>() to null)
+                    outcome(backend.listMentalModels(config, tags, tagsMatch, settings.reflectTimeoutMs))
+                } else {
+                    val id = args.string("id")
+                        ?: return error("id is required: take it from hindsight_mental_models.")
+                    outcome(backend.refreshMentalModel(config, id, args.bool("full"), settings.reflectTimeoutMs))
+                }
             }
 
             else -> error("Unknown tool: $name")

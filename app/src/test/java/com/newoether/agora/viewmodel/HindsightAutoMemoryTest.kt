@@ -59,9 +59,11 @@ private fun row(
     timestampMs: Long,
     status: MessageStatus = MessageStatus.SUCCESS,
     toolCallJson: String? = null,
+    parentId: String? = null,
 ) = MessageEntity(
     id = "${participant.name}-$timestampMs",
     conversationId = "c1",
+    parentId = parentId,
     text = text,
     status = status,
     participant = participant,
@@ -69,6 +71,15 @@ private fun row(
     runId = "r1",
     toolCallJson = toolCallJson,
 )
+
+/** A linear branch: each row links to the previous one by parent id. */
+private fun branch(): List<MessageEntity> {
+    val u1 = row(Participant.USER, "Question one", 1_000)
+    val a1 = row(Participant.MODEL, "Answer one", 2_000, parentId = u1.id)
+    val u2 = row(Participant.USER, "Question two", 3_000, parentId = a1.id)
+    val a2 = row(Participant.MODEL, "Answer two", 4_000, parentId = u2.id)
+    return listOf(u1, a1, u2, a2)
+}
 
 private fun chatMessages(): List<ChatMessage> = listOf(
     ChatMessage(text = "What tea do I like?", participant = Participant.USER, timestamp = 1),
@@ -117,6 +128,42 @@ class HindsightAutoRecallTest {
     }
 
     @Test
+    fun persistedBlockSurvivesASecondInstance() = runTest {
+        val dir = java.nio.file.Files.createTempDirectory("hindsight-recall").toFile()
+        val transport = ScriptedTransport(
+            body = """{"results":[{"text":"User likes oolong tea","type":"world"}]}""",
+        )
+        val block = HindsightAutoRecall(HindsightMemoryBackend(transport), dir)
+            .firstTurnBlock("c1", chatMessages(), settings())
+        assertTrue(block.contains("oolong"))
+
+        // A restarted process reads the stored block instead of recalling again.
+        val again = HindsightAutoRecall(HindsightMemoryBackend(transport), dir)
+            .firstTurnBlock("c1", chatMessages(), settings())
+        assertEquals(block, again)
+        assertEquals(1, transport.bodies.size)
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun editedFirstPromptRecallsAfresh() = runTest {
+        val dir = java.nio.file.Files.createTempDirectory("hindsight-recall").toFile()
+        val transport = ScriptedTransport(body = """{"results":[{"text":"old fact","type":"world"}]}""")
+        HindsightAutoRecall(HindsightMemoryBackend(transport), dir)
+            .firstTurnBlock("c1", chatMessages(), settings())
+
+        transport.body = """{"results":[{"text":"new fact","type":"world"}]}"""
+        val edited = listOf(
+            ChatMessage(text = "What is my project deadline?", participant = Participant.USER, timestamp = 2),
+        )
+        val block = HindsightAutoRecall(HindsightMemoryBackend(transport), dir)
+            .firstTurnBlock("c1", edited, settings())
+        assertTrue(block.contains("new fact"))
+        assertEquals(2, transport.bodies.size)
+        dir.deleteRecursively()
+    }
+
+    @Test
     fun queryUsesLastTurnsAndIsCapped() {
         val recall = HindsightAutoRecall(null)
         val settings = settings().copy(recallContextTurns = 2, recallMaxQueryChars = 20)
@@ -133,12 +180,7 @@ class HindsightAutoRecallTest {
 
 class HindsightAutoRetainTest {
 
-    private fun rows() = listOf(
-        row(Participant.USER, "Question one", 1_000),
-        row(Participant.MODEL, "Answer one", 2_000),
-        row(Participant.USER, "Question two", 3_000),
-        row(Participant.MODEL, "Answer two", 4_000),
-    )
+    private fun rows() = branch()
 
     private fun fixture(settings: HindsightMemorySettings, rows: List<MessageEntity>): HindsightAutoRetain {
         val conversations = mockk<ConversationRepository>()
@@ -163,14 +205,21 @@ class HindsightAutoRetainTest {
         every { settingsRepo.hindsightMemory } returns MutableStateFlow(settings(everyN = 2))
         val retain = HindsightAutoRetain(conversations, settingsRepo, HindsightMemoryBackend(transport), mockk())
 
-        val finalRow = row(Participant.MODEL, "Answer three", 6_000)
+        // A fresh third turn continuing the active branch, with a discarded sibling elsewhere.
+        val finalRow = row(Participant.MODEL, "Answer three", 6_000, parentId = "USER-3000")
+        val abandonedSibling = row(Participant.USER, "Question alternative", 5_500, parentId = "MODEL-2000")
         coEvery { conversations.getMessage(finalRow.id) } returns finalRow
+        coEvery { conversations.getMessagesForRuns(listOf("r1")) } returns rows() + listOf(finalRow, abandonedSibling)
         retain.retainIfDue(finalRow.id)
 
         val body = transport.bodies.single()
         assertTrue(body.contains("\"document_id\":\"agora-c1-2\""))
         assertTrue(body.contains("User (1970-01-01T00:00:03Z): Question two"))
-        assertTrue(body.contains("Assistant (1970-01-01T00:00:04Z): Answer two"))
+        assertTrue(body.contains("Assistant (1970-01-01T00:00:06Z): Answer three"))
+        // Rows outside the active branch (the discarded sibling and the superseded Answer two)
+        // never reach the transcript.
+        assertFalse(body.contains("Question alternative"))
+        assertFalse(body.contains("Answer two"))
     }
 
     @Test
@@ -209,7 +258,8 @@ class HindsightAutoRetainTest {
             settings(everyN = 2).copy(retainMode = HindsightScope.RETAIN_MODE_LAST_TURN),
         )
         val retain = HindsightAutoRetain(conversations, settingsRepo, HindsightMemoryBackend(transport), mockk())
-        val finalRow = row(Participant.MODEL, "Answer two", 4_000)
+        // The trigger is the durable final answer of the loaded branch.
+        val finalRow = rows().last()
         coEvery { conversations.getMessage(finalRow.id) } returns finalRow
         retain.retainIfDue(finalRow.id)
 

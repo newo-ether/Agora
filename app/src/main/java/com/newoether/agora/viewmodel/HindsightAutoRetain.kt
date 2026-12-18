@@ -19,8 +19,9 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Cadence-based transcript retention, mirroring omp: every N completed user turns the finished
- * conversation turns are retained once. Fire-and-forget from the message-persisted callback; the
- * document id makes a resend replace instead of duplicating, and failures leave the session alone.
+ * conversation turns are retained once, on the active branch only. Fire-and-forget from the
+ * message-persisted callback; the document id makes a resend replace instead of duplicating, and
+ * failures leave the session alone.
  */
 internal class HindsightAutoRetain(
     private val conversations: ConversationRepository,
@@ -42,7 +43,9 @@ internal class HindsightAutoRetain(
             if (conversations.getConversation(entity.conversationId)?.parentConversationId != null) return
             val settings = settings.hindsightMemory.value
             if (!settings.enabled || !settings.autoRetainEnabled || !settings.config.isComplete) return
-            val messages = conversationRows(entity.conversationId, conversations)
+            // Follow the active branch by parent links: abandoned siblings of a branch point
+            // must never enter the transcript or the turn cadence.
+            val messages = conversationRows(entity, conversations)
             val userCount = messages.count { it.participant == Participant.USER }
             if (userCount == 0 || userCount % settings.retainEveryNTurns != 0) return
             val config = HindsightMemoryConfig(
@@ -66,17 +69,27 @@ internal class HindsightAutoRetain(
 
     internal companion object {
         private const val MAX_TRANSCRIPT_CHARS = 20_000
+        private const val MAX_CHAIN_ROWS = 500
 
-    /** Ordered visible rows; tool, synthetic and compact rows never enter a transcript. */
-    internal suspend fun conversationRows(
-        conversationId: String,
-        conversations: ConversationRepository,
-    ): List<MessageEntity> {
-        val runIds = conversations.getRunsForConversationSnapshot(conversationId).map { it.id }
-        return conversations.getMessagesForRuns(runIds)
-            .filter { it.toolCallJson == null && it.text.isNotBlank() }
-            .sortedWith(compareBy({ it.timestamp }, { it.runSequence }))
-    }
+        /**
+         * The active branch above [entity]; tool, synthetic and blank rows never enter a
+         * transcript, and abandoned siblings of a branch point are skipped.
+         */
+        internal suspend fun conversationRows(
+            entity: MessageEntity,
+            conversations: ConversationRepository,
+        ): List<MessageEntity> {
+            val runIds = conversations.getRunsForConversationSnapshot(entity.conversationId).map { it.id }
+            val byId = conversations.getMessagesForRuns(runIds).associateBy { it.id }
+            val chain = ArrayList<MessageEntity>()
+            var cursor: MessageEntity? = entity
+            while (cursor != null && chain.size <= MAX_CHAIN_ROWS) {
+                chain += cursor
+                cursor = cursor.parentId?.let(byId::get)
+            }
+            chain.reverse()
+            return chain.filter { it.toolCallJson == null && it.text.isNotBlank() }
+        }
 
         internal fun transcript(messages: List<MessageEntity>, retainMode: String): String {
             val rows = when (HindsightScope.retainMode(retainMode)) {

@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.File
 
 /**
  * Stateless builder for the LLM generation request. Extracted from ChatViewModel.
@@ -51,7 +52,10 @@ class GenerationRequestBuilder(
     /** Null in tests; without it first-turn recall stays off. */
     private val hindsightBackend: HindsightMemoryBackend? = null,
 ) {
-    private val hindsightAutoRecall = HindsightAutoRecall(hindsightBackend)
+    private val hindsightAutoRecall = HindsightAutoRecall(
+        hindsightBackend,
+        hindsightBackend?.let { HindsightAutoRecall.dirFor(appContext.filesDir) },
+    )
     /** Optional runtime-only system prompt addendum (e.g. live Voice Chat guidance & cutNote). */
     @Volatile
     internal var extraSystemPromptProvider: ((conversationId: String) -> String?)? = null
