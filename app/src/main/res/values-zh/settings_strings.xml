@@ -450,6 +450,10 @@
     <string name="scheme_style_vibrant">鲜艳</string>
     <string name="scheme_style_neutral">中性</string>
     <string name="font_title">字体</string>
+    <string name="ui_font_size">界面字体大小</string>
+    <string name="ui_font_size_desc">调整应用页面及按钮、菜单等控件中的文字大小。</string>
+    <string name="chat_font_size">聊天字体大小</string>
+    <string name="chat_font_size_desc">调整聊天消息和输入框中的文字大小。代码块的字体大小可单独设置。</string>
     <string name="font_app_default">应用默认</string>
     <string name="font_system_default">系统默认</string>
     <string name="font_custom">自定义字体</string>

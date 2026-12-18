@@ -450,6 +450,10 @@
     <string name="scheme_style_vibrant">비비드</string>
     <string name="scheme_style_neutral">뉴트럴</string>
     <string name="font_title">글꼴</string>
+    <string name="ui_font_size">앱 글꼴 크기</string>
+    <string name="ui_font_size_desc">앱 화면과 버튼, 메뉴 등의 글자 크기를 조절합니다.</string>
+    <string name="chat_font_size">채팅 글꼴 크기</string>
+    <string name="chat_font_size_desc">메시지와 입력창의 글자 크기를 조절합니다. 코드 블록의 글자 크기는 별도로 설정합니다.</string>
     <string name="font_app_default">앱 기본</string>
     <string name="font_system_default">시스템 기본</string>
     <string name="font_custom">사용자 지정</string>

@@ -450,6 +450,10 @@
     <string name="scheme_style_vibrant">Vivant</string>
     <string name="scheme_style_neutral">Neutre</string>
     <string name="font_title">Police</string>
+    <string name="ui_font_size">Taille du texte de l’interface</string>
+    <string name="ui_font_size_desc">Ajuste la taille du texte sur les écrans de l’application et dans les commandes, comme les boutons et les menus.</string>
+    <string name="chat_font_size">Taille du texte du chat</string>
+    <string name="chat_font_size_desc">Ajuste la taille du texte dans les messages et la zone de saisie. Les blocs de code ont leur propre réglage.</string>
     <string name="font_app_default">Par défaut</string>
     <string name="font_system_default">Système</string>
     <string name="font_custom">Personnalisée</string>

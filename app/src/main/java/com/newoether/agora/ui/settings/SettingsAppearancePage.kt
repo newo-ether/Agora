@@ -692,6 +692,8 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 SettingsGroup(
                     title = stringResource(R.string.font_title),
                     items = buildList {
+                        add { UiFontSizeSlider(viewModel.settings) }
+                        add { ChatFontSizeSlider(viewModel.settings) }
                         add {
                             var expanded by remember { mutableStateOf(false) }
                             val selectedLabel = when (fontPreference) {

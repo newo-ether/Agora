@@ -450,6 +450,10 @@
     <string name="scheme_style_vibrant">Lebhaft</string>
     <string name="scheme_style_neutral">Neutral</string>
     <string name="font_title">Schriftart</string>
+    <string name="ui_font_size">Schriftgröße der App</string>
+    <string name="ui_font_size_desc">Textgröße auf App-Seiten und in Bedienelementen wie Schaltflächen und Menüs anpassen.</string>
+    <string name="chat_font_size">Schriftgröße im Chat</string>
+    <string name="chat_font_size_desc">Textgröße in Nachrichten und im Eingabefeld anpassen. Für Codeblöcke gibt es eine eigene Einstellung.</string>
     <string name="font_app_default">App-Standard</string>
     <string name="font_system_default">System</string>
     <string name="font_custom">Benutzerdefiniert</string>

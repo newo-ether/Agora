@@ -2,17 +2,26 @@ package com.newoether.agora.ui.chat.message
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.R
@@ -22,8 +31,10 @@ import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.ThinkingSegmentDisplayModes
 import com.newoether.agora.model.ToolCallDisplayModes
+import com.newoether.agora.ui.chat.bottombar.ChatComposerLayout
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
+import com.newoether.agora.ui.theme.AgoraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -79,6 +90,61 @@ class AssistantMessageLayoutRegressionTest {
     private fun assertNoMessageDisclosure() {
         compose.onNodeWithText(resources.getString(R.string.expand)).assertDoesNotExist()
         compose.onNodeWithText(resources.getString(R.string.collapse)).assertDoesNotExist()
+    }
+
+    @Test
+    fun appAndChatFontPreferencesResizeOnlyTheirOwnText() {
+        var uiScale by mutableIntStateOf(100)
+        var chatScale by mutableIntStateOf(100)
+        var codeSize by mutableIntStateOf(14)
+        val assistant = ChatMessage(id = "answer", text = "Answer prose\n\n```\ncode line\n```", participant = Participant.MODEL)
+        val user = ChatMessage(id = "question", text = "Question prose", participant = Participant.USER)
+        val placeholder = resources.getString(R.string.ask_agora)
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f, fontScale = 1.2f),
+                LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = true),
+            ) {
+                AgoraTheme(uiFontScalePercent = uiScale, chatFontScalePercent = chatScale, codeBlockFontSizeSp = codeSize) {
+                    val registry = remember { SegmentAppearanceRegistry() }
+                    Column {
+                        Text("App label")
+                        MessageItem(user, { _, _ -> }, registry, showActions = false)
+                        MessageItem(assistant, { _, _ -> }, registry, showActions = false)
+                        ChatComposerLayout(
+                            textFieldState = remember { TextFieldState() },
+                            focusRequester = remember { FocusRequester() },
+                            onInputFocusChanged = {},
+                            isExpanded = false,
+                            isExpandAnimating = false,
+                            onExpand = {},
+                            onCollapse = {},
+                        ) {}
+                    }
+                }
+            }
+        }
+
+        val labels = listOf("App label", "Question prose", "Answer prose", placeholder, "code line")
+        val baseline = labels.associateWith { textBounds(it).height }
+        compose.runOnIdle { chatScale = 150 }
+        for (label in labels) {
+            val height = textBounds(label).height
+            if (label in listOf("App label", "code line")) {
+                assertEquals(label, baseline.getValue(label), height, 0f)
+            } else {
+                assertTrue("Chat text should grow: $label", height > baseline.getValue(label))
+            }
+        }
+
+        val largerChat = labels.associateWith { textBounds(it).height }
+        compose.runOnIdle { uiScale = 150 }
+        assertTrue(textBounds("App label").height > largerChat.getValue("App label"))
+        for (label in labels.drop(1)) {
+            assertEquals(label, largerChat.getValue(label), textBounds(label).height, 0f)
+        }
+        compose.runOnIdle { codeSize = 20 }
+        assertTrue(textBounds("code line").height > largerChat.getValue("code line"))
     }
 
     @Test

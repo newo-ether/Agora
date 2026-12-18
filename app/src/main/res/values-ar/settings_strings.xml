@@ -450,6 +450,10 @@
     <string name="scheme_style_vibrant">نابض</string>
     <string name="scheme_style_neutral">محايد</string>
     <string name="font_title">الخط</string>
+    <string name="ui_font_size">حجم خط التطبيق</string>
+    <string name="ui_font_size_desc">اضبط حجم النص في شاشات التطبيق وعناصر التحكم مثل الأزرار والقوائم.</string>
+    <string name="chat_font_size">حجم خط المحادثة</string>
+    <string name="chat_font_size_desc">اضبط حجم النص في الرسائل وحقل كتابتها. لكتل التعليمات البرمجية إعداد منفصل.</string>
     <string name="font_app_default">افتراضي</string>
     <string name="font_system_default">النظام</string>
     <string name="font_custom">مخصص</string>

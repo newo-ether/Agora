@@ -59,6 +59,7 @@ import com.newoether.agora.ui.chat.deletionRemovesEntireConversation
 import com.newoether.agora.ui.common.LocalAgoraHaptics
 import com.newoether.agora.ui.components.*
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
+import com.newoether.agora.ui.theme.WithChatFontSize
 import com.mikepenz.markdown.compose.components.markdownComponents
 import kotlinx.coroutines.flow.StateFlow
 import com.newoether.agora.ui.components.AgoraDropdownMenu
@@ -165,7 +166,7 @@ internal fun MessageItem(
     onLayoutMutationStarted: (String) -> Unit = {},
     onLayoutMutationSettled: (String) -> Unit = {},
     thoughtExpandedStates: SnapshotStateMap<String, Boolean> = remember { mutableStateMapOf() }
-) {
+) = WithChatFontSize {
     val unansweredLabel = stringResource(R.string.message_source_unanswered)
     val displayMessage = remember(message, customProviders, unansweredLabel) {
         message.forDisplay(customProviders).withAskUserDisplayText(unansweredLabel)

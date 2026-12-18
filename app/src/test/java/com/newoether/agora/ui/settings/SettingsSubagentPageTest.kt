@@ -259,6 +259,8 @@ class SettingsSubagentPageTest {
         every { settings.parseInlineDollarMath } returns MutableStateFlow(false)
         every { settings.autoWrapCodeBlocks } returns MutableStateFlow(false)
         every { settings.codeBlockFontSizeSp } returns MutableStateFlow(14)
+        every { settings.uiFontScalePercent } returns MutableStateFlow(100)
+        every { settings.chatFontScalePercent } returns MutableStateFlow(100)
         every { settings.hapticsEnabled } returns MutableStateFlow(false)
         every { settings.toolCallDisplayMode } returns MutableStateFlow("expanded")
         every { settings.thinkingSegmentDisplayMode } returns MutableStateFlow("card")

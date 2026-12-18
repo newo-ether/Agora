@@ -11,6 +11,7 @@ import com.newoether.agora.data.DEFAULT_CONTEXT_COMPACT_PRESERVE_SYSTEM_PROMPT
 import com.newoether.agora.data.DEFAULT_CONTEXT_COMPACT_RETAIN_COUNT
 import com.newoether.agora.data.DEFAULT_CONTEXT_COMPACT_THRESHOLD_PERCENT
 import com.newoether.agora.data.DEFAULT_DYNAMIC_COLOR
+import com.newoether.agora.data.DEFAULT_FONT_SCALE_PERCENT
 import com.newoether.agora.data.DEFAULT_LOCAL_INFERENCE_THREADS
 import com.newoether.agora.data.DEFAULT_LOCAL_KV_CACHE_TYPE
 import com.newoether.agora.data.DEFAULT_LOCAL_MODEL_IDLE_RETENTION_MINUTES
@@ -34,6 +35,10 @@ import com.newoether.agora.data.SettingsManager
 import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.data.McpServerConfig
 import com.newoether.agora.data.SystemPromptEntry
+import com.newoether.agora.data.chatFontScalePercent
+import com.newoether.agora.data.saveChatFontScalePercent
+import com.newoether.agora.data.saveUiFontScalePercent
+import com.newoether.agora.data.uiFontScalePercent
 import com.newoether.agora.model.ModelId
 import com.newoether.agora.model.OpenAiServiceTiers
 import com.newoether.agora.model.ToolCallDisplayModes
@@ -238,6 +243,8 @@ class SettingsRepository(
     val messageNavigation: StateFlow<Boolean> = publication.hot(settingsManager.messageNavigation, true)
     val parseInlineDollarMath: StateFlow<Boolean> = publication.hot(settingsManager.parseInlineDollarMath, false)
     val autoWrapCodeBlocks: StateFlow<Boolean> = publication.hot(settingsManager.autoWrapCodeBlocks, true)
+    val uiFontScalePercent = publication.hot(settingsManager.uiFontScalePercent, DEFAULT_FONT_SCALE_PERCENT)
+    val chatFontScalePercent = publication.hot(settingsManager.chatFontScalePercent, DEFAULT_FONT_SCALE_PERCENT)
     val codeBlockFontSizeSp: StateFlow<Int> = codeBlockFontSizeSpFlow()
     val hapticsEnabled: StateFlow<Boolean> = publication.hot(settingsManager.hapticsEnabled, true)
     val detailedTokenUsage: StateFlow<Boolean> = publication.hot(settingsManager.detailedTokenUsage, false)
@@ -383,23 +390,7 @@ class SettingsRepository(
         assistantItems: List<PromptTemplateItem>,
     ) {
         scope.launch {
-            settingsManager.systemPromptStore.update { current ->
-                current.map { entry ->
-                if (entry.id == id) {
-                    entry.copy(
-                        title = title,
-                        content = "",
-                        systemItems = systemItems,
-                        userItems = PredefinedVariables.normalizeMessageTemplate(userItems),
-                        assistantItems = PredefinedVariables.normalizeMessageTemplate(assistantItems),
-                        userPrependItems = emptyList(),
-                        userPostpendItems = emptyList(),
-                    )
-                } else {
-                    entry
-                }
-                }
-            }
+            settingsManager.systemPromptStore.replaceTemplates(id, title, systemItems, userItems, assistantItems)
         }
     }
 
@@ -689,6 +680,8 @@ class SettingsRepository(
     fun setStickToBottom(enabled: Boolean) = scope.launch { settingsManager.saveStickToBottom(enabled) }
     fun setParseInlineDollarMath(enabled: Boolean) = scope.launch { settingsManager.saveParseInlineDollarMath(enabled) }
     fun setAutoWrapCodeBlocks(enabled: Boolean) = scope.launch { settingsManager.saveAutoWrapCodeBlocks(enabled) }
+    fun setUiFontScalePercent(percent: Int) = scope.launch { settingsManager.saveUiFontScalePercent(percent) }
+    fun setChatFontScalePercent(percent: Int) = scope.launch { settingsManager.saveChatFontScalePercent(percent) }
     fun setHapticsEnabled(enabled: Boolean) = scope.launch { settingsManager.saveHapticsEnabled(enabled) }
     fun setDetailedTokenUsage(enabled: Boolean) =
         scope.launch { settingsManager.saveDetailedTokenUsage(enabled) }

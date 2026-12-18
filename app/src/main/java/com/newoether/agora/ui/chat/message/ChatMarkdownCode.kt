@@ -61,6 +61,7 @@ import com.mikepenz.markdown.model.markdownDimens
 import com.newoether.agora.R
 import com.newoether.agora.ui.chat.caseInsensitiveMatchRanges
 import com.newoether.agora.ui.chat.visibleMarkdownMatchRanges
+import com.newoether.agora.ui.theme.WithCodeBlockFontSize
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
@@ -93,13 +94,9 @@ internal fun ChatMarkdownCodeBlock(
             val codeStyle = assets.renderContext.typography.code.copy(
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            MarkdownBasicText(
-                text = AnnotatedString(code),
-                style = if (autoWrap) codeStyle.copy(lineBreak = LineBreak.Simple) else codeStyle,
-                modifier = Modifier
-                    .then(if (autoWrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
-                    .padding(assets.renderContext.padding.codeBlock),
-            )
+            CompositionLocalProvider(LocalMarkdownPadding provides assets.renderContext.padding) {
+                ChatCodeBlockSourceText(AnnotatedString(code), codeStyle, autoWrap = autoWrap)
+            }
         }
     }
 }
@@ -305,15 +302,17 @@ internal fun ChatCodeBlockSourceText(
 ) {
     val horizontalScrollState = rememberScrollState()
     TrackStreamingHorizontalScroll(horizontalScrollState)
-    MarkdownBasicText(
-        text = text,
-        style = if (autoWrap) style.copy(lineBreak = LineBreak.Simple) else style,
-        modifier = modifier
-            .then(if (autoWrap) Modifier else Modifier.horizontalScroll(horizontalScrollState))
-            .padding(LocalMarkdownPadding.current.codeBlock)
-            .then(if (onPlaced == null) Modifier else Modifier.onGloballyPositioned(onPlaced)),
-        onTextLayout = onTextLayout,
-    )
+    WithCodeBlockFontSize {
+        MarkdownBasicText(
+            text = text,
+            style = if (autoWrap) style.copy(lineBreak = LineBreak.Simple) else style,
+            modifier = modifier
+                .then(if (autoWrap) Modifier else Modifier.horizontalScroll(horizontalScrollState))
+                .padding(LocalMarkdownPadding.current.codeBlock)
+                .then(if (onPlaced == null) Modifier else Modifier.onGloballyPositioned(onPlaced)),
+            onTextLayout = onTextLayout,
+        )
+    }
 }
 
 /** Shared tonal shell for fenced code, standalone code and the fullscreen HTML preview. */
