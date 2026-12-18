@@ -130,6 +130,9 @@ internal val SANDBOX_MIRROR = stringPreferencesKey("sandbox_mirror")
 internal const val DEFAULT_COLOR_SCHEME = "FOREST"
 internal const val DEFAULT_SCHEME_STYLE = "TONAL_SPOT"
 internal const val DEFAULT_DYNAMIC_COLOR = false
+internal const val DEFAULT_SIDEBAR_WIDTH_DP = 360
+internal const val MIN_SIDEBAR_WIDTH_DP = 240
+internal const val MAX_SIDEBAR_WIDTH_DP = 360
 
 internal val THEME_MODE = stringPreferencesKey("theme_mode")
 internal val AMOLED_ENABLED = booleanPreferencesKey("amoled_enabled")
@@ -141,6 +144,7 @@ internal val MESSAGE_NAVIGATION = booleanPreferencesKey("message_navigation")
 internal val STICK_TO_BOTTOM = booleanPreferencesKey("stick_to_bottom")
 internal val PARSE_INLINE_DOLLAR_MATH = booleanPreferencesKey("parse_inline_dollar_math")
 internal val AUTO_WRAP_CODE_BLOCKS = booleanPreferencesKey("auto_wrap_code_blocks")
+internal val SIDEBAR_WIDTH_DP = intPreferencesKey("sidebar_width_dp")
 internal val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
 internal val DETAILED_TOKEN_USAGE = booleanPreferencesKey("detailed_token_usage")
 internal val TOOL_CALL_DISPLAY_MODE = stringPreferencesKey("tool_call_display_mode")

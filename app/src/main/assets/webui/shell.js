@@ -14,7 +14,7 @@ export { ConversationRow } from "./shell-drawer.js";
  * Chat frame, mirroring the app's chat screen (ChatTopBar, ChatDrawerContent, ChatBottomBar).
  * Controls the browser cannot use yet are shown as in the app but disabled.
  */
-// ChatDrawerHost.usesSideBySideDrawer: wider than DRAWER_MAX_WIDTH (360) + CHAT_APP_WIDTH_THRESHOLD (600).
+// Match the native app's default split: 360 for the sidebar plus 600 for chat.
 const SIDE_BY_SIDE_QUERY = "(min-width: 960.02px)";
 // DrawerPinned is the persisted wide-window preference; the narrow window never reads or writes it.
 const DRAWER_PINNED_KEY = "agora.drawerPinned";
