@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Label
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Storage
@@ -80,10 +82,12 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                 )
             },
             {
-                HindsightConnectionFields(
-                    settings = settings,
-                    viewModel = viewModel,
-                )
+                SettingsIconContent(icon = Icons.Rounded.Link) {
+                    HindsightConnectionFields(
+                        settings = settings,
+                        viewModel = viewModel,
+                    )
+                }
             },
             {
                 HindsightBankPicker(
@@ -161,11 +165,13 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                 )
             },
             {
-                HindsightNumberField(
-                    label = stringResource(R.string.hindsight_recall_max_tokens),
-                    current = settings.recallMaxTokens,
-                    onSave = { viewModel.settings.setHindsightMemoryRecallMaxTokens(it) },
-                )
+                SettingsIconContent(icon = Icons.Rounded.DataObject) {
+                    HindsightNumberField(
+                        label = stringResource(R.string.hindsight_recall_max_tokens),
+                        current = settings.recallMaxTokens,
+                        onSave = { viewModel.settings.setHindsightMemoryRecallMaxTokens(it) },
+                    )
+                }
             },
             {
                 SettingsItem(
@@ -179,11 +185,13 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                 )
             },
             {
-                HindsightNumberField(
-                    label = stringResource(R.string.hindsight_retain_every_n),
-                    current = settings.retainEveryNTurns,
-                    onSave = { viewModel.settings.setHindsightMemoryRetainEveryNTurns(it) },
-                )
+                SettingsIconContent(icon = Icons.Rounded.Repeat) {
+                    HindsightNumberField(
+                        label = stringResource(R.string.hindsight_retain_every_n),
+                        current = settings.retainEveryNTurns,
+                        onSave = { viewModel.settings.setHindsightMemoryRetainEveryNTurns(it) },
+                    )
+                }
             },
             {
                 SettingsChoiceItem(
