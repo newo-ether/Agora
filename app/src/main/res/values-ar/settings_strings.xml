@@ -610,6 +610,10 @@
     <string name="hindsight_bank_current">البنك الحالي: %1$s</string>
     <string name="hindsight_bank_refresh">تحديث</string>
     <string name="hindsight_bank_pick">اختيار</string>
+    <string name="hindsight_bank_mode_auto">تلقائي</string>
+    <string name="hindsight_bank_mode_manual">محدد يدويًا</string>
+    <string name="hindsight_bank_manual">إدخال معرف البنك…</string>
+    <string name="hindsight_bank_reset">إعادة الضبط إلى التلقائي</string>
     <string name="hindsight_bank_loading">جارٍ التحميل…</string>
     <string name="hindsight_bank_empty">لم يتم العثور على بنوك</string>
     <string name="hindsight_project_name">اسم المشروع</string>

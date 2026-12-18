@@ -610,6 +610,10 @@
     <string name="hindsight_bank_current">Aktueller Bank: %1$s</string>
     <string name="hindsight_bank_refresh">Aktualisieren</string>
     <string name="hindsight_bank_pick">Wählen</string>
+    <string name="hindsight_bank_mode_auto">automatisch</string>
+    <string name="hindsight_bank_mode_manual">manuell festgelegt</string>
+    <string name="hindsight_bank_manual">Bank-ID eingeben…</string>
+    <string name="hindsight_bank_reset">Auf automatisch zurücksetzen</string>
     <string name="hindsight_bank_loading">Lädt…</string>
     <string name="hindsight_bank_empty">Keine Banken gefunden</string>
     <string name="hindsight_project_name">Projektname</string>

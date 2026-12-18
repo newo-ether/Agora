@@ -610,6 +610,10 @@
     <string name="hindsight_bank_current">Ngân hàng hiện tại: %1$s</string>
     <string name="hindsight_bank_refresh">Làm mới</string>
     <string name="hindsight_bank_pick">Chọn</string>
+    <string name="hindsight_bank_mode_auto">tự động</string>
+    <string name="hindsight_bank_mode_manual">đặt thủ công</string>
+    <string name="hindsight_bank_manual">Nhập ID ngân hàng…</string>
+    <string name="hindsight_bank_reset">Đặt lại về tự động</string>
     <string name="hindsight_bank_loading">Đang tải…</string>
     <string name="hindsight_bank_empty">Không tìm thấy ngân hàng nào</string>
     <string name="hindsight_project_name">Tên dự án</string>

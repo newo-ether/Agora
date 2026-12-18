@@ -615,6 +615,10 @@
     <string name="hindsight_bank_current">目前記憶庫：%1$s</string>
     <string name="hindsight_bank_refresh">重新整理</string>
     <string name="hindsight_bank_pick">選擇</string>
+    <string name="hindsight_bank_mode_auto">自動</string>
+    <string name="hindsight_bank_mode_manual">手動指定</string>
+    <string name="hindsight_bank_manual">手動輸入銀行 ID…</string>
+    <string name="hindsight_bank_reset">重設為自動</string>
     <string name="hindsight_bank_loading">載入中…</string>
     <string name="hindsight_bank_empty">找不到記憶庫</string>
     <string name="hindsight_project_name">專案名稱</string>

@@ -610,6 +610,10 @@
     <string name="hindsight_bank_current">Текущий банк: %1$s</string>
     <string name="hindsight_bank_refresh">Обновить</string>
     <string name="hindsight_bank_pick">Выбрать</string>
+    <string name="hindsight_bank_mode_auto">автоматически</string>
+    <string name="hindsight_bank_mode_manual">задан вручную</string>
+    <string name="hindsight_bank_manual">Ввести ID вручную…</string>
+    <string name="hindsight_bank_reset">Сбросить на автоматический</string>
     <string name="hindsight_bank_loading">Загрузка…</string>
     <string name="hindsight_bank_empty">Банки не найдены</string>
     <string name="hindsight_project_name">Имя проекта</string>

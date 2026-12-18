@@ -1,6 +1,7 @@
 package com.newoether.agora.ui.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -20,8 +21,10 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,8 +72,10 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
     val settings by viewModel.settings.hindsightMemory.collectAsState()
     SettingsGroup(
         title = stringResource(R.string.hindsight_memory_title),
-        items = listOf(
-            {
+        // Like the proxy page, only the master switch shows while the backend is off;
+        // nothing below it is actionable then anyway.
+        items = buildList {
+            add {
                 SettingsItem(
                     headlineContent = { Text(stringResource(R.string.hindsight_memory_enable)) },
                     supportingContent = { Text(stringResource(R.string.hindsight_memory_enable_desc)) },
@@ -80,23 +85,24 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                     },
                     modifier = Modifier.clickable { viewModel.settings.setHindsightMemoryEnabled(!settings.enabled) }
                 )
-            },
-            {
+            }
+            if (!settings.enabled) return@buildList
+            add {
                 SettingsIconContent(icon = Icons.Rounded.Link) {
                     HindsightConnectionFields(
                         settings = settings,
                         viewModel = viewModel,
                     )
                 }
-            },
-            {
+            }
+            add {
                 HindsightBankPicker(
                     currentBank = HindsightScope.effectiveBankId(settings),
                     explicitBank = settings.config.bankId.trim(),
                     viewModel = viewModel,
                 )
-            },
-            {
+            }
+            add {
                 SettingsIconContent(icon = Icons.Rounded.Storage) {
                     McpLabeledField(
                         label = stringResource(R.string.hindsight_project_name),
@@ -104,8 +110,8 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                         onValueChange = { viewModel.settings.setHindsightMemoryProjectName(it) },
                     )
                 }
-            },
-            {
+            }
+            add {
                 SettingsChoiceItem(
                     titleRes = R.string.hindsight_scoping,
                     descRes = R.string.hindsight_scoping_desc,
@@ -120,8 +126,8 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                     },
                     onSelect = { viewModel.settings.setHindsightMemoryScoping(it) },
                 )
-            },
-            {
+            }
+            add {
                 SettingsItem(
                     headlineContent = { Text(stringResource(R.string.hindsight_global_scope)) },
                     supportingContent = { Text(stringResource(R.string.hindsight_global_scope_desc)) },
@@ -136,8 +142,8 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                         viewModel.settings.setHindsightMemoryGlobalScope(!settings.globalScopeEnabled)
                     }
                 )
-            },
-            {
+            }
+            add {
                 SettingsItem(
                     headlineContent = { Text(stringResource(R.string.hindsight_auto_recall)) },
                     supportingContent = { Text(stringResource(R.string.hindsight_auto_recall_desc)) },
@@ -147,8 +153,8 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                     },
                     modifier = Modifier.clickable { viewModel.settings.setHindsightMemoryAutoRecall(!settings.autoRecallEnabled) }
                 )
-            },
-            {
+            }
+            add {
                 SettingsChoiceItem(
                     titleRes = R.string.hindsight_recall_budget,
                     descRes = R.string.hindsight_recall_budget_desc,
@@ -163,8 +169,8 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                     },
                     onSelect = { viewModel.settings.setHindsightMemoryRecallBudget(it) },
                 )
-            },
-            {
+            }
+            add {
                 SettingsIconContent(icon = Icons.Rounded.DataObject) {
                     HindsightNumberField(
                         label = stringResource(R.string.hindsight_recall_max_tokens),
@@ -172,8 +178,8 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                         onSave = { viewModel.settings.setHindsightMemoryRecallMaxTokens(it) },
                     )
                 }
-            },
-            {
+            }
+            add {
                 SettingsItem(
                     headlineContent = { Text(stringResource(R.string.hindsight_auto_retain)) },
                     supportingContent = { Text(stringResource(R.string.hindsight_auto_retain_desc)) },
@@ -183,8 +189,8 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                     },
                     modifier = Modifier.clickable { viewModel.settings.setHindsightMemoryAutoRetain(!settings.autoRetainEnabled) }
                 )
-            },
-            {
+            }
+            add {
                 SettingsIconContent(icon = Icons.Rounded.Repeat) {
                     HindsightNumberField(
                         label = stringResource(R.string.hindsight_retain_every_n),
@@ -192,8 +198,8 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                         onSave = { viewModel.settings.setHindsightMemoryRetainEveryNTurns(it) },
                     )
                 }
-            },
-            {
+            }
+            add {
                 SettingsChoiceItem(
                     titleRes = R.string.hindsight_retain_mode,
                     descRes = R.string.hindsight_retain_mode_desc,
@@ -208,16 +214,16 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                     },
                     onSelect = { viewModel.settings.setHindsightMemoryRetainMode(it) },
                 )
-            },
-            {
+            }
+            add {
                 SettingsIconContent(icon = Icons.Rounded.Label) {
                     HindsightTagField(
                         current = settings.conversationTags,
                         onSave = { viewModel.settings.setHindsightMemoryConversationTags(it.joinToString(",")) },
                     )
                 }
-            },
-            {
+            }
+            add {
                 SettingsItem(
                     headlineContent = { Text(stringResource(R.string.hindsight_mental_models)) },
                     supportingContent = { Text(stringResource(R.string.hindsight_mental_models_desc)) },
@@ -227,8 +233,8 @@ internal fun SettingsHindsightGroup(viewModel: ChatViewModel) {
                     },
                     modifier = Modifier.clickable { viewModel.settings.setHindsightMemoryMentalModels(!settings.mentalModelsEnabled) }
                 )
-            },
-        ),
+            }
+        }
     )
 }
 
@@ -238,6 +244,8 @@ private fun HindsightBankPicker(currentBank: String, explicitBank: String, viewM
     val settings by viewModel.settings.hindsightMemory.collectAsState()
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
+    var manualDialog by remember { mutableStateOf(false) }
+    var manualDraft by remember { mutableStateOf("") }
     var banks by remember { mutableStateOf<HindsightBanksResult?>(null) }
     var loading by remember { mutableStateOf(false) }
 
@@ -252,16 +260,30 @@ private fun HindsightBankPicker(currentBank: String, explicitBank: String, viewM
     }
     SettingsItem(
         headlineContent = { Text(stringResource(R.string.hindsight_bank)) },
-        supportingContent = { Text(stringResource(R.string.hindsight_bank_current, currentBank)) },
+        supportingContent = {
+            Text(
+                stringResource(R.string.hindsight_bank_current, currentBank) + " · " + stringResource(
+                    if (explicitBank.isEmpty()) R.string.hindsight_bank_mode_auto else R.string.hindsight_bank_mode_manual,
+                )
+            )
+        },
         leadingContent = { Icon(Icons.Rounded.Storage, null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = {
             Box {
-                TextButton(onClick = { loadBanks(); expanded = true }, enabled = settings.enabled) {
+                TextButton(onClick = { loadBanks(); expanded = true }) {
                     Icon(Icons.Rounded.Refresh, stringResource(R.string.hindsight_bank_refresh))
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.hindsight_bank_pick))
                 }
                 AgoraDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    AgoraDropdownMenuItem(
+                        text = { Text(stringResource(R.string.hindsight_bank_manual)) },
+                        onClick = {
+                            manualDraft = explicitBank
+                            manualDialog = true
+                            expanded = false
+                        },
+                    )
                     val result = banks
                     when {
                         loading -> AgoraDropdownMenuItem(text = { Text(stringResource(R.string.hindsight_bank_loading)) }, onClick = {})
@@ -286,11 +308,46 @@ private fun HindsightBankPicker(currentBank: String, explicitBank: String, viewM
                             )
                         }
                     }
+                    if (explicitBank.isNotEmpty()) {
+                        AgoraDropdownMenuItem(
+                            text = { Text(stringResource(R.string.hindsight_bank_reset)) },
+                            onClick = {
+                                viewModel.settings.setHindsightMemoryBankId("")
+                                expanded = false
+                            },
+                        )
+                    }
                 }
             }
         },
-        modifier = Modifier.clickable { if (explicitBank.isNotEmpty()) viewModel.settings.setHindsightMemoryBankId("") },
     )
+    if (manualDialog) {
+        AlertDialog(
+            onDismissRequest = { manualDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            title = { Text(stringResource(R.string.hindsight_bank)) },
+            text = {
+                OutlinedTextField(
+                    value = manualDraft,
+                    onValueChange = { manualDraft = it },
+                    label = { Text(stringResource(R.string.hindsight_memory_bank_id)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.settings.setHindsightMemoryBankId(manualDraft.trim())
+                        manualDialog = false
+                    },
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { manualDialog = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -334,11 +391,8 @@ private fun HindsightConnectionFields(
     viewModel: ChatViewModel,
 ) {
     var url by remember(settings.config.baseUrl) { mutableStateOf(settings.config.baseUrl) }
-    var bankId by remember(settings.config.bankId) { mutableStateOf(settings.config.bankId) }
     var apiKey by remember(settings.config.apiKey) { mutableStateOf(settings.config.apiKey) }
-    val changed = url.trim() != settings.config.baseUrl.trim() ||
-        bankId.trim() != settings.config.bankId.trim() ||
-        apiKey != settings.config.apiKey
+    val changed = url.trim() != settings.config.baseUrl.trim() || apiKey != settings.config.apiKey
     val urlValid = url.isBlank() || url.trim().startsWith("http://") || url.trim().startsWith("https://")
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         McpLabeledField(
@@ -350,11 +404,6 @@ private fun HindsightConnectionFields(
             placeholder = "https://api.hindsight.ai",
         )
         McpLabeledField(
-            label = stringResource(R.string.hindsight_memory_bank_id),
-            value = bankId,
-            onValueChange = { bankId = it },
-        )
-        McpLabeledField(
             label = stringResource(R.string.hindsight_memory_api_key),
             value = apiKey,
             onValueChange = { apiKey = it },
@@ -363,7 +412,6 @@ private fun HindsightConnectionFields(
         TextButton(
             onClick = {
                 viewModel.settings.setHindsightMemoryBaseUrl(url.trim())
-                viewModel.settings.setHindsightMemoryBankId(bankId.trim())
                 viewModel.settings.setHindsightMemoryApiKey(apiKey)
             },
             enabled = urlValid && changed,

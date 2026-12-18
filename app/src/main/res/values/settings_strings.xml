@@ -436,6 +436,10 @@
     <string name="hindsight_bank_current">Current bank: %1$s</string>
     <string name="hindsight_bank_refresh">Refresh</string>
     <string name="hindsight_bank_pick">Pick</string>
+    <string name="hindsight_bank_mode_auto">derived from scoping</string>
+    <string name="hindsight_bank_mode_manual">set manually</string>
+    <string name="hindsight_bank_manual">Enter a bank ID…</string>
+    <string name="hindsight_bank_reset">Reset to automatic</string>
     <string name="hindsight_bank_loading">Loading…</string>
     <string name="hindsight_bank_empty">No banks found</string>
     <string name="hindsight_project_name">Project Name</string>
