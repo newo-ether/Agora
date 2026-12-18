@@ -283,7 +283,11 @@ class ChatDrawerContentTest {
         assertTrue(source.contains("animationSpec = tween(durationMillis = 250)"))
         assertTrue(source.contains("color = selectionContainerColor"))
         assertTrue(source.contains("color = selectionContentColor"))
-        assertTrue(source.contains("DrawerStatus(indicator, selectionIndicatorColor)"))
+        val trailing = source.substringAfter("DrawerTrailingStatus(").substringBefore("AgoraDropdownMenu(")
+        assertTrue(trailing.contains("indicator, selectionIndicatorColor"))
+        val slot = File(root,
+            "app/src/main/java/com/newoether/agora/ui/chat/DrawerPeerLabel.kt").readText()
+        assertTrue(slot.contains("DrawerStatus(indicator, tint)"))
         assertTrue(source.contains(".height(44.dp)"))
     }
 
