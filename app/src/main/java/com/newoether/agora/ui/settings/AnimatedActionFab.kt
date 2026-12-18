@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
@@ -74,7 +76,7 @@ fun AnimatedActionFab(
     )
 
     Box(
-        modifier = modifier.navigationBarsPadding().height(56.dp),
+        modifier = modifier.navigationBarsPadding().heightIn(min = 56.dp),
         contentAlignment = Alignment.Center,
     ) {
         FloatingActionButton(
@@ -93,14 +95,14 @@ fun AnimatedActionFab(
             elevation = FloatingActionButtonDefaults.elevation(4.dp, 4.dp),
             interactionSource = interactionSource,
             modifier = Modifier
-                .width(width)
-                .height(height)
+                .widthIn(min = width)
+                .heightIn(min = height)
                 .then(if (enabled) Modifier else Modifier.semantics { disabled() }),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 if (loading) {
                     CircularProgressIndicator(
@@ -112,7 +114,7 @@ fun AnimatedActionFab(
                     Icon(icon, contentDescription = null, modifier = Modifier.scale(contentScale))
                 }
                 Spacer(Modifier.width(spacerWidth))
-                Text(label, maxLines = 1, modifier = Modifier.scale(contentScale))
+                Text(label, modifier = Modifier.scale(contentScale))
             }
         }
     }
