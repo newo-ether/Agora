@@ -26,4 +26,5 @@
     <string name="peer_branch_desc">ستتم مزامنة هذا التغيير على كلا الجهازين.\n\n%1$s</string>
     <string name="peer_local_delete_desc">سيتم حذف النسخة الموجودة على هذا الجهاز فقط.</string>
     <string name="peer_forget_retained">احفظ التغييرات المستردة وأفرغ المهملات المشتركة قبل نسيان هذا الجهاز.</string>
+    <string name="peer_trash_clock_hold">توقّف الحذف التلقائي مؤقتًا. تحقّق من الوقت على الجهازين.</string>
 </resources>

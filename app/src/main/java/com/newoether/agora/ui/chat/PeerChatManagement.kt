@@ -345,7 +345,7 @@ private fun PeerRecordSummary(record: PeerRecord, devices: String, status: Strin
                     }
                 }
             }
-            if (record.deleted > 0) Text(peerTrashExpiry(record.deleted), style = type.bodyMedium)
+            if (record.deleted > 0) Text(peerTrashExpiry(record), style = type.bodyMedium)
             if (active) {
                 if (last != null) Text(stringResource(R.string.peer_confirmed_at, peerDate(last)), style = type.bodyMedium)
                 if (status == "Sync blocked") Text(stringResource(R.string.peer_unsupported), style = type.bodyMedium)
@@ -379,5 +379,6 @@ private fun peerDate(time: Long) =
     DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(time))
 
 @Composable
-internal fun peerTrashExpiry(deleted: Long): String =
-    stringResource(R.string.peer_trash_until, peerDate(deleted + 30L * 24 * 60 * 60 * 1000))
+internal fun peerTrashExpiry(record: PeerRecord): String =
+    if (record.clockHold) stringResource(R.string.peer_trash_clock_hold)
+    else stringResource(R.string.peer_trash_until, peerDate(record.deleted + 30L * 24 * 60 * 60 * 1000))

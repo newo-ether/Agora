@@ -26,4 +26,5 @@
     <string name="peer_branch_desc">この変更は両方のデバイスに同期されます。\n\n%1$s</string>
     <string name="peer_local_delete_desc">このデバイスのコピーのみ削除されます。</string>
     <string name="peer_forget_retained">このデバイスの登録を解除する前に、復元された変更を保存し、共有ゴミ箱を空にしてください。</string>
+    <string name="peer_trash_clock_hold">自動削除を一時停止しました。両方の端末の時刻を確認してください。</string>
 </resources>

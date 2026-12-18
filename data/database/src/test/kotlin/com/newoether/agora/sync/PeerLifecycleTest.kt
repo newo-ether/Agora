@@ -39,6 +39,9 @@ class PeerLifecycleTest {
         full = true,
     )
     private var now = 40 * DAY_MS
+    private var ticks = 5 * DAY_MS
+
+    private fun lifecycle(db: ChatDatabase) = PeerLifecycle(db, ticks = { ticks }, now = { now })
 
     private fun checkStore(block: suspend (ChatDatabase, RoomSyncStore, PeerLifecycle, String) -> Unit) = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Application>()
@@ -46,7 +49,7 @@ class PeerLifecycleTest {
         try {
             val store = RoomSyncStore(db)
             assertTrue(store.apply(pair, history))
-            block(db, store, PeerLifecycle(db) { now }, store.shared(pair).keys.single())
+            block(db, store, lifecycle(db), store.shared(pair).keys.single())
         } finally {
             db.close()
         }
@@ -126,6 +129,11 @@ class PeerLifecycleTest {
         assertFalse(life.apply(pair, root, deletion.encode()))
         assertTrue(db.chatDao().getAllConversations().first().isEmpty())
         now += DAY_MS
+        ticks += DAY_MS
+        assertFalse(PeerMetadata.decode(life.export(pair).getValue(root)).purged)
+        assertTrue(life.list(pair).single { it.root == root }.clockHold)
+        now += 29 * DAY_MS
+        ticks += 29 * DAY_MS
         assertTrue(PeerMetadata.decode(life.export(pair).getValue(root)).purged)
         assertNull(db.syncHistoryDao().retained(id))
         assertFalse(life.apply(pair, root, deletion.encode()))
@@ -135,6 +143,62 @@ class PeerLifecycleTest {
         assertEquals("offline", db.syncHistoryDao().graphMessages(restored).single().text)
         assertTrue(store.shared(pair).isEmpty())
         assertTrue(runCatching { store.apply(pair, history) }.isFailure)
+    }
+
+    @Test fun backdatedDeletionHoldsExpiryButHonorsConfirmedPurge() = checkStore { db, store, life, id ->
+        val deletion = PeerMetadata(root, null, null, now - 31 * DAY_MS, false, listOf(user, answer), emptyList())
+        assertTrue(life.apply(pair, root, deletion.encode()))
+        assertTrue(life.list(pair).single().clockHold)
+        assertNotNull(db.syncHistoryDao().retained(id))
+        val restored = checkNotNull(life.act(pair, root, "restore"))
+        assertNotEquals(root, store.shared(pair)[restored])
+        assertTrue(life.apply(pair, root, deletion.copy(purged = true).encode()))
+        assertNull(db.syncHistoryDao().retained(id))
+        assertNotNull(db.syncHistoryDao().retained(restored))
+        assertFalse(life.apply(pair, root, deletion.encode()))
+        assertTrue(runCatching { store.apply(pair, history) }.isFailure)
+    }
+
+    @Test fun rollbackDoesNotPreventRestoreOrManualPurge() = checkStore { db, _, life, id ->
+        life.act(pair, root, "trash")
+        now -= 35 * DAY_MS
+        ticks += 31 * DAY_MS
+        assertTrue(life.list(pair).single().clockHold)
+        val restored = checkNotNull(life.act(pair, root, "restore"))
+        life.act(pair, root, "purge")
+        assertNull(db.syncHistoryDao().retained(id))
+        assertNotNull(db.syncHistoryDao().retained(restored))
+    }
+
+    @Test fun forwardJumpRebootAndEarlierReplayDoNotAccelerateOrResetExpiry() = checkStore { db, _, life, id ->
+        life.act(pair, root, "trash")
+        now += 90 * DAY_MS
+        ticks += 10 * DAY_MS
+        assertTrue(life.list(pair).single().clockHold)
+        val restarted = lifecycle(db)
+        ticks = DAY_MS
+        val earlier = PeerMetadata.decode(restarted.export(pair).getValue(root)).copy(deleted = DAY_MS)
+        assertTrue(restarted.apply(pair, root, earlier.encode()))
+        ticks = 20 * DAY_MS - 1
+        assertFalse(PeerMetadata.decode(restarted.export(pair).getValue(root)).purged)
+        ticks++
+        assertTrue(runCatching { restarted.act(pair, root, "restore") }.isFailure)
+        assertTrue(PeerMetadata.decode(restarted.export(pair).getValue(root)).purged)
+        assertNull(db.syncHistoryDao().retained(id))
+    }
+
+    @Test fun legacyTrashWithoutCheckpointStartsAtFirstObservation() = checkStore { db, _, life, id ->
+        life.act(pair, root, "trash")
+        val dao = db.syncHistoryDao()
+        dao.saveState(checkNotNull(dao.state(root)).copy(trashTicks = null, trashElapsed = null))
+        now += 40 * DAY_MS
+        ticks += 40 * DAY_MS
+        assertTrue(life.list(pair).single().clockHold)
+        assertNotNull(dao.retained(id))
+        now += 30 * DAY_MS
+        ticks += 30 * DAY_MS
+        assertTrue(PeerMetadata.decode(life.export(pair).getValue(root)).purged)
+        assertNull(dao.retained(id))
     }
 
     @Test fun branchRemovalRetainsSiblingAndRecoversOnlyUnseenDescendants() = checkStore { db, store, life, id ->

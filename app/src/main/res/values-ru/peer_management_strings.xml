@@ -26,4 +26,5 @@
     <string name="peer_branch_desc">Это изменение синхронизируется на обоих устройствах.\n\n%1$s</string>
     <string name="peer_local_delete_desc">Будет удалена только копия на этом устройстве.</string>
     <string name="peer_forget_retained">Прежде чем забыть это устройство, сохраните восстановленные изменения и очистите общую корзину.</string>
+    <string name="peer_trash_clock_hold">Автоматическое удаление приостановлено. Проверьте время на обоих устройствах.</string>
 </resources>

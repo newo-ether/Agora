@@ -26,4 +26,5 @@
     <string name="peer_branch_desc">Este cambio se sincronizará en ambos dispositivos.\n\n%1$s</string>
     <string name="peer_local_delete_desc">Solo se eliminará la copia de este dispositivo.</string>
     <string name="peer_forget_retained">Guarda los cambios recuperados y vacía la papelera compartida antes de olvidar este dispositivo.</string>
+    <string name="peer_trash_clock_hold">Eliminación automática en pausa. Revisa la hora de ambos dispositivos.</string>
 </resources>

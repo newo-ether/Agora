@@ -1,6 +1,7 @@
 package com.newoether.agora.sync
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.room.withTransaction
 import com.newoether.agora.data.local.ChatDatabase
 import com.newoether.agora.data.local.ChatEntity
@@ -9,6 +10,10 @@ import com.newoether.agora.data.local.SyncLifecycle
 import com.newoether.agora.data.local.SyncRoot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
+
+private const val RETENTION_MS = 30 * DAY_MS
+private const val CHECKPOINT_MS = 3_600_000L
 
 data class PeerRecord(
     val root: String,
@@ -21,12 +26,14 @@ data class PeerRecord(
     val other: String? = null,
     val purged: Boolean = false,
     val preview: String? = null,
+    val clockHold: Boolean = false,
 )
 
 /** Local actions, authenticated state merges and retention use one Room transaction per decision. */
 class PeerLifecycle(
     private val database: ChatDatabase,
     context: Context? = null,
+    private val ticks: () -> Long = SystemClock::elapsedRealtime,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val sync = database.syncHistoryDao()
@@ -66,6 +73,7 @@ class PeerLifecycle(
                 root, id.takeIf { chat != null }, chat?.title ?: current?.title?.value.orEmpty(),
                 removed = row.mode == "removed", deleted = current?.deleted ?: 0L,
                 recovery = recovery, purged = current?.purged == true,
+                clockHold = row.mode == "trash" && clockHold(row, checkNotNull(current).deleted),
                 preview = if (recovery && id != null) sync.preview(id).joinToString("\n").take(1000) else null,
             )
         }
@@ -119,7 +127,7 @@ class PeerLifecycle(
     suspend fun apply(pair: String, root: String, json: String): Boolean {
         require(validId(pair) && validId(root))
         val incoming = PeerMetadata.decode(json)
-        require(incoming.root == root && incoming.deleted <= now() + DAY_MS)
+        require(incoming.root == root && incoming.deleted <= 253_402_300_799_999L - RETENTION_MS)
         return database.withTransaction {
             val grant = sync.binding(root)
             val stored = sync.state(root)
@@ -129,12 +137,14 @@ class PeerLifecycle(
             val id = grant?.conversationId
             if (stored?.mode in setOf("trash", "purged")) {
                 val old = PeerMetadata.decode(checkNotNull(stored?.wire))
+                require(incoming.deleted <= now() + DAY_MS || incoming.deleted == old.deleted)
                 if (incoming.deleted == 0L) return@withTransaction false
                 val merged = old.merge(incoming)
                 if (merged == old) return@withTransaction false
                 close(checkNotNull(stored), merged)
                 return@withTransaction true
             }
+            require(incoming.deleted <= now() + DAY_MS)
             if (id == null) {
                 check(incoming.deleted > 0) { "Waiting for conversation history." }
                 // Never attach a remote delete to a retired local-only copy.
@@ -175,7 +185,7 @@ class PeerLifecycle(
             stamp
         } else null
         return database.withTransaction {
-            expire(pair)
+            if (action != "purge") expire(pair)
             val grant = sync.binding(root)
             val row = sync.state(root) ?: observe(checkNotNull(grant))
             check(row.pair == pair && (grant == null || grant.pair == pair))
@@ -246,17 +256,41 @@ class PeerLifecycle(
         return null
     }
 
+    // Only locally observed monotonic time can justify irreversible expiry. When
+    // elapsedRealtime resets, only credit uptime since that boot, never a wall-clock gap.
+    private fun age(row: SyncLifecycle, current: Long): Long {
+        val previous = row.trashTicks ?: return 0
+        val elapsed = row.trashElapsed ?: return 0
+        val delta = if (current >= previous) current - previous else current
+        return elapsed + minOf(RETENTION_MS - elapsed, delta)
+    }
+
+    private fun clockHold(row: SyncLifecycle, deleted: Long): Boolean {
+        val wallAge = now() - deleted
+        val age = age(row, ticks())
+        return abs(wallAge - age) >= DAY_MS || (wallAge >= RETENTION_MS) != (age >= RETENTION_MS)
+    }
+
     private suspend fun expire(pair: String) {
         for (root in sync.roots(pair, "trash")) {
             val row = checkNotNull(sync.state(root))
             val state = PeerMetadata.decode(checkNotNull(row.wire))
-            if (now() >= state.deleted + 30 * DAY_MS) close(row, state.copy(purged = true))
+            val current = ticks()
+            val age = age(row, current)
+            val previous = row.trashTicks
+            if (age >= RETENTION_MS && now() >= state.deleted + RETENTION_MS) {
+                close(row, state.copy(purged = true))
+            } else if (previous == null || row.trashElapsed != RETENTION_MS &&
+                (current < previous || current - previous >= CHECKPOINT_MS || age == RETENTION_MS)
+            ) {
+                sync.saveState(row.copy(trashTicks = current, trashElapsed = age))
+            }
         }
     }
 
     private suspend fun close(row: SyncLifecycle, tombstone: PeerMetadata) {
         require(tombstone.deleted > 0)
-        val purge = tombstone.purged || now() >= tombstone.deleted + 30 * DAY_MS
+        val purge = tombstone.purged
         if (purge) {
             val id = sync.binding(row.root)?.conversationId
             if (id != null) {
@@ -267,6 +301,12 @@ class PeerLifecycle(
         }
         sync.clearRemoved(row.root)
         val mode = if (purge) "purged" else "trash"
-        sync.saveState(SyncLifecycle(row.root, row.pair, row.conversationId, mode, tombstone.copy(purged = purge).encode()))
+        sync.saveState(
+            SyncLifecycle(
+                row.root, row.pair, row.conversationId, mode, tombstone.encode(),
+                trashTicks = if (purge) null else row.trashTicks ?: ticks(),
+                trashElapsed = if (purge) null else row.trashElapsed ?: 0,
+            ),
+        )
     }
 }

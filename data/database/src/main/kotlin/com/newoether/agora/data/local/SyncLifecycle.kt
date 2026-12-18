@@ -17,6 +17,8 @@ data class SyncLifecycle(
     val wire: String?,
     val manualTitle: String? = null,
     val pinChanged: Boolean = false,
+    val trashTicks: Long? = null,
+    val trashElapsed: Long? = null,
 )
 
 @Entity(tableName = "sync_removed", primaryKeys = ["root", "wireId"])

@@ -26,4 +26,5 @@
     <string name="peer_branch_desc">Diese Änderung wird auf beiden Geräten synchronisiert.\n\n%1$s</string>
     <string name="peer_local_delete_desc">Nur die Kopie auf diesem Gerät wird gelöscht.</string>
     <string name="peer_forget_retained">Speichere die wiederhergestellten Änderungen und leere den gemeinsamen Papierkorb, bevor du dieses Gerät vergisst.</string>
+    <string name="peer_trash_clock_hold">Automatisches Löschen pausiert. Prüfe die Uhrzeit auf beiden Geräten.</string>
 </resources>

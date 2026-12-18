@@ -26,4 +26,5 @@
     <string name="peer_branch_desc">This change will sync to both devices.\n\n%1$s</string>
     <string name="peer_local_delete_desc">Only the copy on this device will be deleted.</string>
     <string name="peer_forget_retained">Save recovered changes and empty Shared Trash before forgetting this device.</string>
+    <string name="peer_trash_clock_hold">Automatic deletion paused. Check device clocks.</string>
 </resources>

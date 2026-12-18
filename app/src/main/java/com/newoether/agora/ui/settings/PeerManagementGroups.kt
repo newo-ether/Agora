@@ -63,7 +63,7 @@ internal fun LazyListScope.peerManagementGroups(
                         val detail = when (section) {
                             PeerSection.RECOVERY -> record.preview?.takeIf { it.isNotBlank() }
                                 ?: stringResource(R.string.peer_copy)
-                            PeerSection.TRASH -> if (record.purged) "" else peerTrashExpiry(record.deleted)
+                            PeerSection.TRASH -> if (record.purged) "" else peerTrashExpiry(record)
                             PeerSection.CONFLICT -> record.other.orEmpty()
                             PeerSection.REMOVED -> stringResource(R.string.peer_reopen)
                         }

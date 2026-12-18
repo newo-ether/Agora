@@ -26,4 +26,5 @@
     <string name="peer_branch_desc">Thay đổi này sẽ được đồng bộ trên cả hai thiết bị.\n\n%1$s</string>
     <string name="peer_local_delete_desc">Chỉ bản sao trên thiết bị này bị xóa.</string>
     <string name="peer_forget_retained">Hãy lưu các thay đổi đã khôi phục và dọn sạch thùng rác dùng chung trước khi quên thiết bị này.</string>
+    <string name="peer_trash_clock_hold">Đã tạm dừng tự động xóa. Hãy kiểm tra giờ trên cả hai thiết bị.</string>
 </resources>

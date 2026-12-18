@@ -26,4 +26,5 @@
     <string name="peer_branch_desc">Cette modification sera synchronisée sur les deux appareils.\n\n%1$s</string>
     <string name="peer_local_delete_desc">Seule la copie sur cet appareil sera supprimée.</string>
     <string name="peer_forget_retained">Enregistrez les modifications récupérées et videz la corbeille partagée avant d’oublier cet appareil.</string>
+    <string name="peer_trash_clock_hold">Suppression automatique suspendue. Vérifiez l’heure des deux appareils.</string>
 </resources>

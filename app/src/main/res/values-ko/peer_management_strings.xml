@@ -26,4 +26,5 @@
     <string name="peer_branch_desc">이 변경 사항은 두 기기에 동기화됩니다.\n\n%1$s</string>
     <string name="peer_local_delete_desc">이 기기의 사본만 삭제됩니다.</string>
     <string name="peer_forget_retained">이 기기를 지우기 전에 복구한 변경 사항을 저장하고 공유 휴지통을 비우세요.</string>
+    <string name="peer_trash_clock_hold">자동 삭제가 일시 중지되었습니다. 두 기기의 시간을 확인하세요.</string>
 </resources>

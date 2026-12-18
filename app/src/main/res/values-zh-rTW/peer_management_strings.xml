@@ -26,4 +26,5 @@
     <string name="peer_branch_desc">此變更將同步至兩台裝置。\n\n%1$s</string>
     <string name="peer_local_delete_desc">只刪除此裝置上的副本。</string>
     <string name="peer_forget_retained">請先儲存找回的變更並清空共用垃圾桶，再忘記此裝置。</string>
+    <string name="peer_trash_clock_hold">已暫停自動清理，請檢查兩台裝置的時間。</string>
 </resources>
