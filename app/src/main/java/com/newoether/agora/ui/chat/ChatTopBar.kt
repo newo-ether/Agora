@@ -579,9 +579,6 @@ internal fun ChatTopBar(
                     }
                 }
 
-                if (isNewChatMode && peerDraft != null && moreMenuContent == null) {
-                    NewChatAudience(peerDraft)
-                }
                 Spacer(modifier = Modifier.width(16.dp))
 
                 // Actions capsule: new chat, options menu; the new-chat slot crossfades into the

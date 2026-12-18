@@ -16,6 +16,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -87,6 +89,7 @@ internal fun ChatWelcomeContent(
     topBarH: Dp,
     newChatEntryId: Long,
     newChatMotion: NewChatMotionPolicy,
+    peerDraft: com.newoether.agora.viewmodel.PeerNewChatScope?,
 ) {
     Box(
         modifier = Modifier
@@ -107,19 +110,23 @@ internal fun ChatWelcomeContent(
                     bottomBarHeight.value
             val welcomeTopPadding =
                 (availableWelcomeHeight / 2f).coerceAtLeast(0f).dp
-            val welcomeModifier =
-                Modifier.padding(top = welcomeTopPadding)
-            TypewriterText(
-                text = welcomeText,
-                animationKey = newChatEntryId,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                typeSpeedMs = 100,
-                animate = newChatMotion.animateWelcomeText,
-                mode = TypewriterMode.TEXT_GRADIENT,
-                modifier = welcomeModifier,
-            )
+            Column(
+                modifier = Modifier.padding(top = welcomeTopPadding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TypewriterText(
+                    text = welcomeText,
+                    animationKey = newChatEntryId,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    typeSpeedMs = 100,
+                    animate = newChatMotion.animateWelcomeText,
+                    mode = TypewriterMode.TEXT_GRADIENT,
+                )
+                if (peerDraft != null) NewChatAudience(peerDraft)
+            }
         }
     }
 }

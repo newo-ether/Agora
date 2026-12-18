@@ -70,7 +70,21 @@ class ChatTopBarConversationActionsTest {
     }
 
     @Test
-    fun newChatDisplaysAndOverridesTheVisibleSyncAudience() {
+    fun newChatWelcomeHidesLocalScopeAndRetainsDeliveryAndReviewHints() {
+        val scope = mockk<PeerNewChatScope>()
+        val state = MutableStateFlow<NewChatSync?>(NewChatSync(false, true, "Desktop A", false))
+        every { scope.state } returns state
+        content { NewChatAudience(scope) }
+        compose.onNodeWithText(label(R.string.peer_local)).assertDoesNotExist()
+        compose.onNodeWithText("Desktop A").assertDoesNotExist()
+        state.value = NewChatSync(true, true, "Desktop A", false)
+        compose.onNodeWithText("Desktop A").assertExists()
+        state.value = NewChatSync(true, false, "Desktop A", true)
+        compose.onNodeWithText(label(R.string.peer_review)).assertExists()
+    }
+
+    @Test
+    fun newChatKeepsTheSyncAudienceOutOfTheTitleBarAndInTheMenu() {
         val scope = mockk<PeerNewChatScope>(relaxed = true)
         val state = MutableStateFlow<NewChatSync?>(NewChatSync(true, true, "Desktop A", false))
         every { scope.state } returns state
@@ -81,12 +95,16 @@ class ChatTopBarConversationActionsTest {
                 onOpenDrawer = {}, onSystemPromptClick = {}, onNewChat = {},
             )
         }
-        compose.onNodeWithText("Desktop A").assertExists()
+        compose.onNodeWithText("Desktop A").assertDoesNotExist()
+        state.value = NewChatSync(false, true, "Desktop A", false)
+        compose.onNodeWithText(label(R.string.peer_local)).assertDoesNotExist()
+        state.value = NewChatSync(true, true, "Desktop A", false)
         openMenu()
+        compose.onNodeWithText("Desktop A").assertExists()
         compose.onNodeWithText(label(R.string.peer_start)).performClick()
         verify(exactly = 1) { scope.select(false, "Desktop A") }
         state.value = NewChatSync(true, false, "Desktop A", true)
-        compose.onNodeWithText(label(R.string.peer_review)).assertExists()
+        compose.onNodeWithText(label(R.string.peer_review)).assertDoesNotExist()
         openMenu()
         compose.onNodeWithText(label(R.string.peer_local)).performClick()
         verify(exactly = 2) { scope.select(false, "Desktop A") }

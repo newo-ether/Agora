@@ -622,6 +622,7 @@ fun ChatApp(
                         } else if (targetShowLaunch) {
                             ChatWelcomeContent(
                                 bottomBarHeight, windowHeightDp, topBarH, newChatEntryId, newChatMotion,
+                                peerDraft = viewModel.conversationComposer.peerDraft,
                             )
                         } else {
                             Box(modifier = Modifier.fillMaxSize())

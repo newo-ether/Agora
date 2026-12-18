@@ -36,7 +36,7 @@ const WELCOME_GLYPH_STEP_MS = 100;
 let welcomeTyped = false;
 
 function ChatWelcome({ reduceMotion, scope }) {
-  const audience = !scope ? "" : scope.review ? t.reviewSync : scope.enabled ? scope.device : t.localChat;
+  const audience = scope?.review ? t.reviewSync : scope?.enabled ? scope.device : "";
   const typing = !reduceMotion && !welcomeTyped;
   welcomeTyped = true;
   // role="img" keeps the glyph-split spans out of the accessibility tree as one name.

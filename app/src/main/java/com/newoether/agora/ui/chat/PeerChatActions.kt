@@ -35,12 +35,9 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun NewChatAudience(draft: PeerNewChatScope) {
     val choice = draft.state.collectAsState().value ?: return
+    if (!choice.enabled && !choice.review) return
     Text(
-        when {
-            choice.review -> stringResource(R.string.peer_review)
-            choice.enabled -> choice.device
-            else -> stringResource(R.string.peer_local)
-        },
+        if (choice.review) stringResource(R.string.peer_review) else choice.device,
         style = MaterialTheme.typography.labelMedium,
         color = if (choice.review) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
         maxLines = 1,
