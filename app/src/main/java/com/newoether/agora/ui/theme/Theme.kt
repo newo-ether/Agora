@@ -26,12 +26,22 @@ import java.io.File
 
 enum class ThemeMode { LIGHT, DARK, FOLLOW_DEVICE }
 
+private val LocalUiFontDensity = compositionLocalOf<Density?> { null }
 private val LocalChatFontDensity = compositionLocalOf<Density?> { null }
 private val LocalCodeBlockFontDensity = compositionLocalOf<Density?> { null }
 
 @Composable
+internal fun currentChatFontDensity(): Density = LocalChatFontDensity.current ?: LocalDensity.current
+
+@Composable
 internal fun WithChatFontSize(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalDensity provides (LocalChatFontDensity.current ?: LocalDensity.current), content = content)
+    CompositionLocalProvider(LocalDensity provides currentChatFontDensity(), content = content)
+}
+
+// Popup and dialog windows get their own LocalDensity from Compose.
+@Composable
+internal fun WithUiFontSize(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalDensity provides (LocalUiFontDensity.current ?: LocalDensity.current), content = content)
 }
 
 @Composable
@@ -155,6 +165,7 @@ fun AgoraTheme(
     ) {
         CompositionLocalProvider(
             LocalDensity provides uiDensity,
+            LocalUiFontDensity provides uiDensity,
             LocalChatFontDensity provides chatDensity,
             LocalCodeBlockFontDensity provides defaultDensity,
             LocalChatCompactWidth provides compact,

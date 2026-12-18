@@ -19,7 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -106,7 +108,10 @@ private fun FontSizeSlider(
     val gate = remember {
         PersistedSliderFeedbackGate(initialPersisted = persistedValue, toDisplay = { it })
     }
-    LaunchedEffect(persistedValue) { gate.reconcile(persistedValue) }
+    var pendingWrite by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(persistedValue) {
+        if (gate.reconcile(persistedValue)) pendingWrite = null
+    }
     val valueText = formatValue(gate.displayed)
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
@@ -142,12 +147,16 @@ private fun FontSizeSlider(
                     onValueChange = { gate.updateFromGesture(it.roundToInt()) },
                     onValueChangeFinished = {
                         val selected = gate.displayed
-                        if (selected != persistedValue) {
-                            gate.expectPersisted(selected)
-                            onValueChange(selected)
-                        } else {
+                        val needsWrite = selected != (pendingWrite ?: persistedValue)
+                        if (selected == persistedValue) {
+                            // A reversal can persist without a distinct StateFlow echo.
                             gate.settleWithoutWrite(persistedValue)
+                            pendingWrite = null
+                        } else {
+                            gate.expectPersisted(selected)
+                            pendingWrite = selected
                         }
+                        if (needsWrite) onValueChange(selected)
                     },
                     valueRange = presets.first().toFloat()..presets.last().toFloat(),
                     steps = presets.size - 2,

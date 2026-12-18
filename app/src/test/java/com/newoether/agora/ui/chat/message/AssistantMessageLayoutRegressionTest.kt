@@ -19,8 +19,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -87,6 +89,13 @@ class AssistantMessageLayoutRegressionTest {
         return compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     }
 
+    private fun textLineHeight(node: SemanticsNodeInteraction): Float {
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        return layout.getLineBottom(0) - layout.getLineTop(0)
+    }
+
     private fun assertNoMessageDisclosure() {
         compose.onNodeWithText(resources.getString(R.string.expand)).assertDoesNotExist()
         compose.onNodeWithText(resources.getString(R.string.collapse)).assertDoesNotExist()
@@ -109,8 +118,8 @@ class AssistantMessageLayoutRegressionTest {
                     val registry = remember { SegmentAppearanceRegistry() }
                     Column {
                         Text("App label")
-                        MessageItem(user, { _, _ -> }, registry, showActions = false)
-                        MessageItem(assistant, { _, _ -> }, registry, showActions = false)
+                        MessageItem(user, { _, _ -> }, registry, showActions = false, totalBranches = 2)
+                        MessageItem(assistant, { _, _ -> }, registry, totalBranches = 3)
                         ChatComposerLayout(
                             textFieldState = remember { TextFieldState() },
                             focusRequester = remember { FocusRequester() },
@@ -125,26 +134,96 @@ class AssistantMessageLayoutRegressionTest {
             }
         }
 
-        val labels = listOf("App label", "Question prose", "Answer prose", placeholder, "code line")
+        val uiLabels = listOf("App label", "1 / 2", "1 / 3")
+        val chatLabels = listOf("Question prose", "Answer prose", placeholder)
+        val codeLabel = "code line"
+        val labels = uiLabels + chatLabels + codeLabel
         val baseline = labels.associateWith { textBounds(it).height }
         compose.runOnIdle { chatScale = 150 }
         for (label in labels) {
             val height = textBounds(label).height
-            if (label in listOf("App label", "code line")) {
-                assertEquals(label, baseline.getValue(label), height, 0f)
-            } else {
+            if (label in chatLabels) {
                 assertTrue("Chat text should grow: $label", height > baseline.getValue(label))
+            } else {
+                assertEquals(label, baseline.getValue(label), height, 0f)
             }
         }
 
         val largerChat = labels.associateWith { textBounds(it).height }
         compose.runOnIdle { uiScale = 150 }
-        assertTrue(textBounds("App label").height > largerChat.getValue("App label"))
-        for (label in labels.drop(1)) {
-            assertEquals(label, largerChat.getValue(label), textBounds(label).height, 0f)
+        for (label in labels) {
+            val height = textBounds(label).height
+            if (label in uiLabels) {
+                assertTrue("UI text should grow: $label", height > largerChat.getValue(label))
+            } else {
+                assertEquals(label, largerChat.getValue(label), height, 0f)
+            }
         }
         compose.runOnIdle { codeSize = 20 }
-        assertTrue(textBounds("code line").height > largerChat.getValue("code line"))
+        assertTrue(textBounds(codeLabel).height > largerChat.getValue(codeLabel))
+    }
+
+    @Test
+    fun inlineEditorAndEditButtonsUseIndependentScales() {
+        var uiScale by mutableIntStateOf(100)
+        var chatScale by mutableIntStateOf(100)
+        val message = ChatMessage(id = "edit", text = "Edit this", participant = Participant.USER)
+        compose.setContent {
+            AgoraTheme(uiFontScalePercent = uiScale, chatFontScalePercent = chatScale) {
+                MessageItem(
+                    message = message,
+                    onEdit = { _, _ -> },
+                    segmentAppearanceRegistry = remember { SegmentAppearanceRegistry() },
+                    isEditing = true,
+                    userBubbleSizeAnimationReady = false,
+                )
+            }
+        }
+        val editor = compose.onNode(hasSetTextAction())
+        val buttons = listOf(R.string.cancel, R.string.send).map { id ->
+            compose.onNodeWithText(resources.getString(id), useUnmergedTree = true)
+        }
+        val initialEditor = textLineHeight(editor)
+        val initialButtons = buttons.map(::textLineHeight)
+        compose.runOnIdle { chatScale = 150 }
+        val largerEditor = textLineHeight(editor)
+        assertTrue(largerEditor > initialEditor)
+        assertEquals(initialButtons, buttons.map(::textLineHeight))
+
+        compose.runOnIdle { uiScale = 150 }
+        assertEquals(largerEditor, textLineHeight(editor), 0f)
+        val largerButtons = buttons.map(::textLineHeight)
+        assertTrue(largerButtons.zip(initialButtons).all { (larger, initial) -> larger > initial })
+    }
+
+    @Test
+    fun messageMenuAndDeleteDialogUseUiScaleInTheirOwnWindows() {
+        var uiScale by mutableIntStateOf(100)
+        var chatScale by mutableIntStateOf(100)
+        val message = ChatMessage(id = "delete", text = "Delete this", participant = Participant.USER)
+        compose.setContent {
+            AgoraTheme(uiFontScalePercent = uiScale, chatFontScalePercent = chatScale) {
+                MessageItem(message, { _, _ -> }, remember { SegmentAppearanceRegistry() })
+            }
+        }
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+            .performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        val delete = resources.getString(R.string.delete)
+        val menuLabel = compose.onNode(hasText(delete) and hasAnyAncestor(isPopup()), useUnmergedTree = true)
+        val initialMenu = textLineHeight(menuLabel)
+        compose.runOnIdle { chatScale = 150 }
+        assertEquals(initialMenu, textLineHeight(menuLabel), 0f)
+        compose.runOnIdle { uiScale = 150 }
+        assertTrue(textLineHeight(menuLabel) > initialMenu)
+
+        compose.onNode(hasText(delete) and hasAnyAncestor(isPopup())).performClick()
+        val title = resources.getString(R.string.delete_message_title)
+        val dialogTitle = compose.onNode(hasText(title) and hasAnyAncestor(isDialog()), useUnmergedTree = true)
+        val largerTitle = textLineHeight(dialogTitle)
+        compose.runOnIdle { chatScale = 100 }
+        assertEquals(largerTitle, textLineHeight(dialogTitle), 0f)
+        compose.runOnIdle { uiScale = 100 }
+        assertTrue(textLineHeight(dialogTitle) < largerTitle)
     }
 
     @Test

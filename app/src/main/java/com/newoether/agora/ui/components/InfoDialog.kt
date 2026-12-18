@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.newoether.agora.R
+import com.newoether.agora.ui.theme.WithUiFontSize
 
 @Composable
 internal fun InfoDialog(
@@ -27,21 +28,23 @@ internal fun InfoDialog(
     AlertDialog(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         onDismissRequest = onDismiss,
-        title = { Text(title, fontWeight = FontWeight.Bold) },
+        title = { WithUiFontSize { Text(title, fontWeight = FontWeight.Bold) } },
         text = {
-            val body: @Composable () -> Unit = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp)
-                    lines.forEach { Text(it, style = style) }
+            WithUiFontSize {
+                val body: @Composable () -> Unit = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp)
+                        lines.forEach { Text(it, style = style) }
+                    }
                 }
+                if (selectable) SelectionContainer(content = body) else body()
             }
-            if (selectable) SelectionContainer(content = body) else body()
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.provider_close)) }
+            WithUiFontSize { TextButton(onClick = onDismiss) { Text(stringResource(R.string.provider_close)) } }
         },
     )
 }

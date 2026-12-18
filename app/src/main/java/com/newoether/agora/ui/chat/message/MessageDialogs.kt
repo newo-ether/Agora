@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.chat.message
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -19,10 +20,28 @@ import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.Participant
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.modelDisplayName
+import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.InfoDialog
+import com.newoether.agora.ui.theme.WithUiFontSize
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+@Composable
+internal fun MessageActionMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    AgoraDropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 16.dp,
+    ) {
+        WithUiFontSize { content() }
+    }
+}
 
 /** Read-only message metadata (timestamp + resolved model name) shown from the overflow menu. */
 @Composable
@@ -88,14 +107,14 @@ internal fun ContextCompactDeleteDialog(
             dismissOnBackPress = !pending,
             dismissOnClickOutside = !pending,
         ),
-        title = {
+        title = { WithUiFontSize {
             Text(
                 stringResource(R.string.delete_compact_message_title),
                 fontWeight = FontWeight.Bold,
             )
-        },
-        text = { Text(stringResource(R.string.delete_compact_message_confirm) + scopeNote.suffix()) },
-        confirmButton = {
+        } },
+        text = { WithUiFontSize { Text(stringResource(R.string.delete_compact_message_confirm) + scopeNote.suffix()) } },
+        confirmButton = { WithUiFontSize {
             TextButton(
                 onClick = onConfirm,
                 enabled = enabled && !pending,
@@ -109,12 +128,12 @@ internal fun ContextCompactDeleteDialog(
                     Text(stringResource(R.string.delete))
                 }
             }
-        },
-        dismissButton = {
+        } },
+        dismissButton = { WithUiFontSize {
             TextButton(onClick = onDismiss, enabled = enabled && !pending) {
                 Text(stringResource(R.string.cancel))
             }
-        },
+        } },
     )
 }
 
@@ -135,7 +154,7 @@ internal fun MessageDeleteDialog(
             dismissOnBackPress = !pending,
             dismissOnClickOutside = !pending,
         ),
-        title = {
+        title = { WithUiFontSize {
             Text(
                 stringResource(
                     if (deletesConversation) R.string.delete_conversation_title
@@ -143,16 +162,16 @@ internal fun MessageDeleteDialog(
                 ),
                 fontWeight = FontWeight.Bold,
             )
-        },
-        text = {
+        } },
+        text = { WithUiFontSize {
             Text(
                 stringResource(
                     if (deletesConversation) R.string.delete_conversation_from_message_confirm
                     else R.string.delete_message_confirm,
                 ) + scopeNote.suffix(),
             )
-        },
-        confirmButton = {
+        } },
+        confirmButton = { WithUiFontSize {
             TextButton(
                 onClick = onConfirm,
                 enabled = enabled && !pending,
@@ -164,12 +183,12 @@ internal fun MessageDeleteDialog(
                     Text(stringResource(R.string.delete))
                 }
             }
-        },
-        dismissButton = {
+        } },
+        dismissButton = { WithUiFontSize {
             TextButton(onClick = onDismiss, enabled = enabled && !pending) {
                 Text(stringResource(R.string.cancel))
             }
-        }
+        } }
     )
 }
 

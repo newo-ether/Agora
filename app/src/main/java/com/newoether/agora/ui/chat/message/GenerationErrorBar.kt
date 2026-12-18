@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.ui.chat.StreamingTailAnchorHeight
 import com.newoether.agora.ui.theme.ChatType
+import com.newoether.agora.ui.theme.WithChatFontSize
 import com.newoether.agora.util.NoAutoScrollSelectionContainer
 import com.newoether.agora.viewmodel.normalizePersistedGenerationErrorText
 
@@ -89,12 +90,14 @@ internal fun GenerationErrorBar(
                 bottom = 4.dp,
             ),
     ) {
-        GenerationTerminalText(
-            text = errorText,
-            selectable = true,
-            fillWidth = true,
-            normalizeError = true,
-        )
+        WithChatFontSize {
+            GenerationTerminalText(
+                text = errorText,
+                selectable = true,
+                fillWidth = true,
+                normalizeError = true,
+            )
+        }
         if (showLocalContextHelp) {
             LocalContextHelpAction(onClick = { showHelpDialog = true })
         }
