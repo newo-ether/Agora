@@ -35,6 +35,9 @@ internal data class PeerSyncState(
 
 internal class PeerSyncService(context: Context, database: ChatDatabase, private val scope: CoroutineScope) {
     private val store = RoomSyncStore(database, context)
+    private val lifecycle = PeerLifecycle(database, context)
+    @Volatile private var delivery = PeerLifeDelivery()
+    @Volatile private var lifePending = emptySet<String>()
     private val watch = database.syncHistoryDao()
     private val chats = database.chatDao()
     private val incoming = File(context.noBackupFilesDir, "peer-incoming")
@@ -108,15 +111,25 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
 
     private fun observe(paired: PhoneProfile) {
         observer?.cancel()
+        delivery = PeerLifeDelivery()
+        lifePending = emptySet()
         progress.network(if (state.value.enabled) "Connecting" else "Paused")
         observer = scope.launch(Dispatchers.IO) {
+            try {
+                refreshLifecycle(paired)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Keep observing edits. The next authenticated exchange retries the read.
+                if (profile === paired) mutableState.value = state.value.copy(status = "Storage unavailable")
+            }
             watch.watchShares(paired.pair).distinctUntilChanged().collect { rows ->
                 synchronized(this@PeerSyncService) {
                     if (profile === paired) {
                         val previousChats = chatStatuses.value.keys
                         progress.observe(rows)
                         if (chatStatuses.value.keys != previousChats) changes.tryEmit(Unit)
-                        if (state.value.status == "Synced" && chatStatuses.value.any { it.value != "Synced" }) {
+                        if (state.value.status == "Synced" && chatStatuses.value.any { it.value !in setOf("Synced", "Paused") }) {
                             mutableState.value = PeerSyncState(true, true, "Some chats pending")
                         }
                     }
@@ -231,9 +244,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
     private suspend fun exchange(raw: Socket, peer: PhoneProfile, inventory: PeerInventory, generation: Long): Boolean {
         val pair = peer.pair
         return PeerTransport.connect(raw, peer.host, bytes(peer.desktop[2]), peer.keys).use { tls ->
-            val roots = store.shared(pair).values
-            inventory.receipts.keys.retainAll(roots.toHashSet())
-            val pending = progress.pending(roots)
+            var pending = emptyMap<String, com.newoether.agora.data.local.ShareStamp?>()
             val rejected = mutableSetOf<String>()
             val failures = mutableMapOf<String, String>()
             val protocol = PeerProtocol(peer, tls.inputStream, tls.outputStream, File(incoming, pair),
@@ -250,13 +261,40 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 inventory = inventory,
             )
             protocol.authenticateSession()
+            val meta = PeerLifeProtocol(peer, tls.inputStream, tls.outputStream)
+            val states = lifecycle.export(pair)
+            val session = delivery
+            val reopen = lifecycle.reopening(pair)
+            inventory.receipts.keys.removeAll(reopen.toSet())
+            val metadataSent = meta.send(session, states, reopen) { root ->
+                currentCoroutineContext().ensureActive()
+                val row = watch.state(root)
+                row?.pair == pair && row.mode !in setOf("paused", "removed", "recovery") && row.wire == states[root]
+            }
+            val previous = lifePending
+            var metadataChanged = false
+            meta.receive({ root, json ->
+                currentCoroutineContext().ensureActive()
+                if (lifecycle.apply(pair, root, json)) {
+                    inventory.receipts.remove(root)
+                    metadataChanged = true
+                }
+            }, { root ->
+                session.invalidate(root)
+                progress.request(root)
+            })
+            refreshLifecycle(peer, states.takeUnless { metadataChanged })
+            if (previous != lifePending || metadataChanged) changes.tryEmit(Unit)
+            val roots = store.shared(pair).values
+            inventory.receipts.keys.retainAll(roots.toHashSet())
+            pending = progress.pending(roots)
             synchronized(this) {
                 check(generation == version)
                 progress.network(null)
             }
             val allowed: suspend (String) -> Boolean = { root ->
                 currentCoroutineContext().ensureActive()
-                store.isShared(pair, root)
+                lifecycle.canSyncRoot(pair, root) && store.isShared(pair, root)
             }
             val sent = protocol.sendRoots(pending.keys, { root ->
                 store.exportRoot(pair, root) { failures[root] = it }
@@ -273,9 +311,10 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
             }
             val received = protocol.receiveChats({ chat ->
                 currentCoroutineContext().ensureActive()
+                check(lifecycle.canSyncRoot(pair, chat.root))
                 if (store.apply(pair, if (chat.full) chat else chat.copy(full = true))) changes.tryEmit(Unit)
             }, inventory.receipts, allowed)
-            sent && received && chatStatuses.value.values.all { it == "Synced" }
+            sent && received && metadataSent && chatStatuses.value.values.all { it == "Synced" || it == "Paused" }
         }
     }
 
@@ -337,6 +376,44 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
 
     suspend fun shared(): Map<String, String> = withContext(Dispatchers.IO) {
         profile?.let { store.shared(it.pair) }.orEmpty()
+    }
+
+    fun lifecyclePending(root: String): Boolean = root in lifePending
+
+    suspend fun managedChats(): List<PeerRecord> = withContext(Dispatchers.IO) {
+        profile?.let { lifecycle.list(it.pair) }.orEmpty()
+    }
+
+    private suspend fun refreshLifecycle(peer: PhoneProfile, snapshot: Map<String, String>? = null) {
+        val states = snapshot ?: lifecycle.export(peer.pair)
+        val paused = watch.roots(peer.pair, "paused").toSet()
+        val pending = states.filterNot { (root, json) -> delivery.confirmed(root, json) }.keys.toSet()
+        synchronized(this) {
+            if (peer !== profile) return
+            lifePending = pending
+            progress.lifecycle(paused, pending)
+        }
+    }
+
+    suspend fun manage(root: String, action: String, audience: String?): String? = withContext(Dispatchers.IO) {
+        val paired = checkNotNull(profile)
+        check(paired.pair == audience)
+        grants.withLock {
+            synchronized(this@PeerSyncService) { check(!forgetting && profile === paired) }
+            val confirmed = if (action == "remove") {
+                val json = checkNotNull(lifecycle.export(paired.pair)[root])
+                check(delivery.confirmed(root, json))
+                checkNotNull(progress.confirmedStamp(root))
+            } else null
+            val result = lifecycle.act(paired.pair, root, action, confirmed)
+            if (action != "copy" && action != "recover") {
+                delivery.invalidate(root)
+                progress.request(root)
+            }
+            refreshLifecycle(paired)
+            changes.tryEmit(Unit)
+            result
+        }
     }
 
     suspend fun share(conversationId: String, audience: String? = pairId) = updateShare(conversationId, true, audience)

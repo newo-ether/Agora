@@ -22,6 +22,11 @@ class RoomRunner(name: String, val pair: String) : AutoCloseable {
     private val file = "sync-test-${UUID.randomUUID()}-${name.filter(Char::isLetterOrDigit)}.db"
     private fun open() = Room.databaseBuilder(context, ChatDatabase::class.java, file).build()
     private var database = open()
+    val lifecycle get() = PeerLifecycle(database, context)
+
+    suspend fun evictDelivered(root: String) {
+        lifecycle.act(pair, root, "remove", database.syncHistoryDao().stamp(root))
+    }
     var store = RoomSyncStore(database, context)
         private set
 

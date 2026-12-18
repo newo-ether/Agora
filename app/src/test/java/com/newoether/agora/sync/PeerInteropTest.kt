@@ -51,6 +51,7 @@ class PeerInteropTest {
             val root = receive("root")
             RoomRunner("peer", pair).use { room ->
                 val inventory = PeerInventory()
+                val delivery = PeerLifeDelivery()
                 val applied = inventory.receipts
                 suspend fun round(outgoing: MutableSet<String>? = null) {
                     Socket().use { raw ->
@@ -62,6 +63,14 @@ class PeerInteropTest {
                                 progress = { key, status -> if (status == "Synced") outgoing?.remove(key) },
                             )
                             protocol.authenticateSession()
+                            val life = room.lifecycle
+                            val controls = PeerLifeProtocol(profile, tls.inputStream, tls.outputStream)
+                            val reopen = life.reopening(pair)
+                            applied.keys.removeAll(reopen.toSet())
+                            controls.send(delivery, life.export(pair), reopen)
+                            controls.receive({ key, state ->
+                                if (life.apply(pair, key, state)) applied.remove(key)
+                            }, { delivery.invalidate(it) })
                             val allowed: suspend (String) -> Boolean = { room.store.isShared(pair, it) }
                             val roots = outgoing?.toList() ?: room.store.shared(pair).values
                             val sent = protocol.sendRoots(roots, { room.store.exportRoot(pair, it) }, allowed)
@@ -136,6 +145,40 @@ class PeerInteropTest {
                 val last = checkNotNull(room.store.exportRoot(pair, desktop.last()))
                 check(last.messages.any { it.text == "desktop page 128" })
                 send("phone-pages", phone.joinToString("\n"))
+                receive("metadata")
+                repeat(3) { round(mutableSetOf()) }
+                check(room.lifecycle.list(pair).single { it.root == root }.title == "Managed title")
+                room.evictDelivered(another)
+                room.reopen()
+                check(another !in room.store.shared(pair).values)
+                room.lifecycle.act(pair, another, "reopen")
+                round(mutableSetOf())
+                check(room.snapshot(another).messages.any { it.text == "second answer" })
+                // The root accepts metadata only after the requested history has been committed.
+                round(mutableSetOf())
+                room.append("offline after delete", "recoverable reply", root)
+                send("offline-edit", "ok")
+                receive("deleted")
+                round(mutableSetOf())
+                room.reopen()
+                val records = room.lifecycle.list(pair)
+                check(records.any { it.root == root && it.deleted > 0 })
+                check(records.any { it.recovery })
+                check(root !in room.store.shared(pair).values)
+                send("trashed", "ok")
+                val restored = receive("restored")
+                check(restored != root)
+                repeat(2) { round(mutableSetOf()) }
+                check(restored in room.store.shared(pair).values)
+                check(root !in room.store.shared(pair).values)
+                send("restored-ok", "ok")
+                receive("purge")
+                round(mutableSetOf())
+                val afterPurge = room.lifecycle.list(pair)
+                check(afterPurge.any { it.root == root && it.purged })
+                check(afterPurge.any { it.recovery })
+                check(restored in room.store.shared(pair).values)
+                send("purge-ok", "ok")
                 check(receive("done") == "ok")
             }
         }

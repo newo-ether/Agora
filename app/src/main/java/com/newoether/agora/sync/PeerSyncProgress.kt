@@ -19,6 +19,26 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
     private val confirmed = mutableMapOf<String, Long>()
     private var stamps = emptyMap<String, ShareStamp>()
     private var offline: String? = null
+    private var paused = emptySet<String>()
+    private var metadataPending = emptySet<String>()
+
+    @Synchronized
+    fun lifecycle(pausedRoots: Set<String>, pending: Set<String>) {
+        paused = pausedRoots
+        metadataPending = pending
+        refresh()
+    }
+
+    @Synchronized
+    fun confirmedStamp(root: String): ShareStamp? = stamps[root]?.takeIf { root in confirmed }
+
+    @Synchronized
+    fun request(root: String) {
+        confirmed.remove(root)
+        if (root in stamps) states[root] = "Some chats pending"
+        refresh()
+        updated.trySend(Unit)
+    }
 
     @Synchronized
     fun observe(rows: List<ShareStamp>) {
@@ -74,13 +94,18 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
 
     private fun refresh() {
         mutable.value = stamps.values.associate {
-            it.conversationId to (offline ?: states[it.root] ?: "Some chats pending")
+            val status = offline ?: states[it.root] ?: "Some chats pending"
+            it.conversationId to when {
+                it.root in paused -> "Paused"
+                status == "Synced" && it.root in metadataPending -> "Some chats pending"
+                else -> status
+            }
         }
     }
 
     @Synchronized
     fun pending(roots: Collection<String>): Map<String, ShareStamp?> = roots
-        .filter { root -> confirmed[root]?.let { elapsed() - it > 300000 } ?: true }
+        .filter { root -> root !in paused && (confirmed[root]?.let { elapsed() - it > 300000 } ?: true) }
         .associateWith { stamps[it] }
 
     @Synchronized

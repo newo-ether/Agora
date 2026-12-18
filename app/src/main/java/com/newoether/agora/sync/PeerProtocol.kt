@@ -26,10 +26,10 @@ internal class PeerProtocol(
     private fun want(a: ByteArray, b: ByteArray) = listOf(6, listOf(a, b).sortedBy { it.hex() })
 
     fun authenticateSession() {
-        val hello = listOf(1, 1, 0, profile.owner, local, nonce(), roster)
+        val hello = listOf(1, 2, 0, profile.owner, local, nonce(), roster)
         output.packet(hello)
         val reply = fields(input.packet(), 7)
-        expect(reply, listOf(1, 1, 1, profile.owner, remote, bytes(reply[5]), roster))
+        expect(reply, listOf(1, 2, 1, profile.owner, remote, bytes(reply[5]), roster))
         val session = hash(domain("session", hello, reply))
         output.packet(listOf(2, profile.keys.sign(domain("proof", session, 0))))
         val proof = fields(input.packet(), 2)
