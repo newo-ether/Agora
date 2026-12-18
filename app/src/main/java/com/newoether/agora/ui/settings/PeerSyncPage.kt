@@ -363,7 +363,7 @@ internal fun PeerChatContent(
                 SettingsItem(
                     headlineContent = { Text(stringResource(R.string.conversations)) },
                     supportingContent = { Text(stringResource(R.string.tool_listed_no_conversations)) },
-                    leadingContent = { PeerIcon(Icons.Rounded.ChatBubbleOutline) },
+                    leadingContent = { Icon(Icons.Rounded.ChatBubbleOutline, null) },
                 )
             }
         }
@@ -398,7 +398,7 @@ private fun PeerChatRow(chat: ChatConversation, mode: PeerSharing, status: Strin
                 Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
-        leadingContent = { PeerIcon(Icons.Rounded.ChatBubbleOutline) },
+        leadingContent = { Icon(Icons.Rounded.ChatBubbleOutline, null) },
         trailingContent = {
             Switch(checked = enabled, onCheckedChange = null)
         },
