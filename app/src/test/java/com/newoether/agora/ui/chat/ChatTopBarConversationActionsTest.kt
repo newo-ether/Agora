@@ -113,6 +113,33 @@ class ChatTopBarConversationActionsTest {
     }
 
     @Test
+    fun existingChatResolvesSyncBeforePopupMeasurementAndKeepsItBetweenOpens() {
+        var loads = 0
+        content {
+            ChatTopBar(
+                isNewChatMode = false, conversations = emptyList(), currentConversationId = "owner",
+                totalTokens = 0, contextTokenBudget = 1024, conversationMetadataActionsEnabled = true,
+                onOpenDrawer = {}, onSystemPromptClick = {}, onNewChat = {},
+                existingSync = {
+                    androidx.compose.runtime.produceState<ExistingChatSync?>(null) {
+                        loads++
+                        value = ExistingChatSync("owner", "Desktop A", true) {}
+                    }.value
+                },
+            )
+        }
+        compose.runOnIdle { assertEquals(1, loads) }
+        compose.onNodeWithText("Desktop A").assertDoesNotExist()
+        repeat(2) {
+            openMenu()
+            compose.onNodeWithText("Desktop A").assertExists()
+            compose.onNodeWithText(label(R.string.peer_start)).assertIsOn().performClick()
+            compose.waitForIdle()
+            assertEquals(1, loads)
+        }
+    }
+
+    @Test
     fun existingChatTogglesItsOwnGrantAndRejectsAStaleMenu() {
         var owner by mutableStateOf("first")
         var shared by mutableStateOf(true)

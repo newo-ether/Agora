@@ -466,7 +466,10 @@ private fun PeerChatRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (enabled && onDetails != null) {
                     IconButton(onClick = onDetails) {
-                        Icon(Icons.Rounded.Info, stringResource(R.string.peer_details))
+                        Icon(
+                            Icons.Rounded.Info, stringResource(R.string.peer_details),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                        )
                     }
                 }
                 Switch(checked = enabled, onCheckedChange = null)
