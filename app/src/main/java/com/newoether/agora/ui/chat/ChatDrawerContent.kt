@@ -523,8 +523,9 @@ internal fun ChatDrawerContent(
                                                         color = selectionContentColor,
                                                     )
                                                 }
-                                                DrawerPeerLabel(peerStatuses?.value?.get(conversation.id), selectionIndicatorColor)
-                                                DrawerStatus(indicator, selectionIndicatorColor)
+                                                DrawerTrailingStatus(
+                                                    peerStatuses?.value?.get(conversation.id), indicator, selectionIndicatorColor,
+                                                )
                                             }
                                         }
 
