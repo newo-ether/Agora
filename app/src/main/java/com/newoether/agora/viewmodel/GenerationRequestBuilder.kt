@@ -9,6 +9,7 @@ import com.newoether.agora.api.util.prepareMessages
 import com.newoether.agora.api.util.tokens.ContextCostModels
 import com.newoether.agora.api.util.tokens.CostModelContextEstimator
 import com.newoether.agora.data.ConversationSettings
+import com.newoether.agora.data.HindsightMemoryBackend
 import com.newoether.agora.data.MemoryManager
 import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.PredefinedVariables
@@ -47,7 +48,10 @@ class GenerationRequestBuilder(
     private val ragManager: RagManager,
     private val appContext: Context,
     private val phoneReady: suspend (String) -> Boolean = { false },
+    /** Null in tests; without it first-turn recall stays off. */
+    private val hindsightBackend: HindsightMemoryBackend? = null,
 ) {
+    private val hindsightAutoRecall = HindsightAutoRecall(hindsightBackend)
     /** Optional runtime-only system prompt addendum (e.g. live Voice Chat guidance & cutNote). */
     @Volatile
     internal var extraSystemPromptProvider: ((conversationId: String) -> String?)? = null
@@ -339,6 +343,7 @@ class GenerationRequestBuilder(
                 promptTemplate = promptTemplate,
                 requestResolver = createRequestResolver(
                     conversationId, promptTemplate, selectedModelId, baseConfig.phoneMaxScreenshots,
+                    autoRecallAllowed = !isSubagent,
                 ),
             )
         }
@@ -566,6 +571,7 @@ class GenerationRequestBuilder(
         val enabledModelIds = settings.enabledModels.value.toSet()
         val subagentModelIds = settings.subagentEnabledModels.value.orEmpty()
             .intersect(enabledModelIds).sorted()
+        val hindsightSettings = settings.hindsightMemory.value
         val genCtx = GenerationContext(
             phoneEnabled = PHONE_USE_SUPPORTED && phoneToolsEnabled && phoneConfig.enabled,
             phoneMode = phoneConfig.mode,
@@ -618,10 +624,19 @@ class GenerationRequestBuilder(
             imageGenSize = settings.imageGenSize.value,
             automationToolsEnabled = settings.automationToolsEnabled.value,
             mcpToolsEnabled = settings.mcpToolsEnabled.value,
-            hindsightMemoryEnabled = settings.hindsightMemory.value.enabled,
-            hindsightMemoryBaseUrl = settings.hindsightMemory.value.config.baseUrl,
-            hindsightMemoryBankId = settings.hindsightMemory.value.config.bankId,
-            hindsightMemoryApiKey = settings.hindsightMemory.value.config.apiKey,
+            hindsightMemoryEnabled = hindsightSettings.enabled,
+            hindsightMemoryBaseUrl = hindsightSettings.config.baseUrl,
+            hindsightMemoryBankId = hindsightSettings.config.bankId,
+            hindsightMemoryApiKey = hindsightSettings.config.apiKey,
+            hindsightMemoryProjectName = hindsightSettings.projectName,
+            hindsightMemoryScoping = hindsightSettings.scoping,
+            hindsightMemoryGlobalScopeEnabled = hindsightSettings.globalScopeEnabled,
+            hindsightMemoryRecallBudget = hindsightSettings.recallBudget,
+            hindsightMemoryRecallMaxTokens = hindsightSettings.recallMaxTokens,
+            hindsightMemoryRecallTimeoutMs = hindsightSettings.recallTimeoutMs,
+            hindsightMemoryRetainTimeoutMs = hindsightSettings.retainTimeoutMs,
+            hindsightMemoryReflectTimeoutMs = hindsightSettings.reflectTimeoutMs,
+            hindsightMemoryMentalModelsEnabled = hindsightSettings.mentalModelsEnabled,
             shellEnabled = effectiveSettings.shellEnabled ?: settings.shellEnabled.value,
             disabledToolGroups = effectiveSettings.disabledToolGroups.orEmpty(),
             shellDevices = settings.shellDevices.value,
@@ -710,13 +725,25 @@ class GenerationRequestBuilder(
         promptTemplate: GenerationPromptTemplate,
         activeModel: String,
         phoneMaxScreenshots: Int,
+        autoRecallAllowed: Boolean = true,
     ): ProviderRequestResolver = ProviderRequestResolver { messages, providerConfig ->
         val resolved = resolvePromptTemplate(promptTemplate, activeModel)
         val extraPrompt = extraSystemPromptProvider?.invoke(conversationId)?.trim().orEmpty()
+        // First-turn Hindsight recall lands only when an ordinary Run opens the conversation;
+        // Compact and subagent requests never see it.
+        val hindsightBlock = if (autoRecallAllowed) {
+            hindsightAutoRecall.firstTurnBlock(conversationId, messages, settings.hindsightMemory.value)
+        } else {
+            ""
+        }
+        val promptParts = listOfNotNull(
+            resolved.systemPrompt?.takeIf(String::isNotBlank),
+            extraPrompt.takeIf(String::isNotEmpty),
+            hindsightBlock.takeIf(String::isNotEmpty),
+        )
         val effectiveSystemPrompt = when {
-            extraPrompt.isEmpty() -> resolved.systemPrompt
-            resolved.systemPrompt.isNullOrBlank() -> extraPrompt
-            else -> "${resolved.systemPrompt}\n\n$extraPrompt"
+            promptParts.isEmpty() -> resolved.systemPrompt
+            else -> promptParts.joinToString("\n\n")
         }
         // One cost model per request: the fixed cost, the trimming and the indicator must agree.
         val costs = ContextCostModels.forModel(

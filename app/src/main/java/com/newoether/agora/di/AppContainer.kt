@@ -341,6 +341,7 @@ class AppContainer(
             shellConfirmation = shellConfirmationController,
             automationExecutionGate = automationExecutionGate,
             mcpToolProvider = mcpToolProvider,
+            hindsightMemoryBackend = hindsightMemoryBackend,
             askUser = askUserController,
             generationRegistry = conversationStateRegistry,
             pauseConversationLoop = { conversationId -> loopManager.stopLoop(conversationId) },
@@ -480,6 +481,7 @@ class AppContainer(
             executionCoordinator = conversationExecutionCoordinator,
             stopConversationLoop = { loopManager.stopLoop(it) },
             scope = appScope,
+            hindsightMemoryBackend = hindsightMemoryBackend,
         ).also { runtime ->
             // Capture this completed runtime; do not re-enter the chatRuntime lazy initializer.
             com.newoether.agora.viewmodel.ForegroundAutomationBridgeController(

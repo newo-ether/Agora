@@ -6,6 +6,7 @@ import com.newoether.agora.api.ToolParameters
 import com.newoether.agora.api.ToolProperty
 import com.newoether.agora.data.HindsightMemoryBackend
 import com.newoether.agora.data.HindsightMemoryConfig
+import com.newoether.agora.data.HindsightScope
 import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -27,68 +28,124 @@ internal class HindsightToolProvider(
 
     override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
         if (!ctx.hindsightMemoryEnabled || !ctx.hindsightConfig().isComplete) return emptyList()
-        return listOf(
-            ToolDefinition(
-                function = ToolFunction(
-                    name = RECALL,
-                    description = "Search the Hindsight long-term memory bank for facts about the user, " +
-                        "their preferences, history and goals. Use it before answering anything that may " +
-                        "depend on earlier conversations.",
-                    parameters = ToolParameters(
-                        properties = mapOf(
-                            "query" to ToolProperty("string", "What to look for."),
-                            "max_tokens" to ToolProperty(
-                                "integer",
-                                "Optional cap on the tokens returned; the most relevant facts are kept.",
-                            ),
+        val tools = mutableListOf(
+            recallDefinition(ctx),
+            retainDefinition(ctx),
+            reflectDefinition(),
+        )
+        if (ctx.hindsightMemoryMentalModelsEnabled) {
+            tools += listOf(mentalModelsDefinition(), mentalModelRefreshDefinition())
+        }
+        return tools
+    }
+
+    private fun recallDefinition(ctx: GenerationContext) = ToolDefinition(
+        function = ToolFunction(
+            name = RECALL,
+            description = "Search the Hindsight long-term memory bank for facts about the user, " +
+                "their preferences, history and goals. Use it before answering anything that may " +
+                "depend on earlier conversations.",
+            parameters = ToolParameters(
+                properties = buildMap {
+                    put("query", ToolProperty("string", "What to look for."))
+                    put("max_tokens", ToolProperty("integer", "Optional cap on returned tokens."))
+                    put(
+                        "budget",
+                        ToolProperty(
+                            "string",
+                            "Optional search depth: ${HindsightScope.BUDGETS.joinToString(", ")}. " +
+                                "Defaults to ${ctx.hindsightMemoryRecallBudget}.",
                         ),
-                        required = listOf("query"),
-                    ),
-                )
-            ),
-            ToolDefinition(
-                function = ToolFunction(
-                    name = RETAIN,
-                    description = "Store a durable fact in the Hindsight long-term memory bank. Use it when the " +
-                        "user states a preference, decision, goal or personal fact worth remembering across " +
-                        "conversations. Write one self-contained statement per call.",
-                    parameters = ToolParameters(
-                        properties = mapOf(
-                            "content" to ToolProperty("string", "The fact to store, in full sentences."),
-                            "context" to ToolProperty(
-                                "string",
-                                "Optional category for the memory, e.g. 'preferences' or 'work'.",
-                            ),
-                            "tags" to ToolProperty(
-                                "array",
-                                "Optional tags scoping the memory, e.g. 'project:alpha'.",
-                                items = ToolProperty("string", "One tag."),
-                            ),
-                        ),
-                        required = listOf("content"),
-                    ),
-                )
-            ),
-            ToolDefinition(
-                function = ToolFunction(
-                    name = REFLECT,
-                    description = "Ask Hindsight to reason across everything the memory bank knows and return a " +
-                        "synthesized answer. Use it for questions that need judgment over many memories, not " +
-                        "for a single fact lookup; hindsight_recall is the cheaper lookup.",
-                    parameters = ToolParameters(
-                        properties = mapOf(
-                            "query" to ToolProperty("string", "The question to reason about."),
-                            "budget" to ToolProperty(
-                                "string",
-                                "How thoroughly to search: low, mid or high. Defaults to low.",
-                            ),
-                        ),
-                        required = listOf("query"),
-                    ),
-                )
+                    )
+                },
+                required = listOf("query"),
             ),
         )
-    }
+    )
+
+    private fun retainDefinition(ctx: GenerationContext) = ToolDefinition(
+        function = ToolFunction(
+            name = RETAIN,
+            description = "Store a durable fact in the Hindsight long-term memory bank. Use it when the " +
+                "user states a preference, decision, goal or personal fact worth remembering across " +
+                "conversations. Write one self-contained statement per call.",
+            parameters = ToolParameters(
+                properties = buildMap {
+                    put("content", ToolProperty("string", "The fact to store, in full sentences."))
+                    put(
+                        "context",
+                        ToolProperty("string", "Optional category for the memory, e.g. 'preferences' or 'work'."),
+                    )
+                    put(
+                        "tags",
+                        ToolProperty(
+                            "array",
+                            "Optional tags scoping the memory, e.g. 'project:alpha'.",
+                            items = ToolProperty("string", "One tag."),
+                        ),
+                    )
+                    if (HindsightScope.globalWriteAllowed(ctx.hindsightScopingSettings())) {
+                        put(
+                            "scope",
+                            ToolProperty(
+                                "string",
+                                "'${HindsightScope.SCOPE_PROJECT}' (default) or '${HindsightScope.SCOPE_GLOBAL}' " +
+                                    "to store a fact that holds everywhere, not only in this project.",
+                            ),
+                        )
+                    }
+                },
+                required = listOf("content"),
+            ),
+        )
+    )
+
+    private fun reflectDefinition() = ToolDefinition(
+        function = ToolFunction(
+            name = REFLECT,
+            description = "Ask Hindsight to reason across everything the memory bank knows and return a " +
+                "synthesized answer. Use it for questions that need judgment over many memories, not " +
+                "for a single fact lookup; hindsight_recall is the cheaper lookup.",
+            parameters = ToolParameters(
+                properties = mapOf(
+                    "query" to ToolProperty("string", "The question to reason about."),
+                    "budget" to ToolProperty(
+                        "string",
+                        "How thoroughly to search: ${HindsightScope.BUDGETS.joinToString(", ")}. Defaults to low.",
+                    ),
+                ),
+                required = listOf("query"),
+            ),
+        )
+    )
+
+    private fun mentalModelsDefinition() = ToolDefinition(
+        function = ToolFunction(
+            name = MENTAL_MODELS,
+            description = "List the Hindsight mental models of this bank: pre-computed synthesized documents " +
+                "with their current content. Use it when a question may already be answered by a curated " +
+                "model instead of raw memories.",
+            parameters = ToolParameters(properties = emptyMap()),
+        )
+    )
+
+    private fun mentalModelRefreshDefinition() = ToolDefinition(
+        function = ToolFunction(
+            name = MENTAL_MODEL_REFRESH,
+            description = "Queue a refresh of one Hindsight mental model. The refresh runs in the background " +
+                "and re-synthesizes the model's content from the bank.",
+            parameters = ToolParameters(
+                properties = mapOf(
+                    "id" to ToolProperty("string", "The mental model id from hindsight_mental_models."),
+                    "full" to ToolProperty(
+                        "boolean",
+                        "Optional: true regenerates the content from scratch for this refresh only.",
+                    ),
+                ),
+                required = listOf("id"),
+            ),
+        )
+    )
 
     override fun handles(name: String): Boolean = name in NAMES
 
@@ -97,6 +154,8 @@ internal class HindsightToolProvider(
             RECALL -> ToolPresentationMetadata(displayName = "Hindsight recall")
             RETAIN -> ToolPresentationMetadata(displayName = "Hindsight retain")
             REFLECT -> ToolPresentationMetadata(displayName = "Hindsight reflect")
+            MENTAL_MODELS -> ToolPresentationMetadata(displayName = "Hindsight mental models")
+            MENTAL_MODEL_REFRESH -> ToolPresentationMetadata(displayName = "Hindsight mental model refresh")
             else -> null
         }
 
@@ -108,7 +167,12 @@ internal class HindsightToolProvider(
         arguments: String,
         ctx: GenerationContext,
     ): ToolExecutionResult {
-        val config = ctx.hindsightConfig()
+        val settings = ctx.hindsightScopingSettings()
+        val config = HindsightMemoryConfig(
+            baseUrl = settings.config.baseUrl,
+            bankId = HindsightScope.effectiveBankId(settings),
+            apiKey = settings.config.apiKey,
+        )
         if (!ctx.hindsightMemoryEnabled || !config.isComplete) {
             return error("Hindsight memory is disabled. Enable it in Settings > Memory.")
         }
@@ -122,7 +186,18 @@ internal class HindsightToolProvider(
                 if (maxTokens != null && maxTokens <= 0) {
                     return error("max_tokens must be a positive integer.")
                 }
-                outcome(backend.recall(config, query, maxTokens))
+                val budget = args.string("budget") ?: settings.recallBudget
+                outcome(
+                    backend.recall(
+                        config = config,
+                        query = query,
+                        maxTokens = maxTokens ?: settings.recallMaxTokens,
+                        budget = budget,
+                        tags = HindsightScope.recallTags(settings),
+                        tagsMatch = HindsightScope.recallTagsMatch(settings),
+                        timeoutMillis = settings.recallTimeoutMs,
+                    )
+                )
             }
 
             RETAIN -> {
@@ -131,17 +206,41 @@ internal class HindsightToolProvider(
                 val tags = (args["tags"] as? JsonArray)
                     ?.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf(String::isNotBlank) }
                     .orEmpty()
-                outcome(backend.retain(config, content, args.string("context"), tags))
+                val global = args.string("scope") == HindsightScope.SCOPE_GLOBAL
+                if (global && !HindsightScope.globalWriteAllowed(settings)) {
+                    return error("scope 'global' is not available: enable the global scope or pick another scoping.")
+                }
+                outcome(
+                    backend.retain(
+                        config = config,
+                        content = content,
+                        context = args.string("context"),
+                        tags = HindsightScope.retainTags(settings, tags, global),
+                        timeoutMillis = settings.retainTimeoutMs,
+                    )
+                )
             }
 
             REFLECT -> {
                 val query = args.string("query")
                     ?: return error("query is required and must not be blank.")
                 val budget = args.string("budget")
-                if (budget != null && budget !in BUDGETS) {
-                    return error("budget must be one of: ${BUDGETS.joinToString(", ")}.")
+                if (budget != null && budget !in HindsightScope.BUDGETS) {
+                    return error("budget must be one of: ${HindsightScope.BUDGETS.joinToString(", ")}.")
                 }
-                outcome(backend.reflect(config, query, budget))
+                outcome(backend.reflect(config, query, budget, settings.reflectTimeoutMs))
+            }
+
+            MENTAL_MODELS -> {
+                val (tags, tagsMatch) = HindsightScope.mentalModelTags(settings) ?: (emptyList<String>() to null)
+                outcome(backend.listMentalModels(config, tags, tagsMatch, settings.reflectTimeoutMs))
+            }
+
+            MENTAL_MODEL_REFRESH -> {
+                val id = args.string("id")
+                    ?: return error("id is required: take it from hindsight_mental_models.")
+                val full = args.bool("full")
+                outcome(backend.refreshMentalModel(config, id, full, settings.reflectTimeoutMs))
             }
 
             else -> error("Unknown tool: $name")
@@ -156,25 +255,42 @@ internal class HindsightToolProvider(
             ToolExecutionResult(text = result.message, isError = true)
     }
 
-    private fun GenerationContext.hindsightConfig() = HindsightMemoryConfig(
-        baseUrl = hindsightMemoryBaseUrl,
-        bankId = hindsightMemoryBankId,
-        apiKey = hindsightMemoryApiKey,
-    )
-
     private fun JsonObject.string(key: String): String? =
         (this[key] as? JsonPrimitive)?.content?.trim()?.takeIf(String::isNotEmpty)
 
     private fun JsonObject.integer(key: String): Int? =
         (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
 
+    private fun JsonObject.bool(key: String): Boolean =
+        (this[key] as? JsonPrimitive)?.content == "true"
+
     private fun error(message: String) = ToolExecutionResult(message, isError = true)
+
+    private fun GenerationContext.hindsightConfig() = HindsightMemoryConfig(
+        baseUrl = hindsightMemoryBaseUrl,
+        bankId = hindsightMemoryBankId,
+        apiKey = hindsightMemoryApiKey,
+    )
+
+    private fun GenerationContext.hindsightScopingSettings() = com.newoether.agora.data.HindsightMemorySettings(
+        enabled = hindsightMemoryEnabled,
+        config = hindsightConfig(),
+        projectName = hindsightMemoryProjectName,
+        scoping = hindsightMemoryScoping,
+        globalScopeEnabled = hindsightMemoryGlobalScopeEnabled,
+        recallBudget = hindsightMemoryRecallBudget,
+        recallMaxTokens = hindsightMemoryRecallMaxTokens,
+        recallTimeoutMs = hindsightMemoryRecallTimeoutMs,
+        retainTimeoutMs = hindsightMemoryRetainTimeoutMs,
+        reflectTimeoutMs = hindsightMemoryReflectTimeoutMs,
+    )
 
     private companion object {
         const val RECALL = "hindsight_recall"
         const val RETAIN = "hindsight_retain"
         const val REFLECT = "hindsight_reflect"
-        val NAMES = setOf(RECALL, RETAIN, REFLECT)
-        val BUDGETS = setOf("low", "mid", "high")
+        const val MENTAL_MODELS = "hindsight_mental_models"
+        const val MENTAL_MODEL_REFRESH = "hindsight_mental_model_refresh"
+        val NAMES = setOf(RECALL, RETAIN, REFLECT, MENTAL_MODELS, MENTAL_MODEL_REFRESH)
     }
 }

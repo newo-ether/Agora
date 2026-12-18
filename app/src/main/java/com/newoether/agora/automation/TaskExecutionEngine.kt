@@ -75,6 +75,7 @@ class TaskExecutionEngine(
     private val executionCoordinator: ConversationExecutionCoordinator,
     shellConfirmation: ShellConfirmationController,
     mcpToolProvider: McpToolProvider,
+    private val hindsightMemoryBackend: com.newoether.agora.data.HindsightMemoryBackend? = null,
     askUser: AskUserController,
     private val generationRegistry: ConversationStateRegistry,
     private val automationExecutionGate: AutomationExecutionGate = AutomationExecutionGate(),
@@ -203,7 +204,12 @@ class TaskExecutionEngine(
         it.onConfirmShellCommand = { server, summary, conversationId, detail, description ->
             shellConfirmation.confirm(server, summary, conversationId, detail, description)
         }
-        it.onMessagePersisted = ragManager::indexMessageForRag
+        val hindsightAutoRetain = hindsightMemoryBackend
+            ?.let { com.newoether.agora.viewmodel.HindsightAutoRetain(convRepo, settings, it, appScope) }
+        it.onMessagePersisted = { messageId, text ->
+            ragManager.indexMessageForRag(messageId, text)
+            hindsightAutoRetain?.onMessagePersisted(messageId)
+        }
     } }
 
     /**
@@ -350,6 +356,7 @@ class TaskExecutionEngine(
                 providerRegistry = providerRegistry,
                 ragManager = ragManager,
                 appContext = appContext,
+                hindsightBackend = hindsightMemoryBackend,
             )
             val captured = builder.captureAdmissionSnapshot(
                 conversationId = conversationId,

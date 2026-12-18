@@ -511,11 +511,7 @@ class SemanticIndexMutationSourceContractTest {
             "/**\n     * Injects [userText]",
         )
         assertTrue(generationManager.contains("GenerationManager("))
-        assertTrue(
-            generationManager.contains(
-                "it.onMessagePersisted = ragManager::indexMessageForRag",
-            ),
-        )
+        assertTrue(generationManager.contains("ragManager.indexMessageForRag(messageId, text)"))
 
         val admission = engine.section(
             "val persistToken = generationState.nextPersistId()",

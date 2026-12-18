@@ -19,6 +19,7 @@ class HindsightMemoryBackendTest {
 
     private class FakeTransport : HindsightHttpTransport {
         val requests = mutableListOf<RecordedRequest>()
+        val gets = mutableListOf<RecordedRequest>()
         var code = 200
         var body = "{}"
         var failure: Exception? = null
@@ -31,6 +32,16 @@ class HindsightMemoryBackendTest {
             callTimeoutMillis: Long,
         ): HindsightHttpResponse {
             requests += RecordedRequest(url, body, headers, replaySafe, callTimeoutMillis)
+            failure?.let { throw it }
+            return HindsightHttpResponse(code = code, body = this.body)
+        }
+
+        override suspend fun get(
+            url: String,
+            headers: Map<String, String>,
+            timeoutMillis: Long,
+        ): HindsightHttpResponse {
+            gets += RecordedRequest(url, "", headers, replaySafe = true, timeoutMillis)
             failure?.let { throw it }
             return HindsightHttpResponse(code = code, body = this.body)
         }
@@ -164,5 +175,66 @@ class HindsightMemoryBackendTest {
         val transport = FakeTransport()
         HindsightMemoryBackend(transport).recall(config.copy(apiKey = " "), "q")
         assertTrue(transport.requests.single().headers.isEmpty())
+    }
+
+    @Test
+    fun recallCarriesTagsAndMatch() = runTest {
+        val transport = FakeTransport()
+        HindsightMemoryBackend(transport).recall(
+            config, "q", tags = listOf("project:agora"), tagsMatch = "any",
+        )
+        val body = transport.requests.single().body
+        assertTrue(body.contains("\"tags\":[\"project:agora\"]"))
+        assertTrue(body.contains("\"tags_match\":\"any\""))
+    }
+
+    @Test
+    fun retainCarriesDocumentIdAndTimestamp() = runTest {
+        val transport = FakeTransport()
+        HindsightMemoryBackend(transport).retain(
+            config, "User said hi", documentId = "agora-c-3", timestamp = "2026-01-01T00:00:00Z",
+        )
+        val body = transport.requests.single().body
+        assertTrue(body.contains("\"document_id\":\"agora-c-3\""))
+        assertTrue(body.contains("\"timestamp\":\"2026-01-01T00:00:00Z\""))
+    }
+
+    @Test
+    fun listBanksParsesBankEntries() = runTest {
+        val transport = FakeTransport()
+        transport.body = """{"banks":[{"bank_id":"agora","name":"Agora","fact_count":12}],"total":1}"""
+        val result = HindsightMemoryBackend(transport).listBanks(config)
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(HindsightBank("agora", "Agora", 12)), result.banks)
+        assertEquals("http://localhost:8888/v1/default/banks", transport.gets.single().url)
+    }
+
+    @Test
+    fun listMentalModelsFormatsItems() = runTest {
+        val transport = FakeTransport()
+        transport.body = """{"items":[{"id":"m1","name":"Prefs","content":"Likes tea","is_stale":true}],"total":1}"""
+        val outcome = HindsightMemoryBackend(transport).listMentalModels(config, listOf("project:agora"), "all_strict")
+        val text = (outcome as HindsightMemoryBackend.Outcome.Ok).text
+        assertTrue(text.contains("### Prefs (stale)") && text.contains("Likes tea"))
+        val request = transport.gets.single()
+        assertTrue(request.url.contains("/mental-models?detail=content"))
+        assertTrue(request.url.contains("tags=project%3Aagora"))
+        assertTrue(request.url.contains("tags_match=all_strict"))
+    }
+
+    @Test
+    fun refreshMentalModelPostsOperationEndpoint() = runTest {
+        val transport = FakeTransport()
+        transport.body = """{"operation_id":"op-1","status":"queued"}"""
+        val outcome = HindsightMemoryBackend(transport).refreshMentalModel(config, "m1", full = true)
+        val text = (outcome as HindsightMemoryBackend.Outcome.Ok).text
+        assertTrue(text.contains("op-1"))
+        val request = transport.requests.single()
+        assertEquals(
+            "http://localhost:8888/v1/default/banks/my-bank/mental-models/m1/refresh",
+            request.url,
+        )
+        assertTrue(request.body.contains("\"mode\":\"full\""))
+        assertFalse(request.replaySafe)
     }
 }
