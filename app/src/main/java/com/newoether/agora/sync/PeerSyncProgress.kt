@@ -62,6 +62,7 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
 
     @Synchronized
     fun retry(conversationId: String) {
+        if (mutable.value[conversationId]?.canRetrySync() != true) return
         val stamp = stamps.values.firstOrNull { it.conversationId == conversationId } ?: return
         confirmed.remove(stamp.root)
         states[stamp.root] = "Some chats pending"
@@ -110,7 +111,7 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
 
     @Synchronized
     fun report(root: String, status: String, original: ShareStamp?) {
-        if (root !in stamps) return
+        if (root !in stamps || original != null && original != stamps[root]) return
         when (status) {
             "Synced" -> {
                 if (original != stamps[root]) return
@@ -136,3 +137,6 @@ internal fun String.isBlockedSync() = when (this) {
     "Sync blocked", "Generation active", "Missing attachment", "History limit", "Unsupported history" -> true
     else -> false
 }
+
+internal fun String.canRetrySync() =
+    this == "Waiting for desktop" || (isBlockedSync() && this != "Generation active")

@@ -428,7 +428,9 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
             changes.tryEmit(Unit)
         }
         synchronized(this@PeerSyncService) {
-            if (profile === paired && state.value.enabled) mutableState.value = PeerSyncState(true, true, "Some chats pending")
+            if (profile === paired && state.value.status == "Synced") {
+                mutableState.value = state.value.copy(status = "Some chats pending")
+            }
         }
     }
 }
