@@ -106,7 +106,7 @@ Install Agora from a store above or download the release APK for **Android 8.0 o
 
 Pick a model in the chat bar and send a message. You can also share content from another app or select text and choose **Ask Agora**.
 
-**Built-in connections** include OpenAI, Anthropic, Google Gemini, DeepSeek, Qwen (DashScope), Groq, OpenRouter, OpenCode Go and Ollama. Account sign-in is available for ChatGPT, DeepSeek and OpenCode. You can keep multiple keys, assign model aliases and adjust generation or reasoning settings where supported.
+**Built-in connections** include OpenAI, Anthropic, Google Gemini, DeepSeek, Qwen (DashScope), Groq, OpenRouter, OpenCode Go, Command Code and Ollama. Account sign-in is available for ChatGPT, DeepSeek and OpenCode. You can keep multiple keys, assign model aliases and adjust generation or reasoning settings where supported.
 
 **On-device inference** uses llama.cpp. Check download size, license and source before downloading. Pause or resume model downloads, tune inference threads and KV cache precision, and set an idle unload time. Low Context Mode reduces tool overhead to Shell and Web Search, subject to their individual switches.
 

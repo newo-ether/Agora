@@ -261,7 +261,9 @@ class ConversationTitleGenerator(
             thinkingEnabled = false,
             baseUrl = providers.getEffectiveBaseUrl(providerName),
             sessionId = conversationId.takeIf {
-                providerName == Constants.PROVIDER_OPENCODE_GO || providerName == Constants.PROVIDER_OPENCODE_ACCOUNT
+                providerName == Constants.PROVIDER_OPENCODE_GO ||
+                    providerName == Constants.PROVIDER_OPENCODE_ACCOUNT ||
+                    providerName == Constants.PROVIDER_COMMAND_CODE
             },
         )
 

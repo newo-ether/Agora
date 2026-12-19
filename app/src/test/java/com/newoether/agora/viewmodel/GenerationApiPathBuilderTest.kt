@@ -484,6 +484,8 @@ class GenerationApiPathBuilderTest {
         assertEquals("second", session(Constants.PROVIDER_CHATGPT, "second"))
         assertEquals("first", session(Constants.PROVIDER_OPENCODE_GO, "first"))
         assertEquals("first", session(Constants.PROVIDER_OPENCODE_ACCOUNT, "first"))
+        assertEquals("first", session(Constants.PROVIDER_COMMAND_CODE, "first"))
+        assertEquals("second", session(Constants.PROVIDER_COMMAND_CODE, "second"))
         assertEquals(null, session(Constants.PROVIDER_OPENAI, "first"))
     }
 
