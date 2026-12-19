@@ -4,7 +4,7 @@
 
 ## Eingebaute Anbieter { #built-in-providers }
 
-Agora enthält Konfigurationen für OpenAI, Anthropic, Google Gemini, DeepSeek, DashScope/Qwen, OpenRouter, OpenCode GO, Groq, Ollama und lokale Modelle. Anbieterkataloge und Endpunktverhalten können sich unabhängig von der App ändern.
+Agora enthält Konfigurationen für OpenAI, Anthropic, Google Gemini, DeepSeek, DashScope/Qwen, OpenRouter, OpenCode GO, Command Code, Groq, Ollama und lokale Modelle. Anbieterkataloge und Endpunktverhalten können sich unabhängig von der App ändern.
 
 Für einen Remote-Anbieter zeigt das Feld Basis-URL seine effektive integrierte Standardeinstellung an, wenn keine Überschreibung gespeichert wird. Anbieter ohne integrierten Endpunkt können stattdessen einen Platzhalter anzeigen. Eine leere Override wird wieder auf den Standard des Anbieters aufgelöst, in dem eine vorhanden ist. Basis-URL-Bearbeitungen werden nach einer Pause von 500 ms automatisch gespeichert. Es gibt keine separate Speicheraktion.
 

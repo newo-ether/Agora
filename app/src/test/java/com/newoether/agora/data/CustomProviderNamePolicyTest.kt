@@ -21,6 +21,7 @@ class CustomProviderNamePolicyTest {
             Constants.PROVIDER_OLLAMA,
             Constants.PROVIDER_OPEN_ROUTER,
             Constants.PROVIDER_OPENCODE_GO,
+            Constants.PROVIDER_COMMAND_CODE,
             Constants.PROVIDER_LOCAL,
         )
 
