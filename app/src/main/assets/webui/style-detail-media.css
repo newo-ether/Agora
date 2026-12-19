@@ -142,6 +142,7 @@
 .tool-detail.search > :not(.tool-search-results) { margin-right: 8px; margin-left: 8px; }
 .tool-section-label { color: var(--md-on-surface-variant); font-size: 12px; line-height: 17px; font-weight: 600; margin-bottom: 5px; }
 .tool-section-label.result { margin-bottom: 6px; }
+.tool-section-label.search-provider { margin-top: 8px; }
 .tool-arguments, .tool-mcp-meta { margin-bottom: 18px; }
 .tool-code-argument { margin-top: 8px; }
 .tool-section-label + .tool-code-argument { margin-top: 0; }

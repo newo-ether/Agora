@@ -16,6 +16,9 @@
   --md-surface-container-low: #f1f5eb;
   --md-surface-container: #ebefe6;
   --md-surface-container-high: #e5e9e0;
+  --md-surface-container-highest: #e0e4db;
+  --md-secondary: #52634f;
+  --md-tertiary: #38656a;
   /* MessageBubbleAssets.kt gives code blocks surfaceContainerLow. The interaction card draws the
      same shell outside .markdown, so the token lives here instead of only on .markdown. */
   --code-background: var(--md-surface-container-low);
@@ -44,6 +47,9 @@
     --md-surface-container-low: #181d17;
     --md-surface-container: #1c211b;
     --md-surface-container-high: #272b25;
+    --md-surface-container-highest: #323630;
+    --md-secondary: #baccb3;
+    --md-tertiary: #a0cfd4;
     --md-surface-variant: #424940;
     --md-secondary-container: #3b4b38;
     --md-on-secondary-container: #d6e8ce;
