@@ -362,6 +362,8 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 }
                 )
 
+                SidebarWidthSettingsGroup(viewModel.settings)
+
                 // ── Motion & Feedback ──
                 SettingsGroup(
                     title = stringResource(R.string.appearance_motion_feedback),

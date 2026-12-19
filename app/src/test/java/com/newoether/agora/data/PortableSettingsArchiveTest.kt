@@ -159,6 +159,37 @@ class PortableSettingsArchiveTest {
     }
 
     @Test
+    fun sidebarWidthRoundTripsAndDefaultsWhenMissingOnReplace() = runTest {
+        withImageQualityTestSettings { manager, context ->
+            assertEquals(360, manager.sidebarWidthDp.first())
+            manager.saveSidebarWidthDp(300)
+            val exported = PortableSettingsArchive.toJsonObject(manager, false)
+            assertEquals(JsonPrimitive(300), exported["sidebarWidthDp"])
+
+            val empty = JsonObject(emptyMap())
+            PortableSettingsArchive.restoreFromJsonObject(empty, manager, false, false, null) { it }
+            assertEquals(300, manager.sidebarWidthDp.first())
+            PortableSettingsArchive.restoreFromJsonObject(empty, manager, true, false, null) { it }
+            assertEquals(360, manager.sidebarWidthDp.first())
+
+            val sidebarArchive = JsonObject(mapOf("sidebarWidthDp" to exported.getValue("sidebarWidthDp")))
+            PortableSettingsArchive.restoreFromJsonObject(sidebarArchive, manager, true, false, null) { it }
+            assertEquals(300, manager.sidebarWidthDp.first())
+
+            for ((width, expected) in listOf(249 to 240, 250 to 260, 281 to 280)) {
+                val archive = JsonObject(mapOf("sidebarWidthDp" to JsonPrimitive(width)))
+                PortableSettingsArchive.restoreFromJsonObject(archive, manager, false, false, null) { it }
+                assertEquals(expected, context.dataStore.data.first()[SIDEBAR_WIDTH_DP])
+            }
+            val tooNarrow = JsonObject(mapOf("sidebarWidthDp" to JsonPrimitive(200)))
+            PortableSettingsArchive.restoreFromJsonObject(tooNarrow, manager, false, false, null) { it }
+            assertEquals(240, manager.sidebarWidthDp.first())
+            manager.saveSidebarWidthDp(400)
+            assertEquals(360, context.dataStore.data.first()[SIDEBAR_WIDTH_DP])
+        }
+    }
+
+    @Test
     fun cacheArchiveRoundTripAndLegacyStrategiesUseRealSettingsStorage() = runTest {
         val directory = java.nio.file.Files.createTempDirectory("agora-cache-settings").toFile()
         val context = mockk<android.content.Context>()

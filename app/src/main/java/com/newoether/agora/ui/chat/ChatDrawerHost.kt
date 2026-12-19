@@ -44,14 +44,13 @@ import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-internal val DRAWER_MAX_WIDTH = 360.dp
 internal val CHAT_APP_WIDTH_THRESHOLD = 600.dp
 internal const val DRAWER_TWEEN_DURATION_MILLIS = 300
 
-internal fun drawerWidthFor(screenWidth: Dp): Dp = minOf(screenWidth, DRAWER_MAX_WIDTH)
+internal fun drawerWidthFor(screenWidth: Dp, preferredWidth: Dp): Dp = minOf(screenWidth, preferredWidth)
 
-internal fun usesSideBySideDrawer(screenWidth: Dp): Boolean =
-    screenWidth > DRAWER_MAX_WIDTH + CHAT_APP_WIDTH_THRESHOLD
+internal fun usesSideBySideDrawer(screenWidth: Dp, drawerWidth: Dp): Boolean =
+    screenWidth > drawerWidth + CHAT_APP_WIDTH_THRESHOLD
 
 internal fun resolveDrawerSettleTarget(
     velocity: Float,
@@ -186,6 +185,7 @@ internal fun rememberChatDrawerState(): ChatDrawerState = remember {
 @Composable
 internal fun ChatDrawerHost(
     state: ChatDrawerState,
+    preferredWidth: Dp,
     drawerEnabled: Boolean,
     motionPolicy: AgoraMotionPolicy,
     onDrawerProgress: (Float) -> Unit,
@@ -196,9 +196,9 @@ internal fun ChatDrawerHost(
     val scope = rememberCoroutineScope()
     val scrimInteractionSource = remember { MutableInteractionSource() }
     val screenWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val drawerWidth = drawerWidthFor(screenWidth)
+    val drawerWidth = drawerWidthFor(screenWidth, preferredWidth)
     val drawerWidthPx = with(density) { drawerWidth.toPx() }
-    val sideBySide = usesSideBySideDrawer(screenWidth)
+    val sideBySide = usesSideBySideDrawer(screenWidth, drawerWidth)
 
     SideEffect {
         state.updateLayout(

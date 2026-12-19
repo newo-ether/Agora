@@ -421,6 +421,10 @@
     <string name="settings_appearance_desc">Chủ đề, bảng màu và màu sắc động</string>
     <string name="appearance_title">Giao diện</string>
     <string name="appearance_interface">Giao diện người dùng</string>
+    <string name="sidebar_width">Chiều rộng thanh bên</string>
+    <string name="sidebar_width_desc">Đặt chiều rộng của thanh bên trong cuộc trò chuyện.</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp (mặc định)</string>
     <string name="appearance_theme_color">Chủ đề &amp; màu sắc</string>
     <string name="appearance_motion_feedback">Chuyển động &amp; phản hồi</string>
     <string name="appearance_chat_display">Hiển thị trò chuyện</string>

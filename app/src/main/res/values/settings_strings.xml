@@ -438,6 +438,10 @@
     <string name="settings_appearance_desc">Theme, color scheme, and dynamic color</string>
     <string name="appearance_title">Appearance</string>
     <string name="appearance_interface">Interface</string>
+    <string name="sidebar_width">Sidebar width</string>
+    <string name="sidebar_width_desc">Set the width of the chat sidebar.</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp (default)</string>
     <string name="appearance_theme_color">Theme &amp; Color</string>
     <string name="appearance_motion_feedback">Motion &amp; Feedback</string>
     <string name="appearance_chat_display">Chat Display</string>
