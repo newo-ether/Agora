@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         var startupReady = false
-        splashScreen.setKeepOnScreenCondition { !startupReady }
+        splashScreen.setKeepOnScreenCondition { !startupReady && !isDestroyed && !isFinishing }
         super.onCreate(savedInstanceState)
         val restoredProcessText = savedStateRegistry.consumeRestoredStateForKey(ProcessTextInbox.SAVED_STATE_KEY)
         processTextInbox.restore(restoredProcessText)
@@ -98,8 +98,8 @@ class MainActivity : ComponentActivity() {
         val settingsManager = SettingsManager(applicationContext)
         val agoraApplication = application as AgoraApplication
         lifecycleScope.launch {
-            if (language.needsReattach(settingsManager.appLanguage)) {
-                // Reattach under the splash before creating the chat or running startup work.
+            if (language.needsReattach(applicationContext, settingsManager.appLanguage)) {
+                startupReady = true
                 recreate()
                 return@launch
             }

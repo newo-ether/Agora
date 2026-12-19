@@ -431,9 +431,8 @@ class SettingsManager(internal val context: Context) {
     suspend fun setActiveEmbeddingModelId(id: String) {
         context.dataStore.edit { it[ACTIVE_EMBEDDING_MODEL_ID] = id }
     }
-    suspend fun saveAppLanguage(language: String) {
-        context.dataStore.edit { it[APP_LANGUAGE] = language }
-    }
+    fun mirrorAppLanguage(language: String) = com.newoether.agora.ActivityLanguage.persist(context, language)
+    suspend fun saveAppLanguage(language: String) { mirrorAppLanguage(language); context.dataStore.edit { it[APP_LANGUAGE] = language } }
     suspend fun saveWebSearchEnabled(enabled: Boolean) {
         context.dataStore.edit { it[WEB_SEARCH_ENABLED] = enabled }
     }
@@ -791,6 +790,7 @@ class SettingsManager(internal val context: Context) {
      * can be retained or cleared according to their own import category.
      */
     suspend fun resetPortableSettingsForImport() {
+        mirrorAppLanguage("system")
         context.dataStore.edit { prefs ->
             clearPortableSettings(prefs)
         }

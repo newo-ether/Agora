@@ -635,7 +635,7 @@ class SettingsRepository(
             settingsManager.saveManualSearchMethod(Constants.SEARCH_METHOD_KEYWORD)
         }
     }
-    fun setAppLanguage(language: String) = scope.launch { settingsManager.saveAppLanguage(language) }
+    fun setAppLanguage(language: String) = scope.launch { settingsManager.saveAppLanguage(language) }.also { settingsManager.mirrorAppLanguage(language) }
     fun setWebSearchEnabled(enabled: Boolean) = scope.launch { settingsManager.saveWebSearchEnabled(enabled) }
     fun setWebSearchProvider(provider: String) = scope.launch { settingsManager.saveWebSearchProvider(provider) }
     fun setWebSearchApiKey(provider: String, apiKey: String) = scope.launch { settingsManager.saveWebSearchApiKey(provider, apiKey) }

@@ -11,20 +11,56 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-/** Main-thread process cache. A cold launch uses system resources until DataStore is ready. */
+/**
+ * Synchronous process and SharedPreferences mirror for the saved app language.
+ *
+ * `attachBaseContext` reads this lightweight mirror directly so cold launches with a non-system
+ * language apply the right locale immediately without blocking on DataStore or calling `recreate()`
+ * under the splash screen.
+ */
 internal class ActivityLanguage {
-    private companion object {
-        var cached = "system"
+    companion object {
+        private const val PREFS_NAME = "agora_app_language"
+        private const val KEY_APP_LANGUAGE = "app_language"
+
+        @Volatile
+        private var cached: String? = null
+
+        fun persist(context: Context, language: String) {
+            cached = language
+            runCatching {
+                val prefs = (context.applicationContext ?: context)
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                if (prefs.getString(KEY_APP_LANGUAGE, "system") != language) {
+                    prefs.edit().putString(KEY_APP_LANGUAGE, language).apply()
+                }
+            }
+        }
+
+        fun readPersisted(context: Context): String {
+            cached?.let { return it }
+            val stored = runCatching {
+                context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .getString(KEY_APP_LANGUAGE, null)
+            }.getOrNull() ?: "system"
+            cached = stored
+            return stored
+        }
+
+        internal fun resetForTest() {
+            cached = null
+        }
     }
 
-    private val attached = cached
+    private var attached: String = cached ?: "system"
 
     fun attach(base: Context): Context {
+        attached = readPersisted(base)
         Locale.setDefault(appLocaleFor(attached) ?: base.resources.configuration.locales[0])
         return base.withAppLocale(attached)
     }
 
-    suspend fun needsReattach(languages: Flow<String>): Boolean {
+    suspend fun needsReattach(context: Context, languages: Flow<String>): Boolean {
         val language = try {
             withContext(Dispatchers.IO) { languages.first() }
         } catch (cancelled: CancellationException) {
@@ -33,7 +69,7 @@ internal class ActivityLanguage {
             DebugLog.e("MainActivity", "App language unavailable", failure)
             return false
         }
-        cached = language
+        persist(context, language)
         return language != attached
     }
 }
