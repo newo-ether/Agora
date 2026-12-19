@@ -46,4 +46,6 @@
     <string name="peer_missing_attachment">المرفق غير متاح</string>
     <string name="peer_history_limit">تتجاوز المحادثة حدود المزامنة</string>
     <string name="peer_invalid_history">سجل المحادثة غير مدعوم</string>
+    <string name="peer_shared_only">المشتركة فقط</string>
+    <string name="peer_device_paused">مزامنة الجهاز متوقفة مؤقتًا</string>
 </resources>

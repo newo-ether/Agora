@@ -46,4 +46,6 @@
     <string name="peer_missing_attachment">附件不可用</string>
     <string name="peer_history_limit">会话超出同步限制</string>
     <string name="peer_invalid_history">暂不支持此会话记录</string>
+    <string name="peer_shared_only">仅看已共享</string>
+    <string name="peer_device_paused">设备同步已暂停</string>
 </resources>

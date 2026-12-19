@@ -46,4 +46,6 @@
     <string name="peer_missing_attachment">Вложение недоступно</string>
     <string name="peer_history_limit">Чат превышает лимиты синхронизации</string>
     <string name="peer_invalid_history">Неподдерживаемая история чата</string>
+    <string name="peer_shared_only">Только общие</string>
+    <string name="peer_device_paused">Синхронизация устройства приостановлена</string>
 </resources>

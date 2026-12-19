@@ -46,4 +46,6 @@
     <string name="peer_missing_attachment">Attachment unavailable</string>
     <string name="peer_history_limit">Chat exceeds sync limits</string>
     <string name="peer_invalid_history">Unsupported chat history</string>
+    <string name="peer_shared_only">Shared only</string>
+    <string name="peer_device_paused">Device sync paused</string>
 </resources>

@@ -46,4 +46,6 @@
     <string name="peer_missing_attachment">添付ファイルを利用できません</string>
     <string name="peer_history_limit">チャットが同期の上限を超えています</string>
     <string name="peer_invalid_history">サポートされていないチャット履歴です</string>
+    <string name="peer_shared_only">共有中のみ</string>
+    <string name="peer_device_paused">デバイス同期は一時停止中</string>
 </resources>

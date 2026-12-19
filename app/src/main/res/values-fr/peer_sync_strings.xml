@@ -46,4 +46,6 @@
     <string name="peer_missing_attachment">Pièce jointe indisponible</string>
     <string name="peer_history_limit">La conversation dépasse les limites de synchronisation</string>
     <string name="peer_invalid_history">Historique non pris en charge</string>
+    <string name="peer_shared_only">Partagées</string>
+    <string name="peer_device_paused">Synchronisation de l’appareil en pause</string>
 </resources>

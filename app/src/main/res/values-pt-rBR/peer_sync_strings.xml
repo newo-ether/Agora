@@ -46,4 +46,6 @@
     <string name="peer_missing_attachment">Anexo indisponível</string>
     <string name="peer_history_limit">A conversa excede os limites de sincronização</string>
     <string name="peer_invalid_history">Histórico de conversa incompatível</string>
+    <string name="peer_shared_only">Só compartilhadas</string>
+    <string name="peer_device_paused">Sincronização do dispositivo pausada</string>
 </resources>

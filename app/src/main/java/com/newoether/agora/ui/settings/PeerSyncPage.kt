@@ -5,6 +5,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +36,7 @@ import com.newoether.agora.R
 import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.sync.PeerRecord
 import com.newoether.agora.sync.PeerSyncService
+import com.newoether.agora.sync.isBlockedSync
 import com.newoether.agora.ui.chat.PeerRecordSheet
 import com.newoether.agora.ui.motion.IdentityLabelCrossfade
 import com.newoether.agora.ui.theme.MonoFamily
@@ -83,6 +86,7 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             peer.desktopAddress, state.enabled, state.status,
                             onToggle = { if (it) peer.resume() else peer.stop() },
                             onForget = { forget = true },
+                            device = peer.audience,
                         )
                     }
                     if (!state.paired && state.enabled) add {
@@ -165,14 +169,15 @@ internal fun PairedDesktopRow(
     status: String,
     onToggle: (Boolean) -> Unit,
     onForget: () -> Unit,
+    device: String = "Windows",
 ) {
     SettingsItem(
         modifier = Modifier.toggleable(enabled, role = Role.Switch, onValueChange = onToggle),
-        headlineContent = { Text("Windows") },
+        headlineContent = { Text(device) },
         supportingContent = {
             IdentityLabelCrossfade(peerStatus(status)) {
                 val label = stringResource(it)
-                Text(if (address == null) label else "$label · $address")
+                Text(if (address == null) label else "$label · $address", color = peerTint(status))
             }
         },
         leadingContent = { PeerIcon(Icons.Rounded.Computer) },
@@ -297,7 +302,12 @@ private fun PeerChatList(
         finally { refreshing = false }
     }
     details?.let { record ->
-        PeerRecordSheet(viewModel, peer, record, audience) {
+        // A remote delete or restore invalidates the actions in an already open sheet.
+        val latest = records.singleOrNull { it.root == record.root && it.recovery == record.recovery }
+        if (latest == null || latest.purged || latest.deleted != record.deleted ||
+            latest.removed != record.removed || latest.conversationId != record.conversationId
+        ) LaunchedEffect(record) { details = null }
+        else PeerRecordSheet(viewModel, peer, latest, audience) {
             details = null
             generation++
         }
@@ -350,15 +360,20 @@ internal fun PeerChatContent(
     header: @Composable () -> Unit,
 ) {
     var query by remember(paired) { mutableStateOf("") }
+    var sharedOnly by remember(paired) { mutableStateOf(false) }
     val latestRefresh by rememberUpdatedState(onRefresh)
     LaunchedEffect(listState, paired) {
         if (paired) snapshotFlow { listState.canScrollBackward && !listState.canScrollForward }
             .collect { atEnd -> if (atEnd) latestRefresh(false) }
     }
-    val chats = remember(conversations, query, paired) {
+    val sharedCount = remember(conversations, shares) {
+        conversations.orEmpty().count { it.parentConversationId == null && shares?.active?.contains(it.id) == true }
+    }
+    val chats = remember(conversations, query, paired, shares, sharedOnly) {
         val filter = query.trim()
         if (!paired) emptyList() else conversations.orEmpty().filter {
             it.parentConversationId == null &&
+                (!sharedOnly || shares?.active?.contains(it.id) == true) &&
                 (it.id.contains(filter, true) || it.title.contains(filter, true))
         }
     }
@@ -379,7 +394,19 @@ internal fun PeerChatContent(
         peerManagementGroups(sections, pending, onDetails)
         item(key = "sync_conversations") {
             Spacer(Modifier.height(24.dp))
-            SettingsGroupLabel(stringResource(R.string.conversations))
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                SettingsGroupLabel(stringResource(R.string.conversations))
+                SettingsSelectionPill(
+                    label = stringResource(R.string.peer_shared_only) + " · " + sharedCount,
+                    selected = sharedOnly,
+                    enabled = shares != null && (sharedOnly || sharedCount > 0),
+                    onClick = { sharedOnly = !sharedOnly },
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
         }
         item(key = "sync_search") {
             SettingsGroupRow(0, if (shares == null) 1 else 2) {
@@ -424,6 +451,7 @@ internal fun PeerChatContent(
                 val record = active[chat.id]
                 val status = when {
                     record?.paused == true -> "Paused"
+                    record != null && statuses.value[chat.id] == "Paused" -> "Device sync paused"
                     record?.root in pending && statuses.value[chat.id] == "Synced" -> "Some chats pending"
                     else -> statuses.value[chat.id]
                 }
@@ -451,14 +479,14 @@ private fun PeerChatRow(
             Text(chat.title.ifBlank { stringResource(R.string.new_chat) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         supportingContent = {
-            val scope = stringResource(when (mode) {
-                PeerSharing.LOCAL -> R.string.peer_local
-                PeerSharing.FULL -> R.string.peer_full
-            })
-            val detail = if (status.isNullOrBlank() || status == "Some chats pending") R.string.peer_pending_chat
-                else peerStatus(status)
-            IdentityLabelCrossfade(if (enabled) scope + " · " + stringResource(detail) else scope) {
-                Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val current = status.takeIf { enabled }
+            val label = when {
+                !enabled -> stringResource(R.string.peer_local)
+                current == "Synced" -> stringResource(R.string.peer_full) + " · " + stringResource(R.string.peer_synced)
+                else -> stringResource(peerChatStatus(current))
+            }
+            IdentityLabelCrossfade(label) {
+                Text(it, color = peerTint(current), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         leadingContent = { Icon(Icons.Rounded.ChatBubbleOutline, null) },
@@ -478,6 +506,21 @@ private fun PeerChatRow(
     )
 }
 
+internal fun peerChatStatus(status: String?) =
+    if (status.isNullOrBlank() || status == "Some chats pending") R.string.peer_pending_chat else peerStatus(status)
+
+@Composable
+internal fun peerTint(status: String?, highlightSuccess: Boolean = false): Color {
+    val colors = MaterialTheme.colorScheme
+    return when {
+        status == "Generation active" -> colors.onSurfaceVariant
+        status?.isBlockedSync() == true || status == "Connection failed" || status == "Storage unavailable" -> colors.error
+        status == "Syncing" || status == "Transferring attachments" || status == "Connecting" ||
+            (highlightSuccess && status == "Synced") -> colors.primary
+        else -> colors.onSurfaceVariant
+    }
+}
+
 internal fun peerStatus(status: String) = when (status) {
     "Off" -> R.string.peer_off
     "Waiting for phone" -> R.string.peer_phone
@@ -487,6 +530,7 @@ internal fun peerStatus(status: String) = when (status) {
     "Paired" -> R.string.peer_paired
     "Synced" -> R.string.peer_synced
     "Paused" -> R.string.peer_paused
+    "Device sync paused" -> R.string.peer_device_paused
     "Some chats pending" -> R.string.peer_pending
     "Transferring attachments" -> R.string.peer_transferring
     "Syncing" -> R.string.peer_syncing

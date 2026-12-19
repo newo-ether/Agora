@@ -46,4 +46,6 @@
     <string name="peer_missing_attachment">Anhang nicht verfügbar</string>
     <string name="peer_history_limit">Chat überschreitet das Synchronisierungslimit</string>
     <string name="peer_invalid_history">Chatverlauf wird nicht unterstützt</string>
+    <string name="peer_shared_only">Nur geteilte</string>
+    <string name="peer_device_paused">Gerätesynchronisierung pausiert</string>
 </resources>

@@ -46,4 +46,6 @@
     <string name="peer_missing_attachment">Archivo adjunto no disponible</string>
     <string name="peer_history_limit">El chat supera los límites de sincronización</string>
     <string name="peer_invalid_history">Historial de chat no compatible</string>
+    <string name="peer_shared_only">Solo compartidas</string>
+    <string name="peer_device_paused">Sincronización del dispositivo en pausa</string>
 </resources>

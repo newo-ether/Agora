@@ -27,7 +27,10 @@ import com.newoether.agora.ui.components.sheetOptionClickable
 import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet
 import com.newoether.agora.ui.motion.MotionAwareLinearProgressIndicator
 import com.newoether.agora.ui.settings.SettingsItem
-import com.newoether.agora.ui.settings.peerStatus
+import com.newoether.agora.sync.canRetrySync
+import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
+import com.newoether.agora.ui.settings.peerChatStatus
+import com.newoether.agora.ui.settings.peerTint
 import com.newoether.agora.viewmodel.ChatViewModel
 import java.text.DateFormat
 import java.util.Date
@@ -194,16 +197,24 @@ internal fun PeerRecordSheet(
     record: PeerRecord,
     audience: String?,
     dismiss: () -> Unit,
-) = key(record.root) {
-    var confirm by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+) {
+    var confirm by remember(record.root, audience) { mutableStateOf<String?>(null) }
+    var busy by remember(record.root, audience) { mutableStateOf(false) }
     val state by peer.state.collectAsState()
     val id = record.conversationId
-    val status = id?.let { peer.chatStatuses.collectAsState().value[it] }
+    if (peer.pairId != audience) {
+        LaunchedEffect(Unit) { dismiss() }
+        return
+    }
+    val status = when {
+        record.paused -> "Paused"
+        !state.enabled -> "Device sync paused"
+        else -> id?.let { peer.chatStatuses.collectAsState().value[it] }
+    }
     val last = id?.let { peer.lastConfirmed.collectAsState().value[it] }
     val error = stringResource(R.string.peer_unsupported)
     val haptics = LocalAgoraHaptics.current
-    val devices = remember { peer.audience }
+    val devices = remember(audience) { peer.audience }
     MotionAwareModalBottomSheet(
         onDismissRequest = dismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -212,8 +223,8 @@ internal fun PeerRecordSheet(
         PeerRecordContent(
             record, devices, status, last, busy,
             retry = if (state.enabled && !record.paused && !record.recovery && record.deleted == 0L &&
-                !record.removed && id != null && status != null && status != "Synced"
-            ) ({ peer.retry(id); dismiss() }) else null,
+                !record.removed && id != null && status?.canRetrySync() == true
+            ) ({ peer.retry(id) }) else null,
         ) { action, destructive ->
             if (destructive) confirm = action
             else if (!busy) {
@@ -331,17 +342,16 @@ private fun PeerRecordSummary(record: PeerRecord, devices: String, status: Strin
                     Text(devices, style = type.titleSmall, color = colors.onSurface)
                 }
                 if (active) {
-                    val tint = when (status) {
-                        "Sync blocked", "Missing attachment", "Unsupported history" -> colors.error
-                        "Paused", "Off" -> colors.onSurfaceVariant
-                        else -> colors.primary
-                    }
+                    val tint = peerTint(status, highlightSuccess = true)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (status == "Synced") {
                             Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = tint)
                             Spacer(Modifier.width(4.dp))
+                        } else if (status == "Syncing" || status == "Transferring attachments") {
+                            MotionAwareCircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(6.dp))
                         }
-                        Text(stringResource(peerStatus(status ?: "Some chats pending")), style = type.labelLarge, color = tint)
+                        Text(stringResource(peerChatStatus(status)), style = type.labelLarge, color = tint)
                     }
                 }
             }

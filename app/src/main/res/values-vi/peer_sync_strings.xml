@@ -46,4 +46,6 @@
     <string name="peer_missing_attachment">Tệp đính kèm không khả dụng</string>
     <string name="peer_history_limit">Cuộc trò chuyện vượt giới hạn đồng bộ</string>
     <string name="peer_invalid_history">Lịch sử trò chuyện không được hỗ trợ</string>
+    <string name="peer_shared_only">Chỉ đã chia sẻ</string>
+    <string name="peer_device_paused">Đã tạm dừng đồng bộ thiết bị</string>
 </resources>

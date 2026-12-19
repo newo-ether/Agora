@@ -46,4 +46,6 @@
     <string name="peer_missing_attachment">첨부 파일을 사용할 수 없음</string>
     <string name="peer_history_limit">채팅이 동기화 한도를 초과함</string>
     <string name="peer_invalid_history">지원하지 않는 채팅 기록</string>
+    <string name="peer_shared_only">공유한 대화만</string>
+    <string name="peer_device_paused">기기 동기화 일시중지됨</string>
 </resources>

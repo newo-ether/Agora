@@ -67,6 +67,21 @@ class PeerChatContentTest {
     }
 
     @Test
+    fun sharedFilterIncludesPausedChatsAndKeepsSearchAndSharingIntact() {
+        open(listOf(PeerRecord("root", "240", "Result 240")))
+        compose.onNodeWithText("Shared only · 2").performClick()
+        compose.onNodeWithText("Result 0").assertDoesNotExist()
+        compose.onNodeWithText("Result 2").assertIsDisplayed()
+        compose.onNodeWithText("Device sync paused").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("240")
+        compose.onNodeWithText("Result 2").assertDoesNotExist()
+        compose.onNodeWithText("Shared only · 2").performClick()
+        compose.onNodeWithText("Result 240").assertIsDisplayed()
+        compose.onNodeWithText("Result 0").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(changes.isEmpty()) }
+    }
+
+    @Test
     fun detailsAndRecoveryNeverToggleSharing() {
         val active = PeerRecord("active", "2", "Result 2", paused = true)
         val recovery = PeerRecord("new", "local", "Recovered branch", recovery = true, preview = "My offline reply")
@@ -134,6 +149,11 @@ class PeerChatContentTest {
         val previous = compose.runOnIdle { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }
         compose.runOnIdle { statuses.value = mapOf("240" to "Synced") }
         compose.onNodeWithText("Full conversation · Synced").assertIsDisplayed()
+        for ((state, label) in listOf("Some chats pending" to "Pending", "Missing attachment" to "Attachment unavailable",
+            "Transferring attachments" to "Transferring attachments", "Paused" to "Paused")) {
+            compose.runOnIdle { statuses.value = mapOf("240" to state) }
+            compose.onNodeWithText(label).assertIsDisplayed()
+        }
         compose.runOnIdle {
             assertEquals(previous, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)
             assertEquals(2, refreshes)
