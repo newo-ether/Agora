@@ -64,7 +64,9 @@ import com.newoether.agora.R
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.data.McpServerConfig
 import com.newoether.agora.data.McpTransportType
+import com.newoether.agora.data.repository.addMcpServer
 import com.newoether.agora.data.repository.setMcpToolsEnabled
+import com.newoether.agora.data.repository.updateMcpServer
 import com.newoether.agora.mcp.McpConnectionStatus
 import com.newoether.agora.mcp.McpServerSnapshot
 import com.newoether.agora.util.noOpBringIntoView

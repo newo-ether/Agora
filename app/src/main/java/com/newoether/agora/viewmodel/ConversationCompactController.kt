@@ -293,6 +293,7 @@ internal class ConversationCompactController(
             askUserEnabled = false,
             automationToolsEnabled = false,
             mcpToolsEnabled = false,
+            hindsightMemoryEnabled = false,
             shellEnabled = false,
             sandboxEnabled = false,
             sandboxSharedStorageEnabled = false,

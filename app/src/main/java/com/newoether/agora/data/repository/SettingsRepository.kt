@@ -30,7 +30,9 @@ import com.newoether.agora.data.PredefinedVariables
 import com.newoether.agora.data.providerNameShownByDefault
 import com.newoether.agora.data.PromptTemplateItem
 import com.newoether.agora.data.ProviderEditorDraft
+import com.newoether.agora.data.HindsightMemorySettings
 import com.newoether.agora.data.SettingsManager
+import com.newoether.agora.data.hindsightMemorySettings
 import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.data.McpServerConfig
 import com.newoether.agora.data.SystemPromptEntry
@@ -154,6 +156,7 @@ class SettingsRepository(
     val accessPastConversations: StateFlow<Boolean> = publication.hot(settingsManager.accessPastConversations, true)
     val accessSavedMemories: StateFlow<Boolean> = publication.hot(settingsManager.accessSavedMemories, true)
     val accessActiveMemory: StateFlow<Boolean> = publication.hot(settingsManager.accessActiveMemory, true)
+    val hindsightMemory: StateFlow<HindsightMemorySettings> = publication.hot(settingsManager.hindsightMemorySettings, HindsightMemorySettings())
     val accessSkills: StateFlow<Boolean> = publication.hot(settingsManager.accessSkills, false)
     val accessSkillsModify: StateFlow<Boolean> = publication.hot(settingsManager.accessSkillsModify, false)
     val ragSearchEnabled: StateFlow<Boolean> = publication.hot(settingsManager.ragSearchEnabled, false)
@@ -717,9 +720,6 @@ class SettingsRepository(
         persistShellDevice(device, creating = true, onResult, onError)
     fun updateShellDevice(device: ShellDeviceConfig, onResult: (Boolean) -> Unit = {}, onError: (Exception) -> Unit = { onResult(false) }) =
         persistShellDevice(device, creating = false, onResult, onError)
-    fun addMcpServer(server: McpServerConfig) =
-        scope.launch { settingsManager.saveMcpServers(mcpServers.value + server) }
-    fun updateMcpServer(server: McpServerConfig) = replaceMcpServer(server)
 
     // ── Derived lookups ─────────────────────────────────────────
     /** Resolves the currently-active cleartext API key for [provider], or `null`. */

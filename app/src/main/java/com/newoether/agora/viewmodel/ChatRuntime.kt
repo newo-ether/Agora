@@ -5,6 +5,7 @@ import android.content.Context
 import com.newoether.agora.R
 import com.newoether.agora.api.local.LocalProvider
 import com.newoether.agora.automation.ConversationExecutionCoordinator
+import com.newoether.agora.data.HindsightMemoryBackend
 import com.newoether.agora.data.MemoryManager
 import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.repository.ConversationRepository
@@ -52,7 +53,10 @@ class ChatRuntime(
     executionCoordinator: ConversationExecutionCoordinator,
     stopConversationLoop: suspend (String) -> Unit,
     scope: CoroutineScope,
+    hindsightMemoryBackend: HindsightMemoryBackend? = null,
 ) {
+    private val hindsightAutoRetain = hindsightMemoryBackend
+        ?.let { HindsightAutoRetain(conversations, settings, it, scope) }
     // replay=0: events raised while no client is collecting are dropped rather than replayed
     // stale to the next client. The 1-slot buffer keeps tryEmit lossless for slow collectors.
     private val _snackbarEvents = MutableSharedFlow<SnackbarEvent>(
@@ -98,7 +102,10 @@ class ChatRuntime(
             },
         ).also { gm ->
             // Gate lives in RagManager.indexMessageForRag (autoCacheEnabled + active model).
-            gm.onMessagePersisted = { messageId, text -> ragManager.indexMessageForRag(messageId, text) }
+            gm.onMessagePersisted = { messageId, text ->
+                ragManager.indexMessageForRag(messageId, text)
+                hindsightAutoRetain?.onMessagePersisted(messageId)
+            }
             gm.onConfirmShellCommand = onConfirmShellCommand
         }
     }
@@ -113,6 +120,7 @@ class ChatRuntime(
         providerRegistry = providerRegistry,
         ragManager = ragManager,
         appContext = appContext,
+        hindsightBackend = hindsightMemoryBackend,
     )
 
     private val subagentMessageQueue = SubagentMessageQueue(

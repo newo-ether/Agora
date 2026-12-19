@@ -3,6 +3,7 @@ package com.newoether.agora.di
 import android.app.Application
 import android.content.Context
 import com.newoether.agora.PHONE_USE_SUPPORTED
+import com.newoether.agora.data.HindsightMemoryBackend
 import com.newoether.agora.data.MemoryManager
 import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.SettingsManager
@@ -23,6 +24,7 @@ import com.newoether.agora.automation.LoopManager
 import com.newoether.agora.automation.TaskExecutionEngine
 import com.newoether.agora.automation.TaskManager
 import com.newoether.agora.tool.AutomationToolProvider
+import com.newoether.agora.tool.HindsightToolProvider
 import com.newoether.agora.tool.McpToolProvider
 import com.newoether.agora.mcp.McpRegistry
 import com.newoether.agora.sandbox.ProotSandboxManagerFactory
@@ -303,6 +305,14 @@ class AppContainer(
         McpToolProvider(mcpRegistry)
     }
 
+    internal val hindsightMemoryBackend: HindsightMemoryBackend by lazy {
+        HindsightMemoryBackend()
+    }
+
+    internal val hindsightToolProvider: HindsightToolProvider by lazy {
+        HindsightToolProvider(hindsightMemoryBackend)
+    }
+
     /** Lets native import quiesce Task/Loop generation without serializing ordinary executions. */
     val automationExecutionGate: AutomationExecutionGate by lazy { AutomationExecutionGate() }
 
@@ -331,6 +341,7 @@ class AppContainer(
             shellConfirmation = shellConfirmationController,
             automationExecutionGate = automationExecutionGate,
             mcpToolProvider = mcpToolProvider,
+            hindsightMemoryBackend = hindsightMemoryBackend,
             askUser = askUserController,
             generationRegistry = conversationStateRegistry,
             pauseConversationLoop = { conversationId -> loopManager.stopLoop(conversationId) },
@@ -338,6 +349,7 @@ class AppContainer(
                 listOfNotNull(
                     automationToolProvider,
                     subagentToolProvider,
+                    hindsightToolProvider,
                     if (PHONE_USE_SUPPORTED) phoneUse.provider else null,
                 )
             },
@@ -444,6 +456,7 @@ class AppContainer(
                 val automation = automationToolProvider
                 val subagent = subagentToolProvider
                 val mcp = mcpToolProvider
+                val hindsight = hindsightToolProvider
                 val askUser = askUserController
                 return@run {
                     listOfNotNull(
@@ -451,6 +464,7 @@ class AppContainer(
                         automation,
                         subagent,
                         mcp,
+                        hindsight,
                         com.newoether.agora.tool.AskUserToolProvider(askUser),
                     )
                 }
@@ -467,6 +481,7 @@ class AppContainer(
             executionCoordinator = conversationExecutionCoordinator,
             stopConversationLoop = { loopManager.stopLoop(it) },
             scope = appScope,
+            hindsightMemoryBackend = hindsightMemoryBackend,
         ).also { runtime ->
             // Capture this completed runtime; do not re-enter the chatRuntime lazy initializer.
             com.newoether.agora.viewmodel.ForegroundAutomationBridgeController(
