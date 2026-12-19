@@ -206,14 +206,14 @@ internal fun ChatAttachmentOverlayHost(
             composer.pendingPdfAttachmentId != null &&
             composerSnapshot.attachments.none {
                 it.localId == composer.pendingPdfAttachmentId &&
-                    it.type == "pdf" &&
+                    it.type == "pdf" && !it.storage.isLocalSandbox &&
                     it.importState == com.newoether.agora.model.AttachmentImportState.PROCESSING &&
                     it.selectedPages == null
             }
         ) composer.resetPendingPdfState()
         if (composer.pendingPdfAttachmentId == null) {
             composerSnapshot.attachments.firstOrNull {
-                it.type == "pdf" &&
+                it.type == "pdf" && !it.storage.isLocalSandbox &&
                     it.importState == com.newoether.agora.model.AttachmentImportState.PROCESSING &&
                     it.selectedPages == null && (it.pageCount ?: 0) > 0
             }?.let { attachment ->
@@ -355,7 +355,8 @@ internal fun ChatAttachmentOverlayHost(
         PdfPageSelectDialog(
             totalPages = totalPages,
             thumbnailPaths = renderedPaths,
-            isLoading = renderedPaths.size < totalPages,
+            isLoading = renderedPaths.size < totalPages && totalPages <= com.newoether.agora.viewmodel.PDF_EAGER_PAGES,
+            thumbnailSource = pendingPdf.draftOriginal ?: pendingPdf.localPath,
             renderProgress = progress,
             selectedPages = pdfViewerSelection,
             onTogglePage = { onTogglePdfSelection?.invoke(it) },

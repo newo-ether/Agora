@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">Controla qué tan exhaustivamente razona el modelo antes de responder</string>
     <string name="thinking_use_budget">Usar presupuesto de razonamiento</string>
     <string name="thinking_budget_input_label">Presupuesto (tokens)</string>
+    <string name="thinking_control_on">Activado</string>
     <string name="thinking_control_off">Desactivado</string>
     <string name="thinking_control_auto">Automático</string>
     <string name="thinking_control_quick">Rápido</string>
@@ -336,10 +337,8 @@
     <string name="sandbox_verifying_rootfs">Verificando la descarga…</string>
     <string name="sandbox_validating_rootfs">Validando el sistema Linux…</string>
     <string name="sandbox_preparing_rootfs">Preparando…</string>
-    <string name="sandbox_mirror">Origen del software</string>
     <string name="sandbox_mirror_desc">Descargar el sistema Linux y los paquetes desde este origen</string>
     <string name="sandbox_mirror_official">Oficial</string>
-    <string name="sandbox_mirror_tuna">Espejo de China (TUNA)</string>
     <string name="sandbox_mirror_applied">Orígenes de paquetes actualizados</string>
     <string name="sandbox_mirror_failed">No se pudieron actualizar los orígenes de paquetes</string>
     <string name="sandbox_install_failed">Error en la instalación</string>
@@ -389,6 +388,7 @@
     <string name="generating_response">Generando respuesta…</string>
     <string name="transcription_label">Transcripción de imagen</string>
     <string name="transcription_label_numbered">Transcripción de imagen %1$d</string>
+    <string name="gguf_vision">Visión +%1$s</string>
     <string name="provider_vision_badge">Visión</string>
     <string name="prompt_content">Prompt</string>
 
@@ -580,4 +580,24 @@
     <string name="install_guide_run_command">Copiar y ejecutar el comando</string>
     <string name="conch_guide_finish">Añade el dispositivo con la dirección del servicio y la clave API que muestra el instalador.</string>
     <string name="filo_guide_finish">Cuando se solicite, elige la cuenta de Windows y las fuentes. Después, añade el dispositivo con la URL del servicio y el token de acceso que muestra el instalador.</string>
+    <string name="delivery_title">Enviar como</string>
+    <string name="delivery_link">Enlace al sandbox</string>
+    <string name="delivery_image">Insertar imagen</string>
+    <string name="delivery_frames">Insertar fotogramas</string>
+    <string name="delivery_pages">Insertar páginas</string>
+    <string name="delivery_text">Insertar texto</string>
+    <string name="delivery_files">Otros archivos</string>
+    <string name="delivery_pending">Revisar</string>
+    <string name="delivery_apply">Aplicar</string>
+    <string name="delivery_frame_count">%1$d fotogramas</string>
+    <string name="delivery_blocked">Enlace no disponible. Restaura el acceso, cambia el modo o elimina el adjunto.</string>
+    <string name="delivery_link_pdf">Las herramientas pueden leer todo el PDF, incluso las páginas no seleccionadas.</string>
+    <string name="delivery_link_video">Las herramientas pueden acceder al vídeo completo, incluido el audio.</string>
+    <string name="delivery_link_original">El modelo recibe la ruta del archivo y puede abrir el original en el entorno aislado.</string>
+    <string name="delivery_embed_text">El modelo recibe directamente el texto extraído.</string>
+    <string name="delivery_embed_image">El modelo ve la imagen directamente (unos %1$d tokens).</string>
+    <string name="delivery_embed_pdf">El modelo solo ve las páginas seleccionadas como imágenes (unos %1$d tokens).</string>
+    <string name="delivery_embed_video">El modelo ve fotogramas sin audio (unos %1$d tokens).</string>
+    <string name="delivery_vision">Añade un proyector visual o cambia de modelo.</string>
+    <string name="delivery_failed">Error al cambiar. Inténtalo de nuevo o vuelve a añadir el original.</string>
 </resources>

@@ -96,6 +96,7 @@ internal class ConversationWorkspaceStore(
     private val transfers: ConversationSettingsTransferCoordinator,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    val peerDraft: PeerNewChatScope? = null,
 ) : ComposerDraftPersistence {
     private sealed interface NewChatCommand {
         data class Update(
@@ -136,6 +137,7 @@ internal class ConversationWorkspaceStore(
         scope.launch(ioDispatcher) {
             try {
                 val initial = conversations.getNewChatPersist()
+                peerDraft?.restore(initial)
                 synchronized(newChatStateLock) {
                     _newChatPersist.value = initial
                 }
@@ -385,6 +387,7 @@ internal class ConversationWorkspaceStore(
                             .also { _newChatPersist.value = it }
                     }
                     conversations.upsertNewChatPersist(next)
+                    peerDraft?.record(next)
                     command.completion?.complete(Unit)
                 } catch (cancelled: CancellationException) {
                     command.completion?.completeExceptionally(cancelled)
@@ -412,6 +415,7 @@ internal class ConversationWorkspaceStore(
                         conversations.deleteNewChatPersist(command.reclaimAttachments)
                         null
                     }
+                    peerDraft?.record(next)
                     synchronized(newChatStateLock) {
                         _newChatPersist.value = next
                     }

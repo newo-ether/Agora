@@ -523,6 +523,7 @@ internal fun MessageList(
         val deleteTargetMessageId = presentation?.deleteTargetMessageId ?: message.id
         MessageItem(
             message = message,
+            conversationId = conversationId,
             outerPadding = pageSpacing[messageStub.id]?.let { PaddingValues(bottom = it.dp) } ?: PaddingValues(vertical = 8.dp),
             includeAssistantOuterSpacing = messageStub.displayPageId == null,
             segmentAppearanceRegistry = segmentAppearanceRegistry,

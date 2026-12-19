@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_trash">共用垃圾桶</string>
+    <string name="peer_trash_action">移至垃圾桶</string>
+    <string name="peer_trash_question">移至共用垃圾桶？</string>
+    <string name="peer_trash_desc">此對話將移至兩台裝置的垃圾桶，保留 30 天。離線裝置重新連線後生效。\n\n%1$s</string>
+    <string name="peer_trash_until">保留至 %1$s</string>
+    <string name="peer_purge">永久刪除</string>
+    <string name="peer_purge_question">永久刪除？</string>
+    <string name="peer_purge_desc">兩台裝置上的共用對話都將永久刪除。此操作無法復原。\n\n%1$s</string>
+    <string name="peer_purged">已永久刪除</string>
+    <string name="peer_recovery">已找回的變更</string>
+    <string name="peer_removed">已從此裝置移除</string>
+    <string name="peer_remove">從此裝置移除</string>
+    <string name="peer_remove_question">從此裝置移除？</string>
+    <string name="peer_remove_desc">另一台裝置將保留對話。你可以在裝置同步中重新開啟。請先等候所有變更同步完成。</string>
+    <string name="peer_reopen">在此裝置重新開啟</string>
+    <string name="peer_copy">儲存本機副本</string>
+    <string name="peer_pause">暫停同步</string>
+    <string name="peer_resume">繼續同步</string>
+    <string name="peer_restore">還原為新對話</string>
+    <string name="peer_restore_desc">將在兩台裝置上建立新的共用對話。</string>
+    <string name="peer_title_conflict">標題衝突</string>
+    <string name="peer_keep_title">保留目前標題</string>
+    <string name="peer_other_title">使用另一個標題</string>
+    <string name="peer_branch_desc">此變更將同步至兩台裝置。\n\n%1$s</string>
+    <string name="peer_local_delete_desc">只刪除此裝置上的副本。</string>
+    <string name="peer_forget_retained">請先儲存找回的變更並清空共用垃圾桶，再忘記此裝置。</string>
+    <string name="peer_trash_clock_hold">已暫停自動清理，請檢查兩台裝置的時間。</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_trash">Shared Trash</string>
+    <string name="peer_trash_action">Move to Trash</string>
+    <string name="peer_trash_question">Move to Shared Trash?</string>
+    <string name="peer_trash_desc">This chat will move to Trash on both devices for 30 days. Offline devices will update when they reconnect.\n\n%1$s</string>
+    <string name="peer_trash_until">Kept until %1$s</string>
+    <string name="peer_purge">Delete Permanently</string>
+    <string name="peer_purge_question">Delete Permanently?</string>
+    <string name="peer_purge_desc">This permanently deletes the shared chat on both devices. This cannot be undone.\n\n%1$s</string>
+    <string name="peer_purged">Permanently Deleted</string>
+    <string name="peer_recovery">Recovered Changes</string>
+    <string name="peer_removed">Removed from This Device</string>
+    <string name="peer_remove">Remove from This Device</string>
+    <string name="peer_remove_question">Remove from This Device?</string>
+    <string name="peer_remove_desc">The other device keeps its chat. Reopen it here from Device Sync. Wait until all changes have synced before removing it.</string>
+    <string name="peer_reopen">Reopen on This Device</string>
+    <string name="peer_copy">Save a Local Copy</string>
+    <string name="peer_pause">Pause Sync</string>
+    <string name="peer_resume">Resume Sync</string>
+    <string name="peer_restore">Restore as New Chat</string>
+    <string name="peer_restore_desc">A new shared chat will be created on both devices.</string>
+    <string name="peer_title_conflict">Conflicting Titles</string>
+    <string name="peer_keep_title">Keep Current Title</string>
+    <string name="peer_other_title">Use Other Title</string>
+    <string name="peer_branch_desc">This change will sync to both devices.\n\n%1$s</string>
+    <string name="peer_local_delete_desc">Only the copy on this device will be deleted.</string>
+    <string name="peer_forget_retained">Save recovered changes and empty Shared Trash before forgetting this device.</string>
+    <string name="peer_trash_clock_hold">Automatic deletion paused. Check device clocks.</string>
+</resources>

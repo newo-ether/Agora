@@ -26,7 +26,7 @@ test("sandbox paste threshold is inclusive and disabled mode preserves native te
 function fixture(fetch) {
   const downloads = [], revoked = [];
   const context = vm.createContext({
-    File, fetch, AbortController, URLSearchParams,
+    File, fetch, AbortController, URLSearchParams, clearTimeout,
     URL: { createObjectURL(file) { downloads.push(file); return "blob:recovery"; },
       revokeObjectURL(url) { revoked.push(url); } },
     document: { createElement() { return { click() {} }; } },
@@ -245,4 +245,20 @@ test("same-name files keep independent placeholders across either acknowledgemen
   assert.equal(f.current().admitted[0].localId, second);
   ack(second);
   assert.equal(f.current().admitted.length, 0);
+});
+
+test("logout drops prior list, context and recovery copies even if an upload finishes late", async () => {
+  let finish;
+  const f = fixture(() => new Promise(resolve => { finish = resolve; }));
+  f.run('update({openId:null, conversations:[{title:"old"}], context:{tokens:17}}); sync.pasteText("x".repeat(8000))');
+  assert.equal(f.current().pendingPastes.length, 1);
+  f.run("sync.stop()");
+  assert.equal(f.current().conversations.length, 0);
+  assert.equal(f.current().context, null);
+  assert.equal(f.current().pendingPastes.length, 0);
+  f.run('update({connected:true,connectionId:"new"})');
+  finish({ok:true});
+  await f.settle();
+  assert.equal(f.current().admitted.length, 0);
+  assert.equal(f.current().pendingPastes.length, 0);
 });

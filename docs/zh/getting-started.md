@@ -4,7 +4,7 @@ Agora 支持 Android 8.0 及更高版本。首次使用时可选择在线提供�
 
 ## 安装
 
-可从 F-Droid、Google Play 或 GitHub Releases 安装。不同分发渠道的功能可能不同；集成 Alpine 沙盒只在 F-Droid 构建中提供。
+可从 F-Droid、Google Play 或 GitHub Releases 安装。Google Play 和 F-Droid 版均提供可选的[本地 Linux 沙箱](sandbox.md)。
 
 ## 首次配置
 

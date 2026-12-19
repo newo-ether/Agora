@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_trash">Общая корзина</string>
+    <string name="peer_trash_action">В корзину</string>
+    <string name="peer_trash_question">Переместить в общую корзину?</string>
+    <string name="peer_trash_desc">Чат будет храниться в корзине на обоих устройствах 30 дней. Устройства не в сети обновятся после подключения.\n\n%1$s</string>
+    <string name="peer_trash_until">Хранится до %1$s</string>
+    <string name="peer_purge">Удалить навсегда</string>
+    <string name="peer_purge_question">Удалить навсегда?</string>
+    <string name="peer_purge_desc">Общий чат будет удалён с обоих устройств навсегда. Отменить это действие нельзя.\n\n%1$s</string>
+    <string name="peer_purged">Удалено навсегда</string>
+    <string name="peer_recovery">Восстановленные изменения</string>
+    <string name="peer_removed">Убрано с этого устройства</string>
+    <string name="peer_remove">Убрать с этого устройства</string>
+    <string name="peer_remove_question">Убрать с этого устройства?</string>
+    <string name="peer_remove_desc">На другом устройстве чат сохранится. Его можно снова открыть в настройках синхронизации устройств. Дождитесь синхронизации всех изменений перед удалением.</string>
+    <string name="peer_reopen">Снова открыть на этом устройстве</string>
+    <string name="peer_copy">Сохранить локальную копию</string>
+    <string name="peer_pause">Приостановить синхронизацию</string>
+    <string name="peer_resume">Возобновить синхронизацию</string>
+    <string name="peer_restore">Восстановить как новый чат</string>
+    <string name="peer_restore_desc">На обоих устройствах будет создан новый общий чат.</string>
+    <string name="peer_title_conflict">Конфликт названий</string>
+    <string name="peer_keep_title">Оставить текущее название</string>
+    <string name="peer_other_title">Использовать другое название</string>
+    <string name="peer_branch_desc">Это изменение синхронизируется на обоих устройствах.\n\n%1$s</string>
+    <string name="peer_local_delete_desc">Будет удалена только копия на этом устройстве.</string>
+    <string name="peer_forget_retained">Прежде чем забыть это устройство, сохраните восстановленные изменения и очистите общую корзину.</string>
+    <string name="peer_trash_clock_hold">Автоматическое удаление приостановлено. Проверьте время на обоих устройствах.</string>
+</resources>

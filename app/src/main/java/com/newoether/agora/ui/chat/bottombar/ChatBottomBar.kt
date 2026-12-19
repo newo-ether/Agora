@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.newoether.agora.R
 import com.newoether.agora.model.AttachmentImportState
@@ -203,6 +204,7 @@ internal fun ChatBottomBar(
     val submission by submissionState.collectAsState()
     val composer = composerState
     val context = LocalContext.current
+    val resources = LocalResources.current
     val haptics = LocalAgoraHaptics.current
     val activityLaunchScope = rememberCoroutineScope()
     suspend fun withOwner(ownerId: String, action: suspend () -> Unit): Boolean {
@@ -265,7 +267,7 @@ internal fun ChatBottomBar(
                                 if (!admitted) {
                                     // The clipboard still owns the original. Refuse admission visibly;
                                     // inserting it into the field would silently restore inline sending.
-                                    composer.rejectedMessage = context.getString(com.newoether.agora.R.string.attachment_copy_failed_image)
+                                    composer.rejectedMessage = resources.getString(com.newoether.agora.R.string.attachment_copy_failed_image)
                                 }
                             }
                         }
@@ -275,18 +277,28 @@ internal fun ChatBottomBar(
             }
         }
     }
-    val showThinkingSheetState = rememberSaveable { mutableStateOf(false) }
+    val showThinkingSheetState = rememberSaveable(thinkingCapability.supportsEffort) { mutableStateOf(false) }
     var showThinkingSheet by showThinkingSheetState
     val showOpenAiServiceTierSheetState = rememberSaveable { mutableStateOf(false) }
     var showOpenAiServiceTierSheet by showOpenAiServiceTierSheetState
     LaunchedEffect(openAiServiceTierAvailable) {
         if (!openAiServiceTierAvailable) showOpenAiServiceTierSheet = false
     }
-    val voice = rememberComposerVoice(composerOwnerId, enabled = composerSnapshot.loaded && !submission.isFrozen) {
-        textFieldState.insertTranscript(it)
+    val delivery = if (composerSnapshot.attachments.isEmpty()) null else rememberDeliveryOwner(composerOwnerId, composerController)
+    val deliveryReady = delivery == null || delivery.policy?.let { policy ->
+        composerSnapshot.attachments.none(policy::conflict)
+    } == true
+    val voiceCanSend = deliveryReady && composerSnapshot.loaded && isModelValid && !isSwitching && !isStopping && !submission.isFrozen
+    val voice = rememberComposerVoice(
+        composerOwnerId, composerSnapshot.loaded && !isSwitching && !submission.isFrozen,
+        textFieldState, composerSnapshot.attachments, voiceCanSend,
+    ) {
+        submissionController.submit(
+            ownerId = composerOwnerId,
+            text = textFieldState.text.toString(),
+            attachmentIds = composerSnapshot.attachments.map { it.localId },
+        )
     }
-    val latestSnapshot by rememberUpdatedState(composerSnapshot)
-    val voiceCanSend = composerSnapshot.loaded && isModelValid && !isSwitching && !isStopping && !submission.isFrozen
     ChatComposerLayout(
         textFieldState = textFieldState,
         focusRequester = focusRequester,
@@ -309,6 +321,7 @@ internal fun ChatBottomBar(
         if (composerSnapshot.attachments.isNotEmpty()) {
             AttachmentPreviewRow(
                 attachments = composerSnapshot.attachments,
+                delivery = delivery,
                 editable = !submission.isFrozen,
                 onRemove = { id -> activityLaunchScope.launch { withOwner(composerOwnerId) { composerController.remove(composerOwnerId, id) } } },
                 onRetry = { id -> activityLaunchScope.launch { withOwner(composerOwnerId) { composerController.retry(composerOwnerId, id) } } },
@@ -468,12 +481,8 @@ internal fun ChatBottomBar(
                             showLowContextMode = showLowContextMode,
                             lowContextModeEnabled = lowContextModeEnabled,
                             onLowContextModeToggle = onLowContextModeToggle,
-                            thinkingEnabled = displayedThinkingEnabled,
-                            thinkingLevel = displayedThinkingLevel,
-                            thinkingBudgetEnabled = displayedThinkingBudgetEnabled,
-                            thinkingBudgetTokens = displayedThinkingBudgetTokens,
+                            thinking = displayedThinking,
                             onThinkingToggle = onThinkingToggle,
-                            thinkingCanDisable = thinkingCapability.canDisableThinking,
                             selectedProvider = selectedProvider,
                             isModelValid = isModelValid,
                             codeExecutionEnabled = codeExecutionEnabled,
@@ -518,7 +527,7 @@ internal fun ChatBottomBar(
                 isLoading = isLoading,
                 isSwitching = isSwitching,
                 isStopping = isStopping,
-                isModelValid = isModelValid,
+                isModelValid = isModelValid && deliveryReady,
                 hasQueuedSends = queuedSends.isNotEmpty(),
                 onSendQueued = onSendQueuedNow,
                 onStopGeneration = onStopGeneration,
@@ -527,15 +536,7 @@ internal fun ChatBottomBar(
                     ComposerVoiceSendAction(
                         isActionable = active.phase == ComposerVoicePhase.RECORDING && voiceCanSend,
                         isBusy = active.sendPending,
-                        onClick = {
-                            active.finishAndSend {
-                                submissionController.submit(
-                                    ownerId = composerOwnerId,
-                                    text = textFieldState.text.toString(),
-                                    attachmentIds = latestSnapshot.attachments.map { it.localId },
-                                )
-                            }
-                        },
+                        onClick = active.finishAndSend,
                     )
                 },
                 voiceChatEntry = voiceChatEntry,
@@ -544,7 +545,7 @@ internal fun ChatBottomBar(
     }
 
     ChatBottomBarOverlayHost(
-        showThinkingSheet = showThinkingSheet,
+        showThinkingSheet = showThinkingSheet && thinkingCapability.supportsEffort,
         onDismissThinkingSheet = { showThinkingSheet = false },
         thinkingEnabled = displayedThinkingEnabled,
         thinkingLevel = displayedThinkingLevel,

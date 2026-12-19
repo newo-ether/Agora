@@ -32,8 +32,9 @@ internal class NativeBackupV5Baseline private constructor(
      * is decompressed here. An entry without one must still decompress to its recorded size and
      * CRC, which keeps a damaged entry from being carried into every later backup.
      */
-    fun canReuse(id: String, dataChangedAt: Long): Boolean {
+    fun canReuse(id: String, dataChangedAt: Long, settingsDigest: String? = null): Boolean {
         val item = byId[id]?.takeIf { it.dataChangedAt == dataChangedAt } ?: return false
+        if (item.missingMedia || item.settingsDigest != settingsDigest) return false
         return isTrusted(item.entry) && item.mediaEntries.all(::isTrusted)
     }
 

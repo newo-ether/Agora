@@ -37,6 +37,7 @@ import com.newoether.agora.R
 import com.newoether.agora.TopLevelPresentation
 import com.newoether.agora.api.DebugProvider
 import com.newoether.agora.data.forDisplay
+import com.newoether.agora.util.Constants
 import com.newoether.agora.util.gradientBlur
 import com.newoether.agora.ui.chat.message.MarkdownAudioOverlayHost
 import com.newoether.agora.ui.chat.message.chatMediaGallery
@@ -294,7 +295,8 @@ fun ChatApp(
     val composer = com.newoether.agora.ui.chat.bottombar.rememberChatComposerState(
         sandboxEnabled = { viewModel.sandboxAttachmentReady },
         isSandboxFlavor = viewModel.isSandboxFlavor,
-        attachmentMode = { viewModel.settings.attachmentMode.value },
+        attachmentMode = { if (viewModel.settings.attachmentModes.value.file) Constants.ATTACHMENT_MODE_SANDBOX_LINK
+            else Constants.ATTACHMENT_MODE_INLINE },
     )
     val inputFocusRequester = remember { FocusRequester() }
     var showLaunchContent by remember { mutableStateOf(false) }
@@ -464,9 +466,7 @@ fun ChatApp(
                 }
             ) { padding -> Box(modifier = Modifier.fillMaxSize()) {
                     val topBarH = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
-                    val pivotY =
-                        ((windowHeightDp + topBarH.value / 2f - bottomBarHeight.value) / 2f)
-                            .coerceAtLeast(0f) / windowHeightDp
+                    val pivotY = chatContentPivotY(windowHeightDp, topBarH, bottomBarHeight)
                     AnimatedContent(
                         targetState = Pair(isNewChatMode, showLaunchContent),
                         transitionSpec = {

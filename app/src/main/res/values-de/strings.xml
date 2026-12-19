@@ -84,6 +84,8 @@
     <string name="about_developer_name">Newo Ether · Einzelentwickler</string>
     <string name="about_website">Website</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">Unterstützen</string>
+    <string name="about_sponsor_unavailable">GitHub Sponsors ist noch nicht verfügbar.</string>
     <string name="about_issue_tracker">Issue-Tracker</string>
     <string name="about_contribute">Mitwirken</string>
     <string name="about_privacy_policy">Datenschutzrichtlinie</string>

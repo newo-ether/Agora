@@ -37,6 +37,12 @@ class ChatGptProvider(
 
     override fun usesResponsesApi(config: ProviderConfig): Boolean = true
 
+    override fun getExtraHeaders(config: ProviderConfig): Map<String, String> = buildMap {
+        // Imported conversations may have IDs that aren't valid HTTP header values.
+        config.sessionId?.takeIf { it.isNotEmpty() && it.all { ch -> ch in '!'..'~' } }
+            ?.let { put("session-id", it) }
+    }
+
     override suspend fun authHeaders(config: ProviderConfig): Map<String, String> {
         val token = tokenSource.accessToken() ?: throw IOException("Not signed in to ChatGPT")
         return mapOf("Authorization" to "Bearer $token")

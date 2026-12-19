@@ -162,7 +162,7 @@ class SettingsRepository(
     val autoUpdateCheck: StateFlow<Boolean> = publication.hot(settingsManager.autoUpdateCheck, true)
     val lastUpdateCheckTime: StateFlow<Long> = publication.hot(settingsManager.lastUpdateCheckTime, 0L)
     val modelSearchMethod: StateFlow<String> = publication.hot(settingsManager.modelSearchMethod, "keyword")
-    val attachmentMode: StateFlow<String> = publication.hot(settingsManager.attachmentMode, Constants.ATTACHMENT_MODE_SANDBOX_LINK)
+    val attachmentModes = publication.hot(settingsManager.attachmentModes, com.newoether.agora.data.AttachmentModes())
     val manualSearchMethod: StateFlow<String> = publication.hot(settingsManager.manualSearchMethod, "keyword")
     val embeddingModels: StateFlow<List<EmbeddingModelConfig>> = publication.hot(settingsManager.embeddingModels, emptyList())
     val activeEmbeddingModelId: StateFlow<String> = publication.hot(settingsManager.activeEmbeddingModelId, "")
@@ -619,7 +619,7 @@ class SettingsRepository(
     fun setAutoUpdateCheck(enabled: Boolean) = scope.launch { settingsManager.saveAutoUpdateCheck(enabled) }
     fun setLastUpdateCheckTime(time: Long) = scope.launch { settingsManager.saveLastUpdateCheckTime(time) }
     fun setModelSearchMethod(method: String) = scope.launch { settingsManager.saveModelSearchMethod(method) }
-    fun setAttachmentMode(mode: String) = scope.launch { settingsManager.saveAttachmentMode(mode) }
+    fun setAttachmentMode(type: String, link: Boolean) = scope.launch { settingsManager.saveAttachmentMode(type, link) }
     fun setManualSearchMethod(method: String) = scope.launch { settingsManager.saveManualSearchMethod(method) }
 
     /**
@@ -635,7 +635,7 @@ class SettingsRepository(
             settingsManager.saveManualSearchMethod(Constants.SEARCH_METHOD_KEYWORD)
         }
     }
-    fun setAppLanguage(language: String) = scope.launch { settingsManager.saveAppLanguage(language) }
+    fun setAppLanguage(language: String) = scope.launch { settingsManager.saveAppLanguage(language) }.also { settingsManager.mirrorAppLanguage(language) }
     fun setWebSearchEnabled(enabled: Boolean) = scope.launch { settingsManager.saveWebSearchEnabled(enabled) }
     fun setWebSearchProvider(provider: String) = scope.launch { settingsManager.saveWebSearchProvider(provider) }
     fun setWebSearchApiKey(provider: String, apiKey: String) = scope.launch { settingsManager.saveWebSearchApiKey(provider, apiKey) }

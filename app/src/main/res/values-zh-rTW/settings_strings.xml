@@ -189,6 +189,7 @@
     <string name="thinking_effort_desc">控制模型回答前推理的徹底程度</string>
     <string name="thinking_use_budget">使用思考預算</string>
     <string name="thinking_budget_input_label">預算（tokens）</string>
+    <string name="thinking_control_on">開啟</string>
     <string name="thinking_control_off">關閉</string>
     <string name="thinking_control_auto">自動</string>
     <string name="thinking_control_quick">快速</string>
@@ -324,10 +325,8 @@
     <string name="sandbox_verifying_rootfs">正在校驗下載內容…</string>
     <string name="sandbox_validating_rootfs">正在驗證 Linux 系統…</string>
     <string name="sandbox_preparing_rootfs">正在準備…</string>
-    <string name="sandbox_mirror">軟體來源</string>
     <string name="sandbox_mirror_desc">從此來源下載 Linux 系統和套件</string>
     <string name="sandbox_mirror_official">官方來源</string>
-    <string name="sandbox_mirror_tuna">國內鏡像（TUNA）</string>
     <string name="sandbox_mirror_applied">套件來源已更新</string>
     <string name="sandbox_mirror_failed">無法更新套件來源</string>
     <string name="sandbox_install_failed">安裝失敗</string>
@@ -377,6 +376,7 @@
     <string name="generating_response">正在產生回覆…</string>
     <string name="transcription_label">圖片轉述</string>
     <string name="transcription_label_numbered">圖片轉述 %1$d</string>
+    <string name="gguf_vision">圖片理解 +%1$s</string>
     <string name="provider_vision_badge">視覺</string>
     <string name="prompt_content">Prompt</string>
 
@@ -585,4 +585,24 @@
     <string name="install_guide_run_command">複製並執行指令</string>
     <string name="conch_guide_finish">使用安裝程式提供的服務位址和 API 金鑰新增裝置。</string>
     <string name="filo_guide_finish">依提示選擇 Windows 帳戶和來源，然後使用安裝程式提供的服務 URL 和存取權杖新增裝置。</string>
+    <string name="delivery_title">傳送方式</string>
+    <string name="delivery_link">沙箱連結</string>
+    <string name="delivery_image">內嵌圖片</string>
+    <string name="delivery_frames">內嵌影格</string>
+    <string name="delivery_pages">內嵌頁面</string>
+    <string name="delivery_text">內嵌文字</string>
+    <string name="delivery_files">其他檔案</string>
+    <string name="delivery_pending">待處理</string>
+    <string name="delivery_apply">套用</string>
+    <string name="delivery_frame_count">%1$d 幀</string>
+    <string name="delivery_blocked">連結無法使用。請恢復沙箱存取、變更傳送方式或移除附件。</string>
+    <string name="delivery_link_pdf">工具可讀取整份 PDF，包括未選取的頁面。</string>
+    <string name="delivery_link_video">工具可讀取完整影片，包括音訊。</string>
+    <string name="delivery_link_original">模型會收到檔案路徑，可透過沙箱開啟原始檔案。</string>
+    <string name="delivery_embed_text">模型會直接收到從檔案擷取的文字。</string>
+    <string name="delivery_embed_image">模型可直接看到這張圖片，預估使用 %1$d 個 token。</string>
+    <string name="delivery_embed_pdf">模型只會看到所選頁面的圖片，預估使用 %1$d 個 token。</string>
+    <string name="delivery_embed_video">模型只會看到擷取的畫面，不含音訊，預估使用 %1$d 個 token。</string>
+    <string name="delivery_vision">此模型需要視覺支援。請新增視覺元件或切換模型。</string>
+    <string name="delivery_failed">修改失敗，請重試或重新加入原檔。</string>
 </resources>

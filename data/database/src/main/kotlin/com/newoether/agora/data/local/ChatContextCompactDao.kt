@@ -30,7 +30,7 @@ private fun encodeCompactSelections(selections: Map<String?, String>): String =
  * the atomic graph contract reviewable and under the repository's permanent source-size gate.
  */
 interface ChatContextCompactDao : SemanticMutationDao {
-    @Query("SELECT * FROM conversations WHERE id = :conversationId")
+    @Query("SELECT * FROM conversations WHERE id = :conversationId AND $VISIBLE_CONVERSATION")
     suspend fun getConversation(conversationId: String): ChatEntity?
 
     @Query("SELECT * FROM messages WHERE id = :messageId")

@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.sp
 
 private val PillTabCornerVisibilityThreshold = 0.01.dp
 private const val PillTabWeightVisibilityThreshold = 0.001f
+internal val PillTabHeight = 44.dp
+internal val PillTabSpacing = 6.dp
+private const val SelectedTabWeight = 1.13f
 
 /**
  * Expressive segmented "pill" tab switcher: a row of equal-weight tabs where the selected tab
@@ -57,12 +60,12 @@ fun PillTabSwitcher(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    tabHeight: Dp = 44.dp,
+    tabHeight: Dp = PillTabHeight,
     enabled: Boolean = true,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(PillTabSpacing)
     ) {
         tabs.forEachIndexed { index, label ->
             val isSelected = selectedIndex == index
@@ -96,7 +99,7 @@ fun PillTabSwitcher(
                 label = "pillTabContentColor"
             )
             val widthWeight by animateFloatAsState(
-                targetValue = if (isSelected) 1.13f else 1f,
+                targetValue = if (isSelected) SelectedTabWeight else 1f,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioHighBouncy,
                     stiffness = Spring.StiffnessMediumLow,

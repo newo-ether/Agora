@@ -20,7 +20,7 @@ function fixture(patch = {}, statePatch = {}) {
   const context = vm.createContext({
     html: htm.bind(h), DetailSheet: () => null, sliderStyle: () => ({}), icon: () => null,
     ICON_NEUROLOGY: "thinking", ICON_SPEED: "tier", ICON_CHEVRON_DOWN: "down",
-    t: { off: "Off", thinking: "Thinking", thinkingEffort: "Thinking Effort", efforts: { low: "Low", high: "High" },
+    t: { on: "On", off: "Off", thinking: "Thinking", thinkingEffort: "Thinking Effort", efforts: { low: "Low", high: "High" },
       tokens: value => `${value} tokens`, useBudget: "Use Thinking Budget", budget: "Budget (tokens)",
       advanced: "Advanced", hideAdvanced: "Hide advanced", tiers: { auto: "Auto", priority: "Priority" } },
     sync: { attachmentTarget: () => ({ seq: 1 }), setting: (...args) => { commands.push(args); return true; } },
@@ -31,7 +31,12 @@ function fixture(patch = {}, statePatch = {}) {
   });
   vm.runInContext(source.replace(/^import .*;\r?\n/gm, "").replace(/export /g, ""), context);
   const target = { kind: "thinking", seq: 1, connectionId: "fixture" };
-  return { state, commands, target, render() {
+  return { state, commands, target, menu() {
+    return context.ThinkingMenuItem({
+      controls: state.composer.controls, available: true, pending: !!state.pendingAction,
+      openTool: kind => commands.push(["open", kind]),
+    });
+  }, render() {
     cursor = 0;
     const tree = context.ComposerSettings({ state, target, onClose() {} });
     const nodes = [];
@@ -43,6 +48,30 @@ function fixture(patch = {}, statePatch = {}) {
 }
 const byLabel = (nodes, label) => nodes.find(node => node.props?.["aria-label"] === label);
 const event = value => ({ currentTarget: { value } });
+
+test("the whole Thinking row toggles when there are no efforts, including budget-only models", () => {
+  for (const thinkingSupportsBudget of [false, true]) {
+    const f = fixture({ thinkingEfforts: [], thinkingSupportsBudget });
+    const row = f.menu();
+    assert.equal(row.props.role, "menuitemcheckbox");
+    assert.equal(row.props["aria-checked"], true);
+    row.props.onClick();
+    f.state.composer.controls.displayedThinkingEnabled = false;
+    f.menu().props.onClick();
+    assert.deepEqual(f.commands, [["thinkingEnabled", false], ["thinkingEnabled", true]]);
+    f.state.pendingAction = 1;
+    assert.equal(f.menu().props.disabled, true);
+  }
+  assert.equal(fixture({ thinkingEfforts: [], thinkingCanDisable: false }).menu().props.disabled, true);
+});
+
+test("a model with efforts keeps separate editor and switch actions while thinking is off", () => {
+  const f = fixture({ displayedThinkingEnabled: false });
+  const [, label, toggle] = f.menu().props.children;
+  label.props.onClick();
+  toggle.props.onClick();
+  assert.deepEqual(f.commands, [["open", "thinking"], ["thinkingEnabled", true]]);
+});
 
 test("unsupported budgets retain the Advanced entry and a disabled switch", () => {
   const f = fixture({ thinkingSupportsBudget: false });
@@ -90,6 +119,15 @@ test("pending commands fence all writes without capability dimming or hiding Adv
   }
   assert.equal(nodes.find(node => node.props?.class === "tool-budget-content").props["data-disabled"], false);
   assert.ok(nodes.find(node => node.props?.class === "tool-advanced"));
+});
+
+test("toggle-only models show On instead of stale High and can turn off", () => {
+  const f = fixture({ thinkingSupportsBudget: false, thinkingEfforts: [] });
+  const nodes = f.render();
+  assert.ok(nodes.some(node => node.props?.children === "On"));
+  assert.ok(!nodes.some(node => node.props?.["aria-label"] === "Thinking Effort"));
+  byLabel(nodes, "Thinking").props.onClick();
+  assert.deepEqual(f.commands[0].slice(0, 2), ["thinkingEnabled", false]);
 });
 
 test("mandatory thinking cannot be switched off and empty efforts keep an empty disabled label", () => {

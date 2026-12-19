@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_trash">共享回收站</string>
+    <string name="peer_trash_action">移入回收站</string>
+    <string name="peer_trash_question">移入共享回收站？</string>
+    <string name="peer_trash_desc">这条对话将移入两台设备的回收站，保留 30 天。离线设备重新连接后生效。\n\n%1$s</string>
+    <string name="peer_trash_until">保留至 %1$s</string>
+    <string name="peer_purge">永久删除</string>
+    <string name="peer_purge_question">永久删除？</string>
+    <string name="peer_purge_desc">两台设备上的这条共享对话都将永久删除。此操作无法撤销。\n\n%1$s</string>
+    <string name="peer_purged">已永久删除</string>
+    <string name="peer_recovery">找回的更改</string>
+    <string name="peer_removed">已从本机移除</string>
+    <string name="peer_remove">从本机移除</string>
+    <string name="peer_remove_question">从本机移除？</string>
+    <string name="peer_remove_desc">另一台设备将保留对话。你可以在设备同步中重新打开它。请先等待所有更改同步完成。</string>
+    <string name="peer_reopen">在本机重新打开</string>
+    <string name="peer_copy">保存本地副本</string>
+    <string name="peer_pause">暂停同步</string>
+    <string name="peer_resume">恢复同步</string>
+    <string name="peer_restore">恢复为新对话</string>
+    <string name="peer_restore_desc">将在两台设备上创建一条新的共享对话。</string>
+    <string name="peer_title_conflict">标题冲突</string>
+    <string name="peer_keep_title">保留当前标题</string>
+    <string name="peer_other_title">使用另一标题</string>
+    <string name="peer_branch_desc">此更改将同步到两台设备。\n\n%1$s</string>
+    <string name="peer_local_delete_desc">仅删除本机上的副本。</string>
+    <string name="peer_forget_retained">请先保存找回的更改并清空共享回收站，再忘记此设备。</string>
+    <string name="peer_trash_clock_hold">已暂停自动清理，请检查两台设备的时间。</string>
+</resources>

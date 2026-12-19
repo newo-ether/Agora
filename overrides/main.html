@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% macro mask(name) -%}
+  {%- import ".icons/agora/" ~ name ~ ".svg" as icon -%}
+  url("data:image/svg+xml,{{ icon | urlencode }}")
+{%- endmacro %}
+
+{% block extrahead %}
+  {{ super() }}
+  <style>
+    :root {
+      --md-nav-icon--prev: {{ mask("arrow-back") }};
+      --md-nav-icon--next: {{ mask("chevron-right") }};
+      --md-toc-icon: {{ mask("lists") }};
+    }
+  </style>
+{% endblock %}

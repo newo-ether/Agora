@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">Управляет тем, насколько тщательно модель рассуждает перед ответом</string>
     <string name="thinking_use_budget">Использовать бюджет размышления</string>
     <string name="thinking_budget_input_label">Бюджет (токены)</string>
+    <string name="thinking_control_on">Включено</string>
     <string name="thinking_control_off">Выкл.</string>
     <string name="thinking_control_auto">Авто</string>
     <string name="thinking_control_quick">Быстро</string>
@@ -336,10 +337,8 @@
     <string name="sandbox_verifying_rootfs">Проверка загрузки…</string>
     <string name="sandbox_validating_rootfs">Проверка системы Linux…</string>
     <string name="sandbox_preparing_rootfs">Подготовка…</string>
-    <string name="sandbox_mirror">Источник пакетов</string>
     <string name="sandbox_mirror_desc">Загружать систему Linux и пакеты из этого источника</string>
     <string name="sandbox_mirror_official">Официальный</string>
-    <string name="sandbox_mirror_tuna">Зеркало Китая (TUNA)</string>
     <string name="sandbox_mirror_applied">Источники пакетов обновлены</string>
     <string name="sandbox_mirror_failed">Не удалось обновить источники пакетов</string>
     <string name="sandbox_install_failed">Не удалось установить</string>
@@ -389,6 +388,7 @@
     <string name="generating_response">Генерация ответа…</string>
     <string name="transcription_label">Транскрипция изображения</string>
     <string name="transcription_label_numbered">Транскрипция изображения %1$d</string>
+    <string name="gguf_vision">Зрение +%1$s</string>
     <string name="provider_vision_badge">Зрение</string>
     <string name="prompt_content">Промпт</string>
 
@@ -580,4 +580,24 @@
     <string name="install_guide_run_command">Скопируйте и выполните команду</string>
     <string name="conch_guide_finish">Добавьте устройство, указав адрес службы и ключ API из установщика.</string>
     <string name="filo_guide_finish">По запросу выберите учётную запись Windows и источники. Затем добавьте устройство, указав URL службы и токен доступа из установщика.</string>
+    <string name="delivery_title">Способ отправки</string>
+    <string name="delivery_link">Ссылка в песочнице</string>
+    <string name="delivery_image">Встроить изображение</string>
+    <string name="delivery_frames">Встроить кадры</string>
+    <string name="delivery_pages">Встроить страницы</string>
+    <string name="delivery_text">Встроить текст</string>
+    <string name="delivery_files">Другие файлы</string>
+    <string name="delivery_pending">Проверить</string>
+    <string name="delivery_apply">Применить</string>
+    <string name="delivery_frame_count">Кадров: %1$d</string>
+    <string name="delivery_blocked">Ссылка недоступна. Восстановите доступ, смените способ отправки или удалите вложение.</string>
+    <string name="delivery_link_pdf">Инструменты могут прочитать весь PDF, включая невыбранные страницы.</string>
+    <string name="delivery_link_video">Инструментам доступно всё видео со звуком.</string>
+    <string name="delivery_link_original">Модель получает путь к файлу и может открыть оригинал в песочнице.</string>
+    <string name="delivery_embed_text">Модель получает извлечённый текст напрямую.</string>
+    <string name="delivery_embed_image">Модель видит изображение напрямую (около %1$d токенов).</string>
+    <string name="delivery_embed_pdf">Модель видит только выбранные страницы в виде изображений (около %1$d токенов).</string>
+    <string name="delivery_embed_video">Модель видит отдельные кадры без звука (около %1$d токенов).</string>
+    <string name="delivery_vision">Добавьте проектор для изображений или смените модель.</string>
+    <string name="delivery_failed">Ошибка изменения. Повторите попытку или заново добавьте оригинал.</string>
 </resources>

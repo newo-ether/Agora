@@ -14,7 +14,12 @@ import com.newoether.agora.model.Participant
 import com.newoether.agora.model.RunEndReason
 import com.newoether.agora.model.RunStatus
 import com.newoether.agora.model.SubagentCompletion
+import com.newoether.agora.viewmodel.ChatClients
+import com.newoether.agora.viewmodel.ConversationLifecycleController
+import com.newoether.agora.viewmodel.FakeChatClient
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,6 +44,37 @@ class ConversationFamilyRecoveryRoomTest {
     }
 
     @After fun tearDown() = database.close()
+
+    @Test fun listDeleteAfterProcessDeathWorksWithoutOpeningOrRepairingAnotherConversation() = runTest {
+        for (owner in listOf("target", "other")) {
+            dao.upsertConversation(ChatEntity(owner, owner))
+            dao.insertRun(activeRun(owner, "run-$owner", 20L))
+            dao.upsertMessage(model(owner, "run-$owner", "message-$owner", MessageStatus.THINKING))
+        }
+        val client = FakeChatClient()
+        val coordinator = ConversationExecutionCoordinator()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val controller = ConversationLifecycleController(
+            conversations = repository,
+            scope = this,
+            clients = ChatClients().also { it.attach(client) },
+            stopLoop = {},
+            tryWithConversationLock = coordinator::tryWithConversationLock,
+            removeRuntime = {},
+            hasProcessOwner = { false },
+            stopGeneration = { _, _ -> },
+            deletedElsewhereText = { "deleted" },
+            ioDispatcher = dispatcher,
+            mainDispatcher = dispatcher,
+        )
+        val result = CompletableDeferred<Boolean>()
+        assertTrue(controller.delete(client, "target") { result.complete(it) })
+        assertTrue(result.await())
+        assertEquals(null, dao.getConversation("target"))
+        assertEquals(null, dao.getRun("run-target"))
+        assertEquals("run-other", dao.getLiveRun("other")?.id)
+        assertEquals(MessageStatus.THINKING, dao.getMessagesForRuns(listOf("run-other")).single().status)
+    }
 
     @Test fun familyRecoveryChangesOnlyStatusAndKeepsConsumedOutboxAndUnrelatedOwner() = runTest {
         dao.upsertConversation(ChatEntity("parent", "Parent"))

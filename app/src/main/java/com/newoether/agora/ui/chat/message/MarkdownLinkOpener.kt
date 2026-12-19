@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.window.Dialog
@@ -101,6 +102,7 @@ internal class MarkdownLinkOpener(
 @Composable
 internal fun rememberMarkdownLinkOpener(): MarkdownLinkOpener {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val uriHandler = LocalUriHandler.current
     val snackbar = LocalSnackbarMessage.current
     val composition = rememberCoroutineScope()
@@ -108,8 +110,8 @@ internal fun rememberMarkdownLinkOpener(): MarkdownLinkOpener {
     // A download outlives the message row: scrolling it off screen must not cancel the transfer.
     val scope = media?.scope ?: composition
     var mediaUri by remember { mutableStateOf<String?>(null) }
-    val notify: (Int) -> Unit = { resId -> snackbar(context.getString(resId)) }
-    val opener = remember(context, uriHandler, snackbar, scope, media) {
+    val notify: (Int) -> Unit = { resId -> snackbar(resources.getString(resId)) }
+    val opener = remember(context, uriHandler, snackbar, scope, media, resources) {
         MarkdownLinkOpener(
             context = context,
             scope = scope,

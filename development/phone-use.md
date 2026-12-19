@@ -44,7 +44,7 @@ Sub-page, top to bottom:
    short-side, long-side and density editor. Orientation remains a separate Portrait/Landscape
    choice. Selection persists immediately and applies at the next claim; existing values and custom
    fields remain valid.
-5. Screenshot history: `Max Screenshots` offers integer stops 1..16 (default 5), followed
+5. Screenshot history: `Max Screenshots` offers integer stops 1..16 (default 1), followed
    by `Unlimited` at the far right. Display and accessibility use the same selected value.
    Use the shared persisted slider feedback gate and commit on release, with no Save action.
    Keep `Unlimited` distinct from legacy numeric limits: old 0 maps to 1 and old 17..20

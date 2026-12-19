@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">Steuert, wie gründlich das Modell vor der Antwort nachdenkt</string>
     <string name="thinking_use_budget">Nachdenkbudget verwenden</string>
     <string name="thinking_budget_input_label">Budget (tokens)</string>
+    <string name="thinking_control_on">Ein</string>
     <string name="thinking_control_off">Aus</string>
     <string name="thinking_control_auto">Automatisch</string>
     <string name="thinking_control_quick">Schnell</string>
@@ -336,10 +337,8 @@
     <string name="sandbox_verifying_rootfs">Download wird überprüft…</string>
     <string name="sandbox_validating_rootfs">Linux-System wird überprüft…</string>
     <string name="sandbox_preparing_rootfs">Wird vorbereitet…</string>
-    <string name="sandbox_mirror">Paketquelle</string>
     <string name="sandbox_mirror_desc">Linux-System und Pakete aus dieser Quelle herunterladen</string>
     <string name="sandbox_mirror_official">Offiziell</string>
-    <string name="sandbox_mirror_tuna">China-Spiegel (TUNA)</string>
     <string name="sandbox_mirror_applied">Paketquellen aktualisiert</string>
     <string name="sandbox_mirror_failed">Paketquellen konnten nicht aktualisiert werden</string>
     <string name="sandbox_install_failed">Installation fehlgeschlagen</string>
@@ -389,6 +388,7 @@
     <string name="generating_response">Antwort wird generiert…</string>
     <string name="transcription_label">Bildtranskription</string>
     <string name="transcription_label_numbered">Bildtranskription %1$d</string>
+    <string name="gguf_vision">Bilderkennung +%1$s</string>
     <string name="provider_vision_badge">Vision</string>
     <string name="prompt_content">Prompt</string>
 
@@ -580,4 +580,24 @@
     <string name="install_guide_run_command">Befehl kopieren und ausführen</string>
     <string name="conch_guide_finish">Füge das Gerät mit der Dienstadresse und dem API-Schlüssel aus der Installation hinzu.</string>
     <string name="filo_guide_finish">Wähle bei Aufforderung das Windows-Konto und die Quellen. Füge dann das Gerät mit der Dienst-URL und dem Zugriffstoken aus der Installation hinzu.</string>
+    <string name="delivery_title">Senden als</string>
+    <string name="delivery_link">Sandbox-Link</string>
+    <string name="delivery_image">Bild einbetten</string>
+    <string name="delivery_frames">Frames einbetten</string>
+    <string name="delivery_pages">Seiten einbetten</string>
+    <string name="delivery_text">Text einbetten</string>
+    <string name="delivery_files">Andere Dateien</string>
+    <string name="delivery_pending">Prüfen</string>
+    <string name="delivery_apply">Anwenden</string>
+    <string name="delivery_frame_count">%1$d Frames</string>
+    <string name="delivery_blocked">Link nicht verfügbar. Zugriff wiederherstellen, Versandart ändern oder Anhang entfernen.</string>
+    <string name="delivery_link_pdf">Tools können die gesamte PDF-Datei lesen, auch nicht ausgewählte Seiten.</string>
+    <string name="delivery_link_video">Tools haben Zugriff auf das gesamte Video einschließlich Ton.</string>
+    <string name="delivery_link_original">Das Modell erhält den Dateipfad und kann das Original in der Sandbox öffnen.</string>
+    <string name="delivery_embed_text">Das Modell erhält den extrahierten Text direkt.</string>
+    <string name="delivery_embed_image">Das Modell sieht das Bild direkt (ca. %1$d Tokens).</string>
+    <string name="delivery_embed_pdf">Das Modell sieht nur die ausgewählten Seiten als Bilder (ca. %1$d Tokens).</string>
+    <string name="delivery_embed_video">Das Modell sieht einzelne Bilder ohne Ton (ca. %1$d Tokens).</string>
+    <string name="delivery_vision">Vision-Projektor hinzufügen oder Modell wechseln.</string>
+    <string name="delivery_failed">Änderung fehlgeschlagen. Erneut versuchen oder Original neu hinzufügen.</string>
 </resources>

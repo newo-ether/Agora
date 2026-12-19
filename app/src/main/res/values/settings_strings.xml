@@ -201,6 +201,7 @@
     <string name="thinking_effort_desc">Controls how thoroughly the model reasons before answering</string>
     <string name="thinking_use_budget">Use Thinking Budget</string>
     <string name="thinking_budget_input_label">Budget (tokens)</string>
+    <string name="thinking_control_on">On</string>
     <string name="thinking_control_off">Off</string>
     <string name="thinking_control_auto">Auto</string>
     <string name="thinking_control_quick">Quick</string>
@@ -345,10 +346,8 @@
     <string name="sandbox_verifying_rootfs">Verifying download…</string>
     <string name="sandbox_validating_rootfs">Validating Linux system…</string>
     <string name="sandbox_preparing_rootfs">Preparing…</string>
-    <string name="sandbox_mirror">Software source</string>
     <string name="sandbox_mirror_desc">Download the Linux system and packages from this source</string>
     <string name="sandbox_mirror_official">Official</string>
-    <string name="sandbox_mirror_tuna">China mirror (TUNA)</string>
     <string name="sandbox_mirror_applied">Package sources updated</string>
     <string name="sandbox_mirror_failed">Could not update package sources</string>
     <string name="sandbox_install_failed">Install failed</string>
@@ -397,6 +396,7 @@
     <string name="generating_response">Generating response…</string>
     <string name="transcription_label">Image Transcription</string>
     <string name="transcription_label_numbered">Image Transcription %1$d</string>
+    <string name="gguf_vision">Vision +%1$s</string>
     <string name="provider_vision_badge">Vision</string>
     <string name="prompt_content">Prompt</string>
 
@@ -597,4 +597,24 @@
     <string name="install_guide_run_command">Copy and Run the Command</string>
     <string name="conch_guide_finish">Add the device with the service address and API key shown by the installer.</string>
     <string name="filo_guide_finish">Choose the Windows account and sources when prompted. Then add the device with the service URL and access token shown by the installer.</string>
+    <string name="delivery_title">Send As</string>
+    <string name="delivery_link">Sandbox Link</string>
+    <string name="delivery_image">Embed Image</string>
+    <string name="delivery_frames">Embed Frames</string>
+    <string name="delivery_pages">Embed Pages</string>
+    <string name="delivery_text">Embed Text</string>
+    <string name="delivery_files">Other Files</string>
+    <string name="delivery_pending">Review</string>
+    <string name="delivery_apply">Apply</string>
+    <string name="delivery_frame_count">%1$d frames</string>
+    <string name="delivery_blocked">Link unavailable. Restore sandbox access, change how the attachment is sent or remove it.</string>
+    <string name="delivery_link_pdf">Tools can read the entire PDF, including pages you did not select.</string>
+    <string name="delivery_link_video">Tools can access the full video, including its audio.</string>
+    <string name="delivery_link_original">The model receives a file path and can open the original in the sandbox.</string>
+    <string name="delivery_embed_text">The model receives the extracted text directly.</string>
+    <string name="delivery_embed_image">The model sees the image directly (about %1$d tokens).</string>
+    <string name="delivery_embed_pdf">The model sees only the selected pages as images (about %1$d tokens).</string>
+    <string name="delivery_embed_video">The model sees still frames without audio (about %1$d tokens).</string>
+    <string name="delivery_vision">This model needs vision support. Add a vision projector or switch models.</string>
+    <string name="delivery_failed">Change failed. Try again or add the original again.</string>
 </resources>

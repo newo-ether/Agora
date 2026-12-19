@@ -103,6 +103,10 @@ data class SelectedAttachment(
     val preparedText: String? = null,
     /** Complete pasted source until staging commits; never projected into a Provider request. */
     val sourceText: String? = null,
+    /** Private immutable source used only for changing how a draft item is sent. */
+    val draftOriginal: String? = null,
+    val originalMimeType: String? = null,
+    val originalPages: Set<Int>? = null,
     val unavailable: Boolean = false,
     /** One measured artifact per image, page or frame, in the same order as its image range. */
     val imageArtifacts: List<ImageArtifact> = emptyList(),

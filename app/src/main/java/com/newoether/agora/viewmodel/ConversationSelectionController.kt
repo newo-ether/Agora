@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -273,6 +274,13 @@ internal class ConversationSelectionController(
                     _isTransitioningToNewChat.value = false
                 }
             }
+        }
+    }
+
+    // Remote Trash and local eviction bypass the ordinary lifecycle delete command.
+    fun observeSelectedChat(id: String) = conversations.observeConversation(id).onEach { chat ->
+        if (chat == null && conversations.isHiddenBySync(id) && currentConversationId.value == id) {
+            settleDeletedSelectedConversation(id)
         }
     }
 

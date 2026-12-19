@@ -43,8 +43,7 @@
     <string name="speech_local_model">모델</string>
     <string name="speech_local_model_desc">큰 모델일수록 정확하지만 느립니다</string>
     <string name="speech_download_source">다운로드 소스</string>
-    <string name="speech_download_source_desc">파일은 고정된 SHA-256으로 검증됩니다</string>
-    <string name="speech_source_hf_mirror">hf-mirror.com (중국)</string>
+    <string name="speech_download_source_desc">새로 시작하거나 재개하는 다운로드에 적용됩니다.</string>
     <string name="speech_model_missing">다운로드 안 됨</string>
     <string name="speech_model_missing_desc">%1$s, 이 기기에 저장</string>
     <string name="speech_model_downloading">다운로드 중</string>

@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">Điều khiển mức độ mô hình suy luận kỹ càng trước khi trả lời</string>
     <string name="thinking_use_budget">Sử dụng giới hạn suy nghĩ</string>
     <string name="thinking_budget_input_label">Giới hạn (token)</string>
+    <string name="thinking_control_on">Bật</string>
     <string name="thinking_control_off">Tắt</string>
     <string name="thinking_control_auto">Tự động</string>
     <string name="thinking_control_quick">Nhanh</string>
@@ -328,10 +329,8 @@
     <string name="sandbox_verifying_rootfs">Đang xác minh bản tải xuống…</string>
     <string name="sandbox_validating_rootfs">Đang xác thực hệ thống Linux…</string>
     <string name="sandbox_preparing_rootfs">Đang chuẩn bị…</string>
-    <string name="sandbox_mirror">Nguồn phần mềm</string>
     <string name="sandbox_mirror_desc">Tải hệ thống Linux và các gói từ nguồn này</string>
     <string name="sandbox_mirror_official">Chính thức</string>
-    <string name="sandbox_mirror_tuna">Gương Trung Quốc (TUNA)</string>
     <string name="sandbox_mirror_applied">Đã cập nhật nguồn gói</string>
     <string name="sandbox_mirror_failed">Không thể cập nhật nguồn gói</string>
     <string name="sandbox_install_failed">Cài đặt thất bại</string>
@@ -380,6 +379,7 @@
     <string name="generating_response">Đang tạo phản hồi…</string>
     <string name="transcription_label">Chuyển tả hình ảnh</string>
     <string name="transcription_label_numbered">Chuyển tả hình ảnh %1$d</string>
+    <string name="gguf_vision">Thị giác +%1$s</string>
     <string name="provider_vision_badge">Thị giác</string>
     <string name="prompt_content">Nội dung gợi ý</string>
 
@@ -580,4 +580,24 @@
     <string name="install_guide_run_command">Sao chép và chạy lệnh</string>
     <string name="conch_guide_finish">Thêm thiết bị bằng địa chỉ dịch vụ và khóa API do trình cài đặt hiển thị.</string>
     <string name="filo_guide_finish">Khi được hỏi, chọn tài khoản Windows và các nguồn. Sau đó thêm thiết bị bằng URL dịch vụ và mã truy cập do trình cài đặt hiển thị.</string>
+    <string name="delivery_title">Gửi dưới dạng</string>
+    <string name="delivery_link">Liên kết hộp cát</string>
+    <string name="delivery_image">Nhúng ảnh</string>
+    <string name="delivery_frames">Nhúng khung hình</string>
+    <string name="delivery_pages">Nhúng trang</string>
+    <string name="delivery_text">Nhúng văn bản</string>
+    <string name="delivery_files">Tệp khác</string>
+    <string name="delivery_pending">Kiểm tra</string>
+    <string name="delivery_apply">Áp dụng</string>
+    <string name="delivery_frame_count">%1$d khung hình</string>
+    <string name="delivery_blocked">Liên kết không khả dụng. Khôi phục quyền truy cập, đổi cách gửi hoặc gỡ tệp.</string>
+    <string name="delivery_link_pdf">Công cụ có thể đọc toàn bộ PDF, kể cả các trang chưa chọn.</string>
+    <string name="delivery_link_video">Công cụ có thể truy cập toàn bộ video, bao gồm cả âm thanh.</string>
+    <string name="delivery_link_original">Mô hình nhận đường dẫn tệp và có thể mở bản gốc trong hộp cát.</string>
+    <string name="delivery_embed_text">Mô hình nhận trực tiếp văn bản đã trích xuất.</string>
+    <string name="delivery_embed_image">Mô hình xem ảnh trực tiếp (khoảng %1$d token).</string>
+    <string name="delivery_embed_pdf">Mô hình chỉ xem các trang đã chọn dưới dạng ảnh (khoảng %1$d token).</string>
+    <string name="delivery_embed_video">Mô hình xem các khung hình không có âm thanh (khoảng %1$d token).</string>
+    <string name="delivery_vision">Thêm bộ chiếu hình ảnh hoặc đổi mô hình.</string>
+    <string name="delivery_failed">Không thể thay đổi. Thử lại hoặc thêm lại bản gốc.</string>
 </resources>

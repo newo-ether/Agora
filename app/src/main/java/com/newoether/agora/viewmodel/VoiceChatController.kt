@@ -15,6 +15,7 @@ import com.newoether.agora.speech.DuplexVoiceListener
 import com.newoether.agora.speech.LatencyFiller
 import com.newoether.agora.speech.LiveVisionController
 import com.newoether.agora.speech.LiveVisionMode
+import com.newoether.agora.speech.PcmAudioPlayer
 import com.newoether.agora.speech.StreamingTtsChunker
 import com.newoether.agora.speech.StreamingTtsPipeline
 import com.newoether.agora.speech.SystemSpeechRecognizerSession
@@ -51,7 +52,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *   queues text. A short probe transcription, or the full utterance, decides whether that hold
  *   becomes a real cutoff; everything else resumes, and a 4 s watchdog caps the hold.
  * - Low-latency streaming TTS ([StreamingTtsPipeline] + [StreamingTtsChunker]) fed directly from
- *   the live assistant message stream, plus a gentle thinking chime after 1.2 s of silence.
+ *   the live assistant message stream, plus the selected waiting cue after the configured delay.
  * - Live camera / screen sharing ([LiveVisionController]) that automatically snapshots the latest
  *   frame and attaches it right when the user finishes speaking.
  */
@@ -109,8 +110,10 @@ class VoiceChatController internal constructor(
         suspendBeforeFirstAudio = { latencyFiller.awaitFinished() },
     )
 
-    /** Speaks one short line into its own track while waiting for the reply's first word. */
-    private val latencyFiller = LatencyFiller(appContext, speechOutput.fillerAudio, scope) { playing ->
+    /** Both waiting cues use an independent, finite playback session. */
+    private val latencyFiller = LatencyFiller(
+        PcmAudioPlayer(appContext, communicationMode = true), speechOutput.fillerAudio, scope,
+    ) { playing ->
         fillerAudioActive = playing
         refreshAiPlaybackActive()
         if (playing) speechGate.markActive() else speechGate.settle()
@@ -159,7 +162,6 @@ class VoiceChatController internal constructor(
             handleTranscript(sessionSeq.get(), text, ms, duringAi, error)
         },
     )
-    private var thinkingChimeJob: Job? = null
 
     // Per-turn runtime coordination (accessed on main / synchronized carefully).
     private val turnLock = Any()
@@ -364,8 +366,6 @@ class VoiceChatController internal constructor(
         observerJob?.cancel()
         observerJob = null
         turns.reset()
-        thinkingChimeJob?.cancel()
-        thinkingChimeJob = null
         connectChime.stop()
         systemSttJob?.cancel()
         systemSttJob = null
@@ -507,8 +507,6 @@ class VoiceChatController internal constructor(
 
     /** Barge-in: stops reading the current reply aloud. Generation keeps going; only sending a new turn stops it. */
     private fun silenceAssistant() {
-        thinkingChimeJob?.cancel()
-        thinkingChimeJob = null
         latencyFiller.cancel()
         replyPipelineArmed = false
         synchronized(turnLock) {
@@ -588,36 +586,15 @@ class VoiceChatController internal constructor(
         }
         if (ttsConfig != null) {
             armReplyPipeline()
-            // One short line if the reply stays silent past the configured wait. Reply text only drops
-            // it while it is still waiting; once it speaks, the reply waits for the line to finish.
             val sttLanguage = speechInput.settings.value.active?.language
             latencyFiller.startAfter(
                 ttsConfig,
                 callPreferences.waitingLineLanguageTag(sttLanguage, appLanguage()),
                 callPreferences.settings.value.thinkingSoundDelayMs.toLong(),
             ) {
-                sessionSeq.get() == mySession &&
-                    callPreferences.settings.value.thinkingSound == ThinkingSoundMode.SENTENCE &&
-                    _uiState.value.phase == VoiceChatPhase.THINKING &&
-                    !ttsPipeline.isSpeaking &&
-                    !firstAssistantTextSeen
-            }
-        }
-        scheduleThinkingChime(mySession)
-    }
-
-    private fun scheduleThinkingChime(mySession: Int) {
-        thinkingChimeJob?.cancel()
-        thinkingChimeJob = scope.launch {
-            // The same configured wait as the spoken filler drives the tone.
-            delay(callPreferences.settings.value.thinkingSoundDelayMs.toLong())
-            // The three modes are exclusive by construction, so only CHIME reaches the tone.
-            val mode = callPreferences.settings.value.thinkingSound
-            if (sessionSeq.get() != mySession || mode != ThinkingSoundMode.CHIME) return@launch
-            if (_uiState.value.phase == VoiceChatPhase.THINKING && !ttsPipeline.isSpeaking) {
-                withContext(Dispatchers.IO) {
-                    ttsPipeline.playThinkingChime()
-                }
+                if (sessionSeq.get() == mySession && _uiState.value.phase == VoiceChatPhase.THINKING &&
+                    !ttsPipeline.isSpeaking && !firstAssistantTextSeen
+                ) callPreferences.settings.value.thinkingSound else ThinkingSoundMode.OFF
             }
         }
     }
@@ -675,17 +652,16 @@ class VoiceChatController internal constructor(
     ) {
         if (sessionSeq.get() != mySession) return
         val update = synchronized(turnLock) { speechQueue.onUpdate(msgList, loading, speechGate.isOpen) }
-        if (update.firstTextSeen) firstAssistantTextSeen = true
+        if (update.firstTextSeen || update.chunks.isNotEmpty()) {
+            firstAssistantTextSeen = true
+            latencyFiller.dropPending()
+        }
 
         if (update.chunks.isNotEmpty()) {
-            thinkingChimeJob?.cancel()
-            thinkingChimeJob = null
             if (!replyPipelineArmed) armReplyPipeline()
             update.chunks.forEach(ttsPipeline::enqueueChunk)
         }
         if (update.finishInput) {
-            thinkingChimeJob?.cancel()
-            thinkingChimeJob = null
             latencyFiller.dropPending()
             replyPipelineArmed = false
             ttsPipeline.finishInput()
@@ -721,9 +697,8 @@ class VoiceChatController internal constructor(
         replyAudioActive = speaking
         refreshAiPlaybackActive()
         if (speaking) {
+            latencyFiller.dropPending()
             speechGate.markActive()
-            thinkingChimeJob?.cancel()
-            thinkingChimeJob = null
             _uiState.update {
                 if (it.isActive && it.phase != VoiceChatPhase.USER_SPEAKING) it.copy(phase = VoiceChatPhase.AI_SPEAKING) else it
             }

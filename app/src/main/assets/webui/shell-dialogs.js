@@ -103,19 +103,21 @@ export function ConversationRenameDialog({ conversation, onClose: onClosed }) {
  * ChatDeleteConfirmDialog: CONFIRM, then PENDING while the phone's owner runs its transaction, then
  * FAILED when it refuses. A pending delete cannot be dismissed, so the dialog cannot outlive it.
  */
-export function ConversationDeleteDialog({ pending, failed, complete, actionId, onConfirm, onClose: onClosed }) {
+export function ConversationDeleteDialog({ device, loading, pending, failed, complete, actionId, onConfirm, onRetry, onClose: onClosed }) {
   const dialog = useRef(null);
   const onClose = useDialog(dialog, () => { sync.confirmationExited(actionId); onClosed(); });
   useEffect(() => { if (complete) onClose(); }, [complete]);
   function close() { if (!pending) onClose(); }
-  return html`<dialog ref=${dialog} class="attachment-editor page-dialog" aria-label=${t.deleteChat}
+  const title = device ? t.trashChat : t.deleteChat;
+  return html`<dialog ref=${dialog} class="attachment-editor page-dialog" aria-label=${title}
     onCancel=${event => { event.preventDefault(); close(); }}
     onClick=${event => { if (event.target === dialog.current) close(); }} onKeyDown=${event => event.stopPropagation()}>
-    <section><h2>${t.deleteChat}</h2><p>${t.deleteChatConfirm}</p>
+    <section><h2>${title}</h2>
+      ${!failed && html`<p>${loading ? t.loading : device ? t.trashChatConfirm.replace("{devices}", device) : t.deleteChatConfirm}</p>`}
       ${failed && html`<p class="dialog-failure" role="alert">${t.toolStateFailed}</p>`}
       <footer><button type="button" disabled=${pending} onClick=${close}>${t.cancel}</button>
-        <button class="destructive" type="button" disabled=${pending} onClick=${onConfirm}>
-          ${pending ? html`<${CircularProgress} size=${20} stroke=${3} label=${t.loading} />` : failed ? t.retry : t.delete}
+        <button class="destructive" type="button" disabled=${pending || loading} onClick=${failed ? onRetry : onConfirm}>
+          ${pending || loading ? html`<${CircularProgress} size=${20} stroke=${3} label=${t.loading} />` : failed ? t.retry : device ? t.moveToTrash : t.delete}
         </button></footer>
     </section></dialog>`;
 }

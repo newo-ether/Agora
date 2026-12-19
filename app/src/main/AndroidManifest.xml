@@ -26,11 +26,20 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Optional user-granted access; exact automation remains off by default. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <!-- Saving images to the gallery on pre-Q only; Q+ uses scoped MediaStore (no permission). -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <!-- Optional /mnt/shared mount. Attachments selected through the picker need no broad grant. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
-    <!-- Allows a visibility-safe preflight before using the platform capture contract. -->
+    <!-- Make system activity lookups visible before launching the picker or permission page. -->
     <queries>
+        <intent>
+            <action android:name="android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" />
+            <data android:scheme="package" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -48,7 +57,9 @@
         </intent>
     </queries>
 
+    <!-- Android 10 uses runtime storage permissions for the optional shared mount. -->
     <application
+        android:requestLegacyExternalStorage="true"
         android:name=".AgoraApplication"
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
@@ -139,6 +150,11 @@
         <service
             android:name=".speech.VoiceScreenCaptureService"
             android:foregroundServiceType="mediaProjection"
+            android:exported="false" />
+
+        <service
+            android:name=".speech.SpeechInputService"
+            android:foregroundServiceType="microphone"
             android:exported="false" />
 
         <!-- Keeps the microphone and the call notification alive while a Voice Chat runs in the background. -->

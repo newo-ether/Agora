@@ -12,7 +12,6 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,7 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.speech.LocalSpeechModelStatus
-import com.newoether.agora.speech.LocalSpeechSource
+import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.speech.LocalTtsModel
 import com.newoether.agora.speech.LocalTtsModelStore
 import com.newoether.agora.speech.LocalTtsModels
@@ -42,12 +41,6 @@ import com.newoether.agora.speech.formatSize
 import com.newoether.agora.ui.icons.LocalModelIcon
 import com.newoether.agora.ui.motion.MotionAwareLinearProgressIndicator
 import kotlinx.coroutines.launch
-
-@Composable
-private fun ttsSourceLabel(source: LocalSpeechSource): String = when (source) {
-    LocalSpeechSource.HF_MIRROR -> stringResource(R.string.speech_source_hf_mirror)
-    LocalSpeechSource.HUGGING_FACE -> "Hugging Face"
-}
 
 /**
  * Model picker, download host and download/delete row for an on-device TTS synthesizer. Downloads
@@ -57,9 +50,9 @@ private fun ttsSourceLabel(source: LocalSpeechSource): String = when (source) {
 internal fun LocalTtsModelGroup(
     store: LocalTtsModelStore,
     model: LocalTtsModel,
-    source: LocalSpeechSource,
+    source: ModelDownloadSource,
     onModelChange: (LocalTtsModel) -> Unit,
-    onSourceChange: (LocalSpeechSource) -> Unit,
+    onSourceChange: (ModelDownloadSource) -> Unit,
 ) {
     val statuses by store.status.collectAsState()
     val status = statuses[model.id] ?: LocalSpeechModelStatus.Missing
@@ -82,15 +75,7 @@ internal fun LocalTtsModelGroup(
                 )
             },
             {
-                SpeechDropdownItem(
-                    title = stringResource(R.string.speech_download_source),
-                    description = stringResource(R.string.speech_download_source_desc),
-                    icon = Icons.Rounded.Public,
-                    selectedLabel = ttsSourceLabel(source),
-                    options = LocalSpeechSource.entries.map { it.id to ttsSourceLabel(it) },
-                    selectedKey = source.id,
-                    onSelect = { id -> onSourceChange(LocalSpeechSource.fromId(id)) },
-                )
+                ModelDownloadSourceItem(source, onSourceChange)
             },
             {
                 LocalTtsModelStatusItem(

@@ -37,6 +37,7 @@ import androidx.annotation.StringRes
 import com.newoether.agora.PHONE_USE_SUPPORTED
 import com.newoether.agora.R
 import com.newoether.agora.phone.PhoneUseIcon
+import com.newoether.agora.ui.icons.SyncDesktopIcon
 import com.newoether.agora.ui.icons.VoiceWaveformIcon
 import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.settings.datacontrol.SettingsDataControlPage
@@ -81,21 +82,21 @@ fun SettingsGroup(
         SettingsGroupLabel(title)
         Column(modifier = Modifier.fillMaxWidth()) {
             items.forEachIndexed { index, item ->
-                if (index > 0) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                }
-                val shape = settingsGroupRowShape(index, items.size)
-                Surface(
-                    shape = shape,
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 1.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    item()
-                }
+                SettingsGroupRow(index, items.size, item)
             }
         }
     }
+}
+
+@Composable
+internal fun SettingsGroupRow(index: Int, count: Int, content: @Composable () -> Unit) {
+    Surface(
+        shape = settingsGroupRowShape(index, count),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth().padding(top = if (index > 0) 2.dp else 0.dp),
+        content = content,
+    )
 }
 
 /** Group heading above a list of [SettingsGroup] rows. */
@@ -152,6 +153,7 @@ fun SettingsItem(
     leadingSpacing: Dp = 16.dp,
     startPadding: Dp = 16.dp,
     endPadding: Dp = 16.dp,
+    bottomPadding: Dp? = null,
 ) {
     val verticalPadding = if (supportingContent == null) 12.dp else 16.dp
     Row(
@@ -161,7 +163,7 @@ fun SettingsItem(
                 start = startPadding,
                 end = endPadding,
                 top = verticalPadding,
-                bottom = verticalPadding,
+                bottom = bottomPadding ?: verticalPadding,
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -288,6 +290,7 @@ internal val baseSettingsGroups = listOf(
     SettingsGroupData(titleRes = R.string.settings_group_network, items = listOf(
         SettingsCategory("proxy", R.string.settings_proxy, R.string.settings_proxy_desc, Icons.Rounded.Lan),
         SettingsCategory("webui", R.string.settings_webui, R.string.settings_webui_desc, Icons.Rounded.Web),
+        SettingsCategory("sync", R.string.peer_title, R.string.peer_desc, SyncDesktopIcon),
     )),
     SettingsGroupData(titleRes = R.string.settings_group_memory_data, items = listOf(
         SettingsCategory("memory", R.string.settings_memory, R.string.settings_memory_desc, Icons.Rounded.Description),

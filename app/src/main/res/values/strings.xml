@@ -94,6 +94,8 @@
     <string name="about_developer_name">Newo Ether · Solo developer</string>
     <string name="about_website">Website</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">Sponsor</string>
+    <string name="about_sponsor_unavailable">GitHub Sponsors is not available yet.</string>
     <string name="about_issue_tracker">Issue Tracker</string>
     <string name="about_contribute">Contribute</string>
     <string name="about_privacy_policy">Privacy Policy</string>

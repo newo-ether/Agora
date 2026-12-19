@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.R
@@ -293,10 +294,18 @@ class ToolDetailPresentationTest {
     }
 
     @Test fun composeRendersTheSharedShellAndFileDetails() {
+        // JsonOrPlainView parses arguments and metadata off the Compose test clock.
+        fun awaitShellFields() {
+            val fields = listOf("description", "Verify build output", "job_id", "retained-job")
+            compose.waitUntil(10_000) {
+                fields.all { compose.onAllNodesWithText(it).fetchSemanticsNodes().size == 1 }
+            }
+        }
         val current = mutableStateOf(segment("execute_shell_command", """{"exit_code":7,"job_id":"retained-job","output":"command output"}""",
             args = """{"description":"Verify build output"}"""))
         compose.setContent { MaterialTheme { Column { ToolDetailContent(current.value) { _, _ -> } } } }
         compose.onNodeWithText("command output").assertExists()
+        awaitShellFields()
         compose.onNodeWithText("description").assertExists()
         compose.onNodeWithText("Verify build output").assertExists()
         compose.onNodeWithText("job_id").assertExists()
@@ -309,10 +318,13 @@ class ToolDetailPresentationTest {
         compose.runOnIdle { current.value = segment("shell_job_get",
             """{"job_id":"retained-job","description":"Verify build output","output":"command output"}""",
             args = """{"description":"Verify build output","job_id":"retained-job"}""") }
+        awaitShellFields()
         compose.onNodeWithText("description").assertExists()
         compose.onNodeWithText("Verify build output").assertExists()
         compose.onNodeWithText("job_id").assertExists()
         compose.onNodeWithText("retained-job").assertExists()
+        assertTrue(compose.onNodeWithText("job_id").fetchSemanticsNode().boundsInRoot.top <
+            compose.onNodeWithText(resources.getString(R.string.result_label)).fetchSemanticsNode().boundsInRoot.top)
         compose.runOnIdle { current.value = segment("file_read", "{\"path\":\"/file\",\"content\":\"file content\"}") }
         compose.onNodeWithText("file").assertExists()
         compose.onNodeWithText("file content").assertExists()

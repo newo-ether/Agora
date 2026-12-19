@@ -96,6 +96,30 @@
 .attachment-editor label { display: grid; gap: 8px; color: var(--md-primary); font-size: 13px; }
 .attachment-editor input[type="number"] { width: 100%; padding: 12px; background: transparent; color: var(--md-on-surface); font: inherit; }
 .attachment-editor input[type="range"] { width: 100%; }
+/* Match the phone's PillTabSwitcher without restyling the frame interval controls. */
+.attachment-editor[data-delivery] h2 { margin-bottom: 0; font-size: 19px; line-height: 25px; }
+.attachment-editor .delivery-name {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+.delivery-modes { display: flex; gap: 6px; margin: 12px 0; container-type: inline-size; }
+.attachment-editor .delivery-modes button {
+  flex: 1 1 0px; min-width: 0; min-height: 44px; padding: 0;
+  font-size: clamp(7px, 4.4cqi, 13px); font-weight: 400; line-height: 18px;
+  background: var(--md-surface-container-high); color: var(--md-on-surface-variant);
+  border-radius: 22px;
+  --md-component-transition: background-color 220ms cubic-bezier(.4,0,.2,1), color 220ms cubic-bezier(.4,0,.2,1),
+    flex-grow 400ms var(--md-field-spatial), border-radius 400ms var(--md-field-spatial);
+  transition: var(--md-component-transition);
+}
+.delivery-modes button[aria-pressed="false"]:not(:last-child) { border-start-end-radius: 8px; border-end-end-radius: 8px; }
+.delivery-modes button[aria-pressed="false"]:not(:first-child) { border-start-start-radius: 8px; border-end-start-radius: 8px; }
+.attachment-editor .delivery-modes button[aria-pressed="true"] {
+  flex-grow: 1.13; font-weight: 600; background: var(--md-primary); color: var(--md-on-primary);
+}
+.shell[data-reduce-motion="true"] .delivery-modes button { --md-component-transition: color 0s; }
+.attachment-editor .delivery-explanation[data-warning="true"] { color: var(--md-error); }
+.attachment-editor .delivery-explanation:has(+ :not(footer)) { margin-bottom: 8px; }
 .video-modes { display: flex; gap: 8px; margin: 12px 0; }
 .video-modes button { flex: 1; background: var(--md-surface-variant); }
 .video-modes button[aria-pressed="true"] { background: var(--md-primary-container); color: var(--md-on-primary-container); }
@@ -359,3 +383,10 @@
 /* An option row is the whole touch target on the phone, so the pointer highlight sits on the row. */
 .interaction-option, .prompt-option { --md-component-transition: background-color 120ms linear, color 120ms linear; }
 .shell[data-reduce-motion="true"] :is(.interaction-option, .prompt-option) { transition: none; }
+
+.attachment-preview[aria-keyshortcuts] {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.delivery-warning { color: var(--md-error); font-size: 13px; padding: 4px 12px; }

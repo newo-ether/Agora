@@ -8,6 +8,10 @@ Conversations, message trees, tasks, loops, memories, prompts, attachments, and 
 
 Deleting app data or uninstalling the app removes app-managed data unless Android backup or an exported archive preserves it.
 
+## Linux sandbox and shared storage
+
+Installing the optional sandbox downloads a Linux filesystem. Package managers contact their configured repositories. Selected files can be copied into the sandbox without all-files access. If you enable shared storage and grant Android permission, commands can read, change and delete files under `/mnt/shared`. Command output can go to the configured model and networked commands can send files elsewhere. Disable the mount in sandbox settings or revoke the permission in Android settings.
+
 ## When data leaves the device
 
 Only features you use create their corresponding traffic:

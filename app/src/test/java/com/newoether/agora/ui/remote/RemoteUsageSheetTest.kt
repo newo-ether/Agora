@@ -1,7 +1,8 @@
 package com.newoether.agora.ui.remote
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -76,8 +77,15 @@ class RemoteUsageSheetTest {
             compose.onNodeWithContentDescription(text(R.string.remote_usage)).performClick()
             val expected = if (available) RuntimeEnvironment.getApplication()
                 .getString(R.string.remote_usage_remaining, 51) else text(R.string.remote_usage_unavailable)
-            compose.waitUntil(10_000) {
-                compose.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty()
+            // The HTTP client runs off the Compose scheduler. Let the sheet attach before
+            // polling its animated result, and distinguish a missing request from a UI timeout.
+            try {
+                compose.waitUntil(10_000) {
+                    requests.isNotEmpty() &&
+                        compose.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty()
+                }
+            } catch (timeout: ComposeTimeoutException) {
+                throw AssertionError("Usage sheet did not show '$expected' after requests $requests", timeout)
             }
             compose.onNodeWithText(expected).assertExists()
             if (available) compose.onNodeWithText(text(R.string.remote_usage_unavailable)).assertDoesNotExist()

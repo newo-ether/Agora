@@ -9,7 +9,6 @@ import com.newoether.agora.data.modelDisplayName
 import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.thinkingCapabilityForSelectedModel
 import com.newoether.agora.presentation.EffectiveConversationControls
-import com.newoether.agora.presentation.resolveEffectiveConversationControls
 import com.newoether.agora.presentation.withGenerationParameters
 import com.newoether.agora.presentation.validGenerationParameters
 import com.newoether.agora.viewmodel.CompactRequest
@@ -107,7 +106,9 @@ internal class WebUiChatSession(
     private val uploadDirectory: File,
     private val compactFailureMessage: (CompactResult.Failed) -> String,
     private val allowLocalSandbox: () -> Boolean = { false },
+    private val attachmentPolicy: (() -> com.newoether.agora.viewmodel.AttachmentPolicy)? = null,
     sandboxHomeDir: () -> File? = { null },
+    private val peerDraft: com.newoether.agora.viewmodel.PeerNewChatScope? = null,
     private val onConversationOpened: (String) -> Unit = {},
 ) : ChatClient {
     /** Where this session shows; [browserSeq] is the browser's last open request it follows. */
@@ -147,8 +148,10 @@ internal class WebUiChatSession(
     private val composers = ConversationComposerController(
         scope = scope,
         drafts = drafts,
+        peerDraft = peerDraft,
         processor = attachmentProcessor,
         sandboxHomeDir = sandboxHomeDir,
+        policy = attachmentPolicy?.let { { currentAttachmentPolicy()!! } },
     )
 
     /** Model chosen on this browser's New Chat page; null follows the default model. */
@@ -194,24 +197,19 @@ internal class WebUiChatSession(
         val reference = ModelId.parse(model).providerName
         return providerDisplayName(reference, settings.customProviders.value)
     }
-    private fun effectiveControls(id: String?): EffectiveConversationControls = resolveEffectiveConversationControls(
-        id, if (id == null) newChatSettings.value else settings.conversationSettings.value[id],
-        ConversationSettings(
-            contextWindow = settings.maxContextWindow.value, codeExecutionEnabled = settings.codeExecutionEnabled.value,
-            googleSearchEnabled = settings.googleSearchEnabled.value, thinkingEnabled = settings.thinkingEnabled.value,
-            thinkingLevel = settings.thinkingLevel.value, thinkingBudgetEnabled = settings.thinkingBudgetEnabled.value,
-            thinkingBudgetTokens = settings.thinkingBudgetTokens.value, webSearchEnabled = settings.webSearchEnabled.value,
-            shellEnabled = settings.shellEnabled.value, lowContextModeEnabled = settings.localLowContextModeEnabled.value,
-            openAiServiceTierEnabled = settings.openAiServiceTierEnabled.value, openAiServiceTier = settings.openAiServiceTier.value,
-        ),
-        selectedProvider(id),
-        settings.openAiResponsesApiEnabled.value, settings.customProviders.value,
-        selectedModel = activeModel.value?.takeIf { it.first == id }?.second.orEmpty(),
+    private fun effectiveControls(id: String?) = webComposerControls(
+        settings, id, newChatSettings.value, selectedProvider(id),
+        activeModel.value?.takeIf { it.first == id }?.second.orEmpty(),
+    )
+
+    private fun currentAttachmentPolicy() = attachmentPolicy?.invoke()?.forModel(
+        settings, activeModel.value?.takeIf { it.first == openId.value }?.second.orEmpty(),
     )
 
     private val submission = ConversationComposerSubmissionController(
         scope = scope,
         composers = composers,
+        peerDraft = peerDraft,
         drafts = drafts,
         captureTarget = { ownerId ->
             val current = openId.value
@@ -273,7 +271,12 @@ internal class WebUiChatSession(
         } ?: return@flatMapLatest flowOf()
         val runtime = owner.takeUnless { it == NEW_CHAT_WORKSPACE_ID }?.let(registry::getOrCreate)
         combine(draft, state, editRevision, actionId, activeModel) { _, _, _, _, _ -> Unit }
+            .combine(if (attachmentPolicy == null) flowOf(Unit) else combine(
+                settings.attachmentModes, settings.sandboxEnabled, settings.localChatModels,
+                settings.localToolIncapableModels,
+            ) { _, _, _, _ -> Unit }) { _, _ -> Unit }
             .combine(modelLabels) { _, _ -> Unit }
+            .combine(peerDraft?.state ?: flowOf(null)) { _, _ -> Unit }
             .combine(controlChanges) { _, _ -> Unit }
             .combine(runtime?.queuedSends ?: flowOf(emptyList())) { _, _ -> Unit }
             .combine(runtime?.generating ?: flowOf(false)) { _, _ -> Unit }
@@ -314,7 +317,9 @@ internal class WebUiChatSession(
                             compacting,
                             selectedSystemPrompt.value?.takeIf { it.first == selected.conversationId }?.second,
                             settings.systemPrompts.value, settings.activeSystemPromptId.value,
-                            sandboxAttachments = allowLocalSandbox(),
+                            newChatSync = peerDraft?.state?.value?.takeIf { selected.conversationId == null },
+                            delivery = currentAttachmentPolicy(),
+                            sandboxAttachments = attachmentPolicy?.invoke()?.let { it.available && it.modes.file } ?: allowLocalSandbox(),
                         )
                     }
                 }
@@ -366,17 +371,22 @@ internal class WebUiChatSession(
     }
 
     /** Applies one ordered browser edit to the canonical composer owner. */
-    suspend fun edit(text: String, revision: Long, seq: Long) = ownerMutex.withLock {
+    suspend fun edit(text: String, revision: Long, seq: Long, sync: WebSyncCommand? = null) = ownerMutex.withLock {
         if (seq != target.value.browserSeq || revision <= editRevision.value) return@withLock
         val owner = retainedOwner ?: return@withLock
+        if (owner == NEW_CHAT_WORKSPACE_ID && text.isNotEmpty()) peerDraft?.browser(sync?.syncEnabled, sync?.syncDevice)
         composers.updateText(owner, text)
         composers.persistText(owner, text)
         editRevision.value = revision
     }
 
-    suspend fun send(text: String, seq: Long = target.value.browserSeq, commandId: Long = 0L) = ownerMutex.withLock {
+    suspend fun send(text: String, seq: Long = target.value.browserSeq, commandId: Long = 0L, sync: WebSyncCommand? = null) = ownerMutex.withLock {
         if (seq != target.value.browserSeq) return@withLock
         val owner = retainedOwner ?: return@withLock
+        if (owner == NEW_CHAT_WORKSPACE_ID && peerDraft?.browser(sync?.syncEnabled, sync?.syncDevice) == false) {
+            actionId.value = commandId
+            return@withLock
+        }
         composers.updateText(owner, text)
         submission.submit(owner, text, composers.state(owner).value.attachments.map { it.localId })
         actionId.value = commandId
@@ -385,6 +395,12 @@ internal class WebUiChatSession(
     suspend fun cancelWaiting(seq: Long, commandId: Long) = ownerMutex.withLock {
         if (seq != target.value.browserSeq) return@withLock
         retainedOwner?.let(submission::cancelWaiting)
+        actionId.value = commandId
+    }
+
+    suspend fun selectNewChatSync(enabled: Boolean, device: String?, seq: Long, commandId: Long) = ownerMutex.withLock {
+        if (seq != target.value.browserSeq || retainedOwner != NEW_CHAT_WORKSPACE_ID) return@withLock
+        if (!submission.isFrozen(NEW_CHAT_WORKSPACE_ID)) peerDraft?.select(enabled, device)
         actionId.value = commandId
     }
 
@@ -525,29 +541,7 @@ internal class WebUiChatSession(
         try {
             val owner = retainedOwner ?: return@withLock
             if (submission.isFrozen(owner)) return@withLock
-            val id = command.attachmentId ?: return@withLock
-            val attachment = composers.state(owner).value.attachments.firstOrNull { it.localId == id }
-                ?: return@withLock
-            when (command.type) {
-                "attachment_remove" -> composers.remove(owner, id)
-                "attachment_retry" -> composers.retry(owner, id)
-                "attachment_pdf" -> {
-                    val pages = command.pages.toSet()
-                    if (attachment.type == "pdf" && attachment.importState == com.newoether.agora.model.AttachmentImportState.PROCESSING &&
-                        attachment.selectedPages == null && pages.isNotEmpty() && pages.all { it in 0 until (attachment.pageCount ?: 0) }) {
-                        composers.configurePdf(owner, id, pages)
-                    }
-                }
-                "attachment_video" -> {
-                    val frames = command.frameCount
-                    val interval = command.intervalMs
-                    if (attachment.type == "video" && attachment.importState == com.newoether.agora.model.AttachmentImportState.PROCESSING &&
-                        attachment.storage != com.newoether.agora.model.AttachmentStorage.LOCAL_SANDBOX_PENDING &&
-                        attachment.frameCount == null && frames != null && frames >= 2 && interval != null && interval in 0..Long.MAX_VALUE / 1000) {
-                        composers.configureVideo(owner, id, frames, interval)
-                    }
-                }
-            }
+            applyAttachmentCommand(command, composers, owner)
         } finally {
             actionId.value = command.actionId
         }
@@ -615,7 +609,7 @@ internal class WebUiChatSession(
             try {
                 val attachment = FileValidator.inspectAttachment(
                     "", AttachmentFiles.sanitizeFileName(fileName), mimeType, expectedSize,
-                    forcedType, allowLocalSandbox(),
+                    forcedType, attachmentPolicy?.invoke()?.available ?: allowLocalSandbox(),
                 ) ?: return@async HttpStatusCode.UnsupportedMediaType
                 withContext(Dispatchers.IO) {
                     val file = File(uploadDirectory, "att_webui_${java.util.UUID.randomUUID()}.upload").also {

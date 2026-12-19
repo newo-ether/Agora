@@ -141,8 +141,55 @@ class CollapsibleMessageBodyTest {
     }
 
     @Test
-    fun collapsedPixelsFadeToTheActualBackdropAndLeaveTheFooterClear() {
-        host { Box(Modifier.width(300.dp).height(600.dp).background(Color.Red)) }
+    fun readFullMessageSharesTheFadeAndOverlaysTheBoundedViewport() {
+        var opens = 0
+        compose.setContent {
+            drawingView = LocalView.current
+            CompositionLocalProvider(LocalLayoutDirection provides direction.value) {
+                MaterialTheme {
+                    Box(Modifier.background(Color.Blue).testTag("viewport")) {
+                        FullMessagePreview(onRead = { opens++ }) {
+                            Box(Modifier.width(300.dp).height(600.dp).background(Color.Red))
+                        }
+                    }
+                }
+            }
+        }
+        for (layoutDirection in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
+            compose.runOnIdle { direction.value = layoutDirection }
+            val viewport = bounds()
+            val action = compose.onNode(hasClickAction() and hasText("Read Full Message"))
+            val button = action.fetchSemanticsNode().boundsInRoot
+            assertEquals(320f, viewport.height, 0.1f)
+            assertEquals(viewport.left, button.left, 0.1f)
+            assertEquals(viewport.bottom - 24f, button.center.y, 0.1f)
+            action.assertTouchHeightIsEqualTo(48.dp)
+            assertPreviewFade()
+            action.performClick()
+        }
+        assertEquals(2, opens)
+    }
+
+    @Test
+    fun narrowReaderKeepsAShortSearchResultAboveTheWrappedButton() {
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.width(100.dp).testTag("viewport")) {
+                    FullMessagePreview(onRead = {}) {
+                        Text("Hit", Modifier.testTag("last-line"))
+                    }
+                }
+            }
+        }
+        val line = compose.onNodeWithTag("last-line").fetchSemanticsNode().boundsInRoot
+        val button = compose.onNode(hasClickAction() and hasText("Read Full Message"))
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("Expected a wrapped label: $button", button.height > 48f)
+        assertTrue("Line $line should clear the fade above $button", line.bottom <= button.top - 63f)
+        assertEquals(bounds().bottom, button.bottom, 0.1f)
+    }
+
+    private fun assertPreviewFade() {
         val collapsed = pixels()
         try {
             fun assertColor(y: Int, red: Float, blue: Float) {
@@ -156,7 +203,12 @@ class CollapsibleMessageBodyTest {
             assertColor(280, red = 0f, blue = 1f)
             assertColor(310, red = 0f, blue = 1f)
         } finally { collapsed.recycle() }
+    }
 
+    @Test
+    fun collapsedPixelsFadeToTheActualBackdropAndLeaveTheFooterClear() {
+        host { Box(Modifier.width(300.dp).height(600.dp).background(Color.Red)) }
+        assertPreviewFade()
         compose.onNodeWithText("Expand").performClick()
         val expanded = pixels()
         try {

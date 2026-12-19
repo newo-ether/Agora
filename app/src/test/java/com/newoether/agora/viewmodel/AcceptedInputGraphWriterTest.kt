@@ -93,17 +93,19 @@ class AcceptedInputGraphWriterTest {
             maxTokens = 640,
             lowContextModeEnabled = true,
         )
+        var shared: String? = null
         var insertedSettingsJson: String? = null
         var insertedPersistSnapshot: NewChatPersistEntity? = null
         coEvery {
             repository.createConversationRunWithMessages(
-                any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any(), any(), any(), any(),
             )
         } coAnswers {
             val messages = thirdArg<List<MessageEntity>>()
             val selections = arg<Map<String?, String>>(3)
             insertedSettingsJson = arg(5)
             insertedPersistSnapshot = arg(6)
+            arg<suspend (String) -> Unit>(8)(firstArg<com.newoether.agora.data.local.ChatEntity>().id)
             RunGraphCommit(messages, selections, emptyMap())
         }
 
@@ -126,6 +128,7 @@ class AcceptedInputGraphWriterTest {
                 ),
                 newConversationSettings = capturedSettings,
                 newChatPersistSnapshot = persistSnapshot,
+                onFirstInput = { shared = it },
             )
         )
 
@@ -137,6 +140,7 @@ class AcceptedInputGraphWriterTest {
             capturedSettings,
             Json.decodeFromString<ConversationSettings>(checkNotNull(insertedSettingsJson)),
         )
+        assertEquals("conversation", shared)
         assertEquals(persistSnapshot, insertedPersistSnapshot)
     }
 

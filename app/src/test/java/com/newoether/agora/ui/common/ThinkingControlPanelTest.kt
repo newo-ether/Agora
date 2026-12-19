@@ -50,6 +50,27 @@ class ThinkingControlPanelTest {
         }
     }
 
+    @Test fun toggleOnlyModelIgnoresSavedEffortAndSwitchesOffAndOn() {
+        var enabled by mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme {
+                ThinkingControlPanel(
+                    enabled = enabled, level = "high", budgetEnabled = false, budgetTokens = 4096,
+                    availableEfforts = emptyList(), budgetControlsEnabled = false,
+                    onEnabledChange = { enabled = it }, onLevelChange = { fail() },
+                    onBudgetEnabledChange = { fail() }, onBudgetTokensChange = { fail() },
+                )
+            }
+        }
+        compose.onNodeWithText("High").assertDoesNotExist()
+        compose.onNodeWithText("On").assertIsDisplayed()
+        compose.onNode(slider).assertDoesNotExist()
+        compose.onNode(isOn()).performClick()
+        compose.onNodeWithText("Off").assertIsDisplayed()
+        compose.onAllNodes(isOff() and isEnabled())[0].performClick()
+        compose.onNodeWithText("On").assertIsDisplayed()
+    }
+
     @Test fun unknownEffortCanBeSelectedByTouchWithoutInventingInitialSelection() {
         val changes = mutableListOf<String>()
         compose.setContent {

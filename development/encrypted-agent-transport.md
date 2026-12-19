@@ -35,7 +35,7 @@ safe merely because a server can emit authenticated framing metadata.
 
 ## Agora Conch retries
 
-Conch handshake GETs and read-only file/job requests silently use Agora's shared five-retry budget.
+Conch handshake GETs and read-only file/job requests silently use Agora's shared three-retry budget with five-second spacing.
 Read-only encrypted POST retries rebuild the complete envelope with fresh keys and nonce; never
 resend a previously accepted encrypted envelope. The safe list is file read/image/glob/grep,
 transfer capabilities/info/read/status, and job list/get. Mutating file/job requests and command stream opening retry only proven pre-connect

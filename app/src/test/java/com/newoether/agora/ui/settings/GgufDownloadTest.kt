@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.data.embeddingInput
 import com.newoether.agora.data.recommendedGgufs
 import java.io.File
@@ -21,7 +22,9 @@ class GgufDownloadTest {
             supported.map { it.modelId }.toSet())
         for (item in supported) {
             val extra = requireNotNull(item.projectorFile())
-            assertEquals(item.url.substringBeforeLast('/') + "/mmproj-F16.gguf", extra.url)
+            for (source in ModelDownloadSource.entries) {
+                assertEquals(item.url(source).substringBeforeLast('/') + "/mmproj-F16.gguf", extra.url(source))
+            }
             assertTrue(extra.size > 0 && extra.prefix.startsWith("mmproj_"))
             assertTrue(extra.sha256.matches(Regex("[a-f0-9]{64}")))
         }
@@ -71,7 +74,7 @@ class GgufDownloadTest {
         for (item in chat) {
             assertTrue(item.size > 0L)
             assertTrue(item.file.endsWith(".gguf") && !item.file.contains("mmproj"))
-            assertTrue(item.url.contains("/resolve/${item.revision}/"))
+            assertTrue(item.url(ModelDownloadSource.HUGGING_FACE).contains("/resolve/${item.revision}/"))
         }
     }
 
@@ -119,6 +122,30 @@ class GgufDownloadTest {
         }
     }
 
+    @Test fun mirrorResumesExistingBytesAndFetchesVisionAtTheSameRevision() = runBlocking {
+        val vision = "GGUF-vision".toByteArray()
+        val hash = MessageDigest.getInstance("SHA-256").digest(vision).joinToString("") { "%02x".format(it) }
+        val pair = model.copy(projector = model.projector!!.copy(size = vision.size.toLong(), sha256 = hash))
+        for (source in ModelDownloadSource.entries) {
+            val dir = temp.newFolder()
+            File(dir, pair.sha256 + ".part").writeText("GGUF")
+            val requests = mutableListOf<String>()
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                val request = chain.request()
+                requests.add(request.url.toString())
+                val main = requests.size == 1
+                assertEquals(if (main) "bytes=4-" else null, request.header("Range"))
+                Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(if (main) 206 else 200).message("OK")
+                    .apply { if (main) header("Content-Range", "bytes 4-11/12") }
+                    .body((if (main) bytes.drop(4).toByteArray() else vision).toResponseBody()).build()
+            }.build()
+            GgufDownload(dir, pair, client).fetchSelection(true, source) {}
+            val base = "https://${source.host}/${pair.repo}/resolve/${pair.revision}/"
+            assertEquals(listOf(base + pair.file, base + pair.projector!!.file), requests)
+        }
+    }
+
     @Test fun corruptPartNeverBecomesAModel() = runBlocking {
         val dir = temp.newFolder()
         val file = File(dir, model.sha256 + ".part")
@@ -142,6 +169,9 @@ class GgufDownloadTest {
         assertEquals("hi", embeddingInput(qwen.prefix, "hi", false))
         assertEquals("hi", embeddingInput("manual.gguf", "hi", true))
         for (item in recommendedGgufs) {
+            for (source in ModelDownloadSource.entries) {
+                assertEquals("https://${source.host}/${item.repo}/resolve/${item.revision}/${item.file}", item.url(source))
+            }
             assertTrue(item.sha256.matches(Regex("[a-f0-9]{64}")))
             assertTrue(item.revision.matches(Regex("[a-f0-9]{40}")))
         }

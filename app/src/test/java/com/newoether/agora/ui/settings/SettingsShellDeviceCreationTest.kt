@@ -29,7 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -104,7 +104,7 @@ class SettingsShellDeviceCreationTest {
         }
         every { viewModel.emitSnackbar(any(), any(), any()) } returns Unit
         compose.setContent {
-            val context = LocalContext.current
+            val resources = LocalResources.current
             strings = listOf(
                 R.string.shell_remove_device,
                 R.string.shell_device_host, R.string.shell_device_port, R.string.shell_device_user,
@@ -114,7 +114,7 @@ class SettingsShellDeviceCreationTest {
                 R.string.unsaved_changes_keep_editing, R.string.edit, R.string.img_save_failed,
                 R.string.shell_ssh_verify_host_key, R.string.shell_ssh_verify_title,
                 R.string.shell_ssh_import_private_key, R.string.shell_ssh_private_key_read_failed,
-            ).associateWith { context.getString(it) }
+            ).associateWith { resources.getString(it) }
             CompositionLocalProvider(
                 LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = reducedMotion),
                 LocalSettingsScrollRetention provides retention,
@@ -651,9 +651,9 @@ class SettingsShellDeviceCreationTest {
         var importLabel = ""
         var errorLabel = ""
         compose.setContent {
-            val context = LocalContext.current
-            importLabel = context.getString(R.string.shell_ssh_import_private_key)
-            errorLabel = context.getString(R.string.shell_ssh_private_key_read_failed)
+            val resources = LocalResources.current
+            importLabel = resources.getString(R.string.shell_ssh_import_private_key)
+            errorLabel = resources.getString(R.string.shell_ssh_private_key_read_failed)
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides object : ActivityResultRegistryOwner {
                 override val activityResultRegistry = pickerRegistry
             }) {

@@ -1,9 +1,10 @@
 package com.newoether.agora.speech
 
-import android.content.Context
+import com.newoether.agora.data.ThinkingSoundMode
 import com.newoether.agora.data.TextToSpeechConfig
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -14,22 +15,17 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Fills the silence between "request sent" and "first spoken word" with one short spoken
- * acknowledgement, synthesized in the voice the user already configured.
- *
- * Three responsibilities only: pick a line, obtain its audio from the shared [audio] cache (which
- * may already hold pre-generated lines), and play it. It owns a private [PcmAudioPlayer] so the
- * filler never enters the reply's playback queue and never counts toward what has been read aloud.
+ * One delay for the tone and the spoken line. End the short clip on its own player so it can
+ * drain while the reply queue is still empty. Neither clip counts as spoken reply content.
  */
 internal class LatencyFiller(
-    context: Context,
+    private val player: PcmAudioPlayer,
     private val audio: LatencyFillerAudio,
     private val scope: CoroutineScope,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
     /** Mirrors the reply's playback flag so the VAD never mistakes filler echo for the user. */
     private val onPlaybackActive: (Boolean) -> Unit = {},
 ) {
-    private val appContext = context.applicationContext
-    private val player = PcmAudioPlayer(appContext, communicationMode = true)
     private val lock = Any()
     private var delayJob: Job? = null
     private var fillJob: Job? = null
@@ -44,20 +40,37 @@ internal class LatencyFiller(
     @Volatile
     private var playing = false
 
-    /** Waits [delayMs], then fills once if [gate] still says the user is really waiting. */
+    /** Read the current choice at the deadline, only if the turn still needs a waiting cue. */
     fun startAfter(
         config: TextToSpeechConfig,
         languageTag: String,
         delayMs: Long,
-        gate: () -> Boolean,
+        modeIfWaiting: () -> ThinkingSoundMode,
     ) {
-        synchronized(lock) {
-            delayJob?.cancel()
-            delayJob = scope.launch {
-                delay(delayMs)
-                if (gate()) start(config, languageTag)
+        val pending = scope.launch(start = CoroutineStart.LAZY) {
+            delay(delayMs)
+            val mode = modeIfWaiting()
+            synchronized(lock) {
+                // A reply, interruption or newer turn may have retired this delay already.
+                if (delayJob !== coroutineContext[Job]) return@launch
+                delayJob = null
+                if (mode != ThinkingSoundMode.OFF && fillJob?.isActive != true) {
+                    fillJob = coroutineContext[Job]
+                } else return@launch
+            }
+            try {
+                if (mode == ThinkingSoundMode.CHIME) playTone() else runFill(config, languageTag)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                DebugLog.w(TAG, "Filler failed", error)
             }
         }
+        synchronized(lock) {
+            delayJob?.cancel()
+            delayJob = pending
+        }
+        pending.start()
     }
 
     /**
@@ -74,35 +87,11 @@ internal class LatencyFiller(
             while (playing) delay(AWAIT_POLL_MS)
         }
     }
-    /**
-     * Drops the configured wait when it has not started yet; a fill already beginning its line is left to finish.
-     */
-    fun dropPending() {
-        val pending = synchronized(lock) {
-            // An active fill is a child of the wait below it, so cancelling that would kill the fill.
-            if (fillJob?.isActive == true) return
-            val job = delayJob
-            delayJob = null
-            job
-        }
-        pending?.cancel()
-    }
 
-    /** Starts one fill. A second call while one is running is ignored (at most one at a time). */
-    private fun start(config: TextToSpeechConfig, languageTag: String) {
-        // Launched lazy so the job cannot run before [fillJob] points at it.
-        val job = scope.launch(start = CoroutineStart.LAZY) {
-            runCatching { runFill(config, languageTag) }
-                .onFailure { if (it !is CancellationException) DebugLog.w(TAG, "Filler failed", it) }
-        }
-        synchronized(lock) {
-            if (fillJob?.isActive == true) {
-                job.cancel()
-                return
-            }
-            fillJob = job
-            job.start()
-        }
+    /** The delay and the committed clip have disjoint ownership under the same lock. */
+    fun dropPending() {
+        val pending = synchronized(lock) { delayJob.also { delayJob = null } }
+        pending?.cancel()
     }
 
     /** Stops the pending delay and any playback, dropping the rest of the line immediately. */
@@ -118,16 +107,18 @@ internal class LatencyFiller(
         player.stopNow()
     }
 
+    private suspend fun playTone() {
+        val rate = LatencyFillerAudio.TONE_SAMPLE_RATE
+        playPcm(VoiceSpectrumAnalyzer.generateThinkingChimePcm16(rate), rate)
+    }
+
     private suspend fun runFill(config: TextToSpeechConfig, languageTag: String) {
         val text = selectText(languageTag)
         // The 300 ms lookup reads the cache and otherwise writes a fresh take.
-        val wav = withContext(Dispatchers.IO) { audio.obtainAudio(config, languageTag, text) }
+        val wav = withContext(io) { audio.obtainAudio(config, languageTag, text) }
         if (wav == null) {
             DebugLog.voiceStage("filler tone only lang=$languageTag")
-            playPcm(
-                VoiceSpectrumAnalyzer.generateThinkingChimePcm16(LatencyFillerAudio.TONE_SAMPLE_RATE),
-                LatencyFillerAudio.TONE_SAMPLE_RATE,
-            )
+            playTone()
             return
         }
         DebugLog.voiceStage("filler speak lang=$languageTag text=${text.length}chars")
@@ -164,7 +155,7 @@ internal class LatencyFiller(
         playing = true
         onPlaybackActive(true)
         try {
-            withContext(Dispatchers.IO) {
+            withContext(io) {
                 player.reset()
                 player.writePcm16(bytes, offset, length, sampleRate)
                 player.finishAndRelease()

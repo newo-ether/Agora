@@ -99,14 +99,15 @@ class McpNetworkRetryTest {
     }
 
     @Test
-    fun toolCallReplaysOnlyWhenTheServerNeverAnswered() = runTest {
-        respond = { method, count, _ ->
-            if (method == "tools/call" && count < 3) {
-                throw java.io.IOException("unexpected end of stream on http://quantum:8931/...")
-            }
+    fun toolCallDoesNotReplayAmbiguousOrHttpFailures() = runTest {
+        for (failure in listOf(EOFException(), NetworkHttpException(503, null, "Busy"),
+            java.io.IOException("unexpected end of stream"))) {
+            attempts.clear()
+            respond = { method, _, _ -> if (method == "tools/call") throw failure }
+            try { client.callTool("navigate", buildJsonObject {}); fail("Expected failure") }
+            catch (actual: java.io.IOException) { assertSame(failure, actual) }
+            assertEquals(1, attempts["tools/call"])
         }
-        client.callTool("navigate", buildJsonObject {})
-        assertEquals(3, attempts["tools/call"])
 
         attempts.clear()
         respond = { method, _, progress ->

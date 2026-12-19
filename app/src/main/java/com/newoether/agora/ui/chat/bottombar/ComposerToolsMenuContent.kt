@@ -19,12 +19,56 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.model.ResolvedThinking
 import com.newoether.agora.ui.common.openAiServiceTierShortLabel
 import com.newoether.agora.ui.common.thinkingControlShortLabel
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
+
+@Composable
+internal fun ThinkingMenuItem(
+    thinking: ResolvedThinking,
+    onToggle: (Boolean) -> Unit,
+    onOpenSheet: () -> Unit,
+) {
+    val hasEfforts = thinking.capability.supportsEffort
+    val canToggle = thinking.capability.canDisableThinking || !thinking.enabled
+    AgoraDropdownMenuItem(
+        enabled = hasEfforts || canToggle,
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(R.drawable.neurology_24), null, Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(stringResource(R.string.thinking))
+                    Text(
+                        text = thinkingControlShortLabel(
+                            thinking.enabled, thinking.effort,
+                            budgetEnabled = thinking.budgetTokens != null,
+                            budgetTokens = thinking.budgetTokens ?: 0,
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        trailingIcon = {
+            Switch(
+                checked = thinking.enabled,
+                onCheckedChange = onToggle,
+                enabled = canToggle,
+                modifier = Modifier.scale(0.7f),
+            )
+        },
+        onClick = {
+            if (hasEfforts) onOpenSheet() else onToggle(!thinking.enabled)
+        },
+    )
+}
 
 /** Ordinary chat's existing rows; visibility and sheet state remain owned by ChatBottomBar. */
 @Composable
@@ -35,12 +79,8 @@ internal fun ComposerToolsMenuContent(
     showLowContextMode: Boolean,
     lowContextModeEnabled: Boolean,
     onLowContextModeToggle: (Boolean) -> Unit,
-    thinkingEnabled: Boolean,
-    thinkingLevel: String,
-    thinkingBudgetEnabled: Boolean,
-    thinkingBudgetTokens: Int,
+    thinking: ResolvedThinking,
     onThinkingToggle: (Boolean) -> Unit,
-    thinkingCanDisable: Boolean,
     selectedProvider: String,
     isModelValid: Boolean,
     codeExecutionEnabled: Boolean,
@@ -96,39 +136,10 @@ internal fun ComposerToolsMenuContent(
             onClick = { onLowContextModeToggle(!lowContextModeEnabled) },
         )
     }
-    AgoraDropdownMenuItem(
-        text = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(androidx.compose.ui.res.painterResource(id = com.newoether.agora.R.drawable.neurology_24), null, modifier = Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp))
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(stringResource(R.string.thinking))
-                    Text(
-                        text = thinkingControlShortLabel(
-                            thinkingEnabled,
-                            thinkingLevel,
-                            thinkingBudgetEnabled,
-                            thinkingBudgetTokens
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        },
-        trailingIcon = {
-            Switch(
-                checked = thinkingEnabled,
-                onCheckedChange = { onThinkingToggle(it) },
-                enabled = thinkingCanDisable || !thinkingEnabled,
-                modifier = Modifier.scale(0.7f)
-            )
-        },
-        onClick = {
-            activeMenu = null
-            showThinkingSheet = true
-        }
-    )
+    ThinkingMenuItem(thinking, onThinkingToggle) {
+        activeMenu = null
+        showThinkingSheet = true
+    }
     val isGemini = selectedProvider.equals("google", ignoreCase = true) && isModelValid
     if (isGemini) {
         AgoraDropdownMenuItem(
@@ -218,7 +229,7 @@ internal fun ComposerToolsMenuContent(
         )
     }
     if (openAiWebSearchAvailable && isModelValid) {
-        val needsThinking = deepSeekSearch && !thinkingEnabled
+        val needsThinking = deepSeekSearch && !thinking.enabled
         NativeSearchMenuItem(
             checked = openAiWebSearchEnabled && !needsThinking,
             provider = if (deepSeekSearch) "DeepSeek" else "OpenAI",

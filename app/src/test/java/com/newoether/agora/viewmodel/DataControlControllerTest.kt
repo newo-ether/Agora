@@ -7,6 +7,8 @@ import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.util.DebugLog
+import io.mockk.Called
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerifyOrder
@@ -29,12 +31,36 @@ class DataControlControllerTest {
     fun `backup due checks propagate settings cancellation`() = runTest {
         val settings = mockk<com.newoether.agora.data.SettingsManager>()
         val cancelled = kotlinx.coroutines.CancellationException("settings cancelled")
-        every { settings.autoBackupEnabled } returns kotlinx.coroutines.flow.flow { throw cancelled }
+        val store = mockk<com.newoether.agora.data.SettingsBackupPreferenceStore>()
+        every { settings.backupPreferenceStore } returns store
+        coEvery { store.snapshot() } throws cancelled
         val manager = AutoBackupManager(mockk(), settings, mockk(), mockk())
         try {
             assertEquals(cancelled, runCatching { manager.isBackupDue() }.exceptionOrNull())
             assertEquals(cancelled, runCatching { manager.checkAndBackup() }.exceptionOrNull())
         } finally {
+            manager.destroy()
+        }
+    }
+
+    @Test
+    fun failedSnapshotNeverUsesTheDestinationOrRecordsSuccess() = runTest {
+        val settings = mockk<com.newoether.agora.data.SettingsManager>()
+        val store = mockk<com.newoether.agora.data.SettingsBackupPreferenceStore>()
+        every { settings.backupPreferenceStore } returns store
+        val error = java.io.IOException("unavailable")
+        coEvery { store.snapshot() } throws error
+        val context = mockk<android.content.Context>()
+        val manager = AutoBackupManager(context, settings, mockk(), mockk())
+        io.mockk.mockkObject(DebugLog)
+        try {
+            every { DebugLog.e("AutoBackup", any(), error) } just Runs
+            assertEquals(error, runCatching { manager.isBackupDue() }.exceptionOrNull())
+            assertEquals(BackupResult.FAILED, manager.checkAndBackup())
+            verify { context wasNot Called }
+            io.mockk.coVerify(exactly = 0) { settings.saveLastBackupTimestamp(any()) }
+        } finally {
+            io.mockk.unmockkObject(DebugLog)
             manager.destroy()
         }
     }

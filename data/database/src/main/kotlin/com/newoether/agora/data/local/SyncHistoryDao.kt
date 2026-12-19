@@ -1,0 +1,189 @@
+package com.newoether.agora.data.local
+
+import androidx.room.Dao
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Upsert
+import com.newoether.agora.model.MessageStatus
+import com.newoether.agora.model.Participant
+
+// A null association is a permanent barrier. Never cascade-delete a root on local deletion.
+@Entity(
+    tableName = "sync_roots",
+    foreignKeys = [ForeignKey(
+        entity = ChatEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["conversationId"],
+        onDelete = ForeignKey.SET_NULL,
+    )],
+    indices = [Index(value = ["conversationId"], unique = true), Index(value = ["pair"])],
+)
+data class SyncRoot(
+    @PrimaryKey val root: String,
+    val pair: String,
+    val conversationId: String?,
+    @ColumnInfo(defaultValue = "0") val full: Boolean = false,
+)
+
+// Retain the exact authenticated JSON on re-export across runtimes. Removing the message
+// also drops the payload. ID-only barriers remain in sync_facts.
+@Entity(
+    tableName = "sync_details",
+    primaryKeys = ["root", "localId"],
+    foreignKeys = [ForeignKey(
+        entity = MessageEntity::class, parentColumns = ["id"], childColumns = ["localId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index(value = ["localId"])],
+)
+data class SyncDetail(
+    val root: String,
+    val localId: String,
+    val fingerprint: String,
+    val wire: String,
+)
+
+// Facts are immutable. In particular a local branch disappearing must not let a replay insert
+// it again. Keep the commitment even if the original Run or message has disappeared.
+@Entity(
+    tableName = "sync_facts",
+    primaryKeys = ["root", "kind", "wireId"],
+    indices = [Index(value = ["root", "kind", "localId"], unique = true)],
+)
+data class SyncFact(
+    val root: String,
+    val kind: String,
+    val wireId: String,
+    val localId: String,
+    val digest: String,
+)
+
+// Read only eligible fields. Thoughts, usage details and serialized provider data can be large.
+data class SyncMessageRow(
+    val id: String,
+    val parentId: String?,
+    val runId: String,
+    val runSequence: Long,
+    val participant: Participant,
+    val status: MessageStatus,
+    val timestamp: Long,
+    val text: String,
+    val modelName: String?,
+    val toolCallJson: String?,
+    val images: List<String>,
+    val attachmentMeta: String?,
+    val thoughts: String?,
+    val thoughtTitle: String?,
+    val thoughtTimeMs: Long?,
+    val tokenCount: Int,
+    val consumedAtPass: Int?,
+)
+
+data class ShareStamp(val conversationId: String, val root: String, val full: Boolean, val dataChangedAt: Long)
+
+@Dao
+interface SyncHistoryDao : SyncLifecycleDao {
+    @Query("""
+        SELECT c.id AS conversationId, s.root, s.full, c.dataChangedAt
+        FROM sync_roots s JOIN conversations c ON c.id = s.conversationId
+        WHERE s.pair = :pair AND $VISIBLE_ALIASED_CONVERSATION ORDER BY s.root
+    """)
+    fun watchShares(pair: String): kotlinx.coroutines.flow.Flow<List<ShareStamp>>
+
+    @Query("SELECT * FROM sync_roots WHERE pair = :pair AND conversationId IS NOT NULL " +
+        "AND root NOT IN (SELECT root FROM sync_lifecycle WHERE mode NOT IN ('active','paused')) ORDER BY root")
+    suspend fun active(pair: String): List<SyncRoot>
+
+    @Query("UPDATE sync_roots SET full = 1 WHERE pair = :pair AND conversationId IS NOT NULL AND full = 0")
+    suspend fun includeSharedHistory(pair: String): Int
+
+    @Query("SELECT * FROM sync_roots WHERE root = :root")
+    suspend fun binding(root: String): SyncRoot?
+
+    @Query("SELECT * FROM sync_roots WHERE conversationId = :id")
+    suspend fun local(id: String): SyncRoot?
+
+    @Insert
+    suspend fun bind(row: SyncRoot)
+
+    @Query("UPDATE sync_roots SET full = 1 WHERE root = :root AND conversationId IS NOT NULL")
+    suspend fun upgrade(root: String): Int
+
+    @Query("SELECT * FROM sync_details WHERE root = :root")
+    suspend fun details(root: String): List<SyncDetail>
+
+    @Upsert
+    suspend fun rememberDetails(details: List<SyncDetail>)
+
+    @Query("DELETE FROM sync_details WHERE root IN (SELECT root FROM sync_roots WHERE conversationId IS NULL)")
+    suspend fun purgeRetiredDetails()
+
+    @Query("UPDATE sync_roots SET conversationId = NULL WHERE pair = :pair AND conversationId = :id")
+    suspend fun retire(pair: String, id: String)
+
+    @Query("UPDATE sync_roots SET conversationId = NULL WHERE pair = :pair AND conversationId IS NOT NULL")
+    suspend fun retirePair(pair: String)
+
+    @Query("UPDATE sync_roots SET conversationId = NULL WHERE conversationId IS NOT NULL")
+    suspend fun retireOrphanedBindings()
+
+    // The sole credential was explicitly forgotten. Keep permanent sync_roots barriers and
+    // empty placeholders, but release the retained local graphs from the visibility filter.
+    @Query("DELETE FROM sync_lifecycle WHERE mode IN ('active','paused','trash','recovery','removed','reopening')")
+    suspend fun detachLostIdentityState()
+
+    @Query("SELECT * FROM sync_facts WHERE root = :root")
+    suspend fun facts(root: String): List<SyncFact>
+
+    // Free the local key for a new immutable revision without losing the old wire barrier.
+    @Query("UPDATE sync_facts SET localId = 'retired:' || wireId WHERE root = :root AND wireId IN (:ids)")
+    suspend fun detachFacts(root: String, ids: List<String>)
+
+    @Query("DELETE FROM sync_details WHERE root = :root AND localId IN (:ids)")
+    suspend fun clearDetails(root: String, ids: List<String>)
+
+    @Insert
+    suspend fun remember(facts: List<SyncFact>)
+
+    @Query("SELECT count(*) FROM runs WHERE conversationId = :id")
+    suspend fun runCount(id: String): Int
+
+    @Query("SELECT count(*) FROM messages WHERE conversationId = :id")
+    suspend fun messageCount(id: String): Int
+
+    @Query("""
+        SELECT coalesce(sum(length(cast(text AS BLOB)) + coalesce(length(cast(modelName AS BLOB)), 0)), 0)
+        FROM messages WHERE conversationId = :id
+    """)
+    suspend fun payloadSize(id: String): Long
+
+    @Query("""
+        SELECT count(*) FROM messages WHERE conversationId = :id AND
+        (images NOT IN ('', '[]') OR attachmentMeta IS NOT NULL OR sourceJson IS NOT NULL)
+    """)
+    suspend fun unsupportedCount(id: String): Int
+
+    @Query("SELECT coalesce(sum(length(cast(toolCallJson AS BLOB))), 0) FROM messages WHERE conversationId = :id")
+    suspend fun segmentBytes(id: String): Long
+
+    @Query("""
+        SELECT coalesce(sum(length(cast(images AS BLOB)) +
+            coalesce(length(cast(attachmentMeta AS BLOB)), 0) +
+            coalesce(length(cast(thoughts AS BLOB)), 0) +
+            coalesce(length(cast(thoughtTitle AS BLOB)), 0)), 0)
+        FROM messages WHERE conversationId = :id
+    """)
+    suspend fun extraBytes(id: String): Long
+
+    @Query("""
+        SELECT id, parentId, runId, runSequence, participant, status, timestamp, text, modelName, toolCallJson,
+               images, attachmentMeta, thoughts, thoughtTitle, thoughtTimeMs, tokenCount, consumedAtPass
+        FROM messages WHERE conversationId = :id ORDER BY id
+    """)
+    suspend fun messages(id: String): List<SyncMessageRow>
+}

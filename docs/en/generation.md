@@ -35,3 +35,13 @@ when processing starts. Remote-session images preserve their original received b
 ## Related settings
 
 Context budgeting and Compact are configured separately under [Context](context.md). Automatic titles use [Title Generation](title-generation.md), and image-specific defaults use [Image Generation](image-generation.md).
+
+## Attachments
+
+Choose separate defaults for photos, videos, PDFs and other files in **Generation → Attachments**.
+Long-press a draft thumbnail to change how that item is sent. In WebUI you can also right-click
+or press Shift+F10. Tap or left-click to preview.
+An embedded video sends still frames without audio. An embedded PDF sends the selected pages as images.
+A sandbox link sends the path and file information. Tools can read the entire original, including
+unselected pages and audio. If sandbox access changes, resolve any flagged attachments before sending.
+Turning off the sandbox preserves your preferences and limits new attachments to supported inline content.

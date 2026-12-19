@@ -96,8 +96,7 @@ class SystemPromptHtmlPreviewEditorTest {
     @Test fun plainAndVisualShareOneDocumentAndSaveStructuredItems() {
         showEditor(entry(listOf(text("Keep {{time}} literal "))))
         compose.onAllNodes(hasSetTextAction())[1].performTextReplacement("""\{{time}} {{memory_catalog}}""")
-        compose.onNodeWithText("Plain Text").assertExists()
-        compose.onAllNodes(isToggleable()).onFirst().performClick()
+        compose.onNodeWithText("Plain Text").assertIsNotSelected().performClick().assertIsSelected()
         compose.onNodeWithContentDescription("Save").performClick()
         compose.runOnIdle {
             assertEquals(listOf("{{time}} ", "memory_catalog"), saves.single().systemItems.map { it.value })
@@ -109,9 +108,10 @@ class SystemPromptHtmlPreviewEditorTest {
         for ((tab, label) in listOf("User" to "User Message", "Assistant" to "Assistant Reply")) {
             compose.onNodeWithText(tab).performClick()
             compose.onNodeWithText("[$label]", substring = true).assertExists()
-            compose.onAllNodes(isToggleable()).onFirst().performClick()
+            val plain = compose.onNodeWithText("Plain Text")
+            plain.assertIsNotSelected().performClick().assertIsSelected()
             compose.onNode(hasSetTextAction() and hasText("{{prompt}}", substring = true)).assertExists()
-            compose.onAllNodes(isToggleable()).onFirst().performClick()
+            plain.performClick().assertIsNotSelected()
         }
         compose.onNodeWithContentDescription("Save").performClick()
         compose.runOnIdle {

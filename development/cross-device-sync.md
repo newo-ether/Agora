@@ -1,0 +1,126 @@
+# Cross-device conversation history
+
+The cross-project product, transport and acceptance contracts are maintained
+under AgoraDesktop development in crdt-sync.md, e2e-transport.md and
+sync-implementation-plan.md. The repository-local contract here owns Android
+integration. External agent sessions remain separate.
+
+## Offline graph projection
+
+The pure core:model HistoryReplica consumes verified facts for a single root
+incarnation. IDs and immutable payload commitments are lowercase hex encodings
+of 32 bytes. A message refers to its real parent or to no parent. The digest
+commits to immutable application data. No text comparison or local database
+row ID establishes identity. The projection is independent of causal edit
+ordering and transport. Validate authorization and payload commitments before
+constructing facts. A closed root is never reopened.
+
+Merge by set union. Keep incompatible definitions of one message quarantined
+with dependent nodes. Keep incomplete chains pending and cycles quarantined.
+Branch removal hides only that subtree, including late descendants. Preserve
+hidden facts for recovery classification. Sorted IDs give a stable sibling
+order. They imply no timeline order across different parents. No projection
+writes Room, changes the selected path or triggers any execution.
+
+Test resources include the same sync-graph-v1.json as AgoraDesktop development.
+Its short numeric aliases expand to fixed-width hexadecimal IDs. Test bodies
+are committed as UTF-8 SHA-256. These aliases and bodies are test notation
+only. Verify fixture bytes and expected partitions together before integration.
+
+## Integration boundaries
+
+Room remains the graph authority. Inbound history cannot own a local live Run
+or call admission, automation or completion. Future adapters must commit local
+changes and pending replication together, and inbound history and applied
+frontiers together. Do not load entire histories during startup. Direct
+Dispatch requires separate authenticated admission. No provider, network,
+credential store or schema dependency belongs in the pure projection.
+
+## Two-device text prototype
+
+Room schema 53 adds only pair-scoped root bindings and immutable ID
+commitments. Existing chats and restored archives receive no grants.
+The database module owns RoomSyncStore. The transport supplies an authenticated
+pair identity and checks that it is still current before every exchange.
+The store maps portable IDs to fresh local IDs on receipt, validates both
+ancestry graphs independently and adds terminal Runs and messages through the
+ordinary Room DAOs in a single transaction with their identity mappings.
+Neither local credentials, pending work nor the current branch cursor travel.
+Only initial creation imports a title. Existing titles and branch selections
+remain local. The full settled graph is the durable retry source for this
+prototype. A later incremental transport must preserve the atomicity requirements
+above when introducing a separate outbox.
+
+Each direction sends at most 128 distinct roots per authenticated exchange.
+More active grants use later exchanges, rotating by root ID after each
+attempt even if the attempt fails. Reusing a cached receipt requires a
+current binding, and an omitted root has no implied receipt. The wire format
+is unchanged so an older peer can refuse grants over its storage limit.
+
+A text-only snapshot is bounded to 256 Runs,
+512 messages and 384 KiB of portable text. The store checks local media,
+automation and unsupported segments before admitting a share. It pauses a
+busy, oversized or incompatible root independently. Local deletion or
+unsharing permanently retires the original binding. Forgetting a peer
+retires all that pair's bindings while retaining local chats. The original text-only format requires a fresh grant
+after rewriting history. Both current peers use the full format below.
+
+RoomSyncStoreTest covers migration from 52, durable replay across restart,
+concurrent branches on two stores, rollback after a forced write failure,
+busy and malformed input, peer isolation and explicit re-sharing.
+
+## Full conversation history
+
+Devices lists the local phone and paired computer. Both endpoints display
+the desktop address and an eight-character prefix of the phone device ID.
+System device names stay local. The peer switch pauses or resumes exchange.
+Each conversation switch updates sharing directly. Forgetting the paired
+device still requires a separate confirmation.
+
+Sync New Chats starts off independently on each device. Enabling it affects
+only future ordinary chats. The New Chat menu shows the audience and lets
+you override it for this draft. The title bar and welcome message contain
+no device label. The first accepted input and the full-history grant commit
+in one transaction. A pause or a different pairing requires reviewing an existing
+shared draft. A network outage preserves the selection. The drawer offers
+sharing controls and per-chat details with retry.
+
+In full history, rewriting an exported generation creates a new portable
+branch and preserves earlier history on the peer. A locally removed branch
+and subsequent descendants stay excluded on replay. Other branches remain
+eligible. Shared Trash and synchronized deletion are deferred.
+
+Room schema 54 adds an explicit full-history grant and a record of the
+validated representation for each shared message with extra content.
+All active grants include full history. The service promotes legacy text
+grants for the current pair before its first exchange, preserving root IDs
+and leaving paused devices offline. A fresh root from an authenticated peer starts
+as a new local conversation. A retired binding stays retired.
+
+Full history covers all settled branches, tool calls and results, thoughts,
+citations, compact rows and supported attachments. Each endpoint remaps
+protocol row IDs, tool-round links and attachment references into its own
+namespace. Imported runs have terminal status and no active slot. Import
+never invokes tools, resumes jobs or installs provider continuation state.
+The local projection strips tool targets, signatures and raw provider state
+and filters recognizable credentials and local paths in tool fields. The
+user's message text and attached files are shared content and may themselves
+contain sensitive information.
+
+Only app-managed bytes are eligible. The importer's filesDir previews must
+match the exact `img_<UUID>.img` format. Canonical-path, regular-file and
+size checks still apply. The wire representation uses
+`agora-media:<sha256>`. A received file must match its declared hash and
+length before a local message can reference it. The receiver reuses a
+verified match in the same conversation or creates a new private file.
+Rollback removes files owned solely by the failed import. Message details
+retain their validated wire representation across retries while the local
+projection is unchanged, including JSON escaping differences between peers.
+
+One full root allows 4,096 runs, 8,192 messages, 12 MiB of text and details,
+and 1,024 distinct files of up to 128 MiB each and 512 MiB combined. Android
+also bounds each materialized message payload to 1,500,000 bytes for SQLite
+cursor safety. Active generations, unsupported content or missing managed
+bytes pause the affected root. FullRoomSyncTest exercises automatic scope migration,
+historical tool rows, verified media, duplicate delivery, credential filtering
+and rollback.

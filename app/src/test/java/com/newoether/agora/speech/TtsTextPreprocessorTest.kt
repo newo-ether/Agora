@@ -6,6 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TtsTextPreprocessorTest {
+    @Test fun onlyAnExactSourceQueryParameterSuppressesDescriptiveLabels() {
+        fun read(query: String) = TtsTextPreprocessor.prepareForSpeech(
+            "查看([操作手册](https://example.org/topic_(A)?$query))了解详情。",
+        )
+        assertEquals("查看了解详情。", read("q=1&utm_source=chatgpt.com&x=2"))
+        for (other in listOf("next=utm_source=chatgpt.com", "utm_source=chatgpt.com.au",
+            "next=%26utm_source=chatgpt.com", "q=1#utm_source=chatgpt.com")) {
+            assertEquals("查看(操作手册)了解详情。", read(other))
+        }
+    }
+
     @Test fun citationDoesNotConsumeTheBracesFollowingIt() {
         val text = "Hello:contentReference[oaicite:23]{index=12}{world}"
         assertEquals("Hello{world}", TtsTextPreprocessor.prepareForSpeech(text))

@@ -1,0 +1,169 @@
+package com.newoether.agora.sync
+
+import com.newoether.agora.model.sync.SyncChat
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.io.RandomAccessFile
+import java.security.MessageDigest
+
+private const val CHUNK = 262144
+private val partialName = Regex("[a-f0-9]{64}\\.part")
+
+// These uncommitted files are private to one pairing. Never sweep the media library.
+internal fun pruneIncoming(directory: File, keep: Set<String> = emptySet()) {
+    if (!directory.isDirectory || java.nio.file.Files.isSymbolicLink(directory.toPath())) return
+    directory.listFiles()?.forEach { partial ->
+        if (partialName.matches(partial.name) && partial.name !in keep &&
+            java.nio.file.Files.isRegularFile(partial.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)
+        ) partial.delete()
+    }
+}
+private fun size(total: Long, offset: Long) = minOf(CHUNK.toLong(), total - offset).toInt()
+
+// Resume only the contiguous prefix that still matches the signed index.
+internal fun verifyPrefix(file: RandomAccessFile, length: Long, hashes: List<ByteArray>): Int {
+    file.seek(0)
+    var index = 0
+    while (index < hashes.size) {
+        val count = size(length, file.filePointer)
+        if (file.length() - file.filePointer < count) break
+        val data = ByteArray(count).also(file::readFully)
+        if (!hash(data).contentEquals(hashes[index])) {
+            file.seek(file.filePointer - count)
+            break
+        }
+        index++
+    }
+    file.setLength(file.filePointer)
+    return index
+}
+
+internal class PeerMedia(
+    private val profile: PhoneProfile,
+    private val input: InputStream,
+    private val output: OutputStream,
+    private val staging: File?,
+    private val progress: (String, String) -> Unit,
+    private val cached: suspend (String) -> SyncChat?,
+) {
+    suspend fun sendTree(id: ByteArray, body: ByteArray, allowed: suspend () -> Boolean) {
+        for (offset in body.indices step CHUNK) {
+            require(allowed())
+            output.packet(listOf(10, id, offset, body.copyOfRange(offset, minOf(body.size, offset + CHUNK))))
+        }
+    }
+
+    fun receiveTree(id: ByteArray, descriptor: ByteArray): ByteArray {
+        val header = fields(unpack(descriptor), 2)
+        val length = header[1] as Long
+        require(length in 1L..TREE_LIMIT.toLong())
+        val body = ByteArray(length.toInt())
+        for (offset in body.indices step CHUNK) {
+            val part = fields(input.packet(), 4)
+            expect(part[0], 10)
+            expect(part[1], id)
+            expect(part[2], offset)
+            bytes(part[3], size(length, offset.toLong())).copyInto(body, offset)
+        }
+        expect(hash(body), bytes(header[0]))
+        return body
+    }
+
+    suspend fun serveFiles(chat: SyncChat, edit: ByteArray, allowed: suspend () -> Boolean): Fields {
+        val files = chat.blobs.associateBy { it.hash }.toMutableMap()
+        while (true) {
+            val request = input.packet()
+            if (request.first() != 11L) return request
+            val digest = bytes(fields(request, 3)[2])
+            expect(request, listOf(11, edit, digest))
+            require(allowed())
+            val blob = requireNotNull(files.remove(digest.hex()))
+            progress(chat.root, "Transferring attachments")
+            RandomAccessFile(blob.path, "r").use { file ->
+                require(file.length() == blob.size)
+                val hashes = mutableListOf<ByteArray>()
+                val sha = MessageDigest.getInstance("SHA-256")
+                while (file.filePointer < blob.size) {
+                    val data = ByteArray(size(blob.size, file.filePointer)).also(file::readFully)
+                    sha.update(data)
+                    hashes.add(hash(data))
+                }
+                expect(sha.digest(), digest)
+                val manifest = profile.record(4, edit, nonce(), digest, blob.size, hashes)
+                val manifestId = hash(pack(manifest))
+                output.packet(listOf(7, manifest))
+                val resume = fields(input.packet(), 3)
+                val start = resume[2] as Long
+                expect(resume, listOf(12, manifestId, start))
+                require(start in 0L..hashes.size.toLong())
+                file.seek(minOf(start * CHUNK, blob.size))
+                for (i in start.toInt() until hashes.size) {
+                    require(allowed())
+                    val data = ByteArray(size(blob.size, file.filePointer)).also(file::readFully)
+                    expect(hash(data), hashes[i])
+                    output.packet(listOf(13, manifestId, i, data))
+                }
+            }
+        }
+    }
+
+    private fun matches(file: RandomAccessFile, length: Long, digest: ByteArray): Boolean {
+        if (file.length() != length) return false
+        val sha = MessageDigest.getInstance("SHA-256")
+        file.seek(0)
+        val buffer = ByteArray(CHUNK)
+        while (file.filePointer < length) {
+            val count = size(length, file.filePointer)
+            file.readFully(buffer, 0, count)
+            sha.update(buffer, 0, count)
+        }
+        return sha.digest().contentEquals(digest)
+    }
+
+    suspend fun fetchFiles(chat: SyncChat, edit: ByteArray): SyncChat {
+        if (chat.blobs.isEmpty()) return chat
+        progress(chat.root, "Transferring attachments")
+        val directory = requireNotNull(staging)
+        require(directory.isDirectory || directory.mkdirs())
+        pruneIncoming(directory, chat.blobs.mapTo(hashSetOf()) { it.hash + ".part" })
+        val existing = cached(chat.root)?.blobs.orEmpty().associateBy { it.hash }
+        return chat.copy(blobs = chat.blobs.map { blob ->
+            val path = File(directory, blob.hash + ".part")
+            require(path.canonicalFile == File(directory.canonicalFile, path.name))
+            val digest = blob.hash.binary()
+            val local = existing[blob.hash]
+            if (path.length() != blob.size && local != null && local.size == blob.size) {
+                val source = File(local.path)
+                if (source.isFile && source.length() == blob.size) {
+                    source.inputStream().use { from -> path.outputStream().use { to -> from.copyTo(to) } }
+                }
+            }
+            RandomAccessFile(path, "rw").use { file ->
+                if (!matches(file, blob.size, digest)) {
+                    output.packet(listOf(11, edit, digest))
+                    val packet = fields(input.packet(), 2)
+                    expect(packet[0], 7)
+                    val signed = fields(packet[1], 2)
+                    val manifest = fields(profile.read(signed), 6)
+                    val hashes = fields(manifest[5], ((blob.size + CHUNK - 1) / CHUNK).toInt()).map { bytes(it) }
+                    expect(manifest, listOf(4, edit, bytes(manifest[2]), digest, blob.size, hashes))
+                    val id = hash(pack(signed))
+                    val start = verifyPrefix(file, blob.size, hashes)
+                    output.packet(listOf(12, id, start))
+                    for (i in start until hashes.size) {
+                        val part = fields(input.packet(), 4)
+                        expect(part[0], 13)
+                        expect(part[1], id)
+                        expect(part[2], i)
+                        val data = bytes(part[3], size(blob.size, file.filePointer))
+                        expect(hash(data), hashes[i])
+                        file.write(data)
+                    }
+                    require(matches(file, blob.size, digest))
+                }
+            }
+            blob.copy(path = path.absolutePath)
+        })
+    }
+}

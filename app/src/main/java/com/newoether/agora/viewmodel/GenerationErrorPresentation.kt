@@ -26,6 +26,7 @@ internal fun knownGenerationErrorDetail(detail: String): KnownGenerationErrorDet
     val normalized = detail.trim().trimEnd('.').lowercase(Locale.ROOT)
     return when (normalized) {
         "connection closed",
+        "required settings preface not received",
         "closed connection",
         "connection was closed" -> KnownGenerationErrorDetail.CONNECTION_CLOSED
         "connection refused",

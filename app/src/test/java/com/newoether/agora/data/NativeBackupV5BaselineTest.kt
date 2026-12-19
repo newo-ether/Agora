@@ -27,6 +27,10 @@ class NativeBackupV5BaselineTest {
             NativeBackupV5Baseline.openOrNull(baselineFile).use { baseline ->
                 requireNotNull(baseline)
                 assertTrue(baseline.canReuse("same", 1L))
+                assertFalse(baseline.canReuse("same", 1L, "new-settings"))
+                assertFalse(baseline.canReuse("changed", 2L))
+                assertFalse(baseline.canReuse("deleted", 2L))
+                assertTrue(baseline.canReuse("deleted", 2L, "settings-at-export"))
                 assertFalse(baseline.canReuse("changed", 3L))
                 assertFalse(baseline.canReuse("new", 4L))
                 val copiedMedia = mutableSetOf<String>()
@@ -203,8 +207,8 @@ class NativeBackupV5BaselineTest {
             val index = NativeConversationIndex(
                 listOf(
                     NativeConversationIndexEntry("same", 1L, NativeBackupFormat.conversationEntry("same"), listOf(MEDIA_ENTRY)),
-                    NativeConversationIndexEntry("changed", 2L, NativeBackupFormat.conversationEntry("changed")),
-                    NativeConversationIndexEntry("deleted", 2L, NativeBackupFormat.conversationEntry("deleted")),
+                    NativeConversationIndexEntry("changed", 2L, NativeBackupFormat.conversationEntry("changed"), missingMedia = true),
+                    NativeConversationIndexEntry("deleted", 2L, NativeBackupFormat.conversationEntry("deleted"), settingsDigest = "settings-at-export"),
                 ),
             )
             index.conversations.forEach { item -> writeEntry(output, item.entry, "payload-${item.id}") }

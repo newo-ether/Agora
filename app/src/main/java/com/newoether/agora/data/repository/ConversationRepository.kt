@@ -75,6 +75,9 @@ class ConversationRepository(
     fun observeConversation(id: String): Flow<ChatConversation?> =
         chatDao.observeConversation(id).map { it?.toConversation() }
 
+    internal suspend fun isHiddenBySync(id: String): Boolean =
+        database?.syncHistoryDao()?.isHidden(id) == true
+
     fun observeNewChatPersist(): Flow<NewChatPersistEntity?> =
         chatDao.observeNewChatPersist()
 
@@ -276,6 +279,7 @@ class ConversationRepository(
         conversationSettingsJson: String?,
         expectedNewChatPersist: NewChatPersistEntity?,
         at: Long = System.currentTimeMillis(),
+        onFirstInput: (suspend (String) -> Unit)? = null,
     ): RunGraphCommit {
         lateinit var graph: RunGraphCommit
         var scheduled = false
@@ -293,6 +297,7 @@ class ConversationRepository(
                 at,
             )
             claimMessageDirectories(graph.messages)
+            onFirstInput?.invoke(conversation.id)
             scheduled = when {
                 previousRaw == null -> false
                 previous == null -> enqueueAttachmentReconcile()

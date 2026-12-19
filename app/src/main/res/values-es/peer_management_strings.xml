@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_trash">Papelera compartida</string>
+    <string name="peer_trash_action">Mover a la papelera</string>
+    <string name="peer_trash_question">¿Mover a la papelera compartida?</string>
+    <string name="peer_trash_desc">El chat se guardará en la papelera de ambos dispositivos durante 30 días. Los dispositivos sin conexión se actualizarán al reconectarse.\n\n%1$s</string>
+    <string name="peer_trash_until">Se conserva hasta %1$s</string>
+    <string name="peer_purge">Eliminar definitivamente</string>
+    <string name="peer_purge_question">¿Eliminar definitivamente?</string>
+    <string name="peer_purge_desc">Este chat compartido se eliminará de ambos dispositivos. La acción no se puede deshacer.\n\n%1$s</string>
+    <string name="peer_purged">Eliminado definitivamente</string>
+    <string name="peer_recovery">Cambios recuperados</string>
+    <string name="peer_removed">Eliminados de este dispositivo</string>
+    <string name="peer_remove">Quitar de este dispositivo</string>
+    <string name="peer_remove_question">¿Quitar de este dispositivo?</string>
+    <string name="peer_remove_desc">El otro dispositivo conservará el chat. Puedes volver a abrirlo desde la sincronización de dispositivos. Espera a que se sincronicen todos los cambios antes de quitarlo.</string>
+    <string name="peer_reopen">Volver a abrir en este dispositivo</string>
+    <string name="peer_copy">Guardar una copia local</string>
+    <string name="peer_pause">Pausar sincronización</string>
+    <string name="peer_resume">Reanudar sincronización</string>
+    <string name="peer_restore">Restaurar como chat nuevo</string>
+    <string name="peer_restore_desc">Se creará un chat compartido nuevo en ambos dispositivos.</string>
+    <string name="peer_title_conflict">Títulos en conflicto</string>
+    <string name="peer_keep_title">Mantener el título actual</string>
+    <string name="peer_other_title">Usar el otro título</string>
+    <string name="peer_branch_desc">Este cambio se sincronizará en ambos dispositivos.\n\n%1$s</string>
+    <string name="peer_local_delete_desc">Solo se eliminará la copia de este dispositivo.</string>
+    <string name="peer_forget_retained">Guarda los cambios recuperados y vacía la papelera compartida antes de olvidar este dispositivo.</string>
+    <string name="peer_trash_clock_hold">Eliminación automática en pausa. Revisa la hora de ambos dispositivos.</string>
+</resources>

@@ -86,6 +86,6 @@ interface StorageUsageDao {
     @Query("SELECT conversationId, directory FROM conversation_attachment_directories")
     suspend fun attachmentDirectories(): List<ConversationAttachmentDirectory>
 
-    @Query("SELECT id, title, parentConversationId, taskId, lastUpdated, dataChangedAt FROM conversations")
+    @Query("SELECT id, title, parentConversationId, taskId, lastUpdated, dataChangedAt FROM conversations WHERE $VISIBLE_CONVERSATION")
     suspend fun conversations(): List<ConversationOwnership>
 }

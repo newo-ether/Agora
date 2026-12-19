@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">모델이 답변 전에 얼마나 철저히 추론할지 제어합니다</string>
     <string name="thinking_use_budget">사고 예산 사용</string>
     <string name="thinking_budget_input_label">예산(토큰)</string>
+    <string name="thinking_control_on">켜짐</string>
     <string name="thinking_control_off">꺼짐</string>
     <string name="thinking_control_auto">자동</string>
     <string name="thinking_control_quick">빠름</string>
@@ -336,10 +337,8 @@
     <string name="sandbox_verifying_rootfs">다운로드 확인 중…</string>
     <string name="sandbox_validating_rootfs">Linux 시스템 검증 중…</string>
     <string name="sandbox_preparing_rootfs">준비 중…</string>
-    <string name="sandbox_mirror">소프트웨어 소스</string>
     <string name="sandbox_mirror_desc">이 소스에서 Linux 시스템과 패키지를 다운로드합니다</string>
     <string name="sandbox_mirror_official">공식</string>
-    <string name="sandbox_mirror_tuna">중국 미러(TUNA)</string>
     <string name="sandbox_mirror_applied">패키지 소스가 업데이트됨</string>
     <string name="sandbox_mirror_failed">패키지 소스를 업데이트할 수 없습니다</string>
     <string name="sandbox_install_failed">설치 실패</string>
@@ -389,6 +388,7 @@
     <string name="generating_response">응답 생성 중…</string>
     <string name="transcription_label">이미지 전사</string>
     <string name="transcription_label_numbered">이미지 전사 %1$d</string>
+    <string name="gguf_vision">이미지 인식 +%1$s</string>
     <string name="provider_vision_badge">비전</string>
     <string name="prompt_content">프롬프트</string>
 
@@ -580,4 +580,24 @@
     <string name="install_guide_run_command">명령 복사 및 실행</string>
     <string name="conch_guide_finish">설치 프로그램이 표시한 서비스 주소와 API 키로 기기를 추가하세요.</string>
     <string name="filo_guide_finish">안내에 따라 Windows 계정과 소스를 선택한 후, 설치 프로그램이 표시한 서비스 URL과 액세스 토큰으로 기기를 추가하세요.</string>
+    <string name="delivery_title">전송 방식</string>
+    <string name="delivery_link">샌드박스 링크</string>
+    <string name="delivery_image">이미지 삽입</string>
+    <string name="delivery_frames">프레임 삽입</string>
+    <string name="delivery_pages">페이지 삽입</string>
+    <string name="delivery_text">텍스트 삽입</string>
+    <string name="delivery_files">기타 파일</string>
+    <string name="delivery_pending">확인 필요</string>
+    <string name="delivery_apply">적용</string>
+    <string name="delivery_frame_count">%1$d프레임</string>
+    <string name="delivery_blocked">링크를 사용할 수 없습니다. 접근 권한을 복구하거나 전송 방식을 변경하거나 첨부를 삭제하세요.</string>
+    <string name="delivery_link_pdf">도구는 선택하지 않은 페이지를 포함한 PDF 전체를 읽을 수 있습니다.</string>
+    <string name="delivery_link_video">도구는 오디오를 포함한 전체 동영상에 접근할 수 있습니다.</string>
+    <string name="delivery_link_original">모델은 파일 경로를 받아 샌드박스에서 원본을 열 수 있습니다.</string>
+    <string name="delivery_embed_text">모델은 추출한 텍스트를 직접 받습니다.</string>
+    <string name="delivery_embed_image">모델은 이미지를 직접 봅니다(약 %1$d토큰).</string>
+    <string name="delivery_embed_pdf">모델은 선택한 페이지만 이미지로 봅니다(약 %1$d토큰).</string>
+    <string name="delivery_embed_video">모델은 소리 없이 추출한 프레임만 봅니다(약 %1$d토큰).</string>
+    <string name="delivery_vision">비전 프로젝터를 추가하거나 모델을 변경하세요.</string>
+    <string name="delivery_failed">변경하지 못했습니다. 다시 시도하거나 원본을 다시 추가하세요.</string>
 </resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_trash">Thùng rác dùng chung</string>
+    <string name="peer_trash_action">Chuyển vào thùng rác</string>
+    <string name="peer_trash_question">Chuyển vào thùng rác dùng chung?</string>
+    <string name="peer_trash_desc">Cuộc trò chuyện sẽ ở trong thùng rác trên cả hai thiết bị trong 30 ngày. Thiết bị ngoại tuyến sẽ cập nhật khi kết nối lại.\n\n%1$s</string>
+    <string name="peer_trash_until">Giữ đến %1$s</string>
+    <string name="peer_purge">Xóa vĩnh viễn</string>
+    <string name="peer_purge_question">Xóa vĩnh viễn?</string>
+    <string name="peer_purge_desc">Cuộc trò chuyện dùng chung sẽ bị xóa vĩnh viễn trên cả hai thiết bị. Bạn không thể hoàn tác thao tác này.\n\n%1$s</string>
+    <string name="peer_purged">Đã xóa vĩnh viễn</string>
+    <string name="peer_recovery">Thay đổi đã khôi phục</string>
+    <string name="peer_removed">Đã gỡ khỏi thiết bị này</string>
+    <string name="peer_remove">Gỡ khỏi thiết bị này</string>
+    <string name="peer_remove_question">Gỡ khỏi thiết bị này?</string>
+    <string name="peer_remove_desc">Thiết bị kia vẫn giữ cuộc trò chuyện. Bạn có thể mở lại trong phần đồng bộ thiết bị. Hãy chờ đồng bộ xong mọi thay đổi trước khi gỡ.</string>
+    <string name="peer_reopen">Mở lại trên thiết bị này</string>
+    <string name="peer_copy">Lưu bản sao cục bộ</string>
+    <string name="peer_pause">Tạm dừng đồng bộ</string>
+    <string name="peer_resume">Tiếp tục đồng bộ</string>
+    <string name="peer_restore">Khôi phục thành cuộc trò chuyện mới</string>
+    <string name="peer_restore_desc">Một cuộc trò chuyện dùng chung mới sẽ được tạo trên cả hai thiết bị.</string>
+    <string name="peer_title_conflict">Xung đột tiêu đề</string>
+    <string name="peer_keep_title">Giữ tiêu đề hiện tại</string>
+    <string name="peer_other_title">Dùng tiêu đề khác</string>
+    <string name="peer_branch_desc">Thay đổi này sẽ được đồng bộ trên cả hai thiết bị.\n\n%1$s</string>
+    <string name="peer_local_delete_desc">Chỉ bản sao trên thiết bị này bị xóa.</string>
+    <string name="peer_forget_retained">Hãy lưu các thay đổi đã khôi phục và dọn sạch thùng rác dùng chung trước khi quên thiết bị này.</string>
+    <string name="peer_trash_clock_hold">Đã tạm dừng tự động xóa. Hãy kiểm tra giờ trên cả hai thiết bị.</string>
+</resources>

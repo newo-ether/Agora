@@ -518,8 +518,9 @@ class RagToolProvider(
             }
             LlamaEngine.computeEmbedding(query, config.localFilePath)
         } else {
-            val apiKey = resolveEmbeddingApiKey(ctx)
-            if (apiKey == null) {
+            // Use the same credential precedence as the worker that built this model's cache.
+            val apiKey = config.remoteApiKey.ifBlank { ctx.embeddingApiKey }
+            if (apiKey.isBlank()) {
                 DebugLog.w("AgoraVM", "GM RAG: no API key")
                 return@withContext emptyList()
             }
@@ -563,9 +564,5 @@ class RagToolProvider(
                 ?.takeIf { it.text.length >= MIN_SEMANTIC_SEARCH_TEXT_LENGTH && filter.matches(it) }
                 ?.let { it to candidate.score }
         }
-    }
-
-    private fun resolveEmbeddingApiKey(ctx: GenerationContext): String? {
-        return ctx.embeddingApiKey.ifBlank { null }
     }
 }

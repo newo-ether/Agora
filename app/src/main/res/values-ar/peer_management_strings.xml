@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_trash">المهملات المشتركة</string>
+    <string name="peer_trash_action">نقل إلى المهملات</string>
+    <string name="peer_trash_question">هل تريد النقل إلى المهملات المشتركة؟</string>
+    <string name="peer_trash_desc">ستبقى المحادثة في المهملات على كلا الجهازين لمدة 30 يومًا. سيتم تحديث الأجهزة غير المتصلة عند إعادة الاتصال.\n\n%1$s</string>
+    <string name="peer_trash_until">تُحفظ حتى %1$s</string>
+    <string name="peer_purge">حذف نهائي</string>
+    <string name="peer_purge_question">هل تريد الحذف نهائيًا؟</string>
+    <string name="peer_purge_desc">ستُحذف هذه المحادثة المشتركة نهائيًا من كلا الجهازين. لا يمكن التراجع عن هذا الإجراء.\n\n%1$s</string>
+    <string name="peer_purged">تم الحذف نهائيًا</string>
+    <string name="peer_recovery">التغييرات المستردة</string>
+    <string name="peer_removed">تمت الإزالة من هذا الجهاز</string>
+    <string name="peer_remove">إزالة من هذا الجهاز</string>
+    <string name="peer_remove_question">هل تريد الإزالة من هذا الجهاز؟</string>
+    <string name="peer_remove_desc">سيحتفظ الجهاز الآخر بالمحادثة. يمكنك إعادة فتحها من مزامنة الأجهزة. انتظر حتى تكتمل مزامنة جميع التغييرات قبل الإزالة.</string>
+    <string name="peer_reopen">إعادة الفتح على هذا الجهاز</string>
+    <string name="peer_copy">حفظ نسخة محلية</string>
+    <string name="peer_pause">إيقاف المزامنة مؤقتًا</string>
+    <string name="peer_resume">استئناف المزامنة</string>
+    <string name="peer_restore">استعادة كمحادثة جديدة</string>
+    <string name="peer_restore_desc">سيتم إنشاء محادثة مشتركة جديدة على كلا الجهازين.</string>
+    <string name="peer_title_conflict">تعارض العناوين</string>
+    <string name="peer_keep_title">الاحتفاظ بالعنوان الحالي</string>
+    <string name="peer_other_title">استخدام العنوان الآخر</string>
+    <string name="peer_branch_desc">ستتم مزامنة هذا التغيير على كلا الجهازين.\n\n%1$s</string>
+    <string name="peer_local_delete_desc">سيتم حذف النسخة الموجودة على هذا الجهاز فقط.</string>
+    <string name="peer_forget_retained">احفظ التغييرات المستردة وأفرغ المهملات المشتركة قبل نسيان هذا الجهاز.</string>
+    <string name="peer_trash_clock_hold">توقّف الحذف التلقائي مؤقتًا. تحقّق من الوقت على الجهازين.</string>
+</resources>

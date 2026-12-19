@@ -12,6 +12,7 @@ import com.newoether.agora.R
 import com.newoether.agora.sandbox.RootfsInstallPhase
 import com.newoether.agora.sandbox.SandboxDistribution
 import com.newoether.agora.sandbox.SandboxManager
+import com.newoether.agora.sandbox.SandboxMirror
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import io.mockk.coEvery
@@ -74,6 +75,30 @@ class SettingsSandboxPresentationTest {
             busy.value = true
             installing.value = true
         }
+    }
+
+    @Test fun downloadSourceListsDomainsAndClosesWhenBusy() {
+        val choice = mutableStateOf(SandboxMirror.DEFAULT)
+        val enabled = mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme {
+                SettingsSandboxMirrorItem(choice.value, enabled.value) { choice.value = it }
+            }
+        }
+        val label = text(R.string.speech_download_source)
+        val official = text(R.string.sandbox_mirror_official)
+        compose.onNodeWithText(official).assertIsDisplayed()
+        row(label).performClick()
+        val domains = listOf("mirrors.aliyun.com", "mirrors.huaweicloud.com", "mirrors.nju.edu.cn", "mirrors.tuna.tsinghua.edu.cn")
+        val positions = domains.map { compose.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(positions.zipWithNext().all { (a, b) -> a < b })
+        compose.onNodeWithText(domains[1]).performClick()
+        compose.onNodeWithText(domains[1]).assertIsDisplayed()
+        row(label).performClick()
+        compose.runOnIdle { enabled.value = false }
+        row(label).assertIsNotEnabled()
+        compose.onNodeWithText(official).assertDoesNotExist()
+        assertTrue(choice.value == SandboxMirror.HUAWEI)
     }
 
     @Test fun uninstalledRowShowsAnInstallButtonAndChoosingADistributionDoesNotInstall() {

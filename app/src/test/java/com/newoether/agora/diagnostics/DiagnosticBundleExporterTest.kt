@@ -14,7 +14,8 @@ class DiagnosticBundleExporterTest {
         val ctx = DiagnosticRequestContext(requestKind = "chat", requestId = "q1", conversationIdHash = "fixture")
         fun request(n: Long, input: String) = DiagnosticEvent(
             n, 1L, ctx, DiagnosticEventPayload.HttpRequest(
-                "POST", DiagnosticRedactor.captureUrl("https://example.org"), emptyMap(),
+                "POST", DiagnosticRedactor.captureUrl("https://example.org"),
+                mapOf("Session-Id" to if (n < 3) "private-key" else "private-other"),
                 DiagnosticRedactor.captureJson("""{"input":[$input],"prompt_cache_key":"private-key"}"""),
             ),
         )
@@ -28,6 +29,10 @@ class DiagnosticBundleExporterTest {
         ))
         val summary = DiagnosticBundleExporter.export(snapshot, DiagnosticExportFormat.SUMMARY_TEXT)
         assertTrue(summary.contains("cacheKeyStable=true"))
+        assertTrue(summary.contains("sessionIdPresent=true"))
+        assertTrue(summary.contains("sessionIdStable=true"))
+        assertTrue(summary.contains("sessionIdStable=false"))
+        assertTrue(summary.contains("sessionIdMatchesCacheKey=false"))
         assertTrue(summary.contains("inputPrefixStable=true"))
         assertTrue(summary.contains("firstChangedInput=1"))
         assertTrue(summary.contains("responseKeyMatchesRequest=false"))

@@ -3,6 +3,7 @@ package com.newoether.agora.viewmodel
 import com.newoether.agora.api.HttpClient
 import com.newoether.agora.api.ProviderConfig
 import com.newoether.agora.api.StreamEvent
+import com.newoether.agora.api.util.ThinkingParser
 import com.newoether.agora.data.BuiltInPrompts
 import com.newoether.agora.data.isAnthropicCacheEnabledForProvider
 import com.newoether.agora.data.anthropicCacheTtlForProvider
@@ -43,8 +44,28 @@ internal fun initialConversationTitle(prompt: String, fallback: String): String 
     return normalized.substring(0, prefixEnd).trimEnd() + "…"
 }
 
-internal fun fallbackConversationTitle(response: String): String =
-    response.replace(TITLE_WHITESPACE, " ").trim().take(60)
+// A template may prefill the opening delimiter and return only its closing half.
+private val TITLE_REASONING_END = Regex(
+    """</(?:think|thinking|reasoning|analysis|thought)>|<channel\|>""", RegexOption.IGNORE_CASE,
+)
+private val TITLE_CONTROL = Regex(
+    """<\|(?:turn>|im_start\|>|start\|>)(?:model|assistant)\b|<\|channel\|>final<\|message\|>|<\|[\w.-]+\|>|<turn\|>|</?s>""",
+    RegexOption.IGNORE_CASE,
+)
+
+internal suspend fun fallbackConversationTitle(response: String): String {
+    if ('<' !in response) return response.replace(TITLE_WHITESPACE, " ").trim().take(60)
+    // Parse before collapsing newlines or truncating. Reasoning can occupy the whole preview.
+    val parser = ThinkingParser()
+    val visible = StringBuilder()
+    val append: suspend (String) -> Unit = { visible.append(it) }
+    for (start in response.indices step 256) {
+        parser.feed(response.substring(start, minOf(start + 256, response.length)), false, append, {})
+    }
+    parser.flush(append, {})
+    val start = TITLE_REASONING_END.findAll(visible).lastOrNull()?.range?.last?.plus(1) ?: 0
+    return visible.substring(start).replace(TITLE_CONTROL, "").replace(TITLE_WHITESPACE, " ").trim().take(60)
+}
 
 internal fun titleSourceText(message: ChatMessage): String {
     if (message.text.isNotBlank()) return message.text.trim()
@@ -256,7 +277,7 @@ class ConversationTitleGenerator(
                 requestKind = "title",
             ),
         )
-        var title = ""
+        val title = StringBuilder()
         var providerError: String? = null
         val usage = com.newoether.agora.data.RequestUsageTracker()
         suspend fun collectTitle() {
@@ -265,9 +286,9 @@ class ConversationTitleGenerator(
                     requestTrace.recordParsedEvent(event)
                     usage.observe(event)
                     when (event) {
-                        is StreamEvent.TextChunk -> title += event.text
+                        is StreamEvent.TextChunk -> title.append(event.text)
                         is StreamEvent.Retrying -> if (event.resetCurrentAttempt) {
-                            title = ""
+                            title.clear()
                             providerError = null
                         }
                         is StreamEvent.Error -> providerError = event.message
@@ -303,7 +324,7 @@ class ConversationTitleGenerator(
             DebugLog.e("ConversationTitleGenerator", "Title generation error: $error")
             return Result.Failure(error)
         }
-        val cleaned = fallbackConversationTitle(title)
+        val cleaned = fallbackConversationTitle(title.toString())
         if (cleaned.isBlank()) return Result.Failure("Provider returned an empty title")
 
         if (

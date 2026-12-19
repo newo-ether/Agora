@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">يتحكم في مدى تعمق النموذج في التفكير قبل الإجابة</string>
     <string name="thinking_use_budget">استخدام ميزانية التفكير</string>
     <string name="thinking_budget_input_label">الميزانية (رموز)</string>
+    <string name="thinking_control_on">مفعّل</string>
     <string name="thinking_control_off">إيقاف</string>
     <string name="thinking_control_auto">تلقائي</string>
     <string name="thinking_control_quick">سريع</string>
@@ -336,10 +337,8 @@
     <string name="sandbox_verifying_rootfs">جارٍ التحقق من التنزيل…</string>
     <string name="sandbox_validating_rootfs">جارٍ التحقق من نظام Linux…</string>
     <string name="sandbox_preparing_rootfs">جارٍ التحضير…</string>
-    <string name="sandbox_mirror">مصدر البرامج</string>
     <string name="sandbox_mirror_desc">تنزيل نظام Linux والحزم من هذا المصدر</string>
     <string name="sandbox_mirror_official">المصدر الرسمي</string>
-    <string name="sandbox_mirror_tuna">مرآة الصين (TUNA)</string>
     <string name="sandbox_mirror_applied">تم تحديث مصادر الحزم</string>
     <string name="sandbox_mirror_failed">تعذّر تحديث مصادر الحزم</string>
     <string name="sandbox_install_failed">فشل التثبيت</string>
@@ -389,6 +388,7 @@
     <string name="generating_response">جارٍ إنشاء الرد…</string>
     <string name="transcription_label">نسخ الصورة</string>
     <string name="transcription_label_numbered">نسخ الصورة %1$d</string>
+    <string name="gguf_vision">فهم الصور +%1$s</string>
     <string name="provider_vision_badge">الرؤية</string>
     <string name="prompt_content">الموجّه</string>
 
@@ -580,4 +580,24 @@
     <string name="install_guide_run_command">انسخ الأمر وشغّله</string>
     <string name="conch_guide_finish">أضف الجهاز باستخدام عنوان الخدمة ومفتاح API اللذين يعرضهما برنامج التثبيت.</string>
     <string name="filo_guide_finish">اختر حساب Windows والمصادر عند الطلب، ثم أضف الجهاز باستخدام عنوان URL للخدمة ورمز الوصول اللذين يعرضهما برنامج التثبيت.</string>
+    <string name="delivery_title">إرسال كـ</string>
+    <string name="delivery_link">رابط البيئة المعزولة</string>
+    <string name="delivery_image">تضمين الصورة</string>
+    <string name="delivery_frames">تضمين الإطارات</string>
+    <string name="delivery_pages">تضمين الصفحات</string>
+    <string name="delivery_text">تضمين النص</string>
+    <string name="delivery_files">ملفات أخرى</string>
+    <string name="delivery_pending">مراجعة</string>
+    <string name="delivery_apply">تطبيق</string>
+    <string name="delivery_frame_count">الإطارات %1$d</string>
+    <string name="delivery_blocked">الرابط غير متاح. استعد الوصول أو غيّر طريقة الإرسال أو أزل المرفق.</string>
+    <string name="delivery_link_pdf">يمكن للأدوات قراءة ملف PDF بالكامل، بما في ذلك الصفحات غير المحددة.</string>
+    <string name="delivery_link_video">يمكن للأدوات الوصول إلى الفيديو بالكامل بما في ذلك الصوت.</string>
+    <string name="delivery_link_original">يتلقى النموذج مسار الملف ويمكنه فتح الأصل في البيئة المعزولة.</string>
+    <string name="delivery_embed_text">يتلقى النموذج النص المستخرج مباشرة.</string>
+    <string name="delivery_embed_image">يرى النموذج الصورة مباشرة (حوالي %1$d رمزًا).</string>
+    <string name="delivery_embed_pdf">يرى النموذج الصفحات المحددة فقط على شكل صور (حوالي %1$d رمزًا).</string>
+    <string name="delivery_embed_video">يرى النموذج لقطات ثابتة بدون صوت (حوالي %1$d رمزًا).</string>
+    <string name="delivery_vision">أضف جهاز عرض بصريًا أو غيّر النموذج.</string>
+    <string name="delivery_failed">تعذر التغيير. حاول مجددًا أو أعد إضافة الملف.</string>
 </resources>

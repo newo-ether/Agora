@@ -14,6 +14,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.R
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
@@ -32,7 +35,10 @@ import com.newoether.agora.viewmodel.ConversationComposerSubmissionController
 import com.newoether.agora.viewmodel.VoiceAudioDeviceCoordinator
 import com.newoether.agora.viewmodel.VoiceAudioDeviceState
 import com.newoether.agora.viewmodel.VoiceChatController
+import com.newoether.agora.viewmodel.NewChatSync
+import com.newoether.agora.viewmodel.PeerNewChatScope
 import io.mockk.every
+import io.mockk.verify
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -64,6 +70,106 @@ class ChatTopBarConversationActionsTest {
             SemanticsActions.GetTextLayoutResult,
         ) { it(layouts) }
         return layouts.single().layoutInput.style.color
+    }
+
+    @Test
+    fun welcomeOnlyRendersTheGreeting() {
+        content {
+            ChatWelcomeContent(
+                bottomBarHeight = 0.dp, windowHeightDp = 600f, topBarH = 60.dp, newChatEntryId = 2,
+                newChatMotion = NewChatMotionPolicy(animateBackground = false, animateWelcomeText = false),
+            )
+        }
+        compose.onNodeWithText(label(R.string.welcome_to_agora)).assertExists()
+        compose.onNodeWithText(label(R.string.peer_local)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.peer_review)).assertDoesNotExist()
+    }
+
+    @Test
+    fun newChatKeepsTheSyncAudienceOutOfTheTitleBarAndInTheMenu() {
+        val scope = mockk<PeerNewChatScope>(relaxed = true)
+        val state = MutableStateFlow<NewChatSync?>(NewChatSync(true, true, "Desktop A", false))
+        every { scope.state } returns state
+        content {
+            ChatTopBar(
+                isNewChatMode = true, conversations = emptyList(), currentConversationId = null,
+                totalTokens = 0, contextTokenBudget = 1024, peerDraft = scope,
+                onOpenDrawer = {}, onSystemPromptClick = {}, onNewChat = {},
+            )
+        }
+        compose.onNodeWithText("Desktop A").assertDoesNotExist()
+        state.value = NewChatSync(false, true, "Desktop A", false)
+        compose.onNodeWithText(label(R.string.peer_local)).assertDoesNotExist()
+        state.value = NewChatSync(true, true, "Desktop A", false)
+        openMenu()
+        compose.onNodeWithText("Desktop A").assertExists()
+        compose.onNodeWithText(label(R.string.peer_start)).performClick()
+        verify(exactly = 1) { scope.select(false, "Desktop A") }
+        state.value = NewChatSync(true, false, "Desktop A", true)
+        compose.onNodeWithText(label(R.string.peer_review)).assertDoesNotExist()
+        openMenu()
+        compose.onNodeWithText(label(R.string.peer_local)).performClick()
+        verify(exactly = 2) { scope.select(false, "Desktop A") }
+    }
+
+    @Test
+    fun existingChatResolvesSyncBeforePopupMeasurementAndKeepsItBetweenOpens() {
+        var loads = 0
+        content {
+            ChatTopBar(
+                isNewChatMode = false, conversations = emptyList(), currentConversationId = "owner",
+                totalTokens = 0, contextTokenBudget = 1024, conversationMetadataActionsEnabled = true,
+                onOpenDrawer = {}, onSystemPromptClick = {}, onNewChat = {},
+                existingSync = {
+                    androidx.compose.runtime.produceState<ExistingChatSync?>(null) {
+                        loads++
+                        value = ExistingChatSync("owner", "Desktop A", true) {}
+                    }.value
+                },
+            )
+        }
+        compose.runOnIdle { assertEquals(1, loads) }
+        compose.onNodeWithText("Desktop A").assertDoesNotExist()
+        repeat(2) {
+            openMenu()
+            compose.onNodeWithText("Desktop A").assertExists()
+            compose.onNodeWithText(label(R.string.peer_start)).assertIsOn().performClick()
+            compose.waitForIdle()
+            assertEquals(1, loads)
+        }
+    }
+
+    @Test
+    fun existingChatTogglesItsOwnGrantAndRejectsAStaleMenu() {
+        var owner by mutableStateOf("first")
+        var shared by mutableStateOf(true)
+        val callbacks = mutableListOf<String>()
+        content {
+            val id = owner
+            ChatTopBar(
+                isNewChatMode = false, conversations = emptyList(), currentConversationId = id,
+                totalTokens = 0, contextTokenBudget = 1024, conversationMetadataActionsEnabled = true,
+                onOpenDrawer = {}, onSystemPromptClick = {}, onNewChat = {},
+                existingSync = {
+                    ExistingChatSync(id, "Desktop A", shared) {
+                        callbacks += id
+                        shared = !shared
+                    }
+                },
+            )
+        }
+        val sync = compose.onNodeWithText(label(R.string.peer_start))
+        openMenu()
+        compose.onNodeWithText("Desktop A").assertExists()
+        sync.assertIsOn().performClick()
+        openMenu()
+        val stale = sync.assertIsOff().fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.runOnIdle { owner = "second" }
+        sync.assertDoesNotExist()
+        openMenu()
+        compose.runOnIdle { stale() }
+        sync.assertIsOff().performClick()
+        assertEquals(listOf("first", "second"), callbacks)
     }
 
     @Test

@@ -5,9 +5,10 @@ import android.app.Application
 import android.content.pm.PackageManager
 import com.newoether.agora.api.LocalModelRuntime
 import com.newoether.agora.data.local.ChatDatabase
+import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.di.AppContainer
-import com.newoether.agora.util.ShellFileEdit
-import com.newoether.agora.util.ShellGrepOptions
+import com.newoether.agora.ui.chat.bottombar.ChatComposerState
+import com.newoether.agora.util.Constants
 import io.mockk.Called
 import io.mockk.Runs
 import io.mockk.every
@@ -17,12 +18,10 @@ import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
 import java.io.File
-import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -40,7 +39,7 @@ class PlaySandboxFlavorTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun appContainerSelectsThePlayFactoryWithoutOpeningTheDatabaseOrSettings() {
+    fun appContainerSharesOneProductionSandboxWithoutOpeningTheDatabase() {
         val application = RuntimeEnvironment.getApplication()
         val originalNativeDirectory = application.applicationInfo.nativeLibraryDir
         val nativeDirectory = temporaryFolder.newFolder("native-libraries").absolutePath
@@ -50,15 +49,18 @@ class PlaySandboxFlavorTest {
         mockkObject(LocalModelRuntime)
         try {
             every { LocalModelRuntime.initialize(any()) } just Runs
+            every { LocalModelRuntime.bindIdleRetention(any(), any()) } just Runs
             val container = AppContainer(application, database)
 
             val factory = container.sandboxManagerFactory
-            assertTrue(factory is PlaySandboxManagerFactory)
+            assertTrue(factory is ProotSandboxManagerFactory)
             assertSame(factory, container.sandboxManagerFactory)
-            assertFalse(requireNotNull(factory).isAvailable())
-            assertTrue(factory.create() is PlaySandboxManager)
-            verify(exactly = 1) { LocalModelRuntime.initialize(nativeDirectory) }
+            assertTrue(factory.isAvailable())
             verify(exactly = 0) { LocalModelRuntime.bindIdleRetention(any(), any()) }
+            assertTrue(factory.create() is ProotSandboxManager)
+            assertSame(factory.create(), factory.create())
+            verify(exactly = 1) { LocalModelRuntime.initialize(nativeDirectory) }
+            verify(exactly = 1) { LocalModelRuntime.bindIdleRetention(any(), any()) }
             verify { database wasNot Called }
         } finally {
             application.applicationInfo.nativeLibraryDir = originalNativeDirectory
@@ -67,77 +69,64 @@ class PlaySandboxFlavorTest {
     }
 
     @Test
-    fun unavailableSandboxNeverExecutesCommandsOrStartsPackageWork() = runTest {
-        val factory = PlaySandboxManagerFactory()
+    fun sharedSandboxReadsAttachmentFilesWithoutDeviceStoragePermission() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val settings = mockk<SettingsRepository>()
+        every { settings.sandboxSharedStorageEnabled } returns MutableStateFlow(true)
+        val factory = ProotSandboxManagerFactory(context) { settings }
         val manager = factory.create()
-        val marker = File(temporaryFolder.root, "command-ran")
-        val progress = mutableListOf<String>()
-
-        assertFalse(factory.isAvailable())
-        assertFalse(manager.isAvailableSync())
-        assertFalse(manager.isAvailable())
-        assertFalse(manager.install())
-        val result = manager.executeCommand("touch '${marker.absolutePath}'", temporaryFolder.root.absolutePath, 1_000)
-        assertEquals(-1, result.exitCode)
-        assertEquals("", result.stdout)
-        assertTrue(result.stderr.isNotBlank())
-        assertFalse(marker.exists())
-
-        manager.installRootfs()
-        manager.installPackage("bash")
-        manager.removePackage("bash")
-        manager.upgradePackages()
-        manager.refreshPackageList()
-        assertFalse(manager.apkInstall("bash", progress::add))
-        assertFalse(manager.apkDelete("bash"))
-        assertEquals(0, manager.apkUpgrade(progress::add))
-        assertTrue(manager.apkList().isEmpty())
-        assertFalse(manager.reset())
-        assertFalse(manager.isBusy.value)
-        assertFalse(manager.isInstallingRootfs.value)
-        assertNull(manager.downloadProgress.value)
-        assertTrue(manager.packageList.value.isEmpty())
-        assertTrue(manager.snackbarMessage.toList().isEmpty())
-        assertEquals(0L, manager.getDiskUsageMB())
-        assertNull(manager.getSandboxHomeDir())
-        assertNull(manager.resolveHostFile("/home/notes.txt"))
+        assertFalse(SandboxSharedStorageAccess.isGranted(context))
+        assertTrue(runCatching { manager.resolveHostFile("/mnt/shared/example.csv") }.exceptionOrNull() is SecurityException)
+        val attachment = File(requireNotNull(manager.getSandboxHomeDir()), "attachments/example.csv")
+        attachment.parentFile!!.mkdirs()
+        attachment.writeText("a,b")
+        val guest = "/home/agora/attachments/example.csv"
+        assertEquals(attachment.canonicalFile, manager.resolveHostFile(guest)?.canonicalFile)
+        assertEquals("a,b", manager.fileRead(guest).content)
+        assertTrue(manager.selectDistribution(SandboxDistribution.DEBIAN))
+        assertEquals("a,b", manager.fileRead(guest).content)
+        assertTrue(runCatching { manager.resolveHostFile("/home/agora/../private") }.isFailure)
     }
 
     @Test
-    fun unavailableFileOperationsCannotReadOrModifyHostFiles() = runTest {
-        val manager = PlaySandboxManagerFactory().create()
-        val existing = temporaryFolder.newFile("notes.txt").apply { writeText("original") }
-        val missing = File(temporaryFolder.root, "new.txt")
-
-        try {
-            manager.fileRead(existing.absolutePath, 0, 1_024)
-            org.junit.Assert.fail("Play sandbox must reject file reads")
-        } catch (_: UnsupportedOperationException) {
-            // Unavailable reads are the production API's explicit failure path.
+    fun playComposerFollowsSandboxAndAttachmentModeSettings() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val factory = ProotSandboxManagerFactory(context) { mockk(relaxed = true) }
+        val manager = factory.create()
+        var enabled = false
+        var mode = Constants.ATTACHMENT_MODE_SANDBOX_LINK
+        val composer = ChatComposerState(
+            context, mockk(relaxed = true), this,
+            sandboxEnabled = { enabled && manager.isAvailableSync() },
+            isSandboxFlavor = factory.isAvailable(), attachmentMode = { mode },
+        )
+        assertFalse(composer.acceptsLocalSandboxAttachments())
+        enabled = true
+        assertFalse(composer.acceptsLocalSandboxAttachments())
+        val root = File(context.filesDir, "${manager.distribution.value.id}-rootfs")
+        fun installFile(name: String) {
+            val file = File(root, name)
+            file.parentFile!!.mkdirs()
+            file.writeText("fixture")
         }
-        assertNotNull(manager.fileWrite(existing.absolutePath, "replacement", ""))
-        assertNotNull(manager.fileWrite(missing.absolutePath, "created", ""))
-        val edited = manager.fileEdit(existing.absolutePath, listOf(ShellFileEdit("original", "edited")), "")
-        assertEquals(0, edited.replacements)
-        assertNotNull(edited.error)
-        assertEquals(emptyList<String>() to false, manager.fileGlob("*", temporaryFolder.root.absolutePath, null))
-        val grep = manager.fileGrep("original", temporaryFolder.root.absolutePath, "", ShellGrepOptions()).getOrThrow()
-        assertTrue(grep.matches.isEmpty())
-        assertFalse(grep.truncated)
-        assertEquals("original", existing.readText())
-        assertFalse(missing.exists())
+        installFile("bin/sh")
+        assertFalse(composer.acceptsLocalSandboxAttachments())
+        installFile("lib/ld-musl-aarch64.so.1")
+        assertTrue(composer.acceptsLocalSandboxAttachments())
+        mode = Constants.ATTACHMENT_MODE_INLINE
+        assertFalse(composer.acceptsLocalSandboxAttachments())
     }
 
     @Test
-    fun mergedPlayManifestOmitsFdroidSandboxPermissions() {
+    fun mergedPlayManifestSupportsUserGrantedStorageWithoutPhoneUse() {
         val application = RuntimeEnvironment.getApplication()
         @Suppress("DEPRECATION")
         val info = application.packageManager.getPackageInfo(application.packageName, PackageManager.GET_PERMISSIONS)
         val permissions = info.requestedPermissions.orEmpty().toSet()
 
         assertTrue(Manifest.permission.INTERNET in permissions)
-        assertFalse(Manifest.permission.MANAGE_EXTERNAL_STORAGE in permissions)
+        assertTrue(Manifest.permission.MANAGE_EXTERNAL_STORAGE in permissions)
         assertFalse(Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS in permissions)
-        assertFalse(Manifest.permission.READ_EXTERNAL_STORAGE in permissions)
+        assertFalse(Manifest.permission.SYSTEM_ALERT_WINDOW in permissions)
     }
 }

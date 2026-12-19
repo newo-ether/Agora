@@ -231,7 +231,8 @@ internal fun SettingsStoragePage(viewModel: ChatViewModel, onBack: () -> Unit) {
         ChatDeleteConfirmDialog(
             phase = phase,
             title = stringResource(R.string.storage_delete_title, total),
-            message = stringResource(R.string.storage_delete_message),
+            message = stringResource(R.string.storage_delete_message) + "\n\n" +
+                stringResource(R.string.peer_local_delete_desc),
             progress = if (total > 0) deletedCount.toFloat() / total else 0f,
             progressLabel = stringResource(R.string.storage_delete_progress, deletedCount, total),
             onConfirm = {

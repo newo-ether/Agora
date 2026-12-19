@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.data.RecommendedGguf
 import com.newoether.agora.speech.sha256
 import java.io.File
@@ -33,7 +34,11 @@ internal class GgufDownload(
 
     val projector: GgufDownload? = model.projectorFile()?.let { GgufDownload(directory, it, http) }
 
-    suspend fun fetchSelection(includeProjector: Boolean, progress: (Long) -> Unit) {
+    suspend fun fetchSelection(
+        includeProjector: Boolean,
+        source: ModelDownloadSource = ModelDownloadSource.DEFAULT,
+        progress: (Long) -> Unit,
+    ) {
         val extra = projector?.takeIf { includeProjector }
         if (extra != null) withContext(Dispatchers.IO) {
             directory.mkdirs()
@@ -42,8 +47,8 @@ internal class GgufDownload(
             if (directory.usableSpace < remaining + 64L * 1024 * 1024) throw GgufSpaceException()
         }
         val resumed = extra?.partialSize() ?: 0L
-        fetch { progress(it + resumed) }
-        extra?.fetch { progress(model.size + it) }
+        fetch(source) { progress(it + resumed) }
+        extra?.fetch(source) { progress(model.size + it) }
     }
 
     // Only hand off the pair if both verifications still belong to this download.
@@ -72,7 +77,7 @@ internal class GgufDownload(
         }
     }
 
-    suspend fun fetch(progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun fetch(source: ModelDownloadSource = ModelDownloadSource.DEFAULT, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
         lock.withLock {
             slot.verifiedBy = null
             directory.mkdirs()
@@ -80,7 +85,7 @@ internal class GgufDownload(
             if (directory.usableSpace < model.size - part.length() + 64L * 1024 * 1024) {
                 throw GgufSpaceException()
             }
-            if (part.length() < model.size) transfer(progress)
+            if (part.length() < model.size) transfer(source, progress)
             currentCoroutineContext().ensureActive()
             progress(model.size)
             val magic = ByteArray(4).also { bytes -> part.inputStream().use { it.read(bytes) } }
@@ -108,9 +113,9 @@ internal class GgufDownload(
         }
     }
 
-    private suspend fun transfer(progress: (Long) -> Unit) = coroutineScope {
+    private suspend fun transfer(source: ModelDownloadSource, progress: (Long) -> Unit) = coroutineScope {
         val offset = part.length()
-        val request = Request.Builder().url(model.url).header("Accept-Encoding", "identity")
+        val request = Request.Builder().url(model.url(source)).header("Accept-Encoding", "identity")
             .apply { if (offset > 0) header("Range", "bytes=$offset-") }
             .build()
         val call = http.newCall(request)

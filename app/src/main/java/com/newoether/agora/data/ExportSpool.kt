@@ -1,6 +1,5 @@
 package com.newoether.agora.data
 
-import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
@@ -10,7 +9,6 @@ import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.io.BufferedWriter
 import java.io.RandomAccessFile
-import java.nio.channels.Channels
 
 private const val SNAPSHOT_CONVERSATION = "C"
 private const val SNAPSHOT_RUN = "R"
@@ -140,7 +138,10 @@ internal class ExportSpoolWriter(file: File) : Closeable {
 }
 
 /** Reads spool records from byte slices without holding more than the current record. */
-internal class ExportSpoolReader(private val file: File) {
+internal class ExportSpoolReader(
+    private val file: File,
+    private val openSource: (File) -> RandomAccessFile = { RandomAccessFile(it, "r") },
+) {
     companion object {
         private const val READ_CHUNK_BYTES = 64 * 1024
         private const val NEWLINE = '\n'.code
@@ -148,17 +149,14 @@ internal class ExportSpoolReader(private val file: File) {
 
     fun readRecords(slice: ExportSpoolSlice, onRecord: (type: String, json: String) -> Unit) {
         if (slice.endOffset <= slice.startOffset) return
-        RandomAccessFile(file, "r").use { randomAccess ->
-            val endOffset = minOf(slice.endOffset, randomAccess.length())
-            if (endOffset <= slice.startOffset) return
+        openSource(file).use { randomAccess ->
             randomAccess.seek(slice.startOffset)
-            var remaining = endOffset - slice.startOffset
-            val input = BufferedInputStream(Channels.newInputStream(randomAccess.channel), READ_CHUNK_BYTES)
+            var remaining = slice.endOffset - slice.startOffset
             val line = ByteArrayOutputStream()
             val chunk = ByteArray(READ_CHUNK_BYTES)
             while (remaining > 0L) {
-                val read = input.read(chunk, 0, minOf(remaining, READ_CHUNK_BYTES.toLong()).toInt())
-                if (read < 0) break
+                val read = minOf(remaining, READ_CHUNK_BYTES.toLong()).toInt()
+                randomAccess.readFully(chunk, 0, read)
                 remaining -= read
                 var segmentStart = 0
                 for (index in 0 until read) {
@@ -171,7 +169,7 @@ internal class ExportSpoolReader(private val file: File) {
                 }
                 if (segmentStart < read) line.write(chunk, segmentStart, read - segmentStart)
             }
-            if (line.size() > 0) emitLine(line, onRecord)
+            if (line.size() > 0) throw IOException("Incomplete export spool record")
         }
     }
 
@@ -199,7 +197,6 @@ internal class ExportSpoolReader(private val file: File) {
     ) : Iterator<String> {
         private var sliceIndex = 0
         private var randomAccess: RandomAccessFile? = null
-        private var input: BufferedInputStream? = null
         private var remaining = 0L
         private var chunk = ByteArray(0)
         private var chunkPos = 0
@@ -208,7 +205,15 @@ internal class ExportSpoolReader(private val file: File) {
         private var exhausted = false
 
         override fun hasNext(): Boolean {
-            if (pending == null && !exhausted) advance()
+            if (pending == null && !exhausted) {
+                try {
+                    advance()
+                } catch (e: IOException) {
+                    exhausted = true
+                    closeSource()
+                    throw e
+                }
+            }
             return pending != null
         }
 
@@ -226,11 +231,7 @@ internal class ExportSpoolReader(private val file: File) {
                     return
                 }
                 val tab = line.indexOf('\t')
-                if (tab <= 0) {
-                    exhausted = true
-                    closeSource()
-                    throw IOException("Invalid export spool record")
-                }
+                if (tab <= 0) throw IOException("Invalid export spool record")
                 if (typeFilter == null || line.substring(0, tab) == typeFilter) {
                     pending = line.substring(tab + 1)
                     return
@@ -240,12 +241,7 @@ internal class ExportSpoolReader(private val file: File) {
 
         private fun nextLine(): String? {
             while (true) {
-                if (chunkPos >= chunk.size && !refill()) {
-                    if (carry.size() == 0) return null
-                    val unterminated = String(carry.toByteArray(), Charsets.UTF_8)
-                    carry.reset()
-                    return unterminated
-                }
+                if (chunkPos >= chunk.size && !refill()) return null
                 var newline = -1
                 var index = chunkPos
                 while (index < chunk.size) {
@@ -269,19 +265,17 @@ internal class ExportSpoolReader(private val file: File) {
 
         private fun refill(): Boolean {
             while (true) {
-                val stream = input
+                val stream = randomAccess
                 if (stream != null) {
                     if (remaining <= 0L) {
+                        if (carry.size() > 0) throw IOException("Incomplete export spool record")
                         closeSource()
                         continue
                     }
                     val buffer = ByteArray(minOf(remaining, READ_CHUNK_BYTES.toLong()).toInt())
-                    val read = stream.read(buffer, 0, buffer.size)
-                    if (read <= 0) {
-                        closeSource()
-                        continue
-                    }
-                    remaining -= read
+                    // A short read must never pad the JSON payload with zero bytes.
+                    stream.readFully(buffer)
+                    remaining -= buffer.size
                     chunk = buffer
                     chunkPos = 0
                     return true
@@ -295,24 +289,16 @@ internal class ExportSpoolReader(private val file: File) {
                 val slice = slices[sliceIndex]
                 sliceIndex++
                 if (slice.endOffset <= slice.startOffset) continue
-                val access = RandomAccessFile(file, "r")
-                val end = minOf(slice.endOffset, access.length())
-                if (end <= slice.startOffset) {
-                    access.close()
-                    continue
-                }
-                access.seek(slice.startOffset)
+                val access = openSource(file)
                 randomAccess = access
-                input = BufferedInputStream(Channels.newInputStream(access.channel), READ_CHUNK_BYTES)
-                remaining = end - slice.startOffset
+                access.seek(slice.startOffset)
+                remaining = slice.endOffset - slice.startOffset
                 return true
             }
             return false
         }
 
         private fun closeSource() {
-            input?.close()
-            input = null
             randomAccess?.close()
             randomAccess = null
             remaining = 0L

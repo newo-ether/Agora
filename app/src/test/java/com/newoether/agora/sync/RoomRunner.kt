@@ -1,0 +1,111 @@
+package com.newoether.agora.sync
+
+import android.app.Application
+import androidx.room.Room
+import androidx.room.withTransaction
+import androidx.test.core.app.ApplicationProvider
+import com.newoether.agora.data.local.ChatDatabase
+import com.newoether.agora.data.local.ChatEntity
+import com.newoether.agora.data.local.MessageEntity
+import com.newoether.agora.data.local.RunEntity
+import com.newoether.agora.model.MessageStatus
+import com.newoether.agora.model.Participant
+import com.newoether.agora.model.RunEndReason
+import com.newoether.agora.model.RunStatus
+import com.newoether.agora.model.sync.SyncChat
+import java.util.UUID
+
+// Host with RobolectricTestRunner, Config(sdk=[35],application=Application::class), SQLiteMode.Mode.NATIVE.
+class RoomRunner(name: String, val pair: String) : AutoCloseable {
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    val incoming = java.io.File(context.noBackupFilesDir, "peer-incoming/$pair")
+    private val file = "sync-test-${UUID.randomUUID()}-${name.filter(Char::isLetterOrDigit)}.db"
+    private fun open() = Room.databaseBuilder(context, ChatDatabase::class.java, file).build()
+    private var database = open()
+    val lifecycle get() = PeerLifecycle(database, context)
+
+    suspend fun evictDelivered(root: String) {
+        lifecycle.act(pair, root, "remove", database.syncHistoryDao().stamp(root))
+    }
+    var store = RoomSyncStore(database, context)
+        private set
+
+    fun reopen() {
+        database.close()
+        database = open()
+        store = RoomSyncStore(database, context)
+    }
+
+    suspend fun append(text: String, reply: String, root: String? = null): String {
+        val dao = database.chatDao()
+        val id = root?.let { store.shared(pair).entries.single { it.value == root }.key }
+            ?: UUID.randomUUID().toString()
+        val at = System.currentTimeMillis()
+        database.withTransaction {
+            if (root == null) dao.upsertConversation(ChatEntity(id, "Interop", at, at))
+            val runs = dao.getRunsForConversationSnapshot(id)
+            val base = if (runs.isEmpty()) null else dao.getMessagesForRuns(runs.map { it.id })
+                .filter { it.participant == Participant.MODEL }.maxByOrNull { it.timestamp }
+            val run = RunEntity(
+                UUID.randomUUID().toString(), id, base?.runId, RunStatus.ACTIVE, 1, at, at,
+            )
+            val input = MessageEntity(
+                UUID.randomUUID().toString(), id, base?.id, text, participant = Participant.USER,
+                timestamp = at, runId = run.id, runSequence = 0, consumedAtPass = 0,
+            )
+            val answer = MessageEntity(
+                UUID.randomUUID().toString(), id, input.id, reply, participant = Participant.MODEL,
+                timestamp = at + 1, modelName = "GPT 6.3 Astra", runId = run.id, runSequence = 1,
+            )
+            dao.createRunWithMessages(
+                run, listOf(input, answer.copy(text = "", status = MessageStatus.SENDING)),
+                mapOf(input.parentId to input.id, input.id to answer.id), null, at, true,
+            )
+            dao.upsertMessage(answer)
+            dao.upsertRun(run.copy(
+                status = RunStatus.COMPLETED, activeSlot = null, lastCheckpointAt = at + 2,
+                endedAt = at + 2, endReason = RunEndReason.MODEL_COMPLETED,
+            ))
+        }
+        return store.share(pair, id)
+    }
+
+    suspend fun mediaFixture(): String {
+        val sample = ByteArray(800031) { (it % 179).toByte() }
+        val digest = hash(sample).hex()
+        incoming.mkdirs()
+        val file = java.io.File(incoming, "$digest.part").also { it.writeBytes(sample) }
+        val root = nonce().hex()
+        val run = nonce().hex()
+        val input = nonce().hex()
+        val detail = """{"images":["agora-media:$digest"]}"""
+        val answer = """{"segments":[{"type":"tool","toolCallId":"tool1","toolName":"demo","toolResult":"done","toolState":"succeeded"}]}"""
+        check(store.apply(pair, SyncChat(
+            root, "Phone tree", listOf(com.newoether.agora.model.sync.SyncRun(run, null, 2, 1, 6)),
+            listOf(
+                com.newoether.agora.model.sync.SyncMessage(input, null, run, 0, 0, 4, 1, "input", null, detail),
+                com.newoether.agora.model.sync.SyncMessage(nonce().hex(), input, run, 1, 1, 4, 2, "done", null, answer),
+            ), full = true,
+            blobs = listOf(com.newoether.agora.model.sync.SyncBlob(digest, sample.size.toLong(), file.path)),
+        )))
+        file.delete()
+        return root
+    }
+
+    suspend fun snapshot(root: String): SyncChat = store.export(pair).single { it.root == root }
+
+    suspend fun verify(root: String, expected: SyncChat) {
+        val graph = snapshot(root)
+        check(graph == expected.copy(
+            runs = expected.runs.sortedBy { it.id }, messages = expected.messages.sortedBy { it.id },
+        )) { "Unexpected stored graph" }
+        val id = store.shared(pair).entries.single { it.value == root }.key
+        check(database.chatDao().getLiveRun(id) == null)
+        check(database.chatDao().getRunsForConversationSnapshot(id).size == expected.runs.size)
+    }
+
+    override fun close() {
+        database.close()
+        context.deleteDatabase(file)
+    }
+}

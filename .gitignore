@@ -43,3 +43,4 @@ app/libs/*.aar
 /.claude/
 signing.properties
 AGENTS.md
+agents.md

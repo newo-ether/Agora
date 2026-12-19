@@ -434,6 +434,7 @@ internal class MessageGenerationController(
             genId = target.conversationId,
             wasNewChat = target.wasNewChat,
             newConversation = admission.newConversation,
+            onFirstInput = target.onFirstInput,
             text = text,
             attachments = attachments,
             modelId = admission.generationSnapshot.selectedModelId,
@@ -475,6 +476,7 @@ internal class MessageGenerationController(
         origin: ChatClient?,
         newConversationSettings: ConversationSettings? = null,
         newChatPersistSnapshot: NewChatPersistEntity? = null,
+        onFirstInput: (suspend (String) -> Unit)? = null,
         scrollPolicy: SendScrollPolicy = SendScrollPolicy.FORCE,
         alreadyHoldsLock: Boolean = false,
         directOnly: Boolean = false,
@@ -625,6 +627,7 @@ internal class MessageGenerationController(
                 touchConversationOnAdmission = touchConversationOnAdmission,
                 newConversationSettings = newConversationSettings,
                 newChatPersistSnapshot = newChatPersistSnapshot,
+                onFirstInput = onFirstInput,
                 alreadyHoldsLock = alreadyHoldsLock,
                 origin = origin,
                 requestScroll = { conversationId, messageId ->

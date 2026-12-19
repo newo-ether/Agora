@@ -25,6 +25,9 @@ internal data class WebSyncCommand(
     val setting: String? = null,
     val toolGroup: String? = null,
     val enabled: Boolean? = null,
+    val syncDevice: String? = null,
+    val syncEnabled: Boolean? = null,
+    val device: String? = null,
     val value: String? = null,
     val tokens: Int? = null,
     val parameters: com.newoether.agora.data.ConversationSettings? = null,
@@ -125,6 +128,12 @@ internal sealed interface WebSyncEvent {
      * echoes the request so only the browser that asked settles its own dialog; a delete that
      * another client started reaches this browser as [Deleted] and a shorter list instead.
      */
+    @Serializable @SerialName("conversation_delete_preview")
+    data class ConversationDeletePreview(
+        val connectionId: String, val conversationId: String, val seq: Long, val actionId: Long,
+        val requestId: String?, val device: String?,
+    ) : WebSyncEvent
+
     @Serializable @SerialName("conversation_delete")
     data class ConversationDelete(val conversationId: String, val actionId: Long, val success: Boolean) : WebSyncEvent
 
@@ -166,6 +175,7 @@ internal sealed interface WebSyncEvent {
         val compact: JsonObject? = null,
         val systemPrompt: JsonObject? = null,
         val sandboxAttachments: Boolean = false,
+        val newChatSync: com.newoether.agora.viewmodel.NewChatSync? = null,
     ) : WebSyncEvent
 
     /**

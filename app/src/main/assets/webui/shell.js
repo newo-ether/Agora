@@ -100,6 +100,12 @@ export function Shell({ onSignedOut }) {
     !state.switching && !state.pendingAction && !state.pageAction && !state.conversationDelete &&
     !["SUBMITTING", "ACCEPTED_PENDING_CLEAR"].includes(state.composer?.phase);
   const deleteResult = state.conversationDeleteResult;
+  function requestDelete({ conversationId }) {
+    setRowDialog({ type: "delete", conversationId, previewId: sync.previewDelete(conversationId) });
+  }
+  const preview = state.deletePreview?.actionId === rowDialog?.previewId ? state.deletePreview : null;
+  const previewFailed = !state.connected || !preview || preview.connectionId !== state.connectionId ||
+    (preview.ready && !preview.requestId);
   useEffect(() => {
     if (pageDialog && (pageDialog.connectionId !== state.connectionId ||
         pageDialog.seq !== sync.interactionTarget()?.seq ||
@@ -345,7 +351,7 @@ export function Shell({ onSignedOut }) {
           switching=${!!state.switching || state.openStatus === "loading"}
           searchQuery=${state.searchQuery} searchResults=${state.searchResults} searchLoading=${state.searchLoading} searchFailed=${state.searchFailed}
           onRequestRename=${(request) => setRowDialog({ ...request, type: "rename" })}
-          onRequestDelete=${(request) => setRowDialog({ ...request, type: "delete" })}
+          onRequestDelete=${requestDelete}
           onSelect=${(id) => { if (id == null || id !== drawerConversationId) sync.open(id); if (!sideBySide) settleDrawer(false); }} />
       </aside>
       <div class="scrim" aria-hidden="true" onClick=${() => settleDrawer(false)}></div>
@@ -354,8 +360,9 @@ export function Shell({ onSignedOut }) {
           generating=${!!state.generating}
           conversationActionsEnabled=${conversationActionsEnabled}
           onRequestRename=${(request) => setRowDialog({ ...request, type: "rename" })}
-          onRequestDelete=${(request) => setRowDialog({ ...request, type: "delete" })}
+          onRequestDelete=${requestDelete}
           search=${state.conversationSearch}
+          newChatSync=${state.openId == null && state.composer?.newChatSync}
           onSystemPrompt=${() => openPageAction("system_prompt")}
           promptEnabled=${state.connected && !!state.composer?.systemPrompt && !state.composer?.controls?.lowContextModeEnabled && !state.pendingAction}
           onFork=${() => openPageAction("fork")} onShare=${() => openPageAction("share")} pageBusy=${!!state.pageAction}
@@ -384,11 +391,14 @@ export function Shell({ onSignedOut }) {
       ${rowDialog?.type === "delete" && html`<${ConversationDeleteDialog} actionId=${rowDialog.actionId}
         complete=${rowDialog.actionId != null && deleteResult?.actionId === rowDialog.actionId && deleteResult.success}
         pending=${rowDialog.actionId != null && state.conversationDelete?.actionId === rowDialog.actionId}
-        failed=${rowDialog.failed === true ||
+        device=${rowDialog.device || preview?.device}
+        loading=${rowDialog.actionId == null && !previewFailed && !preview.ready}
+        failed=${rowDialog.failed === true || (rowDialog.actionId == null && previewFailed) ||
           (rowDialog.actionId != null && deleteResult?.actionId === rowDialog.actionId && !deleteResult.success)}
+        onRetry=${() => requestDelete(rowDialog)}
         onConfirm=${() => {
-          const command = sync.deleteConversation(rowDialog.conversationId);
-          setRowDialog(command ? { ...rowDialog, actionId: command.actionId, failed: false } : { ...rowDialog, failed: true });
+          const command = sync.deleteConversation(rowDialog.conversationId, preview);
+          setRowDialog(command ? { ...rowDialog, device: preview.device, actionId: command.actionId } : { ...rowDialog, failed: true });
         }}
         onClose=${() => setRowDialog(null)} />`}
     </div>`;

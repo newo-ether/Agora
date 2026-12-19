@@ -38,6 +38,24 @@ jobs:
       - name: Fetch sherpa-onnx AAR
         run: bash ./.github/fetch-sherpa-aar.sh
 
+      - name: Restore Robolectric SDKs
+        uses: actions/cache/restore@v4
+        id: robolectric
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-${{ runner.os }}-${{ hashFiles('.github/robolectric.sha512') }}
+
+      - name: Preload and verify Robolectric SDKs
+        timeout-minutes: 8
+        run: bash ./.github/fetch-robolectric.sh
+
+      - name: Cache verified Robolectric SDKs
+        if: steps.robolectric.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: ${{ steps.robolectric.outputs.cache-primary-key }}
+
       - name: Run application, library and build-logic tests
         timeout-minutes: 35
         run: |

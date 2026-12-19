@@ -78,6 +78,9 @@ class RagManagerTest {
         every { workManager.getWorkInfosForUniqueWorkFlow(any()) } returns work
         every { settings.embeddingModels } returns models
         every { settings.activeEmbeddingModelId } returns MutableStateFlow(model.id)
+        every { settings.providerBaseUrls } returns MutableStateFlow(
+            mapOf(com.newoether.agora.util.Constants.PROVIDER_OPENAI to "https://fallback.invalid/v1"),
+        )
         coEvery { settings.awaitInitialLoad() } returns Unit
         every { repository.database } returns null
         coEvery { repository.getEmbeddingCacheCounts(any()) } answers {
@@ -96,6 +99,16 @@ class RagManagerTest {
     fun tearDown() = runBlocking {
         ownerJob.cancelAndJoin()
         unmockkAll()
+    }
+
+    @Test
+    fun queryModelUsesCacheEndpointFallbackOnlyForBlankUrls() = runBlocking {
+        withTimeout(5_000) {
+            assertEquals("https://fallback.invalid/v1", manager.activeEmbeddingModel.first { it != null }?.remoteBaseUrl)
+            val explicit = model.copy(remoteBaseUrl = "https://model.invalid/v1")
+            models.value = listOf(explicit)
+            assertEquals(explicit, manager.activeEmbeddingModel.first { it == explicit })
+        }
     }
 
     @Test

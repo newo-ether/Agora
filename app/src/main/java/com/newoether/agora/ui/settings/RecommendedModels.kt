@@ -4,11 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -23,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.data.RecommendedGguf
 import com.newoether.agora.data.recommendedGgufs
 import com.newoether.agora.speech.formatSize
@@ -81,11 +78,18 @@ internal fun RecommendedModelsPage(
 ) {
     val context = LocalContext.current
     var active by remember(imports) { mutableStateOf<RecommendedGguf?>(null) }
+    var source by rememberSaveable { mutableStateOf(ModelDownloadSource.DEFAULT) }
     val downloads = remember(context, embedding) {
         val directory = File(context.noBackupFilesDir, "gguf-downloads")
         recommendedGgufs.filter { it.embedding == embedding }.map { GgufDownload(directory, it) }
     }
     CollapsingSettingsScaffold(title = stringResource(R.string.gguf_recommended), onBack = onBack) {
+        SettingsGroup(
+            title = stringResource(R.string.speech_general),
+            items = listOf({
+                ModelDownloadSourceItem(source) { source = it }
+            }),
+        )
         SettingsGroup(
             title = stringResource(if (embedding) R.string.gguf_search else R.string.gguf_chat),
             items = downloads.map { download ->
@@ -96,6 +100,7 @@ internal fun RecommendedModelsPage(
                         imports = imports,
                         running = active == model,
                         available = active == null,
+                        source = source,
                         onStart = { if (active == null) active = model },
                         onStop = { if (active == model) active = null },
                         onReady = { files -> onReady(model, files) },
@@ -115,6 +120,7 @@ internal fun RecommendedDownloadRow(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onReady: (DownloadedGguf) -> Unit,
+    source: ModelDownloadSource = ModelDownloadSource.DEFAULT,
 ) {
     val context = LocalContext.current
     val model = download.model
@@ -143,7 +149,8 @@ internal fun RecommendedDownloadRow(
         }
         error = 0
         try {
-            download.fetchSelection(withVision) { bytes = it }
+            // Capture one source for the pair. Switching hosts applies on the next start or resume.
+            download.fetchSelection(withVision, source) { bytes = it }
             ensureActive()
             val file = download.claimSelection(context.filesDir, imports, withVision)
             if (file != null) {
@@ -172,65 +179,85 @@ internal fun RecommendedDownloadRow(
         else -> R.string.speech_model_download
     })
     val toggle = if (running) onStop else onStart
-    SettingsItem(
-        modifier = Modifier.clickable(enabled = canAct, onClickLabel = action, onClick = toggle),
-        headlineContent = { Text(model.title) },
-        leadingContent = { Icon(LocalModelIcon, null, tint = MaterialTheme.colorScheme.primary) },
-        supportingContent = {
-            val size = if (verifying) stringResource(R.string.gguf_verifying)
-                else if (running || bytes > 0) "${formatSize(bytes)} / ${formatSize(total)}"
-                else formatSize(total)
-            Text("${model.quantization} · $size")
-            if (projector != null) {
-                Row(
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                        .toggleable(
-                            value = withVision, role = Role.Checkbox,
-                            enabled = loaded && available && visible && !running && !projectorStarted,
-                            onValueChange = { withVision = it },
-                        )
-                        .heightIn(min = 48.dp).padding(end = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Checkbox(checked = withVision, onCheckedChange = null)
-                    Text("mmproj · +${formatSize(projector.model.size)}", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
-        },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!running && bytes > 0) {
-                    IconButton(enabled = canAct, onClick = {
-                        loaded = false
-                        scope.launch {
-                            projector?.discard()
-                            download.discard()
-                            projectorStarted = false
-                            bytes = download.partialSize()
-                            error = 0
-                            loaded = true
-                        }
-                    }) { Icon(Icons.Rounded.Close, stringResource(R.string.cancel)) }
-                }
-                IconButton(enabled = canAct, onClick = toggle) {
-                    Crossfade(targetState = running, animationSpec = tween(250), label = "gguf-download") { busy ->
-                        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                            when {
-                                busy && (bytes == 0L || verifying) ->
-                                    MotionAwareCircularProgressIndicator(Modifier.fillMaxSize(), strokeWidth = 2.dp)
-                                busy -> MotionAwareCircularProgressIndicator(
-                                    progress = { (bytes.toFloat() / total).coerceIn(0f, 1f) },
-                                    modifier = Modifier.fillMaxSize(), strokeWidth = 2.dp,
-                                )
-                                else -> Icon(if (bytes > 0) Icons.Rounded.PlayArrow else Icons.Rounded.Download, action)
+    Column(
+        modifier = Modifier.fillMaxWidth().clickable(enabled = canAct, onClickLabel = action, onClick = toggle),
+    ) {
+        SettingsItem(
+            bottomPadding = if (projector == null) 16.dp else 0.dp,
+            headlineContent = { Text(model.title) },
+            leadingContent = { Icon(LocalModelIcon, null, tint = MaterialTheme.colorScheme.primary) },
+            supportingContent = {
+                val size = if (verifying) stringResource(R.string.gguf_verifying)
+                    else if (running || bytes > 0) "${formatSize(bytes)} / ${formatSize(total)}"
+                    else formatSize(total)
+                Text("${model.quantization} · $size")
+                if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
+            },
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!running && bytes > 0) {
+                        IconButton(enabled = canAct, onClick = {
+                            loaded = false
+                            scope.launch {
+                                projector?.discard()
+                                download.discard()
+                                projectorStarted = false
+                                bytes = download.partialSize()
+                                error = 0
+                                loaded = true
                             }
-                            if (busy && !verifying) Icon(Icons.Rounded.Pause, action, Modifier.size(14.dp))
+                        }) { Icon(Icons.Rounded.Close, stringResource(R.string.cancel)) }
+                    }
+                    // The card owns the press and ripple, including touches on the download icon.
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Crossfade(targetState = running, animationSpec = tween(250), label = "gguf-download") { busy ->
+                            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                                when {
+                                    busy && (bytes == 0L || verifying) ->
+                                        MotionAwareCircularProgressIndicator(Modifier.fillMaxSize(), strokeWidth = 2.dp)
+                                    busy -> MotionAwareCircularProgressIndicator(
+                                        progress = { (bytes.toFloat() / total).coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxSize(), strokeWidth = 2.dp,
+                                    )
+                                    else -> Icon(
+                                        if (bytes > 0) Icons.Rounded.PlayArrow else Icons.Rounded.Download,
+                                        action,
+                                        tint = if (canAct) LocalContentColor.current
+                                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                    )
+                                }
+                                if (busy && !verifying) Icon(Icons.Rounded.Pause, action, Modifier.size(14.dp))
+                            }
                         }
                     }
                 }
-            }
-        },
+            },
+        )
+        if (projector != null) {
+            VisionDownloadChip(
+                selected = withVision,
+                size = formatSize(projector.model.size),
+                enabled = loaded && available && visible && !running && !projectorStarted,
+                onClick = { withVision = !withVision },
+                modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun VisionDownloadChip(
+    selected: Boolean,
+    size: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SettingsSelectionPill(
+        label = stringResource(R.string.gguf_vision, size),
+        selected = selected,
+        enabled = enabled,
+        onClick = onClick,
+        modifier = modifier,
     )
 }

@@ -43,8 +43,7 @@
     <string name="speech_local_model">Модель</string>
     <string name="speech_local_model_desc">Крупные модели точнее, но медленнее</string>
     <string name="speech_download_source">Источник загрузки</string>
-    <string name="speech_download_source_desc">Файлы проверяются по фиксированным SHA-256</string>
-    <string name="speech_source_hf_mirror">hf-mirror.com (Китай)</string>
+    <string name="speech_download_source_desc">Для новых и возобновляемых загрузок.</string>
     <string name="speech_model_missing">Не загружена</string>
     <string name="speech_model_missing_desc">%1$s, хранится на устройстве</string>
     <string name="speech_model_downloading">Загрузка</string>

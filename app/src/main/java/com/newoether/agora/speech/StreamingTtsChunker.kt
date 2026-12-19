@@ -1,5 +1,7 @@
 package com.newoether.agora.speech
 
+import com.newoether.agora.model.CitationPolicy
+
 /**
  * Incrementally converts a growing assistant Markdown reply into short, speakable chunks for
  * low-latency streaming TTS during Voice Chat.
@@ -33,7 +35,7 @@ internal class StreamingTtsChunker(
      */
     fun onMarkdownUpdate(fullMarkdown: String, tailClosed: Boolean = false): List<String> {
         lastFullMarkdown = fullMarkdown
-        val stableMarkdown = trimIncompleteTrailingConstructs(fullMarkdown)
+        val stableMarkdown = trimIncompleteTrailingConstructs(fullMarkdown, tailClosed)
         val cleaned = TtsTextPreprocessor.prepareForSpeech(stableMarkdown)
         if (cleaned.length <= emittedCleanLength) return emptyList()
         val pending = cleaned.substring(emittedCleanLength)
@@ -165,11 +167,23 @@ internal class StreamingTtsChunker(
      * Trims unclosed fenced code blocks, unclosed display math, or dangling Markdown links/images
      * at the streaming tail so half-streamed syntax is held back until it closes.
      */
-    private fun trimIncompleteTrailingConstructs(markdown: String): String {
+    private fun trimIncompleteTrailingConstructs(markdown: String, tailClosed: Boolean): String {
         var cut = markdown.length
+        // A hard chunk limit can fall inside the marker even before its opening bracket arrives.
+        if (!tailClosed) {
+            val prefix = "contentReference["
+            for (size in (prefix.length - 1) downTo 1) {
+                val start = markdown.length - size
+                if (start >= 0 && markdown.regionMatches(start, prefix, 0, size, ignoreCase = true)) {
+                    cut = if (markdown.getOrNull(start - 1) == ':') start - 1 else start
+                    break
+                }
+            }
+            if (markdown.endsWith(':') || markdown.endsWith('(')) cut--
+        }
         val ref = markdown.lastIndexOf("contentReference[", ignoreCase = true)
         if (ref >= 0 && markdown.length - ref < 96 && markdown.indexOf('}', ref) == -1) {
-            cut = if (markdown.getOrNull(ref - 1) == ':') ref - 1 else ref
+            cut = minOf(cut, if (markdown.getOrNull(ref - 1) == ':') ref - 1 else ref)
         }
         // Check unclosed fenced code blocks (``` or ~~~).
         val fenceRegex = Regex("(?m)^\\s*(```+|~~~+)")
@@ -192,13 +206,21 @@ internal class StreamingTtsChunker(
         // Check trailing unclosed Markdown link/image `[label](url...`
         val safePrefix = markdown.substring(0, cut)
         val lastOpenBracket = safePrefix.lastIndexOf('[')
-        val lastCloseParen = safePrefix.lastIndexOf(')')
-        if (lastOpenBracket >= 0 && lastOpenBracket > lastCloseParen &&
-            safePrefix.length - lastOpenBracket < 160
+        if (lastOpenBracket >= 0 && safePrefix.length - lastOpenBracket <=
+            CitationPolicy.MAX_URL_CHARS + CitationPolicy.MAX_METADATA_CHARS
         ) {
             val after = safePrefix.substring(lastOpenBracket)
-            if (after.contains("](") || !after.contains(']')) {
-                cut = minOf(cut, lastOpenBracket)
+            val wrapped = safePrefix.getOrNull(lastOpenBracket - 1) == '('
+            val target = after.indexOf("](")
+            // Wait for both closers in ([source](url)), even on a long, split URL.
+            val close = if (target >= 0) after.indexOf(')', target) else -1
+            val incomplete = when {
+                target < 0 -> after.length <= CitationPolicy.MAX_METADATA_CHARS && (']' !in after || after.endsWith(']'))
+                close < 0 -> true
+                else -> wrapped && close == after.lastIndex
+            }
+            if (incomplete && '\n' !in after) {
+                cut = minOf(cut, if (wrapped) lastOpenBracket - 1 else lastOpenBracket)
             }
         }
         // A reference may arrive over several deltas. Hold the raw envelope so

@@ -14,7 +14,7 @@ internal data class RecommendedGguf(
     val license: String = "Apache-2.0",
     val projector: VisionProjector? = null,
 ) {
-    val url get() = "https://huggingface.co/$repo/resolve/$revision/$file"
+    fun url(source: ModelDownloadSource) = source.url(repo, revision, file)
     val quantization get() = file.substringAfterLast('-').removeSuffix(".gguf")
     // Keep the recipe and immutable artifact in the saved path. A new selection
     // creates a new configuration ID, never a reinterpretation of an existing index.

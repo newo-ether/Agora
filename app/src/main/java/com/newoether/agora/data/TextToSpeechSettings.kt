@@ -53,7 +53,7 @@ data class TextToSpeechConfig(
     val language: String = "",
     /** Playback speech rate clamped to [0.5, 2.0]. */
     val speed: Float = 1.0f,
-    /** LOCAL only: download host id (see LocalSpeechSource). */
+    /** LOCAL only: download host id (see ModelDownloadSource). */
     val downloadSource: String = "",
 )
 

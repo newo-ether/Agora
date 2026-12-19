@@ -100,6 +100,28 @@ class AttachmentReferenceWriteTest {
         }
     }
 
+    @Test fun migratingTextGrantKeepsItsOwnerAndDoesNotExpandConsent() = runBlocking {
+        val raw = database.openHelper.writableDatabase
+        raw.beginTransaction()
+        try {
+            raw.execSQL("DROP TABLE sync_lifecycle")
+            raw.execSQL("DROP TABLE sync_removed")
+            raw.execSQL("DROP TABLE sync_details")
+            raw.execSQL("DROP TABLE sync_facts")
+            raw.execSQL("DROP TABLE sync_roots")
+            com.newoether.agora.data.local.migration.MIGRATION_52_53.migrate(raw)
+            raw.execSQL("INSERT INTO sync_roots(root, pair, conversationId) VALUES('root', 'pair', 'owner')")
+            raw.version = 53
+            raw.setTransactionSuccessful()
+        } finally { raw.endTransaction() }
+        database.close()
+        database = ChatDatabase.build(context)
+        val binding = checkNotNull(database.syncHistoryDao().binding("root"))
+        assertEquals("owner", binding.conversationId)
+        assertEquals("pair", binding.pair)
+        assertFalse(binding.full)
+    }
+
     @Test fun installedVersion45TriggersAreReplacedAndReferencesRebuildWithoutLosingSource() = runBlocking {
         val path = java.io.File(context.filesDir, "img_preserved").canonicalPath
         dao.insertMessage(message().copy(images = listOf(path)))
@@ -124,6 +146,12 @@ class AttachmentReferenceWriteTest {
                 val changed = columns.joinToString(" OR ") { "OLD.$it IS NOT NEW.$it" }
                 raw.execSQL("CREATE TRIGGER attachment_refs_${table}_update AFTER UPDATE OF ${columns.joinToString(",")} ON $table WHEN $changed BEGIN $mark END")
             }
+            // The fixture starts from today's schema. The v45 installation had no sync tables.
+            raw.execSQL("DROP TABLE sync_lifecycle")
+            raw.execSQL("DROP TABLE sync_removed")
+            raw.execSQL("DROP TABLE sync_details")
+            raw.execSQL("DROP TABLE sync_facts")
+            raw.execSQL("DROP TABLE sync_roots")
             raw.version = 45
             raw.setTransactionSuccessful()
         } finally { raw.endTransaction() }

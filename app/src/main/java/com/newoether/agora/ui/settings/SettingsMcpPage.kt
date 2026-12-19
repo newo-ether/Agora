@@ -1,6 +1,14 @@
 package com.newoether.agora.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
@@ -53,6 +61,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.data.McpServerConfig
 import com.newoether.agora.data.McpTransportType
 import com.newoether.agora.data.repository.setMcpToolsEnabled
@@ -73,7 +82,7 @@ private data class McpEditorRoute(
     val isNew: Boolean,
 )
 
-private data class McpHeaderDraft(
+internal data class McpHeaderDraft(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "",
     val value: String = "",
@@ -404,11 +413,6 @@ private fun McpServerEditor(
             ),
         )
     }
-    fun updateHeader(updated: McpHeaderDraft) {
-        headerRows = headerRows.map { current ->
-            if (current.id == updated.id) updated else current
-        }
-    }
 
     CollapsingSettingsScaffold(
         title = stringResource(if (isNew) R.string.mcp_add_server else R.string.mcp_edit_server),
@@ -480,57 +484,7 @@ private fun McpServerEditor(
                     },
                 ),
             )
-            SettingsGroup(
-                title = stringResource(R.string.mcp_headers),
-                items = buildList {
-                    if (headerRows.isEmpty()) {
-                        add {
-                            SettingsItem(
-                                headlineContent = {
-                                    Text(
-                                        stringResource(R.string.mcp_no_headers),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                },
-                                supportingContent = {
-                                    Text(stringResource(R.string.mcp_headers_desc))
-                                },
-                                leadingContent = {
-                                    Icon(
-                                        Icons.Rounded.Code,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                },
-                            )
-                        }
-                    } else {
-                        headerRows.forEach { header ->
-                            add {
-                                key(header.id) {
-                                    McpHeaderItem(
-                                        header = header,
-                                        onHeaderChange = ::updateHeader,
-                                        onDelete = {
-                                            headerRows = headerRows.filterNot {
-                                                it.id == header.id
-                                            }
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    add {
-                        SettingsAddItem(
-                            label = stringResource(R.string.mcp_add_header),
-                            onClick = {
-                                headerRows = headerRows + McpHeaderDraft()
-                            },
-                        )
-                    }
-                },
-            )
+            McpHeadersGroup(headerRows) { headerRows = it }
             if (!isNew) {
                 SettingsGroup(
                     title = stringResource(R.string.mcp_status),
@@ -594,6 +548,80 @@ private fun McpServerEditor(
             }
         }
         if (showDocFab) { Spacer(modifier = Modifier.height(80.dp)) }
+    }
+}
+
+@Composable
+internal fun McpHeadersGroup(
+    rows: List<McpHeaderDraft>,
+    onChange: (List<McpHeaderDraft>) -> Unit,
+) {
+    val spatial = LocalAgoraMotionPolicy.current.allowSpatialTransitions
+    val enter = if (spatial) {
+        fadeIn(tween(250)) + expandVertically(tween(250), expandFrom = Alignment.Top)
+    } else fadeIn(tween(250))
+    val exit = if (spatial) {
+        fadeOut(tween(250)) + shrinkVertically(tween(250), shrinkTowards = Alignment.Top)
+    } else ExitTransition.None
+    val transition = updateTransition(rows, label = "custom-headers")
+    Column {
+        SettingsGroupLabel(stringResource(R.string.mcp_headers))
+        transition.AnimatedVisibility(
+            visible = { it.isEmpty() },
+            enter = enter,
+            exit = exit,
+        ) {
+            SettingsGroupRow(0, 2) {
+                SettingsItem(
+                    headlineContent = {
+                        Text(
+                            stringResource(R.string.mcp_no_headers),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    supportingContent = {
+                        Text(stringResource(R.string.mcp_headers_desc))
+                    },
+                    leadingContent = {
+                        Icon(
+                            Icons.Rounded.Code,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
+            }
+        }
+        // Keep outgoing rows at their old position only for the exit. The editor already
+        // owns the new list, so Save during removal cannot restore a deleted header.
+        val current = rows.associateBy { it.id }
+        val ordered = (transition.currentState + rows).distinctBy { it.id }
+        ordered.forEachIndexed { index, previous ->
+            key(previous.id) {
+                val header = current[previous.id] ?: previous
+                transition.AnimatedVisibility(
+                    visible = { list -> list.any { it.id == header.id } },
+                    enter = enter,
+                    exit = exit,
+                ) {
+                    SettingsGroupRow(index, ordered.size + 1) {
+                        McpHeaderItem(
+                            header = header,
+                            onHeaderChange = { updated ->
+                                onChange(rows.map { if (it.id == updated.id) updated else it })
+                            },
+                            onDelete = { onChange(rows.filterNot { it.id == header.id }) },
+                        )
+                    }
+                }
+            }
+        }
+        SettingsGroupRow(1, 2) {
+            SettingsAddItem(
+                label = stringResource(R.string.mcp_add_header),
+                onClick = { onChange(rows + McpHeaderDraft()) },
+            )
+        }
     }
 }
 

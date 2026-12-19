@@ -124,7 +124,7 @@ object ModelThinkingCapabilityDefaults {
 
     private val ollamaLevels = ollama.copy(supportedEfforts = listOf("low", "medium", "high"))
 
-    // On-device inference exposes no reasoning parameters.
+    // Embedded Jinja templates receive enable_thinking, without an effort level or budget.
     private val local = ModelThinkingCapability(
         canDisableThinking = true,
         supportedEfforts = emptyList(),

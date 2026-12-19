@@ -15,7 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
@@ -69,9 +69,9 @@ class SettingsPhoneUsePresentationTest {
 
     private fun showPicker(entries: List<PhoneApp>? = apps, fontScale: Float = 1f) {
         compose.setContent {
-            val context = LocalContext.current
-            title = context.getString(R.string.phone_choose_apps)
-            done = context.getString(R.string.phone_done)
+            val resources = LocalResources.current
+            title = resources.getString(R.string.phone_choose_apps)
+            done = resources.getString(R.string.phone_done)
             CompositionLocalProvider(
                 LocalDensity provides Density(LocalDensity.current.density, fontScale),
                 LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = true),
@@ -346,9 +346,9 @@ class SettingsPhoneUsePresentationTest {
         var rootLabel = ""
         var accessibilityLabel = ""
         compose.setContent {
-            val context = LocalContext.current
-            rootLabel = context.getString(R.string.phone_root)
-            accessibilityLabel = context.getString(R.string.phone_accessibility)
+            val resources = LocalResources.current
+            rootLabel = resources.getString(R.string.phone_root)
+            accessibilityLabel = resources.getString(R.string.phone_accessibility)
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 MaterialTheme {
                     Column(Modifier.width(360.dp)) {

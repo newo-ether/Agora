@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_trash">Lixeira compartilhada</string>
+    <string name="peer_trash_action">Mover para a lixeira</string>
+    <string name="peer_trash_question">Mover para a lixeira compartilhada?</string>
+    <string name="peer_trash_desc">A conversa ficará na lixeira dos dois dispositivos por 30 dias. Os dispositivos off-line serão atualizados quando se reconectarem.\n\n%1$s</string>
+    <string name="peer_trash_until">Mantida até %1$s</string>
+    <string name="peer_purge">Excluir permanentemente</string>
+    <string name="peer_purge_question">Excluir permanentemente?</string>
+    <string name="peer_purge_desc">A conversa compartilhada será excluída permanentemente dos dois dispositivos. Não será possível desfazer esta ação.\n\n%1$s</string>
+    <string name="peer_purged">Excluída permanentemente</string>
+    <string name="peer_recovery">Alterações recuperadas</string>
+    <string name="peer_removed">Removidas deste dispositivo</string>
+    <string name="peer_remove">Remover deste dispositivo</string>
+    <string name="peer_remove_question">Remover deste dispositivo?</string>
+    <string name="peer_remove_desc">O outro dispositivo manterá a conversa. Você pode reabri-la na sincronização de dispositivos. Aguarde a sincronização de todas as alterações antes de remover.</string>
+    <string name="peer_reopen">Reabrir neste dispositivo</string>
+    <string name="peer_copy">Salvar uma cópia local</string>
+    <string name="peer_pause">Pausar sincronização</string>
+    <string name="peer_resume">Retomar sincronização</string>
+    <string name="peer_restore">Restaurar como nova conversa</string>
+    <string name="peer_restore_desc">Uma nova conversa compartilhada será criada nos dois dispositivos.</string>
+    <string name="peer_title_conflict">Títulos em conflito</string>
+    <string name="peer_keep_title">Manter título atual</string>
+    <string name="peer_other_title">Usar outro título</string>
+    <string name="peer_branch_desc">Esta alteração será sincronizada nos dois dispositivos.\n\n%1$s</string>
+    <string name="peer_local_delete_desc">Somente a cópia deste dispositivo será excluída.</string>
+    <string name="peer_forget_retained">Salve as alterações recuperadas e esvazie a lixeira compartilhada antes de esquecer este dispositivo.</string>
+    <string name="peer_trash_clock_hold">Exclusão automática pausada. Confira a hora nos dois dispositivos.</string>
+</resources>

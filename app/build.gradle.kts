@@ -36,8 +36,8 @@ android {
         applicationId = "com.newoether.agora"
         minSdk = 26
         targetSdk = 36
-        versionCode = 40
-        versionName = "2.3.7"
+        versionCode = 41
+        versionName = "2.3.8"
 
 
         ndk {
@@ -217,6 +217,7 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
+    implementation("com.google.zxing:core:3.5.3")
     implementation(libs.okhttp)
     implementation(libs.material.color.utilities)
     implementation(libs.lottie.compose)

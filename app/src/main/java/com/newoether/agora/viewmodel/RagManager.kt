@@ -60,8 +60,11 @@ class RagManager(
     private val emitSnackbar: suspend (SnackbarEvent) -> Unit,
 ) {
     val activeEmbeddingModel: StateFlow<EmbeddingModelConfig?> =
-        combine(settings.embeddingModels, settings.activeEmbeddingModelId) { models, id ->
-            models.find { it.id == id }
+        combine(settings.embeddingModels, settings.activeEmbeddingModelId, settings.providerBaseUrls) { models, id, urls ->
+            val model = models.find { it.id == id } ?: return@combine null
+            if (model.type == EmbeddingModelType.REMOTE && model.remoteBaseUrl.isBlank()) {
+                model.copy(remoteBaseUrl = ProviderDefaults.openAiCompatibleBaseUrl(urls))
+            } else model
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
     private val workManager = WorkManager.getInstance(appContext)

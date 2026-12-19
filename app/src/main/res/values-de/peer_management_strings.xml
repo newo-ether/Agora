@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_trash">Gemeinsamer Papierkorb</string>
+    <string name="peer_trash_action">In den Papierkorb</string>
+    <string name="peer_trash_question">In den gemeinsamen Papierkorb verschieben?</string>
+    <string name="peer_trash_desc">Der Chat wird auf beiden Geräten für 30 Tage in den Papierkorb verschoben. Geräte ohne Verbindung werden beim nächsten Verbinden aktualisiert.\n\n%1$s</string>
+    <string name="peer_trash_until">Aufbewahrt bis %1$s</string>
+    <string name="peer_purge">Endgültig löschen</string>
+    <string name="peer_purge_question">Endgültig löschen?</string>
+    <string name="peer_purge_desc">Der geteilte Chat wird auf beiden Geräten endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.\n\n%1$s</string>
+    <string name="peer_purged">Endgültig gelöscht</string>
+    <string name="peer_recovery">Wiederhergestellte Änderungen</string>
+    <string name="peer_removed">Von diesem Gerät entfernt</string>
+    <string name="peer_remove">Von diesem Gerät entfernen</string>
+    <string name="peer_remove_question">Von diesem Gerät entfernen?</string>
+    <string name="peer_remove_desc">Auf dem anderen Gerät bleibt der Chat erhalten. Über die Gerätesynchronisierung kannst du ihn erneut öffnen. Warte vor dem Entfernen auf die vollständige Synchronisierung.</string>
+    <string name="peer_reopen">Auf diesem Gerät erneut öffnen</string>
+    <string name="peer_copy">Lokale Kopie speichern</string>
+    <string name="peer_pause">Synchronisierung pausieren</string>
+    <string name="peer_resume">Synchronisierung fortsetzen</string>
+    <string name="peer_restore">Als neuen Chat wiederherstellen</string>
+    <string name="peer_restore_desc">Auf beiden Geräten wird ein neuer geteilter Chat erstellt.</string>
+    <string name="peer_title_conflict">Titelkonflikte</string>
+    <string name="peer_keep_title">Aktuellen Titel behalten</string>
+    <string name="peer_other_title">Anderen Titel verwenden</string>
+    <string name="peer_branch_desc">Diese Änderung wird auf beiden Geräten synchronisiert.\n\n%1$s</string>
+    <string name="peer_local_delete_desc">Nur die Kopie auf diesem Gerät wird gelöscht.</string>
+    <string name="peer_forget_retained">Speichere die wiederhergestellten Änderungen und leere den gemeinsamen Papierkorb, bevor du dieses Gerät vergisst.</string>
+    <string name="peer_trash_clock_hold">Automatisches Löschen pausiert. Prüfe die Uhrzeit auf beiden Geräten.</string>
+</resources>

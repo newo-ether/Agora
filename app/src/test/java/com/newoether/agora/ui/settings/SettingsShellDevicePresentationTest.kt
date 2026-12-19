@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -362,9 +363,9 @@ class SettingsShellDevicePresentationTest {
         var label = ""
         compose.setContent {
             drawingView = LocalView.current
-            val context = LocalContext.current
-            hint = context.getString(R.string.shell_device_url_hint)
-            label = context.getString(R.string.shell_device_url)
+            val resources = LocalResources.current
+            hint = resources.getString(R.string.shell_device_url_hint)
+            label = resources.getString(R.string.shell_device_url)
             CompositionLocalProvider(LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = true)) {
                 MaterialTheme {
                     onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant

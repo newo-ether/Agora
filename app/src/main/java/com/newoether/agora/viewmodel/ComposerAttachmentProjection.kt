@@ -49,13 +49,13 @@ internal fun SelectedAttachment.asProcessing() = copy(
 )
 
 internal fun SelectedAttachment.isConfiguredForProcessing(): Boolean = when (type) {
-    "pdf" -> selectedPages != null
+    "pdf" -> storage.isLocalSandbox || selectedPages != null
     "video" -> storage == AttachmentStorage.LOCAL_SANDBOX_PENDING ||
         (frameCount != null && sliceIntervalMs != null)
     else -> true
 }
 internal fun SelectedAttachment.shouldPreparePdfPreview(): Boolean =
-    type == "pdf" &&
+    type == "pdf" && !storage.isLocalSandbox && (pageCount ?: 0) <= PDF_EAGER_PAGES &&
         importState == AttachmentImportState.PROCESSING &&
         selectedPages == null &&
         preRenderedPaths.isNullOrEmpty()
@@ -77,3 +77,5 @@ internal fun SelectedAttachment.withProcessingConfiguration(
         else -> this
     }
 }
+
+internal const val PDF_EAGER_PAGES = 24

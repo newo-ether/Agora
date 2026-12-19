@@ -244,6 +244,42 @@ class ProotRootfsInstallerTest {
     }
 
     @Test
+    fun mirrorChangesUpdateAllPackageSourcesAndKeepPinnedArchiveFallbacks() {
+        val installer = ProotRootfsInstaller()
+        assertEquals(SandboxMirror.OFFICIAL, SandboxMirror.fromId("unknown"))
+        assertEquals(SandboxMirror.TUNA, SandboxMirror.fromId("tuna"))
+        for (distribution in SandboxDistribution.entries) {
+            val root = rootfs(distribution.id)
+            val official = ProotRootfsInstaller.archiveUrl(distribution)
+            for (mirror in SandboxMirror.entries.drop(1)) {
+                val host = requireNotNull(mirror.host)
+                assertEquals(mirror, SandboxMirror.fromId(mirror.id))
+                val archives = ProotRootfsInstaller.archiveUrls(distribution, mirror)
+                assertEquals(official, archives.last())
+                installer.configurePackageSources(distribution, root, mirror)
+                when (distribution) {
+                    SandboxDistribution.ALPINE -> {
+                        assertTrue(archives.first().startsWith("https://$host/alpine/"))
+                        assertEquals(listOf("main", "community").map { "http://$host/alpine/v3.21/$it" },
+                            File(root, "etc/apk/repositories").readLines())
+                    }
+                    SandboxDistribution.UBUNTU -> {
+                        assertTrue(archives.first().startsWith("https://$host/ubuntu-cdimage/ubuntu-base/"))
+                        val lines = File(root, "etc/apt/sources.list").readLines()
+                        assertEquals(3, lines.count { it.startsWith("deb http://$host/ubuntu-ports ") })
+                    }
+                    SandboxDistribution.DEBIAN -> {
+                        assertEquals(ProotRootfsInstaller.archiveUrls(distribution, SandboxMirror.TUNA), archives)
+                        val sources = File(root, "etc/apt/sources.list").readText()
+                        assertTrue(sources.contains("deb http://$host/debian trixie main"))
+                        assertTrue(sources.contains("deb http://$host/debian-security trixie-security main"))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun alpineRepositoryFollowsMirrorSelection() {
         val rootfs = rootfs("alpine-mirror")
         file(rootfs, "etc/apk/world", "alpine-baselayout\napk-tools\nbusybox\n")

@@ -84,6 +84,8 @@
     <string name="about_developer_name">Newo Ether · Développeur indépendant</string>
     <string name="about_website">Site web</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">Soutenir</string>
+    <string name="about_sponsor_unavailable">GitHub Sponsors est indisponible pour le moment.</string>
     <string name="about_issue_tracker">Suivi des problèmes</string>
     <string name="about_contribute">Contribuer</string>
     <string name="about_privacy_policy">Politique de confidentialité</string>

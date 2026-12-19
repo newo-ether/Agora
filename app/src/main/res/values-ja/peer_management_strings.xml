@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_trash">共有ゴミ箱</string>
+    <string name="peer_trash_action">ゴミ箱に移動</string>
+    <string name="peer_trash_question">共有ゴミ箱に移動しますか？</string>
+    <string name="peer_trash_desc">両方のデバイスでこのチャットをゴミ箱に移動し、30 日間保管します。オフラインのデバイスには再接続時に反映されます。\n\n%1$s</string>
+    <string name="peer_trash_until">保管期限 %1$s</string>
+    <string name="peer_purge">完全に削除</string>
+    <string name="peer_purge_question">完全に削除しますか？</string>
+    <string name="peer_purge_desc">両方のデバイスからこの共有チャットを完全に削除します。元に戻せません。\n\n%1$s</string>
+    <string name="peer_purged">完全に削除済み</string>
+    <string name="peer_recovery">復元された変更</string>
+    <string name="peer_removed">このデバイスから削除済み</string>
+    <string name="peer_remove">このデバイスから削除</string>
+    <string name="peer_remove_question">このデバイスから削除しますか？</string>
+    <string name="peer_remove_desc">もう一方のデバイスにはチャットが残ります。デバイスの同期から再度開けます。すべての変更が同期されてから削除してください。</string>
+    <string name="peer_reopen">このデバイスで再度開く</string>
+    <string name="peer_copy">ローカルにコピーを保存</string>
+    <string name="peer_pause">同期を一時停止</string>
+    <string name="peer_resume">同期を再開</string>
+    <string name="peer_restore">新しいチャットとして復元</string>
+    <string name="peer_restore_desc">両方のデバイスに新しい共有チャットを作成します。</string>
+    <string name="peer_title_conflict">タイトルの競合</string>
+    <string name="peer_keep_title">現在のタイトルを保持</string>
+    <string name="peer_other_title">別のタイトルを使用</string>
+    <string name="peer_branch_desc">この変更は両方のデバイスに同期されます。\n\n%1$s</string>
+    <string name="peer_local_delete_desc">このデバイスのコピーのみ削除されます。</string>
+    <string name="peer_forget_retained">このデバイスの登録を解除する前に、復元された変更を保存し、共有ゴミ箱を空にしてください。</string>
+    <string name="peer_trash_clock_hold">自動削除を一時停止しました。両方の端末の時刻を確認してください。</string>
+</resources>

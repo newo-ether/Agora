@@ -30,7 +30,7 @@ internal class StreamingTtsPipeline(
     private val onSpectrum: (List<Float>) -> Unit,
     private val onSpeakingChanged: (Boolean) -> Unit,
     private val onError: (String) -> Unit,
-    /** Awaited once per turn before the first audio frame, so a spoken filler can finish first. */
+    /** Awaited once per turn before the first audio frame, so the waiting cue can finish first. */
     private val suspendBeforeFirstAudio: suspend () -> Unit = {},
 ) {
     /**
@@ -158,13 +158,6 @@ internal class StreamingTtsPipeline(
         ducked = false
         rampTo(1.0f, UNDUCK_RAMP_MS)
         DebugLog.voiceStage("tts resume speaking=$speakingNow")
-    }
-
-    /** Plays a short, soft thinking chime through the communication track while waiting for LLM. */
-    fun playThinkingChime() {
-        if (speakingNow) return
-        val chime = VoiceSpectrumAnalyzer.generateThinkingChimePcm16(24_000)
-        player.writePcm16(chime, sampleRate = 24_000)
     }
 
     /** Fades playback down when user speech starts (stage 1 barge-in). */

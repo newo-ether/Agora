@@ -40,6 +40,9 @@ import com.newoether.agora.ui.components.TypewriterText
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 
+internal fun chatContentPivotY(windowHeightDp: Float, topBar: Dp, bottomBar: Dp): Float =
+    ((windowHeightDp + topBar.value / 2f - bottomBar.value) / 2f).coerceAtLeast(0f) / windowHeightDp
+
 internal fun AnimatedContentTransitionScope<Pair<Boolean, Boolean>>.chatMainContentTransition(
     motionPolicy: AgoraMotionPolicy,
     pivotY: Float,

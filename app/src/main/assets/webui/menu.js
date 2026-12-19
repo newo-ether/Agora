@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from "./vendor/preact-hooks.mjs";
 import { html, runSpring } from "./html.js";
 import { t } from "./i18n.js";
 import {
-  icon, ICON_CALL_SPLIT, ICON_DELETE, ICON_EDIT, ICON_LOGOUT, ICON_PSYCHOLOGY, ICON_SEARCH, ICON_SHARE,
+  icon, ICON_CHECK, ICON_SYNC_DESKTOP, ICON_CALL_SPLIT, ICON_DELETE, ICON_EDIT, ICON_LOGOUT, ICON_PSYCHOLOGY, ICON_SEARCH, ICON_SHARE,
 } from "./icons.js";
 
 /**
@@ -11,7 +11,7 @@ import {
  * the alpha, and a focus trap that returns ownership to whoever opened it. Every menu in the frame
  * (top bar, drawer row, message row) is a MoreMenu so they cannot drift apart.
  */
-export function MoreMenu({ expanded, reduceMotion, anchor, onSignOut, onClose, onExited, children, above = false, matchAnchorWidth = false, onFork, onShare, pageActionsEnabled, onSystemPrompt, promptEnabled, onSearch, onRename, onDelete, conversationActionsEnabled }) {
+export function MoreMenu({ expanded, reduceMotion, anchor, onSignOut, onClose, onExited, children, above = false, matchAnchorWidth = false, onFork, onShare, pageActionsEnabled, onSystemPrompt, newChatSync, onSyncChat, promptEnabled, onSearch, onRename, onDelete, conversationActionsEnabled }) {
   const menu = useRef(null);
   const layer = useRef(null);
   const motion = useRef({ scale: 0.8, alpha: 0, scaleVelocity: 0, alphaVelocity: 0 });
@@ -104,6 +104,11 @@ export function MoreMenu({ expanded, reduceMotion, anchor, onSignOut, onClose, o
       <button class="dropdown-item" role="menuitem" type="button" disabled=${!promptEnabled} onClick=${onSystemPrompt}>
         ${icon(ICON_PSYCHOLOGY)}<span>${t.systemPrompt}</span>
       </button>
+      ${newChatSync && html`<button class="dropdown-item" role="menuitemcheckbox" type="button"
+        aria-checked=${newChatSync.enabled && !newChatSync.review} disabled=${!onSyncChat || (!newChatSync.available && !newChatSync.enabled)}
+        onClick=${onSyncChat}>
+        ${icon(newChatSync.enabled && !newChatSync.review ? ICON_CHECK : ICON_SYNC_DESKTOP)}<span>${newChatSync.review ? t.localChat : t.syncChat}</span>
+      </button>`}
       <button class="dropdown-item" role="menuitem" type="button" disabled=${!pageActionsEnabled} onClick=${onFork}>
         ${icon(ICON_CALL_SPLIT)}<span>${t.forkConversation}</span>
       </button>

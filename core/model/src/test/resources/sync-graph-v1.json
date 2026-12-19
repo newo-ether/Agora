@@ -1,0 +1,14 @@
+[
+  {"name":"same input, independent sends and regenerations","nodes":[[1,null,"问"],[2,1,"answer"],[3,2,"再来一次"],[4,2,"再来一次"],[5,3,"A"],[6,3,"A"],[7,4,"B"],[8,null,"edited"]],"removed":[],"closed":false,"visible":[1,2,3,4,5,6,7,8],"hidden":[],"pending":[],"quarantined":[]},
+  {"name":"duplicate fact","nodes":[[1,null,"Hi"],[1,null,"Hi"],[2,1,"答"]],"removed":[],"closed":false,"visible":[1,2],"hidden":[],"pending":[],"quarantined":[]},
+  {"name":"gap and descendants","nodes":[[3,2,"C"],[4,3,"D"],[5,null,"E"]],"removed":[],"closed":false,"visible":[5],"hidden":[],"pending":[3,4],"quarantined":[]},
+  {"name":"two definitions, one id","nodes":[[1,null,"A"],[2,1,"A"],[2,1,"B"],[3,2,"C"],[4,1,"D"]],"removed":[],"closed":false,"visible":[1,4],"hidden":[],"pending":[],"quarantined":[2,3]},
+  {"name":"conflicting parent","nodes":[[1,null,"A"],[2,1,"B"],[2,null,"B"],[3,2,"C"]],"removed":[],"closed":false,"visible":[1],"hidden":[],"pending":[],"quarantined":[2,3]},
+  {"name":"cycle, dependent and self edge","nodes":[[1,2,"A"],[2,1,"B"],[3,2,"C"],[4,null,"D"],[5,5,"E"]],"removed":[],"closed":false,"visible":[4],"hidden":[],"pending":[],"quarantined":[1,2,3,5]},
+  {"name":"delete last seen branch, late sibling survives","nodes":[[1,null,"M"],[2,1,"A"],[3,1,"B"],[4,3,"C"]],"removed":[3],"closed":false,"visible":[1,2],"hidden":[3,4],"pending":[],"quarantined":[]},
+  {"name":"root barrier wins against late sibling","nodes":[[1,null,"M"],[2,1,"A"],[3,1,"B"],[4,3,"C"]],"removed":[3],"closed":true,"visible":[],"hidden":[1,2,3,4],"pending":[],"quarantined":[]},
+  {"name":"barriers do not validate missing parents","nodes":[[2,1,"A"],[3,2,"B"],[4,null,"C"]],"removed":[2],"closed":true,"visible":[],"hidden":[4],"pending":[2,3],"quarantined":[]},
+  {"name":"contradiction in hidden branch","nodes":[[1,null,"A"],[2,1,"B"],[2,1,"D"],[3,2,"C"]],"removed":[1],"closed":false,"visible":[],"hidden":[1],"pending":[],"quarantined":[2,3]},
+  {"name":"empty root and early delete","nodes":[],"removed":[9],"closed":true,"visible":[],"hidden":[],"pending":[],"quarantined":[]},
+  {"name":"lexical byte order and exact UTF-8","nodes":[[255,16,"é"],[16,null,"😃"],[17,16,"é"],[10,16,"É"]],"removed":[],"closed":false,"visible":[10,16,17,255],"hidden":[],"pending":[],"quarantined":[]}
+]

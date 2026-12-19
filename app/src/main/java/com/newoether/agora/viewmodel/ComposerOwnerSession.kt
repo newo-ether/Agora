@@ -6,9 +6,10 @@ import kotlinx.coroutines.sync.Mutex
 import com.newoether.agora.util.AttachmentFiles
 
 /** One admitted draft owner. The controller retains ownership of its lifetime and locking. */
-internal class ComposerOwnerSession {
+internal class ComposerOwnerSession(private val newChat: PeerNewChatScope? = null) {
     fun publish(snapshot: ConversationComposerSnapshot) {
         AttachmentFiles.setLivePaths(this, AttachmentFiles.ownedPaths(snapshot.attachments))
+        newChat?.composing(snapshot, restored = !state.value.loaded)
         state.value = snapshot.copy(ingressRetryVersion = ingressRetryVersion)
     }
     val mutex = Mutex()
@@ -52,4 +53,25 @@ internal class ComposerOwnerSession {
         generations[attachmentId] = next
         return next
     }
+}
+
+internal suspend fun ComposerDraftController.reloadAndMergeLocked(ownerId: String, session: ComposerOwnerSession) {
+    val current = session.state.value
+    val loadedDraft = load(ownerId).toSnapshot()
+    val textProjectionVersion = current.textProjectionVersion +
+        if (loadedDraft.text != current.text) 1L else 0L
+    val loaded = loadedDraft.copy(textProjectionVersion = textProjectionVersion)
+    val remaining = loaded.attachments.associateByTo(linkedMapOf()) { it.localId }
+    val merged = buildList {
+        session.state.value.attachments.forEach { attachment ->
+            if (attachment.localId in session.transientAttachmentIds) {
+                add(attachment)
+            } else {
+                remaining.remove(attachment.localId)?.let(::add)
+            }
+        }
+        addAll(remaining.values)
+    }
+    session.durable = loaded
+    session.publish(loaded.copy(attachments = merged))
 }

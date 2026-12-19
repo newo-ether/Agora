@@ -131,13 +131,14 @@ IME/navigation insets, composer-expansion spacer ownership, and scroll ownership
 Expanded composer mode receives no lift and retains its exact background-color cover with 20 dp
 compact-at-screen-top gradient geometry.
 
-The top gradient blur and bottom alpha mask share one viewport graphics layer. The layer records
-the existing `DstIn` mask before applying the remembered horizontal/vertical RenderEffect chain;
-ChatApp must not stack a second offscreen mask layer inside a blur layer. The blur retains its
-full-resolution 9-tap passes, 5 dp maximum scale, 150 dp top falloff, and sub-0.5-pixel bypass.
-Blur Effects off and Android below API 33 retain the same mask without constructing RuntimeShader.
-The mask caches its brush and stops until drawing size or fade geometry changes. Content redraws
-must not reconstruct them, and composer geometry changes must not recompile the blur shaders.
+Main and Remote chat use a progressive Dual Kawase filter on the top 150 dp of the message
+foreground. Honor the requested 8 dp maximum without the separate edge filter's 5 dp cap.
+Record the list once, crop the top with sampling margin and use actual half- and quarter-size
+buffers. Blend premultiplied RGBA back into the sharp foreground, retaining full detail below
+the band. The top blend and final bottom DstIn mask share one isolated viewport destination.
+Never blur the background or read pixels back to the CPU. Blur Effects off and Android below
+API 33 retain the mask without creating runtime shaders. Cache the brush by geometry and
+reuse shader programs across scrolling and composer changes.
 
 ## 6. MCP page-entry refresh
 
@@ -538,12 +539,12 @@ is interrupting: consuming an outcome dismisses and replaces the Snackbar still 
 waiting for it, so the newest outcome is always the visible one.
 
 The Sandbox manager and its transient queue share the process lifetime owned by `AppContainer`'s
-flavor factory. Foreground ViewModels, generation tools, and headless Task/Loop execution borrow the
-same F-Droid manager and must not cancel or close it when a consumer lifecycle ends. Package
+PRoot factory. Foreground ViewModels, generation tools, and headless Task/Loop execution borrow the
+same manager in each build and must not cancel or close it when a consumer lifecycle ends. Package
 install, remove, and upgrade work therefore remains available to later consumers in the same process.
 Only an explicit Sandbox reset may cancel the manager scope, and reset must replace that scope before
 continuing. The queue is not persisted or restored after process death, mirrored through a durable
-flag, or represented as retained UI state. The Play flavor exposes an empty outcome stream.
+flag, or represented as retained UI state.
 
 ## 21. Tasks Once date-picker mode transition
 
@@ -621,12 +622,18 @@ scaling, compression, frame extraction, PDF rendering, file text read, or additi
 Provider file reads, Base64, JSON serialization, and upload remain request encoding after accepted
 input and are not attachment import work.
 
-When Local Sandbox is enabled and available at admission, every new attachment (including camera,
-picker, clipboard and browser image/PDF/video/text files) is a sandbox file. Import preserves the
-original bytes at `/home/agora/attachments/<id>/<name>`. Storage ownership does not bypass the ordinary
-attachment MIME classification, PDF page selection, bounded text resolution, or
-Composer/message/full-screen/WebUI preview. A Sandbox video is the one exception to derived display
-work: it stays the original file with no frame extraction, reaches `READY` without slice configuration,
+At admission, resolve the attachment type and its independent default in Generation → Attachments.
+New installations embed images and prefer links for videos, PDFs and other files. Existing installations
+inherit the former global choice, including its implicit link default. The Local Sandbox must be enabled,
+installed and available to select a link. Disabling it makes new supported content inline and preserves
+preferences. An unavailable requested link or incompatible draft blocks submission until resolved.
+Every composer tile can retain its own choice. Apply changes just that draft item, preserving its id,
+order and immutable staged source. Never reproject historical or queued inputs from current preferences.
+Link import preserves the original bytes at `/home/agora/attachments/<id>/<name>`. A linked PDF
+uses its first page as a cover and exposes the entire document to tools. Inline PDFs above 24 pages use
+lazy Android page thumbnails and rasterize only selected pages for dispatch. Video automatic frame
+counts stop at 16, without changing the manual selection range.
+A linked video skips model frame extraction: it stays the original file with no frame extraction, reaches `READY` without slice configuration,
 never opens the slice dialog, and writes no frame artifact, because Provider requests carry only its
 sandbox path. Its tile, the message tile and the Markdown video card each show one display-only
 poster frame decoded by `MediaMetadataRetriever` into an in-memory cache of 16 entries at most
@@ -1173,9 +1180,14 @@ Each drawer conversation row's browser menu offers `Pin`/`Unpin`, `Generate Titl
 uses the Refresh icon and remains unavailable while selection is loading or disconnected. It routes directly to
 `MessageGenerationController.generateTitle(conversationId, session)`; that existing owner reads title
 preferences, calls the model, persists the result and reports notices to the originating browser.
-Pin, Rename and Delete use `ConversationLifecycleController`, never the repository, so a browser delete
-is the same cross-client transaction as the phone's: refused while a send is admitted, and every client
-still showing the conversation follows the surviving-parent-or-New-Chat selection rule. Rename mirrors `ChatRenameDialog` - the field opens
+Pin, Rename and local conversation deletion use `ConversationLifecycleController`. A local delete
+rechecks that the conversation is still local in the deletion transaction. Shared deletion uses
+the device sync lifecycle and moves the conversation to Shared Trash on both devices for 30 days.
+Before confirming a conversation or branch deletion, the browser requests `conversation_delete_preview`.
+Its single-use receipt binds the socket, selection, conversation, optional message and sharing scope.
+The dialog identifies both devices for shared deletions. Shared branches are removed on both devices
+without trashing the conversation, and Compact removal stays local. A stale receipt requires another
+preview and explicit confirmation. Rename mirrors `ChatRenameDialog` - the field opens
 on the stored title and an untouched Save writes nothing - and delete mirrors `ChatDeleteConfirmDialog`:
 `CONFIRM`, then `PENDING` with a progress action that cannot be dismissed, then `FAILED` offering
 Retry. Only the connection that asked receives that conversation's `conversation_delete` answer, keyed
@@ -1522,6 +1534,13 @@ enabled and phase/pending changes do not close it. Inner picker items and upload
 admission; selection/connection changes still invalidate the menu. The browser file inputs keep multi-selection
 and their existing MIME/type admission. Attachment status,
 retry/removal, PDF page selection and video slicing use the same Composer owners as Compose.
+On editable WebUI draft thumbnails, long press, context menu or Shift+F10 opens Send As.
+Tap previews or retries. A thumbnail without a preview can open Send As directly.
+Scrolling, cancellation and a completed hold must not trigger a second action.
+WebUI Send As mirrors Android PillTabSwitcher (44 px high, 6 px gap, 8 px inner corners,
+1.13 selected weight). Use the native one-sentence explanation for each type and mode.
+The phone supplies the selected model's prepared and fallback token estimates. Changing page
+or frame count must update the estimate without reprocessing or uploading the attachment.
 Browser attachment columns match AttachmentPreviewRow: 64px thumbnails, 8px corners and gaps,
 5px column top and 8px row bottom/side insets. The remove badge is 18px black at 80% with a 10px
 white glyph, offset 5px above and beyond the thumbnail's logical end. File/PDF and unavailable
@@ -1625,7 +1644,11 @@ Settings entry/anchor motion uses DefaultSpatial (700, 0.9); exit uses FastEffec
 translating the full measured surface rather than clipping its height. Reduced Motion snaps travel.
 The body uses 16px insets and a 24px trailing spacer; panel text and rows follow the native
 ThinkingControlPanel/OpenAiServiceTierControlPanel, including 32px header-to-slider spacing.
-The chat Thinking editor always retains its Advanced entry and Budget switch. Unsupported model
+When the model has no effort choices, the entire Thinking menu row toggles in place without
+opening a sheet. Respect mandatory thinking and pending writes. Toggle-only models show On or
+Off. Preserve saved effort and budget choices. Models with effort choices keep the editor
+available even when thinking is off, with the switch as a separate action.
+The chat Thinking editor retains its Advanced entry and Budget switch. Unsupported model
 budgets remain visible but disabled, without changing saved choices or request capability policy.
 Both clients use the same nearest budget preset for the slider value label, keep the effective
 budget in the summary, commit only changed slider values on release, and keep the Thinking editor
@@ -2074,7 +2097,14 @@ and seek controller. Previous and next skip everything except real user messages
 Disable the top or bottom action when less than 24 dp remains to that edge, accounting for content padding and the final sentinel.
 
 More → Message Navigation remains available with the buttons off. Its full-screen list renders
-one line per message and observes visible payloads. Omit standalone stop and error labels,
+the selected path in order using stable message IDs. Remote uses only its admitted nodes.
+Determine interrupted reply membership before showing the list. Each row reserves a single
+font-scaled line. Pin the bubble to the role's outside edge. Observe previews lazily and leave
+the row blank until the hydrated preview is measured. Fade the bubble and text in together
+over 180 ms, without showing a placeholder or provisional topology text. Short previews
+wrap their content with a 48 dp minimum. Long ones ellipsize at 86% of usable width or 330 dp,
+whichever is smaller. Never animate width, move the scroll anchor, or disable a pending row
+during hydration. Omit standalone stop and error labels,
 including legacy errors. Keep partial answer text when it arrives. Never use a provider ID as
 a placeholder. Choosing an entry closes the list and seeks
 by message ID, including the offset of an assistant reply inside a turn after hydration. Use a
@@ -2084,6 +2114,19 @@ docked Settings title bar, a circular back button and a filled current bubble. T
 remains tappable. Only the rounded message bubble draws the press ripple, including when the
 tap lands in the row margin. Reduced Motion skips spatial transitions.
 New touches interrupt a seek. No second scroll owner or blocking overlay is involved.
+
+## 41. Composer voice input
+
+Main chat and Remote share the process-owned microphone controller. Explicit dictation starts
+a microphone foreground service while the app is visible. Recording and transcription survive
+backgrounding, page disposal and Activity recreation within the same process. The notification
+can stop recording into a draft or cancel the current session. Stale actions cannot affect a
+later recording. Keep settings tests page-bound and Voice Chat on its own call lifecycle.
+
+Deliver each transcript once to its original loaded composer. If the owner is away, retain the
+result in memory until it returns. Only an explicit Send with unchanged draft text, unchanged
+attachment selection and an eligible target may submit automatically. Otherwise insert into the
+draft. Cancellation discards in-flight results. Never restart microphone capture on process startup.
 
 ## 15. Verification
 

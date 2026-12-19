@@ -84,6 +84,8 @@
     <string name="about_developer_name">Newo Ether · 1인 개발자</string>
     <string name="about_website">공식 웹사이트</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">후원하기</string>
+    <string name="about_sponsor_unavailable">아직 GitHub Sponsors를 이용할 수 없습니다.</string>
     <string name="about_issue_tracker">이슈 트래커</string>
     <string name="about_contribute">기여하기</string>
     <string name="about_privacy_policy">개인정보 처리방침</string>

@@ -167,7 +167,11 @@ portable fields.
 Automatic backups reuse the most recent valid `Agora_backup_*.agora` file as an optional baseline. A
 current writer must serialize `incremental_baseline` explicitly. An absent marker is untrusted,
 even in a current-format archive. The next export rebuilds it once before reuse can resume. A
-conversation whose `dataChangedAt` watermark is unchanged is raw-copied byte-for-byte from the
+scheduled run reads one settings snapshot under the backup mutex and aborts on read errors.
+Retention requires an enabled, valid policy, a complete export and identified timestamped files
+with known modification times. Directories, links on disk, and unknown SAF types are excluded.
+Baseline revision 2 requires complete media and a matching SHA-256 digest of the captured
+conversation settings in addition to the Room watermark. Only a matching item is raw-copied from the
 baseline item entry, and its media entries are raw-copied without rescanning; changed or new
 conversations are re-exported. A baseline that is missing, corrupt, unreadable, older than the current
 format, or structurally invalid is rejected before writing and the export falls back to a complete
