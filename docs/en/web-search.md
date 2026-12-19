@@ -6,7 +6,7 @@ The composer also offers provider-hosted search where supported. **OpenAI Search
 
 ## Providers
 
-Agora supports Brave, Kagi, Serper, Tavily, Exa, SearXNG, and DuckDuckGo. Most require credentials; SearXNG requires the instance URL. DuckDuckGo and Exa answer without an API key: DuckDuckGo is the default best-effort scraper, and Exa has a keyless public MCP endpoint.
+Agora supports Brave, Kagi, Serper, Tavily, Exa, DeepSeek, SearXNG, and DuckDuckGo. Most require credentials; SearXNG requires the instance URL. DuckDuckGo and Exa answer without an API key: DuckDuckGo is the default best-effort scraper, and Exa has a keyless public MCP endpoint.
 
 Web search is enabled by default. The default result count is 5 and can be set from 1–10.
 
@@ -18,6 +18,12 @@ Exa is a neural search API that returns page highlights rather than plain snippe
 - **With a key.** A key from [dashboard.exa.ai](https://dashboard.exa.ai) switches that provider to the billed REST endpoint (`https://api.exa.ai/search`) with `x-api-key`, requesting `highlights` content directly as JSON.
 
 Both paths cap results to the configured count locally.
+
+## DeepSeek
+
+DeepSeek Search is DeepSeek's standalone search API for LLMs, billed per request. Enter a DeepSeek API key under Web Search settings. It is separate from the provider-hosted **DeepSeek Search** switch in the composer.
+
+Requests go to `POST https://api.deepseek.com/v1/tools/search` with `query` and the configured `count` (1–10). Results are capped locally; each result uses its `summary` as the model-facing description, falling back to `snippet` when `summary` is empty.
 
 ## Data flow
 

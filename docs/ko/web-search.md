@@ -6,7 +6,7 @@
 
 ## 제공자 { #providers }
 
-Agora 용감한, 가기, 세르페르, 타빌리, Exa, SearXNG, DuckDuckGo를 지지한다. 대부분 자격 증명이 필요합니다. SearXNG에는 인스턴스 URL이 필요합니다. DuckDuckGo 및 Exa는 API 키 없이 작동합니다. 기본적으로 Agora는 DuckDuckGo에서 결과를 추출하려고 합니다. EXA는 키가 필요하지 않은 공용 MCP 엔드포인트를 제공합니다.
+Agora 용감한, 가기, 세르페르, 타빌리, Exa, DeepSeek, SearXNG, DuckDuckGo를 지지한다. 대부분 자격 증명이 필요합니다. SearXNG에는 인스턴스 URL이 필요합니다. DuckDuckGo 및 Exa는 API 키 없이 작동합니다. 기본적으로 Agora는 DuckDuckGo에서 결과를 추출하려고 합니다. EXA는 키가 필요하지 않은 공용 MCP 엔드포인트를 제공합니다.
 
 웹 검색은 기본적으로 활성화되어 있습니다. 기본 결과 카운트는 5이며 1-10에서 설정할 수 있습니다.
 
@@ -18,6 +18,12 @@ Exa은 일반 스니펫이 아닌 페이지 하이라이트를 반환하는 신�
 - **키가 있는 경우.** [dashboard.exa.ai](https://dashboard.exa.ai)의 키는 해당 공급자를 `x-api-key`와 함께 청구된 REST 엔드포인트(`https://api.exa.ai/search`)로 전환하여 `highlights` 콘텐츠를 JSON으로 직접 요청합니다.
 
 두 경로 모두 결과를 로컬로 구성된 개수로 제한합니다.
+
+## DeepSeek { #deepseek }
+
+DeepSeek Search는 DeepSeek가 LLM을 위해 제공하는 독립 검색 API이며 요청당 과금됩니다. 웹 검색 설정에서 DeepSeek API 키를 입력하세요. 메시지 필드의 공급자 제공 **DeepSeek Search** 스위치와는 별개입니다.
+
+요청은 `query`와 설정된 `count`(1–10)를 `POST https://api.deepseek.com/v1/tools/search`로 보냅니다. 결과 수는 로컬에서 상한으로 제한되며, 각 결과는 `summary`를 우선 모델 설명으로 사용하고 `summary`가 비어 있으면 `snippet`을 사용합니다.
 
 ## 데이터 흐름 { #data-flow }
 
