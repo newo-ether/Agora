@@ -18,7 +18,7 @@ Only features you use create their corresponding traffic:
 
 - chat, title, transcription, image, and embedding requests go to their selected model/provider
 - web queries go to the selected search provider
-- MCP calls go to enabled MCP servers
+- MCP calls go to enabled MCP servers, including any attached image the model references in a call
 - Conch or SSH operations go to configured devices
 - Remote sends requests, answers and selected uploads to the configured Filo computer and receives history and requested images
 - OpenAI and ChatGPT Account receive the conversation ID as a prompt cache key. Custom OpenAI endpoints receive it when caching is enabled

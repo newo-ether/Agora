@@ -35,6 +35,8 @@ import com.newoether.agora.viewmodel.ChatRuntime
 import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.ChatViewModelFactory
 import com.newoether.agora.viewmodel.ConversationStateRegistry
+import com.newoether.agora.viewmodel.DurableSelectedContextLoader
+import com.newoether.agora.viewmodel.findRunImageAttachments
 import com.newoether.agora.viewmodel.ProviderRegistry
 import com.newoether.agora.viewmodel.ShellConfirmationController
 import com.newoether.agora.data.dataStore
@@ -300,7 +302,11 @@ class AppContainer(
     }
 
     val mcpToolProvider: McpToolProvider by lazy {
-        McpToolProvider(mcpRegistry)
+        // The loader's error formatter only shapes failed assistant rows, which the lookup ignores.
+        val loader = DurableSelectedContextLoader(conversationRepository, { it })
+        McpToolProvider(mcpRegistry) { identity, ids ->
+            findRunImageAttachments(conversationRepository, loader, appContext.filesDir, identity, ids)
+        }
     }
 
     /** Lets native import quiesce Task/Loop generation without serializing ordinary executions. */

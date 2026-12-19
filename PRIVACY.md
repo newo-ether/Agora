@@ -17,7 +17,7 @@ Data leaves the device only through features you use:
 - messages and attachments go to the selected AI provider;
 - title, transcription, image-generation, and embedding requests go to their selected providers;
 - search queries go to the selected web-search service;
-- MCP calls go to enabled MCP servers;
+- MCP calls go to enabled MCP servers, including any attached image the model references in a call;
 - Conch and SSH operations go to configured remote devices;
 - Remote sends session requests, answers and selected uploads to the configured Filo computer. History and requested images travel back to the device;
 - OpenAI and ChatGPT Account receive the conversation ID as a prompt cache key. Custom OpenAI-compatible endpoints receive it when their cache switch is on;
