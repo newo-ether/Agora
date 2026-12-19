@@ -246,7 +246,6 @@ class FullRoomSyncTest {
             for (detail in listOf(
                 """{"images":["file:///private"]}""",
                 """{"segments":[{"type":"tool","signature":"forbidden"}]}""",
-                """{"segments":[{"type":"tool","toolArgs":"password=abc"}]}""",
                 """{"segments":[{"type":"tool","toolState":"running"}]}""",
             )) {
                 val bad = history().copy(full = true, messages = listOf(history().messages.first().copy(detail = detail)))
@@ -303,12 +302,39 @@ class FullRoomSyncTest {
             val body = TreeContent.parse(exported)
             assertEquals("tool", body.kind)
             val segment = body.segments.single()
-            assertEquals("{}", segment.toolArgs)
-            assertEquals("[redacted]", segment.toolResult)
+            assertEquals("password=abc", segment.toolArgs)
+            assertEquals("file:///private/x", segment.toolResult)
             assertEquals("https://example.org", segment.toolResultText)
             assertNull(segment.signature)
             assertNull(segment.toolTarget)
             assertEquals(segments, db.chatDao().getMessage("tool_1")!!.toolCallJson)
+        }
+    }
+
+    @Test fun textOnlyDriftOnSharedAttachmentReissuesInsteadOfBlocking() = runBlocking {
+        exercise { db, store ->
+            assertTrue(store.apply(pair, historyWithMedia(staged())))
+            val id = store.full(pair).keys.single()
+            val original = checkNotNull(store.exportRoot(pair, root))
+            val resultRow = db.syncHistoryDao().messages(id).single { it.id.startsWith("result_") }
+            val resultEntity = checkNotNull(db.chatDao().getMessage(resultRow.id))
+            val updatedSegments = Json.decodeFromString<List<MessageSegment>>(resultEntity.toolCallJson!!).map {
+                it.copy(toolResult = "C:\\Users\\demo\\shot.png agora-media:0123456789abcdef")
+            }
+            db.chatDao().upsertMessage(resultEntity.copy(
+                toolCallJson = kotlinx.serialization.json.Json.encodeToString(
+                    kotlinx.serialization.builtins.ListSerializer(MessageSegment.serializer()),
+                    updatedSegments,
+                ),
+            ))
+            var failure: String? = null
+            val revised = checkNotNull(store.exportRoot(pair, root) { failure = it })
+            assertNull(failure)
+            val reissued = revised.messages.single { it.detail?.contains("shot.png") == true }
+            assertTrue(reissued.detail!!.contains(MEDIA_PREFIX + hash))
+            assertTrue(reissued.detail!!.contains("agora-media:0123456789abcdef"))
+            assertTrue(revised.messages.map { it.id }.intersect(original.messages.map { it.id }.toSet()).isEmpty())
+            assertEquals(listOf(hash), revised.blobs.map { it.hash })
         }
     }
 

@@ -241,8 +241,14 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                     val saved = previous[row.id]
                     if (saved != null) {
                         if (saved.fingerprint != commitment(canonical)) {
-                            // An altered file must never be silently reauthorized by an edit.
-                            if (saved.wire.contains(MEDIA_PREFIX) || canonical?.contains(MEDIA_PREFIX) == true) {
+                            // An altered file must never be silently reauthorized by an edit,
+                            // while text-only drift (such as removing redaction) may reissue.
+                            val previousMedia = try {
+                                Json.decodeFromString<TreeContent>(saved.wire).paths()
+                            } catch (_: IllegalArgumentException) {
+                                throw UnsupportedHistory("media")
+                            }
+                            if (previousMedia != body.paths()) {
                                 throw UnsupportedHistory("media")
                             }
                             edited.add(runIds.getValue(row.runId))

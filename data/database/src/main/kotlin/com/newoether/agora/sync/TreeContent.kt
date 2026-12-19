@@ -22,46 +22,33 @@ private val kinds = mapOf(
 )
 private val states = setOf("succeeded", "empty", "failed", "stopped")
 private val segmentTypes = setOf("answer", "thought", "tool", "citation", "transcription", "error")
-private val sensitive = Regex(
-    """(?i)(?:\b[a-z]:[\\/]|\\\\|file:|content://|(?:^|[\s"'=:])/(?:[^/]|$)|\bbearer\s+|\bsk-[\w-]{8,}|""" +
-        """\b(?:authorization|api[_ -]?key|access[_ -]?token|refresh[_ -]?token|password|passwd|cookie|""" +
-        """secret|credential|private[_ -]?key|token)["']?\s*[:=]|-----BEGIN [A-Z ]*PRIVATE KEY)""",
-)
 
-internal fun String.filtered(replacement: String = "[redacted]"): String =
-    if (sensitive.containsMatchIn(this)) replacement else this
-
-internal fun SyncMessageRow.portableText(): String {
-    val isTool = id.startsWith(ModelConstants.RESULT_MSG_PREFIX) || id.startsWith(ModelConstants.TOOL_MSG_PREFIX) ||
-        (participant == Participant.USER && !toolCallJson.isNullOrBlank() &&
-            Json.decodeFromString<List<MessageSegment>>(toolCallJson).any { it.toolResult != null })
-    return if (isTool) text.filtered() else text
-}
+internal fun SyncMessageRow.portableText(): String = text
 
 private fun String.displayName(): String {
     val name = substringAfterLast('/').substringAfterLast('\\')
     require(':' !in name && '\u0000' !in name && name != "." && name != "..")
-    return name.filtered()
+    return name
 }
 
 private fun MessageSegment.portable(): MessageSegment {
     require(type in segmentTypes)
     return MessageSegment(
         type = type,
-        content = if (type in setOf("tool", "thought", "error")) content.filtered() else content,
-        toolName = toolName?.filtered(),
-        toolArgs = toolArgs?.filtered("{}"),
-        toolResult = toolResult?.filtered(),
-        toolCallId = toolCallId?.filtered(),
+        content = content,
+        toolName = toolName,
+        toolArgs = toolArgs,
+        toolResult = toolResult,
+        toolCallId = toolCallId,
         durationMs = durationMs,
         toolState = toolState?.let { if (it in states) it else "stopped" },
-        toolDisplayName = toolDisplayName?.filtered(),
-        toolResultText = toolResultText?.filtered(),
-        toolStructuredResult = toolStructuredResult?.filtered("{}"),
+        toolDisplayName = toolDisplayName,
+        toolResultText = toolResultText,
+        toolStructuredResult = toolStructuredResult,
         toolImages = toolImages,
-        toolTranscription = toolTranscription?.filtered(),
+        toolTranscription = toolTranscription,
         toolRoundId = toolRoundId,
-        errorCode = errorCode?.filtered(),
+        errorCode = errorCode,
     )
 }
 
@@ -73,13 +60,13 @@ private fun AttachmentItem.portable(): AttachmentItem {
         originalUri = originalUri.takeIf { copyOriginal },
         type = type,
         fileName = fileName?.displayName(),
-        mimeType = mimeType?.filtered(),
+        mimeType = mimeType,
         imageIndex = imageIndex,
         pageCount = pageCount,
         pixelWidth = pixelWidth,
         pixelHeight = pixelHeight,
         textContent = textContent,
-        transcription = transcription?.filtered(),
+        transcription = transcription,
         fileSize = fileSize,
         unavailable = unavailable || (!copyOriginal && type in setOf("file", "video", "audio") && textContent == null),
         imageArtifacts = imageArtifacts,
@@ -106,7 +93,7 @@ internal data class TreeContent(
         fun artifact(value: ImageArtifact): ImageArtifact {
             require(!value.unavailable && value.sizeBytes in 0..FILE_LIMIT)
             require(value.mimeType.startsWith("image/") && value.mimeType.length <= 128)
-            require(value.mimeType == value.mimeType.filtered() && (value.width ?: 0) >= 0 && (value.height ?: 0) >= 0)
+            require((value.width ?: 0) >= 0 && (value.height ?: 0) >= 0)
             return value.copy(path = map(value.path), policyVersion = 0)
         }
         return copy(
@@ -154,8 +141,8 @@ internal data class TreeContent(
     companion object {
         fun read(row: SyncMessageRow): TreeContent = TreeContent(
             kind = kinds.entries.firstOrNull { row.id.startsWith(it.value) }?.key,
-            thoughts = row.thoughts?.filtered(),
-            thoughtTitle = row.thoughtTitle?.filtered(),
+            thoughts = row.thoughts,
+            thoughtTitle = row.thoughtTitle,
             thoughtTimeMs = row.thoughtTimeMs,
             tokenCount = row.tokenCount,
             consumedAtPass = row.consumedAtPass?.takeIf { it != 0 },
@@ -172,7 +159,6 @@ internal data class TreeContent(
             val raw = message.detail ?: return TreeContent()
             val data = Json.decodeFromString<TreeContent>(raw)
             require(data.kind == null || data.kind in kinds && message.role == (if (data.kind == "result") 0 else 1))
-            require(data.thoughts == data.thoughts?.filtered() && data.thoughtTitle == data.thoughtTitle?.filtered())
             require(data.tokenCount >= 0 && (data.thoughtTimeMs ?: 0L) >= 0)
             require(data.consumedAtPass == null || data.consumedAtPass >= 0 && message.role == 0)
             require(data.segments.all { it.portable() == it && (it.durationMs ?: 0L) >= 0 })
@@ -180,14 +166,10 @@ internal data class TreeContent(
                 item.originalUri?.let(::mediaHash)
                 item.storage == AttachmentStorage.APP_PRIVATE && item.sandboxPath == null &&
                     item.warning == null && item.type in setOf("image", "video", "pdf", "file", "audio") &&
-                    item.fileName == item.fileName?.displayName() && item.mimeType == item.mimeType?.filtered() &&
-                    item.transcription == item.transcription?.filtered() && (item.fileSize ?: 0L) >= 0 &&
+                    item.fileName == item.fileName?.displayName() && (item.fileSize ?: 0L) >= 0 &&
                     (item.pixelWidth ?: 0) >= 0 && (item.pixelHeight ?: 0) >= 0 &&
                     (item.imageIndex ?: 0) in 0..data.images.size && (item.pageCount ?: 0) in 0..8192
             })
-            if (data.kind == "tool" || data.kind == "result" ||
-                (message.role == 0 && data.segments.any { it.toolResult != null })
-            ) require(message.text == message.text.filtered())
             data.paths().forEach(::mediaHash)
             return data
         }
