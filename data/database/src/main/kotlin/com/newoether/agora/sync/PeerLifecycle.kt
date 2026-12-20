@@ -12,7 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
-private const val RETENTION_MS = 30 * DAY_MS
+internal const val RETENTION_MS = 30 * DAY_MS
 private const val CHECKPOINT_MS = 3_600_000L
 
 data class PeerRecord(
@@ -141,7 +141,7 @@ class PeerLifecycle(
     suspend fun apply(pair: String, root: String, json: String): Boolean {
         require(validId(pair) && validId(root))
         val incoming = PeerMetadata.decode(json)
-        require(incoming.root == root && incoming.deleted <= 253_402_300_799_999L - RETENTION_MS)
+        require(incoming.root == root)
         return database.withTransaction {
             val grant = sync.binding(root)
             val stored = sync.state(root)
