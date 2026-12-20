@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             if (language.needsReattach(applicationContext, settingsManager.appLanguage)) {
                 startupReady = true
-                recreate()
+                language.reattachAfterDraw(this@MainActivity)
                 return@launch
             }
             val databaseStartupState = agoraApplication.awaitDatabaseStartup()

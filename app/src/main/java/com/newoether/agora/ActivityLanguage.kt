@@ -1,6 +1,9 @@
 package com.newoether.agora
 
+import android.app.Activity
 import android.content.Context
+import android.view.ViewTreeObserver
+import androidx.core.view.doOnAttach
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.util.appLocaleFor
 import com.newoether.agora.util.withAppLocale
@@ -71,5 +74,30 @@ internal class ActivityLanguage {
         }
         persist(context, language)
         return language != attached
+    }
+
+    // An upgrade can have a DataStore language but no mirror yet. Releasing the splash
+    // condition only permits the next draw. Relaunching before that traversal finishes
+    // can leave the system splash covering the replacement activity (#271).
+    fun reattachAfterDraw(activity: Activity) {
+        activity.window.decorView.doOnAttach { decor ->
+            val observer = decor.viewTreeObserver
+            observer.addOnDrawListener(object : ViewTreeObserver.OnDrawListener {
+                private var posted = false
+
+                override fun onDraw() {
+                    if (posted) return
+                    posted = true
+                    // Draw listeners must be removed outside the draw dispatch.
+                    decor.post {
+                        if (observer.isAlive) observer.removeOnDrawListener(this)
+                        if (decor.isAttachedToWindow && !activity.isFinishing && !activity.isDestroyed) {
+                            activity.recreate()
+                        }
+                    }
+                }
+            })
+            decor.invalidate()
+        }
     }
 }

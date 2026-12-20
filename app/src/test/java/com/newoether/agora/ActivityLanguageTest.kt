@@ -1,7 +1,9 @@
 package com.newoether.agora
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.os.Looper
 import com.newoether.agora.data.SettingsManager
 import java.io.IOException
 import kotlinx.coroutines.flow.flow
@@ -13,13 +15,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.LooperMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class ActivityLanguageTest {
+    class UpgradeActivity : Activity() {
+        var recreations = 0
+        override fun recreate() {
+            recreations++
+        }
+    }
+
     private lateinit var context: Context
 
     @Before
@@ -90,5 +102,47 @@ class ActivityLanguageTest {
         val nextContext = nextColdLaunch.attach(context)
         assertEquals("fr", nextContext.resources.configuration.locales[0].language)
         assertFalse(nextColdLaunch.needsReattach(context, flowOf("fr")))
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun upgradeReattachesOnceAfterTheSplashAllowsAnActualDraw() {
+        val controller = Robolectric.buildActivity(UpgradeActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val observer = activity.window.decorView.viewTreeObserver
+            val language = ActivityLanguage()
+            language.attach(context)
+            assertTrue(runBlocking { language.needsReattach(context, flowOf("fr")) })
+            language.reattachAfterDraw(activity)
+            observer.dispatchOnPreDraw()
+            assertEquals(0, activity.recreations)
+            observer.dispatchOnDraw()
+            observer.dispatchOnDraw()
+            assertEquals(0, activity.recreations)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(1, activity.recreations)
+            observer.dispatchOnDraw()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(1, activity.recreations)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun finishingDuringUpgradeDrawCancelsReattach() {
+        val controller = Robolectric.buildActivity(UpgradeActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            ActivityLanguage().reattachAfterDraw(activity)
+            activity.window.decorView.viewTreeObserver.dispatchOnDraw()
+            activity.finish()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(0, activity.recreations)
+        } finally {
+            controller.pause().stop().destroy()
+        }
     }
 }
