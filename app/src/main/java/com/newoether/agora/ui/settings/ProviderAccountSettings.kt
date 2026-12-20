@@ -70,8 +70,13 @@ internal fun ProviderAccountSettings(
                 },
                 supportingContent = {
                     val error = state.error
+                    val code = state.userCode
                     if (error != null) {
                         Text(error, color = MaterialTheme.colorScheme.error)
+                    } else if (code != null) {
+                        Text(stringResource(R.string.opencode_device_code, code))
+                    } else if (!state.signedIn && account is com.newoether.agora.auth.OpenCodeAccount) {
+                        Text(stringResource(R.string.opencode_account_desc))
                     } else {
                         Text(stringResource(if (state.signedIn) R.string.provider_account_signed_in else R.string.provider_account_desc))
                     }

@@ -130,7 +130,7 @@ fun WelcomeScreen(
     var selectedProvider by remember { mutableStateOf<String?>(null) }
     val container = remember { (context.applicationContext as com.newoether.agora.AgoraApplication).requireContainer() }
     val accountProviders = remember {
-        listOf(Constants.PROVIDER_CHATGPT, Constants.PROVIDER_DEEPSEEK_ACCOUNT)
+        listOf(Constants.PROVIDER_CHATGPT, Constants.PROVIDER_DEEPSEEK_ACCOUNT, Constants.PROVIDER_OPENCODE_ACCOUNT)
             .associateWith { requireNotNull(container.oauthAccount(it)) }
     }
     val accountStates = accountProviders.mapValues { it.value.state.collectAsState().value }
@@ -512,7 +512,11 @@ fun WelcomeScreen(
                             }
                             val desc = when {
                                 index == PAGE_API_KEY && account != null -> stringResource(
-                                    if (account.signedIn) R.string.provider_account_signed_in else R.string.provider_account_desc
+                                    when {
+                                        account.signedIn -> R.string.provider_account_signed_in
+                                        selectedProvider == Constants.PROVIDER_OPENCODE_ACCOUNT -> R.string.opencode_account_desc
+                                        else -> R.string.provider_account_desc
+                                    }
                                 )
                                 index == PAGE_API_KEY && selectedProvider == Constants.PROVIDER_LOCAL -> stringResource(R.string.onboarding_gguf_desc)
                                 index == PAGE_API_KEY && selectedProvider == Constants.PROVIDER_OLLAMA -> stringResource(R.string.onboarding_ollama_desc)

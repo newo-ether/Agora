@@ -446,8 +446,8 @@ in the existing editor. Source links retain the established external-link icon a
 
 ## Welcome provider selection
 
-Show ChatGPT Account, DeepSeek Account and Local first. Follow with hosted providers,
-Ollama, saved custom providers and Custom. Both browser accounts use the same welcome
+Show ChatGPT Account, DeepSeek Account, OpenCode Account and Local first. Follow with hosted providers,
+Ollama, saved custom providers and Custom. All browser accounts use the same welcome
 card and 36 dp brand icon as the API key form. Place the full-width sign-in, cancel or
 sign-out action below the title. Account details remain in Settings.
 
