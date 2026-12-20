@@ -290,6 +290,8 @@ internal val baseSettingsGroups = listOf(
     SettingsGroupData(titleRes = R.string.settings_group_network, items = listOf(
         SettingsCategory("proxy", R.string.settings_proxy, R.string.settings_proxy_desc, Icons.Rounded.Lan),
         SettingsCategory("webui", R.string.settings_webui, R.string.settings_webui_desc, Icons.Rounded.Web),
+    )),
+    SettingsGroupData(titleRes = R.string.remote_devices, items = listOf(
         SettingsCategory("sync", R.string.peer_title, R.string.peer_desc, SyncDesktopIcon),
     )),
     SettingsGroupData(titleRes = R.string.settings_group_memory_data, items = listOf(
