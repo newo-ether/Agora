@@ -115,7 +115,10 @@ class LocalLlamaOwnershipSourceContractTest {
         assertTrue(provider.contains("toolCallId ="))
         assertFalse(provider.contains("Tool call:"))
         assertFalse(provider.contains("Tool result:"))
-        assertTrue(provider.contains("enableThinking = config.thinkingEnabled"))
+        assertTrue(provider.contains("ThinkingResolution.resolve("))
+        assertTrue(provider.contains("config.thinkingEnabled, config.thinkingLevel"))
+        assertTrue(provider.contains("enableThinking = thinking.enabled, reasoningEffort = effort"))
+        assertTrue(template.contains("inputs.chat_template_kwargs[\"reasoning_effort\"]"))
     }
 
     @Test

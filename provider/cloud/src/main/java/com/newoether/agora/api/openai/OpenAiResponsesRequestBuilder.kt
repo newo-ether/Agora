@@ -10,6 +10,8 @@ import com.newoether.agora.model.ResolvedThinking
 import com.newoether.agora.model.ThinkingLevels
 import com.newoether.agora.model.ThinkingProviderFamily
 import com.newoether.agora.model.isQwen38ModelId
+import com.newoether.agora.model.isQwen4Template
+import com.newoether.agora.model.isGlimmer15Template
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -23,6 +25,9 @@ internal fun ResolvedThinking.qwenTemplateKwargs(
         put("enable_thinking", enabled)
         if (enabled) effort?.let { put("reasoning_effort", it) }
     }
+} else if (family == ThinkingProviderFamily.OPENAI_COMPATIBLE &&
+    (isQwen4Template(modelId) || isGlimmer15Template(modelId))) {
+    buildJsonObject { put("reasoning_effort", if (disabled) "off" else effort) }
 } else null
 
 /** Responses uses the same resolved capability as Chat, including mandatory thinking and effort. */
@@ -57,7 +62,7 @@ internal fun buildOpenAiResponsesRequest(
             OpenAiReasoning(effort = resolved.effort, maxTokens = resolved.budgetTokens, summary = "auto")
         } else null,
         chatTemplateKwargs = templateKwargs,
-        reasoningEffort = if (templateKwargs != null) {
+        reasoningEffort = if (templateKwargs != null && isQwen38ModelId(config.modelId)) {
             if (resolved.disabled) "none" else resolved.effort
         } else null,
         thinkingBudget = resolved.budgetTokens.takeIf { templateKwargs != null },

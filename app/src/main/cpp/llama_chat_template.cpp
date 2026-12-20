@@ -248,6 +248,11 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatApplyTemplate(
     inputs.add_generation_prompt =
         env->GetBooleanField(request, add_generation_field) == JNI_TRUE;
     inputs.enable_thinking = env->GetBooleanField(request, thinking_field) == JNI_TRUE;
+    std::string effort;
+    if (!read_string_field(env, request, request_class, "reasoningEffort", effort)) return nullptr;
+    if (effort == "low" || effort == "medium" || effort == "high" || effort == "xhigh" || effort == "off") {
+        inputs.chat_template_kwargs["reasoning_effort"] = '"' + effort + '"';
+    }
     inputs.tool_choice = COMMON_CHAT_TOOL_CHOICE_AUTO;
     inputs.parallel_tool_calls = true;
     inputs.use_jinja = true;

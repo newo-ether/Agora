@@ -104,7 +104,7 @@ object ModelThinkingCapabilityDefaults {
         supportsThinkingBudget = false,
     )
 
-    // Gemini: thinkingLevel is MINIMAL/LOW/MEDIUM/HIGH only; thinkingBudget is the budget form and 0
+    // Gemini baseline levels are MINIMAL/LOW/MEDIUM/HIGH; thinkingBudget is the budget form and 0
     // disables thinking.
     private val gemini = ModelThinkingCapability(
         canDisableThinking = true,
@@ -124,7 +124,7 @@ object ModelThinkingCapabilityDefaults {
 
     private val ollamaLevels = ollama.copy(supportedEfforts = listOf("low", "medium", "high"))
 
-    // Embedded Jinja templates receive enable_thinking, without an effort level or budget.
+    // Unrecognized Jinja templates receive enable_thinking only.
     private val local = ModelThinkingCapability(
         canDisableThinking = true,
         supportedEfforts = emptyList(),
@@ -158,6 +158,11 @@ object ModelThinkingCapabilityDefaults {
             normalizeThinkingModelId(modelId).matchesSnapshot("gpt-6-3-astra")
         ) return gpt6Astra.copy(supportedEfforts = gpt6Astra.supportedEfforts + ThinkingLevels.Persistent)
         val model = modelId.trim().lowercase(java.util.Locale.ROOT)
+        if (family == ThinkingProviderFamily.LOCAL || family == ThinkingProviderFamily.OPENAI_COMPATIBLE) {
+            if (isQwen4Template(model)) return local.copy(supportedEfforts = listOf("low", "high", "xhigh"))
+            if (isGlimmer15Template(model)) return local.copy(canDisableThinking = false,
+                supportedEfforts = listOf("low", "medium", "high", "xhigh"))
+        }
         if (family in setOf(
                 ThinkingProviderFamily.OPENAI_COMPATIBLE,
                 ThinkingProviderFamily.OPENROUTER,
@@ -233,7 +238,13 @@ object ModelThinkingCapabilityDefaults {
         model.matchesSnapshot("claude-haiku-5-5") -> anthropic.copy(supportsThinkingBudget = false)
         // Gemini and Grok effort ranges / mandatory reasoning from the official model catalog.
         // https://openrouter.ai/api/v1/models
-        model.matchesSnapshot("gemini-4-argon") || model.matchesSnapshot("gemini-3-8-flash") ->
+        model.matchesSnapshot("gemini-4-neon") || model.matchesSnapshot("gemini-4-hydrogen") ->
+            gemini.copy(canDisableThinking = false, supportsThinkingBudget = false,
+                supportedEfforts = listOf("low", "medium", "high", "xhigh"))
+        model.matchesSnapshot("gemini-helium") ->
+            gemini.copy(canDisableThinking = false, supportsThinkingBudget = false,
+                supportedEfforts = listOf("minimal", "low", "medium", "high", "xhigh"))
+        model.matchesSnapshot("gemini-4-carbon") || model.matchesSnapshot("gemini-4-argon") || model.matchesSnapshot("gemini-3-8-flash") ->
             gemini.copy(
                 canDisableThinking = false,
                 supportedEfforts = listOf("low", "medium", "high"),
@@ -371,3 +382,12 @@ internal fun normalizeThinkingModelId(modelId: String): String = modelId.trim()
 /** Qwen template controls apply only to this generation, regardless of the serving namespace. */
 fun isQwen38ModelId(modelId: String): Boolean =
     normalizeThinkingModelId(modelId).startsWith("qwen3-8-")
+
+private fun templateId(modelId: String) = normalizeThinkingModelId(modelId).replace(' ', '-').replace('_', '-')
+
+fun isQwen4Template(modelId: String): Boolean =
+    templateId(modelId).replaceFirst("qwen-4-", "qwen4-")
+        .let { it == "qwen4-35b-a3b" || it.startsWith("qwen4-35b-a3b-") }
+
+fun isGlimmer15Template(modelId: String): Boolean =
+    templateId(modelId).let { it == "muse-glimmer-1-5" || it.startsWith("muse-glimmer-1-5-") }
