@@ -232,8 +232,6 @@ class SettingsManager(internal val context: Context) {
         }
     }
     val sandboxEnabled: Flow<Boolean> = context.dataStore.data.map { it[SANDBOX_ENABLED] ?: false }
-    val sandboxSharedStorageEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[SANDBOX_SHARED_STORAGE_ENABLED] ?: false }
     val sandboxMirror: Flow<String> = context.dataStore.data.map { it[SANDBOX_MIRROR].orEmpty() }
 
     val themeMode: Flow<String> = context.dataStore.data.map { it[THEME_MODE] ?: "FOLLOW_DEVICE" }
@@ -690,9 +688,6 @@ class SettingsManager(internal val context: Context) {
     }
     suspend fun saveSandboxEnabled(enabled: Boolean) {
         context.dataStore.edit { it[SANDBOX_ENABLED] = enabled }
-    }
-    suspend fun saveSandboxSharedStorageEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[SANDBOX_SHARED_STORAGE_ENABLED] = enabled }
     }
     suspend fun saveSandboxMirror(id: String) {
         context.dataStore.edit { it[SANDBOX_MIRROR] = id }

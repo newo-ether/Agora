@@ -4,7 +4,7 @@ O ambiente PRoot integrado executa comandos do Linux em seu dispositivo. Escolha
 
 ## Disponibilidade { #availability }
 
-A versão do F-Droid suporta a área de proteção local. As compilações do Google Play não fornecem a execução local do sandbox.
+As versões do Google Play e do F-Droid incluem o sandbox Linux local. A seleção de anexos dispensa o acesso a todos os arquivos.
 
 ## Escolha e instale uma distribuição { #choose-and-install-a-distribution }
 
@@ -20,7 +20,7 @@ Todas as distribuições compartilham `/home/agora`, incluindo anexos e seus arq
 
 O painel mostra o uso aproximado de arquivo privado para o sistema Linux selecionado e o diretório inicial compartilhado, incluindo anexos. O armazenamento compartilhado é excluído. Não há uma cota de sandbox de 2 GB aplicada; O espaço disponível depende do armazenamento restante do dispositivo.
 
-**Explorar arquivos** Abre o sandbox no gerenciador de arquivos do sistema. Opcional **Armazenamento compartilhado** O Access expõe os arquivos compartilhados do dispositivo em `/mnt/shared`; Os comandos do sandbox podem ler e modificar esse conteúdo assim que o acesso for concedido.
+**Explorar arquivos** abre o sandbox no gerenciador de arquivos do sistema. Somente no F-Droid é possível ativar **Armazenamento compartilhado** e permitir que comandos leiam e modifiquem arquivos em `/mnt/shared`.
 
 ## Redefinir um ambiente { #reset-an-environment }
 

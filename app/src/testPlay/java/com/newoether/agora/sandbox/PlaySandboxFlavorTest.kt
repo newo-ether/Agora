@@ -3,9 +3,15 @@ package com.newoether.agora.sandbox
 import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
+import androidx.datastore.preferences.core.edit
 import com.newoether.agora.api.LocalModelRuntime
+import com.newoether.agora.data.SANDBOX_SHARED_STORAGE_ENABLED
+import com.newoether.agora.data.SettingsManager
+import com.newoether.agora.data.dataStore
 import com.newoether.agora.data.local.ChatDatabase
 import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.sandboxSharedStorageEnabled
+import com.newoether.agora.data.repository.saveSandboxSharedStorageEnabled
 import com.newoether.agora.di.AppContainer
 import com.newoether.agora.ui.chat.bottombar.ChatComposerState
 import com.newoether.agora.util.Constants
@@ -19,6 +25,7 @@ import io.mockk.unmockkObject
 import io.mockk.verify
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -118,14 +125,41 @@ class PlaySandboxFlavorTest {
     }
 
     @Test
-    fun mergedPlayManifestSupportsUserGrantedStorageWithoutPhoneUse() {
+    fun oldMountSettingCannotEnableSharedStorage() = runTest {
+        val application = RuntimeEnvironment.getApplication()
+        application.dataStore.edit { it[SANDBOX_SHARED_STORAGE_ENABLED] = true }
+        val settings = SettingsManager(application)
+        assertFalse(settings.sandboxSharedStorageEnabled.first())
+        assertFalse(SandboxSharedStorageAccess.isGranted(application))
+        assertTrue(SandboxSharedStorageAccess.settingsIntent(application) == null)
+        assertTrue(SandboxSharedStorageAccess.legacyPermissions.isEmpty())
+        settings.saveSandboxSharedStorageEnabled(false)
+        assertTrue(application.dataStore.data.first()[SANDBOX_SHARED_STORAGE_ENABLED] == true)
+    }
+
+    @Test
+    @Config(sdk = [29])
+    fun oldRuntimeGrantsCannotEnableSharedStorage() {
+        val application = RuntimeEnvironment.getApplication()
+        org.robolectric.Shadows.shadowOf(application).grantPermissions(
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+        )
+        assertFalse(SandboxSharedStorageAccess.isGranted(application))
+        assertTrue(SandboxSharedStorageAccess.legacyPermissions.isEmpty())
+    }
+
+    @Test
+    fun mergedPlayManifestExcludesSharedStorageAndPhoneUse() {
         val application = RuntimeEnvironment.getApplication()
         @Suppress("DEPRECATION")
         val info = application.packageManager.getPackageInfo(application.packageName, PackageManager.GET_PERMISSIONS)
         val permissions = info.requestedPermissions.orEmpty().toSet()
 
         assertTrue(Manifest.permission.INTERNET in permissions)
-        assertTrue(Manifest.permission.MANAGE_EXTERNAL_STORAGE in permissions)
+        assertFalse(Manifest.permission.MANAGE_EXTERNAL_STORAGE in permissions)
+        assertFalse(Manifest.permission.READ_EXTERNAL_STORAGE in permissions)
+        assertFalse(Manifest.permission.WRITE_EXTERNAL_STORAGE in permissions)
         assertFalse(Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS in permissions)
         assertFalse(Manifest.permission.SYSTEM_ALERT_WINDOW in permissions)
     }

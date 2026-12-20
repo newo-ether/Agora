@@ -162,6 +162,11 @@ monospace body and bottom-following scroll inside a 20 dp rounded surface.
 
 ## Sandbox storage usage
 
+Both variants keep the private sandbox, Browse Files and picker-based attachments. Only F-Droid
+offers the optional shared volume and Android permission action. Play omits the mount, legacy
+and all-files grants, and settings queries. Treat any saved shared-volume preference as off in
+Play without overwriting it, even if a previous installation had permission.
+
 The Sandbox dashboard displays approximate private regular-file usage from the root filesystem
 and the separate home directory, including attachments. It does not follow symbolic links or count
 `/mnt/shared`. Show the used size only; there is no enforced 2 GiB sandbox quota, capacity denominator

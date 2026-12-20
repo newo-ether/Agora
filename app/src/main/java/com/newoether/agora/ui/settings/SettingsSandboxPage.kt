@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.SHARED_STORAGE_SUPPORTED
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -296,6 +297,7 @@ fun SettingsSandboxPage(
                                         },
                                     )
                                 }
+                                if (!SHARED_STORAGE_SUPPORTED) return@buildList
                                 add {
                                     SettingsItem(
                                         headlineContent = {

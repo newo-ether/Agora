@@ -575,8 +575,8 @@ system bars, and leaving full screen or closing the player restores both.
 Markdown links are tappable in Agora-owned messages. `http://`, `https://` and `mailto:` leave
 through the platform handler. `/home/agora/…` and `shell://Local Sandbox/home/agora/…` resolve under
 the sandbox home; `/mnt/shared/…`, `/storage/emulated/0/…` and `/storage/self/primary/…` resolve to
-shared storage only while all-files access is granted, and otherwise the tap explains the missing
-permission. Bare paths written in prose follow the same rules, ending at whitespace, brackets or
+shared storage in the F-Droid build only while access is granted. F-Droid explains a missing
+permission. Play reports the target as unavailable without directing the user to grant permission. Bare paths written in prose follow the same rules, ending at whitespace, brackets or
 sentence punctuation. Images and videos open in the in-app viewer and player through the app
 FileProvider; other files open through the system chooser. `file:`, `content:`, `intent:`,
 `javascript:` and paths outside those roots stay inert. A tap counts only within touch slop and is
