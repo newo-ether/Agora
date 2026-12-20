@@ -13,7 +13,7 @@
     <string name="peer_removed">已从本机移除</string>
     <string name="peer_remove">从本机移除</string>
     <string name="peer_remove_question">从本机移除？</string>
-    <string name="peer_remove_desc">另一台设备将保留对话。你可以在设备同步中重新打开它。请先等待所有更改同步完成。</string>
+    <string name="peer_remove_desc">仅从本机移除此对话及其所有子代理。未同步的更改将丢失。</string>
     <string name="peer_reopen">在本机重新打开</string>
     <string name="peer_copy">保存本地副本</string>
     <string name="peer_pause">暂停同步</string>

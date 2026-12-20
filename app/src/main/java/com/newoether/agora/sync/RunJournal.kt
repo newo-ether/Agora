@@ -2,6 +2,7 @@ package com.newoether.agora.sync
 
 import com.newoether.agora.model.sync.SyncBlob
 import com.newoether.agora.model.sync.SyncChat
+import com.newoether.agora.model.sync.SyncMember
 
 // Rebuild the immutable generation frontier from committed native rows and their
 // portable identities. No network cursor can make a missing dependency visible.
@@ -10,6 +11,8 @@ internal class RunJournal private constructor(private val root: String, private 
     val records = mutableMapOf<String, ByteArray>()
     val available = mutableSetOf<String>()
     private val order = mutableListOf<Need>()
+    private var members = emptyList<SyncMember>()
+    private val snapshots = sortedMapOf<String, String>()
     private val files = mutableListOf<SyncBlob>()
 
     private fun validate() {
@@ -21,9 +24,12 @@ internal class RunJournal private constructor(private val root: String, private 
         require(files.sumOf { maxOf(0L, it.size) } <= 536870912L && files.distinctBy { it.hash }.size == files.size)
     }
 
-    fun manifest() = pack(listOf(3, root.binary(), title,
+    fun manifest() = pack(listOf(4, root.binary(), title,
         order.map { listOf(it.hash.binary(), it.length) },
         files.map { listOf(it.hash.binary(), it.size + 1, it.hash in available) },
+        members.map { m -> listOf(m.id.binary(), m.parent?.binary(), m.title,
+            m.runs.sorted().map { it.binary() }, m.plan.encodeToByteArray(throwOnInvalidSequence = true)) },
+        snapshots.map { (id, value) -> listOf(id.binary(), value.encodeToByteArray(throwOnInvalidSequence = true)) },
     ), tree = true)
 
     fun missing() = order.filterNot { it.hash in records }
@@ -53,13 +59,15 @@ internal class RunJournal private constructor(private val root: String, private 
         val key = root.binary()
         val body = pack(listOf(2, key, title, runs,
             messages.sortedBy { bytes(it[0]).hex() }, emptyList<Any>()), tree = true)
-        return parseChat(body, key, true).copy(blobs = files.toList())
+        return parseChat(body, key, true).copy(blobs = files.toList(), members = members, snapshots = snapshots.toMap())
     }
 
     companion object {
         fun capture(chat: SyncChat): RunJournal {
             require(chat.full)
             val journal = RunJournal(chat.root, chat.title)
+            journal.members = chat.members.sortedBy { it.id }
+            journal.snapshots.putAll(chat.snapshots)
             val graph = unpack(chat.copy(blobs = emptyList()).payload(), true)
             val messages = fields(graph[4]).map { fields(it, 10) }.groupBy { bytes(it[2]).hex() }
             var count = 0
@@ -81,8 +89,8 @@ internal class RunJournal private constructor(private val root: String, private 
         }
 
         fun open(manifest: ByteArray, root: ByteArray, local: SyncChat?): RunJournal {
-            val header = fields(unpack(manifest, true), 5)
-            expect(header[0], 3)
+            val header = fields(unpack(manifest, true), 7)
+            expect(header[0], 4)
             expect(header[1], root)
             val journal = RunJournal(root.hex(), header[2] as String)
             for (item in fields(header[3])) {
@@ -94,6 +102,17 @@ internal class RunJournal private constructor(private val root: String, private 
                 val digest = bytes(entry[0]).hex()
                 if (entry[2] as Boolean) journal.available.add(digest)
                 journal.files.add(SyncBlob(digest, (entry[1] as Long) - 1, ""))
+            }
+            require(fields(header[5]).size <= 256)
+            journal.members = fields(header[5]).map { item ->
+                val m = fields(item, 5)
+                SyncMember(bytes(m[0]).hex(), m[1]?.let { bytes(it).hex() }, m[2] as String,
+                    fields(m[3]).map { bytes(it).hex() }, bytes(m[4], -1).decodeToString(throwOnInvalidSequence = true))
+            }
+            for (item in fields(header[6])) {
+                val s = fields(item, 2)
+                require(journal.snapshots.put(bytes(s[0]).hex(),
+                    bytes(s[1], -1).decodeToString(throwOnInvalidSequence = true)) == null)
             }
             journal.validate()
             if (local != null && local.full && local.root == journal.root) {

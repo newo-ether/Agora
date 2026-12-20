@@ -23,17 +23,24 @@ internal class PeerGraph(private val database: ChatDatabase) {
     }
 
     suspend fun requireRemovable(chat: ChatEntity) {
-        requireIdle(chat.id)
-        val hasFiles = !chat.draftAttachments.isNullOrBlank() && chat.draftAttachments != "[]"
-        check(chat.draftText.isEmpty() && !hasFiles && dao.countSubagents(chat.id) == 0) {
-            "This conversation still has a draft or linked subagents."
+        for (member in database.family(chat.id)) {
+            requireIdle(member.id)
+            val hasFiles = !member.draftAttachments.isNullOrBlank() && member.draftAttachments != "[]"
+            check(member.draftText.isEmpty() && !hasFiles &&
+                member.subagentResultId == member.subagentDeliveredResultId) {
+                "This conversation still has a draft or an undelivered result."
+            }
         }
+    }
+
+    suspend fun deleteFamily(id: String) {
+        for (member in database.family(id).asReversed()) dao.deleteConversation(member.id)
     }
 
     // A local edit can race a peer's deletion before the next export reissues immutable IDs.
     // Only count matching revisions, never assume that reusing a Room row means it was seen.
-    private suspend fun matching(root: String, id: String): Map<String, String> {
-        val facts = sync.facts(root)
+    private suspend fun matching(root: String, id: String, saved: List<com.newoether.agora.data.local.SyncFact>? = null): Map<String, String> {
+        val facts = saved ?: sync.facts(root)
         val messages = facts.filter { it.kind == MESSAGE }.associateBy { it.localId }
         val runs = facts.filter { it.kind == RUN }.associateBy { it.localId }
         val result = mutableMapOf<String, String>()
@@ -51,10 +58,34 @@ internal class PeerGraph(private val database: ChatDatabase) {
         return result
     }
 
-    suspend fun seen(root: String, id: String): List<String> = matching(root, id).values.sorted()
+    // An observed member/version is a deletion witness, never an executable record.
+    // Truncation conservatively creates a recovery copy at the history cap.
+    private suspend fun witnesses(root: String): List<String> = sync.members(root).mapNotNull { m ->
+        val plan = SyncPlan.read(m.plan)
+        if (m.member == root && plan == SyncPlan.empty) return@mapNotNull null
+        fun versions(heads: List<SyncPlan.Head>) = heads.joinToString(",") { "${it.a}/${it.d}" }
+        val stamp = "family-v4:${m.member}:${versions(plan.todo)}:${versions(plan.goal)}"
+        java.security.MessageDigest.getInstance("SHA-256").digest(stamp.encodeToByteArray()).hexDigest()
+    }
+
+    suspend fun seen(root: String, id: String): List<String> {
+        val facts = sync.facts(root)
+        val rows = database.family(id).flatMap { matching(root, it.id, facts).values }
+        return (rows + witnesses(root)).distinct().sorted().take(TREE_MESSAGES)
+    }
 
     suspend fun preserveUnseen(pair: String, root: String, chat: ChatEntity, seen: Set<String>) {
-        val known = matching(root, chat.id).filterValues { it in seen }.keys
+        val family = database.family(chat.id)
+        val facts = sync.facts(root)
+        val members = sync.members(root).mapTo(hashSetOf()) { it.conversationId }
+        if (witnesses(root).any { it !in seen } || family.drop(1).any { child ->
+                val known = matching(root, child.id, facts).filterValues { it in seen }.keys
+                child.id !in members || sync.messages(child.id).any { it.id !in known }
+            }) {
+            sync.saveState(SyncLifecycle(freshId(), pair, clone(chat), "recovery", null))
+            return
+        }
+        val known = matching(root, chat.id, facts).filterValues { it in seen }.keys
         val extra = sync.graphMessages(chat.id).filter { it.id !in known }
         recover(pair, chat, extra)
     }
@@ -112,15 +143,23 @@ internal class PeerGraph(private val database: ChatDatabase) {
         return encodeSelectionMap(selected)
     }
 
-    suspend fun clone(chat: ChatEntity): String = clone(chat, sync.graphMessages(chat.id))
+    suspend fun clone(chat: ChatEntity): String {
+        val copies = mutableMapOf<String, String>()
+        for (member in database.family(chat.id)) {
+            copies[member.id] = clone(member, sync.graphMessages(member.id),
+                parent = member.parentConversationId?.let(copies::getValue))
+        }
+        return copies.getValue(chat.id)
+    }
 
     private suspend fun clone(
         chat: ChatEntity,
         messages: List<MessageEntity>,
         recovery: Boolean = false,
+        parent: String? = null,
     ): String {
         requireIdle(chat.id)
-        require(messages.isNotEmpty())
+        require(parent != null || messages.isNotEmpty())
         val id = uuid()
         val runs = dao.getRunsForConversationSnapshot(chat.id)
         val ordered = parentFirst(runs, RunEntity::id, RunEntity::parentRunId)
@@ -141,6 +180,8 @@ internal class PeerGraph(private val database: ChatDatabase) {
             selectedBranchesJson = remap(chat.selectedBranchesJson, messageIds),
             selectedRunBranchesJson = remap(chat.selectedRunBranchesJson, runIds),
             isPinned = !recovery && chat.isPinned,
+            todoJson = chat.todoJson, goalJson = chat.goalJson,
+            origin = if (parent == null) "user" else "subagent", parentConversationId = parent,
         )
         val projected = messages.map { message ->
             val segments = message.toolCallJson?.takeIf { it.isNotBlank() }?.let { raw ->
@@ -156,7 +197,6 @@ internal class PeerGraph(private val database: ChatDatabase) {
                 runId = runIds.getValue(message.runId),
                 toolCallJson = segments,
                 sourceJson = null,
-                planSnapshotJson = null,
             )
         }
         val copiedRuns = ordered.filter { it.id in runIds }.map { run ->

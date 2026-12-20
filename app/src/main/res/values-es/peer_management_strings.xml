@@ -13,7 +13,7 @@
     <string name="peer_removed">Eliminados de este dispositivo</string>
     <string name="peer_remove">Quitar de este dispositivo</string>
     <string name="peer_remove_question">¿Quitar de este dispositivo?</string>
-    <string name="peer_remove_desc">El otro dispositivo conservará el chat. Puedes volver a abrirlo desde la sincronización de dispositivos. Espera a que se sincronicen todos los cambios antes de quitarlo.</string>
+    <string name="peer_remove_desc">Quita este chat y sus subagentes solo de este dispositivo. Se perderán los cambios sin sincronizar.</string>
     <string name="peer_reopen">Volver a abrir en este dispositivo</string>
     <string name="peer_copy">Guardar una copia local</string>
     <string name="peer_pause">Pausar sincronización</string>

@@ -13,7 +13,7 @@
     <string name="peer_removed">Removed from This Device</string>
     <string name="peer_remove">Remove from This Device</string>
     <string name="peer_remove_question">Remove from This Device?</string>
-    <string name="peer_remove_desc">The other device keeps its chat. Reopen it here from Device Sync. Wait until all changes have synced before removing it.</string>
+    <string name="peer_remove_desc">Remove this chat and its subagents from this device only. Unsynced changes will be lost.</string>
     <string name="peer_reopen">Reopen on This Device</string>
     <string name="peer_copy">Save a Local Copy</string>
     <string name="peer_pause">Pause Sync</string>

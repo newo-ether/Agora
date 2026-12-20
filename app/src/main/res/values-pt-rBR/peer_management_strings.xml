@@ -13,7 +13,7 @@
     <string name="peer_removed">Removidas deste dispositivo</string>
     <string name="peer_remove">Remover deste dispositivo</string>
     <string name="peer_remove_question">Remover deste dispositivo?</string>
-    <string name="peer_remove_desc">O outro dispositivo manterá a conversa. Você pode reabri-la na sincronização de dispositivos. Aguarde a sincronização de todas as alterações antes de remover.</string>
+    <string name="peer_remove_desc">Remove esta conversa e seus subagentes somente deste dispositivo. As alterações não sincronizadas serão perdidas.</string>
     <string name="peer_reopen">Reabrir neste dispositivo</string>
     <string name="peer_copy">Salvar uma cópia local</string>
     <string name="peer_pause">Pausar sincronização</string>

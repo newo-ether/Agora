@@ -13,7 +13,7 @@
     <string name="peer_removed">Убрано с этого устройства</string>
     <string name="peer_remove">Убрать с этого устройства</string>
     <string name="peer_remove_question">Убрать с этого устройства?</string>
-    <string name="peer_remove_desc">На другом устройстве чат сохранится. Его можно снова открыть в настройках синхронизации устройств. Дождитесь синхронизации всех изменений перед удалением.</string>
+    <string name="peer_remove_desc">Удалить этот чат и его субагентов только с этого устройства. Несинхронизированные изменения будут потеряны.</string>
     <string name="peer_reopen">Снова открыть на этом устройстве</string>
     <string name="peer_copy">Сохранить локальную копию</string>
     <string name="peer_pause">Приостановить синхронизацию</string>

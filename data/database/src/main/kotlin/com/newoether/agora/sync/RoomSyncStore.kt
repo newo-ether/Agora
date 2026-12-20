@@ -90,6 +90,8 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         check(database.inTransaction()) { "A new chat grant must belong to the admission transaction." }
         val root = freshId()
         val binding = SyncRoot(root, pair, conversationId, full = true)
+        val owner = checkNotNull(dao.getConversation(conversationId))
+        require(owner.origin == "user" && owner.parentConversationId == null && owner.taskId == null)
         sync.bind(binding)
         initialize(binding, checkNotNull(dao.getConversation(conversationId)), local = true)
         return root
@@ -113,6 +115,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                 sync.clearRemoved(it.root)
             }
             sync.retire(pair, conversationId)
+            sync.purgeRetiredMembers()
             sync.purgeRetiredDetails()
         }
     }
@@ -128,7 +131,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                     check(grant == null || grant.pair == pair)
                     grant?.conversationId?.let { id ->
                         graph.requireRemovable(checkNotNull(sync.retained(id)))
-                        database.chatDao().deleteConversation(id)
+                        graph.deleteFamily(id)
                     }
                     sync.clearState(root)
                 }
@@ -140,6 +143,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             check(!sync.hasRetainedTrash(pair)) { "Resolve shared Trash and recoveries before forgetting this device." }
             sync.forgetState(pair)
             sync.retirePair(pair)
+            sync.purgeRetiredMembers()
             sync.purgeRetiredDetails()
         }
     }
@@ -148,6 +152,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
     suspend fun forgetLostIdentity() = database.withTransaction {
         sync.retireOrphanedBindings()
         sync.detachLostIdentityState()
+        sync.purgeRetiredMembers()
         sync.purgeRetiredDetails()
     }
 
@@ -194,15 +199,18 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
     internal suspend fun prepareLocal(id: String?, allowPendingMedia: Boolean = false): LocalMedia = withContext(Dispatchers.IO) {
         val media = LocalMedia(context, allowPendingMedia)
         if (id != null) {
-            preflight(id, true)
             val previous = if (allowPendingMedia) {
                 sync.local(id)?.let { sync.details(it.root) }.orEmpty().associateBy { it.localId }
             } else emptyMap()
-            sync.messages(id).forEach { row ->
+            for (chat in database.family(id)) {
+                if (chat.id != id && sync.messageCount(chat.id) == 0 && dao.getLiveRun(chat.id) == null) continue
+                preflight(chat.id, true)
+                sync.messages(chat.id).forEach { row ->
                 try {
                     media.index(row.id, TreeContent.read(row), previous[row.id])
                 } catch (_: IllegalArgumentException) {
                     throw UnsupportedHistory("media")
+                }
                 }
             }
         }
@@ -221,11 +229,34 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         supported(full || sync.unsupportedCount(id) == 0)
     }
 
-    private suspend fun snapshot(binding: SyncRoot, media: LocalMedia, revised: Boolean = false): SyncChat {
+    private suspend fun snapshot(binding: SyncRoot, media: LocalMedia): SyncChat {
+        val owner = checkNotNull(binding.conversationId)
+        if (!binding.full) return snapshotMember(binding, media, false)
+        val family = database.family(owner)
+        val parts = family.map { chat ->
+            if (chat.id != owner && sync.messageCount(chat.id) == 0 && dao.getLiveRun(chat.id) == null)
+                SyncChat(binding.root, chat.title, emptyList(), emptyList(), full = true)
+            else snapshotMember(binding.copy(conversationId = chat.id), media, chat.id != owner)
+        }
+        val tree = parts.first().copy(
+            runs = parts.flatMap { it.runs }.sortedBy { it.id },
+            messages = parts.flatMap { it.messages }.sortedBy { it.id },
+            blobs = media.referenced(),
+            members = SyncFamily(database).capture(binding.root, family, parts),
+            snapshots = parts.flatMap { it.snapshots.entries }.associate { it.key to it.value },
+        )
+        tree.validate(media.allowPending)
+        tree.owners()
+        tree.checkSnapshots()
+        return tree
+    }
+
+    private suspend fun snapshotMember(binding: SyncRoot, media: LocalMedia, child: Boolean, revised: Boolean = false): SyncChat {
         val id = checkNotNull(binding.conversationId)
         val conversation = dao.getConversation(id) ?: throw UnsupportedHistory()
-        supported(conversation.origin == "user" && conversation.parentConversationId == null &&
-            conversation.taskId == null)
+        supported(conversation.taskId == null && if (child)
+            conversation.origin == "subagent" && conversation.parentConversationId != null
+        else conversation.origin == "user" && conversation.parentConversationId == null)
         preflight(id, binding.full)
         val allRuns = dao.getRunsForConversationSnapshot(id)
         if (allRuns.any { !it.status.isTerminal }) throw UnsupportedHistory("busy")
@@ -306,6 +337,9 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             }.sortedBy { it.id },
             full = binding.full,
             blobs = media.referenced(),
+            snapshots = if (!binding.full) emptyMap() else messages.mapNotNull { row ->
+                row.planSnapshotJson?.let { messageIds.getValue(row.id) to it }
+            }.toMap(),
         )
         try {
             result.validate(media.allowPending)
@@ -323,7 +357,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         if (edited.isNotEmpty()) {
             supported(binding.full && !revised)
             sync.reissue(result, facts, edited)
-            return snapshot(binding, media, revised = true)
+            return snapshotMember(binding, media, child, revised = true)
         }
         supported(binding.full || mapped.containsAll(currentFacts))
         if (additions.isNotEmpty()) sync.remember(additions.toList())
@@ -364,6 +398,8 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             runs = chat.runs.toList(), messages = chat.messages.toList(), blobs = chat.blobs.toList(),
         )
         incoming.validate(allowPendingMedia)
+        incoming.owners()
+        incoming.checkSnapshots()
         val before = sync.binding(chat.root)
         require(before == null || before.pair == pair && before.conversationId != null && (!chat.full || before.full))
         val content = incoming.messages.associate { it.id to TreeContent.parse(it, allowPendingMedia) }
@@ -445,7 +481,25 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                     media.available(blob.hash) || blob.size < 0 && (media.blob(blob.hash)?.size ?: -1) >= 0
                 })
         } else emptyList()
-        if (newRuns.isEmpty() && newMessages.isEmpty() && enrich.isEmpty() && repairs.isEmpty()) return@withTransaction false
+        val conversationId = binding?.conversationId ?: UUID.randomUUID().toString()
+        val owners = offered.owners()
+        var planChanged = false
+        val memberStore = SyncFamily(database)
+        val existingOwners = if (binding != null)
+            memberStore.merge(offered, local, conversationId) { planChanged = true } else null
+        for (message in offered.messages) {
+            if (message.id !in existingMessages) continue
+            val frozen = offered.snapshots[message.id] ?: continue
+            val prior = local?.snapshots?.get(message.id)
+            require(prior == null || prior == frozen)
+            if (prior == null && message.id in visible) {
+                val saved = checkNotNull(dao.getMessage(known.single { it.wireId == message.id }.localId))
+                dao.upsertMessage(saved.copy(planSnapshotJson = frozen))
+                planChanged = true
+            }
+        }
+        if (!planChanged && newRuns.isEmpty() && newMessages.isEmpty() && enrich.isEmpty() && repairs.isEmpty())
+            return@withTransaction false
         require(newMessages.none { it.runId in existingRuns }) { "A settled Run cannot grow." }
         if (local != null) {
             val byId = incoming.messages.associateBy { it.id }
@@ -455,7 +509,6 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                 blobs = (local.blobs + incoming.blobs).sortedByDescending { it.size }.distinctBy { it.hash },
             ).validate(localMedia.allowPending)
         }
-        val conversationId = binding?.conversationId ?: UUID.randomUUID().toString()
         val runMap = wireToLocal(known, RUN, incoming.runs.map { it.id })
         val inlineCalls = incoming.messages.asSequence()
             .filter { content.getValue(it.id).kind == "result" }
@@ -513,8 +566,8 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                 title = incoming.title,
                 lastUpdated = now,
                 dataChangedAt = now,
-                selectedBranchesJson = initialSelections(selectionOrder, messageMap, SyncMessage::id, SyncMessage::parentId),
-                selectedRunBranchesJson = initialSelections(runs, runMap, SyncRun::id, SyncRun::parentId),
+                selectedBranchesJson = initialSelections(selectionOrder.filter { owners[it.runId] == offered.root }, messageMap, SyncMessage::id, SyncMessage::parentId),
+                selectedRunBranchesJson = initialSelections(runs.filter { owners[it.id] == offered.root }, runMap, SyncRun::id, SyncRun::parentId),
             ))
             val created = SyncRoot(incoming.root, pair, conversationId, incoming.full)
             sync.bind(created)
@@ -524,18 +577,27 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                 sync.saveState(state.copy(mode = "active"))
                 check(dao.updateSelectionsForRunDeletion(
                     conversationId,
-                    initialSelections(selectionOrder, messageMap, SyncMessage::id, SyncMessage::parentId),
-                    initialSelections(runs, runMap, SyncRun::id, SyncRun::parentId),
+                    initialSelections(selectionOrder.filter { owners[it.runId] == offered.root }, messageMap, SyncMessage::id, SyncMessage::parentId),
+                    initialSelections(runs.filter { owners[it.id] == offered.root }, runMap, SyncRun::id, SyncRun::parentId),
                     now,
                 ) == 1)
             } else check(dao.touchConversationData(conversationId, now) == 1)
+        }
+        val destinations = existingOwners ?: memberStore.merge(offered, local, conversationId) {}
+        for (member in offered.members.filter { it.parent != null && it.runs.isNotEmpty() }) {
+            val target = destinations.getValue(member.runs.first())
+            if (sync.messageCount(target) == 0) {
+                check(dao.updateSelectionsForRunDeletion(target,
+                    initialSelections(selectionOrder.filter { owners[it.runId] == member.id }, messageMap, SyncMessage::id, SyncMessage::parentId),
+                    initialSelections(runs.filter { owners[it.id] == member.id }, runMap, SyncRun::id, SyncRun::parentId), now) == 1)
+            }
         }
         for (run in runs) {
             if (run.id in existingRuns) continue
             val status = RunStatus.entries[run.status]
             dao.insertRun(RunEntity(
                 id = runMap.getValue(run.id),
-                conversationId = conversationId,
+                conversationId = destinations.getValue(run.id),
                 parentRunId = run.parentId?.let(runMap::getValue),
                 status = status,
                 activeSlot = null,
@@ -555,7 +617,8 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             val row = MessageEntity(
                 id = messageMap.getValue(message.id),
                 parentId = message.parentId?.let(messageMap::getValue),
-                conversationId = conversationId,
+                conversationId = destinations.getValue(message.runId),
+                planSnapshotJson = offered.snapshots[message.id],
                 text = message.text,
                 status = MessageStatus.entries[message.status],
                 participant = Participant.entries[message.role],

@@ -3,6 +3,15 @@ package com.newoether.agora.data.repository
 internal suspend fun ConversationRepository.deleteConversationWithChildren(id: String, localOnly: Boolean = false) {
     prepareConversationDeletion(id)
     val scheduled = withSemanticTransaction(updatedAt = System.currentTimeMillis()) {
+        val sync = database?.syncHistoryDao()
+        if (sync != null) {
+            var parent = sync.retained(id)?.parentConversationId
+            var depth = 0
+            while (parent != null) {
+                check(++depth <= 16 && sync.local(parent) == null) { "Manage sharing from the main conversation." }
+                parent = sync.retained(parent)?.parentConversationId
+            }
+        }
         // A share can start while the UI waits for a running generation to stop.
         if (localOnly) {
             check(database?.syncHistoryDao()?.local(id) == null && !isHiddenBySync(id))

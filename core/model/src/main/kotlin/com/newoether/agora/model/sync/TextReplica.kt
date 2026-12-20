@@ -12,7 +12,12 @@ data class SyncMessage(
     val status: Int, val timestamp: Long, val text: String, val model: String?, val detail: String? = null,
 )
 
+data class SyncMember(
+    val id: String, val parent: String?, val title: String, val runs: List<String>, val plan: String,
+)
+
 data class SyncChat(
     val root: String, val title: String, val runs: List<SyncRun>, val messages: List<SyncMessage>,
     val full: Boolean = false, val blobs: List<SyncBlob> = emptyList(),
+    val members: List<SyncMember> = emptyList(), val snapshots: Map<String, String> = emptyMap(),
 )

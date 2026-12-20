@@ -406,9 +406,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
         grants.withLock {
             synchronized(this@PeerSyncService) { check(!forgetting && profile === paired) }
             val confirmed = if (action == "remove") {
-                val json = checkNotNull(lifecycle.export(paired.pair)[root])
-                check(delivery.confirmed(root, json))
-                checkNotNull(progress.confirmedStamp(root))
+                checkNotNull(watch.stamp(root))
             } else null
             val result = lifecycle.act(paired.pair, root, action, confirmed)
             if (action != "copy" && action != "recover") {

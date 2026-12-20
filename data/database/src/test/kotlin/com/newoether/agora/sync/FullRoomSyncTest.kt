@@ -13,6 +13,7 @@ import com.newoether.agora.model.RunEndReason
 import com.newoether.agora.model.RunStatus
 import com.newoether.agora.model.sync.SyncBlob
 import com.newoether.agora.model.sync.SyncChat
+import com.newoether.agora.model.sync.SyncMember
 import com.newoether.agora.model.sync.SyncMessage
 import com.newoether.agora.model.sync.SyncRun
 import java.io.File
@@ -73,6 +74,64 @@ class FullRoomSyncTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test fun familyOwnershipReplayAndLocalRemovalWithoutAcknowledgment() = runBlocking {
+        exercise { db, store ->
+            val child = "8".repeat(64)
+            val childRun = "9".repeat(64)
+            val childMsg = "a".repeat(64)
+            val todos = """[{"content":"item"}]"""
+            val plan = SyncPlan.empty.observe(todos, null)
+            val agent = SyncMember(child, root, "Agent", listOf(childRun), plan.encode())
+            val parent = SyncMember(root, null, "Chat", listOf(run), SyncPlan.empty.encode())
+            val family = history().copy(
+                full = true, runs = history().runs + SyncRun(childRun, null, 2, 1, 4),
+                messages = history().messages + SyncMessage(childMsg, null, childRun, 0, 0, 4, 1, "Child", null),
+                members = listOf(agent, parent),
+                snapshots = mapOf(childMsg to """{"todos":[],"clearGoal":true}"""),
+            )
+            for (bad in listOf(
+                family.copy(members = listOf(agent.copy(parent = child), parent)),
+                family.copy(members = listOf(agent.copy(runs = listOf(run)), parent)),
+                family.copy(messages = history().messages + family.messages.last().copy(parentId = input)),
+                family.copy(snapshots = mapOf(root to "{}")),
+            )) {
+                assertTrue(runCatching { store.apply(pair, bad) }.isFailure)
+                assertTrue(store.shared(pair).isEmpty())
+            }
+            assertTrue(store.apply(pair, family))
+            assertFalse(store.apply(pair, family))
+            val id = store.shared(pair).keys.single()
+            val local = db.chatDao().getSubagentIds(id).single()
+            assertEquals(todos, db.chatDao().getConversationTodo(local))
+            assertTrue(runCatching { store.share(pair, local) }.isFailure)
+            val sync = db.syncHistoryDao()
+            val graph = PeerGraph(db)
+            val seen = graph.seen(root, id)
+            assertTrue(childMsg in seen && input in seen)
+            val chat = checkNotNull(sync.retained(id))
+            graph.preserveUnseen(pair, root, chat, seen.toSet())
+            assertTrue(sync.roots(pair, "recovery").isEmpty())
+            graph.preserveUnseen(pair, root, chat, seen.toSet() - childMsg)
+            assertEquals(1, sync.roots(pair, "recovery").size)
+            PeerLifecycle(db, context).act(pair, root, "remove", sync.stamp(root))
+            assertNull(sync.retained(local))
+            assertNull(sync.retained(id))
+        }
+    }
+
+    @Test fun concurrentClearSurvivesReplayUntilExplicitWrite() {
+        val value = """[{"content":"item"}]"""
+        val clear = SyncPlan.empty.observe(null, null, false)
+        val remote = SyncPlan(listOf(SyncPlan.Head(0, 1, value)), emptyList())
+        val merged = clear.merge(remote)
+        assertEquals(2, merged.todo.size)
+        assertEquals(merged, remote.merge(clear).merge(remote))
+        val resolved = merged.observe(null, null, false)
+        assertEquals(resolved, resolved.merge(merged))
+        assertNull(resolved.todo.single().value)
+        assertTrue(runCatching { remote.merge(remote.copy(todo = listOf(SyncPlan.Head(0, 1, null)))) }.isFailure)
     }
 
     private fun staged(): SyncBlob {

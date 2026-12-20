@@ -13,7 +13,7 @@
     <string name="peer_removed">تمت الإزالة من هذا الجهاز</string>
     <string name="peer_remove">إزالة من هذا الجهاز</string>
     <string name="peer_remove_question">هل تريد الإزالة من هذا الجهاز؟</string>
-    <string name="peer_remove_desc">سيحتفظ الجهاز الآخر بالمحادثة. يمكنك إعادة فتحها من مزامنة الأجهزة. انتظر حتى تكتمل مزامنة جميع التغييرات قبل الإزالة.</string>
+    <string name="peer_remove_desc">إزالة المحادثة ووكلائها الفرعيين من هذا الجهاز فقط. ستفقد التغييرات غير المتزامنة.</string>
     <string name="peer_reopen">إعادة الفتح على هذا الجهاز</string>
     <string name="peer_copy">حفظ نسخة محلية</string>
     <string name="peer_pause">إيقاف المزامنة مؤقتًا</string>

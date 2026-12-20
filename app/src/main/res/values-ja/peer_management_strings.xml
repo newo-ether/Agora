@@ -13,7 +13,7 @@
     <string name="peer_removed">このデバイスから削除済み</string>
     <string name="peer_remove">このデバイスから削除</string>
     <string name="peer_remove_question">このデバイスから削除しますか？</string>
-    <string name="peer_remove_desc">もう一方のデバイスにはチャットが残ります。デバイスの同期から再度開けます。すべての変更が同期されてから削除してください。</string>
+    <string name="peer_remove_desc">このデバイスからのみチャットとすべてのサブエージェントを削除します。未同期の変更は失われます。</string>
     <string name="peer_reopen">このデバイスで再度開く</string>
     <string name="peer_copy">ローカルにコピーを保存</string>
     <string name="peer_pause">同期を一時停止</string>

@@ -61,6 +61,14 @@ internal fun SyncChat.validate(allowPendingMedia: Boolean = false) {
     })
     require(blobs.distinctBy { it.hash }.size == blobs.size && blobs.sumOf { it.size.coerceAtLeast(0) } <= TOTAL_LIMIT)
     var total = title.sizeInBytes(4096)
+    for (member in members) {
+        total += member.title.sizeInBytes(4096) + member.plan.sizeInBytes(1_000_000)
+        require(total <= maxBytes)
+    }
+    for (snapshot in snapshots.values) {
+        total += snapshot.sizeInBytes(1_000_000)
+        require(total <= maxBytes)
+    }
     val ids = runs.mapTo(hashSetOf()) { run ->
         require(validId(run.id) && run.id != root && run.status in 2..4)
         require(run.startedAt in timestampRange && run.endedAt in timestampRange)

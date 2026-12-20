@@ -260,8 +260,7 @@ class PeerLifecycle(
             "remove" -> {
                 check(row.mode == "active" && confirmed != null && confirmed == sync.stamp(row.root))
                 graph.requireRemovable(chat)
-                check(graph.seen(row.root, id).size == sync.messageCount(id))
-                dao.deleteConversation(id)
+                graph.deleteFamily(id)
                 sync.clearFacts(row.root)
                 sync.saveState(row.copy(mode = "removed"))
             }
@@ -309,7 +308,7 @@ class PeerLifecycle(
             val id = sync.binding(row.root)?.conversationId
             if (id != null) {
                 graph.requireRemovable(checkNotNull(sync.retained(id)))
-                dao.deleteConversation(id)
+                graph.deleteFamily(id)
             }
             sync.clearFacts(row.root)
         }

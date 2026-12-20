@@ -24,11 +24,11 @@ private val GenerationContext.includesPlan: Boolean
 /** Use the original admission permissions, before the summary request disables ordinary tools. */
 internal fun GenerationContext.compactSnapshot(): PlanSnapshot? {
     val current = plan ?: return null
-    if (!includesPlan) return null
     return PlanSnapshot(
-        todos = current.todos.takeIf { todoEnabled && it.isNotEmpty() },
-        goal = current.goal.takeIf { goalEnabled },
-    ).takeIf { it.todos != null || it.goal != null }
+        todos = current.todos,
+        goal = current.goal,
+        clearGoal = current.goal == null,
+    )
 }
 
 private fun GenerationContext.renderPlan(snapshot: PlanSnapshot): String? {
@@ -69,7 +69,6 @@ internal fun GenerationContext.withCompactPlan(messages: List<ChatMessage>): Lis
  * They are evidence for deduplication only. The conversation still owns the actual plan.
  */
 internal fun GenerationContext.newPlanUpdate(messages: List<ChatMessage>, runId: String): PlanSnapshot? {
-    if (!includesPlan) return null
     val current = plan ?: return null
     val tail = messages.lastOrNull() ?: return null
     if (tail.runId != runId || tail.planSnapshotJson != null ||
@@ -102,9 +101,9 @@ internal fun GenerationContext.newPlanUpdate(messages: List<ChatMessage>, runId:
             }
         }.getOrDefault(known)
     }
-    val goalChanged = goalEnabled && current.goal != known.goal
+    val goalChanged = current.goal != known.goal
     return PlanSnapshot(
-        todos = current.todos.takeIf { todoEnabled && it != known.todos },
+        todos = current.todos.takeIf { it != known.todos },
         goal = current.goal.takeIf { goalChanged },
         clearGoal = goalChanged && current.goal == null,
     ).takeIf { it.todos != null || goalChanged }
@@ -117,7 +116,7 @@ internal suspend fun GenerationContext.reconcileInputPlan(
     record: suspend (messageId: String, snapshot: String) -> Boolean,
 ): List<ChatMessage> {
     val delta = newPlanUpdate(projected, runId) ?: return projected
-    val block = renderPlan(delta) ?: return projected
+    val block = if (includesPlan) renderPlan(delta) else null
     val tail = projected.last()
     val raw = delta.encode()
     if (!record(tail.id, raw)) throw kotlinx.coroutines.CancellationException("Input no longer owned by this pass")

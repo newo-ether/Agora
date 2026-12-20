@@ -13,7 +13,7 @@
     <string name="peer_removed">Đã gỡ khỏi thiết bị này</string>
     <string name="peer_remove">Gỡ khỏi thiết bị này</string>
     <string name="peer_remove_question">Gỡ khỏi thiết bị này?</string>
-    <string name="peer_remove_desc">Thiết bị kia vẫn giữ cuộc trò chuyện. Bạn có thể mở lại trong phần đồng bộ thiết bị. Hãy chờ đồng bộ xong mọi thay đổi trước khi gỡ.</string>
+    <string name="peer_remove_desc">Chỉ xóa cuộc trò chuyện này và các tác nhân con khỏi thiết bị này. Các thay đổi chưa đồng bộ sẽ bị mất.</string>
     <string name="peer_reopen">Mở lại trên thiết bị này</string>
     <string name="peer_copy">Lưu bản sao cục bộ</string>
     <string name="peer_pause">Tạm dừng đồng bộ</string>

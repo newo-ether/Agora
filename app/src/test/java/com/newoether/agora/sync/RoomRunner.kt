@@ -70,6 +70,25 @@ class RoomRunner(name: String, val pair: String) : AutoCloseable {
         return store.share(pair, id)
     }
 
+    suspend fun addFamily(root: String) {
+        val dao = database.chatDao()
+        val id = store.shared(pair).entries.single { it.value == root }.key
+        val run = dao.getRunsForConversationSnapshot(id).single()
+        val rows = dao.getMessagesForRuns(listOf(run.id))
+        val input = rows.single { it.participant == Participant.USER }
+        val child = UUID.randomUUID().toString()
+        val nestedRun = UUID.randomUUID().toString()
+        database.withTransaction {
+            dao.upsertMessage(input.copy(planSnapshotJson = """{"todos":[],"clearGoal":true}"""))
+            database.syncHistoryDao().applyPlan(id, """[{"content":"phone task"}]""", null, System.currentTimeMillis())
+            dao.upsertConversation(ChatEntity(child, "worker", origin = "subagent", parentConversationId = id,
+                goalJson = """{"objective":"child goal","status":"active"}"""))
+            dao.insertRun(run.copy(id = nestedRun, conversationId = child))
+            dao.insertMessage(input.copy(id = UUID.randomUUID().toString(), conversationId = child,
+                runId = nestedRun, text = "private worker history"))
+        }
+    }
+
     suspend fun mediaFixture(): String {
         val sample = ByteArray(800031) { (it % 179).toByte() }
         val digest = hash(sample).hex()

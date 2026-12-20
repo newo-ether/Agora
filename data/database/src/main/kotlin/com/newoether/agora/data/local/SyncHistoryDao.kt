@@ -93,14 +93,43 @@ data class SyncMessageRow(
     val outputTokenCount: Int? = null,
     val reasoningTokenCount: Int? = null,
     val generationDurationMs: Long? = null,
+    val planSnapshotJson: String? = null,
 )
 
 data class ShareStamp(val conversationId: String, val root: String, val full: Boolean, val dataChangedAt: Long)
 
+@Entity(
+    tableName = "sync_members", primaryKeys = ["root", "member"],
+    foreignKeys = [ForeignKey(entity = ChatEntity::class, parentColumns = ["id"],
+        childColumns = ["conversationId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["conversationId", "root"], unique = true)],
+)
+data class SyncMembership(val root: String, val member: String, val conversationId: String, val plan: String)
+
 @Dao
 interface SyncHistoryDao : SyncLifecycleDao {
+    @Query("SELECT * FROM sync_members WHERE root = :root")
+    suspend fun members(root: String): List<SyncMembership>
+
+    @Upsert
+    suspend fun saveMember(value: SyncMembership)
+
+    @Query("UPDATE conversations SET todoJson=:todo, goalJson=:goal, dataChangedAt=max(dataChangedAt+1,:now) WHERE id=:id")
+    suspend fun applyPlan(id: String, todo: String?, goal: String?, now: Long): Int
+
+    @Query("DELETE FROM sync_members WHERE root IN (SELECT root FROM sync_roots WHERE conversationId IS NULL)")
+    suspend fun purgeRetiredMembers()
+
     @Query("""
-        SELECT c.id AS conversationId, s.root, s.full, c.dataChangedAt
+        WITH RECURSIVE family(grantRoot, ownerId) AS (
+            SELECT root, conversationId FROM sync_roots WHERE pair = :pair AND conversationId IS NOT NULL
+            UNION
+            SELECT family.grantRoot, child.id FROM family JOIN conversations child
+                ON child.parentConversationId = family.ownerId WHERE child.origin = 'subagent'
+        )
+        SELECT c.id AS conversationId, s.root, s.full,
+            (SELECT sum(owner.dataChangedAt) FROM family JOIN conversations owner ON owner.id = family.ownerId
+             WHERE family.grantRoot = s.root) AS dataChangedAt
         FROM sync_roots s JOIN conversations c ON c.id = s.conversationId
         WHERE s.pair = :pair AND $VISIBLE_ALIASED_CONVERSATION ORDER BY s.root
     """)
@@ -207,7 +236,7 @@ interface SyncHistoryDao : SyncLifecycleDao {
         SELECT id, parentId, runId, runSequence, participant, status, timestamp, text, modelName, toolCallJson,
                images, attachmentMeta, thoughts, thoughtTitle, thoughtTimeMs, tokenCount, consumedAtPass,
                inputTokenCount, cachedInputTokenCount, cacheWriteInputTokenCount, uncachedInputTokenCount,
-               outputTokenCount, reasoningTokenCount, generationDurationMs
+               outputTokenCount, reasoningTokenCount, generationDurationMs, planSnapshotJson
         FROM messages WHERE conversationId = :id ORDER BY id
     """)
     suspend fun messages(id: String): List<SyncMessageRow>

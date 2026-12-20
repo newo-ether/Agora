@@ -610,7 +610,7 @@ With both features on, Plan lists `todo_read`, `todo_update`, `goal_read` and `g
 The preview prices all four together for Android and WebUI. Disabling the session group removes
 its tools from requests and the enabled total. Keep the permitted definitions in the preview
 so the switch remains usable. Global feature switches and Low Context Mode still filter the preview.
-The next [sync profile](cross-device-sync.md) requires unconditional local capture,
+The [sync profile](cross-device-sync.md) requires unconditional local capture,
 including on unpaired devices. Freeze both Todo and Goal at admission for manual,
 automatic and repeated Compact. Persist the snapshot with the successful summary,
 including explicit empty values, even with Plan tools or inclusion disabled.
@@ -618,8 +618,7 @@ Save subsequent branch-specific input changes independently of injection.
 The local `planAfterCompact` switch and permissions filter request projection only.
 Never backfill unknown historical fields from today's Plan.
 
-In the current v3 implementation the default-on `planAfterCompact` option snapshots enabled, non-empty Plan fields at Compact
-admission. Only the nearest successful summary renders that immutable snapshot. Recompact replaces
+Only the nearest successful summary renders that immutable snapshot. Recompact replaces
 it. Historical summaries without a snapshot remain unchanged. Plan mutations never rewrite the
 summary or previously sent user inputs. Normal tool result rows carry their own changes.
 At the next new real user input, compare the admitted plan to this branch's snapshot, subsequent

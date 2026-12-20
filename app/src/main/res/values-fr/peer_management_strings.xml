@@ -13,7 +13,7 @@
     <string name="peer_removed">Retirées de cet appareil</string>
     <string name="peer_remove">Retirer de cet appareil</string>
     <string name="peer_remove_question">Retirer de cet appareil ?</string>
-    <string name="peer_remove_desc">L’autre appareil conserve la discussion. Vous pouvez la rouvrir depuis la synchronisation des appareils. Attendez la fin de la synchronisation avant de la retirer.</string>
+    <string name="peer_remove_desc">Retire cette discussion et ses sous-agents de cet appareil uniquement. Les modifications non synchronisées seront perdues.</string>
     <string name="peer_reopen">Rouvrir sur cet appareil</string>
     <string name="peer_copy">Enregistrer une copie locale</string>
     <string name="peer_pause">Suspendre la synchronisation</string>
