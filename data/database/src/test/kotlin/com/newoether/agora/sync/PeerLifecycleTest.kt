@@ -55,6 +55,24 @@ class PeerLifecycleTest {
         }
     }
 
+    @Test fun emptyTrashIsAtomicAndExcludesLaterDeletions() = checkStore { db, store, life, id ->
+        life.act(pair, root, "trash")
+        val snapshot = life.list(pair)
+        val restored = checkNotNull(life.act(pair, root, "restore"))
+        life.act(pair, store.shared(pair).getValue(restored), "trash")
+        assertTrue(runCatching { life.emptyTrash(pair, snapshot + snapshot) }.isFailure)
+        assertNotNull(db.syncHistoryDao().retained(id))
+        life.emptyTrash(pair, snapshot)
+        assertNull(db.syncHistoryDao().retained(id))
+        assertNotNull(db.syncHistoryDao().retained(restored))
+        assertTrue(PeerMetadata.decode(life.export(pair).getValue(root)).purged)
+        val local = checkNotNull(life.act(pair, life.list(pair).single { !it.purged }.root, "restore"))
+        store.forget(pair, clearLocalTrash = true)
+        assertNotNull(db.chatDao().getConversation(local))
+        assertNull(db.syncHistoryDao().retained(restored))
+        assertTrue(life.export(pair).isEmpty())
+    }
+
     @Test fun pauseCopyTrashAndRestoreUseSeparateIdentities() = checkStore { db, store, life, id ->
         life.act(pair, root, "pause")
         assertTrue(life.export(pair).isEmpty())

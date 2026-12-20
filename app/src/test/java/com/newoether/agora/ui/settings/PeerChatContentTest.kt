@@ -99,7 +99,7 @@ class PeerChatContentTest {
     }
 
     @Test
-    fun onlyTrashedRecordsCanBePurgedAndOnlyPendingTombstonesAreListed() {
+    fun onlyRestorableChatsAppearInTrashEvenWhenPurgeIsPending() {
         val active = PeerRecord("1", "chat", "First", other = "Second")
         val deleted = active.copy(root = "2", deleted = 123L)
         val removed = active.copy(root = "3", removed = true)
@@ -114,11 +114,10 @@ class PeerChatContentTest {
         assertTrue(purged.managementActions().isEmpty())
         val unavailable = deleted.copy(conversationId = null)
         assertTrue(unavailable.managementActions().isEmpty())
-        assertTrue(listOf(deleted).hasRetainedHistory())
-        assertTrue(listOf(recovered).hasRetainedHistory())
-        assertTrue(!listOf(unavailable, purged, removed, active).hasRetainedHistory())
-        assertEquals(listOf(deleted), peerSections(rows, emptySet())[PeerSection.TRASH])
-        assertEquals(listOf(deleted, purged), peerSections(rows, setOf("4"))[PeerSection.TRASH])
+        assertEquals(listOf(deleted), peerSections(rows + unavailable)[PeerSection.TRASH])
+        open(listOf(deleted, purged))
+        compose.onNodeWithText("Empty Trash").assertIsDisplayed()
+        compose.onNodeWithText("Permanently Deleted").assertDoesNotExist()
     }
 
     @Test

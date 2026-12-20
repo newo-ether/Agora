@@ -53,6 +53,11 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         return sync.active(pair).filter { it.full }.associate { checkNotNull(it.conversationId) to it.root }
     }
 
+    suspend fun generationActive(pair: String, root: String): Boolean {
+        val binding = sync.binding(root)?.takeIf { it.pair == pair } ?: return false
+        return binding.conversationId?.let { dao.getLiveRun(it) } != null
+    }
+
     suspend fun canReceiveFull(pair: String, root: String): Boolean {
         require(validId(pair) && validId(root))
         if (!PeerLifecycle(database).canSyncRoot(pair, root)) return false
@@ -518,7 +523,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         return encodeSelectionMap(selected)
     }
 
-    private class UnsupportedHistory(val code: String = "unsupported") : IllegalStateException(
+    class UnsupportedHistory internal constructor(val code: String = "unsupported") : IllegalStateException(
         "Share a settled conversation with available attachments.",
     )
 

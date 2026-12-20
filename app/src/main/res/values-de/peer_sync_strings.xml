@@ -48,4 +48,9 @@
     <string name="peer_invalid_history">Chatverlauf wird nicht unterstützt</string>
     <string name="peer_shared_only">Nur geteilte</string>
     <string name="peer_device_paused">Gerätesynchronisierung pausiert</string>
+    <string name="peer_empty_trash">Papierkorb leeren</string>
+    <string name="peer_empty_desc">Diese Chats auf beiden Geräten endgültig löschen? Offline-Geräte werden beim erneuten Verbinden aktualisiert.</string>
+    <string name="peer_forget_local">Nur der Papierkorb dieses Geräts wird geleert. Andere Chats und wiederhergestellte Änderungen bleiben hier erhalten.</string>
+    <string name="peer_check_sharing">Freigabe auf dem anderen Gerät prüfen</string>
+    <string name="peer_check_remote">Das andere Gerät konnte diesen Chat nicht zusammenführen</string>
 </resources>

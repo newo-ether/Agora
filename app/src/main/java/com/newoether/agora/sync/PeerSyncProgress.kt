@@ -134,6 +134,7 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
 }
 
 internal fun String.isBlockedSync() = when (this) {
+    "Peer not sharing", "Peer rejected" -> true
     "Sync blocked", "Generation active", "Missing attachment", "History limit", "Unsupported history" -> true
     else -> false
 }

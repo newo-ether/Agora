@@ -258,6 +258,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 },
                 cached = { store.exportRoot(pair, it) },
                 canReceiveFull = { store.canReceiveFull(pair, it) },
+                generationActive = { store.generationActive(pair, it) },
                 inventory = inventory,
             )
             protocol.authenticateSession()
@@ -340,8 +341,8 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
     }
 
     @Synchronized
-    fun forget() {
-        if (forgetting) return
+    fun forget(audience: String?) {
+        if (forgetting || audience != pairId) return
         setting.edit().remove("autoForPair").apply()
         autoForPair.value = null
         forgetting = true
@@ -354,7 +355,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 previous?.join()
                 grants.withLock {
                     if (old != null) {
-                        store.forget(old.pair)
+                        store.forget(old.pair, clearLocalTrash = true)
                         pruneIncoming(File(incoming, old.pair))
                     } else store.forgetLostIdentity()
                     file.delete()
@@ -414,6 +415,18 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
             changes.tryEmit(Unit)
             result
         }
+    }
+
+    suspend fun emptyTrash(audience: String, items: List<PeerRecord>) = grants.withLock {
+        val paired = synchronized(this@PeerSyncService) {
+            check(!forgetting)
+            checkNotNull(profile).also { check(it.pair == audience) }
+        }
+        lifecycle.emptyTrash(audience, items)
+        items.forEach { delivery.invalidate(it.root) }
+        progress.request(items.first().root)
+        changes.tryEmit(Unit)
+        refreshLifecycle(paired)
     }
 
     suspend fun share(conversationId: String, audience: String? = pairId) = updateShare(conversationId, true, audience)

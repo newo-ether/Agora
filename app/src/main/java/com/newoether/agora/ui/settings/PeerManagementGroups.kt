@@ -2,6 +2,11 @@ package com.newoether.agora.ui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -27,10 +32,10 @@ internal enum class PeerSection(val label: Int) {
     TRASH(R.string.peer_trash),
 }
 
-internal fun peerSections(records: List<PeerRecord>, pending: Set<String>) = records.groupBy {
+internal fun peerSections(records: List<PeerRecord>) = records.groupBy {
     when {
         it.recovery -> PeerSection.RECOVERY
-        it.purged -> if (it.root in pending) PeerSection.TRASH else null
+        it.purged -> null
         it.deleted > 0 && it.conversationId == null -> null
         it.deleted > 0 -> PeerSection.TRASH
         it.removed -> PeerSection.REMOVED
@@ -43,27 +48,34 @@ internal fun LazyListScope.peerManagementGroups(
     sections: Map<PeerSection?, List<PeerRecord>>,
     pending: Set<String>,
     onDetails: (PeerRecord) -> Unit,
+    onEmptyTrash: (List<PeerRecord>) -> Unit,
 ) {
     for (section in PeerSection.entries) {
         val rows = sections[section] ?: continue
         item(key = "sync_section:" + section.name) {
             Spacer(Modifier.height(24.dp))
-            SettingsGroupLabel(stringResource(section.label))
+            if (section == PeerSection.TRASH) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    SettingsGroupLabel(stringResource(section.label) + " · " + rows.size)
+                    TextButton(onClick = { onEmptyTrash(rows) }) {
+                        Text(stringResource(R.string.peer_empty_trash), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            } else SettingsGroupLabel(stringResource(section.label))
         }
         itemsIndexed(rows, key = { _, record -> "peer:" + section.name + ":" + record.root }) { index, record ->
             SettingsGroupRow(index, rows.size) {
                 SettingsItem(
-                    modifier = if (record.purged) Modifier else Modifier.clickable { onDetails(record) },
+                    modifier = Modifier.clickable { onDetails(record) },
                     headlineContent = {
-                        val title = if (record.purged) stringResource(R.string.peer_purged)
-                            else record.title.ifBlank { stringResource(R.string.new_chat) }
+                        val title = record.title.ifBlank { stringResource(R.string.new_chat) }
                         Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
                     supportingContent = {
                         val detail = when (section) {
                             PeerSection.RECOVERY -> record.preview?.takeIf { it.isNotBlank() }
                                 ?: stringResource(R.string.peer_copy)
-                            PeerSection.TRASH -> if (record.purged) "" else peerTrashExpiry(record)
+                            PeerSection.TRASH -> peerTrashExpiry(record)
                             PeerSection.CONFLICT -> record.other.orEmpty()
                             PeerSection.REMOVED -> stringResource(R.string.peer_reopen)
                         }

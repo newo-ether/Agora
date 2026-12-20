@@ -48,4 +48,9 @@
     <string name="peer_invalid_history">Histórico de conversa incompatível</string>
     <string name="peer_shared_only">Só compartilhadas</string>
     <string name="peer_device_paused">Sincronização do dispositivo pausada</string>
+    <string name="peer_empty_trash">Esvaziar lixeira</string>
+    <string name="peer_empty_desc">Excluir essas conversas permanentemente dos dois dispositivos? Dispositivos offline serão atualizados ao se reconectar.</string>
+    <string name="peer_forget_local">Somente a lixeira deste dispositivo será esvaziada. As outras conversas e as alterações recuperadas ficarão aqui.</string>
+    <string name="peer_check_sharing">Verifique o compartilhamento no outro dispositivo</string>
+    <string name="peer_check_remote">O outro dispositivo não conseguiu mesclar esta conversa</string>
 </resources>

@@ -14,6 +14,7 @@ internal class PeerProtocol(
     cached: suspend (String) -> SyncChat? = { null },
     private val canReceiveFull: suspend (String) -> Boolean = { false },
     private val inventory: PeerInventory = PeerInventory(),
+    private val generationActive: suspend (String) -> Boolean = { false },
 ) {
     private val media = PeerMedia(profile, input, output, staging, progress, cached)
     private val local = profile.keys.id
@@ -67,7 +68,8 @@ internal class PeerProtocol(
             output.packet(listOf(5, 1, root, listOf(scopeId)))
             output.packet(listOf(5, if (chat.full) 3 else 2, root, listOf(id)))
             var response = input.packet()
-            if (response.first() == 6L) {
+            val requested = response.first() == 6L
+            if (requested) {
                 expect(response, want(scopeId, id))
                 require(allowed(chat.root))
                 progress(key, "Syncing")
@@ -81,7 +83,11 @@ internal class PeerProtocol(
             if (response.first() == 9L) {
                 val refused = response[1] == 2L
                 expect(response, listOf(9, if (refused) 2 else 1, id))
-                progress(key, "Sync blocked")
+                progress(key, when {
+                    refused -> "Peer not sharing"
+                    !requested -> "Generation active"
+                    else -> "Peer rejected"
+                })
                 complete = false
                 continue
             }
@@ -130,6 +136,13 @@ internal class PeerProtocol(
                 continue
             }
             if (applied[key] != id.hex() || !stillShared(key)) {
+                // A temporary refusal before WANT skips the tree and all blobs. No receipt is issued.
+                if (generationActive(key)) {
+                    output.packet(listOf(9, 1, id))
+                    progress(key, "Generation active")
+                    complete = false
+                    continue
+                }
                 progress(key, "Syncing")
                 output.packet(want(scopeId, id))
                 expect(transfer(scopeId), scope(root))
@@ -146,7 +159,13 @@ internal class PeerProtocol(
                     }
                 } catch (e: RuntimeException) {
                     if (e is CancellationException || (e !is IllegalArgumentException && e !is IllegalStateException)) throw e
-                    progress(key, "Sync blocked")
+                    progress(key, when ((e as? RoomSyncStore.UnsupportedHistory)?.code) {
+                        "busy" -> "Generation active"
+                        "media" -> "Missing attachment"
+                        "limit" -> "History limit"
+                        "unsupported" -> "Unsupported history"
+                        else -> "Sync blocked"
+                    })
                     output.packet(listOf(9, 1, id))
                     complete = false
                     continue

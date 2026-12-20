@@ -48,4 +48,9 @@
     <string name="peer_invalid_history">Lịch sử trò chuyện không được hỗ trợ</string>
     <string name="peer_shared_only">Chỉ đã chia sẻ</string>
     <string name="peer_device_paused">Đã tạm dừng đồng bộ thiết bị</string>
+    <string name="peer_empty_trash">Dọn thùng rác</string>
+    <string name="peer_empty_desc">Xóa vĩnh viễn các cuộc trò chuyện này trên cả hai thiết bị? Thiết bị ngoại tuyến sẽ cập nhật khi kết nối lại.</string>
+    <string name="peer_forget_local">Chỉ dọn thùng rác trên thiết bị này. Các cuộc trò chuyện khác và thay đổi đã khôi phục sẽ được giữ lại tại đây.</string>
+    <string name="peer_check_sharing">Kiểm tra chia sẻ trên thiết bị kia</string>
+    <string name="peer_check_remote">Thiết bị kia không thể hợp nhất cuộc trò chuyện này</string>
 </resources>

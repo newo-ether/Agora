@@ -48,4 +48,9 @@
     <string name="peer_invalid_history">サポートされていないチャット履歴です</string>
     <string name="peer_shared_only">共有中のみ</string>
     <string name="peer_device_paused">デバイス同期は一時停止中</string>
+    <string name="peer_empty_trash">ごみ箱を空にする</string>
+    <string name="peer_empty_desc">両方の端末からこれらのチャットを完全に削除しますか？オフラインの端末には再接続時に反映されます。</string>
+    <string name="peer_forget_local">この端末のごみ箱だけを空にします。他のチャットと復元された変更はこの端末に残ります。</string>
+    <string name="peer_check_sharing">相手の端末の共有設定を確認してください</string>
+    <string name="peer_check_remote">相手の端末でこのチャットを統合できませんでした</string>
 </resources>

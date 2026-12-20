@@ -48,4 +48,9 @@
     <string name="peer_invalid_history">暂不支持此会话记录</string>
     <string name="peer_shared_only">仅看已共享</string>
     <string name="peer_device_paused">设备同步已暂停</string>
+    <string name="peer_empty_trash">清空垃圾箱</string>
+    <string name="peer_empty_desc">永久删除两台设备上的这些对话？离线设备将在重新连接后更新。</string>
+    <string name="peer_forget_local">仅清空本机的垃圾箱。其他对话和待恢复的内容会保留在本机。</string>
+    <string name="peer_check_sharing">请检查另一台设备的共享开关</string>
+    <string name="peer_check_remote">另一台设备未能合并此对话</string>
 </resources>

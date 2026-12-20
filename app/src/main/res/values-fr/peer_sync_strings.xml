@@ -48,4 +48,9 @@
     <string name="peer_invalid_history">Historique non pris en charge</string>
     <string name="peer_shared_only">Partagées</string>
     <string name="peer_device_paused">Synchronisation de l’appareil en pause</string>
+    <string name="peer_empty_trash">Vider la corbeille</string>
+    <string name="peer_empty_desc">Supprimer définitivement ces discussions sur les deux appareils ? Les appareils hors ligne seront mis à jour à la reconnexion.</string>
+    <string name="peer_forget_local">Seule la corbeille de cet appareil sera vidée. Les autres discussions et les modifications récupérées seront conservées ici.</string>
+    <string name="peer_check_sharing">Vérifiez le partage sur l’autre appareil</string>
+    <string name="peer_check_remote">L’autre appareil n’a pas pu fusionner cette discussion</string>
 </resources>

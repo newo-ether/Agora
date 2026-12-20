@@ -38,6 +38,8 @@ import com.newoether.agora.sync.PeerRecord
 import com.newoether.agora.sync.PeerSyncService
 import com.newoether.agora.sync.isBlockedSync
 import com.newoether.agora.ui.chat.PeerRecordSheet
+import com.newoether.agora.ui.chat.ChatDeleteConfirmDialog
+import com.newoether.agora.ui.chat.ChatDeleteDialogPhase
 import com.newoether.agora.ui.motion.IdentityLabelCrossfade
 import com.newoether.agora.ui.theme.MonoFamily
 import com.newoether.agora.viewmodel.ChatViewModel
@@ -57,10 +59,7 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val peer = service ?: return
     val state by peer.state.collectAsState()
     var forget by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val retained = stringResource(R.string.peer_forget_retained)
     val unavailable = stringResource(R.string.peer_storage)
-    var checking by remember { mutableStateOf(false) }
     PeerChatList(viewModel, peer, state.paired, onBack) {
         SettingsGroupColumn {
             SettingsGroup(
@@ -129,37 +128,23 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         if (forget && state.paired) {
             val audience = remember { peer.pairId }
             AlertDialog(
-                onDismissRequest = { if (!checking) forget = false },
+                onDismissRequest = { forget = false },
                 title = { Text(stringResource(R.string.peer_forget_title), fontWeight = FontWeight.Bold) },
-                text = { Text(stringResource(R.string.peer_retained)) },
+                text = { Text(stringResource(if (audience == null) R.string.peer_retained else R.string.peer_forget_local)) },
                 confirmButton = {
-                    TextButton(enabled = !checking, onClick = {
-                        if (!checking) {
-                            checking = true
-                            scope.launch {
-                                try {
-                                    val blocked = audience != null && peer.managedChats().hasRetainedHistory()
-                                    check(peer.pairId == audience)
-                                    if (blocked) viewModel.emitSnackbar(retained) else peer.forget()
-                                } catch (e: CancellationException) { throw e }
-                                catch (_: Exception) { viewModel.emitSnackbar(unavailable) }
-                                finally { checking = false; forget = false }
-                            }
-                        }
+                    TextButton(onClick = {
+                        forget = false
+                        if (peer.pairId == audience) peer.forget(audience) else viewModel.emitSnackbar(unavailable)
                     }) {
                         Text(stringResource(R.string.peer_forget), color = MaterialTheme.colorScheme.error)
                     }
                 },
                 dismissButton = {
-                    TextButton(enabled = !checking, onClick = { forget = false }) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = { forget = false }) { Text(stringResource(R.string.cancel)) }
                 },
             )
         }
     }
-}
-
-internal fun List<PeerRecord>.hasRetainedHistory() = any {
-    it.recovery || (it.deleted > 0 && !it.purged && it.conversationId != null)
 }
 
 @Composable
@@ -312,6 +297,31 @@ private fun PeerChatList(
             generation++
         }
     }
+    var emptyRequest by remember(paired, audience) { mutableStateOf<List<PeerRecord>?>(null) }
+    emptyRequest?.let { snapshot ->
+        var phase by remember { mutableStateOf(ChatDeleteDialogPhase.CONFIRM) }
+        val devices = android.os.Build.MODEL.ifBlank { "Android" } + " · " + peer.audience
+        ChatDeleteConfirmDialog(
+            phase = phase,
+            title = stringResource(R.string.peer_empty_trash) + " · " + snapshot.size,
+            message = stringResource(R.string.peer_empty_desc) + "\n\n" + devices,
+            confirmLabel = stringResource(R.string.peer_purge),
+            onDismiss = { if (phase != ChatDeleteDialogPhase.PENDING) emptyRequest = null },
+            onConfirm = {
+                if (phase != ChatDeleteDialogPhase.PENDING) {
+                    phase = ChatDeleteDialogPhase.PENDING
+                    scope.launch {
+                        try {
+                            peer.emptyTrash(checkNotNull(audience), snapshot)
+                            emptyRequest = null
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { phase = ChatDeleteDialogPhase.FAILED }
+                        finally { generation++ }
+                    }
+                }
+            },
+        )
+    }
     PeerChatContent(
         conversations = conversations,
         paired = paired,
@@ -324,6 +334,7 @@ private fun PeerChatList(
         records = records,
         pending = pending,
         onDetails = { details = it },
+        onEmptyTrash = { emptyRequest = it },
         onChange = { id, share ->
             if (busy[id] != true && peer.state.value.paired) {
                 busy[id] = true
@@ -357,6 +368,7 @@ internal fun PeerChatContent(
     records: List<PeerRecord> = emptyList(),
     pending: Set<String> = emptySet(),
     onDetails: (PeerRecord) -> Unit = {},
+    onEmptyTrash: (List<PeerRecord>) -> Unit = {},
     header: @Composable () -> Unit,
 ) {
     var query by remember(paired) { mutableStateOf("") }
@@ -381,7 +393,7 @@ internal fun PeerChatContent(
         records.filter { it.conversationId != null && !it.removed && !it.recovery && !it.purged && it.deleted == 0L }
             .associateBy { it.conversationId }
     }
-    val sections = remember(records, pending) { peerSections(records, pending) }
+    val sections = remember(records) { peerSections(records) }
     CollapsingSettingsLazyScaffold(
         title = stringResource(R.string.peer_title),
         onBack = onBack,
@@ -391,7 +403,7 @@ internal fun PeerChatContent(
     ) {
         item(key = "sync_header") { header() }
         if (!paired) return@CollapsingSettingsLazyScaffold
-        peerManagementGroups(sections, pending, onDetails)
+        peerManagementGroups(sections, pending, onDetails, onEmptyTrash)
         item(key = "sync_conversations") {
             Spacer(Modifier.height(24.dp))
             FlowRow(
@@ -538,6 +550,8 @@ internal fun peerStatus(status: String) = when (status) {
     "Missing attachment" -> R.string.peer_missing_attachment
     "History limit" -> R.string.peer_history_limit
     "Unsupported history" -> R.string.peer_invalid_history
+    "Peer not sharing" -> R.string.peer_check_sharing
+    "Peer rejected" -> R.string.peer_check_remote
     "Sync blocked" -> R.string.peer_blocked
     "Pairing failed" -> R.string.peer_failed
     "Pairing expired" -> R.string.peer_expired

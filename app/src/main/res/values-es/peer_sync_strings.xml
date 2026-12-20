@@ -48,4 +48,9 @@
     <string name="peer_invalid_history">Historial de chat no compatible</string>
     <string name="peer_shared_only">Solo compartidas</string>
     <string name="peer_device_paused">Sincronización del dispositivo en pausa</string>
+    <string name="peer_empty_trash">Vaciar papelera</string>
+    <string name="peer_empty_desc">¿Eliminar estos chats para siempre en ambos dispositivos? Los dispositivos sin conexión se actualizarán al reconectarse.</string>
+    <string name="peer_forget_local">Solo se vaciará la papelera de este dispositivo. Los demás chats y cambios recuperados se conservarán aquí.</string>
+    <string name="peer_check_sharing">Revisa el uso compartido en el otro dispositivo</string>
+    <string name="peer_check_remote">El otro dispositivo no pudo combinar este chat</string>
 </resources>

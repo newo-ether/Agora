@@ -48,4 +48,9 @@
     <string name="peer_invalid_history">سجل المحادثة غير مدعوم</string>
     <string name="peer_shared_only">المشتركة فقط</string>
     <string name="peer_device_paused">مزامنة الجهاز متوقفة مؤقتًا</string>
+    <string name="peer_empty_trash">إفراغ المهملات</string>
+    <string name="peer_empty_desc">هل تريد حذف هذه المحادثات نهائيًا على كلا الجهازين؟ ستتحدّث الأجهزة غير المتصلة عند إعادة الاتصال.</string>
+    <string name="peer_forget_local">سيتم إفراغ المهملات على هذا الجهاز فقط. ستبقى المحادثات الأخرى والتغييرات المستردة هنا.</string>
+    <string name="peer_check_sharing">تحقق من المشاركة على الجهاز الآخر</string>
+    <string name="peer_check_remote">تعذر دمج المحادثة على الجهاز الآخر</string>
 </resources>

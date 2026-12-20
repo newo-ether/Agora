@@ -88,7 +88,11 @@ sharing controls and per-chat details with retry.
 In full history, rewriting an exported generation creates a new portable
 branch and preserves earlier history on the peer. A locally removed branch
 and subsequent descendants stay excluded on replay. Other branches remain
-eligible. Shared Trash and synchronized deletion are deferred.
+eligible. Moving a shared chat to Trash requires confirmation. Empty Trash
+permanently deletes the confirmed set on both devices, including offline
+peers on reconnect. The list hides deletion records retained for replay.
+Forgetting a device clears only that pairing's local Trash and preserves
+normal chats and recovered edits locally.
 
 Room schema 54 adds an explicit full-history grant and a record of the
 validated representation for each shared message with extra content.
@@ -102,10 +106,13 @@ citations, compact rows and supported attachments. Each endpoint remaps
 protocol row IDs, tool-round links and attachment references into its own
 namespace. Imported runs have terminal status and no active slot. Import
 never invokes tools, resumes jobs or installs provider continuation state.
-The local projection strips tool targets, signatures and raw provider state
-and filters recognizable credentials and local paths in tool fields. The
-user's message text and attached files are shared content and may themselves
-contain sensitive information.
+New shares and edits preserve thought text, tool arguments, results and
+citations, including any sensitive text or paths written inside them.
+Request headers, independent credentials and runtime logs stay local.
+Upgrading keeps an unchanged previously filtered publication intact to avoid
+duplicating its branch. Upgrade both devices together. Older readers may
+reject new raw traces. A live generation defers delivery before transferring
+the tree or files. An unconfirmed version remains eligible for retry.
 
 Only app-managed bytes are eligible. The importer's filesDir previews must
 match the exact `img_<UUID>.img` format. Canonical-path, regular-file and
@@ -122,5 +129,5 @@ and 1,024 distinct files of up to 128 MiB each and 512 MiB combined. Android
 also bounds each materialized message payload to 1,500,000 bytes for SQLite
 cursor safety. Active generations, unsupported content or missing managed
 bytes pause the affected root. FullRoomSyncTest exercises automatic scope migration,
-historical tool rows, verified media, duplicate delivery, credential filtering
+historical tool rows, verified media, duplicate delivery, trace fidelity
 and rollback.

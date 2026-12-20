@@ -10,6 +10,20 @@ import org.junit.Test
 
 class PeerSyncProgressTest {
     @Test
+    fun refusalNeverCountsAsDeliveryAndTheNextReceiptRecovers() {
+        val progress = PeerSyncProgress { 1L }
+        val stamp = ShareStamp("chat", "root", true, 1)
+        progress.observe(listOf(stamp))
+        for (status in listOf("Peer rejected", "Peer not sharing", "Generation active")) {
+            progress.report("root", status, stamp)
+            assertEquals(stamp, progress.pending(listOf("root"))["root"])
+            assertEquals(status != "Generation active", status.canRetrySync())
+            progress.report("root", "Synced", stamp)
+            assertTrue(progress.pending(listOf("root")).isEmpty())
+        }
+    }
+
+    @Test
     fun newerWorkSurvivesAnOlderAcknowledgement() {
         var clock = 0L
         val progress = PeerSyncProgress { clock }

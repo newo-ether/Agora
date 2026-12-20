@@ -51,6 +51,20 @@ class PeerLifecycle(
 
     suspend fun reopening(pair: String): List<String> = sync.roots(pair, "reopening")
 
+    // Revalidate the exact confirmation snapshot. A chat arriving later stays in Trash.
+    suspend fun emptyTrash(pair: String, items: List<PeerRecord>) = database.withTransaction {
+        require(validId(pair) && items.isNotEmpty())
+        for (item in items) {
+            val row = checkNotNull(sync.state(item.root))
+            val grant = checkNotNull(sync.binding(item.root))
+            check(row.pair == pair && grant.pair == pair && row.mode == "trash")
+            check(item.conversationId != null && grant.conversationId == item.conversationId)
+            val state = PeerMetadata.decode(checkNotNull(row.wire))
+            check(!item.recovery && !item.purged && !state.purged && state.deleted == item.deleted)
+            close(row, state.copy(purged = true))
+        }
+    }
+
     suspend fun list(pair: String): List<PeerRecord> = database.withTransaction {
         require(validId(pair))
         expire(pair)

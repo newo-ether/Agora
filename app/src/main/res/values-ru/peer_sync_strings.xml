@@ -48,4 +48,9 @@
     <string name="peer_invalid_history">Неподдерживаемая история чата</string>
     <string name="peer_shared_only">Только общие</string>
     <string name="peer_device_paused">Синхронизация устройства приостановлена</string>
+    <string name="peer_empty_trash">Очистить корзину</string>
+    <string name="peer_empty_desc">Навсегда удалить эти чаты на обоих устройствах? Устройства не в сети обновятся при подключении.</string>
+    <string name="peer_forget_local">Корзина будет очищена только на этом устройстве. Остальные чаты и восстановленные изменения останутся здесь.</string>
+    <string name="peer_check_sharing">Проверьте доступ на другом устройстве</string>
+    <string name="peer_check_remote">Другому устройству не удалось объединить этот чат</string>
 </resources>
