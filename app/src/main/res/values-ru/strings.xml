@@ -746,4 +746,8 @@
     <string name="automation_channel_name">Автоматизация</string>
     <string name="media_play_content_description">Воспроизвести</string>
     <string name="provider_api_key_label">Ключ API %1$s</string>
+    <string name="opencode_account_desc">Войдите в браузере с подпиской OpenCode Go.</string>
+    <string name="opencode_sign_in_error">Не удалось войти в OpenCode Go. Повторите попытку.</string>
+    <string name="opencode_sign_in_expired">Срок авторизации истёк. Войдите снова.</string>
+    <string name="opencode_device_code">Введите код %1$s</string>
 </resources>

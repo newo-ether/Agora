@@ -675,4 +675,8 @@
     <string name="automation_channel_name">Automation</string>
     <string name="media_play_content_description">Play</string>
     <string name="provider_api_key_label">%1$s API Key</string>
+    <string name="opencode_account_desc">Sign in with an OpenCode Go subscription in your browser.</string>
+    <string name="opencode_sign_in_error">Could not sign in to OpenCode Go. Try again.</string>
+    <string name="opencode_sign_in_expired">Sign-in expired. Please sign in again.</string>
+    <string name="opencode_device_code">Enter code %1$s</string>
 </resources>

@@ -660,4 +660,8 @@
     <string name="automation_channel_name">自动化</string>
     <string name="media_play_content_description">播放</string>
     <string name="provider_api_key_label">%1$s API 密钥</string>
+    <string name="opencode_account_desc">在浏览器中使用 OpenCode Go 订阅登录。</string>
+    <string name="opencode_sign_in_error">无法登录 OpenCode Go，请重试。</string>
+    <string name="opencode_sign_in_expired">授权已过期，请重新登录。</string>
+    <string name="opencode_device_code">输入验证码 %1$s</string>
 </resources>

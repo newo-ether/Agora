@@ -737,4 +737,8 @@
     <string name="automation_channel_name">자동화</string>
     <string name="media_play_content_description">재생</string>
     <string name="provider_api_key_label">%1$s API 키</string>
+    <string name="opencode_account_desc">브라우저에서 OpenCode Go 구독 계정으로 로그인하세요.</string>
+    <string name="opencode_sign_in_error">OpenCode Go에 로그인할 수 없습니다. 다시 시도하세요.</string>
+    <string name="opencode_sign_in_expired">인증이 만료되었습니다. 다시 로그인하세요.</string>
+    <string name="opencode_device_code">코드 %1$s 입력</string>
 </resources>

@@ -740,4 +740,8 @@
     <string name="automation_channel_name">Automatización</string>
     <string name="media_play_content_description">Reproducir</string>
     <string name="provider_api_key_label">Clave de API de %1$s</string>
+    <string name="opencode_account_desc">Inicia sesión en el navegador con una suscripción a OpenCode Go.</string>
+    <string name="opencode_sign_in_error">No se pudo iniciar sesión en OpenCode Go. Inténtalo de nuevo.</string>
+    <string name="opencode_sign_in_expired">La autorización ha caducado. Vuelve a iniciar sesión.</string>
+    <string name="opencode_device_code">Introduce el código %1$s</string>
 </resources>

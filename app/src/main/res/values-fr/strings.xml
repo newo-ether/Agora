@@ -740,4 +740,8 @@
     <string name="automation_channel_name">Automatisation</string>
     <string name="media_play_content_description">Lire</string>
     <string name="provider_api_key_label">Clé API %1$s</string>
+    <string name="opencode_account_desc">Connectez-vous dans votre navigateur avec un abonnement OpenCode Go.</string>
+    <string name="opencode_sign_in_error">Échec de la connexion à OpenCode Go. Réessayez.</string>
+    <string name="opencode_sign_in_expired">L’autorisation a expiré. Reconnectez-vous.</string>
+    <string name="opencode_device_code">Saisissez le code %1$s</string>
 </resources>

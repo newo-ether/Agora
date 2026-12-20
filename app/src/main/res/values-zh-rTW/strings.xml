@@ -677,4 +677,8 @@
     <string name="automation_channel_name">自動化</string>
     <string name="media_play_content_description">播放</string>
     <string name="provider_api_key_label">%1$s API 金鑰</string>
+    <string name="opencode_account_desc">在瀏覽器中使用 OpenCode Go 訂閱登入。</string>
+    <string name="opencode_sign_in_error">無法登入 OpenCode Go，請重試。</string>
+    <string name="opencode_sign_in_expired">授權已到期，請重新登入。</string>
+    <string name="opencode_device_code">輸入驗證碼 %1$s</string>
 </resources>

@@ -740,4 +740,8 @@
     <string name="automation_channel_name">Automatisierung</string>
     <string name="media_play_content_description">Wiedergeben</string>
     <string name="provider_api_key_label">%1$s-API-Schlüssel</string>
+    <string name="opencode_account_desc">Melde dich im Browser mit einem OpenCode Go-Abo an.</string>
+    <string name="opencode_sign_in_error">Anmeldung bei OpenCode Go fehlgeschlagen. Versuche es erneut.</string>
+    <string name="opencode_sign_in_expired">Autorisierung abgelaufen. Melde dich erneut an.</string>
+    <string name="opencode_device_code">Code %1$s eingeben</string>
 </resources>

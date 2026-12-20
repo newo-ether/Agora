@@ -740,4 +740,8 @@
     <string name="automation_channel_name">Tự động hóa</string>
     <string name="media_play_content_description">Phát</string>
     <string name="provider_api_key_label">Khóa API %1$s</string>
+    <string name="opencode_account_desc">Đăng nhập trong trình duyệt bằng gói OpenCode Go.</string>
+    <string name="opencode_sign_in_error">Không thể đăng nhập vào OpenCode Go. Hãy thử lại.</string>
+    <string name="opencode_sign_in_expired">Phiên xác thực đã hết hạn. Vui lòng đăng nhập lại.</string>
+    <string name="opencode_device_code">Nhập mã %1$s</string>
 </resources>
