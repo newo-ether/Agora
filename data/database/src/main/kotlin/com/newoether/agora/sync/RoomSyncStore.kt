@@ -577,7 +577,13 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                 details += SyncDetail(incoming.root, row.id, traceFingerprint(row.text, projected), wire, sizes)
             }
         }
-        sync.remember(incoming.copy(runs = newRuns, messages = newMessages).facts(runMap, messageMap))
+        val additions = incoming.copy(runs = newRuns, messages = newMessages).facts(runMap, messageMap)
+        val replaced = known.filter { it.localId == "retired:" + it.wireId }.mapTo(hashSetOf()) { it.wireId }
+        for (fact in additions) if (fact.wireId in replaced) {
+            check(sync.rebindRevision(fact.root, fact.wireId, fact.localId) == 1)
+            if (fact.kind == MESSAGE) check(sync.upgradeTraceDigest(fact.root, fact.wireId, fact.digest) == 1)
+        }
+        sync.remember(additions.filterNot { it.wireId in replaced })
         if (details.isNotEmpty()) sync.rememberDetails(details)
         true
     }
@@ -592,7 +598,8 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
     private fun wireToLocal(
         facts: List<SyncFact>, kind: String, ids: List<String>, prefix: (String) -> String = { "" },
     ): Map<String, String> {
-        val known = facts.filter { it.kind == kind }.associate { it.wireId to it.localId }
+        val known = facts.filter { it.kind == kind && it.localId != "retired:" + it.wireId }
+            .associate { it.wireId to it.localId }
         return ids.associateWith { known[it] ?: (prefix(it) + UUID.randomUUID()) }
     }
 

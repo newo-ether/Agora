@@ -56,19 +56,50 @@ internal fun SyncChat.withoutRetiredHistory(
     if (retired.isEmpty() && removed.isEmpty()) return this
     // Explicit removal evidence survives eviction, including IDs never imported locally.
     val hidden = removed.toHashSet()
+    val replaced = hashSetOf<String>()
+    fun classify(fact: SyncFact) {
+        if (fact.localId == "retired:" + fact.wireId) replaced.add(fact.wireId)
+        else hidden.add(fact.wireId)
+    }
     for (run in runs) retired[run.id]?.let { fact ->
         require(fact.kind == RUN && fact.digest == run.digest())
-        hidden.add(run.id)
+        classify(fact)
     }
     for (message in messages) retired[message.id]?.let { fact ->
         val digest = message.digest()
         require(fact.kind == MESSAGE && (fact.digest == digest || fact.legacyDigest == digest))
-        hidden.add(message.id)
+        classify(fact)
+    }
+    if (hidden.isNotEmpty()) expand(hidden, wholeGeneration = false)
+    if (replaced.isNotEmpty()) {
+        val required = requiredGenerations(hidden, known.mapTo(hashSetOf()) { it.wireId })
+        for (run in runs) if (run.id in replaced && run.id !in required) hidden.add(run.id)
+        for (row in messages) if (row.id in replaced && row.runId !in required) hidden.add(row.id)
+        expand(hidden, wholeGeneration = false)
     }
     if (hidden.isEmpty()) return this
-    expand(hidden, wholeGeneration = false)
     return copy(
         runs = runs.filterNot { it.id in hidden },
         messages = messages.filterNot { it.id in hidden },
     )
+}
+
+// An edit retires the old generation locally, but an offline peer may have replied
+// to it. Restore only the dependencies of unseen runs, never a deleted subtree.
+private fun SyncChat.requiredGenerations(hidden: Set<String>, known: Set<String>): Set<String> {
+    val parents = runs.associate { it.id to it.parentId }
+    val owners = messages.associate { it.id to it.runId }
+    val rows = messages.filterNot { it.id in hidden }.groupBy { it.runId }
+    val required = hashSetOf<String>()
+    val queue = ArrayDeque<String>()
+    fun add(id: String?) {
+        if (id != null && id !in hidden && required.add(id)) queue.addLast(id)
+    }
+    runs.forEach { if (it.id !in known) add(it.id) }
+    while (queue.isNotEmpty()) {
+        val run = queue.removeFirst()
+        add(parents[run])
+        rows[run].orEmpty().forEach { row -> add(row.parentId?.let(owners::get)) }
+    }
+    return required
 }

@@ -104,7 +104,10 @@ shared draft. A network outage preserves the selection. The drawer offers
 sharing controls and per-chat details with retry.
 
 In full history, rewriting an exported generation creates a new portable
-branch and preserves earlier history on the peer. A locally removed branch
+branch and preserves earlier history on the peer. A replay alone cannot
+bring back the replaced branch. When a new generation depends on the
+original, restore its required ancestors through both parent graphs with
+fresh local rows and the original verified portable IDs. A locally removed branch
 and subsequent descendants stay excluded on replay. Other branches remain
 eligible. Moving a shared chat to Trash requires confirmation. Empty Trash
 permanently deletes the confirmed set on both devices, including offline

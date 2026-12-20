@@ -155,6 +155,10 @@ interface SyncHistoryDao : SyncLifecycleDao {
     @Query("UPDATE sync_facts SET localId = 'retired:' || wireId WHERE root = :root AND wireId IN (:ids)")
     suspend fun detachFacts(root: String, ids: List<String>)
 
+    @Query("""UPDATE sync_facts SET localId = :localId
+        WHERE root = :root AND wireId = :wireId AND localId = 'retired:' || wireId""")
+    suspend fun rebindRevision(root: String, wireId: String, localId: String): Int
+
     @Query("DELETE FROM sync_details WHERE root = :root AND localId IN (:ids)")
     suspend fun clearDetails(root: String, ids: List<String>)
 

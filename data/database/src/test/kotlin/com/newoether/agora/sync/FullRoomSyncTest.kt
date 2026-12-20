@@ -309,6 +309,49 @@ class FullRoomSyncTest {
         }
     }
 
+    @Test fun concurrentReplyToAnEditedGenerationKeepsTheOriginalParentOnce() = runBlocking {
+        exercise { db, store ->
+            val old = history().copy(full = true)
+            store.apply(pair, old)
+            val id = store.full(pair).keys.single()
+            val original = db.syncHistoryDao().graphMessages(id).single()
+            db.chatDao().upsertMessage(original.copy(text = "Edited"))
+            val edited = checkNotNull(store.exportRoot(pair, root))
+            val reopened = RoomSyncStore(db, context)
+            assertFalse(reopened.apply(pair, old))
+            val concurrent = old.copy(
+                runs = old.runs + SyncRun(tool, null, 2, 5, 6),
+                messages = old.messages + SyncMessage(result, input, tool, 0, 1, 4, 5, "Reply", null),
+            )
+            assertTrue(reopened.apply(pair, concurrent))
+            assertFalse(reopened.apply(pair, concurrent))
+            val merged = checkNotNull(reopened.exportRoot(pair, root))
+            assertEquals((edited.messages + concurrent.messages).toSet(), merged.messages.toSet())
+            assertEquals(3, merged.messages.size)
+            val rows = db.syncHistoryDao().graphMessages(id)
+            assertEquals(rows.single { it.text == "Hello" }.id, rows.single { it.text == "Reply" }.parentId)
+        }
+    }
+
+    @Test fun removedOriginalDoesNotReturnWithAConcurrentReplyAfterAnEdit() = runBlocking {
+        exercise { db, store ->
+            val old = history().copy(full = true)
+            store.apply(pair, old)
+            val id = store.full(pair).keys.single()
+            val original = db.syncHistoryDao().graphMessages(id).single()
+            db.chatDao().upsertMessage(original.copy(text = "Edited"))
+            val edited = checkNotNull(store.exportRoot(pair, root))
+            val removal = PeerMetadata.initial(root, "Chat", false, false).copy(removed = listOf(input))
+            assertTrue(PeerLifecycle(db).apply(pair, root, removal.encode()))
+            val concurrent = old.copy(
+                runs = old.runs + SyncRun(tool, run, 2, 5, 6),
+                messages = old.messages + SyncMessage(result, input, tool, 0, 1, 4, 5, "Reply", null),
+            )
+            assertFalse(store.apply(pair, concurrent))
+            assertEquals(edited, store.exportRoot(pair, root))
+        }
+    }
+
     @Test fun localDeletionIgnoresReplayAndLateChildrenButAcceptsANewBranch() = runBlocking {
         exercise { db, store ->
             val old = history().copy(
