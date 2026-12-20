@@ -18,13 +18,13 @@ internal class ChangeInbox(directory: File, root: ByteArray, journal: RunJournal
         try {
             val missing = journal.missing().associateBy { it.hash }.toMutableMap()
             var keep = 0L
-            if (file.length() in 32L..(TREE_LIMIT + 4 * 4096 + 32L)) {
+            if (file.length() in 32L..(JOURNAL_LIMIT + 4 * 4096 + 32L)) {
                 val saved = ByteArray(32).also(file::readFully)
                 if (saved.contentEquals(root)) {
                     keep = 32
                     while (file.length() - file.filePointer >= 4) {
                         val length = file.readInt()
-                        if (length <= 0 || length > file.length() - file.filePointer) break
+                        if (length !in 1..TREE_LIMIT || length > file.length() - file.filePointer) break
                         val data = ByteArray(length).also(file::readFully)
                         val need = missing.remove(hash(data).hex()) ?: break
                         if (need.length != length.toLong()) break

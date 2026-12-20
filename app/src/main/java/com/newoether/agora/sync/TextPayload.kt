@@ -37,22 +37,8 @@ internal fun parseChat(body: ByteArray, root: ByteArray, full: Boolean = false):
     expect(values[0], if (full) 2 else 1)
     expect(values[1], root)
     val title = values[2] as String
-    val runs = fields(values[3]).map {
-        val r = fields(it, 5)
-        val state = r[2] as Long
-        require(state in 2L..4L)
-        SyncRun(bytes(r[0]).hex(), r[1]?.let { id -> bytes(id).hex() }, state.toInt(), r[3] as Long, r[4] as Long)
-    }
-    val messages = fields(values[4]).map {
-        val m = fields(it, if (full) 10 else 9)
-        require(m[4] as Long in 0L..2L && m[5] as Long in 4L..6L)
-        SyncMessage(
-            bytes(m[0]).hex(), m[1]?.let { id -> bytes(id).hex() }, bytes(m[2]).hex(), m[3] as Long,
-            (m[4] as Long).toInt(), (m[5] as Long).toInt(), m[6] as Long,
-            bytes(m[7], -1).decodeToString(throwOnInvalidSequence = true), m[8] as String?,
-            m.getOrNull(9)?.let { detail -> bytes(detail, -1).decodeToString(throwOnInvalidSequence = true) },
-        )
-    }
+    val runs = fields(values[3]).map(::parseRun)
+    val messages = fields(values[4]).map { parseMessage(it, full) }
     val blobs = if (!full) emptyList() else fields(values[5]).map {
         val entry = fields(it, 2)
         SyncBlob(bytes(entry[0]).hex(), entry[1] as Long, "")
@@ -63,4 +49,22 @@ internal fun parseChat(body: ByteArray, root: ByteArray, full: Boolean = false):
     })
     require(graph.project().visible.size == messages.size)
     return SyncChat(root.hex(), title, runs, messages, full, blobs).also { require(it.payload().contentEquals(body)) }
+}
+
+internal fun parseRun(it: Any?): SyncRun {
+    val r = fields(it, 5)
+    val state = r[2] as Long
+    require(state in 2L..4L)
+    return SyncRun(bytes(r[0]).hex(), r[1]?.let { id -> bytes(id).hex() }, state.toInt(), r[3] as Long, r[4] as Long)
+}
+
+internal fun parseMessage(it: Any?, full: Boolean): SyncMessage {
+    val m = fields(it, if (full) 10 else 9)
+    require(m[4] as Long in 0L..2L && m[5] as Long in 4L..6L)
+    return SyncMessage(
+        bytes(m[0]).hex(), m[1]?.let { id -> bytes(id).hex() }, bytes(m[2]).hex(), m[3] as Long,
+        (m[4] as Long).toInt(), (m[5] as Long).toInt(), m[6] as Long,
+        bytes(m[7], -1).decodeToString(throwOnInvalidSequence = true), m[8] as String?,
+        m.getOrNull(9)?.let { detail -> bytes(detail, -1).decodeToString(throwOnInvalidSequence = true) },
+    )
 }

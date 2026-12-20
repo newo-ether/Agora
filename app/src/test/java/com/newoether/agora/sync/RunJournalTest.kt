@@ -33,7 +33,7 @@ class RunJournalTest {
         assertEquals(130, receiver.missing().size)
         for (need in receiver.missing().reversed()) {
             assertThrows(IllegalArgumentException::class.java) { receiver.materialize() }
-            val bytes = sent.records.getValue(need.hash)
+            val bytes = sent.record(need.hash)
             receiver.receive(need, bytes)
             receiver.receive(need, bytes)
         }
@@ -52,7 +52,7 @@ class RunJournalTest {
             fun open() = RunJournal.open(sent.manifest(), root, null)
             val before = open()
             ChangeInbox(dir, root, before).use { inbox ->
-                before.missing().take(2).forEach { inbox.append(sent.records.getValue(it.hash)) }
+                before.missing().take(2).forEach { inbox.append(sent.record(it.hash)) }
                 inbox.checkpoint()
             }
             file.appendBytes(byteArrayOf(0, 0, 0, 5, 9))
@@ -62,7 +62,7 @@ class RunJournalTest {
             val corrupted = open()
             ChangeInbox(dir, root, corrupted).use { inbox ->
                 assertEquals(4, corrupted.missing().size)
-                inbox.append(sent.records.values.first())
+                inbox.append(sent.record(open().missing().first().hash))
             }
             val foreign = open()
             ChangeInbox(dir, id(3).binary(), foreign).use {
@@ -84,12 +84,74 @@ class RunJournalTest {
         assertThrows(IllegalArgumentException::class.java) { RunJournal.open(manifest, id(1).binary(), chat) }
         val receiver = RunJournal.open(manifest, root, null)
         val need = receiver.missing().first()
-        val damaged = journal.records.getValue(need.hash).clone()
+        val damaged = journal.record(need.hash).clone()
         damaged[0] = (damaged[0].toInt() xor 1).toByte()
         assertThrows(IllegalArgumentException::class.java) { receiver.receive(need, damaged) }
         assertEquals(2, receiver.missing().size)
         val cached = RunJournal.open(manifest, root, graph(2))
         assertTrue(cached.available.isEmpty())
         assertEquals(chat.blobs, cached.materialize().blobs)
+    }
+
+    @Test
+    fun largeBackfillAndOneRunAppendAfterRestart() {
+        val dir = java.nio.file.Files.createTempDirectory("sync-ack").toFile()
+        try {
+            fun checkpoint(sent: Boolean) = RunCheckpoint(dir, id(0), sent)
+            val trace = "x".repeat(1024 * 1024)
+            val base = graph(128)
+            val source = base.copy(messages = base.messages.map { it.copy(text = trace) })
+            val sent = RunJournal.capture(source, checkpoint(true))
+            val receiver = RunJournal.open(sent.manifest(), root, null)
+            assertTrue(receiver.missing().sumOf { it.length } > 128L * 1024 * 1024)
+            assertTrue(receiver.pages().all { page -> page.sumOf { it.length } <= 4L * 1024 * 1024 })
+            for (need in receiver.missing().reversed()) receiver.receive(need, sent.record(need.hash))
+            val restored = receiver.materialize()
+            assertEquals(source, restored)
+            assertTrue(checkpoint(true).load().isEmpty())
+            receiver.confirm(checkpoint(false), id(21).binary())
+            assertTrue(checkpoint(true).load().isEmpty())
+            sent.confirm(checkpoint(true), id(22).binary())
+            val appended = graph(129).let { it.copy(messages = source.messages + it.messages.last()) }
+            val delta = RunJournal.capture(appended, checkpoint(true))
+            assertEquals(1, delta.encodedCount)
+            val next = RunJournal.open(delta.manifest(), root, restored, checkpoint(false))
+            val only = next.missing().single()
+            assertTrue(only.length < 1024)
+            next.receive(only, delta.record(only.hash))
+            assertEquals(appended, next.materialize())
+        } finally {
+            dir.listFiles()?.forEach { it.delete() }
+            dir.delete()
+        }
+    }
+
+    @Test
+    fun ackNeverMasksSameTimestampTraceEditOrMissingLocalRun() {
+        val dir = java.nio.file.Files.createTempDirectory("sync-ack").toFile()
+        try {
+            val checkpoint = RunCheckpoint(dir, id(0), true)
+            val base = graph(3)
+            val sent = RunJournal.capture(base)
+            sent.confirm(checkpoint, id(9).binary())
+            assertEquals(0, RunJournal.capture(base, checkpoint).encodedCount)
+            assertTrue(RunJournal.open(sent.manifest(), root, base, checkpoint, id(9).binary()).confirmedLocal)
+            assertFalse(RunJournal.open(sent.manifest(), root, base, checkpoint, id(8).binary()).confirmedLocal)
+            assertFalse(RunJournal.open(sent.manifest(), root, graph(2), checkpoint, id(9).binary()).confirmedLocal)
+            val edit = base.copy(messages = base.messages.mapIndexed { i, m ->
+                if (i == 0) m.copy(detail = "new") else m
+            })
+            val changed = RunJournal.capture(edit, checkpoint)
+            assertEquals(1, changed.encodedCount)
+            assertEquals(1, RunJournal.open(changed.manifest(), root, base, checkpoint).missing().size)
+            assertEquals(3, RunJournal.open(sent.manifest(), root, null, checkpoint).missing().size)
+            dir.listFiles()!!.single().writeBytes(ByteArray(100))
+            assertEquals(3, RunJournal.capture(base, checkpoint).encodedCount)
+            val old = fields(unpack(sent.manifest(), true)).toMutableList().apply { set(0, 4) }
+            assertThrows(IllegalArgumentException::class.java) { RunJournal.open(pack(old, true), root, null) }
+        } finally {
+            dir.listFiles()?.forEach { it.delete() }
+            dir.delete()
+        }
     }
 }

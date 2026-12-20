@@ -14,7 +14,7 @@ internal const val MAX_MESSAGES = 512
 internal const val MAX_BYTES = 384 * 1024
 internal const val TREE_RUNS = 4096
 internal const val TREE_MESSAGES = 8192
-internal const val TREE_BYTES = 12 * 1024 * 1024
+internal const val TREE_BYTES = 160 * 1024 * 1024
 internal const val RUN = "run"
 internal const val MESSAGE = "message"
 

@@ -11,7 +11,7 @@ internal class PeerProtocol(
     private val profile: PhoneProfile,
     private val input: InputStream,
     private val output: OutputStream,
-    staging: java.io.File? = null,
+    private val staging: java.io.File? = null,
     private val progress: (String, String) -> Unit = { _, _ -> },
     cached: suspend (String) -> SyncChat? = { null },
     private val canReceiveFull: suspend (String) -> Boolean = { false },
@@ -29,7 +29,7 @@ internal class PeerProtocol(
     private fun want(a: ByteArray, b: ByteArray) = listOf(6, listOf(a, b).sortedBy { it.hex() })
 
     fun authenticateSession() {
-        val hello = listOf(1, 4, 0, profile.owner, local, nonce(), roster)
+        val hello = listOf(1, 5, 0, profile.owner, local, nonce(), roster)
         output.packet(hello)
         val reply = try {
             fields(input.packet(), 7)
@@ -37,8 +37,8 @@ internal class PeerProtocol(
             // Legacy authenticated listeners close immediately on an unsupported hello.
             throw PeerUpgradeRequired()
         }
-        if (reply[1] != 4L) throw PeerUpgradeRequired()
-        expect(reply, listOf(1, 4, 1, profile.owner, remote, bytes(reply[5]), roster))
+        if (reply[1] != 5L) throw PeerUpgradeRequired()
+        expect(reply, listOf(1, 5, 1, profile.owner, remote, bytes(reply[5]), roster))
         val session = hash(domain("session", hello, reply))
         output.packet(listOf(2, profile.keys.sign(domain("proof", session, 0))))
         val proof = fields(input.packet(), 2)
@@ -61,14 +61,15 @@ internal class PeerProtocol(
                 continue
             }
             val root = chat.root.binary()
+            val checkpoint = RunCheckpoint(staging, chat.root, sent = true)
+            val payload: ByteArray
             val journal = try {
-                RunJournal.capture(chat)
+                RunJournal.capture(chat, checkpoint).also { payload = it.manifest() }
             } catch (_: IllegalArgumentException) {
                 progress(key, "Sync blocked")
                 complete = false
                 continue
             }
-            val payload = journal.manifest()
             // The peer can still have its original edit ID after we lose a file.
             // A receipt predating the loss must not skip its repair offer.
             if (chat.blobs.any { it.path.isEmpty() }) inventory.receipts.remove(key)
@@ -104,6 +105,7 @@ internal class PeerProtocol(
             }
             expect(fields(response, 2)[0], 7)
             expect(profile.read(fields(response[1], 2)), listOf(5, local, id, 1))
+            journal.confirm(checkpoint, id)
             progress(key, "Synced")
         }
         output.packet(end)

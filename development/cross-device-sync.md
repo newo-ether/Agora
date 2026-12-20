@@ -56,7 +56,7 @@ witnesses covering descendants and Plan clocks for recovery.
 
 ## Current two-device profile
 
-Version 4 uses Room schema 58 for member and Plan mappings and the shared generation inventory in AgoraDesktop
+Version 5 keeps Room schema 58 for member and Plan mappings and the shared generation inventory in AgoraDesktop
 development/sync-text-prototype.md. Keep the pairing on upgrade, refuse
 incompatible sessions before writing and rebuild the frontier from Room
 after a restart. Persist independent title and pin candidates and retain
@@ -64,6 +64,29 @@ removal facts. A partial transfer cannot publish a dangling message. After
 the graph commits, missing attachments can be repaired independently.
 Schema 57 records file lengths and accepted legacy commitments. A known
 original may enrich an exact legacy projection without forking it.
+
+### Version 5 history checkpoints
+
+Keep the pair and use signed hello 5 and generation inventory 5 together.
+Store the last acknowledged edit and Run revision index for each direction
+under the private pair directory, scoped by root incarnation. Index entries
+cover all wire fields, including exact text and detail bytes. Persist the
+sender index only after signature and edit verification. Publish the receiver
+index after the database commit and all offered media succeed. An exact
+replay can skip the join after restart only with a matching edit, a fresh
+identical local manifest, current authorization and all files present.
+An absent or damaged index is a cache miss. A peer can always request a
+previously confirmed Run again. Never trim native rows or use wall time
+as proof of delivery.
+
+Build the manifest from canonical Run records without building a single
+serialized chat. Each Run and the manifest are individually limited to
+16 MiB. Encoded Run records together may occupy 164 MiB including framing.
+Request at most 128 Runs and target 4 MiB per checkpoint page, allowing
+one larger Run alone. Each data chunk is at most 256 KiB. Verify every
+resumed Run against the fresh manifest. A complete dependency graph is
+required for the transaction. Room reads native rows and pinned details
+in batches of 16. Snapshot and graph validation still visit the history.
 
 ## Historical two-device text prototype
 
@@ -162,7 +185,7 @@ Rollback removes files owned solely by the failed import. Message details
 retain their validated wire representation across retries while the local
 projection is unchanged, including JSON escaping differences between peers.
 
-One full root allows 4,096 runs, 8,192 messages, 12 MiB of text and details,
+One full root allows 4,096 runs, 8,192 messages, 160 MiB of text, details and Plan data,
 and 1,024 distinct files of up to 128 MiB each and 512 MiB combined. Android
 also bounds each materialized message payload to 1,500,000 bytes for SQLite
 cursor safety. Active generations or unsupported content defer the affected
