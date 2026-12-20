@@ -2,7 +2,7 @@ package com.newoether.agora.ui.chat
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Switch
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.SyncDisabled
 import androidx.compose.material3.Icon
@@ -57,7 +57,7 @@ internal fun ChatSyncItem(
             }
         },
         leadingIcon = { Icon(SyncDesktopIcon, null) },
-        trailingIcon = { if (checked) Icon(Icons.Rounded.Check, null) },
+        trailingIcon = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         enabled = enabled,
         onClick = onClick,
     )

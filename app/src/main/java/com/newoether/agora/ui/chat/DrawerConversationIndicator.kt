@@ -81,15 +81,14 @@ internal fun Map<String?, InteractionKind>.drawerInteraction(id: String): Intera
     else this[id] ?: this[null]
 
 @Composable
-internal fun DrawerStatus(indicator: DrawerConversationIndicator, tint: Color, besideLabel: Boolean = false) {
-    if (besideLabel) {
-        Box(Modifier.size(18.dp), contentAlignment = Alignment.CenterEnd) {
-            IndicatorContent(indicator, tint)
-        }
-        return
+internal fun DrawerStatus(indicator: DrawerConversationIndicator, tint: Color, besideSync: Boolean = false) {
+    val target = when {
+        indicator == DrawerConversationIndicator.NONE -> 0.dp
+        besideSync && indicator == DrawerConversationIndicator.UNREAD -> 16.dp
+        else -> 26.dp
     }
     val width = animateDpAsState(
-        if (indicator == DrawerConversationIndicator.NONE) 0.dp else 26.dp,
+        target,
         animationSpec = tween(200),
         label = "drawerIndicatorWidth",
     )
