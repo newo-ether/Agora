@@ -42,6 +42,7 @@ const TEXT = {
     searchNoResults: "No results", searchFailed: "Search failed", searchRoleUser: "User", searchRoleModel: "Model",
     remote: "Remote",
     newChat: "New Chat", syncChat: "Sync Chat", localChat: "On this device", reviewSync: "Review sync",
+    syncStatus: { synced: "Synced", syncing: "Syncing", paused: "Sync paused", blocked: "Sync blocked", pending: "Sync pending" },
     // Product name, never translated. ChatWelcomeContent reads welcome_to_agora on the phone.
     welcome: "Agora WebUI",
     settings: "Settings",
@@ -192,6 +193,7 @@ const TEXT = {
     searchNoResults: "无搜索结果", searchFailed: "搜索失败", searchRoleUser: "用户", searchRoleModel: "模型",
     remote: "远程",
     newChat: "新对话", syncChat: "同步对话", localChat: "仅在本机", reviewSync: "检查同步范围",
+    syncStatus: { synced: "已同步", syncing: "同步中", paused: "同步已暂停", blocked: "同步受阻", pending: "待同步" },
     // Product name, never translated. ChatWelcomeContent reads welcome_to_agora on the phone.
     welcome: "Agora WebUI",
     settings: "设置",

@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.map
@@ -145,9 +146,13 @@ internal class WebUiSync(
                     automationIds = executionCoordinator.activeAutomationConversationIds,
                 ),
                 conversations.observeDrawerInteractions(askUser.requests, shellConfirmation.pendingShellCommand),
-            ) { (limit, items), active, interactions ->
+                peerSync?.invoke()?.chatStatuses ?: flowOf(emptyMap<String, String>()),
+            ) { (limit, items), active, interactions, syncStatuses ->
                 WebSyncEvent.Conversations(items.take(limit).map {
-                    it.toWeb(it.id in active).copy(interaction = interactions.drawerInteraction(it.id)?.name?.lowercase())
+                    it.toWeb(it.id in active).copy(
+                        interaction = interactions.drawerInteraction(it.id)?.name?.lowercase(),
+                        syncStatus = syncStatuses[it.id],
+                    )
                 }, items.size > limit, limit)
             }
             val displayContext = display.distinctUntilChanged()

@@ -252,6 +252,7 @@ internal data class WebConversation(
     val unread: Boolean,
     val isPinned: Boolean = false,
     val interaction: String? = null,
+    val syncStatus: String? = null,
 )
 
 @OptIn(ExperimentalSerializationApi::class)

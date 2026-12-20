@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from "./vendor/preact-hooks.mjs";
 import { html, runSpring } from "./html.js";
 import { t } from "./i18n.js";
 import {
-  icon, ICON_CHECK, ICON_SYNC_DESKTOP, ICON_CALL_SPLIT, ICON_DELETE, ICON_EDIT, ICON_LOGOUT, ICON_PSYCHOLOGY, ICON_SEARCH, ICON_SHARE,
+  icon, ICON_SYNC_DESKTOP, ICON_CALL_SPLIT, ICON_DELETE, ICON_EDIT, ICON_LOGOUT, ICON_PSYCHOLOGY, ICON_SEARCH, ICON_SHARE,
 } from "./icons.js";
 
 /**
@@ -13,6 +13,7 @@ import {
  */
 export function MoreMenu({ expanded, reduceMotion, anchor, onSignOut, onClose, onExited, children, above = false, matchAnchorWidth = false, onFork, onShare, pageActionsEnabled, onSystemPrompt, newChatSync, onSyncChat, promptEnabled, onSearch, onRename, onDelete, conversationActionsEnabled }) {
   const menu = useRef(null);
+  const syncChecked = !!newChatSync?.enabled && !newChatSync.review;
   const layer = useRef(null);
   const motion = useRef({ scale: 0.8, alpha: 0, scaleVelocity: 0, alphaVelocity: 0 });
   useLayoutEffect(() => {
@@ -98,17 +99,21 @@ export function MoreMenu({ expanded, reduceMotion, anchor, onSignOut, onClose, o
       onContextMenu=${(event) => event.preventDefault()}>
     <div class=${`dropdown ${above ? "composer-menu" : ""}`} role="menu" ref=${menu}>
       ${children || html`
+      ${newChatSync && html`<button class="dropdown-item chat-sync" role="menuitemcheckbox" type="button"
+        aria-checked=${syncChecked} disabled=${!onSyncChat || (!newChatSync.available && !newChatSync.enabled)}
+        onClick=${onSyncChat}>
+        ${icon(ICON_SYNC_DESKTOP)}
+        <span class="chat-sync-label">${newChatSync.review ? t.localChat : t.syncChat}
+          <span>${newChatSync.device}</span>
+        </span>
+        <span class="tool-switch" data-checked=${syncChecked} aria-hidden="true"></span>
+      </button>`}
       <button class="dropdown-item" role="menuitem" type="button" disabled=${!onSearch || !pageActionsEnabled} onClick=${onSearch}>
         ${icon(ICON_SEARCH)}<span>${t.conversationSearch}</span>
       </button>
       <button class="dropdown-item" role="menuitem" type="button" disabled=${!promptEnabled} onClick=${onSystemPrompt}>
         ${icon(ICON_PSYCHOLOGY)}<span>${t.systemPrompt}</span>
       </button>
-      ${newChatSync && html`<button class="dropdown-item" role="menuitemcheckbox" type="button"
-        aria-checked=${newChatSync.enabled && !newChatSync.review} disabled=${!onSyncChat || (!newChatSync.available && !newChatSync.enabled)}
-        onClick=${onSyncChat}>
-        ${icon(newChatSync.enabled && !newChatSync.review ? ICON_CHECK : ICON_SYNC_DESKTOP)}<span>${newChatSync.review ? t.localChat : t.syncChat}</span>
-      </button>`}
       <button class="dropdown-item" role="menuitem" type="button" disabled=${!pageActionsEnabled} onClick=${onFork}>
         ${icon(ICON_CALL_SPLIT)}<span>${t.forkConversation}</span>
       </button>

@@ -219,8 +219,7 @@ export function TopBar({ title, storedTitle, subtitle, conversationId, parentCon
     ${(menuOpen || retainedMenu) && html`<${MoreMenu} expanded=${menuOpen} reduceMotion=${reduceMotion}
       anchor=${moreButton} onSignOut=${signOut} onClose=${closeMenu}
       pageActionsEnabled=${connected && !!conversationId && !pageBusy && !generating}
-      newChatSync=${newChatSync} onSyncChat=${connected && newChatSync ? () => {
-        closeMenu();
+      newChatSync=${newChatSync} onSyncChat=${connected && newChatSync && menuOpen ? () => {
         sync.editorCommand("new_chat_sync", { enabled: !newChatSync.enabled, device: newChatSync.device }, sync.attachmentTarget());
       } : null}
       promptEnabled=${promptEnabled} onSystemPrompt=${() => { closeMenu(); onSystemPrompt(); }}

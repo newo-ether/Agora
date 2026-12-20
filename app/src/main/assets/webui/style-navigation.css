@@ -264,6 +264,13 @@ input, textarea { user-select: text; }
   transition: color 250ms;
 }
 .conversation-row.selected .conversation-indicator { color: var(--md-on-secondary-container); }
+.conversation-delivery { flex: none; display: grid; width: 16px; height: 16px; color: var(--md-primary); }
+.conversation-row.selected .conversation-delivery { color: var(--md-on-secondary-container); }
+.conversation-delivery > span { grid-area: 1 / 1; opacity: 0; }
+.conversation-delivery svg { display: block; width: 16px; height: 16px; fill: currentColor; }
+.conversation-delivery [data-delivery="synced"] svg { opacity: .65; }
+.conversation-delivery [data-delivery="paused"] { color: var(--md-on-surface-variant); }
+.conversation-delivery [data-delivery="blocked"] { color: var(--md-error); }
 .unread-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--md-primary); }
 /* ChatTopBar: 52 dp row, 12 dp sides, 8 dp above and below, over a fading background. */
 /* The bar sits above the composer's layer: an expanded composer fills the screen and paints a
@@ -516,6 +523,10 @@ input, textarea { user-select: text; }
   cursor: pointer;
 }
 .dropdown-item svg { flex: none; width: 24px; height: 24px; fill: var(--md-on-surface-variant); }
+.chat-sync-label { flex: auto; min-width: 0; }
+.chat-sync-label, .chat-sync-label > span { overflow: hidden; text-overflow: ellipsis; }
+.chat-sync-label > span { display: block; font-size: 11px; line-height: 16px; font-weight: 400; }
+.chat-sync .tool-switch { --switch-scale: 1; }
 .dropdown-item:hover, .dropdown-item:focus-visible {
   outline: none;
 }
