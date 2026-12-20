@@ -360,10 +360,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">Agora quit unexpectedly</string>
-    <string name="crash_message">Sorry about that. You can help fix this by sending an anonymous crash report.</string>
+    <string name="crash_message">Send a report to help fix this crash?</string>
     <string name="crash_submit">Submit report</string>
     <string name="crash_dismiss">Don\'t send</string>
-    <string name="crash_privacy_note">Only the crash log is sent to newoether.com. No other information is collected.</string>
+    <string name="crash_privacy_note">If you send it, newoether.com receives the crash log, timestamped events, app and Android versions, and device model.</string>
     <string name="crash_submitted">Crash report sent. Thank you!</string>
     <string name="context_title">Context</string>
     <string name="context_desc">Context management</string>

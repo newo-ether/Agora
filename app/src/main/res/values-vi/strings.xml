@@ -339,10 +339,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">Agora đã thoát đột ngột</string>
-    <string name="crash_message">Rất tiếc vì sự cố này. Bạn có thể giúp khắc phục lỗi bằng cách gửi một báo cáo sự cố ẩn danh.</string>
+    <string name="crash_message">Gửi báo cáo để giúp khắc phục sự cố này?</string>
     <string name="crash_submit">Gửi báo cáo</string>
     <string name="crash_dismiss">Không gửi</string>
-    <string name="crash_privacy_note">Chỉ có nhật ký sự cố được gửi đến newoether.com. Không thu thập thêm thông tin nào khác.</string>
+    <string name="crash_privacy_note">Nếu bạn đồng ý, newoether.com sẽ nhận nhật ký sự cố, sự kiện và thời gian, phiên bản ứng dụng và Android cùng mẫu thiết bị.</string>
     <string name="crash_submitted">Báo cáo sự cố đã được gửi. Xin cảm ơn bạn!</string>
     <string name="conversation_fork">Rẽ nhánh cuộc trò chuyện?</string>
     <string name="conversation_fork_menu">Rẽ nhánh cuộc trò chuyện</string>

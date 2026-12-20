@@ -115,7 +115,7 @@
     <string name="tool_executed_shell">نُفّذ: %1$s (%2$d بايت)</string>
     <string name="tool_executed_no_output">نُفّذ: %1$s (بدون مخرجات)</string>
     <string name="tool_read_file_failed">فشل قراءة الملف</string>
-    <string name="crash_log_label">سجل الأعطال</string>
+    <string name="crash_log_label">تفاصيل التقرير</string>
     <string name="message_info">معلومات الرسالة</string>
     <string name="time_with_label">الوقت: %1$s</string>
     <string name="model_with_label">النموذج: %1$s</string>

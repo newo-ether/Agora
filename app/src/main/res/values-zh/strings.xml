@@ -315,10 +315,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">Agora 意外退出</string>
-    <string name="crash_message">很抱歉。您可以通过发送匿名崩溃报告来帮助修复此问题。</string>
+    <string name="crash_message">要发送报告帮助修复这次崩溃吗？</string>
     <string name="crash_submit">提交报告</string>
     <string name="crash_dismiss">不发送</string>
-    <string name="crash_privacy_note">仅向 newoether.com 发送崩溃日志，不收集任何其他信息。</string>
+    <string name="crash_privacy_note">确认后将向 newoether.com 发送崩溃日志、事件及时间、应用和 Android 版本、设备型号。</string>
     <string name="crash_submitted">崩溃报告已发送，谢谢！</string>
     <string name="context_title">上下文</string>
     <string name="context_desc">上下文管理</string>

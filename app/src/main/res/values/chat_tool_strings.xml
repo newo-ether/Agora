@@ -161,7 +161,7 @@
     <string name="tool_executed_shell">Executed: %1$s (%2$d bytes)</string>
     <string name="tool_executed_no_output">Executed: %1$s (no output)</string>
     <string name="tool_read_file_failed">Read file failed</string>
-    <string name="crash_log_label">Crash Log</string>
+    <string name="crash_log_label">Report details</string>
     <string name="message_info">Message Info</string>
     <string name="time_with_label">Time: %1$s</string>
     <string name="model_with_label">Model: %1$s</string>

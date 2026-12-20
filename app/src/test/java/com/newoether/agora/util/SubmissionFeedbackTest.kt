@@ -91,7 +91,11 @@ class SubmissionFeedbackTest {
             respond(200, payload) { sent = it }
             assertTrue(CrashReporter.submit(preview, context.packageName).accepted)
             assertFalse(sent.contains("private"))
+            assertEquals(CrashReporter.submissionPayload(preview, context.packageName), sent)
             val report = JSONObject(sent)
+            for (field in listOf("packageName", "appVersion", "versionCode", "androidApi", "androidRelease", "device", "ts")) {
+                assertTrue(report.has(field))
+            }
             val trace = report.getString("trace")
             assertTrue(trace.contains("java.lang.IllegalStateException"))
             assertTrue(trace.contains("example.Job.send(SourceFile:42)"))

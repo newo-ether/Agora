@@ -115,7 +115,7 @@
     <string name="tool_executed_shell">실행됨: %1$s(%2$d바이트)</string>
     <string name="tool_executed_no_output">실행됨: %1$s(출력 없음)</string>
     <string name="tool_read_file_failed">파일 읽기 실패</string>
-    <string name="crash_log_label">충돌 로그</string>
+    <string name="crash_log_label">보고서 세부 정보</string>
     <string name="message_info">메시지 정보</string>
     <string name="time_with_label">시간: %1$s</string>
     <string name="model_with_label">모델: %1$s</string>

@@ -333,10 +333,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">Agora が予期せず終了しました</string>
-    <string name="crash_message">申し訳ありません。匿名のクラッシュレポートを送信して修正にご協力いただけます。</string>
+    <string name="crash_message">クラッシュの修正に役立つレポートを送信しますか？</string>
     <string name="crash_submit">レポートを送信</string>
     <string name="crash_dismiss">送信しない</string>
-    <string name="crash_privacy_note">クラッシュログのみが newoether.com に送信されます。それ以外の情報は収集されません。</string>
+    <string name="crash_privacy_note">同意すると、クラッシュログ、イベントと時刻、アプリと Android のバージョン、端末の機種名が newoether.com に送信されます。</string>
     <string name="crash_submitted">クラッシュレポートを送信しました。ありがとうございます!</string>
     <string name="conversation_fork">会話を分岐しますか?</string>
     <string name="conversation_fork_menu">会話を分岐しますか</string>

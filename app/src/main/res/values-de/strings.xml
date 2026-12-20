@@ -333,10 +333,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">Agora wurde unerwartet beendet</string>
-    <string name="crash_message">Das tut uns leid. Du kannst bei der Behebung helfen, indem du einen anonymen Absturzbericht sendest.</string>
+    <string name="crash_message">Einen Bericht zur Behebung des Absturzes senden?</string>
     <string name="crash_submit">Bericht senden</string>
     <string name="crash_dismiss">Nicht senden</string>
-    <string name="crash_privacy_note">Es wird nur das Absturzprotokoll an newoether.com gesendet. Es werden keine weiteren Informationen erfasst.</string>
+    <string name="crash_privacy_note">Mit deiner Zustimmung erhält newoether.com das Absturzprotokoll, Ereignisse mit Zeitstempel, App- und Android-Version sowie das Gerätemodell.</string>
     <string name="crash_submitted">Absturzbericht gesendet. Danke!</string>
     <string name="conversation_fork">Unterhaltung abzweigen?</string>
     <string name="conversation_fork_menu">Unterhaltung abzweigen</string>

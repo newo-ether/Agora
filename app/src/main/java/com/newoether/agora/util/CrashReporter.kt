@@ -87,10 +87,14 @@ object CrashReporter {
      */
     fun submit(reportJson: String, packageName: String): SubmissionResponse {
         val payload = runCatching {
-            publicReport(reportJson, packageName).apply { remove("traceFormat") }.toString()
+            submissionPayload(reportJson, packageName)
         }.getOrElse { return SubmissionResponse(false) }
         return submitFeedback(ENDPOINT, payload)
     }
+
+    // The expandable preview, Copy and the POST body all use the same field projection.
+    internal fun submissionPayload(reportJson: String, packageName: String): String =
+        publicReport(reportJson, packageName).apply { remove("traceFormat") }.toString(2)
 
     // Pre-upgrade printStackTrace output interleaves frames with arbitrary multiline
     // messages. Only the leading exception class can be recovered unambiguously.

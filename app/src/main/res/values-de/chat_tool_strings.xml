@@ -115,7 +115,7 @@
     <string name="tool_executed_shell">Ausgeführt: %1$s (%2$d Bytes)</string>
     <string name="tool_executed_no_output">Ausgeführt: %1$s (keine Ausgabe)</string>
     <string name="tool_read_file_failed">Datei konnte nicht gelesen werden</string>
-    <string name="crash_log_label">Absturzprotokoll</string>
+    <string name="crash_log_label">Berichtsdetails</string>
     <string name="message_info">Nachrichteninfo</string>
     <string name="time_with_label">Zeit: %1$s</string>
     <string name="model_with_label">Modell: %1$s</string>

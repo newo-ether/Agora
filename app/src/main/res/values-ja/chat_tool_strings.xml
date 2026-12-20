@@ -115,7 +115,7 @@
     <string name="tool_executed_shell">実行済み: %1$s (%2$d バイト)</string>
     <string name="tool_executed_no_output">実行済み: %1$s（出力なし）</string>
     <string name="tool_read_file_failed">ファイルの読み込みに失敗</string>
-    <string name="crash_log_label">クラッシュログ</string>
+    <string name="crash_log_label">レポートの詳細</string>
     <string name="message_info">メッセージ情報</string>
     <string name="time_with_label">時刻: %1$s</string>
     <string name="model_with_label">モデル: %1$s</string>

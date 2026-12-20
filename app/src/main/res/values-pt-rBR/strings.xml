@@ -333,10 +333,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">O Agora fechou inesperadamente</string>
-    <string name="crash_message">Sentimos muito. Você pode ajudar a corrigir isso enviando um relatório de falha anônimo.</string>
+    <string name="crash_message">Enviar um relatório para ajudar a corrigir a falha?</string>
     <string name="crash_submit">Enviar relatório</string>
     <string name="crash_dismiss">Não enviar</string>
-    <string name="crash_privacy_note">Apenas o registro da falha é enviado para newoether.com. Nenhuma outra informação é coletada.</string>
+    <string name="crash_privacy_note">Se você aceitar, newoether.com receberá o registro da falha, eventos com horários, versões do app e do Android e modelo do dispositivo.</string>
     <string name="crash_submitted">Relatório de falha enviado. Obrigado!</string>
     <string name="conversation_fork">Bifurcar conversa?</string>
     <string name="conversation_fork_menu">Bifurcar conversa</string>

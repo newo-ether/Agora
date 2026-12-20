@@ -333,10 +333,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">Agora неожиданно завершилась</string>
-    <string name="crash_message">Приносим извинения. Вы можете помочь исправить это, отправив анонимный отчёт о сбое.</string>
+    <string name="crash_message">Отправить отчёт, чтобы помочь устранить сбой?</string>
     <string name="crash_submit">Отправить отчёт</string>
     <string name="crash_dismiss">Не отправлять</string>
-    <string name="crash_privacy_note">На newoether.com отправляется только журнал сбоя. Никакая другая информация не собирается.</string>
+    <string name="crash_privacy_note">С вашего согласия на newoether.com будут отправлены журнал сбоя, события с отметками времени, версии приложения и Android, модель устройства.</string>
     <string name="crash_submitted">Отчёт о сбое отправлен. Спасибо!</string>
     <string name="conversation_fork">Создать ветку диалога?</string>
     <string name="conversation_fork_menu">Создать ветку диалога</string>
