@@ -18,6 +18,7 @@ import com.newoether.agora.model.sync.SyncRun
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
@@ -308,6 +309,81 @@ class FullRoomSyncTest {
             assertNull(segment.signature)
             assertNull(segment.toolTarget)
             assertEquals(segments, db.chatDao().getMessage("tool_1")!!.toolCallJson)
+        }
+    }
+
+    @Test fun legacyTracePreservesPublishedIdsUntilTheNextRealEdit() = runBlocking {
+        exercise { db, store ->
+            val shared = historyWithMedia(staged())
+            val legacy = shared.copy(messages = shared.messages.map { row ->
+                when (row.id) {
+                    tool -> row.copy(detail = row.detail!!.replace(
+                        "\"toolResult\":\"OK\"",
+                        "\"toolArgs\":\"{}\",\"toolResult\":\"[redacted]\"",
+                    ))
+                    result -> row.copy(text = "[redacted]")
+                    answer -> row.copy(detail = row.detail!!.replace("Thinking", "[redacted]"))
+                    else -> row
+                }
+            })
+            assertTrue(store.apply(pair, legacy))
+            val sync = db.syncHistoryDao()
+            // 2.3.8 retained the original Room rows alongside unversioned filtered projections.
+            sync.rememberDetails(sync.details(root).map {
+                it.copy(fingerprint = it.fingerprint.removePrefix("raw:"))
+            })
+            val id = store.full(pair).keys.single()
+            val rows = sync.messages(id)
+            val dao = db.chatDao()
+            val call = dao.getMessage(rows.single { it.id.startsWith("tool_") }.id)!!
+            val resultRow = dao.getMessage(rows.single { it.id.startsWith("result_") }.id)!!
+            val answerRow = dao.getMessage(rows.single { it.text == "Answer" }.id)!!
+            val segment = Json.decodeFromString<List<MessageSegment>>(call.toolCallJson!!).single()
+            fun rawCall(value: String) = call.copy(toolCallJson = Json.encodeToString(listOf(
+                segment.copy(toolArgs = "password=$value", toolResult = "/private/output"),
+            )))
+            dao.upsertMessage(rawCall("first"))
+            dao.upsertMessage(resultRow.copy(text = "/private/output"))
+            dao.upsertMessage(answerRow.copy(thoughts = "Look at /private/output"))
+
+            repeat(2) {
+                val reopened = RoomSyncStore(db, context)
+                val snapshot = checkNotNull(reopened.exportRoot(pair, root))
+                assertEquals(legacy.messages.toSet(), snapshot.messages.toSet())
+                assertEquals(legacy.runs, snapshot.runs)
+                assertEquals(hash, snapshot.blobs.single().hash)
+                assertFalse(reopened.apply(pair, legacy))
+            }
+            dao.upsertMessage(rawCall("second"))
+            val revised = checkNotNull(store.exportRoot(pair, root))
+            assertNotEquals(run, revised.runs.single().id)
+            val trace = revised.messages.map(TreeContent::parse)
+            assertEquals("password=second", trace.single { it.kind == "tool" }.segments.single().toolArgs)
+            assertEquals("/private/output", revised.messages.single { TreeContent.parse(it).kind == "result" }.text)
+            assertEquals("Look at /private/output", trace.single { it.thoughts != null }.thoughts)
+            assertEquals(hash, revised.blobs.single().hash)
+        }
+    }
+
+    @Test fun newTraceRetainsCitationsAndLiteralPlaceholdersAreEditable() = runBlocking {
+        exercise { db, store ->
+            val citation = """{"url":"https://example.org/help","title":"Manual"}"""
+            val body = TreeContent(thoughts = "Read /demo/readme", segments = listOf(
+                MessageSegment(type = "citation", content = citation),
+                MessageSegment(type = "tool", toolName = "lookup", toolArgs = "{}"),
+            ))
+            val first = history().copy(full = true, messages = listOf(
+                history().messages.single().copy(detail = body.encoded()),
+            ))
+            assertTrue(store.apply(pair, first))
+            assertEquals(first.messages, store.exportRoot(pair, root)!!.messages)
+            val id = store.full(pair).keys.single()
+            val row = db.chatDao().getMessage(db.syncHistoryDao().messages(id).single().id)!!
+            val edited = body.segments.map { if (it.type == "tool") it.copy(toolArgs = "password=changed") else it }
+            db.chatDao().upsertMessage(row.copy(toolCallJson = Json.encodeToString(edited)))
+            val revision = store.exportRoot(pair, root)!!.messages.single()
+            assertNotEquals(input, revision.id)
+            assertEquals(edited, TreeContent.parse(revision).segments)
         }
     }
 

@@ -112,9 +112,26 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         }
     }
 
-    suspend fun forget(pair: String) {
+    suspend fun forget(pair: String, clearLocalTrash: Boolean = false) {
         require(validId(pair))
         database.withTransaction {
+            if (clearLocalTrash) {
+                // Forget is local. No purge operation may escape to the former peer.
+                val graph = PeerGraph(database)
+                for (root in sync.roots(pair, "trash")) {
+                    val grant = sync.binding(root)
+                    check(grant == null || grant.pair == pair)
+                    grant?.conversationId?.let { id ->
+                        graph.requireRemovable(checkNotNull(sync.retained(id)))
+                        database.chatDao().deleteConversation(id)
+                    }
+                    sync.clearState(root)
+                }
+                // Release offline recovery copies into the local drawer.
+                for (mode in listOf("recovery", "purged")) {
+                    for (root in sync.roots(pair, mode)) sync.clearState(root)
+                }
+            }
             check(!sync.hasRetainedTrash(pair)) { "Resolve shared Trash and recoveries before forgetting this device." }
             sync.forgetState(pair)
             sync.retirePair(pair)
@@ -210,6 +227,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         val parents = allRuns.associate { it.id to it.parentRunId }
         val edited = hashSetOf<String>()
         val facts = sync.facts(binding.root)
+        val old = facts.associateBy { it.wireId }
         val runIds = localToWire(facts, RUN, runs.map { it.id })
         val messageIds = localToWire(facts, MESSAGE, messages.map { it.id })
         val previous = sync.details(binding.root).associateBy { it.localId }
@@ -231,41 +249,38 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                 )
             }.sortedBy { it.id },
             messages.map { row ->
-                val detail = if (!binding.full) {
+                val body = if (!binding.full) {
                     supported(textOnly(row.toolCallJson) && !row.id.startsWith("tool_") &&
                         !row.id.startsWith("result_") && !row.id.startsWith("compact_"))
                     null
                 } else {
-                    val body = TreeContent.read(row).mapPaths(media::reference) { messageIds[it] ?: throw UnsupportedHistory() }
-                    val canonical = body.encoded()
-                    val saved = previous[row.id]
-                    if (saved != null) {
-                        if (saved.fingerprint != commitment(canonical)) {
-                            // An altered file must never be silently reauthorized by an edit,
-                            // while text-only drift (such as removing redaction) may reissue.
-                            val previousMedia = try {
-                                Json.decodeFromString<TreeContent>(saved.wire).paths()
-                            } catch (_: IllegalArgumentException) {
-                                throw UnsupportedHistory("media")
-                            }
-                            if (previousMedia != body.paths()) {
-                                throw UnsupportedHistory("media")
-                            }
-                            edited.add(runIds.getValue(row.runId))
-                        }
-                        saved.wire
-                    } else {
-                        if (canonical != null) details += SyncDetail(binding.root, row.id, commitment(canonical), canonical)
-                        canonical
-                    }
+                    TreeContent.read(row).mapPaths(media::reference) { messageIds[it] ?: throw UnsupportedHistory() }
                 }
-                SyncMessage(
+                val canonical = body?.encoded()
+                val message = SyncMessage(
                     messageIds.getValue(row.id),
                     row.parentId?.let { messageIds[it] ?: throw UnsupportedHistory() },
                     runIds[row.runId] ?: throw UnsupportedHistory(), row.runSequence, row.participant.ordinal,
                     row.status.ordinal, row.timestamp, if (binding.full) row.portableText() else row.text,
-                    row.modelName, detail,
+                    row.modelName, canonical,
                 )
+                val saved = previous[row.id]
+                if (saved == null || body == null) {
+                    if (canonical != null) {
+                        details += SyncDetail(binding.root, row.id, traceFingerprint(row.text, canonical), canonical)
+                    }
+                    message
+                } else saved.publishedTrace(message, body, old[message.id]?.digest, details) ?: run {
+                    // A text edit can reissue the generation, but cannot reauthorize different bytes.
+                    val previousMedia = try {
+                        Json.decodeFromString<TreeContent>(saved.wire).paths()
+                    } catch (_: IllegalArgumentException) {
+                        throw UnsupportedHistory("media")
+                    }
+                    if (previousMedia != body.paths()) throw UnsupportedHistory("media")
+                    edited.add(message.runId)
+                    message
+                }
             }.sortedBy { it.id },
             full = binding.full,
             blobs = media.referenced(),
@@ -276,7 +291,6 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             throw UnsupportedHistory()
         }
         val mapped = result.facts(runIds.invert(), messageIds.invert()).toSet()
-        val old = facts.associateBy { it.wireId }
         val additions = mapped - facts.toSet()
         val runByMessage = result.messages.associate { it.id to it.runId }
         for (fact in additions) {
@@ -476,7 +490,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             message.detail?.let { wire ->
                 val projected = TreeContent.read(complete.toSyncRow())
                     .mapPaths(media::reference, portableIds::getValue).encoded()
-                details += SyncDetail(incoming.root, row.id, commitment(projected), wire)
+                details += SyncDetail(incoming.root, row.id, traceFingerprint(row.text, projected), wire)
             }
         }
         sync.remember(incoming.copy(runs = newRuns, messages = newMessages).facts(runMap, messageMap))
