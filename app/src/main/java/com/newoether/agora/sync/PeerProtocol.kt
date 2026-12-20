@@ -69,6 +69,9 @@ internal class PeerProtocol(
                 continue
             }
             val payload = journal.manifest()
+            // The peer can still have its original edit ID after we lose a file.
+            // A receipt predating the loss must not skip its repair offer.
+            if (chat.blobs.any { it.path.isEmpty() }) inventory.receipts.remove(key)
             val scopeRecord = profile.record(*scope(root).toTypedArray())
             val scopeId = hash(pack(scopeRecord))
             val edit = profile.record(3, root, scopeId, empty, 3, pack(listOf(hash(payload), payload.size)))

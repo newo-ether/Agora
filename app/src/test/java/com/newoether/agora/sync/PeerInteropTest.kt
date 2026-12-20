@@ -74,12 +74,14 @@ class PeerInteropTest {
                             }, { delivery.invalidate(it) })
                             val allowed: suspend (String) -> Boolean = { room.store.isShared(pair, it) }
                             val roots = outgoing?.toList() ?: room.store.shared(pair).values
+                            if (missing != null) applied[missing] = nonce().hex()
                             val sent = protocol.sendRoots(roots, { key ->
                                 val tree = room.store.exportRoot(pair, key, allowPendingMedia = true)
                                 if (key != missing || tree == null) tree
                                 else tree.copy(blobs = tree.blobs.map { it.copy(path = "") })
                             }, allowed)
                             check(sent == (missing == null && roots.size <= PeerInventory.PAGE_SIZE))
+                            if (missing != null) check(missing !in applied)
                             val received = protocol.receiveChats({
                                 check(defer == null)
                                 room.store.apply(pair, it, allowPendingMedia = true)
