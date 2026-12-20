@@ -216,6 +216,16 @@ class PeerInteropTest {
                 check(afterPurge.any { it.recovery })
                 check(restored in room.store.shared(pair).values)
                 send("purge-ok", "ok")
+                val large = receive("large-root")
+                round(mutableSetOf())
+                room.reopen()
+                val history = room.snapshot(large)
+                check(history.runs.size == 128 && history.messages.size == 256)
+                check(history.messages.count { it.text.length == 1024 * 1024 &&
+                    it.detail == """{"thoughts":"exact"}""" } == 128)
+                room.append("after restart", "small delta", large)
+                round(mutableSetOf(large))
+                send("large-reply", "ok")
                 check(receive("done") == "ok")
             }
         }
