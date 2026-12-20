@@ -1,0 +1,6 @@
+* Update both devices together. Sync v3 requires Agora Desktop 1.1.0 or later. Keep your existing pairing.
+* Sync conversation changes incrementally and resume interrupted attachment transfers.
+* Sign in to OpenCode with a Go subscription.
+* Preview crash reports before sending them.
+* Improve chat rendering, links and sync status indicators.
+* The Google Play build no longer requests all-files access.
