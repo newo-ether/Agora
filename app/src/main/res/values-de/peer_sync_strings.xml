@@ -53,4 +53,5 @@
     <string name="peer_forget_local">Nur der Papierkorb dieses Geräts wird geleert. Andere Chats und wiederhergestellte Änderungen bleiben hier erhalten.</string>
     <string name="peer_check_sharing">Freigabe auf dem anderen Gerät prüfen</string>
     <string name="peer_check_remote">Das andere Gerät konnte diesen Chat nicht zusammenführen</string>
+    <string name="peer_upgrade_required">Zum Synchronisieren beide Geräte aktualisieren</string>
 </resources>

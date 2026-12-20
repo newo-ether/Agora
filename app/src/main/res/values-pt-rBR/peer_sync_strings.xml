@@ -53,4 +53,5 @@
     <string name="peer_forget_local">Somente a lixeira deste dispositivo será esvaziada. As outras conversas e as alterações recuperadas ficarão aqui.</string>
     <string name="peer_check_sharing">Verifique o compartilhamento no outro dispositivo</string>
     <string name="peer_check_remote">O outro dispositivo não conseguiu mesclar esta conversa</string>
+    <string name="peer_upgrade_required">Atualize os dois dispositivos para sincronizar</string>
 </resources>

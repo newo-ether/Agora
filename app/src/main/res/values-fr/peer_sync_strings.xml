@@ -53,4 +53,5 @@
     <string name="peer_forget_local">Seule la corbeille de cet appareil sera vidée. Les autres discussions et les modifications récupérées seront conservées ici.</string>
     <string name="peer_check_sharing">Vérifiez le partage sur l’autre appareil</string>
     <string name="peer_check_remote">L’autre appareil n’a pas pu fusionner cette discussion</string>
+    <string name="peer_upgrade_required">Mettez à jour les deux appareils pour synchroniser</string>
 </resources>

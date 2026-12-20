@@ -36,7 +36,18 @@ frontiers together. Do not load entire histories during startup. Direct
 Dispatch requires separate authenticated admission. No provider, network,
 credential store or schema dependency belongs in the pure projection.
 
-## Two-device text prototype
+## Current two-device profile
+
+Version 3 uses the shared generation inventory in AgoraDesktop
+development/sync-text-prototype.md. Keep the pairing on upgrade, refuse
+incompatible sessions before writing and rebuild the frontier from Room
+after a restart. Persist independent title and pin candidates and retain
+removal facts. A partial transfer cannot publish a dangling message. After
+the graph commits, missing attachments can be repaired independently.
+Schema 57 records file lengths and accepted legacy commitments. A known
+original may enrich an exact legacy projection without forking it.
+
+## Historical two-device text prototype
 
 Room schema 53 adds only pair-scoped root bindings and immutable ID
 commitments. Existing chats and restored archives receive no grants.
@@ -70,6 +81,13 @@ concurrent branches on two stores, rollback after a forced write failure,
 busy and malformed input, peer isolation and explicit re-sharing.
 
 ## Full conversation history
+
+The native agent trace invariant in AgoraDesktop development/crdt-sync.md
+section 4 is normative here. Write the same Room rows and structured segments
+as local generation. Preserve literal tool arguments, results, thoughts,
+citations and files across import and replay. Do not redact paths or sensitive
+substrings in the shared trace. File bindings resolve to verified local copies.
+Historical data has no execution authority.
 
 Devices lists the local phone and paired computer. Both endpoints display
 the desktop address and an eight-character prefix of the phone device ID.
@@ -109,9 +127,8 @@ never invokes tools, resumes jobs or installs provider continuation state.
 New shares and edits preserve thought text, tool arguments, results and
 citations, including any sensitive text or paths written inside them.
 Request headers, independent credentials and runtime logs stay local.
-Upgrading keeps an unchanged previously filtered publication intact to avoid
-duplicating its branch. Upgrade both devices together. Older readers may
-reject new raw traces. A live generation defers delivery before transferring
+Upgrade both devices together. The original trace can only be restored when
+one endpoint still holds it. A live generation defers delivery before transferring
 the tree or files. An unconfirmed version remains eligible for retry.
 
 Only app-managed bytes are eligible. The importer's filesDir previews must
@@ -127,7 +144,7 @@ projection is unchanged, including JSON escaping differences between peers.
 One full root allows 4,096 runs, 8,192 messages, 12 MiB of text and details,
 and 1,024 distinct files of up to 128 MiB each and 512 MiB combined. Android
 also bounds each materialized message payload to 1,500,000 bytes for SQLite
-cursor safety. Active generations, unsupported content or missing managed
-bytes pause the affected root. FullRoomSyncTest exercises automatic scope migration,
+cursor safety. Active generations or unsupported content defer the affected
+root. Known missing files do not block subsequent messages. FullRoomSyncTest exercises automatic scope migration,
 historical tool rows, verified media, duplicate delivery, trace fidelity
 and rollback.

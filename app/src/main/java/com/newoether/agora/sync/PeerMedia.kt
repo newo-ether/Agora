@@ -13,6 +13,7 @@ private val partialName = Regex("[a-f0-9]{64}\\.part")
 // These uncommitted files are private to one pairing. Never sweep the media library.
 internal fun pruneIncoming(directory: File, keep: Set<String> = emptySet()) {
     if (!directory.isDirectory || java.nio.file.Files.isSymbolicLink(directory.toPath())) return
+    if (keep.isEmpty()) File(directory, ChangeInbox.NAME).delete()
     directory.listFiles()?.forEach { partial ->
         if (partialName.matches(partial.name) && partial.name !in keep &&
             java.nio.file.Files.isRegularFile(partial.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)
@@ -70,10 +71,21 @@ internal class PeerMedia(
         return body
     }
 
-    suspend fun serveFiles(chat: SyncChat, edit: ByteArray, allowed: suspend () -> Boolean): Fields {
-        val files = chat.blobs.associateBy { it.hash }.toMutableMap()
+    suspend fun serveChanges(chat: SyncChat, journal: RunJournal, edit: ByteArray, allowed: suspend () -> Boolean): Fields {
+        val files = chat.blobs.filter { it.path.isNotEmpty() }.associateBy { it.hash }.toMutableMap()
         while (true) {
             val request = input.packet()
+            if (request.first() == 14L) {
+                expect(fields(request, 3)[1], edit)
+                val changes = fields(request[2])
+                require(changes.size in 1..PeerInventory.PAGE_SIZE)
+                for (value in changes) {
+                    val key = bytes(value)
+                    val data = requireNotNull(journal.records.remove(key.hex()))
+                    sendTree(key, data, allowed)
+                }
+                continue
+            }
             if (request.first() != 11L) return request
             val digest = bytes(fields(request, 3)[2])
             expect(request, listOf(11, edit, digest))
@@ -121,24 +133,50 @@ internal class PeerMedia(
         return sha.digest().contentEquals(digest)
     }
 
-    suspend fun fetchFiles(chat: SyncChat, edit: ByteArray): SyncChat {
+    suspend fun receiveChanges(root: ByteArray, edit: ByteArray, manifest: ByteArray, apply: suspend (SyncChat) -> Unit): Boolean {
+        val local = cached(root.hex())
+        val journal = RunJournal.open(manifest, root, local)
+        val transfer = if (journal.missing().size > 1) ChangeInbox(requireNotNull(staging), root, journal) else null
+        transfer.use { inbox ->
+            for (page in journal.missing().chunked(PeerInventory.PAGE_SIZE)) {
+                output.packet(listOf(14, edit, page.map { it.hash.binary() }))
+                for (need in page) {
+                    val key = need.hash.binary()
+                    val data = receiveTree(key, pack(listOf(key, need.length)))
+                    journal.receive(need, data)
+                    inbox?.append(data)
+                }
+                inbox?.checkpoint()
+            }
+            inbox?.complete()
+        }
+        val history = journal.materialize()
+        apply(history)
+        val have = local?.blobs.orEmpty().filter { it.path.isNotEmpty() }.mapTo(hashSetOf()) { it.hash }
+        val missing = history.blobs.filter { it.hash !in have && it.hash in journal.available }
+        if (missing.isNotEmpty()) {
+            // A disconnect during download cannot roll the committed trace back.
+            val received = fetchFiles(history.copy(blobs = missing), edit)
+            try {
+                val ready = received.blobs.associateBy { it.hash }
+                apply(history.copy(blobs = history.blobs.map { ready[it.hash] ?: it }))
+            } finally {
+                received.blobs.forEach { File(it.path).delete() }
+            }
+        }
+        return history.blobs.all { it.hash in journal.available }
+    }
+
+    private suspend fun fetchFiles(chat: SyncChat, edit: ByteArray): SyncChat {
         if (chat.blobs.isEmpty()) return chat
         progress(chat.root, "Transferring attachments")
         val directory = requireNotNull(staging)
         require(directory.isDirectory || directory.mkdirs())
         pruneIncoming(directory, chat.blobs.mapTo(hashSetOf()) { it.hash + ".part" })
-        val existing = cached(chat.root)?.blobs.orEmpty().associateBy { it.hash }
         return chat.copy(blobs = chat.blobs.map { blob ->
             val path = File(directory, blob.hash + ".part")
             require(path.canonicalFile == File(directory.canonicalFile, path.name))
             val digest = blob.hash.binary()
-            val local = existing[blob.hash]
-            if (path.length() != blob.size && local != null && local.size == blob.size) {
-                val source = File(local.path)
-                if (source.isFile && source.length() == blob.size) {
-                    source.inputStream().use { from -> path.outputStream().use { to -> from.copyTo(to) } }
-                }
-            }
             RandomAccessFile(path, "rw").use { file ->
                 if (!matches(file, blob.size, digest)) {
                     output.packet(listOf(11, edit, digest))

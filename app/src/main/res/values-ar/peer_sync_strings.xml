@@ -53,4 +53,5 @@
     <string name="peer_forget_local">سيتم إفراغ المهملات على هذا الجهاز فقط. ستبقى المحادثات الأخرى والتغييرات المستردة هنا.</string>
     <string name="peer_check_sharing">تحقق من المشاركة على الجهاز الآخر</string>
     <string name="peer_check_remote">تعذر دمج المحادثة على الجهاز الآخر</string>
+    <string name="peer_upgrade_required">حدّث التطبيق على كلا الجهازين للمزامنة</string>
 </resources>

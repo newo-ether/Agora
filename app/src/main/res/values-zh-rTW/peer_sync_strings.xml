@@ -53,4 +53,5 @@
     <string name="peer_forget_local">僅清空本機的垃圾桶。其他對話和待復原的內容會保留在本機。</string>
     <string name="peer_check_sharing">請檢查另一部裝置的分享開關</string>
     <string name="peer_check_remote">另一部裝置未能合併此對話</string>
+    <string name="peer_upgrade_required">請更新兩部裝置上的應用程式以繼續同步</string>
 </resources>

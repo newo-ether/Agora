@@ -53,4 +53,5 @@
     <string name="peer_forget_local">Chỉ dọn thùng rác trên thiết bị này. Các cuộc trò chuyện khác và thay đổi đã khôi phục sẽ được giữ lại tại đây.</string>
     <string name="peer_check_sharing">Kiểm tra chia sẻ trên thiết bị kia</string>
     <string name="peer_check_remote">Thiết bị kia không thể hợp nhất cuộc trò chuyện này</string>
+    <string name="peer_upgrade_required">Cập nhật cả hai thiết bị để đồng bộ</string>
 </resources>

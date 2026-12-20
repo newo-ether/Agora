@@ -534,6 +534,7 @@ internal fun peerTint(status: String?, highlightSuccess: Boolean = false): Color
 }
 
 internal fun peerStatus(status: String) = when (status) {
+    "Update both devices to sync" -> R.string.peer_upgrade_required
     "Off" -> R.string.peer_off
     "Waiting for phone" -> R.string.peer_phone
     "Verify code" -> R.string.peer_verify

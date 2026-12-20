@@ -53,4 +53,5 @@
     <string name="peer_forget_local">この端末のごみ箱だけを空にします。他のチャットと復元された変更はこの端末に残ります。</string>
     <string name="peer_check_sharing">相手の端末の共有設定を確認してください</string>
     <string name="peer_check_remote">相手の端末でこのチャットを統合できませんでした</string>
+    <string name="peer_upgrade_required">両方の端末のアプリを更新してください</string>
 </resources>

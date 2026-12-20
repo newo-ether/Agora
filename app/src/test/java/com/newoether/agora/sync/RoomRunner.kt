@@ -79,7 +79,7 @@ class RoomRunner(name: String, val pair: String) : AutoCloseable {
         val run = nonce().hex()
         val input = nonce().hex()
         val detail = """{"images":["agora-media:$digest"]}"""
-        val answer = """{"segments":[{"type":"tool","toolCallId":"tool1","toolName":"demo","toolResult":"done","toolState":"succeeded"}]}"""
+        val answer = """{"segments":[{"type":"tool","toolCallId":"tool1","toolName":"demo","toolResult":"  /private/trace/phone  ","toolState":"succeeded","toolTarget":"Phone fixture"}]}"""
         check(store.apply(pair, SyncChat(
             root, "Phone tree", listOf(com.newoether.agora.model.sync.SyncRun(run, null, 2, 1, 6)),
             listOf(
@@ -87,12 +87,12 @@ class RoomRunner(name: String, val pair: String) : AutoCloseable {
                 com.newoether.agora.model.sync.SyncMessage(nonce().hex(), input, run, 1, 1, 4, 2, "done", null, answer),
             ), full = true,
             blobs = listOf(com.newoether.agora.model.sync.SyncBlob(digest, sample.size.toLong(), file.path)),
-        )))
+        ), allowPendingMedia = true))
         file.delete()
         return root
     }
 
-    suspend fun snapshot(root: String): SyncChat = store.export(pair).single { it.root == root }
+    suspend fun snapshot(root: String): SyncChat = checkNotNull(store.exportRoot(pair, root, allowPendingMedia = true))
 
     suspend fun verify(root: String, expected: SyncChat) {
         val graph = snapshot(root)

@@ -5,6 +5,8 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CancellationException
 
+internal class PeerUpgradeRequired : Exception()
+
 internal class PeerProtocol(
     private val profile: PhoneProfile,
     private val input: InputStream,
@@ -27,10 +29,16 @@ internal class PeerProtocol(
     private fun want(a: ByteArray, b: ByteArray) = listOf(6, listOf(a, b).sortedBy { it.hex() })
 
     fun authenticateSession() {
-        val hello = listOf(1, 2, 0, profile.owner, local, nonce(), roster)
+        val hello = listOf(1, 3, 0, profile.owner, local, nonce(), roster)
         output.packet(hello)
-        val reply = fields(input.packet(), 7)
-        expect(reply, listOf(1, 2, 1, profile.owner, remote, bytes(reply[5]), roster))
+        val reply = try {
+            fields(input.packet(), 7)
+        } catch (_: java.io.EOFException) {
+            // Legacy authenticated listeners close immediately on an unsupported hello.
+            throw PeerUpgradeRequired()
+        }
+        if (reply[1] != 3L) throw PeerUpgradeRequired()
+        expect(reply, listOf(1, 3, 1, profile.owner, remote, bytes(reply[5]), roster))
         val session = hash(domain("session", hello, reply))
         output.packet(listOf(2, profile.keys.sign(domain("proof", session, 0))))
         val proof = fields(input.packet(), 2)
@@ -53,20 +61,20 @@ internal class PeerProtocol(
                 continue
             }
             val root = chat.root.binary()
-            val payload = try {
-                chat.payload()
+            val journal = try {
+                RunJournal.capture(chat)
             } catch (_: IllegalArgumentException) {
                 progress(key, "Sync blocked")
                 complete = false
                 continue
             }
+            val payload = journal.manifest()
             val scopeRecord = profile.record(*scope(root).toTypedArray())
             val scopeId = hash(pack(scopeRecord))
-            val edit = profile.record(3, root, scopeId, empty, if (chat.full) 2 else 1,
-                if (chat.full) pack(listOf(hash(payload), payload.size)) else payload)
+            val edit = profile.record(3, root, scopeId, empty, 3, pack(listOf(hash(payload), payload.size)))
             val id = hash(pack(edit))
             output.packet(listOf(5, 1, root, listOf(scopeId)))
-            output.packet(listOf(5, if (chat.full) 3 else 2, root, listOf(id)))
+            output.packet(listOf(5, 3, root, listOf(id)))
             var response = input.packet()
             val requested = response.first() == 6L
             if (requested) {
@@ -75,16 +83,16 @@ internal class PeerProtocol(
                 progress(key, "Syncing")
                 output.packet(listOf(7, scopeRecord))
                 output.packet(listOf(7, edit))
-                response = if (chat.full) {
-                    media.sendTree(id, payload) { allowed(key) }
-                    media.serveFiles(chat, id) { allowed(key) }
-                } else input.packet()
+                media.sendTree(id, payload) { allowed(key) }
+                response = media.serveChanges(chat, journal, id) { allowed(key) }
             }
             if (response.first() == 9L) {
-                val refused = response[1] == 2L
-                expect(response, listOf(9, if (refused) 2 else 1, id))
+                val code = response[1] as Long
+                require(code in 1L..2L || code == 3L && requested)
+                expect(response, listOf(9, code, id))
                 progress(key, when {
-                    refused -> "Peer not sharing"
+                    code == 3L -> "Missing attachment"
+                    code == 2L -> "Peer not sharing"
                     !requested -> "Generation active"
                     else -> "Peer rejected"
                 })
@@ -127,9 +135,8 @@ internal class PeerProtocol(
             expect(header, listOf(5, 1, root, listOf(scopeId)))
             val offer = fields(input.packet(), 4)
             val id = bytes(fields(offer[3], 1)[0])
-            val full = offer[1] == 3L
-            expect(offer, listOf(5, if (full) 3 else 2, root, listOf(id)))
-            if (full && !canReceiveFull(key)) {
+            expect(offer, listOf(5, 3, root, listOf(id)))
+            if (!canReceiveFull(key)) {
                 output.packet(listOf(9, 2, id))
                 progress(key, "Sync blocked")
                 complete = false
@@ -148,14 +155,14 @@ internal class PeerProtocol(
                 expect(transfer(scopeId), scope(root))
                 val edit = fields(transfer(id), 6)
                 val body = bytes(edit[5], -1)
-                expect(edit, listOf(3, root, scopeId, empty, if (full) 2 else 1, body))
-                val data = if (full) media.receiveTree(id, body) else body
+                expect(edit, listOf(3, root, scopeId, empty, 3, body))
+                val data = media.receiveTree(id, body)
                 try {
-                    val incoming = media.fetchFiles(parseChat(data, root, full), id)
-                    try {
-                        apply(incoming)
-                    } finally {
-                        incoming.blobs.forEach { java.io.File(it.path).delete() }
+                    if (!media.receiveChanges(root, id, data, apply)) {
+                        progress(key, "Missing attachment")
+                        output.packet(listOf(9, 3, id))
+                        complete = false
+                        continue
                     }
                 } catch (e: RuntimeException) {
                     if (e is CancellationException || (e !is IllegalArgumentException && e !is IllegalStateException)) throw e

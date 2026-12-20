@@ -44,6 +44,7 @@ internal fun DrawerTrailingStatus(status: String?, indicator: DrawerConversation
             "Synced" -> Icons.Rounded.CheckCircle to tint.copy(alpha = .65f)
             "Paused" -> Icons.Rounded.Pause to MaterialTheme.colorScheme.onSurfaceVariant
             "Syncing", "Transferring attachments", "Connecting" -> Icons.Rounded.Sync to tint
+            "Update both devices to sync",
             "Peer not sharing", "Peer rejected",
             "Sync blocked", "Missing attachment", "History limit", "Unsupported history", "Storage unavailable" ->
                 Icons.Rounded.Error to MaterialTheme.colorScheme.error
