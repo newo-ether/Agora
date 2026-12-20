@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
@@ -23,13 +24,20 @@ import kotlinx.coroutines.CancellationException
  * Runs a single scheduled task execution off the main thread, reliably and across process death.
  *
  * Delegates to the process-scoped [com.newoether.agora.automation.TaskManager], which drives the
- * generation through the shared engine. The engine already raises [AgoraForegroundService] for
- * the duration of the LLM call, so this worker does not manage its own foreground state.
+ * generation through the shared engine with WorkManager owning foreground execution.
  */
 class TaskWorker(
     context: Context,
     params: WorkerParameters
 ) : CoroutineWorker(context, params) {
+
+    // Expedited work on API 26–30 asks for the notification before entering doWork.
+    override suspend fun getForegroundInfo(): ForegroundInfo = AutomationForegroundInfo.create(
+        context = applicationContext,
+        text = applicationContext.getString(R.string.task_running_notification),
+        notificationId = AutomationForegroundInfo.taskNotificationId(inputData.getString(KEY_TASK_ID).orEmpty(), id),
+        conversationId = inputData.getString(KEY_EXECUTION_ID),
+    )
 
     override suspend fun doWork(): Result {
         val taskId = inputData.getString(KEY_TASK_ID) ?: return Result.failure()
@@ -43,14 +51,7 @@ class TaskWorker(
             container.settingsRepository.customProviders.value,
         )
         return try {
-            setForeground(
-                AutomationForegroundInfo.create(
-                    context = applicationContext,
-                    text = applicationContext.getString(R.string.task_running_notification),
-                    notificationId = AutomationForegroundInfo.taskNotificationId(taskId, id),
-                    conversationId = executionId,
-                )
-            )
+            setForeground(getForegroundInfo())
             when (val outcome = container.taskManager.executeById(taskId, executionId, scheduledAt)) {
                 is TaskManager.ExecutionResult.Success -> {
                     container.taskManager.finishScheduledRun(taskId, scheduledAt)
