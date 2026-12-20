@@ -80,9 +80,6 @@ private val chatTopBarButtonInset: Dp
     @Composable get() = if (chatCompactWidth) 4.dp else 5.dp
 private val chatTopBarButtonSize: Dp
     @Composable get() = if (chatCompactWidth) 40.dp else 44.dp
-// Nudges the leading icon onto the capsule's vertical center line (regular: 5 + 22 - 1 = 26 = 52 / 2).
-private val chatTopBarLeadingNudge: Dp
-    @Composable get() = chatTopBarCapsuleHeight / 2 - chatTopBarButtonInset - chatTopBarButtonSize / 2
 
 @Composable
 internal fun ChatTopBar(
@@ -516,12 +513,13 @@ internal fun ChatTopBar(
                             modifier = Modifier.fillMaxHeight(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Spacer(modifier = Modifier.width(chatTopBarButtonInset))
+                            // Center the entire button (including its ripple) and keep the title origin fixed.
+                            val leadingInset = (chatTopBarCapsuleHeight - chatTopBarButtonSize) / 2
+                            Spacer(modifier = Modifier.width(leadingInset))
                             IconButton(
                                 onClick = onNavigateBack ?: onOpenDrawer,
                                 modifier = Modifier.size(chatTopBarButtonSize)
                             ) {
-                                val leadingNudge = chatTopBarLeadingNudge
                                 Icon(
                                     imageVector = if (onNavigateBack != null) {
                                         Icons.AutoMirrored.Rounded.ArrowBack
@@ -531,12 +529,10 @@ internal fun ChatTopBar(
                                     contentDescription = stringResource(
                                         if (onNavigateBack != null) R.string.back else R.string.menu
                                     ),
-                                    modifier = Modifier.size(26.dp).graphicsLayer {
-                                        translationX = if (onNavigateBack == null) leadingNudge.toPx() else 0f
-                                    },
+                                    modifier = Modifier.size(26.dp),
                                 )
                             }
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(5.dp + chatTopBarButtonInset - leadingInset))
                             Crossfade(
                                 targetState = titlePresentation,
                                 animationSpec = tween(

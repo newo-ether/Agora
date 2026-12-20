@@ -781,9 +781,9 @@ default uses the standard whole-row `SettingsItem` toggle with the localized Low
 The normal Chat top bar keeps its title capsule start-anchored after the trailing actions capsule has
 reserved its fixed width. New Chat shows only the menu button inside a `52 dp` circle, without an
 Agora wordmark. Entering New Chat shrinks the existing clip to that circle; leaving it expands the
-same clip to the resolved conversation title. The menu glyph compensates for the unchanged `5 dp`
-start inset of its `44 dp` hit area by shifting `1 dp` left (`1px` in WebUI), aligning its center
-with the visible `52 dp` circle. Its button hit area, circular background and title layout stay unchanged.
+same clip to the resolved conversation title. The leading button, ripple and glyph share the
+circle center. Inset the entire 44 dp button by 4 dp (40 dp in a 48 dp compact circle) and
+compensate in the gap before the title to preserve its origin. WebUI uses the same regular geometry.
 Existing conversations with an unloaded/blank title
 retain the brand fallback. New-chat/brand/conversation-title identity changes Crossfade the title presentation
 over `200 ms` with `FastOutSlowInEasing`. The title content is always measured and laid out against

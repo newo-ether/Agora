@@ -383,7 +383,7 @@ input, textarea { user-select: text; }
   inset: 0;
   display: flex;
   align-items: center;
-  padding-left: 5px;
+  padding-left: 4px; /* Center both the 44px ripple and its glyph inside the 52px circle. */
   clip-path: inset(0 max(0px, calc(100% - var(--title-clip-width))) 0 0 round 26px);
   pointer-events: auto;
 }
@@ -393,10 +393,9 @@ input, textarea { user-select: text; }
   min-width: 0;
   max-width: 180px;
   height: 100%;
-  margin: 0 20px 0 5px;
+  margin: 0 20px 0 6px;
 }
 .title-content > .bar-button { pointer-events: auto; }
-.title-content > .bar-button svg { transform: translateX(-1px); }
 .actions-capsule { flex: none; width: 98px; padding: 0 5px; }
 .menu-anchor { position: relative; }
 /* IconButton: 44 dp; Menu and More icons 26 dp, New Chat 30 dp. */
