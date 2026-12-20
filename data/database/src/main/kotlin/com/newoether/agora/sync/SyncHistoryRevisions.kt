@@ -61,7 +61,8 @@ internal fun SyncChat.withoutRetiredHistory(
         hidden.add(run.id)
     }
     for (message in messages) retired[message.id]?.let { fact ->
-        require(fact.kind == MESSAGE && fact.digest == message.digest())
+        val digest = message.digest()
+        require(fact.kind == MESSAGE && (fact.digest == digest || fact.legacyDigest == digest))
         hidden.add(message.id)
     }
     if (hidden.isEmpty()) return this

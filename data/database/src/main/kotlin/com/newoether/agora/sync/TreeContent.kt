@@ -31,7 +31,7 @@ private fun String.displayName(): String {
     return name
 }
 
-private fun MessageSegment.portable(): MessageSegment {
+private fun MessageSegment.portable(includeTarget: Boolean): MessageSegment {
     require(type in segmentTypes)
     return MessageSegment(
         type = type,
@@ -43,6 +43,7 @@ private fun MessageSegment.portable(): MessageSegment {
         durationMs = durationMs,
         toolState = toolState?.let { if (it in states) it else "stopped" },
         toolDisplayName = toolDisplayName,
+        toolTarget = toolTarget.takeIf { includeTarget },
         toolResultText = toolResultText,
         toolStructuredResult = toolStructuredResult,
         toolImages = toolImages,
@@ -85,6 +86,13 @@ internal data class TreeContent(
     val segments: List<MessageSegment> = emptyList(),
     val images: List<String> = emptyList(),
     val attachmentMeta: AttachmentMeta? = null,
+    val inputTokenCount: Int? = null,
+    val cachedInputTokenCount: Int? = null,
+    val cacheWriteInputTokenCount: Int? = null,
+    val uncachedInputTokenCount: Int? = null,
+    val outputTokenCount: Int? = null,
+    val reasoningTokenCount: Int? = null,
+    val generationDurationMs: Long? = null,
 ) {
     val prefix: String get() = kind?.let(kinds::getValue).orEmpty()
     fun encoded(): String? = if (this == TreeContent()) null else Json.encodeToString(this)
@@ -135,33 +143,53 @@ internal data class TreeContent(
             thoughts = thoughts, thoughtTitle = thoughtTitle, thoughtTimeMs = thoughtTimeMs,
             tokenCount = tokenCount, consumedAtPass = consumedAtPass ?: message.consumedAtPass.takeIf { kind != "result" },
             images = content.images, attachmentMeta = attachments, toolCallJson = toolJson,
+            inputTokenCount = inputTokenCount ?: message.inputTokenCount,
+            cachedInputTokenCount = cachedInputTokenCount ?: message.cachedInputTokenCount,
+            cacheWriteInputTokenCount = cacheWriteInputTokenCount ?: message.cacheWriteInputTokenCount,
+            uncachedInputTokenCount = uncachedInputTokenCount ?: message.uncachedInputTokenCount,
+            outputTokenCount = outputTokenCount ?: message.outputTokenCount,
+            reasoningTokenCount = reasoningTokenCount ?: message.reasoningTokenCount,
+            generationDurationMs = generationDurationMs ?: message.generationDurationMs,
         )
     }
 
     companion object {
-        fun read(row: SyncMessageRow): TreeContent = TreeContent(
+        fun read(row: SyncMessageRow, includeTarget: Boolean = false): TreeContent = TreeContent(
             kind = kinds.entries.firstOrNull { row.id.startsWith(it.value) }?.key,
             thoughts = row.thoughts,
             thoughtTitle = row.thoughtTitle,
             thoughtTimeMs = row.thoughtTimeMs,
             tokenCount = row.tokenCount,
             consumedAtPass = row.consumedAtPass?.takeIf { it != 0 },
+            inputTokenCount = row.inputTokenCount.takeIf { includeTarget },
+            cachedInputTokenCount = row.cachedInputTokenCount.takeIf { includeTarget },
+            cacheWriteInputTokenCount = row.cacheWriteInputTokenCount.takeIf { includeTarget },
+            uncachedInputTokenCount = row.uncachedInputTokenCount.takeIf { includeTarget },
+            outputTokenCount = row.outputTokenCount.takeIf { includeTarget },
+            reasoningTokenCount = row.reasoningTokenCount.takeIf { includeTarget },
+            generationDurationMs = row.generationDurationMs.takeIf { includeTarget },
             images = row.images,
             attachmentMeta = row.attachmentMeta?.takeIf(String::isNotBlank)?.let {
                 AttachmentMeta(Json.decodeFromString<AttachmentMeta>(it).items.map(AttachmentItem::portable))
             },
             segments = row.toolCallJson?.takeIf(String::isNotBlank)?.let {
-                Json.decodeFromString<List<MessageSegment>>(it).map(MessageSegment::portable)
+                Json.decodeFromString<List<MessageSegment>>(it).map { segment -> segment.portable(includeTarget) }
             }.orEmpty(),
         )
 
-        fun parse(message: SyncMessage): TreeContent {
+        fun parse(message: SyncMessage, includeTarget: Boolean = false): TreeContent {
             val raw = message.detail ?: return TreeContent()
             val data = Json.decodeFromString<TreeContent>(raw)
             require(data.kind == null || data.kind in kinds && message.role == (if (data.kind == "result") 0 else 1))
             require(data.tokenCount >= 0 && (data.thoughtTimeMs ?: 0L) >= 0)
+            require(includeTarget || data == data.v2())
+            require((data.generationDurationMs ?: 0) >= 0)
+            require(listOfNotNull(
+                data.inputTokenCount, data.cachedInputTokenCount, data.cacheWriteInputTokenCount,
+                data.uncachedInputTokenCount, data.outputTokenCount, data.reasoningTokenCount,
+            ).all { it >= 0 })
             require(data.consumedAtPass == null || data.consumedAtPass >= 0 && message.role == 0)
-            require(data.segments.all { it.portable() == it && (it.durationMs ?: 0L) >= 0 })
+            require(data.segments.all { it.portable(includeTarget) == it && (it.durationMs ?: 0L) >= 0 })
             require(data.attachmentMeta?.items.orEmpty().all { item ->
                 item.originalUri?.let(::mediaHash)
                 item.storage == AttachmentStorage.APP_PRIVATE && item.sandboxPath == null &&

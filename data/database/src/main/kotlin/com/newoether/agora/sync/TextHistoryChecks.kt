@@ -50,14 +50,16 @@ private fun String.sizeInBytes(max: Int): Int {
     return encodeToByteArray(throwOnInvalidSequence = true).size.also { require(it <= max) }
 }
 
-internal fun SyncChat.validate() {
+internal fun SyncChat.validate(allowPendingMedia: Boolean = false) {
     val timestampRange = 0L..253402300799999L
     val maxBytes = if (full) TREE_BYTES else MAX_BYTES
     require(validId(root) && runs.size in 1..(if (full) TREE_RUNS else MAX_RUNS))
     require(messages.size in 1..(if (full) TREE_MESSAGES else MAX_MESSAGES))
     require(blobs.size <= 1024 && (full || blobs.isEmpty()))
-    require(blobs.all { validId(it.hash) && it.size in 0..FILE_LIMIT })
-    require(blobs.distinctBy { it.hash }.size == blobs.size && blobs.sumOf { it.size } <= TOTAL_LIMIT)
+    require(blobs.all {
+        validId(it.hash) && (it.size in 0..FILE_LIMIT || allowPendingMedia && it.path.isEmpty() && it.size == -1L)
+    })
+    require(blobs.distinctBy { it.hash }.size == blobs.size && blobs.sumOf { it.size.coerceAtLeast(0) } <= TOTAL_LIMIT)
     var total = title.sizeInBytes(4096)
     val ids = runs.mapTo(hashSetOf()) { run ->
         require(validId(run.id) && run.id != root && run.status in 2..4)

@@ -29,6 +29,7 @@ private fun TreeContent.legacyProjection() = copy(
             toolResult = segment.toolResult?.legacy(),
             toolCallId = segment.toolCallId?.legacy(),
             toolDisplayName = segment.toolDisplayName?.legacy(),
+            toolTarget = null,
             toolResultText = segment.toolResultText?.legacy(),
             toolStructuredResult = segment.toolStructuredResult?.legacy("{}"),
             toolTranscription = segment.toolTranscription?.legacy(),
@@ -48,6 +49,35 @@ internal fun traceFingerprint(text: String, detail: String?): String {
     return if (placeholder) "raw:$digest" else digest
 }
 
+internal fun TreeContent.v2() = copy(
+    segments = segments.map { it.copy(toolTarget = null) },
+    inputTokenCount = null,
+    cachedInputTokenCount = null,
+    cacheWriteInputTokenCount = null,
+    uncachedInputTokenCount = null,
+    outputTokenCount = null,
+    reasoningTokenCount = null,
+    generationDurationMs = null,
+)
+
+private fun SyncMessage.legacyText(body: TreeContent): String {
+    val toolText = body.kind == "tool" || body.kind == "result" ||
+        (role == Participant.USER.ordinal && body.segments.any { it.toolResult != null })
+    return if (toolText) text.legacy() else text
+}
+
+/** Never accept arbitrary replacement text or a changed file under an existing message ID. */
+internal fun SyncMessage.canRestoreFrom(original: SyncMessage): Boolean {
+    if (detail == null || original.detail == null || copy(detail = original.detail, text = original.text) != original) {
+        return false
+    }
+    val old = TreeContent.parse(this, true)
+    val fresh = TreeContent.parse(original, true)
+    if (old == fresh && text == original.text) return false
+    if (old == fresh.v2() && text == original.text) return true
+    return old == fresh.v2().legacyProjection() && text == original.legacyText(fresh)
+}
+
 internal fun SyncDetail.publishedTrace(
     message: SyncMessage,
     body: TreeContent,
@@ -56,6 +86,12 @@ internal fun SyncDetail.publishedTrace(
 ): SyncMessage? {
     val current = traceFingerprint(message.text, message.detail)
     if (fingerprint == current && message.digest() == previousDigest) return message.copy(detail = wire)
+    val previous = body.v2()
+    if (body != previous) {
+        val stripped = message.copy(detail = previous.encoded())
+        val published = publishedTrace(stripped, previous, previousDigest, updates)
+        if (published != null && published.canRestoreFrom(message)) return published
+    }
     if (current.startsWith("raw:") && fingerprint == current.removePrefix("raw:") && message.digest() == previousDigest) {
         updates += copy(fingerprint = current)
         return message.copy(detail = wire)
@@ -66,9 +102,7 @@ internal fun SyncDetail.publishedTrace(
         if (fingerprint != pinned) return null
     } else if (commitment(body.legacyProjection().encoded()) != fingerprint) return null
 
-    val toolText = body.kind == "tool" || body.kind == "result" ||
-        (message.role == Participant.USER.ordinal && body.segments.any { it.toolResult != null })
-    val published = message.copy(text = if (toolText) message.text.legacy() else message.text, detail = wire)
+    val published = message.copy(text = message.legacyText(body), detail = wire)
     if (published.digest() != previousDigest) return null
     // Pin the actual local contents on first match, so a later edit between two
     // values that 2.3.8 would have redacted identically creates a real revision.
