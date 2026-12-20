@@ -30,6 +30,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,7 @@ import com.newoether.agora.ui.theme.ChatType
 import com.newoether.agora.ui.theme.chatCompactWidth
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
+import java.io.File
 
 /**
  * The right-aligned user message bubble: attachment thumbnails, the message text
@@ -95,7 +97,7 @@ internal fun projectStoredMediaOccurrences(
         val unavailable = storedMediaUnavailable(imagePath, item, imageArtifacts)
         val url = when (resolveAttachmentType(imagePath, item)) {
             "image" -> imagePath.takeIf {
-                it.isNotEmpty() && !unavailable
+                it.isNotBlank() && !unavailable
             }
             // The playable copy is the original file, including for Local Sandbox videos: their
             // frames are a Provider projection, not a video, and a frame-only list leaves the
@@ -117,12 +119,33 @@ internal fun projectStoredMediaOccurrences(
     return StoredMediaOccurrenceProjection(urls, indices)
 }
 
+// Desktop As File images may have only a synced original. Resolve it for display only, leaving
+// the provider's image list untouched. Never fall through to an editable sandbox original.
+private fun AttachmentItem.privateImagePath(filesDir: File): String? {
+    if (type != "image" || storage.isLocalSandbox || unavailable) return null
+    val raw = originalUri?.removePrefix("file://") ?: return null
+    val file = File(raw)
+    if (!file.isAbsolute || raw.any { it in "%?#\u0000" }) return null
+    if (file.name.isBlank() || file.name == "." || file.name == "..") return null
+    val directory = file.parentFile ?: return null
+    if (directory.name !in privateImageDirectories) return null
+    // Sync stores canonical paths. Android exposes two spellings of the owner's data directory.
+    fun ownerPath(path: String) = if (path.startsWith("/data/user/0/")) {
+        "/data/data/" + path.removePrefix("/data/user/0/")
+    } else path
+    if (ownerPath(directory.parent ?: return null) != ownerPath(filesDir.path)) return null
+    return file.path
+}
+
+private val privateImageDirectories = setOf("images", "attachments", "fork-attachments")
+
 /**
  * Metadata owns attachment order. Images not claimed by metadata are legacy entries and are
  * appended in their stored order. The leading value is the metadata sort key, unused by renderers.
  */
 internal fun storedMediaDisplayItems(
     message: ChatMessage,
+    filesDir: File,
 ): List<Triple<Int, String, AttachmentItem?>> {
     val claimedImageIndices = mutableSetOf<Int>()
     val metadataItems = message.attachmentMeta?.items.orEmpty().map { item ->
@@ -133,7 +156,8 @@ internal fun storedMediaDisplayItems(
         }
         Triple(
             start ?: -1,
-            start?.let(message.images::getOrNull).orEmpty(),
+            start?.let(message.images::getOrNull)?.takeIf(String::isNotBlank)
+                ?: item.privateImagePath(filesDir).orEmpty(),
             item,
         )
     }
@@ -285,8 +309,9 @@ internal fun UserMessageBubble(
                 ) {
                     val hasMetaItems = message.attachmentMeta?.items?.isNotEmpty() == true
                 if (message.images.isNotEmpty() || hasMetaItems) {
-                        val displayItems = remember(message.images, message.attachmentMeta) {
-                            storedMediaDisplayItems(message)
+                        val filesDir = LocalContext.current.filesDir
+                        val displayItems = remember(message.images, message.attachmentMeta, filesDir) {
+                            storedMediaDisplayItems(message, filesDir)
                         }
 
                         val mediaProjection = remember(displayItems, message.imageArtifacts) {

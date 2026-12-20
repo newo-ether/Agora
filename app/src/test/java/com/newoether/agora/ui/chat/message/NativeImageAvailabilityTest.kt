@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
@@ -85,8 +86,8 @@ class NativeImageAvailabilityTest {
         files.forEach(File::delete)
     }
 
-    private fun png(unavailable: Boolean = false): ImageArtifact {
-        val file = File.createTempFile("availability-", ".png", context.cacheDir).also(files::add)
+    private fun png(unavailable: Boolean = false, directory: File = context.cacheDir): ImageArtifact {
+        val file = File.createTempFile("availability-", ".png", directory).also(files::add)
         val bitmap = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(android.graphics.Color.GREEN)
         file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
@@ -185,12 +186,45 @@ class NativeImageAvailabilityTest {
             onSelectText = {},
             onSwitchBranch = {},
             onMediaClick = { urls, index -> opened += urls to index },
-            onFileContentClick = null,
+            onFileContentClick = { _, _ -> error("Images must never open the text viewer") },
             onPdfPagesClick = { pages, index -> opened += pages to index },
             onShowInfo = {},
             onShowDelete = {},
             searchHighlight = null,
         )
+    }
+
+    @Test
+    fun syncedFileImageLoadsAndOpensTheSameOriginalWithoutAnImageIndex() {
+        val image = png(directory = File(context.filesDir, "images").apply { mkdirs() })
+        val message = ChatMessage(
+            text = "", participant = Participant.USER,
+            attachmentMeta = AttachmentMeta(listOf(
+                AttachmentItem(type = "image", fileName = "Clipboard.png", originalUri = "file://${image.path}"),
+            )),
+        )
+        content(width = 240) { bubble(message) }
+        awaitLoads(1)
+        compose.onNodeWithText("Clipboard.png").assertDoesNotExist()
+        compose.onNode(hasClickAction() and isEnabled()).performClick()
+        compose.runOnIdle {
+            assertTrue(successes.contains(image.path))
+            assertEquals(listOf(listOf(image.path) to 0), opened)
+            assertTrue(message.images.isEmpty())
+        }
+    }
+
+    @Test
+    fun missingImageShowsBrokenThumbnailWithoutAFileAction() {
+        val message = ChatMessage(
+            text = "", participant = Participant.USER,
+            attachmentMeta = AttachmentMeta(listOf(AttachmentItem(type = "image", fileName = "missing.png"))),
+        )
+        content(width = 240) { bubble(message) }
+        settle()
+        compose.onNodeWithContentDescription(broken).assertIsDisplayed().performTouchInput { click(center) }
+        compose.onNodeWithText("missing.png").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(opened.isEmpty()) }
     }
 
     @Test

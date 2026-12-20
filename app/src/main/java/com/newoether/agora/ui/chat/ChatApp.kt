@@ -597,7 +597,7 @@ fun ChatApp(
                                 onMediaClick = { urls, index ->
                                     // Open the viewer on the whole chat, not just the tapped message,
                                     // so a swipe reaches every other image in the conversation.
-                                    val gallery = chatMediaGallery(displayMessagesState.value)
+                                    val gallery = chatMediaGallery(displayMessagesState.value, context.filesDir)
                                     val at = urls.getOrNull(index)?.let { gallery.indexOf(it) } ?: -1
                                     if (at >= 0 && gallery.size > 1) onMediaClick(gallery, at)
                                     else onMediaClick(urls, index)

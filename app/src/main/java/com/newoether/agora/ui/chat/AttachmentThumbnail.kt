@@ -172,7 +172,7 @@ fun AttachmentThumbnailItem(
         .size(120.dp, 90.dp)
         .clip(shape)
 
-    if (unavailable && type == "image") {
+    if (type == "image" && (unavailable || imagePath.isBlank())) {
         Box(
             modifier = thumbModifier.background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
@@ -312,7 +312,7 @@ fun AttachmentThumbnailItem(
                 )
             }
         }
-        else -> { // image
+        else -> {
             if (imagePath.isNotEmpty()) {
                 Box(
                     modifier = Modifier
@@ -329,7 +329,6 @@ fun AttachmentThumbnailItem(
                     )
                 }
             } else {
-                // No image data available (e.g. Claude import), show file-style thumbnail
                 val clickMod = if (fileName != null && handlers.onFileClick != null)
                     Modifier.clip(shape).clickable { handlers.onFileClick(fileName, textContent ?: "") } else Modifier
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp)) {
