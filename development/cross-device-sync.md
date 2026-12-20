@@ -36,6 +36,21 @@ frontiers together. Do not load entire histories during startup. Direct
 Dispatch requires separate authenticated admission. No provider, network,
 credential store or schema dependency belongs in the pure projection.
 
+## Next profile under review
+
+The shared design is in AgoraDesktop development/sync-conversation-family.md.
+Only a main conversation may control synchronization. Every owned subagent
+conversation inherits every sync property, including when created offline.
+Validate ownership and scope in Room as well as native and WebUI actions.
+Keep descendants out of the normal conversation list. Receiving history
+must never wake a parent, schedule work or grant execution permissions.
+
+Replicate each member's ordered Todo and Goal independently, plus immutable
+Compact snapshots and the selected branch's recorded input deltas. The local
+include switch affects projection only. See [Plan capture](message-generation.md).
+Treat an incomplete descendant as pending on the root. Retain the current
+protocol until both sides qualify the new profile and upgrade policy.
+
 ## Current two-device profile
 
 Version 3 uses the shared generation inventory in AgoraDesktop
