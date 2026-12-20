@@ -96,6 +96,8 @@ data class SyncMessageRow(
     val planSnapshotJson: String? = null,
 )
 
+data class SyncRowKey(val id: String, val runId: String)
+
 data class ShareStamp(val conversationId: String, val root: String, val full: Boolean, val dataChangedAt: Long)
 
 @Entity(
@@ -231,6 +233,32 @@ interface SyncHistoryDao : SyncLifecycleDao {
         FROM messages WHERE conversationId = :id
     """)
     suspend fun extraBytes(id: String): Long
+
+    // Media discovery needs paths and tool images, never the text or thought payload.
+    @Query("""
+        SELECT id, parentId, runId, runSequence, participant, status, timestamp, '' AS text, modelName,
+            toolCallJson, images, attachmentMeta, NULL AS thoughts, NULL AS thoughtTitle, thoughtTimeMs,
+            tokenCount, consumedAtPass, inputTokenCount, cachedInputTokenCount, cacheWriteInputTokenCount,
+            uncachedInputTokenCount, outputTokenCount, reasoningTokenCount, generationDurationMs, NULL AS planSnapshotJson
+        FROM messages WHERE conversationId = :id AND id IN (:ids)
+            AND (images NOT IN ('', '[]') OR attachmentMeta IS NOT NULL OR toolCallJson IS NOT NULL)
+    """)
+    suspend fun mediaRows(id: String, ids: List<String>): List<SyncMessageRow>
+
+    @Query("SELECT id, runId FROM messages WHERE conversationId = :id ORDER BY id")
+    suspend fun rowKeys(id: String): List<SyncRowKey>
+
+    @Query("SELECT * FROM sync_details WHERE root = :root AND localId IN (:ids)")
+    suspend fun pageDetails(root: String, ids: List<String>): List<SyncDetail>
+
+    @Query("""
+        SELECT id, parentId, runId, runSequence, participant, status, timestamp, text, modelName, toolCallJson,
+               images, attachmentMeta, thoughts, thoughtTitle, thoughtTimeMs, tokenCount, consumedAtPass,
+               inputTokenCount, cachedInputTokenCount, cacheWriteInputTokenCount, uncachedInputTokenCount,
+               outputTokenCount, reasoningTokenCount, generationDurationMs, planSnapshotJson
+        FROM messages WHERE conversationId = :id AND id IN (:ids) ORDER BY id
+    """)
+    suspend fun pageRows(id: String, ids: List<String>): List<SyncMessageRow>
 
     @Query("""
         SELECT id, parentId, runId, runSequence, participant, status, timestamp, text, modelName, toolCallJson,

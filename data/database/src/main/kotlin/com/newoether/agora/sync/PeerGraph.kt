@@ -44,7 +44,7 @@ internal class PeerGraph(private val database: ChatDatabase) {
         val messages = facts.filter { it.kind == MESSAGE }.associateBy { it.localId }
         val runs = facts.filter { it.kind == RUN }.associateBy { it.localId }
         val result = mutableMapOf<String, String>()
-        for (row in sync.messages(id)) {
+        for (page in sync.rowKeys(id).chunked(16)) for (row in sync.pageRows(id, page.map { it.id })) {
             val fact = messages[row.id] ?: continue
             val run = runs[row.runId] ?: continue
             val parent = row.parentId?.let { messages[it]?.wireId }
@@ -80,7 +80,7 @@ internal class PeerGraph(private val database: ChatDatabase) {
         val members = sync.members(root).mapTo(hashSetOf()) { it.conversationId }
         if (witnesses(root).any { it !in seen } || family.drop(1).any { child ->
                 val known = matching(root, child.id, facts).filterValues { it in seen }.keys
-                child.id !in members || sync.messages(child.id).any { it.id !in known }
+                child.id !in members || sync.rowKeys(child.id).any { it.id !in known }
             }) {
             sync.saveState(SyncLifecycle(freshId(), pair, clone(chat), "recovery", null))
             return
