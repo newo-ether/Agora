@@ -290,6 +290,10 @@ object HttpClient {
         .proxyAuthenticator(proxyAuthenticator)
         .build()
 
+    private fun Request.isGoInference() =
+        url.host == "opencode.ai" && url.encodedPath.startsWith("/inference/go/v1/")
+
+    private val goCalls by lazy { providerCalls.newBuilder().followRedirects(false).build() }
     private val providerCalls by lazy { client.newBuilder().retryOnConnectionFailure(false).build() }
 
     /** Every currently-live streaming handle in the process. Per-conversation scopes additionally
@@ -464,7 +468,7 @@ object HttpClient {
         val request = requestBuilder.build().newBuilder()
             .tag(RequestTrace::class.java, trace)
             .build()
-        val call = callClient.newCall(request)
+        val call = (if (callClient === providerCalls && request.isGoInference()) goCalls else callClient).newCall(request)
         val handle = StreamHandle(call, scope, trace, diagnosticContext, maxLineBytes, maxErrorBytes)
         // Register before execute(): Stop must be able to cancel DNS, connect, TLS, request upload,
         // and response-header wait rather than only an already-open response body.
@@ -534,7 +538,7 @@ object HttpClient {
             require(timeoutMillis > 0L)
             client.newBuilder().readTimeout(timeoutMillis, TimeUnit.MILLISECONDS).build()
         } ?: client
-        return callClient.executeWithNetworkRetry(
+        return (if (request.isGoInference()) goCalls else callClient).executeWithNetworkRetry(
             request, replaySafe = replaySafe, callTimeoutMillis = callTimeoutMillis, read = read,
         )
     }

@@ -89,6 +89,13 @@ ordinary Provider owns request serialization; UI visibility must not create a se
 Ordinary requests use the conversation ID as `prompt_cache_key` across turns and tool rounds.
 ChatGPT Account also sends the stable conversation ID in the `session-id` header, independently
 of the cache key. Missing IDs and IDs outside visible ASCII are omitted from this header.
+
+OpenCode Account uses a browser device grant and only the Go subscription endpoint
+(`https://opencode.ai/inference/go/v1`). Only the chat catalog is listed. Its access token
+and selected organization stay together across rotation. Persist credentials only in the
+Keystore-encrypted no-backup store. Sign-in fails if secure storage is unavailable.
+Custom hosts and the Zen endpoint are never used. The existing OpenCode Go API key provider remains separate.
+
 OpenCode Go keeps its own `x-opencode-session` header. The diagnostic summary reports presence,
 continuity and agreement with the cache key as booleans. Verify reuse with observed cached tokens.
 On GPT-6.2 and later, project the compiled system messages as leading `developer` messages,
