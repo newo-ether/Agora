@@ -97,7 +97,7 @@ const val SEMANTIC_SOURCE_PREFIX_BYTES = DatabaseConstants.MAX_EMBEDDING_TEXT_LE
 
 fun semanticSourceFingerprint(text: String): String {
     val digest = MessageDigest.getInstance("SHA-256")
-        .digest(text.take(DatabaseConstants.MAX_EMBEDDING_TEXT_LENGTH).toByteArray(Charsets.UTF_8))
+        .digest(("fmt2\n" + text.take(DatabaseConstants.MAX_EMBEDDING_TEXT_LENGTH)).toByteArray(Charsets.UTF_8))
     val hex = "0123456789abcdef"
     return CharArray(digest.size * 2) { index ->
         val value = digest[index / 2].toInt() and 0xff

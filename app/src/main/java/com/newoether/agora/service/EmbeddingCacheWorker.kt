@@ -29,6 +29,7 @@ import com.newoether.agora.data.local.semanticSourceFingerprint
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.DebugLog
+import com.newoether.agora.util.EmbeddingTextFormat
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -454,7 +455,12 @@ class EmbeddingCacheWorker(
     ): Boolean {
         if (candidates.isEmpty()) return true
         val texts = candidates.map { candidate ->
-            candidate.message.text.take(Constants.MAX_EMBEDDING_TEXT_LENGTH)
+            val raw = candidate.message.text.take(Constants.MAX_EMBEDDING_TEXT_LENGTH)
+            if (model.type == EmbeddingModelType.LOCAL) {
+                EmbeddingTextFormat.documentText(raw, model.localFilePath)
+            } else {
+                raw
+            }
         }
         val embeddings = if (model.type == EmbeddingModelType.LOCAL) {
             LlamaEngine.computeEmbeddings(texts, model.localFilePath)
@@ -468,6 +474,11 @@ class EmbeddingCacheWorker(
             )
         }
         if (embeddings.size != candidates.size) return false
+        if (model.type == EmbeddingModelType.LOCAL && embeddings.all { it == null }) {
+            throw IllegalStateException(
+                "Local embedding model failed to load or embed: ${model.localFilePath}",
+            )
+        }
         var complete = true
         candidates.forEachIndexed { index, candidate ->
             currentCoroutineContext().ensureActive()

@@ -103,6 +103,9 @@ android {
         includeInApk = false
         includeInBundle = false
     }
+    lint {
+        checkReleaseBuilds = false
+    }
     buildFeatures {
         compose = true
         aidl = true

@@ -26,6 +26,7 @@ struct LlamaHandle {
     int32_t n_embd        = 0;
     bool is_encoder       = false;
     bool use_last         = false;
+    int32_t n_ctx_limit   = 512;
 };
 
 extern "C" {
@@ -73,13 +74,19 @@ Java_com_newoether_agora_api_LlamaEngine_nativeLoadModel(
     handle->use_last = last_token;
     handle->n_embd = llama_model_n_embd_out(handle->model);
 
+    {
+        const uint32_t n_ctx_train = llama_model_n_ctx_train(handle->model);
+        handle->n_ctx_limit = n_ctx_train < 2048u ? static_cast<int32_t>(n_ctx_train) : 2048;
+        if (handle->n_ctx_limit < 512) handle->n_ctx_limit = 512;
+    }
+
     // Existing manually imported models keep their previous pooling policy.
     llama_context_params ctx_params = llama_context_default_params();
     ctx_params.embeddings   = true;
     ctx_params.pooling_type = last_token ? LLAMA_POOLING_TYPE_LAST : LLAMA_POOLING_TYPE_MEAN;
-    ctx_params.n_ctx = 512;   // enough for embedding input
-    ctx_params.n_batch = 512;
-    ctx_params.n_ubatch = 512;
+    ctx_params.n_ctx = handle->n_ctx_limit;
+    ctx_params.n_batch = handle->n_ctx_limit;
+    ctx_params.n_ubatch = handle->n_ctx_limit;
     ctx_params.no_perf = false;
 
     handle->ctx = llama_init_from_model(handle->model, ctx_params);
@@ -146,9 +153,10 @@ Java_com_newoether_agora_api_LlamaEngine_nativeComputeEmbedding(
         const auto eos = llama_vocab_eos(handle->vocab);
         if (eos != LLAMA_TOKEN_NULL && tokens.back() != eos) tokens.push_back(eos);
     }
-    if (tokens.size() > 512) {
-        if (handle->use_last) tokens[511] = tokens.back();
-        tokens.resize(512);
+    // Truncate to context size
+    if (tokens.size() > static_cast<size_t>(handle->n_ctx_limit)) {
+        if (handle->use_last) tokens[handle->n_ctx_limit - 1] = tokens.back();
+        tokens.resize(handle->n_ctx_limit);
     }
     n_tokens = static_cast<int32_t>(tokens.size());
 

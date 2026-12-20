@@ -16,6 +16,7 @@ import com.newoether.agora.model.Participant
 import com.newoether.agora.model.terminalErrorSegment
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.DebugLog
+import com.newoether.agora.util.EmbeddingTextFormat
 import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -516,7 +517,10 @@ class RagToolProvider(
                 DebugLog.w("AgoraVM", "GM RAG: local model not ready")
                 return@withContext emptyList()
             }
-            LlamaEngine.computeEmbedding(query, config.localFilePath)
+            LlamaEngine.computeEmbedding(
+                EmbeddingTextFormat.queryText(query, config.localFilePath),
+                config.localFilePath,
+            )
         } else {
             // Use the same credential precedence as the worker that built this model's cache.
             val apiKey = config.remoteApiKey.ifBlank { ctx.embeddingApiKey }
