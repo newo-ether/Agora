@@ -31,15 +31,10 @@ internal fun rememberDrawerPeer(visible: Boolean): com.newoether.agora.sync.Peer
 
 @Composable
 internal fun DrawerTrailingStatus(status: String?, indicator: DrawerConversationIndicator, tint: Color) {
-    val shared = !status.isNullOrBlank()
-    if (!shared) {
-        DrawerStatus(indicator, tint)
-        return
-    }
-    DrawerStatus(indicator, tint, besideSync = true)
+    DrawerStatus(indicator, tint)
+    if (status.isNullOrBlank()) return
     // Only the delivery glyph crossfades. A sync update must not restart the generation spinner.
-    val gap = if (indicator == DrawerConversationIndicator.NONE) 8.dp else 6.dp
-    IdentityLabelCrossfade(status, Modifier.padding(start = gap).size(16.dp)) { state ->
+    IdentityLabelCrossfade(status, Modifier.padding(start = 8.dp).size(16.dp)) { state ->
         val (glyph, color) = when (state) {
             "Synced" -> Icons.Rounded.CheckCircle to tint.copy(alpha = .65f)
             "Paused" -> Icons.Rounded.Pause to MaterialTheme.colorScheme.onSurfaceVariant

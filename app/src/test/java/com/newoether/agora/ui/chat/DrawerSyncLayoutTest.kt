@@ -35,11 +35,15 @@ class DrawerSyncLayoutTest {
         lateinit var synced: String
         lateinit var pending: String
         lateinit var unread: String
+        lateinit var question: String
+        lateinit var approval: String
         compose.setContent {
             MaterialTheme {
                 synced = stringResource(R.string.peer_synced)
                 pending = stringResource(R.string.peer_pending_chat)
                 unread = stringResource(R.string.conversation_unread_generation)
+                question = stringResource(R.string.interaction_ask_user)
+                approval = stringResource(R.string.interaction_approval)
                 Row(Modifier.width(300.dp)) {
                     Text("Title", Modifier.weight(1f))
                     DrawerTrailingStatus(status, indicator, Color.White)
@@ -55,18 +59,25 @@ class DrawerSyncLayoutTest {
         compose.runOnIdle { status = "Some chats pending" }
         assertEquals(width, titleWidth())
         assertEquals(right, icon(pending).right, 1f)
-        val gap = with(compose.density) { 6.dp.toPx() }
+        val gap = with(compose.density) { 8.dp.toPx() }
         compose.runOnIdle { indicator = DrawerConversationIndicator.UNREAD }
-        assertEquals(gap, icon(pending).left - icon(unread).right, 1f)
+        val center = icon(unread).center
         val unreadWidth = titleWidth()
         compose.runOnIdle { indicator = DrawerConversationIndicator.GENERATING }
         compose.waitForIdle()
         val spinner = compose.onNodeWithTag("DrawerGenerating", useUnmergedTree = true).fetchSemanticsNode()
         assertEquals(gap, icon(pending).left - spinner.boundsInRoot.right, 1f)
+        assertEquals(center.x, spinner.boundsInRoot.center.x, 1f)
+        assertEquals(center.y, spinner.boundsInRoot.center.y, 1f)
         val runningWidth = titleWidth()
+        assertEquals(unreadWidth, runningWidth)
         compose.runOnIdle { indicator = DrawerConversationIndicator.QUESTION }
+        assertEquals(center.x, icon(question).center.x, 1f)
+        assertEquals(runningWidth, titleWidth())
+        compose.runOnIdle { indicator = DrawerConversationIndicator.APPROVAL }
+        assertEquals(center.x, icon(approval).center.x, 1f)
         assertEquals(runningWidth, titleWidth())
         compose.runOnIdle { indicator = DrawerConversationIndicator.NONE; status = null }
-        org.junit.Assert.assertTrue(titleWidth() > width && width > unreadWidth && unreadWidth > runningWidth)
+        org.junit.Assert.assertTrue(titleWidth() > width && width > runningWidth)
     }
 }
