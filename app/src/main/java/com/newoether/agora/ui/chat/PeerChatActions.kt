@@ -27,7 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun NewChatSyncItem(draft: PeerNewChatScope, editable: Boolean, dismiss: () -> Unit) {
+internal fun NewChatSyncItem(draft: PeerNewChatScope, editable: Boolean) {
     val choice = draft.state.collectAsState().value ?: return
     ChatSyncItem(
         device = choice.device,
@@ -36,7 +36,6 @@ internal fun NewChatSyncItem(draft: PeerNewChatScope, editable: Boolean, dismiss
         label = if (choice.review) R.string.peer_local else R.string.peer_start,
     ) {
         draft.select(!choice.enabled, choice.device)
-        dismiss()
     }
 }
 
@@ -111,10 +110,7 @@ internal fun DrawerPeerActions(
         text = { Text(stringResource(if (shared) R.string.peer_stop else R.string.peer_start)) },
         leadingIcon = { Icon(if (shared) Icons.Rounded.SyncDisabled else SyncDesktopIcon, null) },
         enabled = enabled,
-        onClick = {
-            dismiss()
-            changeChatSync(viewModel, peer, id, shared, audience, error)
-        },
+        onClick = { changeChatSync(viewModel, peer, id, shared, audience, error) },
     )
     if (shared) AgoraDropdownMenuItem(
         text = { Text(stringResource(R.string.peer_details)) },

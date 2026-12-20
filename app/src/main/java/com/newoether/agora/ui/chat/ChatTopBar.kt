@@ -649,14 +649,12 @@ internal fun ChatTopBar(
                                 )
                                 if (moreMenuContent != null) moreMenuContent { moreMenuOpen = false } else {
                                 if (isNewChatMode && peerDraft != null) {
-                                    NewChatSyncItem(peerDraft, peerDraftEditable) { moreMenuOpen = false }
+                                    NewChatSyncItem(peerDraft, peerDraftEditable)
                                 } else if (hasConversationTarget && peerChat != null && peerChat.id == menuConversationId) {
                                     ChatSyncItem(peerChat.device, peerChat.shared, enabled = deleteEnabled) {
                                         if (latestMenuOpen && menuRequest != null && menuRequest === moreMenuRequest &&
                                             latestDeleteEnabled && menuConversationId == latestConversationId
                                         ) {
-                                            moreMenuOpen = false
-                                            moreMenuRequest = null
                                             peerChat.toggle()
                                         }
                                     }

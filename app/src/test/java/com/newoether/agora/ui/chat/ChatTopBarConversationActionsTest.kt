@@ -105,9 +105,10 @@ class ChatTopBarConversationActionsTest {
         compose.onNodeWithText("Desktop A").assertExists()
         compose.onNodeWithText(label(R.string.peer_start)).performClick()
         verify(exactly = 1) { scope.select(false, "Desktop A") }
+        state.value = NewChatSync(false, true, "Desktop A", false)
+        compose.onNodeWithText(label(R.string.peer_start)).assertIsOff()
         state.value = NewChatSync(true, false, "Desktop A", true)
         compose.onNodeWithText(label(R.string.peer_review)).assertDoesNotExist()
-        openMenu()
         compose.onNodeWithText(label(R.string.peer_local)).performClick()
         verify(exactly = 2) { scope.select(false, "Desktop A") }
     }
@@ -134,7 +135,8 @@ class ChatTopBarConversationActionsTest {
             openMenu()
             compose.onNodeWithText("Desktop A").assertExists()
             compose.onNodeWithText(label(R.string.peer_start)).assertIsOn().performClick()
-            compose.waitForIdle()
+            compose.onNodeWithText(label(R.string.system_prompt)).performClick()
+            compose.onNodeWithText("Desktop A").assertDoesNotExist()
             assertEquals(1, loads)
         }
     }
@@ -162,13 +164,13 @@ class ChatTopBarConversationActionsTest {
         openMenu()
         compose.onNodeWithText("Desktop A").assertExists()
         sync.assertIsOn().performClick()
-        openMenu()
         val stale = sync.assertIsOff().fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
         compose.runOnIdle { owner = "second" }
         sync.assertDoesNotExist()
         openMenu()
         compose.runOnIdle { stale() }
         sync.assertIsOff().performClick()
+        sync.assertIsOn()
         assertEquals(listOf("first", "second"), callbacks)
     }
 
