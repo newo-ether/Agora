@@ -52,6 +52,7 @@ function harness(name, extra = {}) {
   });
   const prepare = code => code.replace(/^import .*;\r?\n/gm, "").replace(/export /g, "");
   vm.runInContext(prepare(fs.readFileSync(new URL("../../main/assets/webui/tool-item.js", import.meta.url), "utf8")), context);
+  vm.runInContext(prepare(fs.readFileSync(new URL("../../main/assets/webui/material/crossfade.js", import.meta.url), "utf8")), context);
   vm.runInContext(prepare(source), context);
   const flush = () => {
     for (let passes = 0; passes < 10; passes++) {
@@ -348,7 +349,7 @@ for (const [component, field, values] of [
   ["SubagentTitle", "title", ["Alpha", "2 Subagents", "3 Subagents"]],
 ]) test(`${field} crossfades continue current opacity across rapid changes`, () => {
   const nodes = new Map(), animations = [];
-  const host = { children: [] };
+  const host = { children: [], closest: () => null };
   const f = harness(component, {
     getComputedStyle: node => ({ opacity: node.visible ?? node.style.opacity ?? "0" }),
     commit(tree) {

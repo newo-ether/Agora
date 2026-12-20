@@ -91,6 +91,8 @@ function harness(name, { state = chatState(), effects = false } = {}) {
       pin: (conversationId, enabled) => commands.push({ type: "pin", conversationId, enabled }),
       generateTitle: conversationId => commands.push({ type: "title", conversationId }),
       conversationSearch: query => commands.push({ type: "search", query }),
+      attachmentTarget: () => ({ seq: currentState.composer.seq }),
+      editorCommand: (type, changes, target) => commands.push({ type, ...changes, ...target }),
     },
   });
   for (const file of ["icons.js", "i18n.js", "menu.js", "shell-drawer.js", "shell-topbar.js",
@@ -385,6 +387,36 @@ test("drawer row actions still use their own ID and custom MoreMenu children rep
   assert.equal(requests.at(-1).anchor, anchor);
   const custom = h("button", { role: "menuitem" }, "Custom action");
   assert.deepEqual(menuItems(popup.render({ ...menu, children: custom })).map(item => text(item)), ["Custom action"]);
+});
+
+test("the new chat switch keeps the menu open and uses the displayed device and draft", () => {
+  const choice = { enabled: true, available: true, device: "Desktop · test" };
+  const s = shell(chatState({ openId: null, parentConversationId: null, generating: false,
+    composer: { seq: 7, phase: "IDLE", controls: {}, newChatSync: choice } }));
+  const top = topBar(s), popup = harness("MoreMenu");
+  popup.render(openMenu(top));
+  const toggle = popup.find(node => node.props.role === "menuitemcheckbox");
+  assert.ok(text(toggle).includes(choice.device));
+  assert.equal(toggle.props["aria-checked"], true);
+  toggle.props.onClick();
+  assert.deepEqual(top.commands, [{ type: "new_chat_sync", enabled: false, device: choice.device, seq: 7 }]);
+  top.render();
+  assert.equal(top.component("MoreMenu").props.expanded, true);
+});
+
+test("drawer delivery remains independent of active and unread indicators", () => {
+  const f = harness("ConversationRow");
+  const row = { id: "chat", title: "Chat", unread: true };
+  for (const [status, kind] of [["Syncing", "syncing"], ["Synced", "synced"], ["Paused", "paused"],
+    ["Sync blocked", "blocked"], ["Some chats pending", "pending"]]) {
+    f.render({ conversation: { ...row, generating: true, syncStatus: status } });
+    assert.equal(f.component("CircularProgress").props.size, 18);
+    assert.equal(f.component("DeliveryStatus").props.status, status);
+    assert.equal(f.value(`deliveryState("${status}")`), kind);
+  }
+  f.render({ conversation: row });
+  assert.equal(nodes(f.tree).filter(node => node.type?.name === "DeliveryStatus").length, 0);
+  assert.equal(nodes(f.tree).filter(node => node.props.class === "unread-dot").length, 1);
 });
 
 test("drawer row keeps generation ahead of unread and clears progress after activity ends", () => {

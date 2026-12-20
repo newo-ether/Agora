@@ -50,7 +50,9 @@ class WebUiConversationMenuTest {
         listOf(DrawerConversationRow("a", "Alpha", false, false), DrawerConversationRow("b", "Beta", false, false)),
     )
     private var binding: SyncRoot? = null
+    private val delivery = MutableStateFlow<Map<String, String>>(emptyMap())
     private val peer = mockk<PeerSyncService> {
+        every { chatStatuses } returns delivery
         every { pairId } returns "pair"
         every { audience } returns "Desktop · test"
         coEvery { managedChats() } answers { listOf(PeerRecord(checkNotNull(binding).root, "b", "Beta")) }
@@ -104,6 +106,20 @@ class WebUiConversationMenuTest {
 
     private val questions = com.newoether.agora.viewmodel.AskUserController()
     private val approval = com.newoether.agora.viewmodel.ShellConfirmationController(MutableStateFlow(true), {})
+
+    @Test
+    fun drawerUpdatesAndClearsDeliveryWithoutOpeningAConversation() = sync { _, received ->
+        received()
+        for (status in listOf("Pending", "Synced", "Paused", null)) {
+            delivery.value = if (status == null) emptyMap() else mapOf("b" to status)
+            val rows = received().last { it.type == "conversations" }["items"]!!.let {
+                kotlinx.serialization.json.Json.decodeFromJsonElement<List<WebConversation>>(it)
+            }
+            assertEquals(status, rows.single { it.id == "b" }.syncStatus)
+            assertEquals(null, rows.single { it.id == "a" }.syncStatus)
+        }
+        coVerify(exactly = 0) { session.open(any(), any()) }
+    }
 
     @Test
     fun drawerPublishesPendingInteractionsWithoutOpeningTheConversationAndClearsOnAnswer() = sync { _, received ->
