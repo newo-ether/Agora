@@ -71,7 +71,7 @@ those instances instead of building competing stacks.
 | `docs` | User-facing MkDocs documentation |
 
 There are two store flavors, `fdroid` and `play`. The application currently targets
-Android API 36, supports API 26 and newer, and builds arm64 native artifacts.
+Android API 36, supports API 29 and newer, and builds arm64 native artifacts.
 
 ## 3. State ownership
 

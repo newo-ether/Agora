@@ -1,6 +1,6 @@
 # Primeiros passos { #getting-started }
 
-Agora requer Android 8.0 ou posterior. Escolha um provedor hospedado ou um modelo local durante a configuração.
+Agora requer Android 10 ou posterior. Escolha um provedor hospedado ou um modelo local durante a configuração.
 
 ## Instalar { #install }
 

@@ -1,6 +1,6 @@
 # Erste Schritte { #getting-started }
 
-Agora benötigt Android 8.0 oder höher. Wählen Sie während der Einrichtung einen gehosteten Anbieter oder ein lokales Modell aus.
+Agora benötigt Android 10 oder höher. Wählen Sie während der Einrichtung einen gehosteten Anbieter oder ein lokales Modell aus.
 
 ## Installieren { #install }
 

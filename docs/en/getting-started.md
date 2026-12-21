@@ -1,6 +1,6 @@
 # Getting Started
 
-Agora runs on Android 8.0 or later. Choose a hosted provider or a local model during setup.
+Agora runs on Android 10 or later. Choose a hosted provider or a local model during setup.
 
 ## Install
 

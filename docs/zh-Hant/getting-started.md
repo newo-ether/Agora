@@ -1,6 +1,6 @@
 # 快速開始 { #getting-started }
 
-Agora 支援 Android 8.0 及更高版本。首次使用時可選擇線上服務商或本機模型。
+Agora 支援 Android 10 及更高版本。首次使用時可選擇線上服務商或本機模型。
 
 ## 安裝 { #install }
 

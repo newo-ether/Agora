@@ -34,7 +34,7 @@ android {
 
     defaultConfig {
         applicationId = "com.newoether.agora"
-        minSdk = 26
+        minSdk = 29
         targetSdk = 36
         versionCode = 42
         versionName = "2.4.0"

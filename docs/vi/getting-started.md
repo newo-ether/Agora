@@ -1,6 +1,6 @@
 # Bắt đầu { #getting-started }
 
-Agora yêu cầu Android 8.0 trở lên. Chọn một nhà cung cấp được lưu trữ hoặc một mô hình cục bộ trong khi thiết lập.
+Agora yêu cầu Android 10 trở lên. Chọn một nhà cung cấp được lưu trữ hoặc một mô hình cục bộ trong khi thiết lập.
 
 ## Cài đặt { #install }
 

@@ -1,6 +1,6 @@
 # Premiers pas { #getting-started }
 
-Agora nécessite Android 8.0 ou une version ultérieure. Choisissez un fournisseur hébergé ou un modèle local lors de la configuration.
+Agora nécessite Android 10 ou une version ultérieure. Choisissez un fournisseur hébergé ou un modèle local lors de la configuration.
 
 ## Installer { #install }
 

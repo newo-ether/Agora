@@ -7,7 +7,7 @@ plugins {
 android {
     namespace = "com.newoether.agora.provider.cloud"
     compileSdk = 36
-    defaultConfig { minSdk = 26 }
+    defaultConfig { minSdk = 29 }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
