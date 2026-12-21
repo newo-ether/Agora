@@ -1,6 +1,8 @@
 package com.newoether.agora.ui.chat
 
 import android.app.Application
+import android.view.View
+import android.view.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
@@ -12,11 +14,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.ui.chat.bottombar.ChatComposerLayout
@@ -36,9 +40,12 @@ import org.robolectric.annotation.GraphicsMode
 class ComposerRefocusTest {
     @get:Rule val compose = createComposeRule()
 
+    private lateinit var host: View
+
     private fun showComposer(field: TextFieldState) {
         compose.setContent {
             MaterialTheme {
+                host = LocalView.current
                 Box(Modifier.fillMaxSize().testTag("host").clearFocusOnTap()) {
                     ChatComposerLayout(
                         field, remember { FocusRequester() }, {}, false, false, {}, {},
@@ -68,6 +75,14 @@ class ComposerRefocusTest {
                 assertEquals(draft.length, field.selection.end)
             }
         }
+        // The next tap edits with the IME already open, including the native cursor handle.
+        compose.runOnIdle {
+            host.dispatchApplyWindowInsets(
+                WindowInsets.Builder().setVisible(WindowInsets.Type.ime(), true)
+                    .setInsets(WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, 200)).build(),
+            )
+        }
+        compose.waitForIdle()
         input.performTouchInput { click(Offset(36f, centerY)) }
         compose.runOnIdle { assertTrue(field.selection.end < draft.length) }
         compose.onAllNodes(isPopup()).assertCountEquals(1)
@@ -125,19 +140,45 @@ class ComposerRefocusTest {
             advanceEventTime(600L)
             click(Offset(30f, 14f))
         }
-        compose.onAllNodes(isPopup()).assertCountEquals(1)
+        compose.onAllNodes(isPopup()).assertCountEquals(0)
         compose.runOnIdle { assertTrue(field.selection.end < 40 && field.selection.end % 2 == 0) }
     }
 
     @Test
-    fun unfocusedTapOnEarlierLineKeepsNativeCaretPlacement() {
+    fun refocusOnEmojiPlacesCaretWithoutPopupWhileKeyboardIsHidden() {
+        val draft = "\uD83D\uDE00".repeat(20)
+        val field = TextFieldState(draft)
+        showComposer(field)
+        val input = compose.onNode(hasSetTextAction())
+        val results = mutableListOf<TextLayoutResult>()
+        input.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        val layout = results.single()
+        for (index in listOf(10, 4)) {
+            val cursor = layout.getCursorRect(index).center
+            input.performTouchInput {
+                advanceEventTime(600L)
+                click(cursor + Offset(14f, 8f))
+            }
+            input.assertIsFocused()
+            compose.runOnIdle {
+                assertEquals(draft, field.text.toString())
+                assertEquals(TextRange(index), field.selection)
+            }
+            compose.onAllNodes(isPopup()).assertCountEquals(0)
+            compose.onNodeWithTag("host").performTouchInput { click(bottomCenter - Offset(0f, 10f)) }
+            input.assertIsNotFocused()
+        }
+    }
+
+    @Test
+    fun unfocusedTapOnEarlierLinePlacesCaretOnTappedLine() {
         val field = TextFieldState("first line\nsecond line")
         showComposer(field)
         val input = compose.onNode(hasSetTextAction())
         input.performTouchInput { click(Offset(width - 80f, 12f)) }
         input.assertIsFocused()
-        compose.runOnIdle { assertTrue(field.selection.end <= "first line".length) }
-        compose.onAllNodes(isPopup()).assertCountEquals(1)
+        compose.runOnIdle { assertEquals(TextRange("first line".length), field.selection) }
+        compose.onAllNodes(isPopup()).assertCountEquals(0)
     }
 
     // Exercise native long-press selection before platform Magnifier was introduced.

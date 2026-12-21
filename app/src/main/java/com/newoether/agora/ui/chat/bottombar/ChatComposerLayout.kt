@@ -89,7 +89,12 @@ internal fun ChatComposerLayout(
 
         Box(modifier = Modifier.fillMaxWidth().then(if (isExpanded) Modifier.weight(1f) else Modifier).noOpBringIntoView()) {
             val refocus = remember { ComposerRefocus() }
-            val textTop = COMPOSER_TEXT_TOP_INSET - COMPOSER_HOST_TOP_PADDING
+            val textPadding = PaddingValues(
+                start = COMPOSER_TEXT_START_INSET - COMPOSER_HOST_SIDE_PADDING,
+                top = COMPOSER_TEXT_TOP_INSET - COMPOSER_HOST_TOP_PADDING,
+                end = 16.dp,
+                bottom = COMPOSER_TEXT_CONTROLS_GAP - CONTROLS_ROW_TOP_PADDING,
+            )
             TextField(
                 state = textFieldState,
                 onTextLayout = { refocus.layout = it },
@@ -101,8 +106,8 @@ internal fun ChatComposerLayout(
                     .fillMaxWidth()
                     .then(if (isExpanded) Modifier.fillMaxHeight() else Modifier)
                     .then(inputModifier)
-                    .refocusAtDraftEnd(
-                        refocus, textFieldState, focusRequester, scrollState, textTop,
+                    .refocusWithHiddenIme(
+                        refocus, textFieldState, focusRequester, scrollState, textPadding,
                         LocalSoftwareKeyboardController.current, WindowInsets.isImeVisible,
                     )
                     .focusRequester(focusRequester)
@@ -124,12 +129,7 @@ internal fun ChatComposerLayout(
                     )
                 },
                 lineLimits = TextFieldLineLimits.MultiLine(1, if (isExpanded) Int.MAX_VALUE else 6),
-                contentPadding = PaddingValues(
-                    start = COMPOSER_TEXT_START_INSET - COMPOSER_HOST_SIDE_PADDING,
-                    top = textTop,
-                    end = 16.dp,
-                    bottom = COMPOSER_TEXT_CONTROLS_GAP - CONTROLS_ROW_TOP_PADDING,
-                ),
+                contentPadding = textPadding,
                 colors = TextFieldDefaults.colors(
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
