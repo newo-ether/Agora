@@ -122,7 +122,26 @@ interface SyncHistoryDao : SyncLifecycleDao {
     @Query("UPDATE conversations SET todoJson=:todo, goalJson=:goal, dataChangedAt=max(dataChangedAt+1,:now) WHERE id=:id")
     suspend fun applyPlan(id: String, todo: String?, goal: String?, now: Long): Int
 
-    @Query("DELETE FROM sync_members WHERE root IN (SELECT root FROM sync_roots WHERE conversationId IS NULL)")
+    // A detached full tree keeps an owner link but no active grant. Both foreign keys
+    // disappear with the native conversation. The retired root itself remains a barrier.
+    @Query("""SELECT m.* FROM sync_members m JOIN sync_roots r USING(root)
+        WHERE r.conversationId IS NULL AND m.member=m.root AND r.full=1
+        AND (:id IS NULL OR m.conversationId=:id)""")
+    suspend fun detached(id: String? = null): List<SyncMembership>
+
+    @Query("DELETE FROM sync_members WHERE root=:root")
+    suspend fun dropFamilyBindings(root: String)
+
+    @Query("UPDATE sync_members SET root=:next,member=CASE WHEN member=:old THEN :next ELSE member END WHERE root=:old")
+    suspend fun moveMembers(old: String, next: String)
+
+    @Query("UPDATE sync_facts SET root=:next WHERE root=:old")
+    suspend fun moveFacts(old: String, next: String)
+
+    @Query("UPDATE sync_details SET root=:next WHERE root=:old")
+    suspend fun moveDetails(old: String, next: String)
+
+    @Query("DELETE FROM sync_members WHERE root IN (SELECT root FROM sync_roots WHERE conversationId IS NULL) AND root NOT IN (SELECT root FROM sync_members WHERE member=root)")
     suspend fun purgeRetiredMembers()
 
     @Query(FAMILY_STAMP + "pair = :pair" + FAMILY_REVISION +
@@ -160,7 +179,7 @@ interface SyncHistoryDao : SyncLifecycleDao {
     @Upsert
     suspend fun rememberDetails(details: List<SyncDetail>)
 
-    @Query("DELETE FROM sync_details WHERE root IN (SELECT root FROM sync_roots WHERE conversationId IS NULL)")
+    @Query("DELETE FROM sync_details WHERE root IN (SELECT root FROM sync_roots WHERE conversationId IS NULL) AND root NOT IN (SELECT root FROM sync_members WHERE member=root)")
     suspend fun purgeRetiredDetails()
 
     @Query("UPDATE sync_roots SET conversationId = NULL WHERE pair = :pair AND conversationId = :id")

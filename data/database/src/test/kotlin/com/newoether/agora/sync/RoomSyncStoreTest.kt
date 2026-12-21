@@ -52,6 +52,38 @@ class RoomSyncStoreTest {
         ),
     )
 
+    @Test fun pairAgainRecognizesOldCopyEvenOnReplay() = runBlocking {
+        for (both in listOf(false, true)) database().use { left -> database().use { right ->
+            val a = RoomSyncStore(left)
+            val b = RoomSyncStore(right)
+            val original = history().copy(full = true)
+            a.apply(pair, original)
+            b.apply(pair, original)
+            val source = a.shared(pair).keys.single()
+            val target = b.shared(pair).keys.single()
+            a.forget(pair)
+            b.forget(pair)
+            assertTrue(b.shared(pair).isEmpty())
+            assertTrue(runCatching { b.apply(pair, original) }.isFailure)
+            val newRoot = a.share(other, source)
+            assertFalse(newRoot == root)
+            if (both) assertEquals(newRoot, b.share(other, target))
+            repeat(2) { b.apply(other, a.export(other).single()) }
+            assertEquals(listOf(target), right.chatDao().getAllConversationIds().toList())
+            assertEquals(target, b.shared(other).keys.single())
+            assertEquals(2, b.export(other).single().messages.size)
+            a.forget(other)
+            b.forget(other)
+            val third = "a".repeat(64)
+            b.share(third, target)
+            a.apply(third, b.export(third).single())
+            assertEquals(source, a.shared(third).keys.single())
+            // Even identical Run IDs, title and bytes are not evidence of the same owner.
+            a.apply(third, original.copy(root = "e".repeat(64)))
+            assertEquals(2, left.chatDao().getAllConversationIds().size)
+        } }
+    }
+
     @Test fun migrationAndLocalOptInSurviveReopen() = runBlocking {
         var project = File(requireNotNull(System.getProperty("user.dir"))).absoluteFile
         while (!File(project, "app/schemas").isDirectory) project = requireNotNull(project.parentFile)
