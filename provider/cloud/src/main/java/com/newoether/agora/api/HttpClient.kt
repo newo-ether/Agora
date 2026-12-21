@@ -624,11 +624,17 @@ object HttpClient {
     fun getTextResponse(
         url: String,
         headers: Map<String, String> = emptyMap(),
+    ): TextResponse = getTextResponse(url, headers, callTimeoutMillis = null)
+
+    fun getTextResponse(
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+        callTimeoutMillis: Long? = null,
     ): TextResponse {
         guardCleartextCredentials(url, headers)
         val requestBuilder = Request.Builder().url(url).get()
         headers.forEach { (key, value) -> requestBuilder.addHeader(key, value) }
-        return executeBuffered(requestBuilder.build(), null) { response ->
+        return executeBuffered(requestBuilder.build(), callTimeoutMillis) { response ->
             TextResponse(
                 code = response.code,
                 body = response.body?.string().orEmpty(),

@@ -112,6 +112,8 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     )
                 )
 
+                SettingsHindsightGroup(viewModel)
+
                 SettingsGroup(
                     title = stringResource(R.string.memory_active_title),
                     items = listOf(
@@ -487,3 +489,4 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         )
     }
 }
+

@@ -16,6 +16,12 @@ fun SettingsRepository.setMcpToolsEnabled(enabled: Boolean) = scope.launch {
     settingsManager.saveMcpToolsEnabled(enabled)
 }
 
+/** Persists a newly configured server. */
+fun SettingsRepository.addMcpServer(server: McpServerConfig) =
+    scope.launch { settingsManager.saveMcpServers(mcpServers.value + server) }
+
+fun SettingsRepository.updateMcpServer(server: McpServerConfig) = replaceMcpServer(server)
+
 internal fun SettingsRepository.replaceMcpServer(server: McpServerConfig) = scope.launch {
     settingsManager.saveMcpServers(
         mcpServers.value.map { if (it.id == server.id) server else it },
