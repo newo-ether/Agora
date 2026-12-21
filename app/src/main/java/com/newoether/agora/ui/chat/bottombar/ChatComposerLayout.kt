@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,7 +20,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -33,7 +31,6 @@ import com.newoether.agora.ui.theme.ChatType
 import com.newoether.agora.util.noOpBringIntoView
 
 /** Shared composer drawing; callers own drafts, attachment work and submission. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatComposerLayout(
     textFieldState: TextFieldState,
@@ -88,16 +85,8 @@ internal fun ChatComposerLayout(
         attachmentContent()
 
         Box(modifier = Modifier.fillMaxWidth().then(if (isExpanded) Modifier.weight(1f) else Modifier).noOpBringIntoView()) {
-            val refocus = remember { ComposerRefocus() }
-            val textPadding = PaddingValues(
-                start = COMPOSER_TEXT_START_INSET - COMPOSER_HOST_SIDE_PADDING,
-                top = COMPOSER_TEXT_TOP_INSET - COMPOSER_HOST_TOP_PADDING,
-                end = 16.dp,
-                bottom = COMPOSER_TEXT_CONTROLS_GAP - CONTROLS_ROW_TOP_PADDING,
-            )
             TextField(
                 state = textFieldState,
-                onTextLayout = { refocus.layout = it },
                 scrollState = scrollState,
                 modifier = Modifier
                     // Any non-zero minimum replaces Material's 56 dp TextField minimum, which
@@ -106,13 +95,8 @@ internal fun ChatComposerLayout(
                     .fillMaxWidth()
                     .then(if (isExpanded) Modifier.fillMaxHeight() else Modifier)
                     .then(inputModifier)
-                    .refocusWithHiddenIme(
-                        refocus, textFieldState, focusRequester, scrollState, textPadding,
-                        LocalSoftwareKeyboardController.current, WindowInsets.isImeVisible,
-                    )
                     .focusRequester(focusRequester)
                     .onFocusChanged { focusState ->
-                        refocus.focused = focusState.isFocused
                         onInputFocusChanged(focusState.isFocused)
                     }
                     // The thumb starts level with the expand icon's top, below the 28 dp corner.
@@ -129,7 +113,12 @@ internal fun ChatComposerLayout(
                     )
                 },
                 lineLimits = TextFieldLineLimits.MultiLine(1, if (isExpanded) Int.MAX_VALUE else 6),
-                contentPadding = textPadding,
+                contentPadding = PaddingValues(
+                    start = COMPOSER_TEXT_START_INSET - COMPOSER_HOST_SIDE_PADDING,
+                    top = COMPOSER_TEXT_TOP_INSET - COMPOSER_HOST_TOP_PADDING,
+                    end = 16.dp,
+                    bottom = COMPOSER_TEXT_CONTROLS_GAP - CONTROLS_ROW_TOP_PADDING,
+                ),
                 colors = TextFieldDefaults.colors(
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
