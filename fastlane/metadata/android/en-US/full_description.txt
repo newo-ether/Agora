@@ -1,7 +1,7 @@
 Agora is an open-source BYOK Android LLM client. Conversations are stored on your device and model requests go directly to the provider or endpoint you configure.
 
 Features:
-* Nine provider types: OpenAI, Anthropic, Google Gemini, DeepSeek, Qwen/DashScope, OpenRouter, Groq, Ollama, and local GGUF models; custom OpenAI-compatible, Google, and Anthropic endpoints
+* Ten provider types: OpenAI, Anthropic, Google Gemini, DeepSeek, Qwen/DashScope, OpenRouter, Groq, Tinfoil, Ollama, and local GGUF models; custom OpenAI-compatible, Google, and Anthropic endpoints
 * Tree-structured conversations with editing, regeneration, and alternative branches
 * Token-budget context management and non-destructive Compact capsules
 * Agentic tools for web search, memory, conversation RAG, image generation, MCP servers, Tasks/Loops, and remote shell/file operations
