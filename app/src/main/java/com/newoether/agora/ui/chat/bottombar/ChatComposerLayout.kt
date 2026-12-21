@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,8 +86,11 @@ internal fun ChatComposerLayout(
         attachmentContent()
 
         Box(modifier = Modifier.fillMaxWidth().then(if (isExpanded) Modifier.weight(1f) else Modifier).noOpBringIntoView()) {
+            val refocus = remember { ComposerRefocus() }
+            val textTop = COMPOSER_TEXT_TOP_INSET - COMPOSER_HOST_TOP_PADDING
             TextField(
                 state = textFieldState,
+                onTextLayout = { refocus.layout = it },
                 scrollState = scrollState,
                 modifier = Modifier
                     // Any non-zero minimum replaces Material's 56 dp TextField minimum, which
@@ -95,8 +99,10 @@ internal fun ChatComposerLayout(
                     .fillMaxWidth()
                     .then(if (isExpanded) Modifier.fillMaxHeight() else Modifier)
                     .then(inputModifier)
+                    .refocusAtDraftEnd(refocus, textFieldState, focusRequester, scrollState, textTop)
                     .focusRequester(focusRequester)
                     .onFocusChanged { focusState ->
+                        refocus.focused = focusState.isFocused
                         onInputFocusChanged(focusState.isFocused)
                     }
                     // The thumb starts level with the expand icon's top, below the 28 dp corner.
@@ -115,7 +121,7 @@ internal fun ChatComposerLayout(
                 lineLimits = TextFieldLineLimits.MultiLine(1, if (isExpanded) Int.MAX_VALUE else 6),
                 contentPadding = PaddingValues(
                     start = COMPOSER_TEXT_START_INSET - COMPOSER_HOST_SIDE_PADDING,
-                    top = COMPOSER_TEXT_TOP_INSET - COMPOSER_HOST_TOP_PADDING,
+                    top = textTop,
                     end = 16.dp,
                     bottom = COMPOSER_TEXT_CONTROLS_GAP - CONTROLS_ROW_TOP_PADDING,
                 ),
