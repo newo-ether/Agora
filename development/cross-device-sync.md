@@ -11,7 +11,9 @@ The shared L1 design and logical cases live in the sibling checkout under
 `AgoraDesktop/development/sync-libraries.md` and
 `AgoraDesktop/development/sync-library-cases.json`. Consult those files
 at the matching review revision in paired checkouts. They own grants,
-state joins, field boundaries, deletion, receipts and rollout. This section
+state joins, field boundaries, deletion, receipts and rollout. The companion
+`AgoraDesktop/development/sync-library-implementation.md` describes the
+implemented wire format, test coverage and remaining gaps. This section
 defines Android integration. v5 remains conversation-only. A phone that
 has enabled a library for this pairing requests a signed v6 session. It
 never silently falls back to v5. Native Device Sync settings own the four
