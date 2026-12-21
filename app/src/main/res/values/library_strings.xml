@@ -5,9 +5,13 @@
     <string name="lib_active">Shared with paired device</string>
     <string name="lib_review">Choose the version to keep on both devices. Confirming deletion removes both copies.</string>
     <string name="lib_grant">Share with %1$s after approval on both devices? This includes %2$d local items (%3$d bytes), future edits by you and tools even in private chats, and confirmed deletions. Changes to selected prompts or Active Memory can affect future model requests. Both devices need the updated app.</string>
-    <string name="lib_stop">Stop syncing this category? Both devices keep their copies.</string>
+    <string name="lib_stop">Both devices keep their copies.</string>
     <string name="lib_new_title">New title (optional)</string>
     <string name="lib_new_file">Rename selected file (optional, .md)</string>
     <string name="lib_remove">Delete on both devices</string>
     <string name="lib_clear">Clear Active Memory on both devices</string>
+    <string name="lib_grant_title">Sync %1$s?</string>
+    <string name="lib_stop_title">Stop Syncing %1$s?</string>
+    <string name="lib_review_title">Apply Changes to %1$s?</string>
+    <string name="lib_sync">Sync</string>
 </resources>

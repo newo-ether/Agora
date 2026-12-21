@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import com.newoether.agora.R
 import com.newoether.agora.sync.LibraryReview
 import com.newoether.agora.sync.PeerSyncService
@@ -76,39 +77,69 @@ internal fun LibrarySettings(peer: PeerSyncService, pair: String) {
             )
         }
     })
-    if (error) AlertDialog(onDismissRequest = { error = false }, text = { Text(stringResource(R.string.peer_storage)) },
-        confirmButton = { TextButton({ error = false }) { Text(stringResource(R.string.cancel)) } })
+    if (error) {
+        AlertDialog(
+            onDismissRequest = { error = false },
+            title = { Text(stringResource(R.string.lib_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.peer_storage)) },
+            confirmButton = {
+                TextButton(onClick = { error = false }) { Text(stringResource(R.string.provider_close)) }
+            },
+        )
+        return
+    }
     if (confirm == 0) return
     val kind = confirm
     val current = review
     val size = details
     fun close() { confirm = 0; name = ""; pick = null; review = null }
-    AlertDialog(onDismissRequest = { close() }, title = { Text(labels[kind - 1]) }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            if (current != null) {
-                Text(stringResource(R.string.lib_review))
-                if (kind in 1..3) OutlinedTextField(name, { name = it }, singleLine = true,
-                    label = { Text(stringResource(if (kind == 1) R.string.lib_new_title else R.string.lib_new_file)) })
-                current.options.entries.forEachIndexed { index, (key, value) ->
-                    TextButton(onClick = { pick = key }) {
-                        Text((if (pick == key) "✓ " else "") + (index + 1) + " · " + value)
+    val title = when {
+        current != null -> R.string.lib_review_title
+        size != null -> R.string.lib_grant_title
+        else -> R.string.lib_stop_title
+    }
+    val action = when {
+        current != null -> R.string.save
+        size != null -> R.string.lib_sync
+        else -> R.string.peer_stop
+    }
+    AlertDialog(
+        onDismissRequest = { close() },
+        title = { Text(stringResource(title, labels[kind - 1]), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (current != null) {
+                    Text(stringResource(R.string.lib_review))
+                    if (kind in 1..3) OutlinedTextField(name, { name = it }, singleLine = true,
+                        label = { Text(stringResource(if (kind == 1) R.string.lib_new_title else R.string.lib_new_file)) })
+                    current.options.entries.forEachIndexed { index, (key, value) ->
+                        TextButton(onClick = { pick = key }) {
+                            Text((if (pick == key) "✓ " else "") + (index + 1) + " · " + value)
+                        }
+                    }
+                } else if (size != null) Text(stringResource(R.string.lib_grant, peer.audience.orEmpty(), size.first, size.second))
+                else Text(stringResource(R.string.lib_stop))
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = current == null || pick != null, onClick = {
+                val choice = pick
+                val rename = name
+                close()
+                perform {
+                    withContext(Dispatchers.IO) {
+                        check(pair == peer.pairId)
+                        if (current != null) grants.resolve(pair, kind, current, checkNotNull(choice), rename)
+                        else grants.set(pair, kind, size != null)
                     }
                 }
-            } else if (size != null) Text(stringResource(R.string.lib_grant, peer.audience.orEmpty(), size.first, size.second))
-            else Text(stringResource(R.string.lib_stop))
-        }
-    }, confirmButton = {
-        TextButton(enabled = current == null || pick != null, onClick = {
-            val choice = pick
-            val rename = name
-            close()
-            perform {
-                withContext(Dispatchers.IO) {
-                    check(pair == peer.pairId)
-                    if (current != null) grants.resolve(pair, kind, current, checkNotNull(choice), rename)
-                    else grants.set(pair, kind, size != null)
-                }
+            }) {
+                if (action == R.string.peer_stop) Text(stringResource(action), color = MaterialTheme.colorScheme.error)
+                else Text(stringResource(action))
             }
-        }) { Text(stringResource(R.string.save)) }
-    }, dismissButton = { TextButton({ close() }) { Text(stringResource(R.string.cancel)) } })
+        },
+        dismissButton = {
+            TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }

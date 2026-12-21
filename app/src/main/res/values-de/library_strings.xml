@@ -5,9 +5,13 @@
     <string name="lib_active">Mit gekoppeltem Gerät geteilt</string>
     <string name="lib_review">Wähle die Version für beide Geräte. Bestätigtes Löschen entfernt beide Kopien.</string>
     <string name="lib_grant">Nach Zustimmung beider Geräte %2$d lokale Einträge (%3$d Byte) mit %1$s teilen? Das umfasst künftige Änderungen durch dich und Tools auch in privaten Chats sowie bestätigte Löschungen. Ausgewählte Prompts und der aktive Speicher können künftige Modellanfragen beeinflussen. Aktualisiere beide Apps.</string>
-    <string name="lib_stop">Synchronisierung dieser Kategorie beenden? Beide Geräte behalten ihre Kopien.</string>
+    <string name="lib_stop">Beide Geräte behalten ihre Kopien.</string>
     <string name="lib_new_title">Neuer Titel (optional)</string>
     <string name="lib_new_file">Ausgewählte Datei umbenennen (optional, .md)</string>
     <string name="lib_remove">Auf beiden Geräten löschen</string>
     <string name="lib_clear">Aktiven Speicher auf beiden Geräten leeren</string>
+    <string name="lib_grant_title">%1$s synchronisieren?</string>
+    <string name="lib_stop_title">Synchronisierung beenden (%1$s)?</string>
+    <string name="lib_review_title">Änderungen übernehmen (%1$s)?</string>
+    <string name="lib_sync">Synchronisieren</string>
 </resources>

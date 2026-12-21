@@ -5,9 +5,13 @@
     <string name="lib_active">مشتركة مع الجهاز المقترن</string>
     <string name="lib_review">اختر النسخة التي تريد الاحتفاظ بها على الجهازين. يؤدي تأكيد الحذف إلى إزالة النسختين.</string>
     <string name="lib_grant">هل تريد مشاركة %2$d عنصرًا محليًا (%3$d بايت) مع %1$s بعد موافقة الجهازين؟ تشمل المشاركة التعديلات المستقبلية التي تجريها أنت والأدوات حتى في المحادثات الخاصة، وعمليات الحذف المؤكدة. قد تؤثر التعليمات المختارة والذاكرة النشطة في الطلبات المستقبلية للنموذج. حدّث التطبيق على الجهازين.</string>
-    <string name="lib_stop">هل تريد إيقاف مزامنة هذه الفئة؟ سيحتفظ الجهازان بنسختيهما.</string>
+    <string name="lib_stop">سيحتفظ الجهازان بنسختيهما.</string>
     <string name="lib_new_title">عنوان جديد (اختياري)</string>
     <string name="lib_new_file">إعادة تسمية الملف المحدد (اختياري، ‎.md)</string>
     <string name="lib_remove">الحذف من الجهازين</string>
     <string name="lib_clear">مسح الذاكرة النشطة على الجهازين</string>
+    <string name="lib_grant_title">هل تريد مزامنة %1$s؟</string>
+    <string name="lib_stop_title">هل تريد إيقاف مزامنة %1$s؟</string>
+    <string name="lib_review_title">هل تريد تطبيق التغييرات على %1$s؟</string>
+    <string name="lib_sync">مزامنة</string>
 </resources>

@@ -5,9 +5,13 @@
     <string name="lib_active">ペア設定した端末と共有中</string>
     <string name="lib_review">両端末に残すバージョンを選択してください。削除を確定すると両方のコピーが消えます。</string>
     <string name="lib_grant">両端末で承認後、%1$s とローカルの %2$d 件（%3$d バイト）を共有しますか？ 非公開チャットを含め、今後のユーザーやツールによる変更と確定した削除も共有します。選択中のプロンプトとアクティブメモリは今後のモデルへのリクエストに影響することがあります。両端末のアプリを更新してください。</string>
-    <string name="lib_stop">このカテゴリの同期を停止しますか？ 両端末のコピーは残ります。</string>
+    <string name="lib_stop">両端末のコピーは残ります。</string>
     <string name="lib_new_title">新しいタイトル（任意）</string>
     <string name="lib_new_file">ファイル名を変更（任意、.md）</string>
     <string name="lib_remove">両端末から削除</string>
     <string name="lib_clear">両端末のアクティブメモリを消去</string>
+    <string name="lib_grant_title">%1$s を同期しますか？</string>
+    <string name="lib_stop_title">%1$s の同期を停止しますか？</string>
+    <string name="lib_review_title">%1$s に変更を適用しますか？</string>
+    <string name="lib_sync">同期</string>
 </resources>

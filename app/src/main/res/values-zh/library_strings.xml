@@ -5,9 +5,13 @@
     <string name="lib_active">已与配对设备共享</string>
     <string name="lib_review">选择双端保留的版本。确认删除会移除两端副本。</string>
     <string name="lib_grant">双方同意后与 %1$s 共享本机 %2$d 项（%3$d 字节），包括日后你和工具在私人对话中的修改和已确认的删除。所选提示词和活跃记忆的更改可能影响后续模型请求。两台设备均需更新应用。</string>
-    <string name="lib_stop">停止同步这一类资料？两端保留已有副本。</string>
+    <string name="lib_stop">两端保留已有副本。</string>
     <string name="lib_new_title">新标题（可选）</string>
     <string name="lib_new_file">重命名所选文件（可选，.md）</string>
     <string name="lib_remove">从两端删除</string>
     <string name="lib_clear">清空两端活跃记忆</string>
+    <string name="lib_grant_title">同步%1$s？</string>
+    <string name="lib_stop_title">停止同步%1$s？</string>
+    <string name="lib_review_title">将更改应用到%1$s？</string>
+    <string name="lib_sync">同步</string>
 </resources>

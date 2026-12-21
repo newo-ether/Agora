@@ -5,9 +5,13 @@
     <string name="lib_active">페어링된 기기와 공유 중</string>
     <string name="lib_review">두 기기에 보관할 버전을 선택하세요. 삭제를 확인하면 양쪽 사본이 삭제됩니다.</string>
     <string name="lib_grant">두 기기에서 승인 후 %1$s 기기와 로컬 항목 %2$d개(%3$d바이트)를 공유할까요? 비공개 채팅을 포함해 사용자와 도구가 이후에 변경한 내용과 확인된 삭제도 공유됩니다. 선택한 프롬프트와 활성 메모리가 이후 모델 요청에 영향을 줄 수 있습니다. 두 기기의 앱을 업데이트하세요.</string>
-    <string name="lib_stop">이 카테고리의 동기화를 중지할까요? 각 기기의 사본은 유지됩니다.</string>
+    <string name="lib_stop">각 기기의 사본은 유지됩니다.</string>
     <string name="lib_new_title">새 제목(선택 사항)</string>
     <string name="lib_new_file">선택한 파일 이름 변경(선택 사항, .md)</string>
     <string name="lib_remove">두 기기에서 삭제</string>
     <string name="lib_clear">두 기기에서 활성 메모리 지우기</string>
+    <string name="lib_grant_title">%1$s 동기화를 시작할까요?</string>
+    <string name="lib_stop_title">%1$s 동기화를 중지할까요?</string>
+    <string name="lib_review_title">%1$s 변경 사항을 적용할까요?</string>
+    <string name="lib_sync">동기화</string>
 </resources>
