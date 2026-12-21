@@ -120,7 +120,10 @@ private fun FontSizeSlider(
         val write = pendingWrite
         write?.second?.join()
         if (pendingWrite != write) return@LaunchedEffect
-        if (write?.second?.isCancelled == true) gate.expectPersisted(persistedValue)
+        if (write?.second?.isCancelled == true) {
+            gate.cancelPendingWrite()
+            pendingWrite = null
+        }
         if (gate.reconcile(persistedValue)) pendingWrite = null
     }
     val valueText = formatValue(gate.displayed)

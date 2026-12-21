@@ -81,9 +81,11 @@ class FontScaleSettingsTest {
                 reverseDispatch = true
                 val writes = listOf(
                     fonts.setUiFontScalePercent(150),
+                    fonts.setCodeBlockFontSizeSp(20),
                     fonts.setChatFontScalePercent(80),
                     fonts.setUiFontScalePercent(100),
                     fonts.setChatFontScalePercent(130),
+                    fonts.setCodeBlockFontSizeSp(16),
                 )
                 reverseDispatch = false
                 queued.forEach { (context, block) -> delegate.dispatch(context, block) }
@@ -92,6 +94,7 @@ class FontScaleSettingsTest {
                 val saved = context.dataStore.data.first()
                 assertEquals(100, saved[UI_FONT_SCALE_PERCENT])
                 assertEquals(130, saved[CHAT_FONT_SCALE_PERCENT])
+                assertEquals(16, manager.codeBlockFontSizeSp.first())
             } finally {
                 job.cancelAndJoin()
             }

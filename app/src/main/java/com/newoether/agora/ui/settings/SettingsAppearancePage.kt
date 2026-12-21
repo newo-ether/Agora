@@ -40,7 +40,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.data.repository.setCodeBlockFontSizeSp
 import com.newoether.agora.model.ToolCallDisplayModes
 import com.newoether.agora.model.ThinkingSegmentDisplayModes
 import com.newoether.agora.ui.theme.ColorSchemePreset
@@ -501,7 +500,7 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         add {
                             CodeBlockFontSizeSlider(
                                 value = codeBlockFontSizeSp,
-                                onValueChange = viewModel.settings::setCodeBlockFontSizeSp,
+                                onValueChange = viewModel.settings.fontScales::setCodeBlockFontSizeSp,
                             )
                         }
                         add {

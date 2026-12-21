@@ -42,6 +42,18 @@ class PersistedSliderFeedbackGateTest {
         assertTrue(gate.reconcile(5))
     }
 
+    @Test
+    fun cancelledWriteDoesNotInterruptNewGesture() {
+        val gate = gate()
+        gate.expectPersisted(3)
+        gate.updateFromGesture(5f)
+        gate.cancelPendingWrite()
+        assertFalse(gate.reconcile(1))
+        assertEquals(5f, gate.displayed)
+        gate.expectPersisted(5)
+        assertTrue(gate.reconcile(5))
+    }
+
     private fun gate() = PersistedSliderFeedbackGate(
         initialPersisted = 1,
         toDisplay = Int::toFloat,

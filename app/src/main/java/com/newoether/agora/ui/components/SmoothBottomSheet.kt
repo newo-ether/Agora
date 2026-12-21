@@ -51,6 +51,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
+import com.newoether.agora.ui.theme.WithUiFontSize
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
@@ -412,14 +413,14 @@ internal fun SmoothBottomSheet(
                                         ),
                                 )
                             }
-                            header()
+                            WithUiFontSize { header() }
                         }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .nestedScroll(sheetScrollConnection),
-                            content = content,
+                            content = { WithUiFontSize { content() } },
                         )
                     }
                 }

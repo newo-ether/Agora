@@ -11,6 +11,10 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.newoether.agora.ui.motion.AgoraMotionPolicy
+import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
+import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -54,6 +58,27 @@ class AgoraDropdownMenuFontSizeTest {
             )
             AgoraExposedDropdownMenu(expanded = true, onDismissRequest = {}, content = content)
         }
+    }
+
+    @Test fun regularSheetUsesUiFont() = assertSheetFont(false)
+
+    @Test fun reducedMotionSheetUsesUiFont() = assertSheetFont(true)
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    private fun assertSheetFont(reduced: Boolean) = assertMenuUsesUiFont { content ->
+        CompositionLocalProvider(LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduced)) {
+            MotionAwareModalBottomSheet(onDismissRequest = {}, content = content)
+        }
+    }
+
+    @Test
+    fun smoothSheetUsesUiFontForHeaderAndBody() {
+        assertMenuUsesUiFont {
+            SmoothBottomSheet(
+                onDismissRequest = {}, contentAtTop = { true }, header = { SampleText("header") },
+            ) { SampleText("menu") }
+        }
+        assertEquals(textHeight("ui"), textHeight("header"))
     }
 
     private fun assertMenuUsesUiFont(menu: @Composable (@Composable ColumnScope.() -> Unit) -> Unit) {

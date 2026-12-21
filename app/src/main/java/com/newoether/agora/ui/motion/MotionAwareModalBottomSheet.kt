@@ -30,6 +30,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import com.newoether.agora.ui.components.BOTTOM_SHEET_SHAPE
 import com.newoether.agora.ui.components.BottomSheetMaxWidth
 import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
+import com.newoether.agora.ui.theme.WithUiFontSize
 
 /**
  * Uses Material's draggable sheet normally and an immediate, stationary sheet when motion is
@@ -52,7 +53,7 @@ fun MotionAwareModalBottomSheet(
             sheetState = sheetState,
             shape = BOTTOM_SHEET_SHAPE,
             containerColor = containerColor,
-            content = content,
+            content = { WithUiFontSize { content() } },
         )
         return
     }
@@ -109,7 +110,7 @@ fun MotionAwareModalBottomSheet(
                 contentColor = contentColorFor(containerColor),
             ) {
                 Column {
-                    content()
+                    WithUiFontSize { content() }
                 }
             }
         }
