@@ -1,0 +1,13 @@
+<resources>
+    <string name="lib_title">Bibliotecas</string>
+    <string name="lib_local">Somente neste dispositivo</string>
+    <string name="lib_wait">Aguardando aprovação do outro dispositivo</string>
+    <string name="lib_active">Compartilhado com o dispositivo pareado</string>
+    <string name="lib_review">Escolha a versão a manter nos dois dispositivos. Confirmar a exclusão remove as duas cópias.</string>
+    <string name="lib_grant">Compartilhar %2$d itens locais (%3$d bytes) com %1$s após aprovação nos dois dispositivos? Isso inclui alterações futuras suas e das ferramentas, mesmo em conversas privadas, e exclusões confirmadas. Os prompts selecionados e a memória ativa podem afetar solicitações futuras ao modelo. Atualize os dois aplicativos.</string>
+    <string name="lib_stop">Parar de sincronizar esta categoria? Os dois dispositivos manterão as cópias.</string>
+    <string name="lib_new_title">Novo título (opcional)</string>
+    <string name="lib_new_file">Renomear arquivo selecionado (opcional, .md)</string>
+    <string name="lib_remove">Excluir nos dois dispositivos</string>
+    <string name="lib_clear">Limpar memória ativa nos dois dispositivos</string>
+</resources>

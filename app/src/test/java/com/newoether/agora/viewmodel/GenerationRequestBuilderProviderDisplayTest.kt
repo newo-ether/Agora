@@ -782,8 +782,7 @@ internal class RequestBuilderFixture(
         every { ragManager.activeEmbeddingModel } returns MutableStateFlow(null)
         every { ragManager.resolveEmbeddingApiKey() } returns null
         coEvery { conversations.getConversation(any()) } returns null
-        every { memoryManager.getActiveMemory() } returns "active memory"
-        every { skillManager.catalog() } returns SKILL_CATALOG
+        stubLibraryProjection(memoryManager, skillManager)
 
         builder = GenerationRequestBuilder(
             settings = settings,

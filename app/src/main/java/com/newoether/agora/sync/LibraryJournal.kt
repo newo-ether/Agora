@@ -102,9 +102,42 @@ internal class LibraryJournal(val codec: LibraryCodec, val actor: Int, private v
         try { block() } catch (e: CancellationException) { throw e } catch (_: Exception) { failed = true }
     }
     fun reviews() = rows.values.filter { it.phase >= 2 }
+    // A receipt can outlive a private blob. Check a bounded rotating sample,
+    // keeping the full-body checksum off the normal idle polling path.
+    private var auditAfter = ""
+    private var nextDigest = ""
+    private var auditTime = 0L
+    private val repair = mutableSetOf<String>()
+    fun repairRequests(now: Long = System.nanoTime()): List<ByteArray> {
+        if (rows.isEmpty()) return emptyList()
+        val candidates = (rows.keys.filter { it > auditAfter } + rows.keys.filter { it <= auditAfter }).take(16)
+        val verify = auditTime == 0L || now - auditTime >= 60_000_000_000L
+        if (verify) nextDigest = rows.keys.firstOrNull { it > nextDigest } ?: rows.keys.first()
+        for (id in (candidates + listOfNotNull(nextDigest.takeIf { verify })).distinct()) {
+            val row = rows.getValue(id)
+            val healthy = runCatching {
+                for (ref in codec.refs(row.state)) {
+                    val file = codec.file(ref)
+                    check(file.isFile && file.length() == (libRef(ref)[1] as Int).toLong())
+                    if (verify && id == nextDigest || id in repair) codec.read(ref)
+                }
+            }.isSuccess
+            if (healthy) repair.remove(id) else repair.add(id)
+        }
+        if (verify) auditTime = now
+        auditAfter = candidates.last()
+        return repair.take(16).map { it.binary() }
+    }
+    fun reoffer(requested: Fields) {
+        require(requested.size <= 16)
+        for (entry in requested) {
+            val row = rows[bytes(entry).hex()] ?: continue
+            if (row.ack.isNotEmpty()) save(row.copy(ack = ""))
+        }
+    }
     fun page(): List<LibraryRow> {
         val last = if (cursor.exists()) cursor.readText() else ""
-        val dirty = rows.values.filter { it.phase != 1 && it.phase != 3 && it.ack != revision(it) }
+        val dirty = rows.values.filter { it.id !in repair && it.phase != 1 && it.phase != 3 && it.ack != revision(it) }
         return (dirty.filter { it.id > last } + dirty.filter { it.id <= last }).take(32)
     }
     fun advance(id: String) = libSave(cursor, id.toByteArray())

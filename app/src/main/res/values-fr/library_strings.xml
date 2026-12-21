@@ -1,0 +1,13 @@
+<resources>
+    <string name="lib_title">Bibliothèques</string>
+    <string name="lib_local">Cet appareil uniquement</string>
+    <string name="lib_wait">En attente de l’accord de l’autre appareil</string>
+    <string name="lib_active">Partagé avec l’appareil associé</string>
+    <string name="lib_review">Choisissez la version à conserver sur les deux appareils. La suppression confirmée efface les deux copies.</string>
+    <string name="lib_grant">Partager %2$d éléments locaux (%3$d octets) avec %1$s après accord des deux appareils ? Cela inclut les modifications futures de votre part et des outils, même dans les discussions privées, et les suppressions confirmées. Les instructions choisies et la mémoire active peuvent affecter les futures requêtes au modèle. Mettez à jour les deux applications.</string>
+    <string name="lib_stop">Arrêter la synchronisation de cette catégorie ? Les deux appareils conserveront leurs copies.</string>
+    <string name="lib_new_title">Nouveau titre (facultatif)</string>
+    <string name="lib_new_file">Renommer le fichier sélectionné (facultatif, .md)</string>
+    <string name="lib_remove">Supprimer sur les deux appareils</string>
+    <string name="lib_clear">Effacer la mémoire active sur les deux appareils</string>
+</resources>

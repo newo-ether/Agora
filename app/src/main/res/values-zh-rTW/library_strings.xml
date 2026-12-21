@@ -1,0 +1,13 @@
+<resources>
+    <string name="lib_title">資料庫</string>
+    <string name="lib_local">僅限本機</string>
+    <string name="lib_wait">等待另一台裝置確認</string>
+    <string name="lib_active">已與配對裝置共享</string>
+    <string name="lib_review">選擇兩端保留的版本。確認刪除會移除兩端副本。</string>
+    <string name="lib_grant">雙方同意後與 %1$s 共享本機 %2$d 個項目（%3$d 位元組），包括日後你和工具在私人對話中的修改和已確認的刪除。所選提示詞和使用中記憶的變更可能影響後續模型請求。兩台裝置都需更新應用程式。</string>
+    <string name="lib_stop">停止同步這個類別？兩端保留已有副本。</string>
+    <string name="lib_new_title">新標題（選填）</string>
+    <string name="lib_new_file">重新命名所選檔案（選填，.md）</string>
+    <string name="lib_remove">從兩端刪除</string>
+    <string name="lib_clear">清空兩端使用中的記憶</string>
+</resources>

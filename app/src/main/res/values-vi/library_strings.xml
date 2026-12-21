@@ -1,0 +1,13 @@
+<resources>
+    <string name="lib_title">Thư viện</string>
+    <string name="lib_local">Chỉ trên thiết bị này</string>
+    <string name="lib_wait">Đang chờ thiết bị kia xác nhận</string>
+    <string name="lib_active">Đã chia sẻ với thiết bị ghép nối</string>
+    <string name="lib_review">Chọn phiên bản giữ lại trên cả hai thiết bị. Xác nhận xóa sẽ xóa cả hai bản.</string>
+    <string name="lib_grant">Chia sẻ %2$d mục cục bộ (%3$d byte) với %1$s sau khi cả hai thiết bị đồng ý? Bao gồm các thay đổi sau này của bạn và công cụ kể cả trong trò chuyện riêng tư, cùng các lần xóa đã xác nhận. Lời nhắc đã chọn và bộ nhớ hoạt động có thể ảnh hưởng đến yêu cầu sau này gửi cho mô hình. Hãy cập nhật cả hai ứng dụng.</string>
+    <string name="lib_stop">Dừng đồng bộ danh mục này? Cả hai thiết bị giữ lại bản sao.</string>
+    <string name="lib_new_title">Tiêu đề mới (không bắt buộc)</string>
+    <string name="lib_new_file">Đổi tên tệp đã chọn (không bắt buộc, .md)</string>
+    <string name="lib_remove">Xóa trên cả hai thiết bị</string>
+    <string name="lib_clear">Xóa bộ nhớ hoạt động trên cả hai thiết bị</string>
+</resources>

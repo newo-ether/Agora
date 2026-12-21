@@ -32,6 +32,13 @@ internal class LibraryExchange(
         expect(reply[0], 0)
         val actor = if (peer.keys.id.hex() < peer.remoteId.hex()) 0 else 1
         val journals = grants.agree(peer.pair, actor, controls, fields(reply[1], 4))
+        for (j in journals) {
+            val scope = j.codec.scope
+            grants.guarded(j) { send(9, scope, j.repairRequests()) }
+            val request = fields(next(), 3)
+            expect(request.take(2), listOf(9, scope))
+            grants.guarded(j) { j.reoffer(fields(request[2])) }
+        }
         for (j in journals) offer(j)
         for (j in journals) receive(j)
     }

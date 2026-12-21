@@ -17,6 +17,8 @@ import kotlinx.coroutines.*
 internal fun LibrarySettings(peer: PeerSyncService, pair: String) {
     val grants = peer.libraries
     val scope = rememberCoroutineScope()
+    val deleteText = stringResource(R.string.lib_remove)
+    val clearText = stringResource(R.string.lib_clear)
     val labels = listOf(R.string.export_category_system_prompts, R.string.skills_title,
         R.string.memory_saved_title, R.string.memory_active_title).map { stringResource(it) }
     var statuses by remember(pair) { mutableStateOf(List(4) { 0 }) }
@@ -58,7 +60,7 @@ internal fun LibrarySettings(peer: PeerSyncService, pair: String) {
             SettingsItem(
                 modifier = Modifier.clickable {
                     if (status == 3) perform {
-                        review = withContext(Dispatchers.IO) { checkNotNull(grants.review(pair, kind)) }
+                        review = withContext(Dispatchers.IO) { checkNotNull(grants.review(pair, kind, deleteText, clearText)) }
                         confirm = kind
                     } else toggle()
                 },

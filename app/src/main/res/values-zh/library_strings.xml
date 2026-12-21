@@ -8,4 +8,6 @@
     <string name="lib_stop">停止同步这一类资料？两端保留已有副本。</string>
     <string name="lib_new_title">新标题（可选）</string>
     <string name="lib_new_file">重命名所选文件（可选，.md）</string>
+    <string name="lib_remove">从两端删除</string>
+    <string name="lib_clear">清空两端活跃记忆</string>
 </resources>
