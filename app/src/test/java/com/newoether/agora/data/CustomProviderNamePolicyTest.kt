@@ -19,6 +19,7 @@ class CustomProviderNamePolicyTest {
             Constants.PROVIDER_OPENCODE_ACCOUNT,
             Constants.PROVIDER_QWEN,
             Constants.PROVIDER_GROQ,
+            Constants.PROVIDER_TINFOIL,
             Constants.PROVIDER_OLLAMA,
             Constants.PROVIDER_OPEN_ROUTER,
             Constants.PROVIDER_OPENCODE_GO,

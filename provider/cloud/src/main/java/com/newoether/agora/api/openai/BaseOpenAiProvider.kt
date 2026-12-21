@@ -33,6 +33,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.Call
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -61,6 +62,14 @@ abstract class BaseOpenAiProvider : LlmProvider {
 
     /** Called at most once per request on HTTP 401; true replays it with fresh [authHeaders]. */
     protected open suspend fun reauthorize(config: ProviderConfig): Boolean = false
+
+    protected open suspend fun callFactory(config: ProviderConfig): Call.Factory? = null
+
+    protected open fun retryableTransportFailure(cause: Throwable): GenerationError? = null
+
+    protected open fun isFatalTransportFailure(cause: Throwable): Boolean = false
+
+    protected open fun mapTransportException(cause: Throwable): GenerationError? = null
 
     /** Transport choice; an endpoint that only speaks Responses forces it on. */
     protected open fun usesResponsesApi(config: ProviderConfig): Boolean = config.responsesApiEnabled
@@ -235,12 +244,32 @@ abstract class BaseOpenAiProvider : LlmProvider {
                     // so a single flaky connection became a hard failure. Nothing has streamed at
                     // this point, so replaying is always safe.
                     val handle = try {
+                        val transportCallFactory = callFactory(config)
                         if (streamingRequest != null) {
-                            HttpClient.streamPostBody(
+                            if (transportCallFactory != null) {
+                                HttpClient.streamPostBody(
+                                    endpointUrl,
+                                    streamingRequest.body,
+                                    headers,
+                                    streamingRequest.diagnosticJson,
+                                    scope = HttpClient.boundStreamScope(),
+                                    callClient = transportCallFactory,
+                                )
+                            } else {
+                                HttpClient.streamPostBody(
+                                    endpointUrl,
+                                    streamingRequest.body,
+                                    headers,
+                                    streamingRequest.diagnosticJson,
+                                )
+                            }
+                        } else if (transportCallFactory != null) {
+                            HttpClient.streamPost(
                                 endpointUrl,
-                                streamingRequest.body,
+                                requestBodyJson,
                                 headers,
-                                streamingRequest.diagnosticJson,
+                                scope = HttpClient.boundStreamScope(),
+                                callClient = transportCallFactory,
                             )
                         } else {
                             HttpClient.streamPost(endpointUrl, requestBodyJson, headers)
@@ -248,7 +277,8 @@ abstract class BaseOpenAiProvider : LlmProvider {
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        val retryable = e.asRetryableTransportError()
+                        if (isFatalTransportFailure(e)) throw e
+                        val retryable = retryableTransportFailure(e) ?: e.asRetryableTransportError()
                         if (retryable != null && attempt < maxAttempts) {
                             val retryDelayMs = retryDelayMillis(attempt)
                             DebugLog.w(
@@ -377,7 +407,10 @@ abstract class BaseOpenAiProvider : LlmProvider {
         } catch (e: UnknownHostException) {
             emit(StreamEvent.Error(GenerationError.Network(statusCode = 0, message = e.localizedMessage ?: "Unknown host")))
         } catch (e: Exception) {
-            if (currentCoroutineContext().isActive) {
+            val mapped = mapTransportException(e)
+            if (mapped != null) {
+                emit(StreamEvent.Error(mapped))
+            } else if (currentCoroutineContext().isActive) {
                 emit(StreamEvent.Error(GenerationError.Unknown(e)))
             }
         }
@@ -412,6 +445,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                 continue
             } catch (error: Exception) {
                 if (!currentCoroutineContext().isActive) break
+                if (isFatalTransportFailure(error)) throw error
                 responseBodyReadError = error.asRetryableResponseBodyReadError() ?: throw error
                 break
             } ?: break
@@ -562,6 +596,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                 continue
             } catch (e: Exception) {
                 if (!currentCoroutineContext().isActive) break
+                if (isFatalTransportFailure(e)) throw e
                 streamError = e.asRetryableResponseBodyReadError() ?: throw e
                 break
             } ?: break

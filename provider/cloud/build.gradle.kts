@@ -25,6 +25,7 @@ android {
 dependencies {
     api(project(":core:contracts"))
     api(libs.okhttp)
+    implementation(libs.tinfoil)
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("io.mockk:mockk:1.13.12")

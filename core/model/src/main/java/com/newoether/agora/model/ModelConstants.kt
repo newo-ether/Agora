@@ -21,5 +21,6 @@ object ModelConstants {
     const val PROVIDER_DEEPSEEK_ACCOUNT = "DeepSeek Account"
     const val PROVIDER_QWEN = "Qwen"
     const val PROVIDER_GROQ = "Groq"
+    const val PROVIDER_TINFOIL = "Tinfoil"
     const val PROVIDER_UNKNOWN = "Unknown"
 }

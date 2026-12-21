@@ -13,6 +13,7 @@ fun providerIcon(name: String): Int = when (name.lowercase()) {
     "deepseek", "deepseek account" -> R.drawable.provider_deepseek
     "qwen" -> R.drawable.provider_qwen
     "groq" -> R.drawable.provider_groq
+    "tinfoil" -> R.drawable.provider_tinfoil
     "ollama" -> R.drawable.provider_ollama
     "open router" -> R.drawable.provider_openrouter
     "opencode go", "opencode account" -> R.drawable.provider_opencode

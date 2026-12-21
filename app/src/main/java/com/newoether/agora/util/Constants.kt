@@ -80,6 +80,7 @@ object Constants {
     const val PROVIDER_DEEPSEEK = ModelConstants.PROVIDER_DEEPSEEK
     const val PROVIDER_QWEN = ModelConstants.PROVIDER_QWEN
     const val PROVIDER_GROQ = ModelConstants.PROVIDER_GROQ
+    const val PROVIDER_TINFOIL = ModelConstants.PROVIDER_TINFOIL
     const val PROVIDER_OPEN_ROUTER = ModelConstants.PROVIDER_OPEN_ROUTER
     const val PROVIDER_OPENCODE_GO = ModelConstants.PROVIDER_OPENCODE_GO
     const val PROVIDER_CHATGPT = ModelConstants.PROVIDER_CHATGPT
