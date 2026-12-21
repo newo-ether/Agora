@@ -31,7 +31,7 @@ private const val LIMIT = 1_048_576
 // Only the bounded deterministic CBOR types permitted by the sync contract.
 internal const val TREE_LIMIT = 16 * 1024 * 1024
 
-internal fun pack(value: Any?, tree: Boolean = false): ByteArray {
+internal fun pack(value: Any?, tree: Boolean = false, textLimit: Int = 4096): ByteArray {
     val limit = if (tree) TREE_LIMIT else LIMIT
     val output = ByteArrayOutputStream()
     var budget = if (tree) 128000 else 8192
@@ -62,9 +62,9 @@ internal fun pack(value: Any?, tree: Boolean = false): ByteArray {
                 output.write(item)
             }
             is String -> {
-                require(item.length <= 4096)
+                require(item.length <= textLimit)
                 val data = item.encodeToByteArray(throwOnInvalidSequence = true)
-                require(data.size <= 4096)
+                require(data.size <= textLimit)
                 head(3, data.size.toLong())
                 output.write(data)
             }
@@ -81,7 +81,7 @@ internal fun pack(value: Any?, tree: Boolean = false): ByteArray {
     return output.toByteArray()
 }
 
-internal fun unpack(data: ByteArray, tree: Boolean = false): Fields {
+internal fun unpack(data: ByteArray, tree: Boolean = false, textLimit: Int = 4096): Fields {
     require(data.size in 1..(if (tree) TREE_LIMIT else LIMIT))
     var cursor = 0
     var budget = if (tree) 128000 else 8192
@@ -112,7 +112,7 @@ internal fun unpack(data: ByteArray, tree: Boolean = false): Fields {
         }
         cursor += count
         if (type == 2) return data.copyOfRange(cursor - count, cursor)
-        require(count <= 4096)
+        require(count <= textLimit)
         return data.decodeToString(cursor - count, cursor, throwOnInvalidSequence = true)
     }
     val result = fields(read(0))
