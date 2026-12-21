@@ -21,6 +21,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -32,6 +33,7 @@ import com.newoether.agora.ui.theme.ChatType
 import com.newoether.agora.util.noOpBringIntoView
 
 /** Shared composer drawing; callers own drafts, attachment work and submission. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatComposerLayout(
     textFieldState: TextFieldState,
@@ -99,7 +101,10 @@ internal fun ChatComposerLayout(
                     .fillMaxWidth()
                     .then(if (isExpanded) Modifier.fillMaxHeight() else Modifier)
                     .then(inputModifier)
-                    .refocusAtDraftEnd(refocus, textFieldState, focusRequester, scrollState, textTop)
+                    .refocusAtDraftEnd(
+                        refocus, textFieldState, focusRequester, scrollState, textTop,
+                        LocalSoftwareKeyboardController.current, WindowInsets.isImeVisible,
+                    )
                     .focusRequester(focusRequester)
                     .onFocusChanged { focusState ->
                         refocus.focused = focusState.isFocused

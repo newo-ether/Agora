@@ -3,15 +3,22 @@ package com.newoether.agora.ui.chat
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.unit.dp
 import com.newoether.agora.ui.chat.bottombar.ChatComposerLayout
 import com.newoether.agora.ui.components.clearFocusOnTap
 import org.junit.Assert.assertEquals
@@ -64,6 +71,62 @@ class ComposerRefocusTest {
         input.performTouchInput { click(Offset(36f, centerY)) }
         compose.runOnIdle { assertTrue(field.selection.end < draft.length) }
         compose.onAllNodes(isPopup()).assertCountEquals(1)
+    }
+
+    @Test
+    fun wrappedEmojiReopensHiddenKeyboardWithoutLosingOrReselectingDraft() {
+        val field = TextFieldState()
+        var shows = 0
+        val keyboard = object : SoftwareKeyboardController {
+            override fun show() { shows++ }
+            override fun hide() {}
+        }
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboard) {
+                    Box(Modifier.fillMaxSize().testTag("host").clearFocusOnTap()) {
+                        ChatComposerLayout(
+                            field, remember { FocusRequester() }, {}, false, false, {}, {},
+                            modifier = Modifier.width(195.dp), controls = {},
+                        )
+                    }
+                }
+            }
+        }
+        val input = compose.onNode(hasSetTextAction())
+        input.performClick()
+        val emoji = "\uD83D\uDE00"
+        repeat(20) { input.performTextInput(emoji) }
+        val results = mutableListOf<TextLayoutResult>()
+        input.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        assertTrue("Expected wrapped emoji, got ${results.single().size}", results.single().lineCount > 1)
+        compose.onNodeWithTag("host").performTouchInput { click(bottomCenter - Offset(0f, 10f)) }
+        input.assertIsNotFocused()
+        input.performTouchInput { click(Offset(width - 16f, height - 8f)) }
+        input.assertIsFocused()
+        compose.onAllNodes(isPopup()).assertCountEquals(0)
+        // Back can dismiss the IME without changing Compose focus. This host has zero IME inset.
+        repeat(3) {
+            val before = shows
+            input.performTouchInput {
+                // Separate IME reopen gestures from native double-tap word selection.
+                advanceEventTime(600L)
+                click(Offset(width - 16f, height - 8f))
+            }
+            input.assertIsFocused()
+            compose.onAllNodes(isPopup()).assertCountEquals(0)
+            compose.runOnIdle {
+                assertEquals(before + 1, shows)
+                assertEquals(emoji.repeat(20), field.text.toString())
+                assertEquals(40, field.selection.end)
+            }
+        }
+        input.performTouchInput {
+            advanceEventTime(600L)
+            click(Offset(30f, 14f))
+        }
+        compose.onAllNodes(isPopup()).assertCountEquals(1)
+        compose.runOnIdle { assertTrue(field.selection.end < 40 && field.selection.end % 2 == 0) }
     }
 
     @Test

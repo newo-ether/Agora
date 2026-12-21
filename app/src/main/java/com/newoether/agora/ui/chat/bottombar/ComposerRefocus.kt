@@ -12,6 +12,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.unit.Dp
@@ -23,7 +24,7 @@ internal class ComposerRefocus {
     var layout: (() -> TextLayoutResult?)? = null
 
     fun atDraftEnd(field: TextFieldState, position: Offset): Boolean {
-        if (focused || !field.selection.collapsed || field.selection.end != field.text.length ||
+        if (!field.selection.collapsed || field.selection.end != field.text.length ||
             field.text.isEmpty() || field.composition != null
         ) return false
         val text = layout?.invoke() ?: return false
@@ -37,19 +38,24 @@ internal class ComposerRefocus {
     }
 }
 
-// A tap in empty space after an unchanged end caret only needs to restore focus.
+// Back can hide the IME while keeping the text field focused. In that case a tap
+// in empty space after the unchanged end caret only needs to reopen the keyboard.
 // Foundation's normal non-empty tap also creates an Android cursor-handle window.
-// Leave all editing gestures, including subsequent taps on the focused field, to it.
 internal fun Modifier.refocusAtDraftEnd(
     target: ComposerRefocus,
     field: TextFieldState,
     requester: FocusRequester,
     scroll: ScrollState,
     top: Dp,
-): Modifier = pointerInput(target, field, requester, scroll, top) {
+    keyboard: SoftwareKeyboardController?,
+    imeVisible: Boolean,
+): Modifier = pointerInput(target, field, requester, scroll, top, keyboard, imeVisible) {
     awaitEachGesture {
         val down = awaitFirstDown(pass = PointerEventPass.Initial)
-        if (down.type != PointerType.Touch || target.focused) return@awaitEachGesture
+        val hadFocus = target.focused
+        if (down.type != PointerType.Touch || (hadFocus && (imeVisible || keyboard == null))) {
+            return@awaitEachGesture
+        }
         val padding = Offset(
             (COMPOSER_TEXT_START_INSET - COMPOSER_HOST_SIDE_PADDING).toPx(),
             top.toPx() - scroll.value,
@@ -65,9 +71,15 @@ internal fun Modifier.refocusAtDraftEnd(
             if (!change.pressed) {
                 val bounds = Rect(0f, 0f, size.width.toFloat(), size.height.toFloat())
                 if (change.changedToUp() && change.position in bounds &&
-                    target.atDraftEnd(field, change.position - padding) &&
-                    requester.requestFocus()
-                ) change.consume()
+                    target.focused == hadFocus && target.atDraftEnd(field, change.position - padding)
+                ) {
+                    if (hadFocus) {
+                        keyboard?.show()
+                        change.consume()
+                    } else if (requester.requestFocus()) {
+                        change.consume()
+                    }
+                }
                 break
             }
         }
