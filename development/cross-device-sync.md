@@ -5,15 +5,36 @@ under AgoraDesktop development in crdt-sync.md, e2e-transport.md and
 sync-implementation-plan.md. The repository-local contract here owns Android
 integration. External agent sessions remain separate.
 
-## Library integration proposal
+## Library integration
 
 The shared L1 design and logical cases live in the sibling checkout under
 `AgoraDesktop/development/sync-libraries.md` and
 `AgoraDesktop/development/sync-library-cases.json`. Consult those files
 at the matching review revision in paired checkouts. They own grants,
 state joins, field boundaries, deletion, receipts and rollout. This section
-defines Android integration for review. The current v5 implementation below
-does not exchange these libraries.
+defines Android integration. v5 remains conversation-only. A phone that
+has enabled a library for this pairing requests a signed v6 session. It
+never silently falls back to v5. Native Device Sync settings own the four
+separate opt-ins. Local timestamps and file sizes are hints. Dots and
+durable receipt revisions alone determine causality and delivery.
+
+The fixture at app/src/test/resources/sync-library-cases.json is shared
+with Desktop. Both peers inject the same sorted names and descriptions,
+without loading file bodies into the catalog. Local access settings, Shell
+capabilities and provider-specific request projection stay in force.
+Cross-device provider cache hits are optional.
+
+### Re-pairing a retained conversation
+
+For full history, forgetting the device retires the root and preserves
+a detached local graph association while the native conversation survives.
+A new explicit share derives a fresh root from the new pair and former root
+using SHA-256 over UTF-8 `agora/1/relink/{pair}/{formerRoot}` in lowercase hex.
+The receiver rebinds an exact detached match transactionally. Both sides
+sharing at once compute the same new root. Old session traffic is rejected.
+Private additions require local sharing before outbound publication.
+There is no title or content heuristic, no retroactive merge of already
+duplicated records and no recreation of mappings discarded by older builds.
 
 | Android owner | Required integration before enabling L1 |
 | --- | --- |

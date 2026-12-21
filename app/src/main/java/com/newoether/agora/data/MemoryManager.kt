@@ -8,6 +8,16 @@ import java.io.File
 import java.io.IOException
 
 class MemoryManager(context: Context) {
+    @Volatile internal var activeBlocked = false
+    @Volatile internal var blockedPrompts: Set<String> = emptySet()
+    @Volatile internal var blockedNames: Set<String> = emptySet()
+    internal fun available(name: String): Boolean {
+        if (blockedNames.isEmpty()) return true
+        fun fold(value: String) = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFC).uppercase(java.util.Locale.ROOT)
+        val key = fold(if (name.endsWith(".md")) name else "$name.md")
+        return blockedNames.none { fold(it) == key }
+    }
+    internal var libraryMoved: ((String, String?) -> Unit)? = null
     private val memoryDir: File =
         File(context.filesDir, "memory_db").also { it.mkdirs() }
 
@@ -107,7 +117,7 @@ class MemoryManager(context: Context) {
     fun getMetaJson(): String = metadata.readJson()
 
     /** Read the index only. Keep descriptions on one line and prevent forged closing tags. */
-    fun catalog(): String = listFiles().joinToString("\n") { info ->
+    fun catalog(): String = listFiles().filter { available(it.name) }.joinToString("\n") { info ->
         val description = info.description.trim().takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
         "- " + (info.name + description)
             .replace('\n', ' ').replace('\r', ' ')
@@ -239,6 +249,7 @@ class MemoryManager(context: Context) {
         if (replacementContent != null || renamed || metadataChanged) {
             _catalogRevision.value += 1
         }
+        if (renamed) libraryMoved?.invoke(file.name, targetName)
         return if (replacementContent != null || renamed || metadataChanged) {
             "Updated ${target.name}"
         } else {
@@ -268,6 +279,7 @@ class MemoryManager(context: Context) {
             }
         }
         _catalogRevision.value += 1
+        libraryMoved?.invoke(file.name, null)
         return "Deleted ${file.name}"
     }
 

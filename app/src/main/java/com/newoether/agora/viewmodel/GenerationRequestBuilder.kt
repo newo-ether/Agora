@@ -674,6 +674,14 @@ class GenerationRequestBuilder(
             ?: conversation?.systemPromptId
             ?: promptSettings.activeSystemPromptId
         val entry = promptSettings.systemPrompts.find { it.id == targetPromptId }
+        check(targetPromptId !in memoryManager.blockedPrompts) { "Review the system prompt conflict before sending." }
+        if (memoryManager.activeBlocked && entry != null) {
+            check(sequenceOf(entry.resolvedSystemItems, entry.resolvedUserItems, entry.resolvedAssistantItems)
+                .flatten().none { it.value == PredefinedVariables.ACTIVE_MEMORY &&
+                    it.type == com.newoether.agora.data.PromptItemType.PREDEFINED }) {
+                "Review the Active Memory conflict before sending."
+            }
+        }
         // The active-memory access switch only governs the tools. The prompt always carries the
         // stored active memory so turning the tools off cannot erase context. It is frozen here,
         // once per Run, rather than re-read on every Provider pass.

@@ -1,0 +1,26 @@
+{
+  "profile": "L1 logical join cases",
+  "steps": [
+    "Each independent case starts with create A1. A2 and B1 each observe only A1.",
+    "An update supplies changed fields. Null deletes. A live marker retains the full post-write record.",
+    "Join A2 and B1 in both orders, duplicate and replay A1. Expect vector [2,1] and life dots [A2,B1].",
+    "expectedFields lists surviving dots, including empty registers. Template values refer to templates below."
+  ],
+  "templates": {
+    "P": [[[0,"Keep whitespace.\n"]],[[1,"prompt"]],[[1,"prompt"]]],
+    "U": [[[0,"Keep whitespace.\n"]],[[0,"Before "],[1,"prompt"]],[[1,"prompt"]]],
+    "S": [[[0,"New system"]],[[1,"prompt"]],[[1,"prompt"]]]
+  },
+  "cases": [
+    {"id":"rename-body","category":"memory","A1":{"name":"a.md","description":"old","body":"one"},"A2":{"name":"b.md"},"B1":{"body":"two"},"expectedProjection":"live","expectedFields":{"name":["A2"],"description":["A1"],"body":["B1"]}},
+    {"id":"skill-description-body","category":"skill","A1":{"name":"s.md","description":"old","body":"x"},"A2":{"description":"new"},"B1":{"body":"y"},"expectedProjection":"live","expectedFields":{"name":["A1"],"description":["A2"],"body":["B1"]}},
+    {"id":"delete-rename","category":"memory","A1":{"name":"a.md","description":"old","body":"one"},"A2":null,"B1":{"name":"b.md"},"expectedProjection":"recover","expectedFields":{"name":["B1"],"description":[],"body":[]}},
+    {"id":"edit-delete","category":"skill","A1":{"name":"a.md","description":"old","body":"one"},"A2":{"body":"two"},"B1":null,"expectedProjection":"recover","expectedFields":{"name":[],"description":[],"body":["A2"]}},
+    {"id":"delete-delete","category":"memory","A1":{"name":"a.md","description":"old","body":"one"},"A2":null,"B1":null,"expectedProjection":"deleted","expectedFields":{"name":[],"description":[],"body":[]}},
+    {"id":"same-bytes","category":"active","A1":{"body":"base"},"A2":{"body":"both"},"B1":{"body":"both"},"expectedProjection":"live","expectedFields":{"body":["A2","B1"]}},
+    {"id":"clear-patch","category":"active","A1":{"body":"base"},"A2":{"body":""},"B1":{"body":"BASE"},"expectedProjection":"review","expectedFields":{"body":["A2","B1"]}},
+    {"id":"two-appends","category":"active","A1":{"body":"base"},"A2":{"body":"base\nA"},"B1":{"body":"base\nB"},"expectedProjection":"review","expectedFields":{"body":["A2","B1"]}},
+    {"id":"title-wrapper","category":"prompt","A1":{"title":"a","template":"P"},"A2":{"title":"b"},"B1":{"template":"U"},"expectedProjection":"live","expectedFields":{"title":["A2"],"template":["B1"]}},
+    {"id":"two-roles","category":"prompt","A1":{"title":"a","template":"P"},"A2":{"template":"U"},"B1":{"template":"S"},"expectedProjection":"review","expectedFields":{"title":["A1"],"template":["A2","B1"]}}
+  ]
+}

@@ -123,7 +123,9 @@ class AppContainer(
     @Volatile
     private var processServicesStarted = false
     internal val peerSync by lazy {
-        com.newoether.agora.sync.PeerSyncService(appContext, database, appScope)
+        val root = java.io.File(appContext.noBackupFilesDir, "library-sync")
+        val owner = com.newoether.agora.sync.LibraryNative(appContext.filesDir, root, settingsManager, memoryManager, skillManager)
+        com.newoether.agora.sync.PeerSyncService(appContext, database, appScope, com.newoether.agora.sync.LibraryGrants(root, owner))
     }
 
     /** Starts necessary process work after the narrow conversation list has published. */

@@ -3,6 +3,7 @@ package com.newoether.agora.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -19,6 +20,12 @@ internal class SettingsSystemPromptStore(
 
     private fun read(prefs: Preferences): List<SystemPromptEntry> =
         json.decodeFromString(prefs[SYSTEM_PROMPTS_JSON] ?: "[]")
+
+    internal suspend fun snapshot() = read(dataStore.data.first())
+
+    internal suspend fun publish(transform: (List<SystemPromptEntry>) -> List<SystemPromptEntry>) {
+        dataStore.edit { prefs -> prefs[SYSTEM_PROMPTS_JSON] = json.encodeToString(transform(read(prefs))) }
+    }
 
     suspend fun save(prompts: List<SystemPromptEntry>) {
         dataStore.edit { it[SYSTEM_PROMPTS_JSON] = json.encodeToString(prompts) }

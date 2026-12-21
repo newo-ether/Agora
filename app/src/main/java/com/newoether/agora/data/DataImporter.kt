@@ -88,6 +88,13 @@ internal fun embeddingModelSemanticsChanged(
     EmbeddingModelType.LOCAL -> before.localFilePath != after.localFilePath
 }
 
+private suspend fun retireLibraryGrants(context: Context, categories: IntRange) {
+    val app = context.applicationContext as? com.newoether.agora.AgoraApplication ?: return
+    val service = app.requireContainer().peerSync
+    val pair = service.pairId ?: return
+    for (kind in categories) service.libraries.set(pair, kind, false)
+}
+
 class DataImporter(
     private val context: Context,
     private val database: ChatDatabase,
@@ -536,6 +543,7 @@ class DataImporter(
                 }
                 if (promptPlan != null) {
                     try {
+                        retireLibraryGrants(context, 1..1)
                         settingsManager.saveSystemPrompts(promptPlan.prompts)
                         systemPromptsImported = promptPlan.result.importedCount
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -597,6 +605,7 @@ class DataImporter(
                         val memEntries = opened.names()
                             .filter { it.startsWith("memories/") }
                             .mapNotNull { path -> opened.bytes(path)?.let { path to it.decodeToString() } }
+                        retireLibraryGrants(context, 2..4)
                         if (memDecision == ImportStrategy.REPLACE) {
                             memoryManager.listFiles().forEach { memoryManager.deleteFile(it.name) }
                             skillManager.listFiles().forEach { skillManager.deleteFile(it.name) }

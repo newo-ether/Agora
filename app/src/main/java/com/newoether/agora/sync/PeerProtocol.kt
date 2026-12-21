@@ -29,8 +29,8 @@ internal class PeerProtocol(
     private fun scope(root: ByteArray) = listOf(2, root, roster, empty, audience, false, empty, null)
     private fun want(a: ByteArray, b: ByteArray) = listOf(6, listOf(a, b).sortedBy { it.hex() })
 
-    fun authenticateSession() {
-        val hello = listOf(1, 5, 0, profile.owner, local, nonce(), roster)
+    fun authenticateSession(version: Int = 5): ByteArray {
+        val hello = listOf(1, version, 0, profile.owner, local, nonce(), roster)
         output.packet(hello)
         val reply = try {
             fields(input.packet(), 7)
@@ -38,13 +38,14 @@ internal class PeerProtocol(
             // Legacy authenticated listeners close immediately on an unsupported hello.
             throw PeerUpgradeRequired()
         }
-        if (reply[1] != 5L) throw PeerUpgradeRequired()
-        expect(reply, listOf(1, 5, 1, profile.owner, remote, bytes(reply[5]), roster))
+        if (reply[1] != version.toLong()) throw PeerUpgradeRequired()
+        expect(reply, listOf(1, version, 1, profile.owner, remote, bytes(reply[5]), roster))
         val session = hash(domain("session", hello, reply))
         output.packet(listOf(2, profile.keys.sign(domain("proof", session, 0))))
         val proof = fields(input.packet(), 2)
         expect(proof[0], 2)
         verify(bytes(profile.desktop[0]), domain("proof", session, 1), bytes(proof[1], 64))
+        return session
     }
 
     suspend fun sendRoots(

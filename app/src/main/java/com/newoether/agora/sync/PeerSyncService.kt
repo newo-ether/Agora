@@ -33,7 +33,9 @@ internal data class PeerSyncState(
     val comparison: String? = null,
 )
 
-internal class PeerSyncService(context: Context, database: ChatDatabase, private val scope: CoroutineScope) {
+internal class PeerSyncService(context: Context, database: ChatDatabase, private val scope: CoroutineScope,
+    val libraries: LibraryGrants,
+) {
     private val store = RoomSyncStore(database, context)
     private val lifecycle = PeerLifecycle(database, context)
     @Volatile private var delivery = PeerLifeDelivery()
@@ -99,6 +101,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 val stored = file.readFully().decodeToString()
                 require(SecretCrypto.isEncrypted(stored))
                 profile = PhoneProfile.load(Base64.getDecoder().decode(SecretCrypto.decrypt(stored)))
+                libraries.restore(checkNotNull(profile))
                 val enabled = setting.getBoolean("enabled", false)
                 mutableState.value = PeerSyncState(enabled, true, if (enabled) "Connecting" else "Paused")
                 observe(checkNotNull(profile))
@@ -265,7 +268,8 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 inventory = inventory,
                 offer = { root, known -> store.exportOffer(pair, root, known) { failures[root] = it } },
             )
-            protocol.authenticateSession()
+            val v6 = libraries.upgraded(pair)
+            val transcript = protocol.authenticateSession(if (v6) 6 else 5)
             val meta = PeerLifeProtocol(peer, tls.inputStream, tls.outputStream)
             val states = lifecycle.export(pair)
             val session = delivery
@@ -319,6 +323,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 check(lifecycle.canSyncRoot(pair, chat.root))
                 if (store.apply(pair, chat, allowPendingMedia = true)) changes.tryEmit(Unit)
             }, inventory.receipts, allowed)
+            if (v6) LibraryExchange(peer, tls.inputStream, tls.outputStream, libraries, transcript).exchange()
             sent && received && metadataSent && chatStatuses.value.values.all { it == "Synced" || it == "Paused" }
         }
     }
@@ -360,6 +365,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 previous?.join()
                 grants.withLock {
                     if (old != null) {
+                        libraries.forget(old.pair)
                         store.forget(old.pair, clearLocalTrash = true)
                         pruneIncoming(File(incoming, old.pair))
                     } else store.forgetLostIdentity()

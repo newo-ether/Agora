@@ -14,6 +14,9 @@ import org.junit.Test
 
 class MemoryToolProviderTest {
     private val memoryManager = mockk<MemoryManager> {
+        every { activeBlocked } returns false
+        every { blockedNames } returns emptySet()
+        every { available(any()) } returns true
         every { listFiles() } returns listOf(
             MemoryManager.MemoryFileInfo("notes.md", "My notes"),
             MemoryManager.MemoryFileInfo("data.json", "JSON data"),

@@ -1,0 +1,11 @@
+<resources>
+    <string name="lib_title">资料库</string>
+    <string name="lib_local">仅限本机</string>
+    <string name="lib_wait">等待另一台设备确认</string>
+    <string name="lib_active">已与配对设备共享</string>
+    <string name="lib_review">选择双端保留的版本。确认删除会移除两端副本。</string>
+    <string name="lib_grant">双方同意后与 %1$s 共享本机 %2$d 项（%3$d 字节），包括日后你和工具在私人对话中的修改和已确认的删除。所选提示词和活跃记忆的更改可能影响后续模型请求。两台设备均需更新应用。</string>
+    <string name="lib_stop">停止同步这一类资料？两端保留已有副本。</string>
+    <string name="lib_new_title">新标题（可选）</string>
+    <string name="lib_new_file">重命名所选文件（可选，.md）</string>
+</resources>

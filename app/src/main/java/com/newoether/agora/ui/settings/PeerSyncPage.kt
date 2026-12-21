@@ -112,6 +112,7 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     )
                 }))
             }
+            if (state.paired && audience != null) LibrarySettings(peer, audience)
             val code = state.comparison
             if (code != null) {
                 SettingsGroup(stringResource(R.string.peer_verify), items = listOf({
