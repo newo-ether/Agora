@@ -50,7 +50,9 @@ private fun String.sizeInBytes(max: Int): Int {
     return encodeToByteArray(throwOnInvalidSequence = true).size.also { require(it <= max) }
 }
 
-internal fun SyncChat.validate(allowPendingMedia: Boolean = false) {
+internal fun SyncChat.validate(
+    allowPendingMedia: Boolean = false, omittedBytes: Long = 0, bodySizes: MutableMap<String, Long>? = null,
+) {
     val timestampRange = 0L..253402300799999L
     val maxBytes = if (full) TREE_BYTES else MAX_BYTES
     require(validId(root) && runs.size in 1..(if (full) TREE_RUNS else MAX_RUNS))
@@ -60,7 +62,7 @@ internal fun SyncChat.validate(allowPendingMedia: Boolean = false) {
         validId(it.hash) && (it.size in 0..FILE_LIMIT || allowPendingMedia && it.path.isEmpty() && it.size == -1L)
     })
     require(blobs.distinctBy { it.hash }.size == blobs.size && blobs.sumOf { it.size.coerceAtLeast(0) } <= TOTAL_LIMIT)
-    var total = title.sizeInBytes(4096)
+    var total = title.sizeInBytes(4096) + omittedBytes
     for (member in members) {
         total += member.title.sizeInBytes(4096) + member.plan.sizeInBytes(1_000_000)
         require(total <= maxBytes)
@@ -82,8 +84,10 @@ internal fun SyncChat.validate(allowPendingMedia: Boolean = false) {
         require(message.role in 0..2 && message.status in 4..6)
         require(message.sequence >= 0 && positions.add(message.runId to message.sequence))
         require(full || message.detail == null)
+        val start = total
         total += message.text.sizeInBytes(maxBytes) + (message.model?.sizeInBytes(4096) ?: 0)
         total += message.detail?.sizeInBytes(1_500_000) ?: 0
+        bodySizes?.let { it[message.runId] = (it[message.runId] ?: 0L) + total - start }
         require(total <= maxBytes)
     }
     require(positions.mapTo(hashSetOf()) { it.first } == ids)

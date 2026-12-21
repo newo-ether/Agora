@@ -14,6 +14,7 @@ internal class RunCheckpoint(private val directory: File?, private val root: Str
     private val key = root.binary()
     private val limit = 512 * 1024
 
+    private var confirmedEntries: Map<String, RunJournal.Need>? = null
     private var confirmedEdit: ByteArray? = null
     fun matches(edit: ByteArray) = confirmedEdit?.contentEquals(edit) == true
 
@@ -33,12 +34,12 @@ internal class RunCheckpoint(private val directory: File?, private val root: Str
             fields(record[4]).also { require(it.size <= 4096) }.associate {
                 val row = fields(it, 3)
                 bytes(row[0]).hex() to RunJournal.Need(bytes(row[1]).hex(), row[2] as Long)
-            }.also { confirmedEdit = edit }
+            }.also { confirmedEdit = edit; confirmedEntries = it }
         } catch (_: IOException) { emptyMap() } catch (_: RuntimeException) { emptyMap() }
     }
 
     fun confirm(edit: ByteArray, entries: Map<String, RunJournal.Need>) {
-        if (matches(edit)) return
+        if (matches(edit) && confirmedEntries == entries) return
         val dir = directory ?: return
         try {
             if (!(dir.isDirectory || dir.mkdirs()) || Files.isSymbolicLink(dir.toPath())) return

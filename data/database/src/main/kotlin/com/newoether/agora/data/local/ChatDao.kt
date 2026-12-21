@@ -689,8 +689,24 @@ interface ChatDao :
     @Query("SELECT * FROM messages WHERE conversationId = :conversationId AND id IN (:ids)")
     fun observeMessagesByIds(conversationId: String, ids: List<String>): Flow<List<MessageEntity>>
 
+    @Query("""SELECT c.id AS conversationId,c.dataChangedAt AS backupAt,
+        coalesce(d.sharedAt,c.dataChangedAt) AS sharedAt FROM conversations c LEFT JOIN sync_draft_clock d
+        ON d.conversationId=c.id AND d.backupAt=c.dataChangedAt WHERE c.id=:id""")
+    suspend fun sharedClock(id: String): SyncDraftClock?
+
+    @Upsert
+    suspend fun saveDraftClock(clock: SyncDraftClock)
+
     @Query("UPDATE conversations SET draftText = :text, draftAttachments = :attachments, dataChangedAt = :at WHERE id = :id")
-    suspend fun updateDraft(id: String, text: String, attachments: String?, at: Long)
+    suspend fun writeDraft(id: String, text: String, attachments: String?, at: Long)
+
+    @Transaction
+    suspend fun updateDraft(id: String, text: String, attachments: String?, at: Long) {
+        val clock = sharedClock(id) ?: return
+        val next = maxOf(at, clock.backupAt + 1)
+        writeDraft(id, text, attachments, next)
+        saveDraftClock(clock.copy(backupAt = next))
+    }
 
     // Bulk export/import
     @Query("SELECT * FROM conversations WHERE $VISIBLE_CONVERSATION")

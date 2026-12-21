@@ -23,6 +23,28 @@ import org.robolectric.annotation.SQLiteMode
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class PeerInteropTest {
     @Test
+    fun acknowledgedAppend() = runBlocking {
+        RoomRunner("offers", "1".repeat(64)).use { room ->
+            val root = room.append("hello", "中🙂".repeat(32768))
+            val checkpoint = RunCheckpoint(room.incoming, root, sent = true)
+            val first = checkNotNull(room.store.exportOffer(room.pair, root, emptySet()))
+            val journal = RunJournal.capture(first.chat, offer = first)
+            journal.confirm(checkpoint, nonce())
+            room.reopen()
+            room.append("next", "reply", root)
+            val known = checkpoint.load()
+            val offer = checkNotNull(room.store.exportOffer(room.pair, root, known.keys))
+            check(offer.omitted.size == 1 && offer.chat.messages.size == 2)
+            val delta = RunJournal.capture(offer.chat, known = known, offer = offer)
+            check(delta.encodedCount == 1)
+            val complete = RunJournal.capture(room.snapshot(root))
+            check(complete.manifest().contentEquals(delta.manifest()))
+            val missing = delta.missing().single()
+            check(hash(complete.take(missing.hash)).hex() == missing.hash)
+        }
+    }
+
+    @Test
     fun pairForkRestartAndReplay() {
         val folder = System.getenv("AGORA_SYNC_LAB_DIR")
         assumeTrue(!folder.isNullOrBlank())
@@ -61,6 +83,9 @@ class PeerInteropTest {
                                 canReceiveFull = { defer != "sharing" && room.store.canReceiveFull(pair, it) },
                                 generationActive = { defer == "busy" || room.store.generationActive(pair, it) },
                                 inventory = inventory,
+                                offer = if (missing != null) null else { key, known ->
+                                    room.store.exportOffer(pair, key, known)
+                                },
                                 progress = { key, status -> if (status == "Synced") outgoing?.remove(key) },
                             )
                             protocol.authenticateSession()

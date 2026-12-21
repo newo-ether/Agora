@@ -16,6 +16,7 @@ internal class PeerProtocol(
     cached: suspend (String) -> SyncChat? = { null },
     private val canReceiveFull: suspend (String) -> Boolean = { false },
     private val inventory: PeerInventory = PeerInventory(),
+    private val offer: (suspend (String, Set<String>) -> SyncOffer?)? = null,
     private val generationActive: suspend (String) -> Boolean = { false },
 ) {
     private val media = PeerMedia(profile, input, output, staging, progress, cached)
@@ -54,17 +55,20 @@ internal class PeerProtocol(
     ): Boolean {
         var complete = roots.size <= PeerInventory.PAGE_SIZE
         for (key in inventory.page(roots)) {
-            val chat = read(key)
+            val checkpoint = RunCheckpoint(staging, key, sent = true)
+            val known = checkpoint.load()
+            val sparse = offer?.invoke(key, known.keys)
+            val chat = if (offer == null) read(key) else sparse?.chat
             if (chat == null || !allowed(chat.root)) {
                 progress(key, unavailable(key))
                 complete = false
                 continue
             }
             val root = chat.root.binary()
-            val checkpoint = RunCheckpoint(staging, chat.root, sent = true)
+            require(chat.root == key)
             val payload: ByteArray
             val journal = try {
-                RunJournal.capture(chat, checkpoint).also { payload = it.manifest() }
+                RunJournal.capture(chat, known = known, offer = sparse).also { payload = it.manifest() }
             } catch (_: IllegalArgumentException) {
                 progress(key, "Sync blocked")
                 complete = false
@@ -88,7 +92,10 @@ internal class PeerProtocol(
                 output.packet(listOf(7, scopeRecord))
                 output.packet(listOf(7, edit))
                 media.sendTree(id, payload) { allowed(key) }
-                response = media.serveChanges(chat, journal, id) { allowed(key) }
+                response = media.serveChanges(chat, journal, id, {
+                    require(allowed(key))
+                    RunJournal.capture(requireNotNull(read(key)))
+                }) { allowed(key) }
             }
             if (response.first() == 9L) {
                 val code = response[1] as Long

@@ -64,8 +64,7 @@ interface SyncLifecycleDao {
     @Query("SELECT substr(text,1,500) FROM messages WHERE conversationId = :id AND text != '' ORDER BY timestamp LIMIT 4")
     suspend fun preview(id: String): List<String>
 
-    @Query("SELECT s.conversationId, s.root, s.full, c.dataChangedAt FROM sync_roots s " +
-        "JOIN conversations c ON c.id = s.conversationId WHERE s.root = :root")
+    @Query(FAMILY_STAMP + "root = :root" + FAMILY_REVISION + "s.root = :root")
     suspend fun stamp(root: String): ShareStamp?
 
     @Upsert

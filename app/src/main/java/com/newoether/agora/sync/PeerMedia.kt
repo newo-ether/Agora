@@ -72,7 +72,12 @@ internal class PeerMedia(
         return body
     }
 
-    suspend fun serveChanges(chat: SyncChat, journal: RunJournal, edit: ByteArray, allowed: suspend () -> Boolean): Fields {
+    suspend fun serveChanges(
+        chat: SyncChat, journal: RunJournal, edit: ByteArray, reload: suspend () -> RunJournal,
+        allowed: suspend () -> Boolean,
+    ): Fields {
+        var repair: RunJournal? = null
+        val skipped = journal.missing().associateBy { it.hash }.toMutableMap()
         val files = chat.blobs.filter { it.path.isNotEmpty() }.associateBy { it.hash }.toMutableMap()
         while (true) {
             val request = input.packet()
@@ -82,7 +87,14 @@ internal class PeerMedia(
                 require(changes.size in 1..PeerInventory.PAGE_SIZE)
                 for (value in changes) {
                     val key = bytes(value)
-                    val data = journal.take(key.hex())
+                    val digest = key.hex()
+                    val data = if (journal.contains(digest)) journal.take(digest) else {
+                        // The peer may have lost a previously acknowledged Run. Authorize only
+                        // this manifest's original hash, once, after a fresh local read.
+                        val need = requireNotNull(skipped.remove(digest))
+                        val full = repair ?: reload().also { repair = it }
+                        full.take(digest).also { require(it.size.toLong() == need.length && hash(it).hex() == digest) }
+                    }
                     sendTree(key, data, allowed)
                 }
                 continue

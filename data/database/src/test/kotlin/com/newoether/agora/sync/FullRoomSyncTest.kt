@@ -18,6 +18,7 @@ import com.newoether.agora.model.sync.SyncMessage
 import com.newoether.agora.model.sync.SyncRun
 import java.io.File
 import java.security.MessageDigest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -73,6 +74,38 @@ class FullRoomSyncTest {
             block(db, RoomSyncStore(db, context))
         } finally {
             db.close()
+        }
+    }
+
+    @Test fun draftsAdvanceBackupOnlyAndAcknowledgedRunsSkipBodiesUntilAnEdit() = runBlocking {
+        exercise { db, store ->
+            val dao = db.chatDao()
+            val sync = db.syncHistoryDao()
+            com.newoether.agora.data.local.migration.installSyncInvalidation(db.openHelper.writableDatabase)
+            store.apply(pair, history().copy(full = true))
+            val id = store.full(pair).keys.single()
+            val before = checkNotNull(sync.stamp(root))
+            val first = checkNotNull(store.exportOffer(pair, root, emptySet()))
+            assertEquals("Hello", first.chat.messages.single().text)
+            val known = setOf(first.tokens.getValue(run))
+            repeat(4) { dao.updateDraft(id, "draft$it", null, before.dataChangedAt) }
+            assertEquals(before.dataChangedAt + 4, dao.getConversation(id)?.dataChangedAt)
+            assertEquals(before, sync.stamp(root))
+            assertEquals(before, sync.watchShares(pair).first().single())
+            val next = checkNotNull(RoomSyncStore(db, context).exportOffer(pair, root, known))
+            assertEquals(setOf(run), next.omitted)
+            assertTrue(next.chat.messages.isEmpty())
+            dao.touchConversationData(id, before.dataChangedAt)
+            assertNotEquals(before, sync.stamp(root))
+            val original = checkNotNull(dao.getMessage(sync.messages(id).single().id))
+            val changed = original.copy(text = "Edited")
+            runCatching { db.withTransaction { dao.upsertMessage(changed); error("rollback") } }
+            assertEquals(setOf(run), store.exportOffer(pair, root, known)?.omitted)
+            dao.upsertMessage(changed)
+            val fresh = checkNotNull(store.exportOffer(pair, root, known))
+            assertTrue(fresh.omitted.isEmpty())
+            assertEquals("Edited", fresh.chat.messages.single().text)
+            assertNotEquals(run, fresh.chat.runs.single().id)
         }
     }
 

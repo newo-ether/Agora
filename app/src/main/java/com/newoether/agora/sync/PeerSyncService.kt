@@ -263,6 +263,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 canReceiveFull = { store.canReceiveFull(pair, it) },
                 generationActive = { store.generationActive(pair, it) },
                 inventory = inventory,
+                offer = { root, known -> store.exportOffer(pair, root, known) { failures[root] = it } },
             )
             protocol.authenticateSession()
             val meta = PeerLifeProtocol(peer, tls.inputStream, tls.outputStream)

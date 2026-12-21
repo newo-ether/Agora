@@ -41,6 +41,7 @@ internal class RunJournal private constructor(private val root: String, private 
         checkpoint.confirm(edit, index)
     }
     fun record(key: String) = records.getValue(key).data()
+    fun contains(key: String) = key in records
     fun take(key: String) = requireNotNull(records.remove(key)).data()
     val available = mutableSetOf<String>()
     private val order = mutableListOf<Need>()
@@ -123,24 +124,35 @@ internal class RunJournal private constructor(private val root: String, private 
     }
 
     companion object {
-        fun capture(chat: SyncChat, checkpoint: RunCheckpoint? = null): RunJournal {
-            require(chat.full && chat.runs.size in 1..4096 && chat.messages.size in 1..8192)
+        fun capture(
+            chat: SyncChat, checkpoint: RunCheckpoint? = null,
+            known: Map<String, Need> = checkpoint?.load().orEmpty(), offer: SyncOffer? = null,
+        ): RunJournal {
+            require(chat.full && chat.runs.size in 1..4096 && chat.messages.size <= 8192)
             val journal = RunJournal(chat.root, chat.title)
             journal.members = chat.members.sortedBy { it.id }
             journal.snapshots.putAll(chat.snapshots)
-            val known = checkpoint?.load().orEmpty()
             val messages = chat.messages.sortedBy { it.id }.groupBy { it.runId }.toMutableMap()
             for (run in chat.runs.sortedBy { it.id }) {
+                val token = offer?.tokens?.get(run.id)
+                if (offer != null && run.id in offer.omitted) {
+                    val need = requireNotNull(known[token])
+                    journal.index[requireNotNull(token)] = need
+                    journal.order.add(need)
+                    journal.reused++
+                    continue
+                }
                 val revision = Revision(run, requireNotNull(messages.remove(run.id)))
                 require(revision.rows.sumOf {
                     it.text.length.toLong() + it.detail.orEmpty().length + it.model.orEmpty().length
                 } <= TREE_LIMIT)
-                val need = known[revision.stamp]?.also { journal.reused++ } ?: revision.data().let {
+                val stamp = token ?: revision.stamp
+                val need = known[stamp]?.also { journal.reused++ } ?: revision.data().let {
                     Need(hash(it).hex(), it.size.toLong())
                 }
                 require(journal.records.put(need.hash, revision) == null)
                 journal.order.add(need)
-                journal.index[revision.stamp] = need
+                journal.index[stamp] = need
             }
             require(messages.isEmpty())
             for (file in chat.blobs.sortedBy { it.hash }) {

@@ -96,7 +96,10 @@ data class SyncMessageRow(
     val planSnapshotJson: String? = null,
 )
 
-data class SyncRowKey(val id: String, val runId: String)
+data class SyncRowKey(
+    val id: String, val runId: String, val parentId: String?, val runSequence: Long,
+    val participant: Participant, val status: MessageStatus, val timestamp: Long,
+)
 
 data class ShareStamp(val conversationId: String, val root: String, val full: Boolean, val dataChangedAt: Long)
 
@@ -122,20 +125,15 @@ interface SyncHistoryDao : SyncLifecycleDao {
     @Query("DELETE FROM sync_members WHERE root IN (SELECT root FROM sync_roots WHERE conversationId IS NULL)")
     suspend fun purgeRetiredMembers()
 
-    @Query("""
-        WITH RECURSIVE family(grantRoot, ownerId) AS (
-            SELECT root, conversationId FROM sync_roots WHERE pair = :pair AND conversationId IS NOT NULL
-            UNION
-            SELECT family.grantRoot, child.id FROM family JOIN conversations child
-                ON child.parentConversationId = family.ownerId WHERE child.origin = 'subagent'
-        )
-        SELECT c.id AS conversationId, s.root, s.full,
-            (SELECT sum(owner.dataChangedAt) FROM family JOIN conversations owner ON owner.id = family.ownerId
-             WHERE family.grantRoot = s.root) AS dataChangedAt
-        FROM sync_roots s JOIN conversations c ON c.id = s.conversationId
-        WHERE s.pair = :pair AND $VISIBLE_ALIASED_CONVERSATION ORDER BY s.root
-    """)
+    @Query(FAMILY_STAMP + "pair = :pair" + FAMILY_REVISION +
+        "s.pair = :pair AND $VISIBLE_ALIASED_CONVERSATION ORDER BY s.root")
     fun watchShares(pair: String): kotlinx.coroutines.flow.Flow<List<ShareStamp>>
+
+    @Query("SELECT * FROM sync_run_hints WHERE root=:root")
+    suspend fun hints(root: String): List<SyncRunHint>
+
+    @Upsert
+    suspend fun saveHints(hints: List<SyncRunHint>)
 
     @Query("SELECT * FROM sync_roots WHERE pair = :pair AND conversationId IS NOT NULL " +
         "AND root NOT IN (SELECT root FROM sync_lifecycle WHERE mode NOT IN ('active','paused')) ORDER BY root")
@@ -245,7 +243,8 @@ interface SyncHistoryDao : SyncLifecycleDao {
     """)
     suspend fun mediaRows(id: String, ids: List<String>): List<SyncMessageRow>
 
-    @Query("SELECT id, runId FROM messages WHERE conversationId = :id ORDER BY id")
+    @Query("""SELECT id, runId, parentId, runSequence, participant, status, timestamp
+        FROM messages WHERE conversationId = :id ORDER BY id""")
     suspend fun rowKeys(id: String): List<SyncRowKey>
 
     @Query("SELECT * FROM sync_details WHERE root = :root AND localId IN (:ids)")

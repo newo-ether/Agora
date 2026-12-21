@@ -175,14 +175,31 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         root: String,
         allowPendingMedia: Boolean = false,
         failure: (String) -> Unit = {},
-    ): SyncChat? {
+    ): SyncChat? = export(pair, root, allowPendingMedia, null, failure)?.chat
+
+    suspend fun exportOffer(
+        pair: String, root: String, known: Set<String>, failure: (String) -> Unit = {},
+    ): SyncOffer? = try {
+        export(pair, root, true, OfferBuilder.create(database, root, known), failure)
+    } catch (_: RetryFull) {
+        export(pair, root, true, null, failure)
+    }
+
+    private suspend fun export(
+        pair: String, root: String, allowPendingMedia: Boolean, builder: OfferBuilder?, failure: (String) -> Unit,
+    ): SyncOffer? {
         require(validId(pair) && validId(root))
         return try {
             if (!isShared(pair, root)) return null
             val expected = sync.binding(root)?.takeIf { it.pair == pair && it.conversationId != null } ?: return null
-            val media = prepareLocal(expected.conversationId.takeIf { expected.full }, allowPendingMedia)
+            val offer = builder?.takeIf { expected.full }
+            val media = prepareLocal(expected.conversationId.takeIf { expected.full }, allowPendingMedia, offer?.skip.orEmpty())
             database.withTransaction {
-                if (sync.binding(root) == expected && isShared(pair, root)) snapshot(expected, media) else null
+                if (sync.binding(root) != expected || !isShared(pair, root)) return@withTransaction null
+                // Discovery is outside the transaction. Re-check before using any skipped row.
+                offer?.verify(database, root)
+                val chat = snapshot(expected, media, offer)
+                offer?.finish(database, chat) ?: SyncOffer(chat, emptyMap(), emptySet())
             }
         } catch (error: UnsupportedHistory) {
             failure(error.code)
@@ -196,14 +213,16 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         }
     }
 
-    internal suspend fun prepareLocal(id: String?, allowPendingMedia: Boolean = false): LocalMedia = withContext(Dispatchers.IO) {
+    internal suspend fun prepareLocal(
+        id: String?, allowPendingMedia: Boolean = false, skip: Set<String> = emptySet(),
+    ): LocalMedia = withContext(Dispatchers.IO) {
         val media = LocalMedia(context, allowPendingMedia)
         if (id != null) {
             val root = if (allowPendingMedia) sync.local(id)?.root else null
             for (chat in database.family(id)) {
                 if (chat.id != id && sync.messageCount(chat.id) == 0 && dao.getLiveRun(chat.id) == null) continue
                 preflight(chat.id, true)
-                for (page in sync.rowKeys(chat.id).chunked(16)) {
+                for (page in sync.rowKeys(chat.id).filterNot { it.runId in skip }.chunked(16)) {
                     try {
                         val candidates = sync.mediaRows(chat.id, page.map { it.id }).mapNotNull { row ->
                             val body = TreeContent.read(row)
@@ -234,14 +253,14 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         supported(full || sync.unsupportedCount(id) == 0)
     }
 
-    private suspend fun snapshot(binding: SyncRoot, media: LocalMedia): SyncChat {
+    private suspend fun snapshot(binding: SyncRoot, media: LocalMedia, offer: OfferBuilder? = null): SyncChat {
         val owner = checkNotNull(binding.conversationId)
         if (!binding.full) return snapshotMember(binding, media, false)
         val family = database.family(owner)
         val parts = family.map { chat ->
             if (chat.id != owner && sync.messageCount(chat.id) == 0 && dao.getLiveRun(chat.id) == null)
                 SyncChat(binding.root, chat.title, emptyList(), emptyList(), full = true)
-            else snapshotMember(binding.copy(conversationId = chat.id), media, chat.id != owner)
+            else snapshotMember(binding.copy(conversationId = chat.id), media, chat.id != owner, offer = offer)
         }
         val tree = parts.first().copy(
             runs = parts.flatMap { it.runs }.sortedBy { it.id },
@@ -250,13 +269,15 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             members = SyncFamily(database).capture(binding.root, family, parts),
             snapshots = parts.flatMap { it.snapshots.entries }.associate { it.key to it.value },
         )
-        tree.validate(media.allowPending)
+        tree.validate(media.allowPending, offer?.bytes ?: 0)
         tree.owners()
         tree.checkSnapshots()
         return tree
     }
 
-    private suspend fun snapshotMember(binding: SyncRoot, media: LocalMedia, child: Boolean, revised: Boolean = false): SyncChat {
+    private suspend fun snapshotMember(
+        binding: SyncRoot, media: LocalMedia, child: Boolean, revised: Boolean = false, offer: OfferBuilder? = null,
+    ): SyncChat {
         val id = checkNotNull(binding.conversationId)
         val conversation = dao.getConversation(id) ?: throw UnsupportedHistory()
         supported(conversation.taskId == null && if (child)
@@ -275,6 +296,13 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         val old = facts.associateBy { it.wireId }
         val runIds = localToWire(facts, RUN, runs.map { it.id })
         val messageIds = localToWire(facts, MESSAGE, messages.map { it.id })
+        offer?.mapRuns(runIds)
+        // Header-only rows stay internal to validation, never sent as message bodies.
+        val headers = messages.filter { offer != null && it.runId in offer.skip }.map { row ->
+            SyncMessage(messageIds.getValue(row.id), row.parentId?.let { messageIds[it] ?: throw RetryFull() },
+                runIds.getValue(row.runId), row.runSequence, row.participant.ordinal, row.status.ordinal,
+                row.timestamp, "", null, null)
+        }
         val snapshots = mutableMapOf<String, String>()
         val details = mutableListOf<SyncDetail>()
         val projections = mutableMapOf<String, SyncMessage>()
@@ -294,7 +322,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                     row.status.ordinal, row.startedAt, checkNotNull(row.endedAt),
                 )
             }.sortedBy { it.id },
-            messages.chunked(16).flatMap { page ->
+            (headers + messages.filterNot { offer != null && it.runId in offer.skip }.chunked(16).flatMap { page ->
                 val keys = page.map { it.id }
                 val previous = sync.pageDetails(binding.root, keys).associateBy { it.localId }
                 val rows = sync.pageRows(id, keys)
@@ -346,17 +374,20 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                     }
                     published
                 }
-            }.sortedBy { it.id },
+            }).sortedBy { it.id },
             full = binding.full,
             blobs = media.referenced(),
             snapshots = snapshots,
         )
         try {
-            result.validate(media.allowPending)
+            result.validate(media.allowPending, bodySizes = offer?.sizes)
         } catch (_: IllegalArgumentException) {
             throw UnsupportedHistory()
         }
-        val mapped = result.facts(runIds.invert(), messageIds.invert()).toSet()
+        val retained = headers.mapTo(hashSetOf()) { it.id }
+        val mapped = result.facts(runIds.invert(), messageIds.invert()).mapTo(hashSetOf()) {
+            if (it.wireId !in retained) it else old[it.wireId]?.copy(legacyDigest = null) ?: throw RetryFull()
+        }
         val currentFacts = facts.mapTo(hashSetOf()) { if (it.legacyDigest == null) it else it.copy(legacyDigest = null) }
         val additions = mapped - currentFacts
         val runByMessage = result.messages.associate { it.id to it.runId }
@@ -365,13 +396,15 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             if (fact.wireId in old || owner in old) edited.add(owner)
         }
         if (edited.isNotEmpty()) {
+            if (offer != null && offer.skip.isNotEmpty()) throw RetryFull()
             supported(binding.full && !revised)
             sync.reissue(result, facts, edited)
-            return snapshotMember(binding, media, child, revised = true)
+            return snapshotMember(binding, media, child, revised = true, offer = offer)
         }
         supported(binding.full || mapped.containsAll(currentFacts))
         if (additions.isNotEmpty()) sync.remember(additions.toList())
         if (details.isNotEmpty()) sync.rememberDetails(details)
+        offer?.collect(result, runIds.invert(), projections.keys)
         if (projections.isEmpty()) return result
         val projected = result.copy(messages = result.messages.map { projections[it.id] ?: it })
         projected.validate(media.allowPending)

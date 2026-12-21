@@ -100,16 +100,23 @@ class AttachmentReferenceWriteTest {
         }
     }
 
+    private fun removeSyncSchema(raw: androidx.sqlite.db.SupportSQLiteDatabase) {
+        raw.execSQL("DROP TRIGGER sync_clock_clear")
+        raw.execSQL("DROP TRIGGER sync_hint_run")
+        for (event in listOf("INSERT", "UPDATE", "DELETE")) {
+            raw.execSQL("DROP TRIGGER sync_hint_message_$event")
+        }
+        // Detail and identity triggers belong to tables removed below.
+        for (table in listOf("members", "lifecycle", "removed", "details", "facts", "roots", "draft_clock", "run_hints")) {
+            raw.execSQL("DROP TABLE sync_$table")
+        }
+    }
+
     @Test fun migratingTextGrantKeepsItsOwnerAndDoesNotExpandConsent() = runBlocking {
         val raw = database.openHelper.writableDatabase
         raw.beginTransaction()
         try {
-            raw.execSQL("DROP TABLE sync_members")
-            raw.execSQL("DROP TABLE sync_lifecycle")
-            raw.execSQL("DROP TABLE sync_removed")
-            raw.execSQL("DROP TABLE sync_details")
-            raw.execSQL("DROP TABLE sync_facts")
-            raw.execSQL("DROP TABLE sync_roots")
+            removeSyncSchema(raw)
             com.newoether.agora.data.local.migration.MIGRATION_52_53.migrate(raw)
             raw.execSQL("INSERT INTO sync_roots(root, pair, conversationId) VALUES('root', 'pair', 'owner')")
             raw.version = 53
@@ -148,12 +155,7 @@ class AttachmentReferenceWriteTest {
                 raw.execSQL("CREATE TRIGGER attachment_refs_${table}_update AFTER UPDATE OF ${columns.joinToString(",")} ON $table WHEN $changed BEGIN $mark END")
             }
             // The fixture starts from today's schema. The v45 installation had no sync tables.
-            raw.execSQL("DROP TABLE sync_members")
-            raw.execSQL("DROP TABLE sync_lifecycle")
-            raw.execSQL("DROP TABLE sync_removed")
-            raw.execSQL("DROP TABLE sync_details")
-            raw.execSQL("DROP TABLE sync_facts")
-            raw.execSQL("DROP TABLE sync_roots")
+            removeSyncSchema(raw)
             raw.version = 45
             raw.setTransactionSuccessful()
         } finally { raw.endTransaction() }

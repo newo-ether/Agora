@@ -20,7 +20,12 @@ class RoomRunner(name: String, val pair: String) : AutoCloseable {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     val incoming = java.io.File(context.noBackupFilesDir, "peer-incoming/$pair")
     private val file = "sync-test-${UUID.randomUUID()}-${name.filter(Char::isLetterOrDigit)}.db"
-    private fun open() = Room.databaseBuilder(context, ChatDatabase::class.java, file).build()
+    private fun open() = Room.databaseBuilder(context, ChatDatabase::class.java, file)
+        .addCallback(object : androidx.room.RoomDatabase.Callback() {
+            override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                com.newoether.agora.data.local.migration.installSyncInvalidation(db)
+            }
+        }).build()
     private var database = open()
     val lifecycle get() = PeerLifecycle(database, context)
 

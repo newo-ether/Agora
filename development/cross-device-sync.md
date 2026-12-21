@@ -56,7 +56,7 @@ witnesses covering descendants and Plan clocks for recovery.
 
 ## Current two-device profile
 
-Version 5 keeps Room schema 58 for member and Plan mappings and the shared generation inventory in AgoraDesktop
+Version 5 uses the mappings introduced in Room schema 58 for member and Plan mappings and the shared generation inventory in AgoraDesktop
 development/sync-text-prototype.md. Keep the pairing on upgrade, refuse
 incompatible sessions before writing and rebuild the frontier from Room
 after a restart. Persist independent title and pin candidates and retain
@@ -64,6 +64,16 @@ removal facts. A partial transfer cannot publish a dangling message. After
 the graph commits, missing attachments can be repaired independently.
 Schema 57 records file lengths and accepted legacy commitments. A known
 original may enrich an exact legacy projection without forking it.
+
+Room schema 59 separates the backup clock from the shared family revision for
+private draft saves. The sender can substitute a local per-Run token for the
+revision stamp only after validating a complete projection. Mutating a Run,
+message, stored detail or identity invalidates its token transactionally.
+Only a matching sent ACK permits skipping that body. Recheck graph headers,
+plans and grants. Re-read media, snapshot-bearing Runs and external tool
+dependencies. A fresh WANT can still request the original hash. Lost tokens,
+missing receipts and races fall back to ordinary projection. No token or
+draft enters the wire protocol.
 
 ### Version 5 history checkpoints
 
