@@ -22,7 +22,8 @@ import org.robolectric.annotation.Config
 class SettingsFontSizeSliderTest {
     @get:Rule val compose = createComposeRule()
 
-    private val persisted = mutableIntStateOf(100)
+    private val published = mutableIntStateOf(100)
+    private var saved = 100
     private val writes = mutableListOf<Int>()
     private val reversal = Job()
 
@@ -30,39 +31,75 @@ class SettingsFontSizeSliderTest {
     fun returningToPersistedSizeBeforeEchoWritesBothSelections() {
         returnToPersistedSizeBeforeEcho()
 
-        compose.runOnIdle { persisted.value = 150 }
+        compose.runOnIdle { published.intValue = 150 }
         assertSelectedSize(100)
-        compose.runOnIdle { reversal.complete() }
+        completeReversal()
         assertSelectedSize(100)
-        compose.runOnIdle { persisted.value = 100 }
+        compose.runOnIdle { published.intValue = 100 }
         assertSelectedSize(100)
+    }
+
+    @Test
+    fun completedReversalIgnoresLateIntermediateEcho() {
+        returnToPersistedSizeBeforeEcho()
+        completeReversal()
+
+        compose.runOnIdle { published.intValue = 150 }
+        assertSelectedSize(100)
+        compose.runOnIdle { published.intValue = 100 }
+        assertSelectedSize(100)
+    }
+
+    @Test
+    fun conflatedReversalAllowsRestoringTheIntermediateSize() {
+        returnToPersistedSizeBeforeEcho()
+        completeReversal()
+
+        compose.runOnIdle {
+            saved = 150
+            published.intValue = 150
+        }
+        assertSelectedSize(150)
     }
 
     @Test
     fun conflatedReversalDoesNotBlockLaterPersistedSize() {
         returnToPersistedSizeBeforeEcho()
 
-        compose.runOnIdle { reversal.complete() }
-        compose.waitForIdle()
-        compose.runOnIdle { persisted.value = 120 }
+        completeReversal()
+        compose.runOnIdle {
+            saved = 120
+            published.intValue = 120
+        }
         assertSelectedSize(120)
     }
 
     @Test
     fun cancelledReversalRestoresTheLastSavedSize() {
         returnToPersistedSizeBeforeEcho()
-        compose.runOnIdle { persisted.value = 150 }
+        compose.runOnIdle { published.intValue = 150 }
         assertSelectedSize(100)
         compose.runOnIdle { reversal.cancel() }
         assertSelectedSize(150)
     }
 
+    private fun completeReversal() {
+        compose.runOnIdle {
+            saved = 100
+            reversal.complete()
+        }
+        compose.waitForIdle()
+    }
+
     private fun returnToPersistedSizeBeforeEcho() {
         compose.setContent {
             MaterialTheme {
-                UiFontSizeSlider(persisted.intValue) { selected ->
+                UiFontSizeSlider(published.intValue, readCurrent = { saved }) { selected ->
                     writes += selected
-                    if (selected == 100) reversal else Job().apply { complete() }
+                    if (selected == 100) reversal else Job().apply {
+                        saved = selected
+                        complete()
+                    }
                 }
             }
         }

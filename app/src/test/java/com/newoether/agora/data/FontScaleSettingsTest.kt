@@ -95,6 +95,9 @@ class FontScaleSettingsTest {
                 assertEquals(100, saved[UI_FONT_SCALE_PERCENT])
                 assertEquals(130, saved[CHAT_FONT_SCALE_PERCENT])
                 assertEquals(16, manager.codeBlockFontSizeSp.first())
+                assertEquals(100, fonts.currentUiFontScalePercent())
+                assertEquals(130, fonts.currentChatFontScalePercent())
+                assertEquals(16, fonts.currentCodeBlockFontSizeSp())
             } finally {
                 job.cancelAndJoin()
             }

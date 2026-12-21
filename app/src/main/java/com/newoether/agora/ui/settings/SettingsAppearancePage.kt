@@ -500,6 +500,7 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         add {
                             CodeBlockFontSizeSlider(
                                 value = codeBlockFontSizeSp,
+                                readCurrent = viewModel.settings.fontScales::currentCodeBlockFontSizeSp,
                                 onValueChange = viewModel.settings.fontScales::setCodeBlockFontSizeSp,
                             )
                         }

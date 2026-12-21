@@ -3,6 +3,7 @@ package com.newoether.agora.data.repository
 import com.newoether.agora.data.DEFAULT_FONT_SCALE_PERCENT
 import com.newoether.agora.data.SettingsManager
 import com.newoether.agora.data.chatFontScalePercent
+import com.newoether.agora.data.codeBlockFontSizeSp
 import com.newoether.agora.data.saveChatFontScalePercent
 import com.newoether.agora.data.saveCodeBlockFontSizeSp
 import com.newoether.agora.data.saveUiFontScalePercent
@@ -10,6 +11,7 @@ import com.newoether.agora.data.uiFontScalePercent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,6 +25,10 @@ class FontScaleSettings internal constructor(
     val chatFontScalePercent = publication.hot(manager.chatFontScalePercent, DEFAULT_FONT_SCALE_PERCENT)
 
     private val writes = Mutex()
+
+    internal suspend fun currentUiFontScalePercent() = manager.uiFontScalePercent.first()
+    internal suspend fun currentChatFontScalePercent() = manager.chatFontScalePercent.first()
+    internal suspend fun currentCodeBlockFontSizeSp() = manager.codeBlockFontSizeSp.first()
 
     fun setUiFontScalePercent(percent: Int): Job = write { manager.saveUiFontScalePercent(percent) }
 

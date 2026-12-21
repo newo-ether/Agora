@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,13 +46,14 @@ import kotlinx.coroutines.Job
 @Composable
 internal fun UiFontSizeSlider(settings: SettingsRepository) {
     val value by settings.fontScales.uiFontScalePercent.collectAsState()
-    UiFontSizeSlider(value, settings.fontScales::setUiFontScalePercent)
+    UiFontSizeSlider(value, settings.fontScales::currentUiFontScalePercent, settings.fontScales::setUiFontScalePercent)
 }
 
 @Composable
-internal fun UiFontSizeSlider(value: Int, onValueChange: (Int) -> Job) {
+internal fun UiFontSizeSlider(value: Int, readCurrent: suspend () -> Int, onValueChange: (Int) -> Job) {
     FontSizeSlider(
         persistedValue = value,
+        readCurrent = readCurrent,
         onValueChange = onValueChange,
         presets = FONT_SCALE_PERCENT_PRESETS,
         icon = Icons.Rounded.TextFields,
@@ -66,6 +68,7 @@ internal fun ChatFontSizeSlider(settings: SettingsRepository) {
     val value by settings.fontScales.chatFontScalePercent.collectAsState()
     FontSizeSlider(
         persistedValue = value,
+        readCurrent = settings.fontScales::currentChatFontScalePercent,
         onValueChange = settings.fontScales::setChatFontScalePercent,
         presets = FONT_SCALE_PERCENT_PRESETS,
         icon = Icons.Rounded.Chat,
@@ -78,11 +81,13 @@ internal fun ChatFontSizeSlider(settings: SettingsRepository) {
 @Composable
 internal fun CodeBlockFontSizeSlider(
     value: Int,
+    readCurrent: suspend () -> Int,
     onValueChange: (Int) -> Job,
     modifier: Modifier = Modifier,
 ) {
     FontSizeSlider(
         persistedValue = normalizeCodeBlockFontSizeSp(value),
+        readCurrent = readCurrent,
         onValueChange = onValueChange,
         presets = CODE_BLOCK_FONT_SIZE_PRESETS,
         icon = Icons.Rounded.Code,
@@ -103,6 +108,7 @@ private fun fontScaleLabel(percent: Int): String {
 @Composable
 private fun FontSizeSlider(
     persistedValue: Int,
+    readCurrent: suspend () -> Int,
     onValueChange: (Int) -> Job,
     presets: List<Int>,
     icon: ImageVector,
@@ -114,17 +120,23 @@ private fun FontSizeSlider(
     val gate = remember {
         PersistedSliderFeedbackGate(initialPersisted = persistedValue, toDisplay = { it })
     }
+    var savedValue by remember { mutableIntStateOf(persistedValue) }
     var pendingWrite by remember { mutableStateOf<Pair<Int, Job>?>(null) }
     LaunchedEffect(persistedValue, pendingWrite) {
-        // A reversal can finish without a new StateFlow emission. Recheck on completion too.
         val write = pendingWrite
         write?.second?.join()
         if (pendingWrite != write) return@LaunchedEffect
-        if (write?.second?.isCancelled == true) {
-            gate.cancelPendingWrite()
-            pendingWrite = null
+        // A completed reversal can still receive the first write's echo. Check unexpected values against DataStore.
+        val current = when {
+            write != null && !write.second.isCancelled -> write.first
+            write == null && persistedValue == savedValue -> savedValue
+            else -> readCurrent()
         }
-        if (gate.reconcile(persistedValue)) pendingWrite = null
+        if (pendingWrite != write) return@LaunchedEffect
+        if (write?.second?.isCancelled == true) gate.cancelPendingWrite()
+        savedValue = current
+        pendingWrite = null
+        gate.reconcile(current)
     }
     val valueText = formatValue(gate.displayed)
 
@@ -162,8 +174,8 @@ private fun FontSizeSlider(
                     onValueChangeFinished = {
                         val selected = gate.displayed
                         val pending = pendingWrite
-                        if (pending == null && selected == persistedValue) {
-                            gate.settleWithoutWrite(persistedValue)
+                        if (pending == null && selected == savedValue) {
+                            gate.settleWithoutWrite(savedValue)
                         } else {
                             gate.expectPersisted(selected)
                             if (selected != pending?.first) pendingWrite = selected to onValueChange(selected)

@@ -176,6 +176,63 @@ class AssistantMessageLayoutRegressionTest {
     }
 
     @Test
+    fun emptyTranscriptionPromptsUseChatFontInBothTimelineModes() {
+        var uiScale by mutableIntStateOf(100)
+        var chatScale by mutableIntStateOf(100)
+        val grouped = ToolCallDisplayModes.GROUPED_TIMELINE
+        val modes = listOf(grouped, ToolCallDisplayModes.TIMELINE)
+        val message = ChatMessage(
+            id = "empty-transcription",
+            text = "Answer after transcription",
+            participant = Participant.MODEL,
+            segments = listOf(MessageSegment("transcription"), MessageSegment("answer", "Answer after transcription")),
+        )
+        compose.setContent {
+            CompositionLocalProvider(LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = true)) {
+                AgoraTheme(uiFontScalePercent = uiScale, chatFontScalePercent = chatScale) {
+                    Column(Modifier.width(360.dp)) {
+                        for (mode in modes) {
+                            Box(Modifier.testTag(mode)) {
+                                MessageItem(
+                                    message = message,
+                                    onEdit = { _, _ -> },
+                                    segmentAppearanceRegistry = remember { SegmentAppearanceRegistry() },
+                                    toolCallDisplayMode = mode,
+                                    thinkingSegmentDisplayMode = ThinkingSegmentDisplayModes.CARD,
+                                    showActions = false,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val prompts = modes.associateWith { mode ->
+            compose.onNode(
+                hasText("Image transcription is empty.") and hasAnyAncestor(hasTestTag(mode)),
+                useUnmergedTree = true,
+            )
+        }
+        prompts.getValue(grouped).assertDoesNotExist()
+        compose.onNode(
+            hasText(resources.getString(R.string.transcription_label)) and hasAnyAncestor(hasTestTag(grouped)),
+        ).performClick()
+        compose.waitForIdle()
+
+        val initial = prompts.mapValues { (_, prompt) -> textLineHeight(prompt) }
+        compose.runOnIdle { uiScale = 150 }
+        for ((mode, prompt) in prompts) {
+            assertEquals(mode, initial.getValue(mode), textLineHeight(prompt), 0f)
+        }
+
+        compose.runOnIdle { chatScale = 150 }
+        for ((mode, prompt) in prompts) {
+            assertTrue("Chat scale should grow the empty prompt in $mode", textLineHeight(prompt) > initial.getValue(mode))
+        }
+    }
+
+    @Test
     fun inlineEditorAndEditButtonsUseIndependentScales() {
         var uiScale by mutableIntStateOf(100)
         var chatScale by mutableIntStateOf(100)
