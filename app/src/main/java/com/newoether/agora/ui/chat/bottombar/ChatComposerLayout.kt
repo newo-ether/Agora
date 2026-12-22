@@ -69,7 +69,7 @@ internal fun ChatComposerLayout(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (isExpanded) Modifier.weight(1f) else Modifier)
+                    .weight(1f, fill = isExpanded)
                     .then(
                         if (allowSpatialTransitions) {
                             Modifier.animateContentSize(
