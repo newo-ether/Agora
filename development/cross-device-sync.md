@@ -24,6 +24,8 @@ For category stop and re-enable, follow the shared implementation record's
 “Retained identity across category grants” section. Only a unique, pair-local
 binding connects a prompt UUID or movable file handle to its shared object ID.
 Retain that ID across fresh bilateral grants, while resetting transfer state.
+A peer stop retires the agreement and leaves an enabled local switch waiting.
+Resume only after both sides accept the new contributions. A local stop stays off.
 Import and Forget invalidate the affected bindings. No archive carries them.
 
 The fixture at app/src/test/resources/sync-library-cases.json is shared

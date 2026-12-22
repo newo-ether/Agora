@@ -32,4 +32,5 @@
     <string name="lib_use_action">使用所選版本</string>
     <string name="lib_missing_here">本機已移除此項目。要在兩台裝置上保留它嗎？</string>
     <string name="lib_device">本機</string>
+    <string name="lib_auto_resume">只要本機保持開啟，對方重新開啟後就會自動恢復同步。</string>
 </resources>

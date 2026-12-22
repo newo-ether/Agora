@@ -32,4 +32,5 @@
     <string name="lib_use_action">선택 적용</string>
     <string name="lib_missing_here">이 기기에서 삭제되었습니다. 두 기기에 유지할까요?</string>
     <string name="lib_device">이 기기</string>
+    <string name="lib_auto_resume">두 기기에서 모두 켜면 동기화가 자동으로 재개됩니다.</string>
 </resources>

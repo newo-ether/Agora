@@ -58,7 +58,10 @@ class LibraryBindingsTest {
         assertTrue(a.agree(pair, 0, left, right).isEmpty())
         assertTrue(b.agree(pair, 1, right, left).isEmpty())
         assertNull(a.controls(pair)[1][1])
-        assertEquals(0, b.status(pair, 2))
+        assertEquals(1, b.status(pair, 2))
+        assertNull(b.controls(pair)[1][1])
+        assertFalse(bytes(right[1][0]).contentEquals(bytes(b.controls(pair)[1][0])))
+        assertTrue(runCatching { b.guarded(y) { y.scan() } }.isFailure)
         assertTrue(runCatching { a.guarded(x) { x.scan() } }.isFailure)
         source.files["handle"] = "renamed.md"
         val restarted = LibraryGrants(dir, source)

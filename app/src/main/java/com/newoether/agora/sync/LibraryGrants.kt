@@ -18,9 +18,11 @@ internal class LibraryGrants(private val root: File, private val owner: LibraryO
     suspend fun preview(kind: Int) = owner.items(kind).let { items ->
         items.size to items.sumOf { it.content().values.sumOf { bytes -> bytes.size.toLong() } }
     }
-    private fun retire(pair: String, kind: Int) {
+    private fun retire(pair: String, kind: Int, keepEnabled: Boolean = false) {
         val file = path(pair, kind)
-        if (file.exists()) check(file.delete())
+        // Replace the old agreement atomically so a peer stop cannot erase local intent.
+        if (keepEnabled) libSave(file, pack(listOf(nonce(), null)))
+        else if (file.exists()) check(file.delete())
         owner.isolate(kind, emptySet())
         cache.entries.removeAll { (_, journal) ->
             if (journal.codec.kind != kind || bytes(journal.codec.scope[1]).hex() != pair) false
@@ -72,7 +74,7 @@ internal class LibraryGrants(private val root: File, private val owner: LibraryO
             if (mine.isEmpty()) continue
             expect(read(pair, kind), mine)
             if (theirs.isEmpty() || mine[1] != null && !bytes(mine[1]).contentEquals(bytes(theirs[0]))) {
-                if (mine[1] != null) retire(pair, kind)
+                if (mine[1] != null) retire(pair, kind, keepEnabled = true)
                 continue
             }
             if (mine[1] == null) {

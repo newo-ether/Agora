@@ -121,8 +121,11 @@ internal fun LibrarySettings(peer: PeerSyncService, pair: String) {
         title = { Text(stringResource(title, labels[kind - 1]), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (size != null) Text(stringResource(R.string.lib_grant, peer.audience, size.first, size.second))
-                else Text(stringResource(R.string.lib_stop))
+                if (size != null) {
+                    Text(stringResource(R.string.lib_grant, peer.audience, size.first, size.second))
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.lib_auto_resume))
+                } else Text(stringResource(R.string.lib_stop))
             }
         },
         confirmButton = {

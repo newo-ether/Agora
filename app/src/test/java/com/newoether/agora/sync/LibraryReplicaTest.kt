@@ -114,7 +114,39 @@ class LibraryReplicaTest {
         a.set(pair, 4, true)
         assertTrue(runCatching { a.guarded(j) { j.scan() } }.isFailure)
         assertTrue(b.agree(pair, 1, b.controls(pair), a.controls(pair)).isEmpty())
-        assertEquals(0, b.status(pair, 4))
+        assertEquals(1, b.status(pair, 4))
+        assertNull(b.controls(pair)[3][1])
+    }
+
+    @Test fun peerWithdrawalDuringHandshakeKeepsOneStableProposalAcrossRestart() = runBlocking {
+        val directory = temp.newFolder()
+        var a = LibraryGrants(directory, Owner())
+        val b = LibraryGrants(temp.newFolder(), Owner())
+        val pair = nonce().hex()
+        a.set(pair, 4, true)
+        b.set(pair, 4, true)
+        val original = a.controls(pair)
+        assertTrue(a.agree(pair, 0, original, b.controls(pair)).isEmpty())
+        b.set(pair, 4, false)
+        assertTrue(a.agree(pair, 0, a.controls(pair), b.controls(pair)).isEmpty())
+        val pending = a.controls(pair)
+        assertFalse(bytes(original[3][0]).contentEquals(bytes(pending[3][0])))
+        assertNull(pending[3][1])
+        a = LibraryGrants(directory, Owner())
+        repeat(5) {
+            assertTrue(a.agree(pair, 0, a.controls(pair), b.controls(pair)).isEmpty())
+            assertArrayEquals(pack(pending), pack(a.controls(pair)))
+            assertEquals(1, a.status(pair, 4))
+            assertEquals(0, b.status(pair, 4))
+        }
+        b.set(pair, 4, true)
+        val right = b.controls(pair)
+        assertTrue(a.agree(pair, 0, pending, right).isEmpty())
+        assertTrue(b.agree(pair, 1, right, pending).isEmpty())
+        a.agree(pair, 0, a.controls(pair), b.controls(pair)).single()
+        assertEquals(2, a.status(pair, 4))
+        a.set(pair, 4, false)
+        assertEquals(0, a.status(pair, 4))
     }
 
     @Test fun nameCollisionAndRestartPreserveIndependentTemplates() = runBlocking {

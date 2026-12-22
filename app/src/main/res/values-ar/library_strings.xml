@@ -32,4 +32,5 @@
     <string name="lib_use_action">استخدام الإصدار</string>
     <string name="lib_missing_here">تمت الإزالة هنا. هل تريد الاحتفاظ به على كلا الجهازين؟</string>
     <string name="lib_device">هذا الجهاز</string>
+    <string name="lib_auto_resume">تُستأنف المزامنة تلقائيًا عندما تكون مفعّلة على كلا الجهازين.</string>
 </resources>

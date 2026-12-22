@@ -32,4 +32,5 @@
     <string name="lib_use_action">Usar versão</string>
     <string name="lib_missing_here">Removido aqui. Manter nos dois dispositivos?</string>
     <string name="lib_device">Este dispositivo</string>
+    <string name="lib_auto_resume">A sincronização é retomada automaticamente quando os dois dispositivos a ativam.</string>
 </resources>

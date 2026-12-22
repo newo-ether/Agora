@@ -32,4 +32,5 @@
     <string name="lib_use_action">Применить</string>
     <string name="lib_missing_here">Удалено здесь. Сохранить на обоих устройствах?</string>
     <string name="lib_device">Это устройство</string>
+    <string name="lib_auto_resume">Синхронизация возобновится автоматически, когда оба переключателя включены.</string>
 </resources>

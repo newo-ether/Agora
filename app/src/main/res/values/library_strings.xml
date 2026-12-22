@@ -32,4 +32,5 @@
     <string name="lib_use_action">Use version</string>
     <string name="lib_missing_here">Removed on this device. Keep it on both devices?</string>
     <string name="lib_device">This device</string>
+    <string name="lib_auto_resume">Sync resumes automatically whenever both switches are on.</string>
 </resources>

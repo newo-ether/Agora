@@ -32,4 +32,5 @@
     <string name="lib_use_action">Utiliser</string>
     <string name="lib_missing_here">Supprimé ici. Le conserver sur les deux appareils ?</string>
     <string name="lib_device">Cet appareil</string>
+    <string name="lib_auto_resume">La synchronisation reprend automatiquement quand les deux appareils l’activent.</string>
 </resources>

@@ -143,6 +143,8 @@ class PeerInteropTest {
                     // object and is reviewed once, even though the new clocks start empty.
                     for (category in 1..4) library.set(pair, category, false)
                     skills.editFile("desktop.md", newName = "offline.md")
+                    repeat(2) { round() }
+                    for (category in 1..4) check(library.status(pair, category) == 0)
                     send("replayed", "ok")
                     receive("regrant")
                     for (category in 1..4) library.set(pair, category, true)
@@ -159,6 +161,14 @@ class PeerInteropTest {
                     check(skills.listFiles().map { it.name }.toSet() == setOf("offline.md", "A.md"))
                     check(library.review(pair, 2) == null)
                     send("regranted", "ok")
+                    receive("desktop-stopped")
+                    repeat(2) { round() }
+                    for (category in 1..4) check(library.status(pair, category) == 1)
+                    send("phone-waiting", "ok")
+                    receive("desktop-enabled")
+                    repeat(3) { round() }
+                    for (category in 1..4) check(library.status(pair, category) == 2)
+                    send("both-active", "ok")
                 }
                 for (reason in listOf("sharing", "busy")) {
                     round(defer = reason)
