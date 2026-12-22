@@ -5,6 +5,7 @@ internal data class LibraryReview(
     val index: Int,
     val count: Int,
     val options: List<LibraryOption>,
+    val epoch: String = "",
 )
 
 internal enum class LibrarySource { LOCAL, PEER, BOTH, COPY }
@@ -46,7 +47,7 @@ internal fun LibraryJournal.describe(row: LibraryRow, index: Int, count: Int): L
         }
         LibraryOption(ref, source, fields)
     }.sortedBy { if (it.destructive) 10 else it.source.ordinal }
-    return LibraryReview(row, index, count, options)
+    return LibraryReview(row, index, count, options, codec.folder.name)
 }
 
 internal fun validLibraryRename(kind: Int, name: String) = when {

@@ -20,6 +20,12 @@ never silently falls back to v5. Native Device Sync settings own the four
 separate opt-ins. Local timestamps and file sizes are hints. Dots and
 durable receipt revisions alone determine causality and delivery.
 
+For category stop and re-enable, follow the shared implementation record's
+“Retained identity across category grants” section. Only a unique, pair-local
+binding connects a prompt UUID or movable file handle to its shared object ID.
+Retain that ID across fresh bilateral grants, while resetting transfer state.
+Import and Forget invalidate the affected bindings. No archive carries them.
+
 The fixture at app/src/test/resources/sync-library-cases.json is shared
 with Desktop. Both peers inject the same sorted names and descriptions,
 without loading file bodies into the catalog. Local access settings, Shell

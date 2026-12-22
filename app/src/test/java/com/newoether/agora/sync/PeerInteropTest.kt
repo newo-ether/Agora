@@ -138,6 +138,28 @@ class PeerInteropTest {
                         }
                     }
                 }
+                suspend fun regrant() {
+                    // Rotate grants while native copies survive. A rename belongs to the same
+                    // object and is reviewed once, even though the new clocks start empty.
+                    for (category in 1..4) library.set(pair, category, false)
+                    skills.editFile("desktop.md", newName = "offline.md")
+                    send("replayed", "ok")
+                    receive("regrant")
+                    for (category in 1..4) library.set(pair, category, true)
+                    repeat(4) { round() }
+                    check(settings.systemPromptStore.snapshot().count { it.title == "paired" } == 1)
+                    check(library.review(pair, 1) == null && library.review(pair, 3) == null)
+                    check(library.review(pair, 4) == null)
+                    val review = checkNotNull(library.review(pair, 2))
+                    check(review.count == 1)
+                    val renamed = review.options.single { it.name == "offline.md" }
+                    check(review.options.any { it.name == "desktop.md" })
+                    check(library.resolve(pair, 2, review, renamed.ref))
+                    repeat(2) { round() }
+                    check(skills.listFiles().map { it.name }.toSet() == setOf("offline.md", "A.md"))
+                    check(library.review(pair, 2) == null)
+                    send("regranted", "ok")
+                }
                 for (reason in listOf("sharing", "busy")) {
                     round(defer = reason)
                     check(root !in applied)
@@ -176,7 +198,7 @@ class PeerInteropTest {
                 room.reopen()
                 round()
                 room.verify(root, merged)
-                send("replayed", "ok")
+                regrant()
                 receive("reverse")
                 val another = room.append("手机发起的会话", "second answer")
                 room.addFamily(another)

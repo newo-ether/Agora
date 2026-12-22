@@ -38,7 +38,11 @@ internal class LibraryGrants(private val root: File, private val owner: LibraryO
             libSave(file, pack(listOf(nonce(), null)))
         } else if (!enabled) retire(pair, kind)
     }
-    suspend fun forget(pair: String) { for (i in 1..4) set(pair, i, false) }
+    suspend fun invalidate(pair: String, kind: Int) = fence.withLock {
+        retire(pair, kind)
+        LibraryBindings.reset(marker(pair).parentFile!!, kind)
+    }
+    suspend fun forget(pair: String) { for (i in 1..4) invalidate(pair, i) }
     private fun matches(pair: String, epoch: Fields, actor: Int): Boolean {
         val grant = read(pair, (epoch[2] as Number).toInt())
         return grant.isNotEmpty() && bytes(grant[0]).contentEquals(bytes(epoch[3 + actor])) &&
@@ -47,7 +51,10 @@ internal class LibraryGrants(private val root: File, private val owner: LibraryO
     private fun journal(pair: String, actor: Int, kind: Int, mine: Fields): LibraryJournal {
         val epoch = listOf(1, pair.binary(), kind) + (if (actor == 0) mine else mine.reversed())
         val id = hash(pack(epoch)).hex()
-        return cache.getOrPut(id) { LibraryJournal(LibraryCodec(File(root, "$pair/$id"), epoch, kind), actor, owner) }
+        return cache.getOrPut(id) {
+            val directory = checkNotNull(marker(pair).parentFile)
+            LibraryJournal(LibraryCodec(File(directory, id), epoch, kind), actor, owner, directory)
+        }
     }
     fun restore(peer: PhoneProfile) {
         val actor = if (peer.keys.id.hex() < peer.remoteId.hex()) 0 else 1
@@ -69,6 +76,8 @@ internal class LibraryGrants(private val root: File, private val owner: LibraryO
                 continue
             }
             if (mine[1] == null) {
+                // The peer may still be advertising acceptance of our retired contribution.
+                if (theirs[1] != null && !bytes(theirs[1]).contentEquals(bytes(mine[0]))) continue
                 libSave(path(pair, kind), pack(listOf(mine[0], bytes(theirs[0]))))
                 continue
             }
@@ -103,7 +112,7 @@ internal class LibraryGrants(private val root: File, private val owner: LibraryO
     }
     suspend fun resolve(pair: String, kind: Int, review: LibraryReview, choice: String, name: String = "") = fence.withLock {
         val journal = active(pair, kind) ?: return@withLock false
-        if (journal.reviews().none { it == review.row }) return@withLock false
+        if (review.epoch != journal.codec.folder.name || journal.reviews().none { it == review.row }) return@withLock false
         journal.resolve(review.row, choice, name)
         journal.reviews().none { it.id == review.row.id }
     }

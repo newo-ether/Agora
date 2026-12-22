@@ -11,7 +11,10 @@ internal data class LibraryRow(
 )
 
 /** One epoch. Phase 1 is a durable CAS intent, 2 is isolated, 3 needs deletion consent. */
-internal class LibraryJournal(val codec: LibraryCodec, val actor: Int, private val owner: LibraryOwner) {
+internal class LibraryJournal(
+    val codec: LibraryCodec, val actor: Int, private val owner: LibraryOwner,
+    pairDirectory: File? = null,
+) {
     private val kind = codec.kind
     private val rows = sortedMapOf<String, LibraryRow>()
     private val revisions = mutableMapOf<String, String>()
@@ -27,6 +30,7 @@ internal class LibraryJournal(val codec: LibraryCodec, val actor: Int, private v
                 f[3] as String, (f[4] as Long).toInt())
         }
     }
+    private val bindings = pairDirectory?.let { LibraryBindings.open(it, codec, rows.values) }
     init { isolate() }
     private fun isolate() {
         val blocked = mutableSetOf<String>()
@@ -41,6 +45,8 @@ internal class LibraryJournal(val codec: LibraryCodec, val actor: Int, private v
     fun revision(row: LibraryRow) = if (rows[row.id] === row)
         revisions.getOrPut(row.id) { hash(data(row)).hex() } else hash(data(row)).hex()
     private fun save(row: LibraryRow): LibraryRow {
+        // Publish the identity before an offer or a native write can escape this journal.
+        bindings?.bind(row.id, row.key)
         libSave(File(directory, row.id + ".row"), pack(listOf(data(row), row.key, row.base, row.ack, row.phase)))
         val before = rows.put(row.id, row)
         revisions.remove(row.id)
@@ -81,7 +87,8 @@ internal class LibraryJournal(val codec: LibraryCodec, val actor: Int, private v
             val rec = capture(item)
             val life = codec.life(rec)
             if (life != old?.base) {
-                val id = old?.id ?: if (kind == 4) activeId else nonce().hex()
+                val id = old?.id ?: bindings?.id(key) ?: if (kind == 4) activeId else nonce().hex()
+                check(old != null || id !in rows)
                 if (kind == 4 && old != null && rec[5] == libAddress(1, byteArrayOf())) {
                     if (old.phase != 3) save(old.copy(phase = 3))
                     return@attempt
@@ -153,7 +160,10 @@ internal class LibraryJournal(val codec: LibraryCodec, val actor: Int, private v
         val merged = local.join(remote)
         codec.validate(merged)
         val received = hash(codec.state(id, remote)).hex()
-        val key = old?.key ?: when (kind) { 1 -> UUID.randomUUID().toString(); 4 -> "active"; else -> nonce().hex() }
+        val retained = if (old == null) bindings?.key(id) else null
+        // A failed or racing scan must not publish over an unexamined native copy.
+        if (retained != null) check(owner.items(kind).none { it.key == retained })
+        val key = old?.key ?: retained ?: when (kind) { 1 -> UUID.randomUUID().toString(); 4 -> "active"; else -> nonce().hex() }
         if (merged == local && old != null) {
             if (revision(old) == received) ack(id, received)
             return rows.getValue(id)
