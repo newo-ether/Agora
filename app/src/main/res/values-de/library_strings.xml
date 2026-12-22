@@ -25,4 +25,11 @@
     <string name="lib_clear_question">Aktiven Speicher auf beiden Geräten leeren?</string>
     <string name="lib_stale">Versionen geändert. Bitte vor dem Speichern erneut prüfen.</string>
     <string name="lib_impact">Dies kann künftige Modellanfragen beeinflussen.</string>
+    <string name="lib_review_action">Prüfen</string>
+    <string name="lib_needs_review">Änderungen prüfen</string>
+    <string name="lib_keep_one">Diese Version auf beiden Geräten behalten?</string>
+    <string name="lib_keep_action">Behalten</string>
+    <string name="lib_use_action">Übernehmen</string>
+    <string name="lib_missing_here">Hier entfernt. Auf beiden Geräten behalten?</string>
+    <string name="lib_device">Dieses Gerät</string>
 </resources>

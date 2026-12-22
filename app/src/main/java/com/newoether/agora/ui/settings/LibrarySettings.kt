@@ -1,7 +1,11 @@
 package com.newoether.agora.ui.settings
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -69,21 +73,7 @@ internal fun LibrarySettings(peer: PeerSyncService, pair: String) {
                     confirm = kind
                 }
             }
-            SettingsItem(
-                modifier = Modifier.clickable(enabled = !busy) {
-                    if (status == 3) openReview(kind, 0) else toggle()
-                },
-                leadingContent = { Icon(icons[index], null, tint = MaterialTheme.colorScheme.primary) },
-                headlineContent = { Text(label) },
-                supportingContent = { Text(stringResource(when (status) {
-                    1 -> R.string.lib_wait
-                    2 -> R.string.lib_active
-                    3 -> R.string.lib_pending
-                    4 -> R.string.peer_storage
-                    else -> R.string.lib_local
-                }), color = if (status == 3) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Unspecified) },
-                trailingContent = { Switch(status != 0, { toggle() }) },
-            )
+            LibraryCategoryRow(kind, label, icons[index], status, busy, toggle) { openReview(kind, 0) }
         }
     })
     if (error) {
@@ -153,4 +143,40 @@ internal fun LibrarySettings(peer: PeerSyncService, pair: String) {
             TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel)) }
         },
     )
+}
+
+@Composable
+internal fun LibraryCategoryRow(
+    kind: Int, label: String, icon: ImageVector, status: Int, busy: Boolean,
+    toggle: () -> Unit, onReview: () -> Unit,
+) {
+    Column {
+        SettingsItem(
+            modifier = Modifier.clickable(enabled = !busy) {
+                if (status == 3) onReview() else toggle()
+            },
+            leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
+            headlineContent = { Text(label) },
+            supportingContent = { Text(stringResource(when (status) {
+                1 -> R.string.lib_wait
+                2 -> R.string.lib_active
+                3 -> R.string.lib_needs_review
+                4 -> R.string.peer_storage
+                else -> R.string.lib_local
+            })) },
+            trailingContent = { Switch(status != 0, { toggle() }, enabled = !busy, modifier = Modifier.testTag("Library$kind")) },
+            bottomPadding = if (status == 3) 0.dp else null,
+        )
+        if (status == 3) {
+            FilledTonalButton(
+                onClick = onReview, enabled = !busy,
+                modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 12.dp).testTag("ReviewLibrary$kind"),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(stringResource(R.string.lib_review_action))
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(18.dp))
+            }
+        }
+    }
 }

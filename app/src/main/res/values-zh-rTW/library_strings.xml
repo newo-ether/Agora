@@ -25,4 +25,11 @@
     <string name="lib_clear_question">清空兩台裝置的活躍記憶？</string>
     <string name="lib_stale">版本已更新，請重新核對後再儲存。</string>
     <string name="lib_impact">此變更可能影響後續傳給模型的內容。</string>
+    <string name="lib_review_action">處理</string>
+    <string name="lib_needs_review">有變更待確認</string>
+    <string name="lib_keep_one">要在兩台裝置上保留這個版本嗎？</string>
+    <string name="lib_keep_action">保留</string>
+    <string name="lib_use_action">使用所選版本</string>
+    <string name="lib_missing_here">本機已移除此項目。要在兩台裝置上保留它嗎？</string>
+    <string name="lib_device">本機</string>
 </resources>

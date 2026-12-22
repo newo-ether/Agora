@@ -25,4 +25,11 @@
     <string name="lib_clear_question">Effacer la mémoire active sur les deux appareils ?</string>
     <string name="lib_stale">Les versions ont changé. Vérifiez-les avant de les enregistrer.</string>
     <string name="lib_impact">Les prochaines requêtes au modèle peuvent être modifiées.</string>
+    <string name="lib_review_action">Examiner</string>
+    <string name="lib_needs_review">Modifications à examiner</string>
+    <string name="lib_keep_one">Conserver cette version sur les deux appareils ?</string>
+    <string name="lib_keep_action">Conserver</string>
+    <string name="lib_use_action">Utiliser</string>
+    <string name="lib_missing_here">Supprimé ici. Le conserver sur les deux appareils ?</string>
+    <string name="lib_device">Cet appareil</string>
 </resources>

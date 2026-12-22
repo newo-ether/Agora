@@ -25,4 +25,11 @@
     <string name="lib_clear_question">Clear Active Memory on Both Devices?</string>
     <string name="lib_stale">Versions changed. Review again before saving.</string>
     <string name="lib_impact">This may change future model requests.</string>
+    <string name="lib_review_action">Review</string>
+    <string name="lib_needs_review">Changes need your review</string>
+    <string name="lib_keep_one">Keep this version on both devices?</string>
+    <string name="lib_keep_action">Keep</string>
+    <string name="lib_use_action">Use version</string>
+    <string name="lib_missing_here">Removed on this device. Keep it on both devices?</string>
+    <string name="lib_device">This device</string>
 </resources>

@@ -25,4 +25,11 @@
     <string name="lib_clear_question">두 기기의 활성 메모리를 비울까요?</string>
     <string name="lib_stale">버전이 변경되었습니다. 저장하기 전에 다시 검토하세요.</string>
     <string name="lib_impact">이후 모델 요청에 영향을 줄 수 있습니다.</string>
+    <string name="lib_review_action">검토</string>
+    <string name="lib_needs_review">확인할 변경 사항이 있습니다</string>
+    <string name="lib_keep_one">두 기기에 이 버전을 유지할까요?</string>
+    <string name="lib_keep_action">유지</string>
+    <string name="lib_use_action">선택 적용</string>
+    <string name="lib_missing_here">이 기기에서 삭제되었습니다. 두 기기에 유지할까요?</string>
+    <string name="lib_device">이 기기</string>
 </resources>

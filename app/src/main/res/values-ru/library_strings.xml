@@ -25,4 +25,11 @@
     <string name="lib_clear_question">Очистить активную память на обоих устройствах?</string>
     <string name="lib_stale">Версии изменились. Проверьте их перед сохранением.</string>
     <string name="lib_impact">Это может повлиять на будущие запросы к модели.</string>
+    <string name="lib_review_action">Проверить</string>
+    <string name="lib_needs_review">Есть изменения для проверки</string>
+    <string name="lib_keep_one">Сохранить эту версию на обоих устройствах?</string>
+    <string name="lib_keep_action">Сохранить</string>
+    <string name="lib_use_action">Применить</string>
+    <string name="lib_missing_here">Удалено здесь. Сохранить на обоих устройствах?</string>
+    <string name="lib_device">Это устройство</string>
 </resources>

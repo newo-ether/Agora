@@ -25,4 +25,11 @@
     <string name="lib_clear_question">هل تريد مسح الذاكرة النشطة على كلا الجهازين؟</string>
     <string name="lib_stale">تغيّرت الإصدارات. راجعها مجددًا قبل الحفظ.</string>
     <string name="lib_impact">قد يؤثر ذلك في الطلبات القادمة إلى النموذج.</string>
+    <string name="lib_review_action">مراجعة</string>
+    <string name="lib_needs_review">تغييرات تحتاج إلى مراجعتك</string>
+    <string name="lib_keep_one">هل تريد الاحتفاظ بهذا الإصدار على كلا الجهازين؟</string>
+    <string name="lib_keep_action">احتفاظ</string>
+    <string name="lib_use_action">استخدام الإصدار</string>
+    <string name="lib_missing_here">تمت الإزالة هنا. هل تريد الاحتفاظ به على كلا الجهازين؟</string>
+    <string name="lib_device">هذا الجهاز</string>
 </resources>

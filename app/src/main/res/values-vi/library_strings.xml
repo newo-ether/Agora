@@ -25,4 +25,11 @@
     <string name="lib_clear_question">Xóa bộ nhớ đang hoạt động trên cả hai thiết bị?</string>
     <string name="lib_stale">Phiên bản đã thay đổi. Hãy kiểm tra lại trước khi lưu.</string>
     <string name="lib_impact">Thay đổi này có thể ảnh hưởng đến các yêu cầu sau gửi đến mô hình.</string>
+    <string name="lib_review_action">Xem lại</string>
+    <string name="lib_needs_review">Có thay đổi cần xem lại</string>
+    <string name="lib_keep_one">Giữ phiên bản này trên cả hai thiết bị?</string>
+    <string name="lib_keep_action">Giữ</string>
+    <string name="lib_use_action">Dùng bản này</string>
+    <string name="lib_missing_here">Đã xóa trên thiết bị này. Giữ trên cả hai thiết bị?</string>
+    <string name="lib_device">Thiết bị này</string>
 </resources>

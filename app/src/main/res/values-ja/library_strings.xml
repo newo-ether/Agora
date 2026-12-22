@@ -25,4 +25,11 @@
     <string name="lib_clear_question">両方のデバイスのアクティブメモリを消去しますか？</string>
     <string name="lib_stale">バージョンが更新されました。保存前に再度確認してください。</string>
     <string name="lib_impact">今後のモデルへのリクエストに影響する場合があります。</string>
+    <string name="lib_review_action">確認</string>
+    <string name="lib_needs_review">確認が必要な変更があります</string>
+    <string name="lib_keep_one">両方のデバイスでこのバージョンを保持しますか？</string>
+    <string name="lib_keep_action">保持</string>
+    <string name="lib_use_action">選択を適用</string>
+    <string name="lib_missing_here">この端末で削除しました。両方の端末で保持しますか？</string>
+    <string name="lib_device">このデバイス</string>
 </resources>

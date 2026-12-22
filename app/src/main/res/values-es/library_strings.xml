@@ -25,4 +25,11 @@
     <string name="lib_clear_question">¿Borrar la memoria activa en ambos dispositivos?</string>
     <string name="lib_stale">Las versiones han cambiado. Revísalas antes de guardar.</string>
     <string name="lib_impact">Esto puede afectar a futuras solicitudes al modelo.</string>
+    <string name="lib_review_action">Revisar</string>
+    <string name="lib_needs_review">Cambios por revisar</string>
+    <string name="lib_keep_one">¿Conservar esta versión en ambos dispositivos?</string>
+    <string name="lib_keep_action">Conservar</string>
+    <string name="lib_use_action">Usar versión</string>
+    <string name="lib_missing_here">Se eliminó aquí. ¿Conservarlo en ambos dispositivos?</string>
+    <string name="lib_device">Este dispositivo</string>
 </resources>
