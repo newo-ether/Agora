@@ -1,7 +1,11 @@
 package com.newoether.agora.ui.chat.message
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
@@ -112,7 +116,7 @@ internal fun ContextCompactDeleteDialog(
                 fontWeight = FontWeight.Bold,
             )
         } },
-        text = { WithUiFontSize { Text(stringResource(R.string.delete_compact_message_confirm) + scopeNote.suffix()) } },
+        text = { ScrollableDeleteDialogBody(R.string.delete_compact_message_confirm, scopeNote) },
         confirmButton = { WithUiFontSize {
             TextButton(
                 onClick = onConfirm,
@@ -162,14 +166,13 @@ internal fun MessageDeleteDialog(
                 fontWeight = FontWeight.Bold,
             )
         } },
-        text = { WithUiFontSize {
-            Text(
-                stringResource(
-                    if (deletesConversation) R.string.delete_conversation_from_message_confirm
-                    else R.string.delete_message_confirm,
-                ) + scopeNote.suffix(),
+        text = {
+            ScrollableDeleteDialogBody(
+                if (deletesConversation) R.string.delete_conversation_from_message_confirm
+                else R.string.delete_message_confirm,
+                scopeNote,
             )
-        } },
+        },
         confirmButton = { WithUiFontSize {
             TextButton(
                 onClick = onConfirm,
@@ -189,6 +192,15 @@ internal fun MessageDeleteDialog(
             }
         } }
     )
+}
+
+@Composable
+private fun ScrollableDeleteDialogBody(@StringRes warning: Int, scopeNote: String?) {
+    WithUiFontSize {
+        Box(Modifier.verticalScroll(rememberScrollState())) {
+            Text(stringResource(warning) + scopeNote.suffix())
+        }
+    }
 }
 
 private fun String?.suffix(): String = this?.let { "\n\n$it" }.orEmpty()
