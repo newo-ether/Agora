@@ -129,14 +129,19 @@ interface SyncHistoryDao : SyncLifecycleDao {
         AND (:id IS NULL OR m.conversationId=:id)""")
     suspend fun detached(id: String? = null): List<SyncMembership>
 
-    @Query("DELETE FROM sync_members WHERE root=:root")
-    suspend fun dropFamilyBindings(root: String)
+    @Query("""SELECT r.* FROM sync_roots r WHERE r.full=1 AND r.pair=:pair
+        AND (r.conversationId IS NOT NULL OR EXISTS
+            (SELECT 1 FROM sync_members m WHERE m.root=r.root AND m.member=m.root))""")
+    suspend fun renewalCandidates(pair: String): List<SyncRoot>
 
     @Query("UPDATE sync_members SET root=:next,member=CASE WHEN member=:old THEN :next ELSE member END WHERE root=:old")
     suspend fun moveMembers(old: String, next: String)
 
     @Query("UPDATE sync_facts SET root=:next WHERE root=:old")
     suspend fun moveFacts(old: String, next: String)
+
+    @Query("UPDATE sync_removed SET root=:next WHERE root=:old")
+    suspend fun moveRemoved(old: String, next: String)
 
     @Query("UPDATE sync_details SET root=:next WHERE root=:old")
     suspend fun moveDetails(old: String, next: String)

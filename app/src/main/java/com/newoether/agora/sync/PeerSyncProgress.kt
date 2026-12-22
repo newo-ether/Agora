@@ -13,6 +13,8 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
     private val retryNow = Channel<Unit>(Channel.CONFLATED)
     private val mutable = MutableStateFlow<Map<String, String>>(emptyMap())
     val statuses: StateFlow<Map<String, String>> = mutable
+    private val enabledChats = MutableStateFlow<Set<String>>(emptySet())
+    val chatSwitches: StateFlow<Set<String>> = enabledChats
     private val confirmations = MutableStateFlow<Map<String, Long>>(emptyMap())
     val lastConfirmed: StateFlow<Map<String, Long>> = confirmations
     private val states = mutableMapOf<String, String>()
@@ -24,7 +26,10 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
 
     @Synchronized
     fun lifecycle(pausedRoots: Set<String>, pending: Set<String>) {
-        paused = pausedRoots
+        if (paused != pausedRoots) {
+            paused = pausedRoots
+            refreshSwitches()
+        }
         metadataPending = pending
         refresh()
     }
@@ -56,6 +61,7 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
         }.toSet()
         confirmations.value = confirmations.value.filterKeys { it in retained }
         stamps = next
+        refreshSwitches()
         refresh()
         updated.trySend(Unit)
     }
@@ -91,6 +97,13 @@ internal class PeerSyncProgress(private val elapsed: () -> Long = { SystemClock.
             states.replaceAll { _, _ -> "Some chats pending" }
         }
         refresh()
+    }
+
+    // Device connectivity changes delivery status, never the individual switch.
+    private fun refreshSwitches() {
+        enabledChats.value = stamps.values.mapNotNullTo(mutableSetOf()) { stamp ->
+            if (stamp.root in paused) null else stamp.conversationId
+        }
     }
 
     private fun refresh() {

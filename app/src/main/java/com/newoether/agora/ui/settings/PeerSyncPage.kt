@@ -342,7 +342,7 @@ private fun PeerChatList(
                 scope.launch {
                     try {
                         withContext(Dispatchers.IO) {
-                            if (share) peer.share(id, audience) else peer.unshare(id, audience)
+                            peer.setChatSync(id, share, audience)
                         }
                         generation++
                     } catch (e: CancellationException) { throw e }
@@ -468,8 +468,8 @@ internal fun PeerChatContent(
                     record?.root in pending && statuses.value[chat.id] == "Synced" -> "Some chats pending"
                     else -> statuses.value[chat.id]
                 }
-                PeerChatRow(chat, mode, status, record?.let { { onDetails(it) } }) {
-                    if (shares.mode(chat.id) == mode) onChange(chat.id, mode == PeerSharing.LOCAL)
+                PeerChatRow(chat, mode, status, record?.paused == true, record?.let { { onDetails(it) } }) {
+                    if (shares.mode(chat.id) == mode) onChange(chat.id, mode == PeerSharing.LOCAL || record?.paused == true)
                 }
             }
         }
@@ -481,10 +481,12 @@ private fun PeerChatRow(
     chat: ChatConversation,
     mode: PeerSharing,
     status: String?,
+    paused: Boolean,
     onDetails: (() -> Unit)?,
     onToggle: () -> Unit,
 ) {
-    val enabled = mode != PeerSharing.LOCAL
+    val shared = mode != PeerSharing.LOCAL
+    val enabled = shared && !paused
     val action = Modifier.toggleable(enabled, role = Role.Switch) { onToggle() }
     SettingsItem(
         modifier = action,
@@ -492,9 +494,9 @@ private fun PeerChatRow(
             Text(chat.title.ifBlank { stringResource(R.string.new_chat) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         supportingContent = {
-            val current = status.takeIf { enabled }
+            val current = status.takeIf { shared }
             val label = when {
-                !enabled -> stringResource(R.string.peer_local)
+                !shared -> stringResource(R.string.peer_local)
                 current == "Synced" -> stringResource(R.string.peer_full) + " · " + stringResource(R.string.peer_synced)
                 else -> stringResource(peerChatStatus(current))
             }
@@ -505,7 +507,7 @@ private fun PeerChatRow(
         leadingContent = { Icon(Icons.Rounded.ChatBubbleOutline, null) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (enabled && onDetails != null) {
+                if (shared && onDetails != null) {
                     IconButton(onClick = onDetails) {
                         Icon(
                             Icons.Rounded.Info, stringResource(R.string.peer_details),

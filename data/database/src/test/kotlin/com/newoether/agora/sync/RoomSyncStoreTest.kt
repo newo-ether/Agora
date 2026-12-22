@@ -52,6 +52,52 @@ class RoomSyncStoreTest {
         ),
     )
 
+    @Test fun switchAndStopKeepOneConversationAcrossBothDevices() = runBlocking {
+        database().use { left -> database().use { right ->
+            val a = RoomSyncStore(left)
+            val b = RoomSyncStore(right)
+            val first = history().copy(full = true)
+            a.apply(pair, first)
+            b.apply(pair, first)
+            val x = a.shared(pair).keys.single()
+            val y = b.shared(pair).keys.single()
+            val life = PeerLifecycle(left)
+            repeat(2) {
+                assertEquals(root, life.setChatSync(pair, x, false))
+                assertNull(a.exportRoot(pair, root))
+                assertEquals(root, life.setChatSync(pair, x, true))
+                b.apply(pair, a.export(pair).single())
+            }
+            a.unshare(pair, x)
+            assertTrue(a.shared(pair).isEmpty())
+            val next = life.setChatSync(pair, x, true)
+            assertNotEquals(root, next)
+            val once = a.export(pair).single()
+            a.unshare(pair, x)
+            val later = a.share(pair, x)
+            val incoming = a.export(pair).single()
+            PeerLifecycle(right).setChatSync(pair, y, false)
+            assertFalse(b.canReceiveFull(pair, later))
+            assertTrue(runCatching { b.apply(pair, incoming) }.isFailure)
+            PeerLifecycle(right).setChatSync(pair, y, true)
+            repeat(2) { b.apply(pair, incoming) }
+            assertEquals(later, b.shared(pair).getValue(y))
+            assertTrue(runCatching { b.apply(pair, once) }.isFailure)
+            assertTrue(runCatching { b.apply(pair, first) }.isFailure)
+            a.unshare(pair, x)
+            b.unshare(pair, y)
+            val reverse = b.share(pair, y)
+            assertFalse(a.canReceiveFull(pair, reverse))
+            assertTrue(runCatching { a.apply(pair, b.export(pair).single()) }.isFailure)
+            assertTrue(a.shared(pair).isEmpty())
+            assertEquals(reverse, a.share(pair, x))
+            a.apply(pair, b.export(pair).single())
+            assertEquals(listOf(x), left.chatDao().getAllConversationIds().toList())
+            assertEquals(listOf(y), right.chatDao().getAllConversationIds().toList())
+            assertEquals(first.messages.map { it.id }.toSet(), a.export(pair).single().messages.map { it.id }.toSet())
+        } }
+    }
+
     @Test fun pairAgainRecognizesOldCopyEvenOnReplay() = runBlocking {
         for (both in listOf(false, true)) database().use { left -> database().use { right ->
             val a = RoomSyncStore(left)

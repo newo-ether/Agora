@@ -194,7 +194,10 @@ Historical data has no execution authority.
 Devices lists the local phone and paired computer. Both endpoints display
 the desktop address and an eight-character prefix of the phone device ID.
 System device names stay local. The peer switch pauses or resumes exchange.
-Each conversation switch updates sharing directly. Forgetting the paired
+The existing-chat switches in the chat menu and Settings share once, then
+pause and resume that conversation. Device pause does not flip these switches.
+The drawer's separate Stop Sync action revokes access and retains the local
+correspondence as specified in the shared sync-text-prototype.md contract. Forgetting the paired
 device still requires a separate confirmation.
 
 Sync New Chats starts off independently on each device. Enabling it affects

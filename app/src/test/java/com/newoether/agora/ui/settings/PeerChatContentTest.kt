@@ -92,6 +92,16 @@ class PeerChatContentTest {
     }
 
     @Test
+    fun switchResumesIndividualPauseButDevicePauseLeavesItOn() {
+        open(listOf(PeerRecord("active", "2", "Result 2", paused = true),
+            PeerRecord("other", "240", "Result 240")))
+        compose.onNodeWithText("Shared only · 2").performClick()
+        compose.onNodeWithText("Result 2").performClick()
+        compose.onNodeWithText("Result 240").performClick()
+        compose.runOnIdle { assertEquals(listOf("2" to true, "240" to false), changes) }
+    }
+
+    @Test
     fun detailsAndRecoveryNeverToggleSharing() {
         val active = PeerRecord("active", "2", "Result 2", paused = true)
         val recovery = PeerRecord("new", "local", "Recovered branch", recovery = true, preview = "My offline reply")

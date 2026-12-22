@@ -10,6 +10,20 @@ import org.junit.Test
 
 class PeerSyncProgressTest {
     @Test
+    fun conversationSwitchIsIndependentOfDevicePause() {
+        val progress = PeerSyncProgress { 1L }
+        progress.observe(listOf(ShareStamp("chat", "root", true, 1)))
+        progress.network("Paused")
+        assertEquals(setOf("chat"), progress.chatSwitches.value)
+        progress.lifecycle(setOf("root"), emptySet())
+        assertTrue(progress.chatSwitches.value.isEmpty())
+        progress.network(null)
+        assertTrue(progress.chatSwitches.value.isEmpty())
+        progress.lifecycle(emptySet(), emptySet())
+        assertEquals(setOf("chat"), progress.chatSwitches.value)
+    }
+
+    @Test
     fun refusalNeverCountsAsDeliveryAndTheNextReceiptRecovers() {
         val progress = PeerSyncProgress { 1L }
         val stamp = ShareStamp("chat", "root", true, 1)

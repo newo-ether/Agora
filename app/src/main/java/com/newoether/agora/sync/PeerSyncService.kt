@@ -45,6 +45,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
     private val incoming = File(context.noBackupFilesDir, "peer-incoming")
     private val progress = PeerSyncProgress()
     val chatStatuses = progress.statuses
+    val chatSwitches = progress.chatSwitches
     val lastConfirmed = progress.lastConfirmed
     private var observer: Job? = null
     private val grants = Mutex()
@@ -438,15 +439,24 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
         refreshLifecycle(paired)
     }
 
-    suspend fun share(conversationId: String, audience: String? = pairId) = updateShare(conversationId, true, audience)
-    suspend fun unshare(conversationId: String, audience: String? = pairId) = updateShare(conversationId, false, audience)
+    suspend fun setChatSync(id: String, enabled: Boolean, audience: String?) =
+        updateShare(id, enabled, audience)
 
-    private suspend fun updateShare(id: String, enable: Boolean, audience: String?) = withContext(Dispatchers.IO) {
+    suspend fun unshare(id: String, audience: String?) = updateShare(id, null, audience)
+
+    // Only explicit Stop retires the grant.
+    private suspend fun updateShare(id: String, enabled: Boolean?, audience: String?) = withContext(Dispatchers.IO) {
         val paired = checkNotNull(profile)
         check(audience == paired.pair)
         grants.withLock {
             synchronized(this@PeerSyncService) { check(!forgetting && profile === paired) }
-            if (enable) store.share(paired.pair, id, full = true) else store.unshare(paired.pair, id)
+            if (enabled == null) store.unshare(paired.pair, id)
+            else {
+                val root = lifecycle.setChatSync(paired.pair, id, enabled)
+                delivery.invalidate(root)
+                progress.request(root)
+            }
+            refreshLifecycle(paired)
             changes.tryEmit(Unit)
         }
         synchronized(this@PeerSyncService) {

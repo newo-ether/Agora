@@ -189,6 +189,18 @@ class PeerLifecycle(
         }
     }
 
+    // The service serializes this decision with explicit Stop and Forget.
+    suspend fun setChatSync(pair: String, id: String, enabled: Boolean): String {
+        val grant = sync.local(id)
+        if (grant == null) {
+            check(enabled)
+            return store.share(pair, id)
+        }
+        check(grant.pair == pair)
+        act(pair, grant.root, if (enabled) "resume" else "pause")
+        return grant.root
+    }
+
     suspend fun act(pair: String, root: String, action: String, confirmed: ShareStamp? = null): String? {
         require(validId(pair) && validId(root))
         val verified = if (action in setOf("copy", "restore")) {

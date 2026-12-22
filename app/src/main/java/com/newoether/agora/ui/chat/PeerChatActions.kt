@@ -71,7 +71,7 @@ internal fun existingChatSync(viewModel: ChatViewModel, chat: ChatConversation?)
     if (!peer.state.collectAsState().value.paired) return null
     val pair = peer.pairId ?: return null
     val id = chat.id
-    val shared = id in peer.chatStatuses.collectAsState().value
+    val shared = id in peer.chatSwitches.collectAsState().value
     val error = stringResource(R.string.peer_unsupported)
     return ExistingChatSync(id, peer.audience, shared) {
         changeChatSync(viewModel, peer, id, shared, pair, error)
@@ -85,10 +85,11 @@ private fun changeChatSync(
     shared: Boolean,
     audience: String?,
     error: String,
+    stop: Boolean = false,
 ) {
     viewModel.viewModelScope.launch {
         try {
-            if (shared) peer.unshare(id, audience) else peer.share(id, audience)
+            if (stop) peer.unshare(id, audience) else peer.setChatSync(id, !shared, audience)
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { viewModel.emitSnackbar(error) }
     }
@@ -110,7 +111,7 @@ internal fun DrawerPeerActions(
         text = { Text(stringResource(if (shared) R.string.peer_stop else R.string.peer_start)) },
         leadingIcon = { Icon(if (shared) Icons.Rounded.SyncDisabled else SyncDesktopIcon, null) },
         enabled = enabled,
-        onClick = { changeChatSync(viewModel, peer, id, shared, audience, error) },
+        onClick = { changeChatSync(viewModel, peer, id, shared, audience, error, stop = shared) },
     )
     if (shared) AgoraDropdownMenuItem(
         text = { Text(stringResource(R.string.peer_details)) },

@@ -62,12 +62,13 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
     suspend fun canReceiveFull(pair: String, root: String): Boolean {
         require(validId(pair) && validId(root))
         if (!PeerLifecycle(database).canSyncRoot(pair, root)) return false
-        val binding = sync.binding(root) ?: return true
-        return binding.pair == pair && binding.conversationId != null && binding.full
+        val binding = sync.binding(root)
+        if (binding != null) return binding.pair == pair && binding.conversationId != null && binding.full
+        if (root.startsWith(RENEWAL)) {
+            try { sync.relinkTarget(pair, root) } catch (_: RenewalBlocked) { return false }
+        }
+        return true
     }
-
-    private fun relinkRoot(pair: String, old: String) = java.security.MessageDigest.getInstance("SHA-256")
-        .digest("agora/1/relink/$pair/$old".toByteArray()).hexDigest()
 
     private suspend fun relink(prior: SyncMembership, binding: SyncRoot) {
         check(binding.full && binding.conversationId == prior.conversationId)
@@ -86,7 +87,9 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         return database.withTransaction {
             check(sync.local(conversationId) == expected)
             val prior = if (expected == null && allowFull) sync.detached(conversationId).singleOrNull() else null
-            val root = expected?.root ?: prior?.let { relinkRoot(pair, it.root) } ?: freshId()
+            val root = expected?.root ?: prior?.let {
+                checkNotNull(sync.binding(it.root)).nextGrant(pair)
+            } ?: freshId()
             val binding = SyncRoot(root, pair, conversationId, allowFull)
             if (expected == null) {
                 val chat = checkNotNull(dao.getConversation(conversationId)) { "Conversation unavailable." }
@@ -128,7 +131,9 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                 check(!sync.isHidden(conversationId))
                 sync.clearState(it.root)
                 sync.clearRemoved(it.root)
-                sync.dropFamilyBindings(it.root)
+                if (it.full && sync.members(it.root).none { row -> row.member == it.root }) {
+                    sync.saveMember(SyncMembership(it.root, it.root, conversationId, SyncPlan.empty.encode()))
+                }
             }
             sync.retire(pair, conversationId)
             sync.purgeRetiredMembers()
@@ -479,7 +484,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         }
         require(calls.all { kinds[it] == "tool" })
         val empty = sync.state(chat.root)?.mode == "empty"
-        val prior = if (before == null && chat.full) sync.detached().singleOrNull { relinkRoot(pair, it.root) == chat.root } else null
+        val prior = if (before == null && chat.full) sync.relinkTarget(pair, chat.root) else null
         val localMedia = prepareLocal(before?.conversationId?.takeIf { before.full && !empty } ?: prior?.conversationId, allowPendingMedia)
         val media = IncomingMedia(context, pair)
         return withContext(Dispatchers.IO) {
@@ -503,7 +508,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         pair: String,
         offered: SyncChat,
         before: SyncRoot?,
-        prior: SyncMembership?,
+        prior: SyncRoot?,
         kinds: Map<String, String?>,
         prefixes: Map<String, String>,
         localMedia: LocalMedia,
@@ -514,12 +519,17 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
         require(binding == before) {
             "Conversation no longer shared with this device."
         }
+        if (before == null && offered.full) check(sync.relinkTarget(pair, offered.root) == prior)
         if (prior != null) {
-            check(sync.detached(prior.conversationId).single() == prior && sync.local(prior.conversationId) == null)
-            val restored = SyncRoot(offered.root, pair, prior.conversationId, true)
+            val id = checkNotNull(prior.conversationId)
+            val previous = if (prior.pair == pair) sync.retireForRenewal(prior, id) else null
+            val member = sync.detached(id).single()
+            check(member.root == prior.root && sync.local(id) == null)
+            val restored = SyncRoot(offered.root, pair, id, true)
             sync.bind(restored)
-            relink(prior, restored)
-            initialize(restored, checkNotNull(dao.getConversation(prior.conversationId)), local = false)
+            relink(member, restored)
+            if (previous != null) sync.restoreMetadata(previous, offered.root)
+            else initialize(restored, checkNotNull(dao.getConversation(id)), local = false)
             binding = restored
         }
         val state = sync.state(offered.root)
@@ -527,7 +537,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
             if (state?.mode == "empty") SyncChat(offered.root, "", emptyList(), emptyList(), full = true)
             else snapshot(it, localMedia)
         }
-        if (prior != null) {
+        if (prior != null && prior.pair != pair) {
             // A former peer does not get private additions from the disconnected period.
             val present = offered.runs.mapTo(hashSetOf()) { it.id }
             check(checkNotNull(local).runs.all { it.id in present } && local.members == offered.members) {
