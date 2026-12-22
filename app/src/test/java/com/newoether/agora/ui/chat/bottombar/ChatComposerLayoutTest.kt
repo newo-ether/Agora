@@ -1,10 +1,12 @@
 package com.newoether.agora.ui.chat.bottombar
 
 import android.app.Application
+import android.graphics.Bitmap
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,15 +26,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "en-w400dp-h800dp-mdpi")
 class ChatComposerLayoutTest {
     @get:Rule val compose = createComposeRule()
+    @get:Rule val files = TemporaryFolder()
 
     @Test fun sixLinesScrollWithoutShrinkingSend() = assertConstrainedDraftCanScrollAndSend()
 
@@ -41,6 +46,67 @@ class ChatComposerLayoutTest {
             SelectedAttachment(uri = "note", type = "file", fileName = "note.txt",
                 mimeType = "text/plain", preparedText = "notes", draftOriginal = "note"),
         )
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun queuedRowsAndImageLeaveDraftEditableAndSendReachable() {
+        val png = files.newFile("preview.png")
+        val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.eraseColor(android.graphics.Color.BLUE)
+            png.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        } finally {
+            bitmap.recycle()
+        }
+        val image = SelectedAttachment(uri = png.path, type = "image", localPath = png.path, mimeType = "image/png")
+        val queued = listOf("Queued 1", "Queued 2")
+        val draft = (1..6).joinToString("\n") { "Line $it" }
+        val editedDraft = draft.replace("Line 1", "Edited first line")
+        var sentDraft: String? = null
+        val scrollState = showComposer(draft, image, statusContent = {
+            ComposerStatusColumn(queued, { it }) { QueuedMessageRow(text = it) }
+        }) { sentDraft = it }
+
+        val input = compose.onNode(hasSetTextAction()).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        input.performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.18f) }
+        compose.runOnIdle { assertTrue("The draft should scroll independently", scrollState.value > 0) }
+        input.performTouchInput { click() }.assertIsFocused()
+        input.performTextInputSelection(TextRange(0, "Line 1".length))
+        input.performTextInput("Edited first line")
+        input.assertTextContains(editedDraft)
+
+        val first = compose.onNodeWithText(queued.first()).assertIsDisplayed()
+        compose.onNodeWithText(queued.last()).assertIsDisplayed()
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(queued.first())))
+            .performTouchInput { swipeUp() }
+        compose.onNodeWithContentDescription(text(R.string.remove)).assertIsDisplayed().assertHasClickAction()
+        first.assertIsNotDisplayed().performScrollTo().assertIsDisplayed()
+
+        val send = sendButton().assertIsDisplayed().assertIsEnabled()
+            .assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+        compose.onNodeWithContentDescription(text(R.string.expand)).assertIsDisplayed().performTouchInput { click() }
+        compose.onNodeWithTag("composer").assertHeightIsEqualTo(234.dp)
+        input.assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertTextContains(editedDraft)
+        compose.onNodeWithContentDescription(text(R.string.collapse)).assertIsDisplayed().performTouchInput { click() }
+        compose.onNodeWithContentDescription(text(R.string.expand)).assertIsDisplayed()
+        send.assertIsDisplayed().assertHeightIsEqualTo(48.dp).performTouchInput { click() }
+        compose.runOnIdle { assertEquals(editedDraft, sentDraft) }
+    }
+
+    @Test fun remoteQueueCanScrollToBothEndsWithoutDisplacingDraftOrSend() {
+        val queued = (1..12).map { "Queued $it" }
+        showComposer("Draft first line\nDraft second line", statusContent = {
+            ComposerStatusColumn(queued, { it }) { QueuedMessageRow(text = it) }
+        })
+
+        val first = compose.onNodeWithText(queued.first()).assertIsDisplayed()
+        val last = compose.onNodeWithText(queued.last()).assertIsNotDisplayed()
+        last.performScrollTo().assertIsDisplayed()
+        first.assertIsNotDisplayed().performScrollTo().assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithContentDescription(text(R.string.expand)).assertIsDisplayed()
+        sendButton().assertIsDisplayed().assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
     }
 
     @Test fun singleLineStaysCompactUntilExpanded() {
@@ -76,6 +142,7 @@ class ChatComposerLayoutTest {
     private fun showComposer(
         draft: String,
         attachment: SelectedAttachment? = null,
+        statusContent: @Composable () -> Unit = {},
         onSend: (String) -> Unit = {},
     ): ScrollState {
         val scrollState = ScrollState(0)
@@ -94,6 +161,7 @@ class ChatComposerLayoutTest {
                         onCollapse = { expanded = false },
                         modifier = Modifier.testTag("composer"),
                         scrollState = scrollState,
+                        statusContent = statusContent,
                         attachmentContent = {
                             if (attachment != null) {
                                 AttachmentPreviewRow(
