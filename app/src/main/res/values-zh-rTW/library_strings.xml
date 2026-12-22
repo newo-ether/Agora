@@ -14,4 +14,15 @@
     <string name="lib_stop_title">停止同步%1$s？</string>
     <string name="lib_review_title">將變更套用至%1$s？</string>
     <string name="lib_sync">同步</string>
+    <string name="lib_compare">比較版本</string>
+    <string name="lib_pending">查看待處理的變更</string>
+    <string name="lib_keep">選擇一個版本，兩台裝置將保留相同的內容。</string>
+    <string name="lib_both">兩台裝置</string>
+    <string name="lib_copy">本機副本</string>
+    <string name="lib_changed">有差異</string>
+    <string name="lib_previous">上一項</string>
+    <string name="lib_delete_question">從兩台裝置刪除？</string>
+    <string name="lib_clear_question">清空兩台裝置的活躍記憶？</string>
+    <string name="lib_stale">版本已更新，請重新核對後再儲存。</string>
+    <string name="lib_impact">此變更可能影響後續傳給模型的內容。</string>
 </resources>

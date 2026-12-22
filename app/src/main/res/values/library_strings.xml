@@ -14,4 +14,15 @@
     <string name="lib_stop_title">Stop Syncing %1$s?</string>
     <string name="lib_review_title">Apply Changes to %1$s?</string>
     <string name="lib_sync">Sync</string>
+    <string name="lib_compare">Compare Versions</string>
+    <string name="lib_pending">Review pending changes</string>
+    <string name="lib_keep">Choose one version for both devices.</string>
+    <string name="lib_both">Both Devices</string>
+    <string name="lib_copy">Local Copy</string>
+    <string name="lib_changed">Changed</string>
+    <string name="lib_previous">Previous</string>
+    <string name="lib_delete_question">Delete on Both Devices?</string>
+    <string name="lib_clear_question">Clear Active Memory on Both Devices?</string>
+    <string name="lib_stale">Versions changed. Review again before saving.</string>
+    <string name="lib_impact">This may change future model requests.</string>
 </resources>

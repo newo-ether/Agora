@@ -14,4 +14,15 @@
     <string name="lib_stop_title">Остановить синхронизацию «%1$s»?</string>
     <string name="lib_review_title">Применить изменения в «%1$s»?</string>
     <string name="lib_sync">Синхронизировать</string>
+    <string name="lib_compare">Сравнение версий</string>
+    <string name="lib_pending">Проверить изменения</string>
+    <string name="lib_keep">Выберите одну версию для обоих устройств.</string>
+    <string name="lib_both">Оба устройства</string>
+    <string name="lib_copy">Локальная копия</string>
+    <string name="lib_changed">Есть различия</string>
+    <string name="lib_previous">Назад</string>
+    <string name="lib_delete_question">Удалить на обоих устройствах?</string>
+    <string name="lib_clear_question">Очистить активную память на обоих устройствах?</string>
+    <string name="lib_stale">Версии изменились. Проверьте их перед сохранением.</string>
+    <string name="lib_impact">Это может повлиять на будущие запросы к модели.</string>
 </resources>

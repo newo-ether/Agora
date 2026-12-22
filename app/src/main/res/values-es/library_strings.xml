@@ -14,4 +14,15 @@
     <string name="lib_stop_title">¿Dejar de sincronizar %1$s?</string>
     <string name="lib_review_title">¿Aplicar los cambios a %1$s?</string>
     <string name="lib_sync">Sincronizar</string>
+    <string name="lib_compare">Comparar versiones</string>
+    <string name="lib_pending">Revisar cambios pendientes</string>
+    <string name="lib_keep">Elige una versión para ambos dispositivos.</string>
+    <string name="lib_both">Ambos dispositivos</string>
+    <string name="lib_copy">Copia local</string>
+    <string name="lib_changed">Diferente</string>
+    <string name="lib_previous">Anterior</string>
+    <string name="lib_delete_question">¿Eliminar en ambos dispositivos?</string>
+    <string name="lib_clear_question">¿Borrar la memoria activa en ambos dispositivos?</string>
+    <string name="lib_stale">Las versiones han cambiado. Revísalas antes de guardar.</string>
+    <string name="lib_impact">Esto puede afectar a futuras solicitudes al modelo.</string>
 </resources>

@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -18,8 +20,7 @@ import kotlinx.coroutines.*
 internal fun LibrarySettings(peer: PeerSyncService, pair: String) {
     val grants = peer.libraries
     val scope = rememberCoroutineScope()
-    val deleteText = stringResource(R.string.lib_remove)
-    val clearText = stringResource(R.string.lib_clear)
+    val icons = listOf(Icons.Rounded.Psychology, Icons.Rounded.Extension, Icons.Rounded.Description, Icons.Rounded.Memory)
     val labels = listOf(R.string.export_category_system_prompts, R.string.skills_title,
         R.string.memory_saved_title, R.string.memory_active_title).map { stringResource(it) }
     var statuses by remember(pair) { mutableStateOf(List(4) { 0 }) }
@@ -27,9 +28,11 @@ internal fun LibrarySettings(peer: PeerSyncService, pair: String) {
     var review by remember(pair) { mutableStateOf<LibraryReview?>(null) }
     var details by remember(pair) { mutableStateOf<Pair<Int, Long>?>(null) }
     var error by remember { mutableStateOf(false) }
-    var name by remember(pair) { mutableStateOf("") }
-    var pick by remember(pair) { mutableStateOf<String?>(null) }
+    var busy by remember(pair) { mutableStateOf(false) }
+    var stale by remember(pair) { mutableStateOf(false) }
     fun perform(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
         scope.launch {
             try {
                 check(pair == peer.pairId)
@@ -37,7 +40,15 @@ internal fun LibrarySettings(peer: PeerSyncService, pair: String) {
                 statuses = withContext(Dispatchers.IO) { (1..4).map { grants.status(pair, it) } }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { error = true }
+            finally { busy = false }
         }
+    }
+    fun openReview(kind: Int, index: Int) = perform {
+        val next = withContext(Dispatchers.IO) { grants.review(pair, kind, index) }
+        check(pair == peer.pairId)
+        stale = false
+        review = next
+        confirm = if (next == null) 0 else kind
     }
     LaunchedEffect(pair) {
         while (isActive) {
@@ -59,20 +70,18 @@ internal fun LibrarySettings(peer: PeerSyncService, pair: String) {
                 }
             }
             SettingsItem(
-                modifier = Modifier.clickable {
-                    if (status == 3) perform {
-                        review = withContext(Dispatchers.IO) { checkNotNull(grants.review(pair, kind, deleteText, clearText)) }
-                        confirm = kind
-                    } else toggle()
+                modifier = Modifier.clickable(enabled = !busy) {
+                    if (status == 3) openReview(kind, 0) else toggle()
                 },
+                leadingContent = { Icon(icons[index], null, tint = MaterialTheme.colorScheme.primary) },
                 headlineContent = { Text(label) },
                 supportingContent = { Text(stringResource(when (status) {
                     1 -> R.string.lib_wait
                     2 -> R.string.lib_active
-                    3 -> R.string.lib_review
+                    3 -> R.string.lib_pending
                     4 -> R.string.peer_storage
                     else -> R.string.lib_local
-                })) },
+                }), color = if (status == 3) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Unspecified) },
                 trailingContent = { Switch(status != 0, { toggle() }) },
             )
         }
@@ -92,45 +101,47 @@ internal fun LibrarySettings(peer: PeerSyncService, pair: String) {
     val kind = confirm
     val current = review
     val size = details
-    fun close() { confirm = 0; name = ""; pick = null; review = null }
-    val title = when {
-        current != null -> R.string.lib_review_title
-        size != null -> R.string.lib_grant_title
-        else -> R.string.lib_stop_title
+    fun close() { confirm = 0; review = null; stale = false }
+    if (current != null) {
+        key(current) {
+            LibraryReviewDialog(
+                current, kind, labels[kind - 1], peer.audience, busy, stale,
+                onDismiss = { close() },
+                onPage = { openReview(kind, it) },
+                onSave = { option, name ->
+                    perform {
+                        val saved = withContext(Dispatchers.IO) {
+                            check(pair == peer.pairId)
+                            grants.resolve(pair, kind, current, option.ref, name)
+                        }
+                        if (saved) close() else {
+                            review = withContext(Dispatchers.IO) { grants.review(pair, kind, current.index) }
+                            if (review == null) close() else stale = true
+                        }
+                    }
+                },
+            )
+        }
+        return
     }
-    val action = when {
-        current != null -> R.string.save
-        size != null -> R.string.lib_sync
-        else -> R.string.peer_stop
-    }
+    val title = if (size != null) R.string.lib_grant_title else R.string.lib_stop_title
+    val action = if (size != null) R.string.lib_sync else R.string.peer_stop
     AlertDialog(
         onDismissRequest = { close() },
         title = { Text(stringResource(title, labels[kind - 1]), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (current != null) {
-                    Text(stringResource(R.string.lib_review))
-                    if (kind in 1..3) OutlinedTextField(name, { name = it }, singleLine = true,
-                        label = { Text(stringResource(if (kind == 1) R.string.lib_new_title else R.string.lib_new_file)) })
-                    current.options.entries.forEachIndexed { index, (key, value) ->
-                        TextButton(onClick = { pick = key }) {
-                            Text((if (pick == key) "✓ " else "") + (index + 1) + " · " + value)
-                        }
-                    }
-                } else if (size != null) Text(stringResource(R.string.lib_grant, peer.audience.orEmpty(), size.first, size.second))
+                if (size != null) Text(stringResource(R.string.lib_grant, peer.audience, size.first, size.second))
                 else Text(stringResource(R.string.lib_stop))
             }
         },
         confirmButton = {
-            TextButton(enabled = current == null || pick != null, onClick = {
-                val choice = pick
-                val rename = name
+            TextButton(enabled = !busy, onClick = {
                 close()
                 perform {
                     withContext(Dispatchers.IO) {
                         check(pair == peer.pairId)
-                        if (current != null) grants.resolve(pair, kind, current, checkNotNull(choice), rename)
-                        else grants.set(pair, kind, size != null)
+                        grants.set(pair, kind, size != null)
                     }
                 }
             }) {

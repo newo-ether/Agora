@@ -4,7 +4,6 @@ import java.io.File
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-internal data class LibraryReview(val row: LibraryRow, val options: Map<String, String>)
 internal class LibraryGrants(private val root: File, private val owner: LibraryOwner) {
     private val fence = Mutex()
     private val cache = mutableMapOf<String, LibraryJournal>()
@@ -95,16 +94,17 @@ internal class LibraryGrants(private val root: File, private val owner: LibraryO
             else -> 2
         }
     }
-    suspend fun review(pair: String, kind: Int, deleteText: String, clearText: String): LibraryReview? = fence.withLock {
+    suspend fun review(pair: String, kind: Int, index: Int = 0): LibraryReview? = fence.withLock {
         val j = active(pair, kind) ?: return@withLock null
-        val row = j.reviews().firstOrNull() ?: return@withLock null
-        val options = j.choices(row)
-        LibraryReview(row, options.associateWith { ref ->
-            j.value(ref)?.map { (tag, data) -> if (tag == 2) libTemplate(data).joinToString("\n")
-                else if (kind == 4 && data.isEmpty()) clearText else data.decodeToString() }?.joinToString("\n") ?: deleteText
-        })
+        val rows = j.reviews()
+        if (rows.isEmpty()) return@withLock null
+        val position = index.coerceIn(rows.indices)
+        j.describe(rows[position], position, rows.size)
     }
     suspend fun resolve(pair: String, kind: Int, review: LibraryReview, choice: String, name: String = "") = fence.withLock {
-        checkNotNull(active(pair, kind)).resolve(review.row, choice, name)
+        val journal = active(pair, kind) ?: return@withLock false
+        if (journal.reviews().none { it == review.row }) return@withLock false
+        journal.resolve(review.row, choice, name)
+        journal.reviews().none { it.id == review.row.id }
     }
 }

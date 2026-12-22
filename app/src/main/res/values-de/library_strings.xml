@@ -14,4 +14,15 @@
     <string name="lib_stop_title">Synchronisierung beenden (%1$s)?</string>
     <string name="lib_review_title">Änderungen übernehmen (%1$s)?</string>
     <string name="lib_sync">Synchronisieren</string>
+    <string name="lib_compare">Versionen vergleichen</string>
+    <string name="lib_pending">Ausstehende Änderungen prüfen</string>
+    <string name="lib_keep">Wähle eine Version für beide Geräte.</string>
+    <string name="lib_both">Beide Geräte</string>
+    <string name="lib_copy">Lokale Kopie</string>
+    <string name="lib_changed">Abweichend</string>
+    <string name="lib_previous">Zurück</string>
+    <string name="lib_delete_question">Auf beiden Geräten löschen?</string>
+    <string name="lib_clear_question">Aktiven Speicher auf beiden Geräten leeren?</string>
+    <string name="lib_stale">Versionen geändert. Bitte vor dem Speichern erneut prüfen.</string>
+    <string name="lib_impact">Dies kann künftige Modellanfragen beeinflussen.</string>
 </resources>

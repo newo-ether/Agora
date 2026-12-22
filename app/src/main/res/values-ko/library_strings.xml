@@ -14,4 +14,15 @@
     <string name="lib_stop_title">%1$s 동기화를 중지할까요?</string>
     <string name="lib_review_title">%1$s 변경 사항을 적용할까요?</string>
     <string name="lib_sync">동기화</string>
+    <string name="lib_compare">버전 비교</string>
+    <string name="lib_pending">대기 중인 변경 사항 검토</string>
+    <string name="lib_keep">두 기기에 유지할 버전을 선택하세요.</string>
+    <string name="lib_both">두 기기</string>
+    <string name="lib_copy">로컬 사본</string>
+    <string name="lib_changed">차이 있음</string>
+    <string name="lib_previous">이전</string>
+    <string name="lib_delete_question">두 기기에서 삭제할까요?</string>
+    <string name="lib_clear_question">두 기기의 활성 메모리를 비울까요?</string>
+    <string name="lib_stale">버전이 변경되었습니다. 저장하기 전에 다시 검토하세요.</string>
+    <string name="lib_impact">이후 모델 요청에 영향을 줄 수 있습니다.</string>
 </resources>

@@ -14,4 +14,15 @@
     <string name="lib_stop_title">هل تريد إيقاف مزامنة %1$s؟</string>
     <string name="lib_review_title">هل تريد تطبيق التغييرات على %1$s؟</string>
     <string name="lib_sync">مزامنة</string>
+    <string name="lib_compare">مقارنة الإصدارات</string>
+    <string name="lib_pending">مراجعة التغييرات المعلّقة</string>
+    <string name="lib_keep">اختر إصدارًا واحدًا لكلا الجهازين.</string>
+    <string name="lib_both">كلا الجهازين</string>
+    <string name="lib_copy">نسخة محلية</string>
+    <string name="lib_changed">مختلف</string>
+    <string name="lib_previous">السابق</string>
+    <string name="lib_delete_question">هل تريد الحذف من كلا الجهازين؟</string>
+    <string name="lib_clear_question">هل تريد مسح الذاكرة النشطة على كلا الجهازين؟</string>
+    <string name="lib_stale">تغيّرت الإصدارات. راجعها مجددًا قبل الحفظ.</string>
+    <string name="lib_impact">قد يؤثر ذلك في الطلبات القادمة إلى النموذج.</string>
 </resources>
