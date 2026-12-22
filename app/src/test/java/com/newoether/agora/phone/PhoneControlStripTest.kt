@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -32,6 +34,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
+import com.newoether.agora.ui.theme.AgoraTheme
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -188,6 +191,31 @@ class PhoneControlStripTest {
         frames()
         assertEquals(1, stops)
         assertEquals(Offset.Zero, movement)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w360dp-h800dp-mdpi")
+    fun longMcpStatusLeavesStopTouchableAtLargeUiFontSize() {
+        val longStatus = "Search Archived Documents Across All Shared Workspaces"
+        compose.setContent {
+            AgoraTheme(uiFontScalePercent = 150) {
+                Box(Modifier.fillMaxWidth().testTag("viewport").padding(horizontal = 12.dp)) {
+                    PhoneControlStrip(0, status, { stops++ }, onDrag = { movement += it })
+                }
+            }
+        }
+
+        compose.onNodeWithTag("viewport").assertWidthIsEqualTo(360.dp)
+        val compactStopRight = stopButton().getUnclippedBoundsInRoot().right
+        compose.runOnIdle { status = longStatus }
+        compose.onNodeWithText(longStatus).assertIsDisplayed()
+        val stop = stopButton().assertIsDisplayed().assertWidthIsEqualTo(48.dp).assertHeightIsAtLeast(48.dp)
+        assertTrue(stop.getUnclippedBoundsInRoot().right > compactStopRight)
+        stop.performTouchInput { click() }
+        compose.runOnIdle {
+            assertEquals(1, stops)
+            assertEquals(Offset.Zero, movement)
+        }
     }
 
     @Test

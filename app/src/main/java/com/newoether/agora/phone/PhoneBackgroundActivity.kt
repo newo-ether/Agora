@@ -439,7 +439,7 @@ private fun TopBar(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             PhoneDurationCapsule(elapsed)
-            PhoneStatusCapsule(status, thinking = thinking)
+            PhoneStatusCapsule(status, Modifier.weight(1f, fill = false), thinking = thinking)
             BarButton(RoundedCornerShape(5.dp), onExit) {
                 Icon(Icons.Rounded.FullscreenExit, stringResource(R.string.phone_background_exit_fullscreen))
             }
