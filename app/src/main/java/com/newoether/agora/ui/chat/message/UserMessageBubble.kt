@@ -52,6 +52,7 @@ import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.theme.ChatType
 import com.newoether.agora.ui.theme.WithChatFontSize
 import com.newoether.agora.ui.theme.chatCompactWidth
+import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 
 /**
@@ -410,7 +411,9 @@ internal fun UserMessageBubble(
             }
         }
 
-            MessageActionMenu(
+            AgoraDropdownMenu(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 16.dp,
                 expanded = showMenu && showActions && !showEditor,
                 onDismissRequest = { showMenu = false },
             ) {

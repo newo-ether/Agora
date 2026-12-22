@@ -2,7 +2,6 @@ package com.newoether.agora.ui.chat.message
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,27 +23,11 @@ import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.Participant
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.modelDisplayName
-import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.InfoDialog
 import com.newoether.agora.ui.theme.WithUiFontSize
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-@Composable
-internal fun MessageActionMenu(
-    expanded: Boolean,
-    onDismissRequest: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    AgoraDropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 16.dp,
-        content = content,
-    )
-}
 
 /** Read-only message metadata (timestamp + resolved model name) shown from the overflow menu. */
 @Composable

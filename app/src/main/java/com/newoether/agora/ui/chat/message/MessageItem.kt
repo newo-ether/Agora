@@ -61,6 +61,7 @@ import com.newoether.agora.ui.components.*
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.mikepenz.markdown.compose.components.markdownComponents
 import kotlinx.coroutines.flow.StateFlow
+import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 
 
@@ -679,9 +680,11 @@ internal fun ContextCompactPill(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                MessageActionMenu(
+                AgoraDropdownMenu(
                     expanded = actionsExpanded,
                     onDismissRequest = { actionsExpanded = false },
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = 16.dp,
                 ) {
                     AgoraDropdownMenuItem(
                         text = {
