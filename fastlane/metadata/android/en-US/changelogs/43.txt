@@ -1,0 +1,5 @@
+* Sync opted-in system prompts, skills and saved memories between paired devices, with consent and conflict review.
+* Keep chat sync state consistent across pause, re-sharing and fresh pairing.
+* Stream conversation history in bounded pages and checkpoint runs incrementally.
+* Show synced As File images in chat thumbnails and gallery.
+* Fix composer cursor and IME handling when tapping inside a draft.
