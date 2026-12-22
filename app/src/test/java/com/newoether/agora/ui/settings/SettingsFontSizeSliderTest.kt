@@ -12,7 +12,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -110,6 +113,88 @@ class SettingsFontSizeSliderTest {
             published.intValue = 90
         }
         assertSelectedSize(90)
+    }
+
+    @Test
+    fun returningToFailedSizeDuringRecoveryQueuesAnotherSave() {
+        val firstSave = Job()
+        val retry = Job()
+        val recoveryStarted = CompletableDeferred<Unit>()
+        val recovery = CompletableDeferred<Int>()
+        compose.setContent {
+            MaterialTheme {
+                UiFontSizeSlider(published.intValue, readCurrent = {
+                    if (recoveryStarted.complete(Unit)) {
+                        // Let the stale read return even if the retry cancels its coroutine.
+                        withContext(NonCancellable) { recovery.await() }
+                    } else {
+                        saved
+                    }
+                }) { selected ->
+                    writes += selected
+                    if (writes.size == 1) firstSave else retry
+                }
+            }
+        }
+        slider().performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(150f)) }
+
+        try {
+            compose.runOnIdle { firstSave.cancel() }
+            compose.waitUntil { recoveryStarted.isCompleted }
+            slider().performTouchInput {
+                down(center)
+                moveTo(Offset(-32f, center.y), delayMillis = 200)
+            }
+            assertSelectedSize(80)
+            slider().performTouchInput {
+                moveTo(Offset(width + 32f, center.y), delayMillis = 200)
+                up()
+            }
+            compose.runOnIdle {
+                assertEquals(listOf(150, 150), writes)
+                saved = 150
+                retry.complete()
+            }
+            assertSelectedSize(150)
+        } finally {
+            compose.runOnIdle { recovery.complete(100) }
+        }
+        assertSelectedSize(150)
+    }
+
+    @Test
+    fun failedLaterSaveAndReadRestoreSuccessfulEarlierSave() {
+        val firstSave = Job()
+        val secondSave = Job()
+        compose.setContent {
+            MaterialTheme {
+                UiFontSizeSlider(published.intValue, readCurrent = {
+                    throw IOException("Storage unavailable")
+                }) { selected ->
+                    writes += selected
+                    when (selected) {
+                        150 -> firstSave
+                        120 -> secondSave
+                        else -> Job().apply { complete() }
+                    }
+                }
+            }
+        }
+        slider().performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(150f)) }
+        slider().performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(120f)) }
+        compose.runOnIdle {
+            assertEquals(listOf(150, 120), writes)
+            firstSave.complete()
+            published.intValue = 150
+        }
+        assertSelectedSize(120)
+
+        compose.runOnIdle { secondSave.cancel() }
+        assertSelectedSize(150)
+
+        slider().performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(110f)) }
+        compose.runOnIdle { assertEquals(listOf(150, 120, 110), writes) }
+        assertSelectedSize(110)
     }
 
     @Test

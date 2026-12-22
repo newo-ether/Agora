@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +44,9 @@ import com.newoether.agora.util.DebugLog
 import java.io.IOException
 import java.text.NumberFormat
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 
 @Composable
 internal fun UiFontSizeSlider(settings: SettingsRepository) {
@@ -122,25 +125,24 @@ private fun FontSizeSlider(
     val gate = remember {
         PersistedSliderFeedbackGate(initialPersisted = persistedValue, toDisplay = { it })
     }
+    val scope = rememberCoroutineScope()
     var savedValue by remember { mutableIntStateOf(persistedValue) }
-    var pendingWrite by remember { mutableStateOf<Pair<Int, Job>?>(null) }
+    var pendingWrite by remember { mutableStateOf<Deferred<Boolean>?>(null) }
     LaunchedEffect(persistedValue, pendingWrite) {
         val write = pendingWrite
-        write?.second?.join()
+        val failed = write?.await() == false
         if (pendingWrite != write) return@LaunchedEffect
         // A completed reversal can still receive the first write's echo. Check unexpected values against DataStore.
-        val current = when {
-            write != null && !write.second.isCancelled -> write.first
-            write == null && persistedValue == savedValue -> savedValue
-            else -> try {
+        val current = if (failed || (write == null && persistedValue != savedValue)) {
+            try {
                 readCurrent()
             } catch (error: IOException) {
                 DebugLog.w("FontSizeSlider", "Failed to read the saved font size", error)
                 savedValue
             }
-        }
+        } else savedValue
         if (pendingWrite != write) return@LaunchedEffect
-        if (write?.second?.isCancelled == true) gate.cancelPendingWrite()
+        if (failed) gate.cancelPendingWrite()
         savedValue = current
         pendingWrite = null
         gate.reconcile(current)
@@ -181,8 +183,16 @@ private fun FontSizeSlider(
                     onValueChangeFinished = {
                         val selected = gate.displayed
                         gate.expectPersisted(selected)
-                        // A previous screen's write may still be queued. DataStore skips unchanged edits in order.
-                        if (selected != pendingWrite?.first) pendingWrite = selected to onValueChange(selected)
+                        // Submit every gesture immediately, even a retry while a failed save is being read back.
+                        val save = onValueChange(selected)
+                        val previous = pendingWrite
+                        // Record successes in submission order even when a newer gesture replaces the effect.
+                        pendingWrite = scope.async {
+                            previous?.join()
+                            save.join()
+                            if (!save.isCancelled) savedValue = selected
+                            !save.isCancelled
+                        }
                     },
                     valueRange = presets.first().toFloat()..presets.last().toFloat(),
                     steps = presets.size - 2,
