@@ -1,6 +1,10 @@
 package com.newoether.agora.ui.chat.message
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
@@ -20,6 +24,7 @@ import com.newoether.agora.model.Participant
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.modelDisplayName
 import com.newoether.agora.ui.components.InfoDialog
+import com.newoether.agora.ui.theme.WithUiFontSize
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -88,14 +93,14 @@ internal fun ContextCompactDeleteDialog(
             dismissOnBackPress = !pending,
             dismissOnClickOutside = !pending,
         ),
-        title = {
+        title = { WithUiFontSize {
             Text(
                 stringResource(R.string.delete_compact_message_title),
                 fontWeight = FontWeight.Bold,
             )
-        },
-        text = { Text(stringResource(R.string.delete_compact_message_confirm) + scopeNote.suffix()) },
-        confirmButton = {
+        } },
+        text = { ScrollableDeleteDialogBody(R.string.delete_compact_message_confirm, scopeNote) },
+        confirmButton = { WithUiFontSize {
             TextButton(
                 onClick = onConfirm,
                 enabled = enabled && !pending,
@@ -109,12 +114,12 @@ internal fun ContextCompactDeleteDialog(
                     Text(stringResource(R.string.delete))
                 }
             }
-        },
-        dismissButton = {
+        } },
+        dismissButton = { WithUiFontSize {
             TextButton(onClick = onDismiss, enabled = enabled && !pending) {
                 Text(stringResource(R.string.cancel))
             }
-        },
+        } },
     )
 }
 
@@ -135,7 +140,7 @@ internal fun MessageDeleteDialog(
             dismissOnBackPress = !pending,
             dismissOnClickOutside = !pending,
         ),
-        title = {
+        title = { WithUiFontSize {
             Text(
                 stringResource(
                     if (deletesConversation) R.string.delete_conversation_title
@@ -143,16 +148,15 @@ internal fun MessageDeleteDialog(
                 ),
                 fontWeight = FontWeight.Bold,
             )
-        },
+        } },
         text = {
-            Text(
-                stringResource(
-                    if (deletesConversation) R.string.delete_conversation_from_message_confirm
-                    else R.string.delete_message_confirm,
-                ) + scopeNote.suffix(),
+            ScrollableDeleteDialogBody(
+                if (deletesConversation) R.string.delete_conversation_from_message_confirm
+                else R.string.delete_message_confirm,
+                scopeNote,
             )
         },
-        confirmButton = {
+        confirmButton = { WithUiFontSize {
             TextButton(
                 onClick = onConfirm,
                 enabled = enabled && !pending,
@@ -164,13 +168,22 @@ internal fun MessageDeleteDialog(
                     Text(stringResource(R.string.delete))
                 }
             }
-        },
-        dismissButton = {
+        } },
+        dismissButton = { WithUiFontSize {
             TextButton(onClick = onDismiss, enabled = enabled && !pending) {
                 Text(stringResource(R.string.cancel))
             }
-        }
+        } }
     )
+}
+
+@Composable
+private fun ScrollableDeleteDialogBody(@StringRes warning: Int, scopeNote: String?) {
+    WithUiFontSize {
+        Box(Modifier.verticalScroll(rememberScrollState())) {
+            Text(stringResource(warning) + scopeNote.suffix())
+        }
+    }
 }
 
 private fun String?.suffix(): String = this?.let { "\n\n$it" }.orEmpty()

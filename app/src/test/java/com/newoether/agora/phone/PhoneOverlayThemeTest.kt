@@ -57,6 +57,7 @@ class PhoneOverlayThemeTest {
         every { fontPreference } returns MutableStateFlow("app_default")
         every { customFontPath } returns MutableStateFlow("")
         every { codeBlockFontSizeSp } returns MutableStateFlow(14)
+        every { fontScales.uiFontScalePercent } returns MutableStateFlow(100)
         every { reduceMotion } returns MutableStateFlow(false)
     }
 

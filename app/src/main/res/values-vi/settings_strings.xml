@@ -445,6 +445,10 @@
     <string name="scheme_style_vibrant">Rực rỡ</string>
     <string name="scheme_style_neutral">Trung tính</string>
     <string name="font_title">Phông chữ</string>
+    <string name="ui_font_size">Cỡ chữ giao diện</string>
+    <string name="ui_font_size_desc">Điều chỉnh cỡ chữ trên các màn hình ứng dụng và trong các nút, menu.</string>
+    <string name="chat_font_size">Cỡ chữ trò chuyện</string>
+    <string name="chat_font_size_desc">Điều chỉnh cỡ chữ của tin nhắn và ô soạn tin. Khối mã có tùy chọn cỡ chữ riêng.</string>
     <string name="font_app_default">Mặc định của ứng dụng</string>
     <string name="font_system_default">Mặc định của hệ thống</string>
     <string name="font_custom">Phông chữ tùy chỉnh</string>

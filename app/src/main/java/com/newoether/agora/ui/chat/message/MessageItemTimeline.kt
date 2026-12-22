@@ -43,6 +43,7 @@ import com.newoether.agora.ui.components.*
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import com.newoether.agora.ui.theme.ChatType
+import com.newoether.agora.ui.theme.WithChatFontSize
 import com.newoether.agora.util.noOpBringIntoView
 
 // ── Timeline / segment rendering (extracted from MessageItem.kt) ──────────────
@@ -495,11 +496,13 @@ internal fun CompactSegmentBlock(
                                         )
                                     }
                                 } else {
-                                    Text(
-                                        text = "Image transcription is empty.",
-                                        style = ChatType.metaNormal,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                    )
+                                    WithChatFontSize {
+                                        Text(
+                                            text = "Image transcription is empty.",
+                                            style = ChatType.metaNormal,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                        )
+                                    }
                                 }
                             }
                         } else if (seg.type == "tool") {

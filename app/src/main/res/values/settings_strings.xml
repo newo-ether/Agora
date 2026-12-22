@@ -462,6 +462,10 @@
     <string name="scheme_style_vibrant">Vibrant</string>
     <string name="scheme_style_neutral">Neutral</string>
     <string name="font_title">Font</string>
+    <string name="ui_font_size">App Font Size</string>
+    <string name="ui_font_size_desc">Adjust text size on app screens and controls such as buttons and menus.</string>
+    <string name="chat_font_size">Chat Font Size</string>
+    <string name="chat_font_size_desc">Adjust text size in messages and the message composer. Code blocks have their own setting.</string>
     <string name="font_app_default">App Default</string>
     <string name="font_system_default">System Default</string>
     <string name="font_custom">Custom Font</string>

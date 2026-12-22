@@ -450,6 +450,10 @@
     <string name="scheme_style_vibrant">Яркий</string>
     <string name="scheme_style_neutral">Нейтральный</string>
     <string name="font_title">Шрифт</string>
+    <string name="ui_font_size">Размер шрифта интерфейса</string>
+    <string name="ui_font_size_desc">Изменяет размер текста на экранах приложения и в элементах управления, например кнопках и меню.</string>
+    <string name="chat_font_size">Размер шрифта чата</string>
+    <string name="chat_font_size_desc">Изменяет размер текста сообщений и поля ввода. Для блоков кода есть отдельная настройка.</string>
     <string name="font_app_default">По умолчанию</string>
     <string name="font_system_default">Системный</string>
     <string name="font_custom">Свой шрифт</string>

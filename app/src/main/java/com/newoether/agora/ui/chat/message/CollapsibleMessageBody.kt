@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.theme.ChatType
+import com.newoether.agora.ui.theme.WithUiFontSize
 import kotlin.math.roundToInt
 
 private val MessagePreviewHeight = 320.dp
@@ -69,7 +70,7 @@ private fun PreviewButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-) {
+) = WithUiFontSize {
     DisableSelection {
         TextButton(
             onClick = onClick,

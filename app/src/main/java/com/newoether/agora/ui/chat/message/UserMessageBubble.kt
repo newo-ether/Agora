@@ -51,6 +51,7 @@ import com.newoether.agora.ui.chat.resolveAttachmentType
 import com.newoether.agora.ui.common.LocalAgoraHaptics
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.theme.ChatType
+import com.newoether.agora.ui.theme.WithChatFontSize
 import com.newoether.agora.ui.theme.chatCompactWidth
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
@@ -268,22 +269,24 @@ internal fun UserMessageBubble(
                     ),
                 ) {
                     Box(modifier = Modifier.noOpBringIntoView()) {
-                        TextField(
-                            state = editState,
-                            scrollState = editScrollState,
-                            // TextField applies a 56dp default min height only when no min
-                            // height is set; any explicit min lets the text decide the height, so a
-                            // single line keeps its indicator 8dp below the text.
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 1.dp, max = 360.dp)
-                                .focusRequester(editFocusRequester),
-                            contentPadding = PaddingValues(bottom = 8.dp),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent
+                        WithChatFontSize {
+                            TextField(
+                                state = editState,
+                                scrollState = editScrollState,
+                                // TextField applies a 56dp default min height only when no min
+                                // height is set; any explicit min lets the text decide the height, so a
+                                // single line keeps its indicator 8dp below the text.
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 1.dp, max = 360.dp)
+                                    .focusRequester(editFocusRequester),
+                                contentPadding = PaddingValues(bottom = 8.dp),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent
+                                )
                             )
-                        )
+                        }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -395,33 +398,35 @@ internal fun UserMessageBubble(
                         }
                     }
                     val askUser = message.source?.takeIf { it.kind == MessageSource.Kind.ASK_USER }
-                    if (subagentResult != null) {
-                        SubagentResultSummary(result = subagentResult, textColor = textColor)
-                    } else if (askUser != null || message.text.isNotEmpty()) {
-                        BoundedMessageBody(message.text, textColor, searchHighlight, onSelectText) {
-                            CollapsibleMessageBody(
-                                messageKey = message.id,
-                                searchActive = !searchHighlight?.query.isNullOrBlank(),
-                                sizeAnimationReady = sizeAnimationReady,
-                                onLayoutMutationStarted = onLayoutMutationStarted,
-                                onLayoutMutationSettled = onLayoutMutationSettled,
-                                onMotionChanged = { disclosureAnimating = it },
-                            ) {
-                                if (askUser != null) {
-                                    AskUserAnswerBlocks(
-                                        source = askUser,
-                                        unansweredLabel = stringResource(R.string.message_source_unanswered),
-                                        bodyStyle = ChatType.userBody,
-                                        textColor = textColor,
-                                        searchHighlight = searchHighlight,
-                                    )
-                                } else {
-                                    SearchHighlightedPlainText(
-                                        text = message.text,
-                                        style = ChatType.userBody,
-                                        color = textColor,
-                                        spec = searchHighlight,
-                                    )
+                    WithChatFontSize {
+                        if (subagentResult != null) {
+                            SubagentResultSummary(result = subagentResult, textColor = textColor)
+                        } else if (askUser != null || message.text.isNotEmpty()) {
+                            BoundedMessageBody(message.text, textColor, searchHighlight, onSelectText) {
+                                CollapsibleMessageBody(
+                                    messageKey = message.id,
+                                    searchActive = !searchHighlight?.query.isNullOrBlank(),
+                                    sizeAnimationReady = sizeAnimationReady,
+                                    onLayoutMutationStarted = onLayoutMutationStarted,
+                                    onLayoutMutationSettled = onLayoutMutationSettled,
+                                    onMotionChanged = { disclosureAnimating = it },
+                                ) {
+                                    if (askUser != null) {
+                                        AskUserAnswerBlocks(
+                                            source = askUser,
+                                            unansweredLabel = stringResource(R.string.message_source_unanswered),
+                                            bodyStyle = ChatType.userBody,
+                                            textColor = textColor,
+                                            searchHighlight = searchHighlight,
+                                        )
+                                    } else {
+                                        SearchHighlightedPlainText(
+                                            text = message.text,
+                                            style = ChatType.userBody,
+                                            color = textColor,
+                                            spec = searchHighlight,
+                                        )
+                                    }
                                 }
                             }
                         }

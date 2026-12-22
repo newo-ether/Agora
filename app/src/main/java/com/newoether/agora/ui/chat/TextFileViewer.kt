@@ -42,8 +42,12 @@ import com.newoether.agora.ui.chat.message.SearchHighlightedMarkdownText
 import com.newoether.agora.ui.chat.message.chatLinkTextStyles
 import com.newoether.agora.ui.chat.message.literalHtmlMarkdownAnnotator
 import com.newoether.agora.ui.chat.message.scaledMarkdownTextStyle
+import com.newoether.agora.ui.theme.LocalCodeBlockFontSizeSp
+import com.newoether.agora.ui.theme.WithCodeBlockFontSize
+import com.newoether.agora.ui.theme.codeBlockTextStyle
 import com.newoether.agora.util.NoAutoScrollSelectionContainer
 import com.mikepenz.markdown.compose.MarkdownElement
+import com.mikepenz.markdown.compose.components.CurrentComponentsBridge
 import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.m3.Markdown
@@ -91,11 +95,7 @@ fun TextFileViewer(
             h4 = scaledMarkdownTextStyle(t.titleMedium.copy(fontWeight = FontWeight.Bold)),
             h5 = scaledMarkdownTextStyle(t.titleSmall.copy(fontWeight = FontWeight.Bold)),
             h6 = scaledMarkdownTextStyle(t.titleSmall.copy(fontWeight = FontWeight.Bold)),
-            code = scaledMarkdownTextStyle(
-                com.newoether.agora.ui.theme.codeBlockTextStyle(
-                    com.newoether.agora.ui.theme.LocalCodeBlockFontSizeSp.current,
-                ),
-            ),
+            code = scaledMarkdownTextStyle(codeBlockTextStyle(LocalCodeBlockFontSizeSp.current)),
             inlineCode = scaledMarkdownTextStyle(t.bodyMedium.copy(fontSize = 13.sp)),
             textLink = linkTextStyles,
             table = viewerBodyStyle,
@@ -107,6 +107,12 @@ fun TextFileViewer(
                 text = { SearchHighlightedMarkdownText(it) },
                 paragraph = {
                     SearchHighlightedMarkdownText(it, style = it.typography.paragraph)
+                },
+                codeFence = { model ->
+                    WithCodeBlockFontSize { CurrentComponentsBridge.codeFence(model) }
+                },
+                codeBlock = { model ->
+                    WithCodeBlockFontSize { CurrentComponentsBridge.codeBlock(model) }
                 },
                 heading1 = {
                     SearchHighlightedMarkdownHeading(

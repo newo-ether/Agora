@@ -237,7 +237,7 @@ internal fun PhoneControlStrip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(Modifier.pointerInput(touchable) {
+        Row(Modifier.weight(1f, fill = false).pointerInput(touchable) {
             if (touchable) detectDragGestures(onDragEnd = { latestDragEnd() }, onDragCancel = { latestDragEnd() }) { change, delta ->
                 change.consume()
                 latestDrag(delta)

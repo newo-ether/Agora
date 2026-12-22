@@ -450,6 +450,10 @@
     <string name="scheme_style_vibrant">ビビッド</string>
     <string name="scheme_style_neutral">ニュートラル</string>
     <string name="font_title">フォント</string>
+    <string name="ui_font_size">アプリの文字サイズ</string>
+    <string name="ui_font_size_desc">アプリの画面やボタン、メニューなどの文字サイズを調整します。</string>
+    <string name="chat_font_size">チャットの文字サイズ</string>
+    <string name="chat_font_size_desc">メッセージや入力欄の文字サイズを調整します。コードブロックの文字サイズは別に設定できます。</string>
     <string name="font_app_default">アプリ既定</string>
     <string name="font_system_default">システム既定</string>
     <string name="font_custom">カスタム</string>

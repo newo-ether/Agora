@@ -28,6 +28,7 @@ import com.mikepenz.markdown.compose.LocalMarkdownTypography
 import com.newoether.agora.R
 import com.newoether.agora.ui.chat.MEDIA_LOADING_INDICATOR_STROKE_WIDTH
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
+import com.newoether.agora.ui.theme.WithUiFontSize
 
 /**
  * Recognizes a closed `html-preview` fence whose body is a single local, Local Sandbox, or
@@ -66,7 +67,7 @@ internal fun MarkdownHtmlPreviewCard(
     link: String,
     title: String? = null,
     modifier: Modifier = Modifier,
-) {
+) = WithUiFontSize {
     val media = LocalShellMarkdownMedia.current
     val headerTitle = remember(link, title) { markdownHtmlPreviewTitle(link, title) }
     var loadTrigger by remember(link) { mutableIntStateOf(0) }

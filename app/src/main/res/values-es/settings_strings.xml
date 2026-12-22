@@ -450,6 +450,10 @@
     <string name="scheme_style_vibrant">Vibrante</string>
     <string name="scheme_style_neutral">Neutro</string>
     <string name="font_title">Fuente</string>
+    <string name="ui_font_size">Tamaño de letra de la aplicación</string>
+    <string name="ui_font_size_desc">Ajusta el tamaño del texto en las pantallas de la aplicación y en controles como botones y menús.</string>
+    <string name="chat_font_size">Tamaño de letra del chat</string>
+    <string name="chat_font_size_desc">Ajusta el tamaño del texto en los mensajes y en el campo de escritura. Los bloques de código tienen su propio ajuste.</string>
     <string name="font_app_default">Predeterminada</string>
     <string name="font_system_default">Sistema</string>
     <string name="font_custom">Personalizada</string>

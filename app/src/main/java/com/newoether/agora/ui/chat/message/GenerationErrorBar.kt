@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.ui.chat.StreamingTailAnchorHeight
 import com.newoether.agora.ui.theme.ChatType
+import com.newoether.agora.ui.theme.WithChatFontSize
+import com.newoether.agora.ui.theme.WithUiFontSize
 import com.newoether.agora.util.NoAutoScrollSelectionContainer
 import com.newoether.agora.viewmodel.normalizePersistedGenerationErrorText
 
@@ -89,12 +91,14 @@ internal fun GenerationErrorBar(
                 bottom = 4.dp,
             ),
     ) {
-        GenerationTerminalText(
-            text = errorText,
-            selectable = true,
-            fillWidth = true,
-            normalizeError = true,
-        )
+        WithChatFontSize {
+            GenerationTerminalText(
+                text = errorText,
+                selectable = true,
+                fillWidth = true,
+                normalizeError = true,
+            )
+        }
         if (showLocalContextHelp) {
             LocalContextHelpAction(onClick = { showHelpDialog = true })
         }
@@ -104,15 +108,19 @@ internal fun GenerationErrorBar(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             onDismissRequest = { showHelpDialog = false },
             title = {
-                Text(
-                    text = stringResource(R.string.local_model_limitations_title),
-                    fontWeight = FontWeight.Bold,
-                )
+                WithUiFontSize {
+                    Text(
+                        text = stringResource(R.string.local_model_limitations_title),
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             },
-            text = { Text(stringResource(R.string.local_model_limitations_body)) },
+            text = { WithUiFontSize { Text(stringResource(R.string.local_model_limitations_body)) } },
             confirmButton = {
-                TextButton(onClick = { showHelpDialog = false }) {
-                    Text(stringResource(R.string.ok))
+                WithUiFontSize {
+                    TextButton(onClick = { showHelpDialog = false }) {
+                        Text(stringResource(R.string.ok))
+                    }
                 }
             },
         )
