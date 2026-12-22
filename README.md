@@ -14,6 +14,14 @@
 
 </div>
 
+<table>
+<tr>
+<td width="33%"><img src="assets/screenshot_1.jpg?v=20261214" alt="Conversation in Agora" width="100%" /></td>
+<td width="33%"><img src="assets/screenshot_2.jpg?v=20261214" alt="Conversation drawer" width="100%" /></td>
+<td width="33%"><img src="assets/screenshot_3.jpg?v=20261214" alt="Settings" width="100%" /></td>
+</tr>
+</table>
+
 Agora is an open-source AI client for Android. Chat history lives on your device. Bring your own provider, connect to a server or run a GGUF model on the phone.
 
 | From your phone | What you can do |
@@ -103,14 +111,6 @@ Pick a model in the chat bar and send a message. You can also share content from
 **On-device inference** uses llama.cpp. Check download size, license and source before downloading. Pause or resume model downloads, tune inference threads and KV cache precision, and set an idle unload time. Low Context Mode reduces tool overhead to Shell and Web Search, subject to their individual switches.
 
 [Setup guide](https://newo-ether.github.io/Agora/getting-started/) · [Providers](https://newo-ether.github.io/Agora/provider/) · [Local models](https://newo-ether.github.io/Agora/local-model/)
-
-<table>
-<tr>
-<td width="33%"><img src="assets/screenshot_1.jpg?v=20261214" alt="Conversation in Agora" width="100%" /></td>
-<td width="33%"><img src="assets/screenshot_2.jpg?v=20261214" alt="Conversation drawer" width="100%" /></td>
-<td width="33%"><img src="assets/screenshot_3.jpg?v=20261214" alt="Settings" width="100%" /></td>
-</tr>
-</table>
 
 ## Conversations and context
 
