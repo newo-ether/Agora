@@ -39,6 +39,8 @@ import com.newoether.agora.data.FONT_SCALE_PERCENT_PRESETS
 import com.newoether.agora.data.normalizeCodeBlockFontSizeSp
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
+import com.newoether.agora.util.DebugLog
+import java.io.IOException
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
@@ -130,7 +132,12 @@ private fun FontSizeSlider(
         val current = when {
             write != null && !write.second.isCancelled -> write.first
             write == null && persistedValue == savedValue -> savedValue
-            else -> readCurrent()
+            else -> try {
+                readCurrent()
+            } catch (error: IOException) {
+                DebugLog.w("FontSizeSlider", "Failed to read the saved font size", error)
+                savedValue
+            }
         }
         if (pendingWrite != write) return@LaunchedEffect
         if (write?.second?.isCancelled == true) gate.cancelPendingWrite()
@@ -173,13 +180,9 @@ private fun FontSizeSlider(
                     onValueChange = { gate.updateFromGesture(it.roundToInt()) },
                     onValueChangeFinished = {
                         val selected = gate.displayed
-                        val pending = pendingWrite
-                        if (pending == null && selected == savedValue) {
-                            gate.settleWithoutWrite(savedValue)
-                        } else {
-                            gate.expectPersisted(selected)
-                            if (selected != pending?.first) pendingWrite = selected to onValueChange(selected)
-                        }
+                        gate.expectPersisted(selected)
+                        // A previous screen's write may still be queued. DataStore skips unchanged edits in order.
+                        if (selected != pendingWrite?.first) pendingWrite = selected to onValueChange(selected)
                     },
                     valueRange = presets.first().toFloat()..presets.last().toFloat(),
                     steps = presets.size - 2,

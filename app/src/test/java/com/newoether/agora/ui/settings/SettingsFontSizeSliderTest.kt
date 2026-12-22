@@ -2,12 +2,16 @@ package com.newoether.agora.ui.settings
 
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.test.performTouchInput
+import java.io.IOException
 import kotlinx.coroutines.Job
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -81,6 +85,69 @@ class SettingsFontSizeSliderTest {
         assertSelectedSize(100)
         compose.runOnIdle { reversal.cancel() }
         assertSelectedSize(150)
+    }
+
+    @Test
+    fun failedSaveAndReadRestoreLastKnownSizeAndAllowLaterChanges() {
+        published.intValue = 120
+        var unavailable = true
+        compose.setContent {
+            MaterialTheme {
+                UiFontSizeSlider(published.intValue, readCurrent = {
+                    if (unavailable) throw IOException("Storage unavailable")
+                    saved
+                }) { reversal }
+            }
+        }
+        slider().performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(150f)) }
+        assertSelectedSize(150)
+        compose.runOnIdle { reversal.cancel() }
+        assertSelectedSize(120)
+
+        compose.runOnIdle {
+            unavailable = false
+            saved = 90
+            published.intValue = 90
+        }
+        assertSelectedSize(90)
+    }
+
+    @Test
+    fun remountedSliderCanReturnToPublishedSizeWhilePreviousSaveIsPending() {
+        val page = mutableIntStateOf(0)
+        val firstSave = Job()
+        compose.setContent {
+            MaterialTheme {
+                key(page.intValue) {
+                    UiFontSizeSlider(published.intValue, readCurrent = { saved }) { selected ->
+                        writes += selected
+                        if (selected == 150) firstSave else reversal
+                    }
+                }
+            }
+        }
+        slider().performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(150f)) }
+        compose.runOnIdle { page.intValue++ }
+        assertSelectedSize(100)
+        slider().performTouchInput {
+            down(center)
+            moveTo(Offset(width + 32f, center.y), delayMillis = 200)
+        }
+        assertSelectedSize(150)
+        slider().performTouchInput {
+            moveTo(Offset(width * 2f / 7f, center.y), delayMillis = 200)
+            up()
+        }
+        compose.runOnIdle {
+            assertEquals(listOf(150, 100), writes)
+            saved = 150
+            firstSave.complete()
+            published.intValue = 150
+        }
+        assertSelectedSize(100)
+        completeReversal()
+        compose.runOnIdle { published.intValue = 100 }
+        assertSelectedSize(100)
     }
 
     private fun completeReversal() {
