@@ -206,6 +206,10 @@
     <string name="advanced_generation_title">Configurações avançadas</string>
     <string name="advanced_per_conversation">Substituições por conversa</string>
     <string name="appearance_interface">Interface</string>
+    <string name="sidebar_width">Largura da barra lateral</string>
+    <string name="sidebar_width_desc">Defina a largura da barra lateral do chat.</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp (padrão)</string>
     <string name="appearance_theme_color">Tema e cores</string>
     <string name="appearance_motion_feedback">Movimento e feedback</string>
     <string name="appearance_chat_display">Exibição do chat</string>

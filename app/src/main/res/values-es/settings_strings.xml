@@ -206,6 +206,10 @@
     <string name="advanced_generation_title">Ajustes avanzados</string>
     <string name="advanced_per_conversation">Anulaciones por conversación</string>
     <string name="appearance_interface">Interfaz</string>
+    <string name="sidebar_width">Ancho de la barra lateral</string>
+    <string name="sidebar_width_desc">Ajusta el ancho de la barra lateral del chat.</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp (predeterminado)</string>
     <string name="appearance_theme_color">Tema y color</string>
     <string name="appearance_motion_feedback">Movimiento y respuesta</string>
     <string name="appearance_chat_display">Visualización del chat</string>

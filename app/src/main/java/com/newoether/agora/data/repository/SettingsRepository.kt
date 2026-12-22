@@ -79,7 +79,6 @@ class SettingsRepository(
     }
 
     // ── Read StateFlows (eagerly shared) ──────────────────────
-
     val selectedModel: StateFlow<String> = publication.hot(settingsManager.selectedModel, Constants.EXAMPLE_MODEL_ID)
     val anthropicCacheEnabled: StateFlow<Boolean> = publication.hot(settingsManager.anthropicCacheEnabled, true)
     val anthropicCacheTtl: StateFlow<String> = publication.hot(settingsManager.anthropicCacheTtl, "1h")
@@ -239,6 +238,7 @@ class SettingsRepository(
     val autoWrapCodeBlocks: StateFlow<Boolean> = publication.hot(settingsManager.autoWrapCodeBlocks, true)
     val fontScales = FontScaleSettings(settingsManager, scope, publication)
     val codeBlockFontSizeSp: StateFlow<Int> = codeBlockFontSizeSpFlow()
+    val sidebarWidthDp: StateFlow<Int> = sidebarWidthDpFlow()
     val hapticsEnabled: StateFlow<Boolean> = publication.hot(settingsManager.hapticsEnabled, true)
     val detailedTokenUsage: StateFlow<Boolean> = publication.hot(settingsManager.detailedTokenUsage, false)
     val toolCallDisplayMode: StateFlow<String> = publication.hot(settingsManager.toolCallDisplayMode, ToolCallDisplayModes.DEFAULT)

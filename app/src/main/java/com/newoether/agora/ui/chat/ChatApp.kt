@@ -372,9 +372,11 @@ fun ChatApp(
         haptics = haptics,
     )
 
+    val sidebarWidthDp by viewModel.settings.sidebarWidthDp.collectAsState()
     CompositionLocalProvider(LocalAgoraHaptics provides haptics) {
     ChatDrawerHost(
         state = drawerState,
+        preferredWidth = sidebarWidthDp.dp,
         drawerEnabled = drawerEnabled,
         motionPolicy = motionPolicy,
         onDrawerProgress = { drawerProgress = it },

@@ -451,6 +451,10 @@
     <string name="dynamic_color">動態顏色</string>
     <string name="dynamic_color_desc">根據桌布使用系統生成的顏色（Android 12+）</string>
     <string name="appearance_interface">介面</string>
+    <string name="sidebar_width">側邊欄寬度</string>
+    <string name="sidebar_width_desc">設定聊天側邊欄的寬度。</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp（預設）</string>
     <string name="appearance_theme_color">主題與色彩</string>
     <string name="appearance_motion_feedback">動效與回饋</string>
     <string name="appearance_chat_display">聊天顯示</string>

@@ -3,9 +3,12 @@ package com.newoether.agora.ui.chat
 import android.app.Application
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,6 +37,31 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class)
 class ChatDrawerContentTest {
     @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun openDrawerResizesWhenThePreferredWidthChanges() {
+        var preferredWidth by mutableStateOf(360.dp)
+        compose.setContent {
+            val state = rememberChatDrawerState()
+            ChatDrawerHost(
+                state = state,
+                preferredWidth = preferredWidth,
+                drawerEnabled = true,
+                motionPolicy = AgoraMotionPolicy(reduceMotion = true),
+                onDrawerProgress = {},
+                drawerContent = { _, _ ->
+                    Box(Modifier.fillMaxWidth().height(48.dp).testTag("drawer"))
+                },
+                content = {},
+            )
+            LaunchedEffect(state) { state.openImmediately() }
+        }
+
+        compose.onNodeWithTag("drawer").assertIsDisplayed().assertWidthIsEqualTo(360.dp)
+        compose.runOnIdle { preferredWidth = 240.dp }
+        compose.onNodeWithTag("drawer").assertIsDisplayed().assertWidthIsEqualTo(240.dp)
+    }
 
     @Test
     fun interactionIndicatorUsesTheExistingSlotAndReturnsToUnreadWhenCleared() {

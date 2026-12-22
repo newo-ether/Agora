@@ -206,6 +206,10 @@
     <string name="advanced_generation_title">Erweiterte Einstellungen</string>
     <string name="advanced_per_conversation">Überschreibungen pro Unterhaltung</string>
     <string name="appearance_interface">Oberfläche</string>
+    <string name="sidebar_width">Breite der Seitenleiste</string>
+    <string name="sidebar_width_desc">Lege die Breite der Chat-Seitenleiste fest.</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp (Standard)</string>
     <string name="appearance_theme_color">Design und Farben</string>
     <string name="appearance_motion_feedback">Bewegung und Feedback</string>
     <string name="appearance_chat_display">Chat-Anzeige</string>

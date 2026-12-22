@@ -206,6 +206,10 @@
     <string name="advanced_generation_title">Дополнительные настройки</string>
     <string name="advanced_per_conversation">Переопределения для отдельной беседы</string>
     <string name="appearance_interface">Интерфейс</string>
+    <string name="sidebar_width">Ширина боковой панели</string>
+    <string name="sidebar_width_desc">Настройте ширину боковой панели чата.</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp (по умолчанию)</string>
     <string name="appearance_theme_color">Тема и цвета</string>
     <string name="appearance_motion_feedback">Движение и обратная связь</string>
     <string name="appearance_chat_display">Отображение чата</string>

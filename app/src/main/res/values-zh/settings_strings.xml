@@ -463,6 +463,10 @@
     <string name="dynamic_color">动态颜色</string>
     <string name="dynamic_color_desc">根据壁纸使用系统生成的颜色（Android 12+）</string>
     <string name="appearance_interface">界面</string>
+    <string name="sidebar_width">侧边栏宽度</string>
+    <string name="sidebar_width_desc">设置聊天侧边栏的宽度。</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp（默认）</string>
     <string name="appearance_theme_color">主题与颜色</string>
     <string name="appearance_motion_feedback">动效与反馈</string>
     <string name="appearance_chat_display">聊天显示</string>
