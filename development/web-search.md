@@ -1,6 +1,6 @@
 # Web Search Product Contract
 
-Status: authoritative, 2026-08-14.
+Status: authoritative, 2026-12-23.
 
 This contract owns Agora's generic Web Search provider settings and execution, plus the boundary
 between that feature and provider-hosted native web search.
@@ -10,13 +10,17 @@ between that feature and provider-hosted native web search.
 Agora has two distinct capabilities:
 
 - Generic Web Search is a tool executed by `WebSearchToolProvider` using the provider selected on
-  the Web Search settings page.
+  the Web Search settings page. Its DeepSeek provider uses DeepSeek's standalone Search API with
+  its own configured search key and works regardless of the selected chat model.
 - Native provider-hosted search uses the selected model provider's transport.
   OpenAI, ChatGPT Account and compatible Responses endpoints use `web_search`.
   DeepSeek and DeepSeek Account use `deepseek_web_search`. Gemini uses Google Search grounding.
 
 Native provider-hosted search is not a generic Web Search provider. It must not gain a second
 standalone provider row, credential, base URL, request adapter, or compatibility path.
+The native DeepSeek server tool and the generic DeepSeek Search API provider remain separate
+capabilities: native search stays scoped to DeepSeek transports, while generic search never
+executes the server tool or reuses DeepSeek model credentials.
 
 ### DeepSeek Chat Completions
 
@@ -44,7 +48,16 @@ The generic provider dialog must expose providers in this exact order:
 4. Serper
 5. Tavily
 6. Exa
-7. SearXNG
+7. DeepSeek
+8. SearXNG
+
+DeepSeek uses the standalone Search API (`POST https://api.deepseek.com/v1/tools/search`) with
+the Web Search `Authorization: Bearer` key, sends `query` and the clamped `count`, and maps
+`results` in order up to the configured count. `summary` supplies the model-facing `description`
+(or `snippet` when summary is absent); `snippet` remains available for display. A missing key
+fails through the provider-specific `no_api_key` path. Generic DeepSeek search must never reuse
+DeepSeek or DeepSeek Account model-provider credentials, tokens, base URLs, or service-tier
+settings.
 
 OpenAI must not appear in the generic provider set, provider dialog, API-key settings surface,
 localized provider resources, or `WebSearchToolProvider` transport/normalization branches.
@@ -65,7 +78,8 @@ this product boundary or provider order requires explicit user confirmation and 
 
 - `SettingsContracts.kt` owns supported-value normalization and the default.
 - `SettingsWebSearchPage.kt` owns generic provider presentation and exact visible order.
-- `WebSearchToolProvider.kt` owns generic provider execution.
+- `WebSearchToolProvider.kt` owns generic provider execution, including the standalone DeepSeek
+  Search API request and normalization path.
 - Provider configuration, OpenAI-native search availability, `BaseOpenAiProvider`, and
   `GeminiProvider` own their separate provider-hosted search paths.
 
@@ -141,17 +155,19 @@ No owner may infer the other capability from a matching company name or legacy s
 Changes touching this subsystem must verify:
 
 1. the exact visible provider order and Exa default;
-2. absence of a generic OpenAI provider, resources, settings branch, and transport branch;
-3. legacy `openai` and unknown-value fallback to Exa;
-4. official and custom OpenAI-compatible Providers show OpenAI Search whenever Responses is enabled,
+2. the generic DeepSeek provider's request key/count, response mapping and limit, missing-key
+   error, and availability in chats using any model provider;
+3. absence of a generic OpenAI provider, resources, settings branch, and transport branch;
+4. legacy `openai` and unknown-value fallback to Exa;
+5. official and custom OpenAI-compatible Providers show OpenAI Search whenever Responses is enabled,
    without a model capability lookup or extra relay declaration;
-5. an enabled search serializes the native `web_search` tool in the actual Responses request;
-6. Provider rejection persists bounded error text and renders the shared neutral text-only message
+6. an enabled search serializes the native `web_search` tool in the actual Responses request;
+7. Provider rejection persists bounded error text and renders the shared neutral text-only message
    terminal presentation without silent fallback, auto-disablement, or a Snackbar-only path;
-7. `web_search_call` added/done lifecycle renders one terminal `OpenAI Search` display-only block
+8. `web_search_call` added/done lifecycle renders one terminal `OpenAI Search` display-only block
    without local execution;
-8. Gemini grounding metadata renders one `Google Search` display-only block with normalized sources
+9. Gemini grounding metadata renders one `Google Search` display-only block with normalized sources
    and retained full metadata, without generic-search execution or credentials;
-9. relevant resource contracts, focused tests, the complete scoped diff, and the project full build.
+10. relevant resource contracts, focused tests, the complete scoped diff, and the project full build.
 
 Compilation alone is not proof of visible order or correct capability ownership.
