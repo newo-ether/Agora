@@ -290,6 +290,81 @@ private fun normalizeExaRestPayload(root: JsonObject, numResults: Int): ExaSearc
     }
 }
 
+internal const val DEEPSEEK_SEARCH_URL = "https://api.deepseek.com/v1/tools/search"
+
+internal fun deepSeekSearchRequestBody(query: String, numResults: Int): String =
+    Json.encodeToString(
+        buildJsonObject {
+            put("query", query)
+            put("count", numResults.coerceIn(1, 10))
+        }
+    )
+
+internal fun normalizeDeepSeekSearchResponse(
+    responseBody: String,
+    query: String,
+    numResults: Int,
+): String {
+    val root = runCatching { Json.parseToJsonElement(responseBody) as? JsonObject }.getOrNull()
+        ?: return buildJsonObject {
+            put("type", "web_search")
+            put("query", query)
+            put("error", "search_error")
+        }.toString()
+    root["error"]?.let { error ->
+        val message = when (error) {
+            is JsonObject -> (error["message"] as? JsonPrimitive)?.content
+            is JsonPrimitive -> error.content
+            else -> null
+        }
+        return buildJsonObject {
+            put("type", "web_search")
+            put("query", query)
+            put("error", "search_error")
+            message?.takeIf(String::isNotBlank)?.let { put("message", it) }
+        }.toString()
+    }
+    val resultsArray = root["results"] as? JsonArray
+        ?: return buildJsonObject {
+            put("type", "web_search")
+            put("query", query)
+            put("error", "no_results")
+        }.toString()
+    val normalizedResults = buildJsonArray {
+        var added = 0
+        for (element in resultsArray) {
+            if (added >= numResults.coerceIn(1, 10)) break
+            val result = element as? JsonObject ?: continue
+            val url = (result["url"] as? JsonPrimitive)?.content?.trim().orEmpty()
+            if (url.isBlank()) continue
+            val snippet = (result["snippet"] as? JsonPrimitive)?.content?.trim().orEmpty()
+            val description = sequenceOf("summary", "snippet", "content")
+                .mapNotNull { key -> (result[key] as? JsonPrimitive)?.content?.trim()?.takeIf(String::isNotEmpty) }
+                .firstOrNull()
+                .orEmpty()
+            add(buildJsonObject {
+                put("title", (result["title"] as? JsonPrimitive)?.content.orEmpty())
+                put("url", url)
+                if (snippet.isNotEmpty()) put("snippet", snippet)
+                put("description", description)
+            })
+            added++
+        }
+    }
+    if (normalizedResults.isEmpty()) {
+        return buildJsonObject {
+            put("type", "web_search")
+            put("query", query)
+            put("error", "no_results")
+        }.toString()
+    }
+    return buildJsonObject {
+        put("type", "web_search")
+        put("query", query)
+        put("results", normalizedResults)
+    }.toString()
+}
+
 internal fun kagiSearchRequestBody(query: String, numResults: Int): String =
     Json.encodeToString(
         buildJsonObject {
@@ -437,6 +512,7 @@ internal fun webSearchProviderDisplayName(provider: String): String = when (prov
     "serper" -> "Serper"
     "tavily" -> "Tavily"
     "exa" -> "Exa"
+    "deepseek" -> "DeepSeek"
     "searxng" -> "SearXNG"
     "duckduckgo" -> "DuckDuckGo"
     else -> "Brave Search"
@@ -551,6 +627,24 @@ class WebSearchToolProvider : ToolProvider {
                     put("error", "no_api_key")
                     put("provider", webSearchProviderDisplayName(provider))
                 }.toString()
+            }
+
+            if (provider == "deepseek") {
+                val response = HttpClient.postTextResponse(
+                    DEEPSEEK_SEARCH_URL,
+                    deepSeekSearchRequestBody(query, numResults),
+                    mapOf("Authorization" to "Bearer $apiKey"),
+                    callTimeoutMillis = Constants.NETWORK_TOOL_TIMEOUT_MS,
+                )
+                if (!response.isSuccessful) {
+                    return buildJsonObject {
+                        put("type", "web_search")
+                        put("query", query)
+                        put("error", "search_error")
+                        put("message", response.body)
+                    }.toString()
+                }
+                return normalizeDeepSeekSearchResponse(response.body, query, numResults)
             }
 
             if (provider == "exa") {
