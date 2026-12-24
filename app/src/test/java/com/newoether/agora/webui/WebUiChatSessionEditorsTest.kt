@@ -64,7 +64,10 @@ class WebUiChatSessionEditorsTest {
         every { shellEnabled } returns MutableStateFlow(true)
         every { sandboxEnabled } returns MutableStateFlow(false)
         every { localLowContextModeEnabled } returns MutableStateFlow(false)
-        every { maxContextWindow } returns MutableStateFlow(32768)
+        // No configured budget and no model metadata: the legacy fallback behavior.
+        every { contextBudgetSetting } returns MutableStateFlow(null)
+        every { modelContextWindows } returns MutableStateFlow(emptyMap<String, Int>())
+        every { localChatModels } returns MutableStateFlow(emptyList())
         every { defaultTemperature } returns MutableStateFlow(0.6f)
         every { defaultMaxTokens } returns MutableStateFlow(null)
         every { defaultTopP } returns MutableStateFlow(null)
@@ -98,7 +101,7 @@ class WebUiChatSessionEditorsTest {
     private val session by lazy { WebUiChatSession(
         generation, mockk<GenerationStopAdapter>(relaxed = true), ChatClients(), conversations,
         mockk<ConversationStateRegistry> { every { getOrCreate(any()) } returns state },
-        ConversationExecutionCoordinator(), settings, mockk<ConversationSettingsTransferCoordinator>(relaxed = true),
+        ConversationExecutionCoordinator(), settings, { null }, mockk<ConversationSettingsTransferCoordinator>(relaxed = true),
         mockk<AttachmentImportProcessor>(), scope, temporary.newFolder(), { it.reason.name },
     ) }
     @After fun finish() { scope.cancel() }

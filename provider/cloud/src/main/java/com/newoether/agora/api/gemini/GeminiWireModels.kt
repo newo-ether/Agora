@@ -190,4 +190,14 @@ internal data class ApiError(val code: Int? = null, val message: String? = null,
 internal data class ModelListResponse(val models: List<ModelInfo>)
 
 @Serializable
-internal data class ModelInfo(val name: String, val displayName: String, val supportedGenerationMethods: List<String>)
+internal data class ModelInfo(
+    val name: String,
+    val displayName: String,
+    val supportedGenerationMethods: List<String>,
+    /**
+     * Gemini's model list reports the native prompt-side context limit; decoded leniently as
+     * raw JSON so an unexpected shape cannot fail whole-list parsing. See
+     * [com.newoether.agora.api.asReportedContextWindowTokens].
+     */
+    val inputTokenLimit: JsonElement? = null,
+)

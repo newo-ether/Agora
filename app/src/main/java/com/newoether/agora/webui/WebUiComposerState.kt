@@ -45,10 +45,11 @@ internal fun webComposerControls(
     newChatSettings: ConversationSettings?,
     provider: String,
     model: String,
+    nativeContextWindow: Int?,
 ): EffectiveConversationControls = resolveEffectiveConversationControls(
     id, if (id == null) newChatSettings else settings.conversationSettings.value[id],
     ConversationSettings(
-        contextWindow = settings.maxContextWindow.value, codeExecutionEnabled = settings.codeExecutionEnabled.value,
+        contextWindow = settings.contextBudgetSetting.value, codeExecutionEnabled = settings.codeExecutionEnabled.value,
         googleSearchEnabled = settings.googleSearchEnabled.value, thinkingEnabled = settings.thinkingEnabled.value,
         thinkingLevel = settings.thinkingLevel.value, thinkingBudgetEnabled = settings.thinkingBudgetEnabled.value,
         thinkingBudgetTokens = settings.thinkingBudgetTokens.value, webSearchEnabled = settings.webSearchEnabled.value,
@@ -58,4 +59,5 @@ internal fun webComposerControls(
     provider,
     settings.openAiResponsesApiEnabled.value, settings.customProviders.value,
     selectedModel = model,
+    nativeContextWindow = nativeContextWindow,
 )
