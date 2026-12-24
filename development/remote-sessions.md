@@ -285,8 +285,10 @@ source/native scope. Outgoing transitions cannot overwrite the current page's re
 Local drawer rows already use the eager ViewModel snapshot and retained drawer composition;
 no second local cache or scroll owner is introduced.
 
-Every Codex Desktop session has a More menu. Info shows the selectable title, working directory and
-session ID from the listed row, including for read-only sessions. Only granted actions appear.
+Every Codex Desktop session has a More menu. Info uses the shared Message Info dialog style and
+shows only the selectable display title and nonblank working directory, including for read-only
+sessions. Use the same Windows path display as the session row and omit the session ID.
+Only granted actions appear.
 Sessions keeps row detail/More menus and read-only navigation available while rename, archive
 or another native mutation is pending. Busy admission belongs to the conflicting mutation,
 not the menu trigger or unrelated read-only controls. Opening a menu never submits a mutation.
@@ -529,7 +531,10 @@ attachments and model/settings choices. Repeated requests coalesce, and late che
 client/selection fences. Entering New Chat itself starts no immediate check, creation or Send.
 Within chat, New Chat replaces the current conversation in place using the original title,
 composer and scroll owners; the enclosing settings navigation must not create another page.
-The Sessions FAB enters that same local draft. The original attachment plus/menu offers
+The in-chat plus uses the main chat body transition, fading the original session rows out
+while the new draft welcome enters. Keep the composer, top bar and loading cover outside
+this transition. The Sessions FAB enters that same local draft without a second entrance.
+The original attachment plus/menu offers
 Photos and Files with raw draft copies; Camera and Videos are absent. Picking does not
 upload or create a native task; upload begins only on Send. Model catalog reads admitted by prior navigation
 may finish; draft entry/refresh does not start them. Actual model loading says Loading…,

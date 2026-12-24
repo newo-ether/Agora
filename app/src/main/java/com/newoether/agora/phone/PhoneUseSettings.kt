@@ -9,7 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import kotlinx.coroutines.flow.map
 
-const val PHONE_MAX_SCREENSHOTS_DEFAULT = 5
+const val PHONE_MAX_SCREENSHOTS_DEFAULT = 1
 const val PHONE_MAX_SCREENSHOTS_MIN = 1
 const val PHONE_MAX_SCREENSHOTS_MAX = 16
 const val PHONE_MAX_SCREENSHOTS_UNLIMITED = -1

@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.ServiceConnection
 import android.os.ParcelFileDescriptor
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import androidx.test.core.app.ApplicationProvider
@@ -144,18 +145,35 @@ class PhonePermissionBackendTest {
     }
     @Test fun pipeDeadlineClosesAStalledReadAndReturnsTimeout() = runTest {
         val descriptor = mockk<ParcelFileDescriptor>()
+        val reading = CountDownLatch(1)
         val closed = CountDownLatch(1)
-        every { descriptor.close() } answers { closed.countDown(); Unit }
-        mockkConstructor(ParcelFileDescriptor.AutoCloseInputStream::class)
-        every { anyConstructed<ParcelFileDescriptor.AutoCloseInputStream>().read(any<ByteArray>()) } answers {
-            closed.await(5, TimeUnit.SECONDS)
-            throw IOException("closed")
+        val finished = CountDownLatch(1)
+        every { descriptor.close() } answers { closed.countDown() }
+        val stream = object : InputStream() {
+            override fun read(): Int {
+                reading.countDown()
+                if (!closed.await(10, TimeUnit.SECONDS)) throw IOException("Descriptor never closed")
+                throw IOException("closed")
+            }
+            override fun close() = finished.countDown()
         }
-        every { anyConstructed<ParcelFileDescriptor.AutoCloseInputStream>().close() } just Runs
-        val result = async { runCatching { readPhonePipe(descriptor) } }
-        runCurrent(); advanceTimeBy(35_000); runCurrent()
-        assertEquals("device_timeout", (result.await().exceptionOrNull() as PhoneFailure).code)
-        verify(exactly = 1) { descriptor.close() }
+        val result = async { runCatching { readPhonePipe(descriptor) { stream } } }
+        try {
+            // The real reader thread must be inside read() before virtual time advances.
+            runCurrent()
+            assertTrue("Reader did not start", reading.await(5, TimeUnit.SECONDS))
+            advanceTimeBy(35_000)
+            assertFalse(result.isCompleted)
+            assertEquals(1L, closed.count)
+            runCurrent()
+            val failure = result.await().exceptionOrNull()
+            if (failure !is PhoneFailure) throw AssertionError("Expected a phone timeout", failure)
+            assertEquals("device_timeout", failure.code)
+            verify(exactly = 1) { descriptor.close() }
+            assertTrue("Reader did not exit", finished.await(5, TimeUnit.SECONDS))
+        } finally {
+            closed.countDown()
+        }
     }
     @Test fun accessibilityOldDestroyCannotDisconnectAReplacementInstance() {
         var disconnects = 0

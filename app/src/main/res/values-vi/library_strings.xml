@@ -1,0 +1,36 @@
+<resources>
+    <string name="lib_title">Thư viện</string>
+    <string name="lib_local">Chỉ trên thiết bị này</string>
+    <string name="lib_wait">Đang chờ thiết bị kia xác nhận</string>
+    <string name="lib_active">Đã chia sẻ với thiết bị ghép nối</string>
+    <string name="lib_review">Chọn phiên bản giữ lại trên cả hai thiết bị. Xác nhận xóa sẽ xóa cả hai bản.</string>
+    <string name="lib_grant">Chia sẻ %2$d mục cục bộ (%3$d byte) với %1$s sau khi cả hai thiết bị đồng ý? Bao gồm các thay đổi sau này của bạn và công cụ kể cả trong trò chuyện riêng tư, cùng các lần xóa đã xác nhận. Lời nhắc đã chọn và bộ nhớ hoạt động có thể ảnh hưởng đến yêu cầu sau này gửi cho mô hình. Hãy cập nhật cả hai ứng dụng.</string>
+    <string name="lib_stop">Cả hai thiết bị giữ lại bản sao.</string>
+    <string name="lib_new_title">Tiêu đề mới (không bắt buộc)</string>
+    <string name="lib_new_file">Đổi tên tệp đã chọn (không bắt buộc, .md)</string>
+    <string name="lib_remove">Xóa trên cả hai thiết bị</string>
+    <string name="lib_clear">Xóa bộ nhớ hoạt động trên cả hai thiết bị</string>
+    <string name="lib_grant_title">Đồng bộ hóa %1$s?</string>
+    <string name="lib_stop_title">Dừng đồng bộ hóa %1$s?</string>
+    <string name="lib_review_title">Áp dụng thay đổi cho %1$s?</string>
+    <string name="lib_sync">Đồng bộ hóa</string>
+    <string name="lib_compare">So sánh phiên bản</string>
+    <string name="lib_pending">Xem thay đổi đang chờ</string>
+    <string name="lib_keep">Chọn một phiên bản cho cả hai thiết bị.</string>
+    <string name="lib_both">Cả hai thiết bị</string>
+    <string name="lib_copy">Bản sao cục bộ</string>
+    <string name="lib_changed">Khác biệt</string>
+    <string name="lib_previous">Trước</string>
+    <string name="lib_delete_question">Xóa trên cả hai thiết bị?</string>
+    <string name="lib_clear_question">Xóa bộ nhớ đang hoạt động trên cả hai thiết bị?</string>
+    <string name="lib_stale">Phiên bản đã thay đổi. Hãy kiểm tra lại trước khi lưu.</string>
+    <string name="lib_impact">Thay đổi này có thể ảnh hưởng đến các yêu cầu sau gửi đến mô hình.</string>
+    <string name="lib_review_action">Xem lại</string>
+    <string name="lib_needs_review">Có thay đổi cần xem lại</string>
+    <string name="lib_keep_one">Giữ phiên bản này trên cả hai thiết bị?</string>
+    <string name="lib_keep_action">Giữ</string>
+    <string name="lib_use_action">Dùng bản này</string>
+    <string name="lib_missing_here">Đã xóa trên thiết bị này. Giữ trên cả hai thiết bị?</string>
+    <string name="lib_device">Thiết bị này</string>
+    <string name="lib_auto_resume">Đồng bộ sẽ tự động tiếp tục khi cả hai thiết bị đều bật.</string>
+</resources>

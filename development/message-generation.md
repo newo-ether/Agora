@@ -300,6 +300,9 @@ durable message identity and cannot become a parallel message graph.
   settings/provider waits, including available attachment text/metadata. They never substitute a
   later USER or include assistant output. Shared single-flight and conditional title writes preserve
   manual renames/deletion; title work remains independent of the ordinary Run lifecycle.
+  Generated titles and task response fallbacks remove reasoning blocks and template control
+  tokens before whitespace normalization and truncation. Empty output preserves the current
+  title. Leave user-entered titles and the original user prompt untouched.
 - Direct and queued Send acceptance preserve focus, IME visibility, and expanded Composer state.
   Accepted draft clearing owns no presentation dismissal. Explicit navigation, user gestures, and
   the drawer threshold retain the dismissal ownership defined in application-ui.md.
@@ -499,7 +502,7 @@ Provider completion with no answer, thought, follow-up, guidance, or other succe
 ordinary generation error. Terminal persistence must include a nonblank error value so every
 consumer can render the shared error bar.
 
-Agora-owned network requests share `NetworkRetryPolicy`: one initial attempt and five retries.
+Agora-owned network requests share `NetworkRetryPolicy`. Providers retry up to five times after the initial attempt.
 Classification inspects exception types and their cause chains, with message matching only as a
 fallback. EOF, premature stream termination, socket reset/abort/closed/broken pipe, timeouts,
 connect/DNS failures, interrupted TLS connections and transient HTTP/2 resets retry. HTTP
@@ -520,11 +523,11 @@ only their current request/image, preserving completed images. Actual model toke
 remain terminal unless an independent response-read failure occurred. Formatting-only output stays
 held by the existing normalizer and is discarded on retry.
 
-Backoff uses equal jitter within 0.5–1, 1–2, 2–4, 4–8 and 8–16 seconds. Retry-After seconds or HTTP
+Provider retries wait 5, 5, 5, 30 and 30 seconds. Retry-After seconds or HTTP
 dates are a minimum delay and are never shortened. Stop cancels requests and backoff. A retry stays
 on the same endpoint; known permanent HTTP failures do not trigger OpenAI endpoint fallback.
-Other Agora model-list, MCP, web/search, image-download and tool/control requests use the same
-budget silently, without new UI messages. Side-effectful requests replay only after a proven
+Other Agora model-list, MCP, web/search, image-download and tool/control requests retry up to three
+times at five-second intervals silently, without new UI messages. Side-effectful requests replay only after a proven
 pre-send connection failure or reliable deduplication; an unknown execution outcome is terminal.
 Filo and Remote transport keep their separate contract and are excluded from this retry policy.
 
@@ -607,8 +610,15 @@ With both features on, Plan lists `todo_read`, `todo_update`, `goal_read` and `g
 The preview prices all four together for Android and WebUI. Disabling the session group removes
 its tools from requests and the enabled total. Keep the permitted definitions in the preview
 so the switch remains usable. Global feature switches and Low Context Mode still filter the preview.
-The default-on `planAfterCompact` option snapshots enabled, non-empty Plan fields at Compact
-admission. Only the nearest successful summary renders that immutable snapshot. Recompact replaces
+The [sync profile](cross-device-sync.md) requires unconditional local capture,
+including on unpaired devices. Freeze both Todo and Goal at admission for manual,
+automatic and repeated Compact. Persist the snapshot with the successful summary,
+including explicit empty values, even with Plan tools or inclusion disabled.
+Save subsequent branch-specific input changes independently of injection.
+The local `planAfterCompact` switch and permissions filter request projection only.
+Never backfill unknown historical fields from today's Plan.
+
+Only the nearest successful summary renders that immutable snapshot. Recompact replaces
 it. Historical summaries without a snapshot remain unchanged. Plan mutations never rewrite the
 summary or previously sent user inputs. Normal tool result rows carry their own changes.
 At the next new real user input, compare the admitted plan to this branch's snapshot, subsequent

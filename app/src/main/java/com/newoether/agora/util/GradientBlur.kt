@@ -21,19 +21,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
 
-private const val MAX_GRADIENT_BLUR_DP = 5f
+private const val MAX_EDGE_BLUR_DP = 5f
 
-/**
- * Two-pass top-edge blur with an optional bottom alpha fade in the same drawing layer.
- *
- * The larger requested radius is capped at 5 dp and falls to zero over the top 150 dp.
- * Both radius parameters retain their existing maximum-only semantics.
- *
- * Android 13+ applies the blur after the optional foreground alpha mask. Older devices
- * and a zero radius retain only that mask, without creating a RuntimeShader.
- */
+/** Chat uses the stronger of the two legacy radius arguments for its top edge. */
 fun Modifier.gradientBlur(
     blurAtTopDp: Float,
     blurAtBottomDp: Float,
@@ -41,34 +32,16 @@ fun Modifier.gradientBlur(
     bottomOverlayHeight: Dp = 0.dp,
 ): Modifier = composed {
     val density = LocalDensity.current.density
-    val maxBlurPx = maxOf(blurAtTopDp, blurAtBottomDp)
-        .coerceAtMost(MAX_GRADIENT_BLUR_DP) * density
+    val maxBlurPx = maxOf(blurAtTopDp, blurAtBottomDp) * density
     val fadeRangePx = 150f * density
 
-    val renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && maxBlurPx > 0f) {
-        val horizontalShader = remember(maxBlurPx, fadeRangePx) {
-            RuntimeShader(VARIABLE_BLUR_SHADER).apply {
-                setFloatUniform("uParams", maxBlurPx, fadeRangePx)
-                setFloatUniform("uDirection", 1f, 0f)
-            }
-        }
-        val verticalShader = remember(maxBlurPx, fadeRangePx) {
-            RuntimeShader(VARIABLE_BLUR_SHADER).apply {
-                setFloatUniform("uParams", maxBlurPx, fadeRangePx)
-                setFloatUniform("uDirection", 0f, 1f)
-            }
-        }
+    val enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && maxBlurPx > 0.5f
+    val blur = if (enabled) remember(maxBlurPx, fadeRangePx) {
+        Modifier.chatTopBlur(maxBlurPx, fadeRangePx)
+    } else Modifier
 
-        remember(horizontalShader, verticalShader) {
-            val horizontal = RenderEffect.createRuntimeShaderEffect(horizontalShader, "content")
-            val vertical = RenderEffect.createRuntimeShaderEffect(verticalShader, "content")
-            RenderEffect.createChainEffect(vertical, horizontal).asComposeRenderEffect()
-        }
-    } else {
-        null
-    }
-
-    Modifier.verticalBottomOverlayFade(fadeHeightDp, bottomOverlayHeight, renderEffect)
+    // The same transparent destination isolates both the top blend and the bottom mask.
+    Modifier.verticalBottomOverlayFade(fadeHeightDp, bottomOverlayHeight, enabled).then(blur)
 }
 
 /**
@@ -80,7 +53,7 @@ fun Modifier.gradientBlurEdges(maxBlurDp: Float, edgeFadeDp: Float = 20f, topWei
     if (topWeight <= 0f && bottomWeight <= 0f) return@composed this
 
     val density = LocalDensity.current.density
-    val maxBlurPx = maxBlurDp.coerceAtMost(MAX_GRADIENT_BLUR_DP) * density
+    val maxBlurPx = maxBlurDp.coerceAtMost(MAX_EDGE_BLUR_DP) * density
     if (maxBlurPx <= 0f) return@composed this
 
     val fadePx = edgeFadeDp * density
@@ -137,23 +110,21 @@ internal fun bottomOverlayFadeStops(
 
 /**
  * Fades foreground content through the top edge of a bottom overlay while leaving the real
- * background beneath this layer untouched. An optional effect processes the masked content
- * in this same layer, avoiding an additional full-viewport offscreen layer.
+ * background beneath this layer untouched. The top blend can reuse this isolated layer.
  */
 fun Modifier.verticalBottomOverlayFade(
     fadeHeightDp: Float,
     bottomOverlayHeight: Dp,
-    renderEffect: ComposeRenderEffect? = null,
+    isolateContent: Boolean = false,
 ): Modifier = composed {
     val density = LocalDensity.current.density
     val fadeHeightPx = fadeHeightDp.coerceAtLeast(0f) * density
     val bottomOverlayHeightPx = bottomOverlayHeight.value.coerceAtLeast(0f) * density
     val hasFade = fadeHeightPx > 0f && bottomOverlayHeightPx > 0f
-    if (!hasFade && renderEffect == null) return@composed this
+    if (!hasFade && !isolateContent) return@composed this
 
     val layer = Modifier.graphicsLayer {
-        this.renderEffect = renderEffect
-        compositingStrategy = if (hasFade) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        compositingStrategy = CompositingStrategy.Offscreen
     }
     if (!hasFade) return@composed layer
 
@@ -247,39 +218,6 @@ fun Modifier.horizontalEdgeFade(
             )
         }
 }
-
-/**
- * Gradient blur using a fixed 9-tap separable kernel.
- *
- * The previous shader used a dense 2D grid and evaluated exp() for every tap,
- * which was much too expensive for a scrolling list. This version chains a
- * horizontal pass and a vertical pass. Each pass samples 9 texels with constant
- * Gaussian weights, so the total drops from hundreds of texture reads per pixel
- * to 18 reads with no dynamic loops.
- */
-private val VARIABLE_BLUR_SHADER = """
-    uniform shader content;
-    uniform float2 uParams;       // x = maxBlur (px), y = fadeRange (px)
-    uniform float2 uDirection;    // one pass uses (1, 0), the other uses (0, 1)
-
-    half4 main(float2 coord) {
-        float t = saturate(coord.y / uParams.y);
-        float s = uParams.x * (1.0 - t);
-        if (s < 0.5) return content.eval(coord);
-
-        float2 axis = uDirection * s;
-        half4 accum = half4(content.eval(coord)) * 0.24084130;
-        accum += half4(content.eval(coord + axis * 0.6)) * 0.20116756;
-        accum += half4(content.eval(coord - axis * 0.6)) * 0.20116756;
-        accum += half4(content.eval(coord + axis * 1.2)) * 0.11723004;
-        accum += half4(content.eval(coord - axis * 1.2)) * 0.11723004;
-        accum += half4(content.eval(coord + axis * 1.8)) * 0.04766218;
-        accum += half4(content.eval(coord - axis * 1.8)) * 0.04766218;
-        accum += half4(content.eval(coord + axis * 2.4)) * 0.01351957;
-        accum += half4(content.eval(coord - axis * 2.4)) * 0.01351957;
-        return accum;
-    }
-""".trimIndent()
 
 /**
  * Edge-fade blur shader. Blur is strongest at edges, fading to 0 toward

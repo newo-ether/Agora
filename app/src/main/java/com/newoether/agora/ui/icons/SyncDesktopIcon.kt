@@ -1,0 +1,29 @@
+package com.newoether.agora.ui.icons
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+// Google Material Symbols Rounded, sync_desktop_24 (Apache-2.0), 24 x 24 viewport.
+internal val SyncDesktopIcon: ImageVector by lazy {
+    ImageVector.Builder("SyncDesktop", 24.dp, 24.dp, 24f, 24f).apply {
+        addPath(pathData = addPathNodes(SYNC_DESKTOP_PATH), fill = SolidColor(Color.Black))
+    }.build()
+}
+
+private const val SYNC_DESKTOP_PATH =
+    "M15 17H20V15H15V17ZM14.5 19Q13.875 19 13.4375 18.5625Q13 18.125 13 17.5V14.5Q13 13.875 13.4375 13.4375Q" +
+    "13.875 13 14.5 13H20.5Q21.125 13 21.5625 13.4375Q22 13.875 22 14.5V17.5Q22 18.125 21.5625 18.5625Q21.12" +
+    "5 19 20.5 19H14.5ZM13 22Q12.575 22 12.2875 21.7125Q12 21.425 12 21Q12 20.575 12.2875 20.2875Q12.575 20 " +
+    "13 20H22Q22.425 20 22.7125 20.2875Q23 20.575 23 21Q23 21.425 22.7125 21.7125Q22.425 22 22 22H13ZM15 17V" +
+    "15V17ZM6 12Q6 13.35 6.5375 14.4875Q7.075 15.625 8 16.45V15Q8 14.575 8.2875 14.2875Q8.575 14 9 14Q9.425 " +
+    "14 9.7125 14.2875Q10 14.575 10 15V19Q10 19.425 9.7125 19.7125Q9.425 20 9 20H5Q4.575 20 4.2875 19.7125Q4" +
+    " 19.425 4 19Q4 18.575 4.2875 18.2875Q4.575 18 5 18H6.725Q5.45 16.9 4.725 15.35Q4 13.8 4 12Q4 9.625 5.23" +
+    "75 7.725Q6.475 5.825 8.45 4.825Q8.8 4.625 9.175 4.8125Q9.55 5 9.675 5.4Q9.8 5.8 9.6375 6.175Q9.475 6.55" +
+    " 9.125 6.75Q7.725 7.525 6.8625 8.9125Q6 10.3 6 12ZM16 7.55V9Q16 9.425 15.7125 9.7125Q15.425 10 15 10Q14" +
+    ".575 10 14.2875 9.7125Q14 9.425 14 9V5Q14 4.575 14.2875 4.2875Q14.575 4 15 4H19Q19.425 4 19.7125 4.2875" +
+    "Q20 4.575 20 5Q20 5.425 19.7125 5.7125Q19.425 6 19 6H17.275Q18.1 6.725 18.7125 7.6625Q19.325 8.6 19.65 " +
+    "9.7Q19.775 10.1 19.55 10.425Q19.325 10.75 18.9 10.825Q18.475 10.9 18.1375 10.6625Q17.8 10.425 17.65 10." +
+    "025Q17.4 9.3 16.975 8.675Q16.55 8.05 16 7.55Z"

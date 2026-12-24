@@ -1,0 +1,36 @@
+<resources>
+    <string name="lib_title">资料库</string>
+    <string name="lib_local">仅限本机</string>
+    <string name="lib_wait">等待另一台设备确认</string>
+    <string name="lib_active">已与配对设备共享</string>
+    <string name="lib_review">选择双端保留的版本。确认删除会移除两端副本。</string>
+    <string name="lib_grant">双方同意后与 %1$s 共享本机 %2$d 项（%3$d 字节），包括日后你和工具在私人对话中的修改和已确认的删除。所选提示词和活跃记忆的更改可能影响后续模型请求。两台设备均需更新应用。</string>
+    <string name="lib_stop">两端保留已有副本。</string>
+    <string name="lib_new_title">新标题（可选）</string>
+    <string name="lib_new_file">重命名所选文件（可选，.md）</string>
+    <string name="lib_remove">从两端删除</string>
+    <string name="lib_clear">清空两端活跃记忆</string>
+    <string name="lib_grant_title">同步%1$s？</string>
+    <string name="lib_stop_title">停止同步%1$s？</string>
+    <string name="lib_review_title">将更改应用到%1$s？</string>
+    <string name="lib_sync">同步</string>
+    <string name="lib_compare">比较版本</string>
+    <string name="lib_pending">查看待处理的更改</string>
+    <string name="lib_keep">选择一个版本，两台设备将保留相同的内容。</string>
+    <string name="lib_both">两台设备</string>
+    <string name="lib_copy">本地副本</string>
+    <string name="lib_changed">有差异</string>
+    <string name="lib_previous">上一项</string>
+    <string name="lib_delete_question">从两台设备删除？</string>
+    <string name="lib_clear_question">清空两台设备的活跃记忆？</string>
+    <string name="lib_stale">版本已更新，请重新核对后再保存。</string>
+    <string name="lib_impact">此更改可能影响后续发给模型的内容。</string>
+    <string name="lib_review_action">处理</string>
+    <string name="lib_needs_review">有更改待确认</string>
+    <string name="lib_keep_one">在两台设备上保留这个版本吗？</string>
+    <string name="lib_keep_action">保留</string>
+    <string name="lib_use_action">使用所选版本</string>
+    <string name="lib_missing_here">本机已移除这项内容。要在两台设备上保留它吗？</string>
+    <string name="lib_device">本机</string>
+    <string name="lib_auto_resume">只要本机保持开启，对方重新开启后就会自动恢复同步。</string>
+</resources>

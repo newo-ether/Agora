@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import com.newoether.agora.ui.theme.WithUiFontSize
 
 /*
  * Every dropdown in the app goes through these wrappers, which own the menu geometry: a 24dp menu
@@ -69,8 +70,9 @@ fun AgoraDropdownMenu(
         tonalElevation = tonalElevation,
         shadowElevation = shadowElevation,
         border = border,
-        content = content,
-    )
+    ) {
+        WithUiFontSize { content() }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,8 +100,9 @@ fun ExposedDropdownMenuBoxScope.AgoraExposedDropdownMenu(
         tonalElevation = tonalElevation,
         shadowElevation = shadowElevation,
         border = border,
-        content = content,
-    )
+    ) {
+        WithUiFontSize { content() }
+    }
 }
 
 /**

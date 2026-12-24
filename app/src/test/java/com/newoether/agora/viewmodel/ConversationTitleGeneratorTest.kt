@@ -111,7 +111,8 @@ class ConversationTitleGeneratorTest {
             StreamEvent.TextChunk("Failed attempt prefix "),
             StreamEvent.Error(GenerationError.SseParse("malformed", "Invalid response")),
             StreamEvent.Retrying(attempt = 1, maxAttempts = 5, resetCurrentAttempt = true),
-            StreamEvent.TextChunk("  Recovered\n"),
+            StreamEvent.TextChunk("<thi"),
+            StreamEvent.TextChunk("nk>private</think>  Recovered\n"),
             StreamEvent.TextChunk("title  "),
         )
         val generator = ConversationTitleGenerator(conversations, settings, registry)
@@ -122,6 +123,22 @@ class ConversationTitleGeneratorTest {
         coVerify(exactly = 1) {
             dao.updateConversationTitleIfUnchanged("conversation", "Old", "Recovered title", any())
         }
+    }
+
+    @Test
+    fun generatedTitleUsesOnlyFinalAnswerBeforeApplyingLengthLimit() = runTest {
+        for (reply in listOf(
+            "<think> </think> Hello",
+            "<think>" + "x".repeat(246) + "</think>Hello",
+            "<THINK>private</THINK><analysis>more</analysis>Hello",
+            "<|turn>model\n<|channel>thought\nprivate<channel|>Hello<turn|>",
+            "<|im_start|>assistant\n<think>\n\n</think>\n\nHello<|im_end|>",
+            "private</think>Hello",
+            "<|start|>assistant<|channel|>analysis<|message|>private<|end|><|start|>assistant<|channel|>final<|message|>Hello<|return|>",
+        )) assertEquals("Hello", fallbackConversationTitle(reply))
+        assertEquals("", fallbackConversationTitle("<think>unfinished"))
+        assertEquals("", fallbackConversationTitle("<think> </think><|endoftext|>"))
+        assertEquals("List<T> & HTML", fallbackConversationTitle("List<T> & HTML"))
     }
 
     @Test
@@ -150,7 +167,7 @@ class ConversationTitleGeneratorTest {
     }
 
     @Test
-    fun fallbackTitleCollapsesWhitespaceAndTruncates() {
+    fun fallbackTitleCollapsesWhitespaceAndTruncates() = runTest {
         val response = "  First line\n\nSecond\tline  " + "x".repeat(80)
 
         val title = fallbackConversationTitle(response)
@@ -160,7 +177,7 @@ class ConversationTitleGeneratorTest {
     }
 
     @Test
-    fun fallbackTitleKeepsEmptyResponseEmpty() {
+    fun fallbackTitleKeepsEmptyResponseEmpty() = runTest {
         assertEquals("", fallbackConversationTitle(" \n\t "))
     }
 

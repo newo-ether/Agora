@@ -2,17 +2,28 @@ package com.newoether.agora.ui.chat.message
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.R
@@ -22,8 +33,11 @@ import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.ThinkingSegmentDisplayModes
 import com.newoether.agora.model.ToolCallDisplayModes
+import com.newoether.agora.ui.chat.bottombar.ChatComposerLayout
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
+import com.newoether.agora.ui.theme.AgoraTheme
+import com.newoether.agora.ui.theme.WithChatFontSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,9 +90,209 @@ class AssistantMessageLayoutRegressionTest {
         return compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     }
 
+    private fun textLineHeight(node: SemanticsNodeInteraction): Float {
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        return layout.getLineBottom(0) - layout.getLineTop(0)
+    }
+
     private fun assertNoMessageDisclosure() {
         compose.onNodeWithText(resources.getString(R.string.expand)).assertDoesNotExist()
         compose.onNodeWithText(resources.getString(R.string.collapse)).assertDoesNotExist()
+    }
+
+    @Test
+    fun appAndChatFontPreferencesResizeOnlyTheirOwnText() {
+        var uiScale by mutableIntStateOf(100)
+        var chatScale by mutableIntStateOf(100)
+        var codeSize by mutableIntStateOf(14)
+        val assistant = ChatMessage(id = "answer", text = "Answer prose\n\n```\ncode line\n```", participant = Participant.MODEL)
+        val user = ChatMessage(id = "question", text = "Question prose", participant = Participant.USER)
+        val placeholder = resources.getString(R.string.ask_agora)
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f, fontScale = 1.2f),
+                LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = true),
+            ) {
+                AgoraTheme(uiFontScalePercent = uiScale, chatFontScalePercent = chatScale, codeBlockFontSizeSp = codeSize) {
+                    val registry = remember { SegmentAppearanceRegistry() }
+                    Column {
+                        Text("App label")
+                        MessageItem(user, { _, _ -> }, registry, showActions = false, totalBranches = 2)
+                        MessageItem(assistant, { _, _ -> }, registry, totalBranches = 3)
+                        WithChatFontSize {
+                            MarkdownHtmlPreviewCard(link = "/storage/emulated/0/Download/missing.html")
+                        }
+                        ChatComposerLayout(
+                            textFieldState = remember { TextFieldState() },
+                            focusRequester = remember { FocusRequester() },
+                            onInputFocusChanged = {},
+                            isExpanded = false,
+                            isExpandAnimating = false,
+                            onExpand = {},
+                            onCollapse = {},
+                        ) {}
+                    }
+                }
+            }
+        }
+
+        val uiLabels = listOf("App label", "1 / 2", "1 / 3", "CODE", resources.getString(R.string.retry))
+        val chatLabels = listOf("Question prose", "Answer prose", placeholder)
+        val codeLabel = "code line"
+        val labels = uiLabels + chatLabels + codeLabel
+        val baseline = labels.associateWith { textBounds(it).height }
+        compose.runOnIdle { chatScale = 150 }
+        for (label in labels) {
+            val height = textBounds(label).height
+            if (label in chatLabels) {
+                assertTrue("Chat text should grow: $label", height > baseline.getValue(label))
+            } else {
+                assertEquals(label, baseline.getValue(label), height, 0f)
+            }
+        }
+
+        val largerChat = labels.associateWith { textBounds(it).height }
+        compose.runOnIdle { uiScale = 150 }
+        for (label in labels) {
+            val height = textBounds(label).height
+            if (label in uiLabels) {
+                assertTrue("UI text should grow: $label", height > largerChat.getValue(label))
+            } else {
+                assertEquals(label, largerChat.getValue(label), height, 0f)
+            }
+        }
+        val largerUi = labels.associateWith { textBounds(it).height }
+        compose.runOnIdle { codeSize = 20 }
+        for (label in labels) {
+            val height = textBounds(label).height
+            if (label == codeLabel) {
+                assertTrue("Code text should grow: $label", height > largerUi.getValue(label))
+            } else {
+                assertEquals(label, largerUi.getValue(label), height, 0f)
+            }
+        }
+    }
+
+    @Test
+    fun emptyTranscriptionPromptsUseChatFontInBothTimelineModes() {
+        var uiScale by mutableIntStateOf(100)
+        var chatScale by mutableIntStateOf(100)
+        val grouped = ToolCallDisplayModes.GROUPED_TIMELINE
+        val modes = listOf(grouped, ToolCallDisplayModes.TIMELINE)
+        val message = ChatMessage(
+            id = "empty-transcription",
+            text = "Answer after transcription",
+            participant = Participant.MODEL,
+            segments = listOf(MessageSegment("transcription"), MessageSegment("answer", "Answer after transcription")),
+        )
+        compose.setContent {
+            CompositionLocalProvider(LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = true)) {
+                AgoraTheme(uiFontScalePercent = uiScale, chatFontScalePercent = chatScale) {
+                    Column(Modifier.width(360.dp)) {
+                        for (mode in modes) {
+                            Box(Modifier.testTag(mode)) {
+                                MessageItem(
+                                    message = message,
+                                    onEdit = { _, _ -> },
+                                    segmentAppearanceRegistry = remember { SegmentAppearanceRegistry() },
+                                    toolCallDisplayMode = mode,
+                                    thinkingSegmentDisplayMode = ThinkingSegmentDisplayModes.CARD,
+                                    showActions = false,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val prompts = modes.associateWith { mode ->
+            compose.onNode(
+                hasText("Image transcription is empty.") and hasAnyAncestor(hasTestTag(mode)),
+                useUnmergedTree = true,
+            )
+        }
+        prompts.getValue(grouped).assertDoesNotExist()
+        compose.onNode(
+            hasText(resources.getString(R.string.transcription_label)) and hasAnyAncestor(hasTestTag(grouped)),
+        ).performClick()
+        compose.waitForIdle()
+
+        val initial = prompts.mapValues { (_, prompt) -> textLineHeight(prompt) }
+        compose.runOnIdle { uiScale = 150 }
+        for ((mode, prompt) in prompts) {
+            assertEquals(mode, initial.getValue(mode), textLineHeight(prompt), 0f)
+        }
+
+        compose.runOnIdle { chatScale = 150 }
+        for ((mode, prompt) in prompts) {
+            assertTrue("Chat scale should grow the empty prompt in $mode", textLineHeight(prompt) > initial.getValue(mode))
+        }
+    }
+
+    @Test
+    fun inlineEditorAndEditButtonsUseIndependentScales() {
+        var uiScale by mutableIntStateOf(100)
+        var chatScale by mutableIntStateOf(100)
+        val message = ChatMessage(id = "edit", text = "Edit this", participant = Participant.USER)
+        compose.setContent {
+            AgoraTheme(uiFontScalePercent = uiScale, chatFontScalePercent = chatScale) {
+                MessageItem(
+                    message = message,
+                    onEdit = { _, _ -> },
+                    segmentAppearanceRegistry = remember { SegmentAppearanceRegistry() },
+                    isEditing = true,
+                    userBubbleSizeAnimationReady = false,
+                )
+            }
+        }
+        val editor = compose.onNode(hasSetTextAction())
+        val buttons = listOf(R.string.cancel, R.string.send).map { id ->
+            compose.onNodeWithText(resources.getString(id), useUnmergedTree = true)
+        }
+        val initialEditor = textLineHeight(editor)
+        val initialButtons = buttons.map(::textLineHeight)
+        compose.runOnIdle { chatScale = 150 }
+        val largerEditor = textLineHeight(editor)
+        assertTrue(largerEditor > initialEditor)
+        assertEquals(initialButtons, buttons.map(::textLineHeight))
+
+        compose.runOnIdle { uiScale = 150 }
+        assertEquals(largerEditor, textLineHeight(editor), 0f)
+        val largerButtons = buttons.map(::textLineHeight)
+        assertTrue(largerButtons.zip(initialButtons).all { (larger, initial) -> larger > initial })
+    }
+
+    @Test
+    fun messageMenuAndDeleteDialogUseUiScaleInTheirOwnWindows() {
+        var uiScale by mutableIntStateOf(100)
+        var chatScale by mutableIntStateOf(100)
+        val message = ChatMessage(id = "delete", text = "Delete this", participant = Participant.USER)
+        compose.setContent {
+            AgoraTheme(uiFontScalePercent = uiScale, chatFontScalePercent = chatScale) {
+                MessageItem(message, { _, _ -> }, remember { SegmentAppearanceRegistry() })
+            }
+        }
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+            .performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        val delete = resources.getString(R.string.delete)
+        val menuLabel = compose.onNode(hasText(delete) and hasAnyAncestor(isPopup()), useUnmergedTree = true)
+        val initialMenu = textLineHeight(menuLabel)
+        compose.runOnIdle { chatScale = 150 }
+        assertEquals(initialMenu, textLineHeight(menuLabel), 0f)
+        compose.runOnIdle { uiScale = 150 }
+        assertTrue(textLineHeight(menuLabel) > initialMenu)
+
+        compose.onNode(hasText(delete) and hasAnyAncestor(isPopup())).performClick()
+        val title = resources.getString(R.string.delete_message_title)
+        val dialogTitle = compose.onNode(hasText(title) and hasAnyAncestor(isDialog()), useUnmergedTree = true)
+        val largerTitle = textLineHeight(dialogTitle)
+        compose.runOnIdle { chatScale = 100 }
+        assertEquals(largerTitle, textLineHeight(dialogTitle), 0f)
+        compose.runOnIdle { uiScale = 100 }
+        assertTrue(textLineHeight(dialogTitle) < largerTitle)
     }
 
     @Test

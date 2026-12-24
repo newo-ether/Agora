@@ -170,7 +170,10 @@ internal object PortableSettingsArchive {
         put("stickToBottom", JsonPrimitive(sm.stickToBottom.first()))
         put("parseInlineDollarMath", JsonPrimitive(sm.parseInlineDollarMath.first()))
         put("autoWrapCodeBlocks", JsonPrimitive(sm.autoWrapCodeBlocks.first()))
+        put("uiFontScalePercent", JsonPrimitive(sm.uiFontScalePercent.first()))
+        put("chatFontScalePercent", JsonPrimitive(sm.chatFontScalePercent.first()))
         put("codeBlockFontSizeSp", JsonPrimitive(sm.codeBlockFontSizeSp.first()))
+        put("sidebarWidthDp", JsonPrimitive(sm.sidebarWidthDp.first()))
         put("hapticsEnabled", JsonPrimitive(sm.hapticsEnabled.first()))
         put("detailedTokenUsage", JsonPrimitive(sm.detailedTokenUsage.first()))
         put("toolCallDisplayMode", JsonPrimitive(sm.toolCallDisplayMode.first()))
@@ -595,7 +598,10 @@ internal object PortableSettingsArchive {
         obj.boolean("stickToBottom")?.let { sm.saveStickToBottom(it) }
         obj.boolean("parseInlineDollarMath")?.let { sm.saveParseInlineDollarMath(it) }
         obj.boolean("autoWrapCodeBlocks")?.let { sm.saveAutoWrapCodeBlocks(it) }
+        obj.int("uiFontScalePercent")?.let { sm.saveUiFontScalePercent(it) }
+        obj.int("chatFontScalePercent")?.let { sm.saveChatFontScalePercent(it) }
         obj.int("codeBlockFontSizeSp")?.let { sm.saveCodeBlockFontSizeSp(it) }
+        obj.int("sidebarWidthDp")?.let { sm.saveSidebarWidthDp(it) }
         obj.boolean("hapticsEnabled")?.let { sm.saveHapticsEnabled(it) }
         obj.boolean("detailedTokenUsage")?.let { sm.saveDetailedTokenUsage(it) }
         obj.string("toolCallDisplayMode")?.let { sm.saveToolCallDisplayMode(it) }

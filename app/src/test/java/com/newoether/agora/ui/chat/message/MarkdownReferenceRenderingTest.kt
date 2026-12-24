@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
@@ -40,6 +40,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], application = android.app.Application::class, qualifiers = "w411dp-h891dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MarkdownReferenceRenderingTest {
+    // Queue UI continuations on the test scheduler when Markdown parsing returns from Default.
+    // An unconfined continuation can otherwise remeasure the lazy list on the parser thread.
     @get:Rule val compose = createComposeRule()
     private enum class Mode { MESSAGE, PREPARED, LAZY }
     private val content = mutableStateOf("")

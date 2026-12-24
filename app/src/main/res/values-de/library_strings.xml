@@ -1,0 +1,36 @@
+<resources>
+    <string name="lib_title">Bibliotheken</string>
+    <string name="lib_local">Nur auf diesem Gerät</string>
+    <string name="lib_wait">Warte auf das andere Gerät</string>
+    <string name="lib_active">Mit gekoppeltem Gerät geteilt</string>
+    <string name="lib_review">Wähle die Version für beide Geräte. Bestätigtes Löschen entfernt beide Kopien.</string>
+    <string name="lib_grant">Nach Zustimmung beider Geräte %2$d lokale Einträge (%3$d Byte) mit %1$s teilen? Das umfasst künftige Änderungen durch dich und Tools auch in privaten Chats sowie bestätigte Löschungen. Ausgewählte Prompts und der aktive Speicher können künftige Modellanfragen beeinflussen. Aktualisiere beide Apps.</string>
+    <string name="lib_stop">Beide Geräte behalten ihre Kopien.</string>
+    <string name="lib_new_title">Neuer Titel (optional)</string>
+    <string name="lib_new_file">Ausgewählte Datei umbenennen (optional, .md)</string>
+    <string name="lib_remove">Auf beiden Geräten löschen</string>
+    <string name="lib_clear">Aktiven Speicher auf beiden Geräten leeren</string>
+    <string name="lib_grant_title">%1$s synchronisieren?</string>
+    <string name="lib_stop_title">Synchronisierung beenden (%1$s)?</string>
+    <string name="lib_review_title">Änderungen übernehmen (%1$s)?</string>
+    <string name="lib_sync">Synchronisieren</string>
+    <string name="lib_compare">Versionen vergleichen</string>
+    <string name="lib_pending">Ausstehende Änderungen prüfen</string>
+    <string name="lib_keep">Wähle eine Version für beide Geräte.</string>
+    <string name="lib_both">Beide Geräte</string>
+    <string name="lib_copy">Lokale Kopie</string>
+    <string name="lib_changed">Abweichend</string>
+    <string name="lib_previous">Zurück</string>
+    <string name="lib_delete_question">Auf beiden Geräten löschen?</string>
+    <string name="lib_clear_question">Aktiven Speicher auf beiden Geräten leeren?</string>
+    <string name="lib_stale">Versionen geändert. Bitte vor dem Speichern erneut prüfen.</string>
+    <string name="lib_impact">Dies kann künftige Modellanfragen beeinflussen.</string>
+    <string name="lib_review_action">Prüfen</string>
+    <string name="lib_needs_review">Änderungen prüfen</string>
+    <string name="lib_keep_one">Diese Version auf beiden Geräten behalten?</string>
+    <string name="lib_keep_action">Behalten</string>
+    <string name="lib_use_action">Übernehmen</string>
+    <string name="lib_missing_here">Hier entfernt. Auf beiden Geräten behalten?</string>
+    <string name="lib_device">Dieses Gerät</string>
+    <string name="lib_auto_resume">Sobald beide Schalter eingeschaltet sind, wird die Synchronisierung automatisch fortgesetzt.</string>
+</resources>

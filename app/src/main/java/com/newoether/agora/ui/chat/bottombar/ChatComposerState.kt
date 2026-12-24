@@ -195,6 +195,8 @@ class ChatComposerState(
         }
     }.getOrNull()
 
+    fun sandboxAvailable(): Boolean = isSandboxFlavor && sandboxEnabled()
+
     fun acceptsLocalSandboxAttachments(): Boolean =
         isSandboxFlavor && sandboxEnabled() &&
             attachmentMode() == Constants.ATTACHMENT_MODE_SANDBOX_LINK

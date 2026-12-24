@@ -68,6 +68,7 @@ class RagManagerCacheSchedulingTest {
         every { workManager.getWorkInfosForUniqueWorkFlow(any()) } returns work
         every { settings.embeddingModels } returns models
         every { settings.activeEmbeddingModelId } returns MutableStateFlow(model.id)
+        every { settings.providerBaseUrls } returns MutableStateFlow(emptyMap())
         coEvery { settings.awaitInitialLoad() } returns Unit
         every { repository.database } returns null
         coEvery { repository.getEmbeddingCacheCounts(any()) } answers {

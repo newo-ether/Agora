@@ -99,7 +99,7 @@ Keep their stored names, arguments and results unchanged. No database migration 
 ## Network failures
 
 MCP connection establishment, initialization and catalog reads silently consume Agora's shared
-five-retry budget for transient transport/HTTP failures before reporting an error. Retry-After and
+three-retry budget with five-second spacing for transient transport/HTTP failures before reporting an error. Retry-After and
 cancellation follow the shared generation network policy. Authentication and permanent client
 errors never retry, including when reading their error body fails. JSON-RPC IDs correlate responses;
 they do not establish tool deduplication. `tools/call` may retry a proven pre-connect failure, but

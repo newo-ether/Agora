@@ -76,6 +76,10 @@ class GenerationErrorPresentationTest {
             knownGenerationErrorDetail("Connection Closed"),
         )
         assertEquals(
+            KnownGenerationErrorDetail.CONNECTION_CLOSED,
+            knownGenerationErrorDetail("Required SETTINGS preface not received"),
+        )
+        assertEquals(
             R.string.generation_error_connection_closed,
             KnownGenerationErrorDetail.CONNECTION_CLOSED.stringResourceId(),
         )

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import java.io.IOException
+import java.io.InputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -192,13 +193,16 @@ internal class PhonePrivilegedConnection(
 }
 
 /** A stalled reliable pipe closes at the deadline or cancellation, without revoking permission. */
-internal suspend fun readPhonePipe(descriptor: ParcelFileDescriptor): ByteArray =
+internal suspend fun readPhonePipe(
+    descriptor: ParcelFileDescriptor,
+    openStream: (ParcelFileDescriptor) -> InputStream = { ParcelFileDescriptor.AutoCloseInputStream(it) },
+): ByteArray =
     withTimeoutOrNull(35_000) {
         suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { runCatching { descriptor.close() } }
             Thread {
                 try {
-                    val bytes = ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+                    val bytes = openStream(descriptor).use { input ->
                         val output = java.io.ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
                         while (true) {

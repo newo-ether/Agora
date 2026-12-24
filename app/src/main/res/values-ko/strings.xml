@@ -84,6 +84,8 @@
     <string name="about_developer_name">Newo Ether · 1인 개발자</string>
     <string name="about_website">공식 웹사이트</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">후원하기</string>
+    <string name="about_sponsor_unavailable">아직 GitHub Sponsors를 이용할 수 없습니다.</string>
     <string name="about_issue_tracker">이슈 트래커</string>
     <string name="about_contribute">기여하기</string>
     <string name="about_privacy_policy">개인정보 처리방침</string>
@@ -331,10 +333,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">Agora가 예기치 않게 종료되었습니다</string>
-    <string name="crash_message">불편을 드려 죄송합니다. 익명 크래시 보고서를 보내 문제 해결에 도움을 주실 수 있습니다.</string>
+    <string name="crash_message">문제 해결을 위해 비정상 종료 보고서를 보낼까요?</string>
     <string name="crash_submit">보고서 보내기</string>
     <string name="crash_dismiss">보내지 않기</string>
-    <string name="crash_privacy_note">크래시 로그만 newoether.com로 전송됩니다. 다른 정보는 수집되지 않습니다.</string>
+    <string name="crash_privacy_note">동의하면 오류 로그, 이벤트 및 시간, 앱과 Android 버전, 기기 모델을 newoether.com에 전송합니다.</string>
     <string name="crash_submitted">크래시 보고서를 보냈습니다. 감사합니다!</string>
     <string name="conversation_fork">대화를 분기하시겠습니까?</string>
     <string name="conversation_fork_menu">대화를 분기하시겠습니까</string>
@@ -735,4 +737,8 @@
     <string name="automation_channel_name">자동화</string>
     <string name="media_play_content_description">재생</string>
     <string name="provider_api_key_label">%1$s API 키</string>
+    <string name="opencode_account_desc">브라우저에서 OpenCode Go 구독 계정으로 로그인하세요.</string>
+    <string name="opencode_sign_in_error">OpenCode Go에 로그인할 수 없습니다. 다시 시도하세요.</string>
+    <string name="opencode_sign_in_expired">인증이 만료되었습니다. 다시 로그인하세요.</string>
+    <string name="opencode_device_code">코드 %1$s 입력</string>
 </resources>

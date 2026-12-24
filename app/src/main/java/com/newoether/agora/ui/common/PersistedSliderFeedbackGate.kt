@@ -38,6 +38,10 @@ internal class PersistedSliderFeedbackGate<Display, Persisted>(
         displayed = finalDisplay
     }
 
+    fun cancelPendingWrite() {
+        hasPendingWrite = false
+    }
+
     fun reconcile(persisted: Persisted): Boolean {
         if (interacting) return false
         if (hasPendingWrite) {

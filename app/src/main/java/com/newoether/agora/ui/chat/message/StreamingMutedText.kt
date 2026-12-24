@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import com.newoether.agora.ui.theme.ChatType
+import com.newoether.agora.ui.theme.WithChatFontSize
 
 private const val MUTED_STREAM_TAIL_CODE_POINTS = 42
 private const val MUTED_STREAM_TAIL_ALPHA_BANDS = 6
@@ -23,7 +24,7 @@ private const val STREAMING_THOUGHT_PREVIEW_CODE_POINTS = 60
 internal fun StreamingMutedText(
     text: String,
     streaming: Boolean,
-) {
+) = WithChatFontSize {
     StableStreamingText(
         text = text,
         streaming = streaming,

@@ -3,7 +3,7 @@ package com.newoether.agora.ui.remote
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -34,9 +34,9 @@ class RemoteDeviceHelpNavigationTest {
     private fun show() {
         every { vm.editorConnection() } returns null
         compose.setContent {
-            val context = LocalContext.current
+            val resources = LocalResources.current
             strings = listOf(R.string.back, R.string.save, R.string.shell_device_name,
-                R.string.remote_address, R.string.remote_token).associateWith { context.getString(it) }
+                R.string.remote_address, R.string.remote_token).associateWith { resources.getString(it) }
             CompositionLocalProvider(LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = true)) {
                 MaterialTheme { RemoteAddDevice(state, vm, active, { backs++ }, {}) }
             }

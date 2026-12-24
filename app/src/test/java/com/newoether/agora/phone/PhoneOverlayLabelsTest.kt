@@ -176,6 +176,11 @@ class PhoneOverlayLabelsTest {
         assertTrue(duration.left >= strip.left && stop.right <= strip.right)
         assertTrue(stop.left > duration.right)
     }
+    @Test fun emptyCapsulesHaveNoCentroidDisplacement() {
+        assertEquals(0f, phoneCapsuleCentroidOffset(0f, 48f, 24f, 5f), 0f)
+        assertEquals(0f, phoneCapsuleCentroidOffset(48f, 0f, 5f, 24f), 0f)
+        assertEquals(0f, phoneCapsuleCentroidOffset(0f, 0f, 24f, 5f), 0f)
+    }
     @Test fun durationFormatsCoverBothRequestedCarries() {
         assertEquals("0:00", phoneDuration(0))
         assertEquals("1:11", phoneDuration(71))

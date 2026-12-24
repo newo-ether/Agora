@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">回答前にモデルがどれだけ徹底的に推論するかを制御します</string>
     <string name="thinking_use_budget">思考予算を使用</string>
     <string name="thinking_budget_input_label">予算（トークン）</string>
+    <string name="thinking_control_on">オン</string>
     <string name="thinking_control_off">オフ</string>
     <string name="thinking_control_auto">自動</string>
     <string name="thinking_control_quick">高速</string>
@@ -205,6 +206,10 @@
     <string name="advanced_generation_title">詳細設定</string>
     <string name="advanced_per_conversation">会話ごとの上書き</string>
     <string name="appearance_interface">インターフェース</string>
+    <string name="sidebar_width">サイドバーの幅</string>
+    <string name="sidebar_width_desc">チャットのサイドバーの幅を設定します。</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp（デフォルト）</string>
     <string name="appearance_theme_color">テーマと色</string>
     <string name="appearance_motion_feedback">モーションとフィードバック</string>
     <string name="appearance_chat_display">チャット表示</string>
@@ -231,12 +236,14 @@
     <string name="web_search_serper">Serper</string>
     <string name="web_search_tavily">Tavily</string>
     <string name="web_search_exa">Exa</string>
+    <string name="web_search_deepseek">DeepSeek</string>
     <string name="web_search_searxng">SearXNG</string>
     <string name="web_search_duckduckgo">DuckDuckGo</string>
     <string name="web_search_brave_desc">プライバシー重視の検索 API。無料枠あり。</string>
     <string name="web_search_serper_desc">高速な Google 検索 API。月 2,500 回まで無料。</string>
     <string name="web_search_tavily_desc">AI 最適化された検索 API。LLM エージェント向けに構築。</string>
     <string name="web_search_exa_desc">ページ抜粋付きのニューラル検索。Exaの公開MCPエンドポイントならキーなしで利用できます。</string>
+    <string name="web_search_deepseek_desc">DeepSeek 自社の検索 API。DeepSeek API キーが必要です。リクエストごとに課金されます。</string>
     <string name="web_search_searxng_desc">セルフホスト型のメタ検索エンジン。自分のインスタンスでの利用が最適。</string>
     <string name="web_search_duckduckgo_desc">無料、APIキー不要。lite.duckduckgo.com をスクレイピング。不安定な場合があり、ボット対策が作動する可能性があります。</string>
     <string name="web_search_select_provider">検索プロバイダーを選択</string>
@@ -246,8 +253,10 @@
     <string name="web_search_serper_key_hint">serper.dev の API キー</string>
     <string name="web_search_tavily_key">Tavily API キー</string>
     <string name="web_search_exa_key">Exa APIキー（任意）</string>
+    <string name="web_search_deepseek_key">DeepSeek API キー</string>
     <string name="web_search_tavily_key_hint">tavily.com の API キー</string>
     <string name="web_search_exa_key_hint">任意。空欄のままにすると、Exa のキー不要の公開エンドポイントを使用します。</string>
+    <string name="web_search_deepseek_key_hint">platform.deepseek.com/api_keys の API キー</string>
     <string name="web_search_num_results">最大結果数</string>
     <string name="web_search_num_results_desc">取得する結果数: %1$d（1-10）</string>
     <string name="web_search_searxng_fallback_desc">公開インスタンスはレート制限されることが多いです。安定した利用にはセルフホストを推奨します。</string>
@@ -336,10 +345,8 @@
     <string name="sandbox_verifying_rootfs">ダウンロードを検証中…</string>
     <string name="sandbox_validating_rootfs">Linux システムを検証中…</string>
     <string name="sandbox_preparing_rootfs">準備中…</string>
-    <string name="sandbox_mirror">ソフトウェアソース</string>
     <string name="sandbox_mirror_desc">このソースから Linux システムとパッケージをダウンロードします</string>
     <string name="sandbox_mirror_official">公式</string>
-    <string name="sandbox_mirror_tuna">中国ミラー (TUNA)</string>
     <string name="sandbox_mirror_applied">パッケージソースを更新しました</string>
     <string name="sandbox_mirror_failed">パッケージソースを更新できませんでした</string>
     <string name="sandbox_install_failed">インストールに失敗しました</string>
@@ -389,6 +396,7 @@
     <string name="generating_response">応答を生成中…</string>
     <string name="transcription_label">画像の文字起こし</string>
     <string name="transcription_label_numbered">画像の文字起こし %1$d</string>
+    <string name="gguf_vision">画像認識 +%1$s</string>
     <string name="provider_vision_badge">ビジョン</string>
     <string name="prompt_content">プロンプト</string>
 
@@ -450,6 +458,10 @@
     <string name="scheme_style_vibrant">ビビッド</string>
     <string name="scheme_style_neutral">ニュートラル</string>
     <string name="font_title">フォント</string>
+    <string name="ui_font_size">アプリの文字サイズ</string>
+    <string name="ui_font_size_desc">アプリの画面やボタン、メニューなどの文字サイズを調整します。</string>
+    <string name="chat_font_size">チャットの文字サイズ</string>
+    <string name="chat_font_size_desc">メッセージや入力欄の文字サイズを調整します。コードブロックの文字サイズは別に設定できます。</string>
     <string name="font_app_default">アプリ既定</string>
     <string name="font_system_default">システム既定</string>
     <string name="font_custom">カスタム</string>
@@ -580,4 +592,24 @@
     <string name="install_guide_run_command">コマンドをコピーして実行する</string>
     <string name="conch_guide_finish">インストーラーが表示したサービスアドレスと API キーでデバイスを追加します。</string>
     <string name="filo_guide_finish">指示に従って Windows アカウントと接続元を選び、インストーラーが表示したサービス URL とアクセストークンでデバイスを追加します。</string>
+    <string name="delivery_title">送信方法</string>
+    <string name="delivery_link">サンドボックスリンク</string>
+    <string name="delivery_image">画像を埋め込む</string>
+    <string name="delivery_frames">フレームを埋め込む</string>
+    <string name="delivery_pages">ページを埋め込む</string>
+    <string name="delivery_text">テキストを埋め込む</string>
+    <string name="delivery_files">その他のファイル</string>
+    <string name="delivery_pending">要確認</string>
+    <string name="delivery_apply">適用</string>
+    <string name="delivery_frame_count">%1$d フレーム</string>
+    <string name="delivery_blocked">リンクを使用できません。アクセスを復元するか、送信方法を変更するか、添付を削除してください。</string>
+    <string name="delivery_link_pdf">ツールは選択していないページを含む PDF 全体を読み取れます。</string>
+    <string name="delivery_link_video">ツールは音声を含む動画全体にアクセスできます。</string>
+    <string name="delivery_link_original">モデルはファイルのパスを受け取り、サンドボックスで元のファイルを開けます。</string>
+    <string name="delivery_embed_text">モデルは抽出したテキストを直接受け取ります。</string>
+    <string name="delivery_embed_image">モデルは画像を直接確認できます（約 %1$d トークン）。</string>
+    <string name="delivery_embed_pdf">モデルには選択したページだけが画像として届きます（約 %1$d トークン）。</string>
+    <string name="delivery_embed_video">モデルには音声を含まない静止画が届きます（約 %1$d トークン）。</string>
+    <string name="delivery_vision">視覚機能が必要です。ビジョンプロジェクターを追加するかモデルを変更してください。</string>
+    <string name="delivery_failed">変更できません。再試行するか原本を再度添付してください。</string>
 </resources>

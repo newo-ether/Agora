@@ -1,0 +1,208 @@
+:root {
+  --md-text-font: "Mi Outfit", system-ui, sans-serif;
+  --md-code-font: ui-monospace, Consolas, "Mi Outfit", monospace;
+}
+[data-md-color-scheme="default"] {
+  color-scheme: light;
+  --icon: #000;
+  --icon-on-primary: #fff;
+  --surface: #f2f5ef;
+  --row: #fff;
+  --raised: #e9ede6;
+  --ink: #191d19;
+  --muted: #454c44;
+  --outline: #727970;
+  --outline-soft: #c5cbc1;
+  --primary: #28643c;
+  --on-primary: #fff;
+  --container: #c0f1c7;
+  --on-container: #103a21;
+  --selected: #dbe9da;
+}
+[data-md-color-scheme="slate"] {
+  color-scheme: dark;
+  --icon: #fff;
+  --icon-on-primary: #000;
+  --surface: #101410;
+  --row: #1d211d;
+  --raised: #282e28;
+  --ink: #e2e7de;
+  --muted: #c1c9be;
+  --outline: #91998e;
+  --outline-soft: #434b41;
+  --primary: #9cd5a7;
+  --on-primary: #00391a;
+  --container: #1b522e;
+  --on-container: #c0f1c7;
+  --selected: #324b38;
+}
+body[data-md-color-primary="custom"] {
+  --md-default-bg-color: var(--surface);
+  --md-default-fg-color: var(--ink);
+  --md-default-fg-color--light: var(--muted);
+  --md-default-fg-color--lighter: var(--outline);
+  --md-default-fg-color--lightest: var(--outline-soft);
+  --md-typeset-color: var(--ink);
+  --md-code-bg-color: var(--raised);
+  --md-code-fg-color: var(--ink);
+  --md-primary-fg-color: var(--surface);
+  --md-primary-fg-color--dark: var(--raised);
+  --md-primary-bg-color: var(--ink);
+  --md-primary-bg-color--light: var(--muted);
+  --md-typeset-a-color: var(--primary);
+  --md-accent-fg-color: var(--primary);
+  --md-accent-fg-color--transparent: var(--selected);
+  --md-accent-bg-color: var(--surface);
+  --md-footer-bg-color: var(--surface);
+  --md-footer-bg-color--dark: var(--surface);
+  --md-footer-fg-color: var(--ink);
+  --md-footer-fg-color--light: var(--muted);
+  --md-footer-fg-color--lighter: var(--muted);
+}
+.md-header, .md-header--shadow {box-shadow: none}
+.md-header__inner {padding-block: .4rem}
+.md-header__button.md-logo img {width: 1.6rem; height: 1.6rem}
+.md-header .md-header__title {margin-inline-start: .25rem; font-size: 1.15rem}
+.md-header__topic:first-child {font-weight: 550; letter-spacing: -.025em}
+.md-header__button:not(.md-logo) {border-radius: 50%}
+/* Keep glyphs independent of selected links, accent colors and text. */
+.md-header__button.md-icon svg, .md-search__icon.md-icon svg, .md-source__icon svg,
+.md-nav__icon, .md-top svg, .manual li .twemoji {color: var(--icon)}
+.manual .start .twemoji {color: var(--icon-on-primary)}
+.md-header__button:not(.md-logo):hover {background: var(--raised); opacity: 1}
+.md-select__inner {border-radius: .85rem; overflow: hidden}
+/* Give the scroller the same height as its clipping panel. */
+.md-select:is(:hover, :focus-within) .md-select__inner {
+  max-height: calc(100vh - 4rem);
+  max-height: calc(100dvh - 4rem);
+  max-height: round(down, 100dvh - 4rem, 1.8rem);
+}
+.md-select__list {max-height: inherit; overflow: auto; overscroll-behavior-y: contain}
+@media screen and (max-width: 59.984375em) {
+  .md-select__inner {
+    inset-inline: auto 0;
+    width: max-content;
+    max-width: calc(100vw - 4rem);
+    transform: translateY(.3rem);
+  }
+  .md-select:is(:hover, :focus-within) .md-select__inner {transform: translateY(0)}
+}
+.md-select__link:is(:hover,:focus-visible) {background: var(--selected)}
+.md-search-result__meta {background: var(--raised); color: var(--muted)}
+@media screen and (min-width: 60em) {
+  [data-md-toggle=search]:not(:checked) ~ .md-header .md-search__form {
+    background: var(--raised);
+    border-radius: 2rem;
+    color: var(--ink);
+  }
+  .md-search__input::placeholder {color: var(--muted)}
+  .md-search__inner {border-radius: 1rem}
+  .md-header__source {width: 2.6rem; margin-inline-start: .5rem}
+  .md-header__source .md-source__repository {position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden}
+  .md-header__source .md-source__icon {width: 2.4rem; height: 2.4rem; display: grid; place-items: center}
+  .md-header__source .md-source__icon svg {margin: 0}
+}
+.md-content__inner.md-typeset {line-height: 1.72; padding-bottom: 2rem}
+.md-content__inner :is(h1,h2,h3,h4) {color: var(--ink); font-weight: 530; line-height: 1.23; letter-spacing: -.02em}
+.md-content__inner > h1 {font-size: clamp(1.85rem,4vw,2.65rem); margin-bottom: .65em; letter-spacing: -.035em}
+.md-content__inner > h2 {font-size: 1.65em; margin-top: 1.7em}
+.md-content__inner > :is(p,ol,ul) a {text-decoration: underline; text-underline-offset: .16em}
+.md-typeset :is(pre > code, .admonition, details, table:not([class])) {border-radius: .8rem}
+.md-typeset table:not([class]) {overflow: hidden; border-color: var(--outline-soft)}
+.md-typeset table:not([class]) th {background: var(--raised)}
+.md-typeset blockquote {border-inline-start-color: var(--primary)}
+/* Keep the heading box at the scroll tracker's threshold, with the text below the bar. */
+.md-content__inner.md-typeset :target {--md-scroll-margin: 3rem}
+@media screen and (min-width: 60em) {
+  .md-content__inner.md-typeset :target {--md-scroll-margin: 3.2rem}
+}
+@media screen and (min-width: 76.25em) {
+  .md-content__inner.md-typeset :target {--md-scroll-margin: 3.6rem}
+}
+.md-content__inner > :is(h2,h3,h4) {padding-top: .85rem; margin-top: 1.15em}
+.md-top {border-radius: 2rem; background: var(--container); color: var(--on-container)}
+.md-nav__link {line-height: 1.4}
+.md-nav__item .md-nav__link--active {color: var(--primary); font-weight: 570}
+@media screen and (min-width: 76.25em) {
+  .md-nav--primary > .md-nav__title {display: none}
+  .md-nav--primary .md-nav__link {margin: .08rem 0; padding: .5rem .8rem; border-radius: 2rem}
+  .md-nav--primary .md-nav__link:is(:hover, :focus-visible) {background: var(--raised)}
+  .md-nav--primary .md-nav__link--active {background: var(--selected); color: var(--ink)}
+}
+
+/* On the index, the page outline is the chapter navigation. */
+.md-main__inner:has(.manual) {margin-top: 0; max-width: 50rem}
+.md-content__inner:has(> .manual)::before {display: none}
+.md-content__inner:has(> .manual) {margin: 0 auto; max-width: 36rem; padding: 1.55rem 1rem}
+.manual {overflow-wrap: anywhere; hyphens: auto}
+.manual .headerlink {display: none}
+.md-typeset .manual h1 {font-size: clamp(2.15rem,5vw,3.35rem); line-height: 1.1; letter-spacing: -.035em; font-weight: 520; margin: 0; padding-inline: .1rem}
+:lang(zh) .manual h1 {letter-spacing: -.025em}
+.manual .actions p {display: flex; gap: .2rem; margin: 1.15rem 0 .45rem}
+.md-typeset .actions a {display: flex; text-align: center; align-items: center; justify-content: center; min-height: 2.65rem; gap: .75rem; padding: .6rem 1.35rem; font-size: .84rem; font-weight: 550; line-height: 1.24}
+.md-typeset .actions .start {color: var(--on-primary); background: var(--primary); border-radius: 2rem .45rem .45rem 2rem}
+.md-typeset .actions .faq {color: var(--on-container); background: var(--container); border-radius: .45rem 2rem 2rem .45rem}
+[dir=rtl] .actions .start {border-radius: .45rem 2rem 2rem .45rem}
+[dir=rtl] .actions .faq {border-radius: 2rem .45rem .45rem 2rem}
+[dir=rtl] .manual .start .twemoji {transform: scaleX(-1)}
+[dir=rtl] .manual li a::after {transform: translateX(.1rem) scaleX(-1)}
+.md-typeset .actions a:is(:hover,:focus-visible) {border-radius: 2rem}
+.md-typeset .actions a:active {border-radius: .7rem; transform: scale(.975)}
+.md-typeset .manual h2 {font-size: .83rem; font-weight: 580; color: var(--primary); margin: .65rem 0 .6rem; padding: 1rem .9rem 0; letter-spacing: 0}
+.md-typeset .manual ul, .md-typeset .manual ul li {list-style: none; margin: 0; padding: 0}
+.md-typeset .manual ul:not([hidden]) {display: grid; gap: 2px}
+.md-typeset .manual li a {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  min-height: 3rem;
+  padding: .65rem 1rem;
+  border-radius: .25rem;
+  background: var(--row);
+  color: var(--ink);
+  font-size: .88rem;
+  line-height: 1.35;
+  font-weight: 440;
+}
+.md-typeset .manual li:first-child a {border-start-start-radius: 1.15rem; border-start-end-radius: 1.15rem}
+.md-typeset .manual li:last-child a {border-end-start-radius: 1.15rem; border-end-end-radius: 1.15rem}
+.md-typeset .manual .twemoji {height: 1.16rem; width: 1.16rem; flex: none}
+.md-typeset .manual .twemoji svg {width: 100%; height: 100%}
+.manual li a::after {
+  content: "";
+  flex: none;
+  margin-inline-start: auto;
+  /* Preserve the original text width while rendering the full-size glyph. */
+  width: .56rem;
+  transform: translateX(-.1rem);
+  height: 1.16rem;
+  background: var(--icon);
+  -webkit-mask: var(--md-nav-icon--next) center / 1.16rem no-repeat;
+  mask: var(--md-nav-icon--next) center / 1.16rem no-repeat;
+}
+@media (hover: hover) {
+  .md-typeset .manual ul li a:hover {border-radius: 1.25rem; background: var(--selected)}
+}
+.md-typeset .manual ul li a:is(:focus-visible,:active) {border-radius: 1.45rem; background: var(--container); color: var(--on-container)}
+.md-typeset .manual > p {margin: 1.4rem .9rem; color: var(--muted); font-size: .74rem}
+@media (prefers-reduced-motion: no-preference) {
+  .md-typeset .manual a {transition: border-radius .32s cubic-bezier(.2,1.4,.35,1), background-color .18s, transform .2s}
+}
+@media screen and (min-width: 60em) {
+  .md-main__inner:has(.manual) .md-sidebar--secondary {order: -1; width: 12rem; margin-inline-end: 1.5rem}
+  .md-main__inner:has(.manual) .md-nav--secondary {font-size: .8rem}
+  .md-main__inner:has(.manual) .md-nav--secondary .md-nav__title {background: var(--surface); padding: .75rem 1rem; font-weight: 500; color: var(--muted); font-size: .73rem; box-shadow: none}
+  .md-main__inner:has(.manual) .md-nav--secondary .md-nav__item {padding: 0}
+  .md-main__inner:has(.manual) .md-nav--secondary .md-nav__link {margin: .12rem 0; padding: .65rem 1rem; border-radius: 2rem}
+  .md-main__inner:has(.manual) .md-nav--secondary .md-nav__link:is(:hover,:focus-visible) {background: var(--raised)}
+  .md-main__inner:has(.manual) .md-nav--secondary .md-nav__link--active {background: var(--selected); color: var(--ink)}
+}
+@media screen and (max-width: 37.5em) {
+  .md-header__inner {padding-block: .3rem}
+  .md-content__inner:has(> .manual) {padding: 1.15rem .8rem}
+  .md-typeset .manual h1 {padding-inline: .35rem; font-weight: 500}
+  .md-typeset .actions a {min-height: 2.7rem; flex: 1; padding-inline: .65rem; font-size: .82rem}
+  .md-typeset .actions .start {flex: 1.35}
+  .md-typeset .manual h2 {margin-top: .5rem; font-size: .79rem}
+  .md-typeset .manual li a {font-size: .85rem; padding-inline: .9rem; min-height: 2.95rem}
+}

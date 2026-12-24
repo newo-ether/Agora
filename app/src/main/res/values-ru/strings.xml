@@ -84,6 +84,8 @@
     <string name="about_developer_name">Newo Ether · Независимый разработчик</string>
     <string name="about_website">Веб-сайт</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">Поддержать</string>
+    <string name="about_sponsor_unavailable">GitHub Sponsors пока недоступен.</string>
     <string name="about_issue_tracker">Трекер задач</string>
     <string name="about_contribute">Внести вклад</string>
     <string name="about_privacy_policy">Политика конфиденциальности</string>
@@ -331,10 +333,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">Agora неожиданно завершилась</string>
-    <string name="crash_message">Приносим извинения. Вы можете помочь исправить это, отправив анонимный отчёт о сбое.</string>
+    <string name="crash_message">Отправить отчёт, чтобы помочь устранить сбой?</string>
     <string name="crash_submit">Отправить отчёт</string>
     <string name="crash_dismiss">Не отправлять</string>
-    <string name="crash_privacy_note">На newoether.com отправляется только журнал сбоя. Никакая другая информация не собирается.</string>
+    <string name="crash_privacy_note">С вашего согласия на newoether.com будут отправлены журнал сбоя, события с отметками времени, версии приложения и Android, модель устройства.</string>
     <string name="crash_submitted">Отчёт о сбое отправлен. Спасибо!</string>
     <string name="conversation_fork">Создать ветку диалога?</string>
     <string name="conversation_fork_menu">Создать ветку диалога</string>
@@ -744,4 +746,8 @@
     <string name="automation_channel_name">Автоматизация</string>
     <string name="media_play_content_description">Воспроизвести</string>
     <string name="provider_api_key_label">Ключ API %1$s</string>
+    <string name="opencode_account_desc">Войдите в браузере с подпиской OpenCode Go.</string>
+    <string name="opencode_sign_in_error">Не удалось войти в OpenCode Go. Повторите попытку.</string>
+    <string name="opencode_sign_in_expired">Срок авторизации истёк. Войдите снова.</string>
+    <string name="opencode_device_code">Введите код %1$s</string>
 </resources>

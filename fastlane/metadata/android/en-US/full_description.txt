@@ -7,6 +7,7 @@ Features:
 * Agentic tools for web search, memory, conversation RAG, image generation, MCP servers, Tasks/Loops, and remote shell/file operations
 * Durable Conch jobs plus SSH devices; Conch uses application-layer encryption when an API key is configured
 * On-device llama.cpp inference and local embeddings
+* Optional Linux sandbox with PRoot for local commands, package installation and file operations. Pick individual attachments or enable shared storage and grant all-files access to work across folders.
 * Versioned .agora ZIP import/export, ChatGPT/Claude import, and automatic backups
 * Material 3 UI with configurable thinking/tool presentation, fonts, haptics, and 12 interface languages
 

@@ -123,7 +123,7 @@ class SettingsManager(internal val context: Context) {
     }
     val ragSearchEnabled: Flow<Boolean> = context.dataStore.data.map { it[RAG_SEARCH_ENABLED] ?: false }
     val modelSearchMethod: Flow<String> = context.dataStore.data.map { it[MODEL_SEARCH_METHOD] ?: "keyword" }
-    val attachmentMode: Flow<String> = attachmentStore.attachmentMode
+    val attachmentModes = attachmentStore.modes
     val manualSearchMethod: Flow<String> = context.dataStore.data.map { it[MANUAL_SEARCH_METHOD] ?: "keyword" }
     val embeddingModels: Flow<List<EmbeddingModelConfig>> = context.dataStore.data.map { pref ->
         val jsonStr = pref[EMBEDDING_MODELS_JSON] ?: "[]"
@@ -232,8 +232,6 @@ class SettingsManager(internal val context: Context) {
         }
     }
     val sandboxEnabled: Flow<Boolean> = context.dataStore.data.map { it[SANDBOX_ENABLED] ?: false }
-    val sandboxSharedStorageEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[SANDBOX_SHARED_STORAGE_ENABLED] ?: false }
     val sandboxMirror: Flow<String> = context.dataStore.data.map { it[SANDBOX_MIRROR].orEmpty() }
 
     val themeMode: Flow<String> = context.dataStore.data.map { it[THEME_MODE] ?: "FOLLOW_DEVICE" }
@@ -423,7 +421,7 @@ class SettingsManager(internal val context: Context) {
         context.dataStore.edit { it[LAST_UPDATE_CHECK_TIME] = time }
     }
     suspend fun saveModelSearchMethod(method: String) { context.dataStore.edit { it[MODEL_SEARCH_METHOD] = method } }
-    suspend fun saveAttachmentMode(mode: String) = attachmentStore.saveAttachmentMode(mode)
+    suspend fun saveAttachmentMode(type: String, link: Boolean) = attachmentStore.save(type, link)
     suspend fun saveManualSearchMethod(method: String) { context.dataStore.edit { it[MANUAL_SEARCH_METHOD] = method } }
     suspend fun saveEmbeddingModels(models: List<EmbeddingModelConfig>) {
         context.dataStore.edit { it[EMBEDDING_MODELS_JSON] = json.encodeToString(models) }
@@ -431,9 +429,8 @@ class SettingsManager(internal val context: Context) {
     suspend fun setActiveEmbeddingModelId(id: String) {
         context.dataStore.edit { it[ACTIVE_EMBEDDING_MODEL_ID] = id }
     }
-    suspend fun saveAppLanguage(language: String) {
-        context.dataStore.edit { it[APP_LANGUAGE] = language }
-    }
+    fun mirrorAppLanguage(language: String) = com.newoether.agora.ActivityLanguage.persist(context, language)
+    suspend fun saveAppLanguage(language: String) { mirrorAppLanguage(language); context.dataStore.edit { it[APP_LANGUAGE] = language } }
     suspend fun saveWebSearchEnabled(enabled: Boolean) {
         context.dataStore.edit { it[WEB_SEARCH_ENABLED] = enabled }
     }
@@ -692,9 +689,6 @@ class SettingsManager(internal val context: Context) {
     suspend fun saveSandboxEnabled(enabled: Boolean) {
         context.dataStore.edit { it[SANDBOX_ENABLED] = enabled }
     }
-    suspend fun saveSandboxSharedStorageEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[SANDBOX_SHARED_STORAGE_ENABLED] = enabled }
-    }
     suspend fun saveSandboxMirror(id: String) {
         context.dataStore.edit { it[SANDBOX_MIRROR] = id }
     }
@@ -791,6 +785,7 @@ class SettingsManager(internal val context: Context) {
      * can be retained or cleared according to their own import category.
      */
     suspend fun resetPortableSettingsForImport() {
+        mirrorAppLanguage("system")
         context.dataStore.edit { prefs ->
             clearPortableSettings(prefs)
         }

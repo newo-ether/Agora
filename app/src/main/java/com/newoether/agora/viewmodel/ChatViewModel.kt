@@ -86,6 +86,7 @@ class ChatViewModel(
         settings = settingsRepository,
         transfers = conversationSettingsTransfers,
         scope = viewModelScope,
+        peerDraft = PeerNewChatScope(application as? com.newoether.agora.AgoraApplication, viewModelScope),
     )
     internal val messagePayloadHydration =
         ConversationMessagePayloadHydration(convRepo, appContext)
@@ -104,9 +105,11 @@ class ChatViewModel(
         hydrateAttachment = attachmentProcessor::hydrateDraftAttachment,
     )
     internal val conversationComposer = ConversationComposerController(
+        peerDraft = conversationWorkspaces.peerDraft,
         scope = viewModelScope,
         drafts = composerDrafts,
         processor = attachmentProcessor,
+        policy = { activeAttachmentPolicy() }, policyChanges = { attachmentPolicyFlow() },
         sandboxHomeDir = {
             sandboxFactory?.takeIf { it.isAvailable() }?.let {
                 File(application.filesDir, "sandbox-home")
@@ -132,12 +135,7 @@ class ChatViewModel(
     /** Process-scoped embedding subsystem owned by [ChatRuntime]. */
     val ragManager: RagManager = chatRuntime.ragManager
     /** Speech-recognition settings and the composer's single microphone session. */
-    val speechInput = SpeechInputController(
-        context = appContext,
-        store = settingsManager.speechRecognition,
-        scope = viewModelScope,
-        emitSnackbar = { emitSnackbar(it) },
-    )
+    val speechInput = chatRuntime.speechInput
     /** Text-to-speech settings and the single assistant playback session. */
     val speechOutput = SpeechOutputController(
         context = appContext,
@@ -242,7 +240,9 @@ class ChatViewModel(
 
     /** Local Sandbox attachments need the toggle on and a rootfs that is actually installed. */
     val sandboxAttachmentReady: Boolean
-        get() = settings.sandboxEnabled.value && sandboxManager?.isAvailableSync() == true
+        get() = settings.sandboxEnabled.value && sandboxManager?.let {
+            !it.isInstallingRootfs.value && it.isAvailableSync()
+        } == true
     val mcpServerSnapshots: StateFlow<Map<String, com.newoether.agora.mcp.McpServerSnapshot>>
         get() = mcpRegistry.snapshots
 
@@ -258,7 +258,6 @@ class ChatViewModel(
         chatRuntime.requestBuilder.extraSystemPromptProvider = null
         dataControl.destroy()
         voiceChat.release()
-        speechInput.cancelAll()
         speechOutput.releaseAll()
         shellMarkdownMedia.release()
     }
@@ -335,7 +334,7 @@ class ChatViewModel(
         get() = selectionController.selectedConversationGenerationSnapshot
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val currentConversation: StateFlow<ChatConversation?> = currentConversationId
-        .flatMapLatest { id -> if (id == null) flowOf(null) else convRepo.observeConversation(id) }
+        .flatMapLatest { id -> if (id == null) flowOf(null) else selectionController.observeSelectedChat(id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val unreadGenerationAcknowledger = UnreadGenerationAcknowledger(
         currentConversation = currentConversation,
@@ -601,12 +600,13 @@ class ChatViewModel(
         )
     }
 
-    private val generationController: MessageGenerationController
-        get() = chatRuntime.messageGeneration
+    private val generationController: MessageGenerationController get() = chatRuntime.messageGeneration
     internal val conversationComposerSubmission by lazy {
         ConversationComposerSubmissionController(
             scope = viewModelScope,
             composers = conversationComposer,
+            peerDraft = conversationComposer.peerDraft,
+            onSyncReviewRequired = { emitSnackbar(appContext.getString(R.string.peer_review)) },
             drafts = composerDrafts,
             captureTarget = { ownerId ->
                 generationController.captureForegroundSendTarget(

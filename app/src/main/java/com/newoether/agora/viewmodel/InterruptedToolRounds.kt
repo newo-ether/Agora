@@ -5,6 +5,7 @@ import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.ToolExecutionStates
+import com.newoether.agora.sync.SYNC_INLINE_TOOL_PREFIX
 import com.newoether.agora.util.Constants
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -56,8 +57,17 @@ internal object InterruptedToolRounds {
             .mapTo(hashSetOf(), ::callKey)
 
         val result = ArrayList<MessageEntity>(rows.size)
+        val inlineResults = rows.filter { row ->
+            row.entity.id.startsWith(Constants.RESULT_MSG_PREFIX) &&
+                row.entity.parentId?.startsWith(SYNC_INLINE_TOOL_PREFIX) == true
+        }.groupBy { it.entity.parentId }
         for (row in rows) {
             val entity = row.entity
+            if (entity.id.startsWith(SYNC_INLINE_TOOL_PREFIX)) {
+                result += archivedInlineCall(entity, inlineResults[entity.id].orEmpty())
+                continue
+            }
+            if (entity.parentId in inlineResults && entity.id.startsWith(Constants.RESULT_MSG_PREFIX)) continue
             if (entity.id.startsWith(Constants.COMPACT_MSG_PREFIX)) {
                 // Preserve-Context Compact answers refused tool calls without persisting them, so
                 // those segments are UI-only and must never become protocol rows later.
@@ -77,6 +87,24 @@ internal object InterruptedToolRounds {
             result += entity.withAggregate(strip = true)
         }
         return result
+    }
+
+    // A desktop pass has no Android protocol side chain or transferable provider
+    // signature. Keep it in context as a single inert historical assistant turn.
+    private fun archivedInlineCall(entity: MessageEntity, results: List<Row>): MessageEntity {
+        val history = buildString {
+            append(entity.text)
+            append("\n[Archived tool calls]")
+            decodeSegments(entity.toolCallJson).orEmpty().filter { it.type == TOOL_SEGMENT }.forEach {
+                append("\n").append(it.toolName.orEmpty()).append(" ").append(it.toolArgs.orEmpty())
+            }
+            results.forEach { row ->
+                val result = decodeSegments(row.entity.toolCallJson).orEmpty().firstOrNull { it.type == TOOL_SEGMENT }
+                append("\n[Archived tool result] ").append(result?.toolName.orEmpty()).append(" ")
+                append(result?.toolResult ?: row.entity.text)
+            }
+        }
+        return entity.copy(text = history, toolCallJson = null)
     }
 
     private fun unpairedCalls(

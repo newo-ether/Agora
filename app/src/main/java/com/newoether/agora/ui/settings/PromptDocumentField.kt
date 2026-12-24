@@ -4,19 +4,15 @@ import android.content.ClipData
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -32,7 +28,6 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.text.SpanStyle
@@ -112,30 +107,26 @@ internal fun PromptDocumentField(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(PillTabSpacing),
+            verticalArrangement = Arrangement.spacedBy(PillTabSpacing),
         ) {
             FilledTonalButton(
                 onClick = onInsert,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.heightIn(min = PillTabHeight),
             ) {
                 Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.template_add_variable))
             }
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(CircleShape)
-                    .toggleable(plain, role = Role.Switch, onValueChange = onPlainChange)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(stringResource(R.string.prompt_plain), style = MaterialTheme.typography.labelLarge)
-                Switch(checked = plain, onCheckedChange = null)
-            }
+            SettingsSelectionPill(
+                label = stringResource(R.string.prompt_plain),
+                selected = plain,
+                onClick = { onPlainChange(!plain) },
+                modifier = Modifier.heightIn(min = PillTabHeight),
+                selectedContainerColor = colors.secondaryContainer,
+                selectedContentColor = colors.onSecondaryContainer,
+            )
         }
         CompositionLocalProvider(LocalClipboard provides promptClipboard(document, plain)) {
             BasicTextField(

@@ -285,6 +285,23 @@ class OpenAiCompatibleGenerationParameterForwardingTest {
     }
 
     @Test
+    fun selfHostedEffortUsesNativeTemplateValues() {
+        for (responses in listOf(false, true)) {
+            for ((id, enabled, want) in listOf(
+                Triple("Qwen/Qwen4-35B-A3B", false, "off"),
+                Triple("qwen4-35b-a3b", true, "xhigh"),
+                Triple("Muse-Glimmer-1.5-30B", true, "xhigh"),
+            )) withServer { server ->
+                val body = server.capture(CustomOpenAiProvider("Relay", server.baseUrl),
+                    config(server, id).copy(thinkingLevel = "max", thinkingEnabled = enabled, responsesApiEnabled = responses))
+                assertEquals(want, body["chat_template_kwargs"]!!.jsonObject["reasoning_effort"]!!.jsonPrimitive.content)
+                assertFalse(body.containsKey("thinking_budget"))
+                assertFalse(body.containsKey("reasoning_effort"))
+            }
+        }
+    }
+
+    @Test
     fun customQwenTemplateOffBudgetAndResponsesShareResolvedControls() {
         listOf(false, true).forEach { responses ->
             withServer { server ->

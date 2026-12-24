@@ -1,17 +1,48 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-hooks.mjs";
 import { html } from "./html.js";
 import { CircularProgress } from "./material/progress.js";
+import { useCrossfadeLayers } from "./material/crossfade.js";
 import { attachScrollbar } from "./material/scrollbar.js";
 import { t } from "./i18n.js";
 import {
   icon, ICON_ADD, ICON_MORE_VERT, ICON_SEARCH, ICON_PIN, ICON_CLOSE,
   ICON_DELETE, ICON_EDIT, ICON_REFRESH, ICON_QUESTION_MARK, ICON_ARROW_BACK,
+  ICON_CHECK_CIRCLE, ICON_SYNC, ICON_PAUSE, ICON_SYNC_ERROR, ICON_SCHEDULE,
 } from "./icons.js";
 import { MoreMenu } from "./menu.js";
 import { sync } from "./sync.js";
 
 // New Chat is a list row: the 42 dp button plus its 16 dp gap.
 const NEW_CHAT_ROW_HEIGHT = 58;
+
+const deliveryIcons = {
+  synced: ICON_CHECK_CIRCLE, syncing: ICON_SYNC, paused: ICON_PAUSE, blocked: ICON_SYNC_ERROR, pending: ICON_SCHEDULE,
+};
+
+// Android and Desktop currently use different labels for some delivery failures.
+function deliveryState(status) {
+  switch (status) {
+    case "Synced": return "synced";
+    case "Paused": case "Device sync paused": return "paused";
+    case "Syncing": case "Transferring attachments": case "Connecting": return "syncing";
+    case "Update both devices to sync": case "Peer not sharing": case "Peer rejected":
+    case "Sync blocked": case "Missing attachment": case "History limit": case "Unsupported history":
+    case "Storage unavailable": case "Attachment unavailable": case "Check sharing on the other device":
+    case "The other device could not apply this chat": case "Unsupported chat history":
+    case "Chat exceeds sync limits": return "blocked";
+    default: return "pending";
+  }
+}
+
+// Only the delivery glyph changes. The adjacent spinner keeps its animation and its center.
+function DeliveryStatus({ status }) {
+  const host = useRef(null);
+  const state = deliveryState(status);
+  const layers = useCrossfadeLayers(host, state);
+  return html`<span class="conversation-delivery" role="img" aria-label=${t.syncStatus[state]} ref=${host}>
+    ${layers.map(layer => html`<span key=${layer.id} data-delivery=${layer.value}>${icon(deliveryIcons[layer.value])}</span>`)}
+  </span>`;
+}
 
 function DrawerButton({ className, iconPath, label, onClick, disabled = true }) {
   return html`
@@ -39,6 +70,7 @@ export function ConversationRow({ conversation, selected, onSelect, onMenu }) {
         ${(indicator === "question" || indicator === "approval") && html`<span class="conversation-interaction" role="img" aria-label=${indicator === "approval" ? t.interactionApproval : t.interactionTitle}>${icon(ICON_QUESTION_MARK)}</span>`}
         ${indicator === "unread" && html`<span class="unread-dot" role="img" aria-label=${t.unreadGeneration}></span>`}
       </span>`}
+      ${conversation.syncStatus && html`<${DeliveryStatus} status=${conversation.syncStatus} />`}
     </button>
     <button class="conversation-more" type="button" title=${t.options} aria-label=${t.options}
       onClick=${event => onMenu(conversation, event.currentTarget)}>${icon(ICON_MORE_VERT)}</button>

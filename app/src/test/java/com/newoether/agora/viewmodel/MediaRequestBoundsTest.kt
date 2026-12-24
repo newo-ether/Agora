@@ -19,7 +19,7 @@ class MediaRequestBoundsTest {
     }
 
     @Test
-    fun longVideoDefaultFrameCountIsNotCappedAtTwenty() {
-        assertEquals(120, VideoSliceDefaults.defaultFrameCount(durationMs = 600_000L))
+    fun longVideoDefaultsToSixteenFrames() {
+        assertEquals(16, VideoSliceDefaults.defaultFrameCount(durationMs = 600_000L))
     }
 }

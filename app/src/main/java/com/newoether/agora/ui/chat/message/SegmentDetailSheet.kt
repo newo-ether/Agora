@@ -52,6 +52,7 @@ import com.newoether.agora.ui.components.SmoothBottomSheet
 import com.newoether.agora.ui.components.rememberSmoothBottomSheetState
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import com.newoether.agora.ui.theme.ChatType
+import com.newoether.agora.ui.theme.WithChatFontSize
 import com.newoether.agora.util.NoAutoScrollSelectionContainer
 import com.newoether.agora.util.noOpBringIntoView
 import kotlinx.coroutines.delay
@@ -600,11 +601,11 @@ internal fun SegmentDetailSheet(
                                     visible = !showSegmentListPage,
                                     leadingPage = false,
                                 ) {
-                                    detailPageContent()
+                                    WithChatFontSize(content = detailPageContent)
                                 }
                             }
                         } else {
-                            detailPageContent()
+                            WithChatFontSize(content = detailPageContent)
                         }
         }
     }

@@ -15,7 +15,6 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.gestures.*
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -39,7 +38,6 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.newoether.agora.data.SettingsManager
-import com.newoether.agora.data.codeBlockFontSizeSp
 import com.newoether.agora.service.AgoraForegroundService
 import com.newoether.agora.service.AppForegroundTracker
 import com.newoether.agora.ui.chat.ChatApp
@@ -49,15 +47,13 @@ import com.newoether.agora.ui.chat.FullScreenMediaPreviewDialog
 import com.newoether.agora.ui.chat.MediaPreviewTarget
 import com.newoether.agora.ui.onboarding.WelcomeScreen
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
-import com.newoether.agora.ui.motion.ProvideAgoraMotionPolicy
 import com.newoether.agora.ui.settings.SettingsScreen
 import com.newoether.agora.ui.tasks.TaskEditorSessionViewModel
 import com.newoether.agora.ui.tasks.TaskHistoryPreviewPhase
 import com.newoether.agora.ui.common.AgoraSnackbar
 import com.newoether.agora.ui.common.LocalSnackbarMessage
-import com.newoether.agora.ui.theme.AgoraTheme
+import com.newoether.agora.ui.theme.MainActivityTheme
 import com.newoether.agora.util.snackbarTimeoutMillis
-import com.newoether.agora.util.withAppLocale
 import com.newoether.agora.viewmodel.ChatViewModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -75,18 +71,14 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_SCREENSHOT_DESTINATION = "com.newoether.agora.extra.SCREENSHOT_DESTINATION"
     }
 
-    override fun attachBaseContext(newBase: Context) {
-        val langCode = kotlinx.coroutines.runBlocking {
-            SettingsManager(newBase).appLanguage.first()
-        }
-        com.newoether.agora.util.appLocaleFor(langCode)?.let { java.util.Locale.setDefault(it) }
-        super.attachBaseContext(newBase.withAppLocale(langCode))
-    }
+    private val language = ActivityLanguage()
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(language.attach(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         var startupReady = false
-        splashScreen.setKeepOnScreenCondition { !startupReady }
+        splashScreen.setKeepOnScreenCondition { !startupReady && !isDestroyed && !isFinishing }
         super.onCreate(savedInstanceState)
         val restoredProcessText = savedStateRegistry.consumeRestoredStateForKey(ProcessTextInbox.SAVED_STATE_KEY)
         processTextInbox.restore(restoredProcessText)
@@ -103,6 +95,11 @@ class MainActivity : ComponentActivity() {
         val settingsManager = SettingsManager(applicationContext)
         val agoraApplication = application as AgoraApplication
         lifecycleScope.launch {
+            if (language.needsReattach(applicationContext, settingsManager.appLanguage)) {
+                startupReady = true
+                language.reattachAfterDraw(this@MainActivity)
+                return@launch
+            }
             val databaseStartupState = agoraApplication.awaitDatabaseStartup()
             val needsErrorDialog = databaseStartupState is DatabaseStartupState.Blocked
             withContext(Dispatchers.IO) {
@@ -140,45 +137,7 @@ class MainActivity : ComponentActivity() {
                 window.isNavigationBarContrastEnforced = false
             }
             setContent {
-            val themeMode by settingsManager.themeMode.collectAsState(initial = "FOLLOW_DEVICE")
-            val amoledEnabled by settingsManager.amoledEnabled.collectAsState(initial = false)
-            val colorSchemeName by settingsManager.colorScheme.collectAsState(initial = com.newoether.agora.data.DEFAULT_COLOR_SCHEME)
-            val schemeStyleName by settingsManager.schemeStyle.collectAsState(initial = com.newoether.agora.data.DEFAULT_SCHEME_STYLE)
-            val dynamicColor by settingsManager.dynamicColor.collectAsState(initial = com.newoether.agora.data.DEFAULT_DYNAMIC_COLOR)
-            val fontPreference by settingsManager.fontPreference.collectAsState(initial = "app_default")
-            val customFontPath by settingsManager.customFontPath.collectAsState(initial = "")
-            val codeBlockFontSizeSp by settingsManager.codeBlockFontSizeSp.collectAsState(initial = com.newoether.agora.data.DEFAULT_CODE_BLOCK_FONT_SIZE_SP)
-            val appReduceMotion by settingsManager.reduceMotion.collectAsState(initial = false)
-
-            val themeModeEnum = try { com.newoether.agora.ui.theme.ThemeMode.valueOf(themeMode) } catch (_: Exception) { com.newoether.agora.ui.theme.ThemeMode.FOLLOW_DEVICE }
-            val colorSchemePreset = try { com.newoether.agora.ui.theme.ColorSchemePreset.valueOf(colorSchemeName) } catch (_: Exception) { com.newoether.agora.ui.theme.ColorSchemePreset.FOREST }
-            val schemeStyle = try { com.newoether.agora.ui.theme.SchemeStyle.valueOf(schemeStyleName) } catch (_: Exception) { com.newoether.agora.ui.theme.SchemeStyle.TONAL_SPOT }
-
-            val systemDark = isSystemInDarkTheme()
-            val isDark = when (themeModeEnum) {
-                com.newoether.agora.ui.theme.ThemeMode.LIGHT -> false
-                com.newoether.agora.ui.theme.ThemeMode.DARK -> true
-                com.newoether.agora.ui.theme.ThemeMode.FOLLOW_DEVICE -> systemDark
-            }
-
-            SideEffect {
-                val window = this@MainActivity.window
-                val insetsController = androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
-                insetsController.isAppearanceLightStatusBars = !isDark
-                insetsController.isAppearanceLightNavigationBars = !isDark
-            }
-
-            AgoraTheme(
-                themeMode = themeModeEnum,
-                amoledEnabled = amoledEnabled,
-                colorSchemePreset = colorSchemePreset,
-                schemeStyle = schemeStyle,
-                dynamicColor = dynamicColor,
-                fontPreference = fontPreference,
-                customFontPath = customFontPath,
-                codeBlockFontSizeSp = codeBlockFontSizeSp,
-            ) {
-                ProvideAgoraMotionPolicy(appReduceMotion = appReduceMotion) {
+                MainActivityTheme(settingsManager, window) { isDark, fontPreference, customFontPath ->
                 val activity = LocalActivity.current
 
                 if (needsErrorDialog) {
@@ -259,8 +218,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-            }
-            }
+                }
             }
             startupReady = true
         }

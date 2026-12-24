@@ -84,6 +84,8 @@
     <string name="about_developer_name">Newo Ether · مطوّر منفرد</string>
     <string name="about_website">الموقع الإلكتروني</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">رعاية المشروع</string>
+    <string name="about_sponsor_unavailable">خدمة GitHub Sponsors غير متاحة حاليًا.</string>
     <string name="about_issue_tracker">متتبّع المشكلات</string>
     <string name="about_contribute">المساهمة</string>
     <string name="about_privacy_policy">سياسة الخصوصية</string>
@@ -331,10 +333,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">أُغلق Agora بشكل غير متوقع</string>
-    <string name="crash_message">نعتذر عن ذلك. يمكنك المساعدة في إصلاح هذا بإرسال تقرير تعطّل مجهول.</string>
+    <string name="crash_message">هل تريد إرسال تقرير للمساعدة في إصلاح العطل؟</string>
     <string name="crash_submit">إرسال التقرير</string>
     <string name="crash_dismiss">عدم الإرسال</string>
-    <string name="crash_privacy_note">يُرسَل سجل التعطّل فقط إلى newoether.com. لا يتم جمع أي معلومات أخرى.</string>
+    <string name="crash_privacy_note">بموافقتك، يتلقى newoether.com سجل العطل والأحداث وأوقاتها وإصدارَي التطبيق وAndroid وطراز الجهاز.</string>
     <string name="crash_submitted">تم إرسال تقرير التعطّل. شكرًا لك!</string>
     <string name="conversation_fork">تفريع المحادثة؟</string>
     <string name="conversation_fork_menu">تفريع المحادثة</string>
@@ -750,4 +752,8 @@
     <string name="automation_channel_name">الأتمتة</string>
     <string name="media_play_content_description">تشغيل</string>
     <string name="provider_api_key_label">مفتاح API لـ %1$s</string>
+    <string name="opencode_account_desc">سجّل الدخول عبر المتصفح باستخدام اشتراك OpenCode Go.</string>
+    <string name="opencode_sign_in_error">تعذّر تسجيل الدخول إلى OpenCode Go. حاول مجددًا.</string>
+    <string name="opencode_sign_in_expired">انتهت صلاحية التفويض. سجّل الدخول مجددًا.</string>
+    <string name="opencode_device_code">أدخل الرمز %1$s</string>
 </resources>

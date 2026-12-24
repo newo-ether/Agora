@@ -21,4 +21,4 @@ Changing the language updates Android-localized app resources. Some provider/mod
 
 ## Manual translations
 
-The documentation site builds the same language set. English and Simplified Chinese are maintained as complete baselines; other locale routes may display the current English page when a maintained translation is unavailable. This fallback prevents old translations from presenting obsolete product behavior.
+The manual is available in the same 12 languages as the app. If a page is missing a translation, the site displays the English version.

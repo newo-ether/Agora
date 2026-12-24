@@ -40,6 +40,7 @@ internal class AcceptedInputGraphWriter(
         val newConversation: ChatEntity? = null,
         val newConversationSettings: ConversationSettings? = null,
         val newChatPersistSnapshot: NewChatPersistEntity? = null,
+        val onFirstInput: (suspend (String) -> Unit)? = null,
     ) {
         val conversationId: String get() = inputEffect.identity.conversationId
         val runId: String get() = inputEffect.identity.runId
@@ -126,6 +127,7 @@ internal class AcceptedInputGraphWriter(
                 conversationModelId = request.modelId,
                 conversationSettingsJson = request.newConversationSettings?.let(Json::encodeToString),
                 expectedNewChatPersist = request.newChatPersistSnapshot,
+                onFirstInput = request.onFirstInput,
                 at = request.userTimestamp,
             )
         } ?: conversations.createRunWithMessages(

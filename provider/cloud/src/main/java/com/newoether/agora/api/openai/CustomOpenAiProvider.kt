@@ -4,6 +4,8 @@ import com.newoether.agora.api.OpenAiChatRequest
 import com.newoether.agora.api.ProviderConfig
 import com.newoether.agora.api.util.resolvedThinking
 import com.newoether.agora.model.ThinkingProviderFamily
+import com.newoether.agora.model.isQwen4Template
+import com.newoether.agora.model.isGlimmer15Template
 
 class CustomOpenAiProvider(
     override val name: String,
@@ -29,7 +31,7 @@ class CustomOpenAiProvider(
             resolved.effort
         }
         return request.copy(
-            reasoningEffort = effort,
+            reasoningEffort = effort.takeUnless { isQwen4Template(config.modelId) || isGlimmer15Template(config.modelId) },
             thinkingBudget = resolved.budgetTokens,
             chatTemplateKwargs = resolved.qwenTemplateKwargs(config.modelId, thinkingProviderFamily),
         )

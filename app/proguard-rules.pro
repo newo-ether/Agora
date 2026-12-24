@@ -57,9 +57,7 @@
 -keep class com.newoether.agora.speech.SherpaTtsCallback { *; }
 # JNI (ONNX Runtime): Smart Turn v3.2 endpoint detection uses OrtEnvironment / OrtSession JNI bindings.
 -keep class ai.onnxruntime.** { *; }
-# Reflection: flavor sandbox factories (AppContainer) and the screenshot fixture (MainActivity).
--keep class com.newoether.agora.sandbox.FdroidSandboxManagerFactory { <init>(...); }
--keep class com.newoether.agora.sandbox.PlaySandboxManagerFactory { <init>(...); }
+# Reflection: screenshot fixture (MainActivity).
 -keep class com.newoether.agora.screenshot.ScreenshotFixture { *; }
 # Ktor server: JVM-only debug detection (DevelopmentMode), absent on Android.
 -dontwarn java.lang.management.ManagementFactory

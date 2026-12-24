@@ -84,6 +84,8 @@
     <string name="about_developer_name">Newo Ether · Desarrollador independiente</string>
     <string name="about_website">Sitio web</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">Patrocinar</string>
+    <string name="about_sponsor_unavailable">GitHub Sponsors aún no está disponible.</string>
     <string name="about_issue_tracker">Seguimiento de problemas</string>
     <string name="about_contribute">Contribuir</string>
     <string name="about_privacy_policy">Política de privacidad</string>
@@ -331,10 +333,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">Agora se cerró inesperadamente</string>
-    <string name="crash_message">Lo sentimos. Puedes ayudar a solucionarlo enviando un informe de fallos anónimo.</string>
+    <string name="crash_message">¿Enviar un informe para ayudar a corregir este fallo?</string>
     <string name="crash_submit">Enviar informe</string>
     <string name="crash_dismiss">No enviar</string>
-    <string name="crash_privacy_note">Solo se envía el registro del fallo a newoether.com. No se recopila ninguna otra información.</string>
+    <string name="crash_privacy_note">Si aceptas, newoether.com recibirá el registro del fallo, eventos con hora, versiones de la app y de Android y modelo del dispositivo.</string>
     <string name="crash_submitted">Informe de fallos enviado. ¡Gracias!</string>
     <string name="conversation_fork">¿Bifurcar conversación?</string>
     <string name="conversation_fork_menu">Bifurcar conversación</string>
@@ -738,4 +740,8 @@
     <string name="automation_channel_name">Automatización</string>
     <string name="media_play_content_description">Reproducir</string>
     <string name="provider_api_key_label">Clave de API de %1$s</string>
+    <string name="opencode_account_desc">Inicia sesión en el navegador con una suscripción a OpenCode Go.</string>
+    <string name="opencode_sign_in_error">No se pudo iniciar sesión en OpenCode Go. Inténtalo de nuevo.</string>
+    <string name="opencode_sign_in_expired">La autorización ha caducado. Vuelve a iniciar sesión.</string>
+    <string name="opencode_device_code">Introduce el código %1$s</string>
 </resources>

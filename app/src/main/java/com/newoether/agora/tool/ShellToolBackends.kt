@@ -161,8 +161,7 @@ internal class ConchBackend(override val device: ShellDeviceConfig) : Backend {
         val handle = try {
             com.newoether.agora.util.NetworkRetryPolicy.retry(
                 canRetry = { failure ->
-                    com.newoether.agora.util.NetworkRetryPolicy
-                        .isReplayableUnanswered(failure, progress.statusCode)
+                    progress.canRetryWrite(failure)
                 },
             ) {
                 prepared = client.prepareRequest(cmd, timeoutMs, workdir)

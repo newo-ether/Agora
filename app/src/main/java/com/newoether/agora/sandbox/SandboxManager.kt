@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Manages an on-device Linux sandbox (PRoot with Alpine, Debian or Ubuntu).
- * Available only in the fdroid flavor; play flavor gets a no-op stub.
+ * Shared by the F-Droid and Google Play builds.
  *
  * File operations (read/write/glob/grep/edit) operate directly on the
  * rootfs filesystem without proot — only shell commands go through proot.

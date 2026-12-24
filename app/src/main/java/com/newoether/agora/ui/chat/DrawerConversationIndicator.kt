@@ -2,6 +2,11 @@ package com.newoether.agora.ui.chat
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Alignment
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -15,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -76,9 +82,27 @@ internal fun Map<String?, InteractionKind>.drawerInteraction(id: String): Intera
 
 @Composable
 internal fun DrawerStatus(indicator: DrawerConversationIndicator, tint: Color) {
+    // Replacing the spinner with the unread dot keeps the same center and title width.
+    val target = if (indicator == DrawerConversationIndicator.NONE) 0.dp else 26.dp
+    val width = animateDpAsState(
+        target,
+        animationSpec = tween(200),
+        label = "drawerIndicatorWidth",
+    )
+    if (width.value == 0.dp && indicator == DrawerConversationIndicator.NONE) return
+    Box(
+        Modifier.width(width.value).height(18.dp).padding(start = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        IndicatorContent(indicator, tint)
+    }
+}
+
+@Composable
+private fun IndicatorContent(indicator: DrawerConversationIndicator, tint: Color) {
     AnimatedVisibility(indicator == DrawerConversationIndicator.GENERATING,
         enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
-        MotionAwareCircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = tint)
+        MotionAwareCircularProgressIndicator(Modifier.size(18.dp).testTag("DrawerGenerating"), strokeWidth = 2.dp, color = tint)
     }
     AnimatedVisibility(indicator == DrawerConversationIndicator.QUESTION || indicator == DrawerConversationIndicator.APPROVAL,
         enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {

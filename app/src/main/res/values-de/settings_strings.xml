@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">Steuert, wie gründlich das Modell vor der Antwort nachdenkt</string>
     <string name="thinking_use_budget">Nachdenkbudget verwenden</string>
     <string name="thinking_budget_input_label">Budget (tokens)</string>
+    <string name="thinking_control_on">Ein</string>
     <string name="thinking_control_off">Aus</string>
     <string name="thinking_control_auto">Automatisch</string>
     <string name="thinking_control_quick">Schnell</string>
@@ -205,6 +206,10 @@
     <string name="advanced_generation_title">Erweiterte Einstellungen</string>
     <string name="advanced_per_conversation">Überschreibungen pro Unterhaltung</string>
     <string name="appearance_interface">Oberfläche</string>
+    <string name="sidebar_width">Breite der Seitenleiste</string>
+    <string name="sidebar_width_desc">Lege die Breite der Chat-Seitenleiste fest.</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp (Standard)</string>
     <string name="appearance_theme_color">Design und Farben</string>
     <string name="appearance_motion_feedback">Bewegung und Feedback</string>
     <string name="appearance_chat_display">Chat-Anzeige</string>
@@ -231,12 +236,14 @@
     <string name="web_search_serper">Serper</string>
     <string name="web_search_tavily">Tavily</string>
     <string name="web_search_exa">Exa</string>
+    <string name="web_search_deepseek">DeepSeek</string>
     <string name="web_search_searxng">SearXNG</string>
     <string name="web_search_duckduckgo">DuckDuckGo</string>
     <string name="web_search_brave_desc">Datenschutzorientierte Such-API. Kostenlose Stufe verfügbar.</string>
     <string name="web_search_serper_desc">Schnelle Google-Such-API. 2.500 kostenlose Abfragen/Monat.</string>
     <string name="web_search_tavily_desc">KI-optimierte Such-API. Für LLM-Agenten entwickelt.</string>
     <string name="web_search_exa_desc">Neuronale Suche mit Seitenauszügen. Funktioniert ohne Schlüssel über den öffentlichen MCP-Endpunkt von Exa.</string>
+    <string name="web_search_deepseek_desc">Interne Such-API von DeepSeek. Erfordert einen DeepSeek-API-Schlüssel. Abrechnung pro Anfrage.</string>
     <string name="web_search_searxng_desc">Selbst gehostete Metasuchmaschine. Am besten mit eigener Instanz.</string>
     <string name="web_search_duckduckgo_desc">Kostenlos, kein API-Key. Web-Scraping von lite.duckduckgo.com. Kann instabil sein und Bot-Schutz auslösen.</string>
     <string name="web_search_select_provider">Suchanbieter auswählen</string>
@@ -246,8 +253,10 @@
     <string name="web_search_serper_key_hint">API-Schlüssel von serper.dev</string>
     <string name="web_search_tavily_key">Tavily-API-Schlüssel</string>
     <string name="web_search_exa_key">Exa-API-Schlüssel (optional)</string>
+    <string name="web_search_deepseek_key">DeepSeek-API-Schlüssel</string>
     <string name="web_search_tavily_key_hint">API-Schlüssel von tavily.com</string>
     <string name="web_search_exa_key_hint">Optional. Leer lassen, um den schlüsselfreien öffentlichen Endpunkt von Exa zu nutzen.</string>
+    <string name="web_search_deepseek_key_hint">API-Schlüssel von platform.deepseek.com/api_keys</string>
     <string name="web_search_num_results">Max. Ergebnisse</string>
     <string name="web_search_num_results_desc">Anzahl der abzurufenden Ergebnisse: %1$d (1-10)</string>
     <string name="web_search_searxng_fallback_desc">Öffentliche Instanzen sind oft ratenbegrenzt. Für zuverlässige Nutzung wird Selbst-Hosting empfohlen.</string>
@@ -336,10 +345,8 @@
     <string name="sandbox_verifying_rootfs">Download wird überprüft…</string>
     <string name="sandbox_validating_rootfs">Linux-System wird überprüft…</string>
     <string name="sandbox_preparing_rootfs">Wird vorbereitet…</string>
-    <string name="sandbox_mirror">Paketquelle</string>
     <string name="sandbox_mirror_desc">Linux-System und Pakete aus dieser Quelle herunterladen</string>
     <string name="sandbox_mirror_official">Offiziell</string>
-    <string name="sandbox_mirror_tuna">China-Spiegel (TUNA)</string>
     <string name="sandbox_mirror_applied">Paketquellen aktualisiert</string>
     <string name="sandbox_mirror_failed">Paketquellen konnten nicht aktualisiert werden</string>
     <string name="sandbox_install_failed">Installation fehlgeschlagen</string>
@@ -389,6 +396,7 @@
     <string name="generating_response">Antwort wird generiert…</string>
     <string name="transcription_label">Bildtranskription</string>
     <string name="transcription_label_numbered">Bildtranskription %1$d</string>
+    <string name="gguf_vision">Bilderkennung +%1$s</string>
     <string name="provider_vision_badge">Vision</string>
     <string name="prompt_content">Prompt</string>
 
@@ -450,6 +458,10 @@
     <string name="scheme_style_vibrant">Lebhaft</string>
     <string name="scheme_style_neutral">Neutral</string>
     <string name="font_title">Schriftart</string>
+    <string name="ui_font_size">Schriftgröße der App</string>
+    <string name="ui_font_size_desc">Textgröße auf App-Seiten und in Bedienelementen wie Schaltflächen und Menüs anpassen.</string>
+    <string name="chat_font_size">Schriftgröße im Chat</string>
+    <string name="chat_font_size_desc">Textgröße in Nachrichten und im Eingabefeld anpassen. Für Codeblöcke gibt es eine eigene Einstellung.</string>
     <string name="font_app_default">App-Standard</string>
     <string name="font_system_default">System</string>
     <string name="font_custom">Benutzerdefiniert</string>
@@ -580,4 +592,24 @@
     <string name="install_guide_run_command">Befehl kopieren und ausführen</string>
     <string name="conch_guide_finish">Füge das Gerät mit der Dienstadresse und dem API-Schlüssel aus der Installation hinzu.</string>
     <string name="filo_guide_finish">Wähle bei Aufforderung das Windows-Konto und die Quellen. Füge dann das Gerät mit der Dienst-URL und dem Zugriffstoken aus der Installation hinzu.</string>
+    <string name="delivery_title">Senden als</string>
+    <string name="delivery_link">Sandbox-Link</string>
+    <string name="delivery_image">Bild einbetten</string>
+    <string name="delivery_frames">Frames einbetten</string>
+    <string name="delivery_pages">Seiten einbetten</string>
+    <string name="delivery_text">Text einbetten</string>
+    <string name="delivery_files">Andere Dateien</string>
+    <string name="delivery_pending">Prüfen</string>
+    <string name="delivery_apply">Anwenden</string>
+    <string name="delivery_frame_count">%1$d Frames</string>
+    <string name="delivery_blocked">Link nicht verfügbar. Zugriff wiederherstellen, Versandart ändern oder Anhang entfernen.</string>
+    <string name="delivery_link_pdf">Tools können die gesamte PDF-Datei lesen, auch nicht ausgewählte Seiten.</string>
+    <string name="delivery_link_video">Tools haben Zugriff auf das gesamte Video einschließlich Ton.</string>
+    <string name="delivery_link_original">Das Modell erhält den Dateipfad und kann das Original in der Sandbox öffnen.</string>
+    <string name="delivery_embed_text">Das Modell erhält den extrahierten Text direkt.</string>
+    <string name="delivery_embed_image">Das Modell sieht das Bild direkt (ca. %1$d Tokens).</string>
+    <string name="delivery_embed_pdf">Das Modell sieht nur die ausgewählten Seiten als Bilder (ca. %1$d Tokens).</string>
+    <string name="delivery_embed_video">Das Modell sieht einzelne Bilder ohne Ton (ca. %1$d Tokens).</string>
+    <string name="delivery_vision">Vision-Projektor hinzufügen oder Modell wechseln.</string>
+    <string name="delivery_failed">Änderung fehlgeschlagen. Erneut versuchen oder Original neu hinzufügen.</string>
 </resources>

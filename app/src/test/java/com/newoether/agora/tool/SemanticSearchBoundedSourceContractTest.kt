@@ -58,7 +58,6 @@ class SemanticSearchBoundedSourceContractTest {
         assertTrue(rows.contains("SELECT e.id, e.messageId, e.embedding, e.dimension"))
         assertTrue(rows.contains("WHERE e.id IN (:ids) AND e.modelId = :modelId"))
         assertTrue(rows.contains("CROSS JOIN semantic_sources s ON e.messageId = s.messageId"))
-        assertTrue(rows.contains("c.taskId IS NULL AND c.parentConversationId IS NULL"))
         assertTrue(rows.contains("s.historyEligible = 1 AND s.searchLength >= :minimumTextLength"))
         assertTrue(rows.contains("ORDER BY e.id"))
         assertFalse(rows.contains("FROM messages"))
@@ -70,7 +69,10 @@ class SemanticSearchBoundedSourceContractTest {
         assertTrue(legacyRows.contains("WHERE e.id IN (:ids) AND e.modelId = :modelId"))
         assertTrue(legacyRows.contains("LEFT JOIN semantic_sources s ON s.messageId = e.messageId"))
         assertTrue(legacyRows.contains("LEFT JOIN messages m ON s.messageId IS NULL AND m.id = e.messageId"))
-        assertTrue(legacyRows.contains("c.taskId IS NULL AND c.parentConversationId IS NULL"))
+        val visibleRoot = "c.taskId IS NULL AND \$VISIBLE_ALIASED_CONVERSATION AND c.parentConversationId IS NULL"
+        listOf(rows, legacyRows, filteredRows, filteredLegacyRows).forEach { query ->
+            assertTrue("Search must exclude hidden conversations, tasks and subagents", query.contains(visibleRoot))
+        }
         assertTrue(legacyRows.contains("CASE WHEN s.messageId IS NOT NULL"))
         assertTrue(legacyRows.contains("THEN s.historyEligible = 1 AND s.searchLength >= :minimumTextLength"))
         assertTrue(legacyRows.contains("ELSE (\$HISTORY_MESSAGE_ELIGIBILITY) AND LENGTH(m.text) >= :minimumTextLength END"))

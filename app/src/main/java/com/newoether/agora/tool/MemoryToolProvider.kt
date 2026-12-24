@@ -172,6 +172,16 @@ class MemoryToolProvider(
         val args =
             Json.decodeFromString<Map<String, kotlinx.serialization.json.JsonElement>>(argsStr)
         fun arg(key: String): String = arg(args, key)
+        if (memoryManager.activeBlocked && BuiltInToolNames.canonical(name).startsWith("active_memory_"))
+            return@withContext ToolExecutionResult("Review the Active Memory conflict first.", isError = true)
+        if (memoryManager.blockedNames.isNotEmpty()) {
+            val paths = listOf(arg("name"), arg("new_name")) +
+                (args["names"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull {
+                    (it as? kotlinx.serialization.json.JsonPrimitive)?.content
+                }
+            if (paths.any { it.isNotBlank() && !memoryManager.available(it) })
+                return@withContext ToolExecutionResult("Review the library conflict first.", isError = true)
+        }
 
         val toolName = BuiltInToolNames.canonical(name)
         val requestedNames = if (toolName == "memory_read") {
@@ -193,7 +203,7 @@ class MemoryToolProvider(
         try {
             ToolExecutionResult(when (BuiltInToolNames.canonical(name)) {
             "memory_list" -> {
-                val files = memoryManager.listFiles()
+                val files = memoryManager.listFiles().filter { memoryManager.available(it.name) }
                 if (files.isEmpty()) {
                     buildJsonObject {
                         put("type", "memory_list")

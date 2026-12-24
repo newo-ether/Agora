@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -157,6 +158,7 @@ private fun MarkdownAudioCardContent(
     modifier: Modifier,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val notify = LocalSnackbarMessage.current
     val media = LocalShellMarkdownMedia.current
     val controller = media?.audioPlayer
@@ -192,7 +194,7 @@ private fun MarkdownAudioCardContent(
     }
 
     fun openActionsMenu() {
-        val currentTrack = track ?: return notify(context.getString(R.string.markdown_link_file_unavailable))
+        val currentTrack = track ?: return notify(resources.getString(R.string.markdown_link_file_unavailable))
         when (val source = currentTrack.source) {
             is MarkdownAudioSource.Remote -> {
                 haptics.longPress()
@@ -209,16 +211,16 @@ private fun MarkdownAudioCardContent(
                             cardActionsUrl = Uri.fromFile(resolution.file).toString()
                         }
                         LocalFileResolution.NotFound ->
-                            notify(context.getString(R.string.markdown_link_file_missing))
+                            notify(resources.getString(R.string.markdown_link_file_missing))
                         LocalFileResolution.NeedsSharedStorageAccess ->
-                            notify(context.getString(R.string.markdown_link_shared_storage_required))
+                            notify(resources.getString(R.string.markdown_link_shared_storage_required))
                         LocalFileResolution.Unavailable ->
-                            notify(context.getString(R.string.markdown_link_file_unavailable))
+                            notify(resources.getString(R.string.markdown_link_file_unavailable))
                     }
                 }
             }
             is MarkdownAudioSource.Conch -> {
-                val activeMedia = media ?: return notify(context.getString(R.string.markdown_link_file_unavailable))
+                val activeMedia = media ?: return notify(resources.getString(R.string.markdown_link_file_unavailable))
                 when {
                     readyFile != null -> {
                         haptics.longPress()
@@ -280,7 +282,7 @@ private fun MarkdownAudioCardContent(
 
     fun invokePlayer(openSheet: Boolean) {
         if (controller == null || track == null) {
-            notify(context.getString(R.string.markdown_link_file_unavailable))
+            notify(resources.getString(R.string.markdown_link_file_unavailable))
             return
         }
         controller.playOrToggle(track, openSheet = openSheet, onError = notify)

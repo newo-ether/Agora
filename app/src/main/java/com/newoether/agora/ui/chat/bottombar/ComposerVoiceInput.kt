@@ -34,15 +34,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,9 +60,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.newoether.agora.R
 import com.newoether.agora.ui.chat.message.COMPOSER_ICON_CROSSFADE_DURATION_MS
 import com.newoether.agora.ui.common.LocalAgoraHaptics
@@ -91,30 +84,39 @@ internal class ComposerVoice(
     val onMic: () -> Unit,
     val onCancel: () -> Unit,
     val onFinish: () -> Unit,
-    /** Stops, transcribes into the draft, then runs [send]. Only valid while recording. */
-    val finishAndSend: (send: () -> Unit) -> Unit,
+    val finishAndSend: () -> Unit,
 ) {
     val active: Boolean get() = phase != ComposerVoicePhase.IDLE
 }
 
 /**
- * Binds voice input to [ownerId]. Returns null when recognition is off or has no usable
- * recognizer, so the composer hides its microphone. Leaving the owner (conversation switch,
- * disposal) or the app going to the background cancels capture and keeps the draft untouched.
+ * A composition only consumes results for its loaded draft. Recording and recognition belong
+ * to the process and may outlive this field, its page and its Activity.
  */
 @Composable
 internal fun rememberComposerVoice(
     ownerId: String,
     enabled: Boolean,
-    onTranscript: (String) -> Unit,
+    field: TextFieldState,
+    attachments: List<com.newoether.agora.model.SelectedAttachment>,
+    canSend: Boolean,
+    onSend: () -> Unit,
 ): ComposerVoice? {
     val controller = LocalSpeechInput.current ?: return null
     val settings by controller.settings.collectAsState()
     val state by controller.state.collectAsState()
     val context = LocalContext.current
     val haptics = LocalAgoraHaptics.current
-    val insert by rememberUpdatedState(onTranscript)
-    var sendPending by remember(ownerId) { mutableStateOf(false) }
+    val pending by controller.pending.collectAsState()
+    fun draft() = SpeechInputController.SendDraft(field.text.toString(), attachments.map { it.localId })
+    LaunchedEffect(controller, ownerId, enabled, pending[ownerId]) {
+        if (!enabled) return@LaunchedEffect
+        val result = controller.takeTranscript(ownerId) ?: return@LaunchedEffect
+        // A different draft or attachment selection was never authorized for automatic send.
+        val send = canSend && result.sendDraft != null && result.sendDraft == draft()
+        field.insertTranscript(result.text)
+        if (send) onSend()
+    }
     val phase = when (val current = state) {
         is SpeechInputState.Recording ->
             if (current.ownerId == ownerId) ComposerVoicePhase.RECORDING else ComposerVoicePhase.IDLE
@@ -122,18 +124,8 @@ internal fun rememberComposerVoice(
             if (current.ownerId == ownerId) ComposerVoicePhase.TRANSCRIBING else ComposerVoicePhase.IDLE
         SpeechInputState.Idle -> ComposerVoicePhase.IDLE
     }
-    LaunchedEffect(phase) { if (phase == ComposerVoicePhase.IDLE) sendPending = false }
-    DisposableEffect(controller, ownerId) { onDispose { controller.cancel(ownerId, "owner_left") } }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(controller, ownerId, lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) controller.cancel(ownerId, "background")
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
     val start = {
-        if (controller.start(ownerId) { _, text -> insert(text) }) haptics.selection()
+        if (controller.start(ownerId)) haptics.selection()
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) start() else controller.reportPermissionDenied()
@@ -143,8 +135,9 @@ internal fun rememberComposerVoice(
     return ComposerVoice(
         controller = controller,
         phase = phase,
-        sendPending = sendPending,
-        enabled = enabled,
+        sendPending = phase == ComposerVoicePhase.TRANSCRIBING &&
+            (state as? SpeechInputState.Transcribing)?.sendPending == true,
+        enabled = enabled && state == SpeechInputState.Idle && ownerId !in pending,
         onMic = {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
@@ -155,14 +148,8 @@ internal fun rememberComposerVoice(
             }
         },
         onCancel = { controller.cancel(ownerId) },
-        onFinish = { controller.finish(ownerId) { _, text -> insert(text) } },
-        finishAndSend = { send ->
-            sendPending = true
-            controller.finish(ownerId) { _, text ->
-                insert(text)
-                send()
-            }
-        },
+        onFinish = { controller.finishComposer(ownerId) },
+        finishAndSend = { controller.finishComposer(ownerId, draft()) },
     )
 }
 

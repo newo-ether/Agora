@@ -14,7 +14,6 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -147,33 +146,37 @@ private fun guardMcpCredentials(endpoint: String, headers: Map<String, String>) 
     )
 }
 
-private suspend fun Call.awaitResponse(activeCalls: MutableSet<Call>): Response =
-    suspendCancellableCoroutine { continuation ->
-        activeCalls += this
-        continuation.invokeOnCancellation {
-            cancel()
-            activeCalls -= this
-        }
-        enqueue(
-            object : Callback {
-                override fun onFailure(call: Call, e: IOException) {
-                    activeCalls -= call
-                    if (continuation.isActive) {
-                        continuation.resumeWithException(e)
-                    }
-                }
-
-                override fun onResponse(call: Call, response: Response) {
-                    activeCalls -= call
-                    if (continuation.isActive) {
-                        continuation.resumeWith(Result.success(response))
-                    } else {
-                        response.close()
-                    }
-                }
-            },
-        )
+/** Keep cancellation and transport.close effective until the response body is consumed. */
+private suspend fun Call.readResponse(
+    activeCalls: MutableSet<Call>,
+    closed: () -> Boolean,
+    read: (Response) -> JsonObject?,
+): JsonObject? = suspendCancellableCoroutine { continuation ->
+    activeCalls += this
+    continuation.invokeOnCancellation { cancel() }
+    if (closed()) {
+        activeCalls -= this
+        continuation.cancel(CancellationException("MCP transport closed"))
+        return@suspendCancellableCoroutine
     }
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            activeCalls -= call
+            continuation.resumeWithException(e)
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            val result = runCatching {
+                response.use {
+                    continuation.context.ensureActive()
+                    read(it)
+                }
+            }
+            activeCalls -= call
+            continuation.resumeWith(result)
+        }
+    })
+}
 
 /**
  * MCP Streamable HTTP transport. Every JSON-RPC envelope is posted to the configured endpoint;
@@ -233,24 +236,22 @@ private class StreamableHttpMcpTransport(
         val call = client.newCall(request).also {
             it.timeout().timeout(callTimeoutMillis, TimeUnit.MILLISECONDS)
         }
-        return withContext(Dispatchers.IO) {
-            call.awaitResponse(activeCalls).use { response ->
-                if ((response.code == 404 || response.code == 410) && sessionId != null) {
-                    throw McpSessionExpiredException()
-                }
-                if (!response.isSuccessful) {
-                    throw mcpHttpException(response)
-                }
-                response.header("Mcp-Session-Id")
-                    ?.takeIf(String::isNotBlank)
-                    ?.let { sessionId = it }
-                if (!expectResponse || response.code == 202) return@use null
-                val body = response.body ?: throw IOException("MCP response body is empty")
-                if (response.header("Content-Type").orEmpty().contains("text/event-stream", true)) {
-                    parseFiniteSseResponse(body.source(), json)
-                } else {
-                    parseJsonRpcEnvelope(body.string(), json)
-                }
+        return call.readResponse(activeCalls, { closed }) { response ->
+            if ((response.code == 404 || response.code == 410) && sessionId != null) {
+                throw McpSessionExpiredException()
+            }
+            if (!response.isSuccessful) {
+                throw mcpHttpException(response)
+            }
+            response.header("Mcp-Session-Id")
+                ?.takeIf(String::isNotBlank)
+                ?.let { sessionId = it }
+            if (!expectResponse || response.code == 202) return@readResponse null
+            val body = response.body ?: throw IOException("MCP response body is empty")
+            if (response.header("Content-Type").orEmpty().contains("text/event-stream", true)) {
+                parseFiniteSseResponse(body.source(), json)
+            } else {
+                parseJsonRpcEnvelope(body.string(), json)
             }
         }
     }
@@ -332,7 +333,7 @@ private class LegacySseMcpTransport(
     private val pendingResponses = mutableMapOf<String, PendingResponse>()
     private var nextGeneration = 0L
     private var connection: Connection? = null
-    private var closed = false
+    @Volatile private var closed = false
 
     override suspend fun ensureReady(): Long = awaitReadyConnection().connection.generation
 
@@ -553,24 +554,22 @@ private class LegacySseMcpTransport(
         val call = postClient.newCall(request).also {
             it.timeout().timeout(callTimeoutMillis, TimeUnit.MILLISECONDS)
         }
-        return withContext(Dispatchers.IO) {
-            call.awaitResponse(activePostCalls).use { response ->
-                if (response.code == 404 || response.code == 410) {
-                    throw McpSessionExpiredException()
+        return call.readResponse(activePostCalls, { closed }) { response ->
+            if (response.code == 404 || response.code == 410) {
+                throw McpSessionExpiredException()
+            }
+            if (!response.isSuccessful) throw mcpHttpException(response)
+            if (response.code == 202) return@readResponse null
+            val body = response.body ?: return@readResponse null
+            val contentType = response.header("Content-Type").orEmpty()
+            when {
+                contentType.contains("text/event-stream", true) ->
+                    parseFiniteSseResponse(body.source(), json)
+                contentType.contains("application/json", true) -> {
+                    val payload = body.string()
+                    if (payload.isBlank()) null else parseJsonRpcEnvelope(payload, json)
                 }
-                if (!response.isSuccessful) throw mcpHttpException(response)
-                if (response.code == 202) return@use null
-                val body = response.body ?: return@use null
-                val contentType = response.header("Content-Type").orEmpty()
-                when {
-                    contentType.contains("text/event-stream", true) ->
-                        parseFiniteSseResponse(body.source(), json)
-                    contentType.contains("application/json", true) -> {
-                        val payload = body.string()
-                        if (payload.isBlank()) null else parseJsonRpcEnvelope(payload, json)
-                    }
-                    else -> null
-                }
+                else -> null
             }
         }
     }

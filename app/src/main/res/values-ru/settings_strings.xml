@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">Управляет тем, насколько тщательно модель рассуждает перед ответом</string>
     <string name="thinking_use_budget">Использовать бюджет размышления</string>
     <string name="thinking_budget_input_label">Бюджет (токены)</string>
+    <string name="thinking_control_on">Включено</string>
     <string name="thinking_control_off">Выкл.</string>
     <string name="thinking_control_auto">Авто</string>
     <string name="thinking_control_quick">Быстро</string>
@@ -205,6 +206,10 @@
     <string name="advanced_generation_title">Дополнительные настройки</string>
     <string name="advanced_per_conversation">Переопределения для отдельной беседы</string>
     <string name="appearance_interface">Интерфейс</string>
+    <string name="sidebar_width">Ширина боковой панели</string>
+    <string name="sidebar_width_desc">Настройте ширину боковой панели чата.</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp (по умолчанию)</string>
     <string name="appearance_theme_color">Тема и цвета</string>
     <string name="appearance_motion_feedback">Движение и обратная связь</string>
     <string name="appearance_chat_display">Отображение чата</string>
@@ -231,12 +236,14 @@
     <string name="web_search_serper">Serper</string>
     <string name="web_search_tavily">Tavily</string>
     <string name="web_search_exa">Exa</string>
+    <string name="web_search_deepseek">DeepSeek</string>
     <string name="web_search_searxng">SearXNG</string>
     <string name="web_search_duckduckgo">DuckDuckGo</string>
     <string name="web_search_brave_desc">API поиска с упором на конфиденциальность. Доступен бесплатный тариф.</string>
     <string name="web_search_serper_desc">Быстрый API Google Search. 2 500 бесплатных запросов в месяц.</string>
     <string name="web_search_tavily_desc">API поиска, оптимизированный для ИИ. Создан для LLM-агентов.</string>
     <string name="web_search_exa_desc">Нейронный поиск с выдержками со страниц. Работает без ключа через публичный MCP-эндпоинт Exa.</string>
+    <string name="web_search_deepseek_desc">Собственный поисковый API DeepSeek. Требует API-ключ DeepSeek. Оплата за каждый запрос.</string>
     <string name="web_search_searxng_desc">Самостоятельно размещаемый метапоисковик. Лучше использовать со своим экземпляром.</string>
     <string name="web_search_duckduckgo_desc">Бесплатно, без API-ключа. Веб-скрапинг lite.duckduckgo.com. Может быть нестабильным и вызывать защиту от ботов.</string>
     <string name="web_search_select_provider">Выбрать провайдера поиска</string>
@@ -246,8 +253,10 @@
     <string name="web_search_serper_key_hint">API-ключ с serper.dev</string>
     <string name="web_search_tavily_key">API-ключ Tavily</string>
     <string name="web_search_exa_key">Ключ API Exa (необязательно)</string>
+    <string name="web_search_deepseek_key">API-ключ DeepSeek</string>
     <string name="web_search_tavily_key_hint">API-ключ с tavily.com</string>
     <string name="web_search_exa_key_hint">Необязательно. Оставьте пустым, чтобы использовать публичный эндпоинт Exa без ключа.</string>
+    <string name="web_search_deepseek_key_hint">API-ключ с platform.deepseek.com/api_keys</string>
     <string name="web_search_num_results">Макс. результатов</string>
     <string name="web_search_num_results_desc">Количество получаемых результатов: %1$d (1-10)</string>
     <string name="web_search_searxng_fallback_desc">Публичные экземпляры часто имеют ограничения по частоте. Для надёжной работы рекомендуется собственный хостинг.</string>
@@ -336,10 +345,8 @@
     <string name="sandbox_verifying_rootfs">Проверка загрузки…</string>
     <string name="sandbox_validating_rootfs">Проверка системы Linux…</string>
     <string name="sandbox_preparing_rootfs">Подготовка…</string>
-    <string name="sandbox_mirror">Источник пакетов</string>
     <string name="sandbox_mirror_desc">Загружать систему Linux и пакеты из этого источника</string>
     <string name="sandbox_mirror_official">Официальный</string>
-    <string name="sandbox_mirror_tuna">Зеркало Китая (TUNA)</string>
     <string name="sandbox_mirror_applied">Источники пакетов обновлены</string>
     <string name="sandbox_mirror_failed">Не удалось обновить источники пакетов</string>
     <string name="sandbox_install_failed">Не удалось установить</string>
@@ -389,6 +396,7 @@
     <string name="generating_response">Генерация ответа…</string>
     <string name="transcription_label">Транскрипция изображения</string>
     <string name="transcription_label_numbered">Транскрипция изображения %1$d</string>
+    <string name="gguf_vision">Зрение +%1$s</string>
     <string name="provider_vision_badge">Зрение</string>
     <string name="prompt_content">Промпт</string>
 
@@ -450,6 +458,10 @@
     <string name="scheme_style_vibrant">Яркий</string>
     <string name="scheme_style_neutral">Нейтральный</string>
     <string name="font_title">Шрифт</string>
+    <string name="ui_font_size">Размер шрифта интерфейса</string>
+    <string name="ui_font_size_desc">Изменяет размер текста на экранах приложения и в элементах управления, например кнопках и меню.</string>
+    <string name="chat_font_size">Размер шрифта чата</string>
+    <string name="chat_font_size_desc">Изменяет размер текста сообщений и поля ввода. Для блоков кода есть отдельная настройка.</string>
     <string name="font_app_default">По умолчанию</string>
     <string name="font_system_default">Системный</string>
     <string name="font_custom">Свой шрифт</string>
@@ -580,4 +592,24 @@
     <string name="install_guide_run_command">Скопируйте и выполните команду</string>
     <string name="conch_guide_finish">Добавьте устройство, указав адрес службы и ключ API из установщика.</string>
     <string name="filo_guide_finish">По запросу выберите учётную запись Windows и источники. Затем добавьте устройство, указав URL службы и токен доступа из установщика.</string>
+    <string name="delivery_title">Способ отправки</string>
+    <string name="delivery_link">Ссылка в песочнице</string>
+    <string name="delivery_image">Встроить изображение</string>
+    <string name="delivery_frames">Встроить кадры</string>
+    <string name="delivery_pages">Встроить страницы</string>
+    <string name="delivery_text">Встроить текст</string>
+    <string name="delivery_files">Другие файлы</string>
+    <string name="delivery_pending">Проверить</string>
+    <string name="delivery_apply">Применить</string>
+    <string name="delivery_frame_count">Кадров: %1$d</string>
+    <string name="delivery_blocked">Ссылка недоступна. Восстановите доступ, смените способ отправки или удалите вложение.</string>
+    <string name="delivery_link_pdf">Инструменты могут прочитать весь PDF, включая невыбранные страницы.</string>
+    <string name="delivery_link_video">Инструментам доступно всё видео со звуком.</string>
+    <string name="delivery_link_original">Модель получает путь к файлу и может открыть оригинал в песочнице.</string>
+    <string name="delivery_embed_text">Модель получает извлечённый текст напрямую.</string>
+    <string name="delivery_embed_image">Модель видит изображение напрямую (около %1$d токенов).</string>
+    <string name="delivery_embed_pdf">Модель видит только выбранные страницы в виде изображений (около %1$d токенов).</string>
+    <string name="delivery_embed_video">Модель видит отдельные кадры без звука (около %1$d токенов).</string>
+    <string name="delivery_vision">Добавьте проектор для изображений или смените модель.</string>
+    <string name="delivery_failed">Ошибка изменения. Повторите попытку или заново добавьте оригинал.</string>
 </resources>

@@ -21,6 +21,7 @@ import com.newoether.agora.ui.common.OpenAiServiceTierControlPanel
 import com.newoether.agora.ui.common.ThinkingControlPanel
 import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet as ModalBottomSheet
+import com.newoether.agora.ui.theme.WithUiFontSize
 import com.newoether.agora.util.FileValidator
 import com.newoether.agora.viewmodel.ConversationComposerController
 import com.newoether.agora.viewmodel.ConversationComposerSnapshot
@@ -206,14 +207,14 @@ internal fun ChatAttachmentOverlayHost(
             composer.pendingPdfAttachmentId != null &&
             composerSnapshot.attachments.none {
                 it.localId == composer.pendingPdfAttachmentId &&
-                    it.type == "pdf" &&
+                    it.type == "pdf" && !it.storage.isLocalSandbox &&
                     it.importState == com.newoether.agora.model.AttachmentImportState.PROCESSING &&
                     it.selectedPages == null
             }
         ) composer.resetPendingPdfState()
         if (composer.pendingPdfAttachmentId == null) {
             composerSnapshot.attachments.firstOrNull {
-                it.type == "pdf" &&
+                it.type == "pdf" && !it.storage.isLocalSandbox &&
                     it.importState == com.newoether.agora.model.AttachmentImportState.PROCESSING &&
                     it.selectedPages == null && (it.pageCount ?: 0) > 0
             }?.let { attachment ->
@@ -335,11 +336,17 @@ internal fun ChatAttachmentOverlayHost(
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             onDismissRequest = { composer.rejectedMessage = null },
-            title = { Text(stringResource(composer.rejectedTitleRes), fontWeight = FontWeight.Bold) },
-            text = { Text(composer.rejectedMessage!!) },
+            title = {
+                WithUiFontSize {
+                    Text(stringResource(composer.rejectedTitleRes), fontWeight = FontWeight.Bold)
+                }
+            },
+            text = { WithUiFontSize { Text(composer.rejectedMessage!!) } },
             confirmButton = {
-                TextButton(onClick = { composer.rejectedMessage = null }) {
-                    Text(stringResource(R.string.provider_close))
+                WithUiFontSize {
+                    TextButton(onClick = { composer.rejectedMessage = null }) {
+                        Text(stringResource(R.string.provider_close))
+                    }
                 }
             },
         )
@@ -355,7 +362,8 @@ internal fun ChatAttachmentOverlayHost(
         PdfPageSelectDialog(
             totalPages = totalPages,
             thumbnailPaths = renderedPaths,
-            isLoading = renderedPaths.size < totalPages,
+            isLoading = renderedPaths.size < totalPages && totalPages <= com.newoether.agora.viewmodel.PDF_EAGER_PAGES,
+            thumbnailSource = pendingPdf.draftOriginal ?: pendingPdf.localPath,
             renderProgress = progress,
             selectedPages = pdfViewerSelection,
             onTogglePage = { onTogglePdfSelection?.invoke(it) },

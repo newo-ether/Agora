@@ -1,6 +1,7 @@
 package com.newoether.agora.ui.chat
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -21,11 +22,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.newoether.agora.R
@@ -39,6 +43,8 @@ import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.mapNotNull
 import kotlin.math.abs
 
 @Composable
@@ -49,6 +55,7 @@ internal fun BoxScope.MessageNavigator(
     blocked: Boolean,
     bottom: Dp,
     observe: (String) -> Flow<ChatMessage?>,
+    terminalAnswerIds: Set<String>? = null,
 ) {
     val list = scroll.listState
     val motion = LocalAgoraMotionPolicy.current
@@ -130,7 +137,7 @@ internal fun BoxScope.MessageNavigator(
     }
     DisposableEffect(nav) { onDispose { nav.reset() } }
     if (nav.indexOpen && ready) {
-        NavigationIndex(rows, current, observe, { nav.indexOpen = false }) { go(it, false) }
+        NavigationIndex(rows, current, observe, terminalAnswerIds, { nav.indexOpen = false }) { go(it, false) }
     }
     val animate = motion.allowSpatialTransitions
     androidx.compose.animation.AnimatedVisibility(
@@ -187,6 +194,7 @@ private fun NavigationIndex(
     rows: List<ChatMessage>,
     current: Int,
     observe: (String) -> Flow<ChatMessage?>,
+    terminalAnswerIds: Set<String>?,
     onBack: () -> Unit,
     onSelect: (ChatMessage) -> Unit,
 ) {
@@ -203,43 +211,98 @@ private fun NavigationIndex(
                     titleTravel = settingsTitleTravel,
                     onBack = onBack,
                 )
-                LazyColumn(
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                    state = rememberLazyListState((current - 3).coerceAtLeast(0)),
+                NavigationRows(rows, current, observe, terminalAnswerIds, onSelect)
+            }
+        }
+    }
+}
+
+private val ChatMessage.isInterruptedReply: Boolean
+    get() = participant == Participant.MODEL && (status == MessageStatus.STOPPED || status == MessageStatus.ERROR)
+
+@Composable
+internal fun NavigationRows(
+    rows: List<ChatMessage>,
+    current: Int,
+    observe: (String) -> Flow<ChatMessage?>,
+    terminalAnswerIds: Set<String>?,
+    onSelect: (ChatMessage) -> Unit,
+) {
+    // Only interrupted local stubs lack the metadata to distinguish a partial reply from
+    // a status label. Resolve those once before laying out the list, retaining only IDs.
+    val interrupted = remember(rows) { rows.filter { it.isInterruptedReply } }
+    val answers = when {
+        interrupted.isEmpty() -> emptySet()
+        terminalAnswerIds != null -> terminalAnswerIds
+        else -> {
+            val resolved by produceState<Set<String>?>(null, interrupted, observe) {
+                value = buildSet {
+                    for (row in interrupted) {
+                        val message = if (row.text.isEmpty() && row.segments == null) {
+                            observe(row.id).firstOrNull()
+                        } else row
+                        if (message?.navigationPreview("") != null) add(row.id)
+                    }
+                }
+            }
+            resolved ?: return
+        }
+    }
+    val entries = remember(rows, answers) {
+        rows.indices.filter { index ->
+            val row = rows[index]
+            row.participant != Participant.ERROR && (!row.isInterruptedReply || row.id in answers)
+        }
+    }
+    // Use the insertion point when the current message is a hidden status.
+    val start = entries.binarySearch(current).let { if (it < 0) it.inv() else it }
+    val state = rememberLazyListState((start - 3).coerceAtLeast(0))
+    val style = MaterialTheme.typography.bodyLarge
+    val lineHeight = with(LocalDensity.current) { maxOf(style.lineHeight.toDp(), 24.sp.toDp()) }
+    val unanswered = stringResource(R.string.message_source_unanswered)
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+        val bubbleLimit = minOf(330.dp, maxWidth * 0.86f)
+        val bubbleHeight = lineHeight + 20.dp
+        val compactWidth = minOf(48.dp, bubbleLimit)
+        val shape = RoundedCornerShape(20.dp)
+        LazyColumn(Modifier.fillMaxSize(), state = state) {
+            items(entries, key = { rows[it].id }) { index ->
+                val row = rows[index]
+                val user = row.participant == Participant.USER
+                val interaction = remember { MutableInteractionSource() }
+                val preview by remember(row.id, observe, unanswered) {
+                    observe(row.id).mapNotNull { it?.navigationPreview(unanswered) }
+                }.collectAsState(initial = null)
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(maxOf(48.dp, bubbleHeight + 8.dp))
+                        .clickable(interactionSource = interaction, indication = null) { onSelect(row) }
+                        .padding(vertical = 4.dp),
+                    contentAlignment = if (user) Alignment.CenterEnd else Alignment.CenterStart,
                 ) {
-                    itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
-                        val payload by remember(row.id, observe) { observe(row.id) }.collectAsState(initial = null)
-                        val message = payload ?: row
-                        val user = message.participant == Participant.USER
-                        val unanswered = stringResource(R.string.message_source_unanswered)
-                        val text = remember(message, unanswered) {
-                            message.navigationPreview(unanswered)
-                        } ?: return@itemsIndexed
-                        val interaction = remember(row.id) { MutableInteractionSource() }
-                        Box(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .clickable(interactionSource = interaction, indication = null) { onSelect(row) }
-                                .padding(vertical = 4.dp),
-                            contentAlignment = if (user) Alignment.CenterEnd else Alignment.CenterStart,
+                    // Reserve only the row until we can measure the hydrated preview.
+                    preview?.let { text ->
+                        var measured by remember { mutableStateOf(false) }
+                        val opacity = animateFloatAsState(if (measured) 1f else 0f, tween(180))
+                        val fill = navigationFill(
+                            active = index == current,
+                            base = if (user) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        )
+                        Surface(
+                            modifier = Modifier.height(bubbleHeight).widthIn(min = compactWidth, max = bubbleLimit)
+                                .onSizeChanged { measured = true }
+                                .graphicsLayer { alpha = opacity.value },
+                            shape = shape,
+                            color = fill,
+                            contentColor = if (user) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                         ) {
-                            Surface(
-                                modifier = Modifier.widthIn(max = 330.dp),
-                                shape = RoundedCornerShape(20.dp),
-                                color = navigationFill(
-                                    active = index == current,
-                                    base = if (user) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                ),
-                                contentColor = if (user) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            Box(
+                                Modifier.fillMaxHeight().indication(interaction, ripple(bounded = false))
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text.ifEmpty { if (user) stringResource(R.string.navigation_user)
-                                        else stringResource(R.string.navigation_assistant) },
-                                    // Surface clips the centered ripple to the bubble. Row presses
-                                    // use different coordinates, especially on right-aligned messages.
-                                    modifier = Modifier
-                                        .indication(interaction, ripple(bounded = false))
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    text.ifEmpty { stringResource(if (user) R.string.navigation_user else R.string.navigation_assistant) },
+                                    style = style, softWrap = false, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -250,10 +313,10 @@ private fun NavigationIndex(
     }
 }
 
-/** Null omits a status-only entry. Keep observing its ID since a stub can acquire a partial answer. */
+/** Null omits a status-only entry. */
 internal fun ChatMessage.navigationPreview(unanswered: String): String? {
     if (participant == Participant.ERROR) return null
-    val body = if (participant == Participant.MODEL && (status == MessageStatus.STOPPED || status == MessageStatus.ERROR)) {
+    val body = if (isInterruptedReply) {
         val parts = segments.orEmpty()
         val error = assistantErrorContent(this, parts, fallbackErrorText = "")
         val answer = if (error == null) text else error.answerText

@@ -24,9 +24,9 @@ Compact adds a visible summary boundary without deleting original messages. It i
 
 Only when the Conch device has an API key. Authenticated Conch requests use its signed key exchange and encrypted request protocol. A blank-key server accepts plain JSON at the application layer, relying only on HTTPS if its URL uses HTTPS. See [Shell Setup](shell.md).
 
-## Are local models available in every build?
+## Is the Alpine sandbox available in every build? { #are-local-models-available-in-every-build }
 
-The Alpine sandbox is build-dependent. The F-Droid flavor exposes the sandbox features described in this manual; Google Play builds do not.
+Yes. Both Google Play and F-Droid builds support local models and the optional [Linux sandbox](sandbox.md).
 
 ## How do I back up data?
 

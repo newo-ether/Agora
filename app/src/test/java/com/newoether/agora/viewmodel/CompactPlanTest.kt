@@ -38,7 +38,7 @@ class CompactPlanTest {
     @Test fun noSummaryEmptyDisabledAndPerFeaturePermissions() {
         assertSame(path, context.copy(planAfterCompact = false).withCompactPlan(path))
         assertSame(path, context.copy(disabledToolGroups = setOf("todo")).withCompactPlan(path))
-        assertNull(context.copy(plan = ConversationPlan()).compactSnapshot())
+        assertEquals(PlanSnapshot(emptyList(), clearGoal = true), context.copy(plan = ConversationPlan()).compactSnapshot())
         assertNotNull(context.copy(plan = ConversationPlan()).withCompactPlan(path)[1].compactPlan)
         assertNull(context.withCompactPlan(path.takeLast(1)).single().compactPlan)
         assertFalse(context.copy(goalEnabled = false).withCompactPlan(path)[1].compactPlan!!.contains("goal"))
@@ -93,8 +93,8 @@ class CompactPlanTest {
         assertNull(changed.newPlanUpdate(both, "next"))
         val branch = path + cleared + result("goal_update", "failed") + input("next")
         assertEquals(PlanSnapshot(goal = goal), changed.newPlanUpdate(branch, "next"))
-        assertNull(changed.copy(goalEnabled = false).newPlanUpdate(branch, "next"))
-        assertNull(changed.copy(planAfterCompact = false).newPlanUpdate(branch, "next"))
+        assertEquals(PlanSnapshot(goal = goal), changed.copy(goalEnabled = false).newPlanUpdate(branch, "next"))
+        assertEquals(PlanSnapshot(goal = goal), changed.copy(planAfterCompact = false).newPlanUpdate(branch, "next"))
     }
 
     @Test fun legacySummaryAndPermissionsNeverInventAnOldSnapshot() {
@@ -107,7 +107,17 @@ class CompactPlanTest {
         assertFalse(onlyTodo.compactPlan!!.contains("goal"))
         assertEquals(restored, context.copy(planAfterCompact = false).withCompactPlan(restored))
         assertNull(context.newPlanUpdate(listOf(input("new")), "new"))
-        assertNull(context.copy(disabledToolGroups = setOf("todo")).newPlanUpdate(old, "new"))
-        assertNull(context.copy(planAfterCompact = false).compactSnapshot())
+        assertEquals(delta, context.copy(disabledToolGroups = setOf("todo")).newPlanUpdate(old, "new"))
+        assertEquals(context.compactSnapshot(), context.copy(planAfterCompact = false).compactSnapshot())
+    }
+
+    @Test fun disabledProjectionPersistsClearsForLaterReenable() = kotlinx.coroutines.runBlocking {
+        val off = context.copy(planAfterCompact = false, plan = ConversationPlan(), todoEnabled = false,
+            goalEnabled = false, disabledToolGroups = setOf("todo"))
+        val stored = off.reconcileInputPlan(path + input("real"), "real") { _, _ -> true }
+        assertNull(stored.last().compactPlan)
+        assertEquals(PlanSnapshot(emptyList(), clearGoal = true), PlanSnapshot.decode(stored.last().planSnapshotJson!!))
+        assertTrue(context.withCompactPlan(stored).last().compactPlan!!.contains("todos"))
+        assertNull(off.newPlanUpdate(stored + input("next"), "next"))
     }
 }

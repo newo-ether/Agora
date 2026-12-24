@@ -38,7 +38,8 @@ fun PdfPageSelectDialog(
     onSelectAll: ((Boolean) -> Unit)? = null,
     onPreviewPage: ((Int) -> Unit)? = null,
     onConfirm: (PdfPageSelection) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    thumbnailSource: String? = null,
 ) {
     val effectiveTotal = totalPages.coerceAtLeast(1)
     val selectAll = selectedPages.size == effectiveTotal
@@ -131,12 +132,21 @@ fun PdfPageSelectDialog(
                                                 if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
                                                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                                             )
-                                            .clickable { onPreviewPage?.invoke(pageIdx) },
+                                            .clickable {
+                                                if (hasThumbnails && onPreviewPage != null) onPreviewPage(pageIdx)
+                                                else onTogglePage?.invoke(pageIdx)
+                                            },
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        if (hasThumbnails && pageIdx < thumbnailPaths.size) {
+                                        val context = androidx.compose.ui.platform.LocalContext.current
+                                        val thumb by produceState<android.graphics.Bitmap?>(null, pageIdx, thumbnailSource, hasThumbnails) {
+                                            if (!hasThumbnails && thumbnailSource != null) {
+                                                value = com.newoether.agora.util.PdfPageRenderer.thumbnail(context, thumbnailSource, pageIdx)
+                                            }
+                                        }
+                                        if ((hasThumbnails && pageIdx < thumbnailPaths.size) || thumb != null) {
                                             coil.compose.AsyncImage(
-                                                model = thumbnailPaths[pageIdx],
+                                                model = thumbnailPaths.getOrNull(pageIdx) ?: thumb,
                                                 contentDescription = stringResource(R.string.pdf_page_content_desc, page),
                                                 modifier = Modifier.fillMaxSize(),
                                                 contentScale = ContentScale.Fit

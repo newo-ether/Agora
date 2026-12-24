@@ -1,0 +1,36 @@
+<resources>
+    <string name="lib_title">المكتبات</string>
+    <string name="lib_local">هذا الجهاز فقط</string>
+    <string name="lib_wait">بانتظار موافقة الجهاز الآخر</string>
+    <string name="lib_active">مشتركة مع الجهاز المقترن</string>
+    <string name="lib_review">اختر النسخة التي تريد الاحتفاظ بها على الجهازين. يؤدي تأكيد الحذف إلى إزالة النسختين.</string>
+    <string name="lib_grant">هل تريد مشاركة %2$d عنصرًا محليًا (%3$d بايت) مع %1$s بعد موافقة الجهازين؟ تشمل المشاركة التعديلات المستقبلية التي تجريها أنت والأدوات حتى في المحادثات الخاصة، وعمليات الحذف المؤكدة. قد تؤثر التعليمات المختارة والذاكرة النشطة في الطلبات المستقبلية للنموذج. حدّث التطبيق على الجهازين.</string>
+    <string name="lib_stop">سيحتفظ الجهازان بنسختيهما.</string>
+    <string name="lib_new_title">عنوان جديد (اختياري)</string>
+    <string name="lib_new_file">إعادة تسمية الملف المحدد (اختياري، ‎.md)</string>
+    <string name="lib_remove">الحذف من الجهازين</string>
+    <string name="lib_clear">مسح الذاكرة النشطة على الجهازين</string>
+    <string name="lib_grant_title">هل تريد مزامنة %1$s؟</string>
+    <string name="lib_stop_title">هل تريد إيقاف مزامنة %1$s؟</string>
+    <string name="lib_review_title">هل تريد تطبيق التغييرات على %1$s؟</string>
+    <string name="lib_sync">مزامنة</string>
+    <string name="lib_compare">مقارنة الإصدارات</string>
+    <string name="lib_pending">مراجعة التغييرات المعلّقة</string>
+    <string name="lib_keep">اختر إصدارًا واحدًا لكلا الجهازين.</string>
+    <string name="lib_both">كلا الجهازين</string>
+    <string name="lib_copy">نسخة محلية</string>
+    <string name="lib_changed">مختلف</string>
+    <string name="lib_previous">السابق</string>
+    <string name="lib_delete_question">هل تريد الحذف من كلا الجهازين؟</string>
+    <string name="lib_clear_question">هل تريد مسح الذاكرة النشطة على كلا الجهازين؟</string>
+    <string name="lib_stale">تغيّرت الإصدارات. راجعها مجددًا قبل الحفظ.</string>
+    <string name="lib_impact">قد يؤثر ذلك في الطلبات القادمة إلى النموذج.</string>
+    <string name="lib_review_action">مراجعة</string>
+    <string name="lib_needs_review">تغييرات تحتاج إلى مراجعتك</string>
+    <string name="lib_keep_one">هل تريد الاحتفاظ بهذا الإصدار على كلا الجهازين؟</string>
+    <string name="lib_keep_action">احتفاظ</string>
+    <string name="lib_use_action">استخدام الإصدار</string>
+    <string name="lib_missing_here">تمت الإزالة هنا. هل تريد الاحتفاظ به على كلا الجهازين؟</string>
+    <string name="lib_device">هذا الجهاز</string>
+    <string name="lib_auto_resume">تُستأنف المزامنة تلقائيًا عندما تكون مفعّلة على كلا الجهازين.</string>
+</resources>

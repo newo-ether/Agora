@@ -284,7 +284,8 @@ class TranscriptionManager(
             anthropicCacheEnabled = ctx.transcriptionAnthropicCacheEnabled,
             anthropicCacheTtl = ctx.transcriptionAnthropicCacheTtl,
             sessionId = conversationId.takeIf {
-                ctx.transcriptionProviderName == Constants.PROVIDER_OPENCODE_GO
+                ctx.transcriptionProviderName == Constants.PROVIDER_OPENCODE_GO ||
+                    ctx.transcriptionProviderName == Constants.PROVIDER_OPENCODE_ACCOUNT
             },
         )
         val promptMessages = listOf(
@@ -419,7 +420,8 @@ class TranscriptionManager(
             anthropicCacheEnabled = anthropicCacheEnabled,
             anthropicCacheTtl = anthropicCacheTtl,
             sessionId = conversationId.takeIf {
-                providerName == Constants.PROVIDER_OPENCODE_GO
+                providerName == Constants.PROVIDER_OPENCODE_GO ||
+                    providerName == Constants.PROVIDER_OPENCODE_ACCOUNT
             },
         )
         val placeholder = conversations.getMessage(modelMessageId)

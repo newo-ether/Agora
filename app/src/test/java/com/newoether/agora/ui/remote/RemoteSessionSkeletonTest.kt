@@ -2,7 +2,11 @@ package com.newoether.agora.ui.remote
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -10,6 +14,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.newoether.agora.remote.RemoteAdapter
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.remote.RemoteDevice
@@ -70,18 +78,33 @@ class RemoteSessionSkeletonTest {
     }
 
     @Test fun readOnlyActiveSessionStillHasSelectableDetails() {
+        val rawDirectory = """\\?\C:\Users\Example\Documents"""
+        val directory = """C:\Users\Example\Documents"""
         val adapter = RemoteAdapter("codex-desktop", "codex", "desktop", "connected")
         val device = state.value.devices.single().copy(multiAdapter = true, adapters = listOf(adapter))
         state.value = state.value.copy(
             loading = false, devices = listOf(device),
-            sessions = listOf(session.copy(status = "active")),
+            sessions = listOf(session.copy(status = "active", cwd = rawDirectory)),
         )
         showScreen()
         compose.onNodeWithContentDescription("More").performClick()
         compose.onNodeWithText("Rename").assertDoesNotExist()
         compose.onNodeWithText("Info").performClick()
-        compose.onNodeWithText(session.id).assertExists()
-        compose.onAllNodesWithText(session.cwd).assertCountEquals(2)
+        compose.onNodeWithText(session.id).assertDoesNotExist()
+        compose.onNodeWithText(rawDirectory).assertDoesNotExist()
+        compose.onAllNodesWithText(directory).assertCountEquals(2)
+        fun dialogStyle(text: String) = mutableListOf<TextLayoutResult>().also { results ->
+            compose.onNode(hasText(text) and hasAnyAncestor(isDialog()))
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        }.single().layoutInput.style
+        assertEquals(FontWeight.Bold, dialogStyle("Info").fontWeight)
+        for (line in listOf(session.title, directory)) {
+            val style = dialogStyle(line)
+            assertEquals(14.sp, style.fontSize)
+            assertEquals(20.sp, style.lineHeight)
+        }
+        compose.onNodeWithText("Close").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
     }
 
     @Test fun skeletonCountFollowsTheLastRenderedRows() {

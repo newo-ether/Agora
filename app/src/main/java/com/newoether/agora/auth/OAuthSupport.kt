@@ -40,6 +40,7 @@ data class OAuthAccountState(
     /** Account facts shown under the sign-in row; empty until known. */
     val details: List<AccountDetail> = emptyList(),
     val planAccessGranted: Boolean = false,
+    val userCode: String? = null,
 )
 
 /** One labelled account fact; the settings page localizes [kind]. */
@@ -79,20 +80,36 @@ internal object Pkce {
  * One encrypted credential record in no-backup storage: tokens never travel in backups or
  * cloud restore, and a restored device simply signs in again.
  */
-internal class OAuthCredentialFile(context: Context, name: String) {
+internal class OAuthCredentialFile(
+    context: Context,
+    name: String,
+    private val requireEncryption: Boolean = false,
+) {
     private val file = File(File(context.noBackupFilesDir, "oauth"), "$name.json")
 
     fun read(): String? = runCatching {
-        file.takeIf(File::isFile)?.readText()?.let(SecretCrypto::decrypt)?.takeIf(String::isNotBlank)
+        file.takeIf(File::isFile)?.readText()
+            ?.takeIf { !requireEncryption || SecretCrypto.isEncrypted(it) }
+            ?.let(SecretCrypto::decrypt)?.takeIf(String::isNotBlank)
     }.getOrNull()
 
     fun write(plaintext: String) {
         file.parentFile?.mkdirs()
         val temp = File(file.parentFile, "${file.name}.tmp")
-        temp.writeText(SecretCrypto.encrypt(plaintext))
-        if (!temp.renameTo(file)) {
-            file.delete()
-            if (!temp.renameTo(file)) throw IOException("Could not save credentials")
+        val encrypted = SecretCrypto.encrypt(plaintext)
+        // SecretCrypto supports legacy plaintext fallback. Device grants require the Keystore.
+        if (requireEncryption && !SecretCrypto.isEncrypted(encrypted)) {
+            throw IOException("Secure storage is unavailable")
+        }
+        try {
+            temp.writeText(encrypted)
+            if (!temp.renameTo(file)) {
+                if (requireEncryption) throw IOException("Could not save credentials")
+                file.delete()
+                if (!temp.renameTo(file)) throw IOException("Could not save credentials")
+            }
+        } finally {
+            temp.delete()
         }
     }
 
@@ -220,8 +237,13 @@ private val noRetryClient by lazy { HttpClient.client.newBuilder().retryOnConnec
  * Executes [request]; returns status and body. Cancelling aborts the call. One-time grants
  * (authorization codes, rotating refresh tokens) must pass [replayable] = false.
  */
-internal suspend fun executeForText(request: Request, replayable: Boolean = true): Pair<Int, String> = suspendCancellableCoroutine { cont ->
-    val call = (if (replayable) HttpClient.client else noRetryClient).newCall(request)
+internal suspend fun executeForText(
+    request: Request,
+    replayable: Boolean = true,
+    followRedirects: Boolean = true,
+): Pair<Int, String> = suspendCancellableCoroutine { cont ->
+    val client = if (replayable) HttpClient.client else noRetryClient
+    val call = (if (followRedirects) client else client.newBuilder().followRedirects(false).build()).newCall(request)
     cont.invokeOnCancellation { call.cancel() }
     call.enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) {

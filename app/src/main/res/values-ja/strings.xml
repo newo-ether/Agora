@@ -84,6 +84,8 @@
     <string name="about_developer_name">Newo Ether · 個人開発者</string>
     <string name="about_website">公式サイト</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">スポンサーになる</string>
+    <string name="about_sponsor_unavailable">GitHub Sponsors はまだご利用いただけません。</string>
     <string name="about_issue_tracker">課題トラッカー</string>
     <string name="about_contribute">貢献する</string>
     <string name="about_privacy_policy">プライバシーポリシー</string>
@@ -331,10 +333,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">Agora が予期せず終了しました</string>
-    <string name="crash_message">申し訳ありません。匿名のクラッシュレポートを送信して修正にご協力いただけます。</string>
+    <string name="crash_message">クラッシュの修正に役立つレポートを送信しますか？</string>
     <string name="crash_submit">レポートを送信</string>
     <string name="crash_dismiss">送信しない</string>
-    <string name="crash_privacy_note">クラッシュログのみが newoether.com に送信されます。それ以外の情報は収集されません。</string>
+    <string name="crash_privacy_note">同意すると、クラッシュログ、イベントと時刻、アプリと Android のバージョン、端末の機種名が newoether.com に送信されます。</string>
     <string name="crash_submitted">クラッシュレポートを送信しました。ありがとうございます!</string>
     <string name="conversation_fork">会話を分岐しますか?</string>
     <string name="conversation_fork_menu">会話を分岐しますか</string>
@@ -735,4 +737,8 @@
     <string name="automation_channel_name">自動化</string>
     <string name="media_play_content_description">再生</string>
     <string name="provider_api_key_label">%1$s APIキー</string>
+    <string name="opencode_account_desc">OpenCode Go のサブスクリプションでブラウザからログインします。</string>
+    <string name="opencode_sign_in_error">OpenCode Go にログインできませんでした。もう一度お試しください。</string>
+    <string name="opencode_sign_in_expired">認証の有効期限が切れました。再度ログインしてください。</string>
+    <string name="opencode_device_code">コード %1$s を入力</string>
 </resources>

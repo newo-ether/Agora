@@ -135,20 +135,21 @@ export function MessageEditDialog({ message, canEdit, onClose: onClosed }) {
       </section></dialog>`;
 }
 
-/**
- * The phone's own question for a destructive row action. The conversation variant belongs to the
- * phone's conversation owner, so the browser asks it whenever its own branch says the cascade would
- * take every visible row with it, which never under-warns.
- */
+// A shared branch stays a branch deletion even when its last visible message disappears.
 export function MessageDeleteDialog({ state, request, onClose: onClosed }) {
-  const title = request.compactOnly ? t.deleteCompactTitle
+  const [previewId, setPreviewId] = useState(request.previewId);
+  const preview = !request.compactOnly && state.deletePreview?.actionId === previewId ? state.deletePreview : null;
+  const loading = !!preview && !preview.ready;
+  const title = request.compactOnly ? t.deleteCompactTitle : preview?.device ? t.deleteMessageTitle
     : request.deletesConversation ? t.deleteConversationTitle : t.deleteMessageTitle;
   const body = request.compactOnly ? t.deleteCompactConfirm
+    : preview?.device ? t.deleteSharedBranchConfirm.replace("{devices}", preview.device)
     : request.deletesConversation ? t.deleteConversationFromMessageConfirm : t.deleteMessageConfirm;
   const dialog = useRef(null);
   const sent = useRef(null);
   const [failed, setFailed] = useState(false);
   const pending = !!sent.current && !failed;
+  const retry = failed || (!request.compactOnly && !loading && !preview?.requestId);
   const onClose = useDialog(dialog, () => {
     if (sent.current) sync.confirmationExited(sent.current.actionId);
     onClosed();
@@ -161,8 +162,14 @@ export function MessageDeleteDialog({ state, request, onClose: onClosed }) {
   }, [state.switching?.result]);
   function close() { if (!pending) onClose(); }
   function confirm() {
-    if (pending) return;
-    const command = sync.rowCommand("delete", request.messageId, { confirmation: true });
+    if (pending || loading) return;
+    if (retry && !request.compactOnly) {
+      sent.current = null;
+      setFailed(false);
+      setPreviewId(sync.previewDelete(request.conversationId, request.messageId));
+      return;
+    }
+    const command = sync.rowCommand("delete", request.messageId, { confirmation: true, requestId: preview?.requestId });
     if (command) { sent.current = command; setFailed(false); }
     else setFailed(true);
   }
@@ -171,11 +178,11 @@ export function MessageDeleteDialog({ state, request, onClose: onClosed }) {
       onCancel=${event => { event.preventDefault(); close(); }}
       onClick=${event => { if (event.target === dialog.current) close(); }}
       onKeyDown=${event => event.stopPropagation()}>
-      <section><h2>${title}</h2><p>${body}</p>
-        ${failed && html`<p class="dialog-failure" role="alert">${t.toolStateFailed}</p>`}
+      <section><h2>${title}</h2>
+        ${retry ? html`<p class="dialog-failure" role="alert">${t.toolStateFailed}</p>` : html`<p>${loading ? t.loading : body}</p>`}
         <footer><button type="button" disabled=${pending} onClick=${close}>${t.cancel}</button>
-          <button class="destructive" type="button" disabled=${pending} onClick=${confirm}>
-            ${pending ? html`<${CircularProgress} size=${20} stroke=${3} label=${t.loading} />` : failed ? t.retry : t.delete}
+          <button class="destructive" type="button" disabled=${pending || loading} onClick=${confirm}>
+            ${pending || loading ? html`<${CircularProgress} size=${20} stroke=${3} label=${t.loading} />` : retry ? t.retry : t.delete}
           </button></footer>
       </section></dialog>`;
 }

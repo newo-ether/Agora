@@ -11,6 +11,10 @@ import com.newoether.agora.R
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.model.ThinkingResolution
+import com.newoether.agora.model.ThinkingProviderFamily
+import com.newoether.agora.model.ModelThinkingCapabilities
+import com.newoether.agora.model.isQwen4Template
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.TokenUsage
 import com.newoether.agora.util.Constants
@@ -137,11 +141,16 @@ class LocalProvider(
             message.toolCalls.isNotEmpty() || message.role == "tool"
         }
         val requiresToolCapableTemplate = templateTools.isNotEmpty() || historyNeedsTools
+        val thinking = ThinkingResolution.resolve(
+            ModelThinkingCapabilities.forModel(ThinkingProviderFamily.LOCAL, config.modelId),
+            config.thinkingEnabled, config.thinkingLevel, false, config.thinkingBudgetTokens,
+        )
+        val effort = if (thinking.disabled && isQwen4Template(config.modelId)) "off" else thinking.effort.orEmpty()
         var template = engine.applyTemplate(
             messages = templateMessages,
             tools = templateTools,
             addAss = true,
-            enableThinking = config.thinkingEnabled,
+            enableThinking = thinking.enabled, reasoningEffort = effort,
         )
         if (template == null) {
             emit(StreamEvent.Error(GenerationError.LocalModel(
@@ -165,7 +174,7 @@ class LocalProvider(
                 messages = templateMessages,
                 tools = emptyList(),
                 addAss = true,
-                enableThinking = config.thinkingEnabled,
+                enableThinking = thinking.enabled, reasoningEffort = effort,
             )
             if (template == null) {
                 emit(StreamEvent.Error(GenerationError.LocalModel(

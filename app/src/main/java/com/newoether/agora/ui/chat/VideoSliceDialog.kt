@@ -46,7 +46,7 @@ object VideoSliceDefaults {
             seconds < 60 -> 8
             else -> maxOf(
                 2,
-                (seconds / 5).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                (seconds / 5).coerceAtMost(16L).toInt(),
             )
         }
     }
@@ -57,11 +57,12 @@ fun VideoSliceDialog(
     videoUri: String,
     durationMs: Long,
     onConfirm: (VideoSliceResult) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialFrames: Int? = null,
 ) {
     val context = LocalContext.current
     val seconds = durationMs / 1000
-    val defaultFrames = remember(durationMs) { VideoSliceDefaults.defaultFrameCount(durationMs) }
+    val defaultFrames = initialFrames ?: VideoSliceDefaults.defaultFrameCount(durationMs)
 
     var useFrameCountMode by remember { mutableStateOf(true) }
     var frameCountInput by remember(defaultFrames) {

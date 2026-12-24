@@ -46,6 +46,7 @@ abstract class OpenAiSseTestFixture {
         reads: List<Any?>,
         messages: List<ChatMessage> = messages(),
         responsesApiEnabled: Boolean = false,
+        openingFailures: List<Throwable> = emptyList(),
     ): List<StreamEvent> {
         val readIndex = java.util.concurrent.atomic.AtomicInteger()
         val handle = mockk<HttpClient.StreamHandle>(relaxed = true)
@@ -56,7 +57,11 @@ abstract class OpenAiSseTestFixture {
             }
         }
         mockkObject(HttpClient)
-        every { HttpClient.streamPost(any(), any(), any()) } returns handle
+        val failures = openingFailures.iterator()
+        every { HttpClient.streamPost(any(), any(), any()) } answers {
+            if (failures.hasNext()) throw failures.next()
+            handle
+        }
         return try {
             collect(
                 object : BaseOpenAiProvider() {

@@ -27,6 +27,7 @@ val BUILT_IN_REMOTE_PROVIDERS: List<String> = listOf(
     Constants.PROVIDER_ANTHROPIC,
     Constants.PROVIDER_DEEPSEEK,
     Constants.PROVIDER_DEEPSEEK_ACCOUNT,
+    Constants.PROVIDER_OPENCODE_ACCOUNT,
     Constants.PROVIDER_QWEN,
     Constants.PROVIDER_GROQ,
     Constants.PROVIDER_OLLAMA,

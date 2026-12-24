@@ -22,14 +22,16 @@ class OnboardingAccountPageTest {
 
     @Test fun accountsAndLocalPrecedeKeyBasedProviders() {
         assertEquals(listOf(Constants.PROVIDER_CHATGPT, Constants.PROVIDER_DEEPSEEK_ACCOUNT,
-            Constants.PROVIDER_LOCAL), onboardingProviders.take(3))
-        assertEquals(12, onboardingProviders.distinct().size)
+            Constants.PROVIDER_OPENCODE_ACCOUNT, Constants.PROVIDER_LOCAL), onboardingProviders.take(4))
+        assertEquals(13, onboardingProviders.distinct().size)
         assertEquals(Constants.PROVIDER_OLLAMA, onboardingProviders.last())
     }
 
     @Test fun chatGptAccountActions() = checkActions(Constants.PROVIDER_CHATGPT)
 
     @Test fun deepSeekAccountActions() = checkActions(Constants.PROVIDER_DEEPSEEK_ACCOUNT)
+
+    @Test fun openCodeAccountActions() = checkActions(Constants.PROVIDER_OPENCODE_ACCOUNT)
 
     private fun checkActions(provider: String) {
         assertNotEquals(0, providerIcon(provider))
@@ -47,7 +49,9 @@ class OnboardingAccountPageTest {
         assertTrue(action.top > header.bottom)
         assertTrue(action.left < header.left && action.right >= header.right)
         signIn.performClick()
-        compose.runOnIdle { state.value = OAuthAccountState(busy = true) }
+        val code = if (provider == Constants.PROVIDER_OPENCODE_ACCOUNT) "TEST-CODE" else null
+        compose.runOnIdle { state.value = OAuthAccountState(busy = true, userCode = code) }
+        if (code != null) compose.onNodeWithText("Enter code $code").assertIsDisplayed()
         signIn.assertDoesNotExist()
         compose.onNodeWithText("Cancel").performClick()
         compose.runOnIdle { state.value = OAuthAccountState(error = "Try again") }

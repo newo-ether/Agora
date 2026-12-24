@@ -14,6 +14,8 @@ import org.junit.Test
 
 class SkillToolProviderTest {
     private val skillManager = mockk<SkillManager> {
+        every { blockedNames } returns emptySet()
+        every { available(any()) } returns true
         every { listFiles() } returns listOf(
             SkillManager.SkillFileInfo("review.md", "Review changes"),
         )

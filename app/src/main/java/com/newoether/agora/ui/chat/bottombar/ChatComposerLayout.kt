@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,6 +21,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -28,7 +30,10 @@ import androidx.compose.ui.zIndex
 import com.newoether.agora.R
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.theme.ChatType
+import com.newoether.agora.ui.theme.WithChatFontSize
+import com.newoether.agora.ui.theme.currentChatFontDensity
 import com.newoether.agora.util.noOpBringIntoView
+import kotlin.math.ceil
 
 /** Shared composer drawing; callers own drafts, attachment work and submission. */
 @Composable
@@ -50,6 +55,10 @@ internal fun ChatComposerLayout(
     val allowSpatialTransitions = LocalAgoraMotionPolicy.current.allowSpatialTransitions
     val composerOcclusionColor = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
     val composerOcclusionShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+    val chatDensity = currentChatFontDensity()
+    val inputStyle = ChatType.input
+    val draftTopPadding = COMPOSER_TEXT_TOP_INSET - COMPOSER_HOST_TOP_PADDING
+    val draftBottomPadding = COMPOSER_TEXT_CONTROLS_GAP - CONTROLS_ROW_TOP_PADDING
     Box(modifier = modifier.fillMaxWidth().then(if (isExpanded) Modifier.fillMaxHeight() else Modifier).padding(start = COMPOSER_HOST_SIDE_PADDING, end = COMPOSER_HOST_SIDE_PADDING, top = COMPOSER_HOST_TOP_PADDING, bottom = COMPOSER_CONTROLS_INSET)) {
         Column(modifier = Modifier.fillMaxWidth().then(if (isExpanded) Modifier.fillMaxHeight() else Modifier)) {
             AnimatedVisibility(
@@ -63,12 +72,10 @@ internal fun ChatComposerLayout(
             ) {
                 Spacer(modifier = Modifier.height(44.dp))
             }
-            statusContent()
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (isExpanded) Modifier.weight(1f) else Modifier)
+                    .weight(1f, fill = isExpanded)
                     .then(
                         if (allowSpatialTransitions) {
                             Modifier.animateContentSize(
@@ -82,54 +89,75 @@ internal fun ChatComposerLayout(
                     .background(composerOcclusionColor)
                     .zIndex(1f),
             ) {
-        attachmentContent()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .layout { measurable, constraints ->
+                            // Cap the scroll viewport, not its contents, to leave a full draft line.
+                            val lineHeight = with(chatDensity) { ceil(inputStyle.lineHeight.toPx()).toInt() }
+                            val draftHeight = maxOf(
+                                lineHeight + draftTopPadding.roundToPx() + draftBottomPadding.roundToPx(),
+                                COMPOSER_EXPAND_BUTTON_SIZE.roundToPx(),
+                            )
+                            val viewport = measurable.measure(constraints.copy(
+                                maxHeight = (constraints.maxHeight - draftHeight).coerceAtLeast(0),
+                            ))
+                            layout(viewport.width, viewport.height) { viewport.placeRelative(0, 0) }
+                        }
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    statusContent()
+                    attachmentContent()
+                }
 
         Box(modifier = Modifier.fillMaxWidth().then(if (isExpanded) Modifier.weight(1f) else Modifier).noOpBringIntoView()) {
-            TextField(
-                state = textFieldState,
-                scrollState = scrollState,
-                modifier = Modifier
-                    // Any non-zero minimum replaces Material's 56 dp TextField minimum, which
-                    // otherwise adds empty space under a single line; the content sets the height.
-                    .heightIn(min = TEXT_FIELD_MIN_HEIGHT)
-                    .fillMaxWidth()
-                    .then(if (isExpanded) Modifier.fillMaxHeight() else Modifier)
-                    .then(inputModifier)
-                    .focusRequester(focusRequester)
-                    .onFocusChanged { focusState ->
-                        onInputFocusChanged(focusState.isFocused)
-                    }
-                    // The thumb starts level with the expand icon's top, below the 28 dp corner.
-                    .verticalScrollbar(
-                        scrollState,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                        topInset = COMPOSER_CORNER_CONTENT_INSET - COMPOSER_HOST_TOP_PADDING,
+            WithChatFontSize {
+                TextField(
+                    state = textFieldState,
+                    scrollState = scrollState,
+                    modifier = Modifier
+                        // Any non-zero minimum replaces Material's 56 dp TextField minimum, which
+                        // otherwise adds empty space under a single line; the content sets the height.
+                        .heightIn(min = TEXT_FIELD_MIN_HEIGHT)
+                        .fillMaxWidth()
+                        .then(if (isExpanded) Modifier.fillMaxHeight() else Modifier)
+                        .then(inputModifier)
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { focusState ->
+                            onInputFocusChanged(focusState.isFocused)
+                        }
+                        // The thumb starts level with the expand icon's top, below the 28 dp corner.
+                        .verticalScrollbar(
+                            scrollState,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                            topInset = COMPOSER_CORNER_CONTENT_INSET - COMPOSER_HOST_TOP_PADDING,
+                        ),
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.ask_agora),
+                            style = inputStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        )
+                    },
+                    lineLimits = TextFieldLineLimits.MultiLine(1, if (isExpanded) Int.MAX_VALUE else 6),
+                    contentPadding = PaddingValues(
+                        start = COMPOSER_TEXT_START_INSET - COMPOSER_HOST_SIDE_PADDING,
+                        top = draftTopPadding,
+                        end = 16.dp,
+                        bottom = draftBottomPadding,
                     ),
-                placeholder = {
-                    Text(
-                        stringResource(R.string.ask_agora),
-                        style = ChatType.input,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
-                },
-                lineLimits = TextFieldLineLimits.MultiLine(1, if (isExpanded) Int.MAX_VALUE else 6),
-                contentPadding = PaddingValues(
-                    start = COMPOSER_TEXT_START_INSET - COMPOSER_HOST_SIDE_PADDING,
-                    top = COMPOSER_TEXT_TOP_INSET - COMPOSER_HOST_TOP_PADDING,
-                    end = 16.dp,
-                    bottom = COMPOSER_TEXT_CONTROLS_GAP - CONTROLS_ROW_TOP_PADDING,
-                ),
-                colors = TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    disabledContainerColor = Color.Transparent,
-                    cursorColor = MaterialTheme.colorScheme.primary
-                ),
-                textStyle = ChatType.input.copy(color = MaterialTheme.colorScheme.onSurface)
-            )
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        cursorColor = MaterialTheme.colorScheme.primary
+                    ),
+                    textStyle = inputStyle.copy(color = MaterialTheme.colorScheme.onSurface)
+                )
+            }
             androidx.compose.animation.AnimatedVisibility(
                 visible = !isExpanded,
                 enter = fadeIn(tween(250)),

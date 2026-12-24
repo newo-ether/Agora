@@ -1,15 +1,25 @@
 package com.newoether.agora.tool
 
+import com.newoether.agora.api.EmbeddingClient
+import com.newoether.agora.data.EmbeddingModelConfig
+import com.newoether.agora.data.EmbeddingModelType
 import com.newoether.agora.data.local.ChatEntity
+import com.newoether.agora.data.local.EmbeddingSearchRow
 import com.newoether.agora.data.local.MessageContextTopology
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
+import com.newoether.agora.util.Constants
+import com.newoether.agora.util.DebugLog
 import com.newoether.agora.viewmodel.GenerationContext
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import java.nio.ByteBuffer
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -136,6 +146,45 @@ class RagToolProviderIsolationTest {
 
         assertTrue(result.getValue("results").jsonArray.isEmpty())
         coVerify(exactly = 0) { conversations.getMessageTopologySnapshot(any()) }
+    }
+
+    @Test
+    fun conversationSearchUsesEmbeddingCredentialEvenWithoutMatchingChatCredential() = runTest {
+        val model = EmbeddingModelConfig(
+            id = "cache", name = "Embedding", type = EmbeddingModelType.REMOTE,
+            remoteModelName = "vector", remoteBaseUrl = "https://model.invalid/v1", remoteApiKey = "model-key",
+        )
+        val match = MessageEntity(
+            id = "hit", conversationId = "conv", text = "a cached semantic match",
+            status = MessageStatus.SUCCESS, participant = Participant.USER, timestamp = 123L,
+            runId = "run", runSequence = 0,
+        )
+        coEvery { conversations.getEmbeddingSearchPage("cache", 0L, any(), any(), any()) } returns listOf(
+            EmbeddingSearchRow(1L, match.id, ByteBuffer.allocate(4).putFloat(1f).array(), 1),
+        )
+        coEvery { conversations.getEmbeddingSearchPage("cache", 1L, any(), any(), any()) } returns emptyList()
+        coEvery { conversations.getSearchableMessagesByIds(listOf(match.id)) } returns listOf(match)
+        coEvery { conversations.getSearchableConversation("conv") } returns ChatEntity("conv", "Conv", 123L)
+        coEvery { conversations.getMessageTopologySnapshot("conv") } returns listOf(topology(match))
+        coEvery { conversations.getMessagesByIds(listOf(match.id)) } returns listOf(match)
+        mockkObject(EmbeddingClient, DebugLog)
+        try {
+            every { DebugLog.d(any(), any()) } returns Unit
+            coEvery { EmbeddingClient.computeEmbedding(any(), any(), any(), any()) } returns null
+            coEvery {
+                EmbeddingClient.computeEmbedding("target", "model-key", "vector", model.remoteBaseUrl)
+            } returns floatArrayOf(1f)
+            for (chatKey in listOf("", "unrelated-chat-key")) {
+                val ctx = context.copy(
+                    modelSearchMethod = Constants.SEARCH_METHOD_RAG, ragThreshold = 0.5f,
+                    activeEmbeddingConfig = model, embeddingApiKey = chatKey,
+                )
+                val response = provider.execute("conversation_search", """{"query":"target"}""", ctx)
+                assertEquals(response, 1, Json.parseToJsonElement(response).jsonObject["results"]?.jsonArray?.size)
+            }
+        } finally {
+            unmockkObject(EmbeddingClient, DebugLog)
+        }
     }
 
     @Test

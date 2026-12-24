@@ -48,10 +48,11 @@ internal class PhoneDisplayTree(private val context: Context) {
 
     private fun windows(displayId: Int): List<AccessibilityWindowInfo> {
         val automation = connected()
-        automation.clearCache()
+        if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
         // The phone's own screen also works below API 30, where windowsOnAllDisplays is missing.
-        return if (displayId == android.view.Display.DEFAULT_DISPLAY) automation.windows
-        else automation.windowsOnAllDisplays.get(displayId).orEmpty()
+        if (displayId == android.view.Display.DEFAULT_DISPLAY) return automation.windows
+        if (android.os.Build.VERSION.SDK_INT >= 30) return automation.windowsOnAllDisplays.get(displayId).orEmpty()
+        throw UnsupportedOperationException("Secondary display window trees require Android 11 or newer")
     }
 
     private fun roots(displayId: Int): List<AccessibilityNodeInfo> = windows(displayId).mapNotNull { it.root }

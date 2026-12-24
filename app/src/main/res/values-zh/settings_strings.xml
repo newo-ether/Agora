@@ -201,6 +201,7 @@
     <string name="thinking_effort_desc">控制模型回答前推理的彻底程度</string>
     <string name="thinking_use_budget">使用思考预算</string>
     <string name="thinking_budget_input_label">预算（tokens）</string>
+    <string name="thinking_control_on">开启</string>
     <string name="thinking_control_off">关闭</string>
     <string name="thinking_control_auto">自动</string>
     <string name="thinking_control_quick">快速</string>
@@ -228,6 +229,7 @@
     <string name="web_search_serper">Serper</string>
     <string name="web_search_tavily">Tavily</string>
     <string name="web_search_exa">Exa</string>
+    <string name="web_search_deepseek">DeepSeek</string>
     <string name="web_search_searxng">SearXNG</string>
     <string name="web_search_duckduckgo">DuckDuckGo</string>
     <string name="web_search_brave_desc">注重隐私的搜索 API。提供免费套餐。</string>
@@ -235,6 +237,7 @@
     <string name="web_search_serper_desc">快速 Google 搜索 API。每月 2,500 次免费查询。</string>
     <string name="web_search_tavily_desc">面向 AI 优化的搜索 API。专为 LLM 代理构建。</string>
     <string name="web_search_exa_desc">带页面摘录的神经搜索。可通过 Exa 的公共 MCP 端点免密钥使用。</string>
+    <string name="web_search_deepseek_desc">DeepSeek 自研搜索 API。需要 DeepSeek API 密钥，按请求计费。</string>
     <string name="web_search_searxng_desc">自托管元搜索引擎。建议使用自己的实例。</string>
     <string name="web_search_duckduckgo_desc">免费，无需 API Key。抓取 lite.duckduckgo.com。可能不稳定并触发反爬保护。</string>
     <string name="web_search_select_provider">选择搜索提供商</string>
@@ -246,8 +249,10 @@
     <string name="web_search_serper_key_hint">来自 serper.dev 的 API 密钥</string>
     <string name="web_search_tavily_key">Tavily API 密钥</string>
     <string name="web_search_exa_key">Exa API 密钥（可选）</string>
+    <string name="web_search_deepseek_key">DeepSeek API 密钥</string>
     <string name="web_search_tavily_key_hint">来自 tavily.com 的 API 密钥</string>
     <string name="web_search_exa_key_hint">可选。留空则使用 Exa 的免密钥公共端点。</string>
+    <string name="web_search_deepseek_key_hint">来自 platform.deepseek.com/api_keys 的 API 密钥</string>
     <string name="web_search_num_results">最大结果数</string>
     <string name="web_search_num_results_desc">获取的结果数量：%1$d（1-10）</string>
     <string name="web_search_searxng_url">SearXNG 基础 URL</string>
@@ -337,10 +342,8 @@
     <string name="sandbox_verifying_rootfs">正在校验下载内容…</string>
     <string name="sandbox_validating_rootfs">正在验证 Linux 系统…</string>
     <string name="sandbox_preparing_rootfs">正在准备…</string>
-    <string name="sandbox_mirror">软件源</string>
     <string name="sandbox_mirror_desc">从该源下载 Linux 系统和软件包</string>
     <string name="sandbox_mirror_official">官方源</string>
-    <string name="sandbox_mirror_tuna">国内镜像（TUNA）</string>
     <string name="sandbox_mirror_applied">软件源已更新</string>
     <string name="sandbox_mirror_failed">无法更新软件源</string>
     <string name="sandbox_install_failed">安装失败</string>
@@ -389,6 +392,7 @@
     <string name="generating_response">正在生成回复…</string>
     <string name="transcription_label">图片转述</string>
     <string name="transcription_label_numbered">图片转述 %1$d</string>
+    <string name="gguf_vision">图片理解 +%1$s</string>
     <string name="provider_vision_badge">视觉</string>
     <string name="prompt_content">Prompt</string>
 
@@ -450,6 +454,10 @@
     <string name="scheme_style_vibrant">鲜艳</string>
     <string name="scheme_style_neutral">中性</string>
     <string name="font_title">字体</string>
+    <string name="ui_font_size">界面字体大小</string>
+    <string name="ui_font_size_desc">调整应用页面及按钮、菜单等控件中的文字大小。</string>
+    <string name="chat_font_size">聊天字体大小</string>
+    <string name="chat_font_size_desc">调整聊天消息和输入框中的文字大小。代码块的字体大小可单独设置。</string>
     <string name="font_app_default">应用默认</string>
     <string name="font_system_default">系统默认</string>
     <string name="font_custom">自定义字体</string>
@@ -459,6 +467,10 @@
     <string name="dynamic_color">动态颜色</string>
     <string name="dynamic_color_desc">根据壁纸使用系统生成的颜色（Android 12+）</string>
     <string name="appearance_interface">界面</string>
+    <string name="sidebar_width">侧边栏宽度</string>
+    <string name="sidebar_width_desc">设置聊天侧边栏的宽度。</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp（默认）</string>
     <string name="appearance_theme_color">主题与颜色</string>
     <string name="appearance_motion_feedback">动效与反馈</string>
     <string name="appearance_chat_display">聊天显示</string>
@@ -597,4 +609,24 @@
     <string name="install_guide_run_command">复制并执行命令</string>
     <string name="conch_guide_finish">用安装程序给出的服务地址和 API 密钥添加设备。</string>
     <string name="filo_guide_finish">按提示选择 Windows 账户和来源，然后用安装程序给出的服务 URL 和访问令牌添加设备。</string>
+    <string name="delivery_title">发送方式</string>
+    <string name="delivery_link">沙箱链接</string>
+    <string name="delivery_image">内嵌图片</string>
+    <string name="delivery_frames">内嵌视频帧</string>
+    <string name="delivery_pages">内嵌页面</string>
+    <string name="delivery_text">内嵌文本</string>
+    <string name="delivery_files">其他文件</string>
+    <string name="delivery_pending">待处理</string>
+    <string name="delivery_apply">应用</string>
+    <string name="delivery_frame_count">%1$d 帧</string>
+    <string name="delivery_blocked">链接不可用。请恢复沙箱访问、更改发送方式或移除附件。</string>
+    <string name="delivery_link_pdf">工具可读取整份 PDF，包括未选中的页面。</string>
+    <string name="delivery_link_video">工具可读取完整视频，包括音频。</string>
+    <string name="delivery_link_original">模型收到文件路径，可通过沙箱打开原文件。</string>
+    <string name="delivery_embed_text">模型直接收到从文件中提取的文本。</string>
+    <string name="delivery_embed_image">模型直接看到这张图片，预计占用 %1$d 个 token。</string>
+    <string name="delivery_embed_pdf">模型只会看到所选页面的图片，预计占用 %1$d 个 token。</string>
+    <string name="delivery_embed_video">模型只会看到抽取的画面，不含音频，预计占用 %1$d 个 token。</string>
+    <string name="delivery_vision">当前模型需要视觉支持。请添加视觉组件或切换模型。</string>
+    <string name="delivery_failed">修改失败，请重试或重新添加原件。</string>
 </resources>

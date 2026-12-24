@@ -83,6 +83,7 @@ class LlamaChatTemplateRequest(
     val tools: Array<ChatTemplateTool>,
     val addGenerationPrompt: Boolean,
     val enableThinking: Boolean,
+    val reasoningEffort: String = "",
 )
 
 class ChatTemplateGrammarTrigger(
@@ -207,6 +208,7 @@ class LlamaChatEngine(
         tools: List<ChatTemplateTool> = emptyList(),
         addAss: Boolean = true,
         enableThinking: Boolean = true,
+        reasoningEffort: String = "",
     ): LlamaChatTemplateResult? {
         lock.readLock().lock()
         try {
@@ -218,6 +220,7 @@ class LlamaChatEngine(
                     tools = tools.toTypedArray(),
                     addGenerationPrompt = addAss,
                     enableThinking = enableThinking,
+                    reasoningEffort = reasoningEffort,
                 ),
             )
         } finally {

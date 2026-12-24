@@ -1,6 +1,7 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.deleteConversationWithChildren
 import com.newoether.agora.util.DebugLog
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
@@ -26,6 +27,7 @@ internal class ConversationLifecycleController(
     private val stopLoop: suspend (String) -> Unit,
     private val tryWithConversationLock: suspend (String, suspend () -> Unit) -> Boolean,
     private val removeRuntime: (String) -> Unit,
+    private val hasProcessOwner: (String) -> Boolean,
     private val stopGeneration: suspend (conversationId: String, origin: ChatClient) -> Unit,
     private val deletedElsewhereText: () -> String,
     private val deletedByParentText: () -> String = deletedElsewhereText,
@@ -51,6 +53,17 @@ internal class ConversationLifecycleController(
         conversationId: String,
         expectedMessageIds: Set<String>? = null,
         onResult: (Boolean) -> Unit = {},
+    ): Boolean = deleteChecked(origin, conversationId, expectedMessageIds, false, onResult)
+
+    fun deleteLocal(origin: ChatClient, conversationId: String, onResult: (Boolean) -> Unit): Boolean =
+        deleteChecked(origin, conversationId, null, true, onResult)
+
+    private fun deleteChecked(
+        origin: ChatClient,
+        conversationId: String,
+        expectedMessageIds: Set<String>?,
+        localOnly: Boolean,
+        onResult: (Boolean) -> Unit,
     ): Boolean {
         val request = Any()
         if (clients.isSubmissionFrozen(conversationId) || pendingDeletes.putIfAbsent(conversationId, request) != null) {
@@ -91,6 +104,10 @@ internal class ConversationLifecycleController(
                     }
                     return@launch
                 }
+                // An unopened conversation can still have a durable Run from the previous process.
+                // Capture its identity before Stop so a new Run can never be mistaken for that one.
+                val interruptedRunId = if (hasProcessOwner(conversationId)) null
+                    else conversations.getLiveRun(conversationId)?.id
                 // Running execution owns the coordinator until its coroutine finishes. Await the
                 // canonical Stop barriers outside that lock, including for nonviewed owners.
                 stopLoop(conversationId)
@@ -108,7 +125,17 @@ internal class ConversationLifecycleController(
                         }
                         return@tryWithConversationLock
                     }
-                    if (conversations.getLiveRun(conversationId) != null) {
+                    val live = conversations.getLiveRun(conversationId)
+                    if (live != null && interruptedRunId != null && live.id == interruptedRunId &&
+                        !hasProcessOwner(conversationId)
+                    ) {
+                        // The coordinator now excludes execution. Recover only this confirmed owner.
+                        conversations.recoverConversationRuntime(conversationId)
+                        if (conversations.getLiveRun(conversationId) != null) return@tryWithConversationLock
+                        if (clients.isSubmissionFrozen(conversationId) ||
+                            !matchesConfirmation(conversationId, confirmedMessageIds)
+                        ) return@tryWithConversationLock
+                    } else if (live != null) {
                         runCatching {
                             DebugLog.w("ConversationLifecycle", "Delete aborted for $conversationId: live run present")
                         }
@@ -126,7 +153,8 @@ internal class ConversationLifecycleController(
                     } + clients.showing(conversationId).map { viewer ->
                         DeletedViewer(viewer, conversationId, parentConversationId)
                     }
-                    conversations.deleteConversation(conversationId)
+                    if (localOnly) conversations.deleteConversationWithChildren(conversationId, localOnly = true)
+                    else conversations.deleteConversation(conversationId)
                     deletedConversationIds = childConversationIds + conversationId
                     deleted = true
                 }

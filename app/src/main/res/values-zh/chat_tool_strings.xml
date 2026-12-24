@@ -294,7 +294,7 @@
     <string name="tool_executed_shell">已执行: %1$s (%2$d 字节)</string>
     <string name="tool_executed_no_output">已执行: %1$s (无输出)</string>
     <string name="tool_read_file_failed">读取文件失败</string>
-    <string name="crash_log_label">崩溃日志</string>
+    <string name="crash_log_label">报告详情</string>
 
     <!-- Message Info -->
     <string name="message_info">详细信息</string>

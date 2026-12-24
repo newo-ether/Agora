@@ -144,7 +144,9 @@ internal class GenerationApiPathBuilder(
                         config.promptCacheKeyEnabled
                     },
                     sessionId = request.conversationId.takeIf {
-                        config.providerName == Constants.PROVIDER_OPENCODE_GO
+                        config.providerName == Constants.PROVIDER_OPENCODE_GO ||
+                            config.providerName == Constants.PROVIDER_OPENCODE_ACCOUNT ||
+                            config.providerName == Constants.PROVIDER_CHATGPT
                     },
                     requestResolver = config.requestResolver,
                 ),

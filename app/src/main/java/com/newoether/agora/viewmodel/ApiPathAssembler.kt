@@ -3,6 +3,7 @@ package com.newoether.agora.viewmodel
 import com.newoether.agora.data.local.MessageContextTopology
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.model.MessageStatus
+import com.newoether.agora.sync.SYNC_INLINE_TOOL_PREFIX
 import com.newoether.agora.util.Constants
 
 internal data class ApiPathAssemblyRow<T>(
@@ -106,6 +107,14 @@ internal object ApiPathAssembler {
             }
 
             val rowRunId = runIdOf(row)
+            if (rowId.startsWith(SYNC_INLINE_TOOL_PREFIX)) {
+                if (emittedIds.add(rowId)) result += ApiPathAssemblyRow(row)
+                protocolChildren[rowId].orEmpty()
+                    .filter { runIdOf(it) == rowRunId && idOf(it).startsWith(Constants.RESULT_MSG_PREFIX) }
+                    .sortedWith(messageOrder)
+                    .forEach { if (emittedIds.add(idOf(it))) result += ApiPathAssemblyRow(it) }
+                continue
+            }
             val toolRoots = protocolChildren[rowId]
                 .orEmpty()
                 .asSequence()

@@ -388,6 +388,40 @@ class RemoteConversationPresentationTest {
         verify { vm.editDraft("device/draft", "Unsent draft continued more") }
     }
 
+    @Test fun plusCrossfadesTheOriginalHistoryIntoOneNewDraftWithoutReplacingTheComposer() {
+        val draft = state.copy(drafts = emptyMap(), composerFocusOwner = state.owner)
+        val message = ChatMessage(id = "old", text = "Original history", participant = Participant.USER)
+        state = state.copy(session = RemoteSession("history", "", "", 0), draftSessionId = null,
+            hydrationEnabled = true, runtime = RemoteRuntime("idle"),
+            messageGroups = listOf(RemoteMessageGroup(message, emptyList())))
+        every { vm.observeMessage("device/history", "old") } returns flowOf(message)
+        every { vm.cachedMessage("device/history", "old") } returns message
+        every { vm.newSession() } answers { state = draft }
+        show()
+        val row = compose.onNodeWithText(message.text, substring = true, useUnmergedTree = true)
+        row.assertIsDisplayed()
+        val composer = compose.onNode(hasSetTextAction()).fetchSemanticsNode().id
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertTrue(state.isDraft)
+            Snapshot.sendApplyNotifications()
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(96)
+        row.assertIsDisplayed()
+        compose.onNodeWithText(message.text, substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("remote-welcome-headline").assertTextEquals("Codex Desktop")
+        assertEquals(composer, compose.onNode(hasSetTextAction()).fetchSemanticsNode().id)
+        compose.mainClock.advanceTimeBy(800)
+        row.assertDoesNotExist()
+        compose.onNodeWithTag("remote-welcome-device").assertTextEquals("Computer")
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+        verify(exactly = 0) { vm.observeMessage("device/draft", "old") }
+        verify(exactly = 0) { vm.send() }
+    }
+
     @Test fun existingOpeningShowsOnlyTheCanonicalLoadingIndicatorWithoutConnectionCopy() {
         state = state.copy(draftSessionId = null, loading = true)
         show()

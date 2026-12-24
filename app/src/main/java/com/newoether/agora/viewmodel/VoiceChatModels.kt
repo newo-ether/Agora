@@ -9,7 +9,9 @@ import com.newoether.agora.data.SpeechEngineType
 import com.newoether.agora.data.SpeechRecognitionConfig
 import com.newoether.agora.model.AttachmentStorage
 import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.speech.SpeechSources
 import com.newoether.agora.model.SelectedAttachment
+import com.newoether.agora.model.toCitationRecord
 import com.newoether.agora.speech.CloudSpeechTranscriber
 import com.newoether.agora.speech.LiveVisionMode
 import com.newoether.agora.speech.VoiceCallInputRoute
@@ -75,16 +77,23 @@ internal fun synthesizeVoiceBarsFromLevel(level: Float): List<Float> {
     return weights.map { (clamped * it).coerceIn(0f, 1f) }
 }
 
-internal fun extractSpeakableMarkdown(message: ChatMessage): String {
+internal fun extractSpeakableMarkdown(message: ChatMessage, settled: Boolean, sources: SpeechSources): String {
     val answerSegments = message.segments
         ?.filter { it.type == "answer" && it.content.isNotBlank() }
         ?.joinToString("\n\n") { it.content }
-    return if (!answerSegments.isNullOrBlank()) answerSegments else message.text
+    val markdown = answerSegments?.takeIf { it.isNotBlank() } ?: message.text
+    if ("([" !in markdown) return markdown
+    val urls = message.segments.orEmpty().mapNotNull { it.toCitationRecord()?.url }.toSet()
+    return sources.filter(markdown, urls, settled)
 }
 
-/** True when the reply's latest segment is a tool call or thinking block, so its answer text so far is complete. */
-internal fun speakableTailClosed(message: ChatMessage): Boolean =
-    message.segments?.lastOrNull { it.content.isNotBlank() || it.type != "answer" }?.let { it.type != "answer" } == true
+/** Citation metadata is appended after the live answer and never closes its speech stream. */
+internal fun speakableTailClosed(message: ChatMessage): Boolean {
+    val tail = message.segments?.lastOrNull {
+        it.type == "tool" || it.type == "thought" || (it.type == "answer" && it.content.isNotBlank())
+    }
+    return tail?.type == "tool" || tail?.type == "thought"
+}
 
 internal suspend fun persistLiveVisionFrame(appContext: Context, jpegBytes: ByteArray): File? =
     withContext(Dispatchers.IO) {

@@ -699,6 +699,25 @@ class BaseOpenAiProviderTerminationTest : OpenAiSseTestFixture() {
     }
 
     @Test
+    fun missingHttp2SettingsRetriesOpeningWithinTheProviderBudget() {
+        val detail = "Required SETTINGS preface not received"
+        val success = """data: {"type":"response.completed","sequence_number":1,"response":{"status":"completed"}}"""
+        fun runWithFailures(count: Int) = collectWithMockedStream(
+            reads = listOf(success),
+            responsesApiEnabled = true,
+            openingFailures = List(count) { IOException(detail) },
+        )
+
+        val recovered = runWithFailures(1)
+        assertEquals(GenerationError.Network(0, detail), recovered.filterIsInstance<StreamEvent.Retrying>().single().error)
+        assertTrue(recovered.none { it is StreamEvent.Error })
+
+        val exhausted = runWithFailures(6)
+        assertEquals(5, exhausted.filterIsInstance<StreamEvent.Retrying>().size)
+        assertEquals(1, exhausted.filterIsInstance<StreamEvent.Error>().size)
+    }
+
+    @Test
     fun responsesMalformedSseRetriesThenSucceeds() {
         val retried = collectWithMockedStream(
             listOf("data: not-json", "data: {\"type\":\"response.completed\",\"sequence_number\":1,\"response\":{\"status\":\"completed\"}}"),

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Environment
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import com.newoether.agora.SHARED_STORAGE_SUPPORTED
 import com.newoether.agora.sandbox.SandboxSharedStorageAccess
 import java.io.File
 
@@ -125,6 +126,7 @@ internal fun resolveLocalFileTarget(context: Context, target: LocalFileTarget): 
     val root = when (target.root) {
         LocalFileRoot.SANDBOX_HOME -> File(context.applicationContext.filesDir, "sandbox-home")
         LocalFileRoot.SHARED_STORAGE -> {
+            if (!SHARED_STORAGE_SUPPORTED) return LocalFileResolution.Unavailable
             if (!SandboxSharedStorageAccess.isGranted(context)) {
                 return LocalFileResolution.NeedsSharedStorageAccess
             }

@@ -1,10 +1,10 @@
 package com.newoether.agora.sandbox
 
 /**
- * Provides flavor-specific access to the Sandbox manager.
+ * Provides access to the local sandbox manager.
  *
- * The F-Droid implementation returns one process-shared manager. Consumers borrow that reference
- * and must not shut it down when their own lifecycle ends. The Play flavor returns a no-op stub.
+ * The PRoot implementation returns one process-shared manager. Consumers borrow that reference
+ * and must not shut it down when their own lifecycle ends.
  */
 interface SandboxManagerFactory {
     /** Return the manager for this flavor. The returned instance may be process-shared. */

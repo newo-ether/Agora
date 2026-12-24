@@ -8,6 +8,14 @@ import java.io.File
 import java.io.IOException
 
 class SkillManager(context: Context) {
+    @Volatile internal var blockedNames: Set<String> = emptySet()
+    internal fun available(name: String): Boolean {
+        if (blockedNames.isEmpty()) return true
+        fun fold(value: String) = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFC).uppercase(java.util.Locale.ROOT)
+        val key = fold(if (name.endsWith(".md")) name else "$name.md")
+        return blockedNames.none { fold(it) == key }
+    }
+    internal var libraryMoved: ((String, String?) -> Unit)? = null
     private val skillDir = File(context.filesDir, "skill_db").also { it.mkdirs() }
     private val metaFile = File(skillDir, "skill_meta.json")
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
@@ -32,7 +40,7 @@ class SkillManager(context: Context) {
 
     @Synchronized
     fun catalog(): String {
-        val files = listFiles()
+        val files = listFiles().filter { available(it.name) }
         if (files.isEmpty()) return ""
         return buildString {
             appendLine("<available_skills>")
@@ -45,7 +53,7 @@ class SkillManager(context: Context) {
                 append(file.name)
                 if (file.description.isNotBlank()) {
                     append(": ")
-                    append(file.description.replace('\n', ' ').trim())
+                    append(file.description.replace(Regex("\\r\\n|[\\r\\n\\f\\u0085\\u2028\\u2029]"), " ").trim())
                 }
                 appendLine()
             }
@@ -187,6 +195,7 @@ class SkillManager(context: Context) {
         if (replacementContent != null || renamed || metadataChanged) {
             _catalogRevision.value += 1
         }
+        if (renamed) libraryMoved?.invoke(file.name, targetName)
         return if (replacementContent != null || renamed || metadataChanged) {
             "Updated ${target.name}"
         } else {
@@ -216,6 +225,7 @@ class SkillManager(context: Context) {
             }
         }
         _catalogRevision.value += 1
+        libraryMoved?.invoke(file.name, null)
         return "Deleted ${file.name}"
     }
 

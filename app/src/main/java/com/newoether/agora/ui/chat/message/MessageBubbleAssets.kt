@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.heading
@@ -44,6 +43,7 @@ import com.newoether.agora.ui.chat.visibleMarkdownMatchRanges
 import com.newoether.agora.ui.theme.ChatType
 import com.newoether.agora.ui.theme.LocalCodeBlockFontSizeSp
 import com.newoether.agora.ui.theme.codeBlockTextStyle
+import com.newoether.agora.ui.theme.currentChatFontDensity
 import com.newoether.agora.ui.theme.thoughtCodeBlockTextStyle
 import com.mikepenz.markdown.compose.LocalImageTransformer
 import com.mikepenz.markdown.compose.LocalMarkdownColors
@@ -404,7 +404,7 @@ internal fun rememberChatMarkdownAssets(
     // identical instead of sending thought/code tails through an unfaded fallback renderer.
     val thoughtMarkdownComponents = customMarkdownComponents
 
-    val latexTextSize = with(LocalDensity.current) { 20.sp.toPx() }
+    val latexTextSize = with(currentChatFontDensity()) { 20.sp.toPx() }
     val shellMedia = LocalShellMarkdownMedia.current
     val latexImageTransformer = remember(textColor, inlineImages, onMediaClick, latexTextSize, shellMedia, imageOwnerId) {
         LatexImageTransformer(

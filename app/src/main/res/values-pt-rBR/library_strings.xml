@@ -1,0 +1,36 @@
+<resources>
+    <string name="lib_title">Bibliotecas</string>
+    <string name="lib_local">Somente neste dispositivo</string>
+    <string name="lib_wait">Aguardando aprovação do outro dispositivo</string>
+    <string name="lib_active">Compartilhado com o dispositivo pareado</string>
+    <string name="lib_review">Escolha a versão a manter nos dois dispositivos. Confirmar a exclusão remove as duas cópias.</string>
+    <string name="lib_grant">Compartilhar %2$d itens locais (%3$d bytes) com %1$s após aprovação nos dois dispositivos? Isso inclui alterações futuras suas e das ferramentas, mesmo em conversas privadas, e exclusões confirmadas. Os prompts selecionados e a memória ativa podem afetar solicitações futuras ao modelo. Atualize os dois aplicativos.</string>
+    <string name="lib_stop">Os dois dispositivos manterão as cópias.</string>
+    <string name="lib_new_title">Novo título (opcional)</string>
+    <string name="lib_new_file">Renomear arquivo selecionado (opcional, .md)</string>
+    <string name="lib_remove">Excluir nos dois dispositivos</string>
+    <string name="lib_clear">Limpar memória ativa nos dois dispositivos</string>
+    <string name="lib_grant_title">Sincronizar %1$s?</string>
+    <string name="lib_stop_title">Parar de sincronizar %1$s?</string>
+    <string name="lib_review_title">Aplicar alterações em %1$s?</string>
+    <string name="lib_sync">Sincronizar</string>
+    <string name="lib_compare">Comparar versões</string>
+    <string name="lib_pending">Revisar alterações pendentes</string>
+    <string name="lib_keep">Escolha uma versão para os dois dispositivos.</string>
+    <string name="lib_both">Ambos os dispositivos</string>
+    <string name="lib_copy">Cópia local</string>
+    <string name="lib_changed">Diferente</string>
+    <string name="lib_previous">Anterior</string>
+    <string name="lib_delete_question">Excluir nos dois dispositivos?</string>
+    <string name="lib_clear_question">Limpar a memória ativa nos dois dispositivos?</string>
+    <string name="lib_stale">As versões mudaram. Revise antes de salvar.</string>
+    <string name="lib_impact">Isso pode afetar futuras solicitações ao modelo.</string>
+    <string name="lib_review_action">Revisar</string>
+    <string name="lib_needs_review">Alterações pendentes</string>
+    <string name="lib_keep_one">Manter esta versão nos dois dispositivos?</string>
+    <string name="lib_keep_action">Manter</string>
+    <string name="lib_use_action">Usar versão</string>
+    <string name="lib_missing_here">Removido aqui. Manter nos dois dispositivos?</string>
+    <string name="lib_device">Este dispositivo</string>
+    <string name="lib_auto_resume">A sincronização é retomada automaticamente quando os dois dispositivos a ativam.</string>
+</resources>

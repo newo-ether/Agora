@@ -4,7 +4,7 @@ Agora runs on Android 8.0 or later. Choose a hosted provider or a local model du
 
 ## Install
 
-Install from F-Droid, Google Play, or a GitHub release. Features can differ by distribution; notably, the integrated Alpine sandbox is available in the F-Droid flavor.
+Install from F-Droid, Google Play, or a GitHub release. Both Play and F-Droid builds include the optional [local Linux sandbox](sandbox.md).
 
 ## First setup
 

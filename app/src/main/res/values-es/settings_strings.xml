@@ -188,6 +188,7 @@
     <string name="thinking_effort_desc">Controla qué tan exhaustivamente razona el modelo antes de responder</string>
     <string name="thinking_use_budget">Usar presupuesto de razonamiento</string>
     <string name="thinking_budget_input_label">Presupuesto (tokens)</string>
+    <string name="thinking_control_on">Activado</string>
     <string name="thinking_control_off">Desactivado</string>
     <string name="thinking_control_auto">Automático</string>
     <string name="thinking_control_quick">Rápido</string>
@@ -205,6 +206,10 @@
     <string name="advanced_generation_title">Ajustes avanzados</string>
     <string name="advanced_per_conversation">Anulaciones por conversación</string>
     <string name="appearance_interface">Interfaz</string>
+    <string name="sidebar_width">Ancho de la barra lateral</string>
+    <string name="sidebar_width_desc">Ajusta el ancho de la barra lateral del chat.</string>
+    <string name="sidebar_width_value">%1$d dp</string>
+    <string name="sidebar_width_default_value">%1$d dp (predeterminado)</string>
     <string name="appearance_theme_color">Tema y color</string>
     <string name="appearance_motion_feedback">Movimiento y respuesta</string>
     <string name="appearance_chat_display">Visualización del chat</string>
@@ -231,12 +236,14 @@
     <string name="web_search_serper">Serper</string>
     <string name="web_search_tavily">Tavily</string>
     <string name="web_search_exa">Exa</string>
+    <string name="web_search_deepseek">DeepSeek</string>
     <string name="web_search_searxng">SearXNG</string>
     <string name="web_search_duckduckgo">DuckDuckGo</string>
     <string name="web_search_brave_desc">API de búsqueda centrada en la privacidad. Nivel gratuito disponible.</string>
     <string name="web_search_serper_desc">API rápida de Google Search. 2.500 consultas gratis al mes.</string>
     <string name="web_search_tavily_desc">API de búsqueda optimizada para IA. Creada para agentes LLM.</string>
     <string name="web_search_exa_desc">Búsqueda neuronal con extractos de páginas. Funciona sin clave mediante el endpoint MCP público de Exa.</string>
+    <string name="web_search_deepseek_desc">API de búsqueda propia de DeepSeek. Requiere una clave de API de DeepSeek. Se factura por solicitud.</string>
     <string name="web_search_searxng_desc">Motor de metabúsqueda autoalojado. Mejor con tu propia instancia.</string>
     <string name="web_search_duckduckgo_desc">Gratis, sin API key. Web scraping de lite.duckduckgo.com. Puede ser inestable y activar protección anti-bot.</string>
     <string name="web_search_select_provider">Seleccionar proveedor de búsqueda</string>
@@ -246,8 +253,10 @@
     <string name="web_search_serper_key_hint">Clave de API de serper.dev</string>
     <string name="web_search_tavily_key">Clave de API de Tavily</string>
     <string name="web_search_exa_key">Clave de API de Exa (opcional)</string>
+    <string name="web_search_deepseek_key">Clave de API de DeepSeek</string>
     <string name="web_search_tavily_key_hint">Clave de API de tavily.com</string>
     <string name="web_search_exa_key_hint">Opcional. Déjala vacía para usar el endpoint público sin clave de Exa.</string>
+    <string name="web_search_deepseek_key_hint">Clave de API de platform.deepseek.com/api_keys</string>
     <string name="web_search_num_results">Máx. resultados</string>
     <string name="web_search_num_results_desc">Número de resultados a obtener: %1$d (1-10)</string>
     <string name="web_search_searxng_fallback_desc">Las instancias públicas suelen tener límites de uso. Se recomienda el autoalojamiento para un uso fiable.</string>
@@ -336,10 +345,8 @@
     <string name="sandbox_verifying_rootfs">Verificando la descarga…</string>
     <string name="sandbox_validating_rootfs">Validando el sistema Linux…</string>
     <string name="sandbox_preparing_rootfs">Preparando…</string>
-    <string name="sandbox_mirror">Origen del software</string>
     <string name="sandbox_mirror_desc">Descargar el sistema Linux y los paquetes desde este origen</string>
     <string name="sandbox_mirror_official">Oficial</string>
-    <string name="sandbox_mirror_tuna">Espejo de China (TUNA)</string>
     <string name="sandbox_mirror_applied">Orígenes de paquetes actualizados</string>
     <string name="sandbox_mirror_failed">No se pudieron actualizar los orígenes de paquetes</string>
     <string name="sandbox_install_failed">Error en la instalación</string>
@@ -389,6 +396,7 @@
     <string name="generating_response">Generando respuesta…</string>
     <string name="transcription_label">Transcripción de imagen</string>
     <string name="transcription_label_numbered">Transcripción de imagen %1$d</string>
+    <string name="gguf_vision">Visión +%1$s</string>
     <string name="provider_vision_badge">Visión</string>
     <string name="prompt_content">Prompt</string>
 
@@ -450,6 +458,10 @@
     <string name="scheme_style_vibrant">Vibrante</string>
     <string name="scheme_style_neutral">Neutro</string>
     <string name="font_title">Fuente</string>
+    <string name="ui_font_size">Tamaño de letra de la aplicación</string>
+    <string name="ui_font_size_desc">Ajusta el tamaño del texto en las pantallas de la aplicación y en controles como botones y menús.</string>
+    <string name="chat_font_size">Tamaño de letra del chat</string>
+    <string name="chat_font_size_desc">Ajusta el tamaño del texto en los mensajes y en el campo de escritura. Los bloques de código tienen su propio ajuste.</string>
     <string name="font_app_default">Predeterminada</string>
     <string name="font_system_default">Sistema</string>
     <string name="font_custom">Personalizada</string>
@@ -580,4 +592,24 @@
     <string name="install_guide_run_command">Copiar y ejecutar el comando</string>
     <string name="conch_guide_finish">Añade el dispositivo con la dirección del servicio y la clave API que muestra el instalador.</string>
     <string name="filo_guide_finish">Cuando se solicite, elige la cuenta de Windows y las fuentes. Después, añade el dispositivo con la URL del servicio y el token de acceso que muestra el instalador.</string>
+    <string name="delivery_title">Enviar como</string>
+    <string name="delivery_link">Enlace al sandbox</string>
+    <string name="delivery_image">Insertar imagen</string>
+    <string name="delivery_frames">Insertar fotogramas</string>
+    <string name="delivery_pages">Insertar páginas</string>
+    <string name="delivery_text">Insertar texto</string>
+    <string name="delivery_files">Otros archivos</string>
+    <string name="delivery_pending">Revisar</string>
+    <string name="delivery_apply">Aplicar</string>
+    <string name="delivery_frame_count">%1$d fotogramas</string>
+    <string name="delivery_blocked">Enlace no disponible. Restaura el acceso, cambia el modo o elimina el adjunto.</string>
+    <string name="delivery_link_pdf">Las herramientas pueden leer todo el PDF, incluso las páginas no seleccionadas.</string>
+    <string name="delivery_link_video">Las herramientas pueden acceder al vídeo completo, incluido el audio.</string>
+    <string name="delivery_link_original">El modelo recibe la ruta del archivo y puede abrir el original en el entorno aislado.</string>
+    <string name="delivery_embed_text">El modelo recibe directamente el texto extraído.</string>
+    <string name="delivery_embed_image">El modelo ve la imagen directamente (unos %1$d tokens).</string>
+    <string name="delivery_embed_pdf">El modelo solo ve las páginas seleccionadas como imágenes (unos %1$d tokens).</string>
+    <string name="delivery_embed_video">El modelo ve fotogramas sin audio (unos %1$d tokens).</string>
+    <string name="delivery_vision">Añade un proyector visual o cambia de modelo.</string>
+    <string name="delivery_failed">Error al cambiar. Inténtalo de nuevo o vuelve a añadir el original.</string>
 </resources>

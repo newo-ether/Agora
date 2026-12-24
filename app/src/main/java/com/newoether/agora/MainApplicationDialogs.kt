@@ -9,6 +9,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
@@ -132,10 +134,7 @@ internal fun MainApplicationDialogs(
     LaunchedEffect(Unit) {
         pendingCrash = withContext(Dispatchers.IO) {
             CrashReporter.pendingReport(crashContext)?.let { report ->
-                val trace = runCatching {
-                    org.json.JSONObject(report).optString("trace", "")
-                }.getOrDefault("")
-                report to trace
+                report to CrashReporter.submissionPayload(report, crashContext.packageName)
             }
         }
     }
@@ -143,7 +142,8 @@ internal fun MainApplicationDialogs(
         pendingCrash = null
         ratingScope.launch(Dispatchers.IO) { CrashReporter.clear(crashContext) }
     }
-    pendingCrash?.let { (report, trace) ->
+    pendingCrash?.let { (report, payload) ->
+        var expanded by remember(report) { mutableStateOf(false) }
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             onDismissRequest = ::dismissPendingCrash,
@@ -151,7 +151,7 @@ internal fun MainApplicationDialogs(
             title = { Text(stringResource(R.string.crash_title), fontWeight = FontWeight.Bold) },
             text = {
                 val clipboard = LocalClipboardManager.current
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
                         stringResource(R.string.crash_message),
                         style = MaterialTheme.typography.bodyMedium,
@@ -181,30 +181,37 @@ internal fun MainApplicationDialogs(
                             )
                         }
                     }
-                    if (trace.isNotBlank()) {
+                    if (payload.isNotBlank()) {
                         Spacer(Modifier.height(12.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                stringResource(R.string.crash_log_label),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            IconButton(
-                                onClick = { clipboard.setText(AnnotatedString(trace)) },
-                                modifier = Modifier.size(32.dp)
+                            TextButton(
+                                onClick = { expanded = !expanded },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(0.dp),
                             ) {
-                                Icon(
-                                    Icons.Rounded.ContentCopy,
-                                    stringResource(R.string.copy),
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                )
+                                Text(stringResource(R.string.crash_log_label), modifier = Modifier.weight(1f))
+                                Icon(if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
+                            }
+                            if (expanded) {
+                                IconButton(
+                                    onClick = { clipboard.setText(AnnotatedString(payload)) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.ContentCopy,
+                                        stringResource(R.string.copy),
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                    )
+                                }
                             }
                         }
+                    }
+                    if (expanded) {
                         Spacer(Modifier.height(6.dp))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -217,7 +224,7 @@ internal fun MainApplicationDialogs(
                                     .padding(12.dp)
                             ) {
                                 Text(
-                                    text = viewModel.displayText(trace),
+                                    text = payload,
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontFamily = FontFamily(Font(R.font.jetbrains_mono_regular)),
                                         lineHeight = 16.sp

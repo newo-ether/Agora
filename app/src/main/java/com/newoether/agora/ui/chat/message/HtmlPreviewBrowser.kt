@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.newoether.agora.R
 import com.newoether.agora.model.ToolImageAttachment
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
+import com.newoether.agora.ui.theme.WithUiFontSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -49,7 +50,7 @@ import java.util.Locale
 
 /** Visibility and lifecycle bound both device image reads and the browser instance. */
 @Composable
-internal fun HtmlPreviewBrowser(code: String, modifier: Modifier = Modifier, fullScreen: Boolean = false) {
+internal fun HtmlPreviewBrowser(code: String, modifier: Modifier = Modifier, fullScreen: Boolean = false) = WithUiFontSize {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     DisposableEffect(lifecycle) {

@@ -418,6 +418,28 @@ class ConversationLifecycleControllerTest {
     }
 
     @Test
+    fun replacementRunOrNewProcessOwnerCannotBeRecoveredByDelete() = runTest {
+        for (replacement in listOf(false, true)) {
+            val fixture = Fixture(this, currentConversationId = null)
+            fixture.hasOwner = false
+            var runId = "old"
+            coEvery { fixture.conversations.getLiveRun("conversation") } answers {
+                val captured = runId
+                mockk { every { id } returns captured }
+            }
+            fixture.onStop = {
+                if (replacement) runId = "new" else fixture.hasOwner = true
+            }
+            val results = mutableListOf<Boolean>()
+            fixture.controller.delete(fixture.origin, "conversation", onResult = results::add)
+            runCurrent()
+            assertEquals(listOf(false), results)
+            coVerify(exactly = 0) { fixture.conversations.recoverConversationRuntime(any(), any()) }
+            coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+        }
+    }
+
+    @Test
     fun idleSubagentDeletionNeverStopsAndNotifiesEveryViewer() = runTest {
         val fixture = Fixture(this)
         coEvery { fixture.conversations.getConversation("conversation") } returns
@@ -455,6 +477,7 @@ class ConversationLifecycleControllerTest {
         val executionCoordinator = ConversationExecutionCoordinator()
         val events = mutableListOf<String>()
         val stoppedTargets = mutableListOf<String>()
+        var hasOwner = true
         var onStop: suspend () -> Unit = {}
         var onRemove: () -> Unit = {}
         var onLockStart: () -> Unit = {}
@@ -489,6 +512,7 @@ class ConversationLifecycleControllerTest {
                     events += "lock-end"
                 }
             },
+            hasProcessOwner = { hasOwner },
             removeRuntime = {
                 events += "remove"
                 onRemove()

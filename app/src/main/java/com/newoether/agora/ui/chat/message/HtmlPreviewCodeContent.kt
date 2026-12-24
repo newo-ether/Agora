@@ -31,7 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -62,10 +62,10 @@ internal fun HtmlPreviewCodeContent(
     var fullScreen by remember(code) { mutableStateOf(false) }
     var revision by remember(code) { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val notify = LocalSnackbarMessage.current
     val export = rememberHtmlPreviewExport(code) {
-        notify(context.getString(R.string.html_preview_export_failed))
+        notify(resources.getString(R.string.html_preview_export_failed))
     }
     val showingPreview = preview && !searching
     ChatCodeBlockHeader(language = language, code = code, showCopy = !showingPreview, displayTitle = headerTitle, actions = {

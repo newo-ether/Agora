@@ -245,6 +245,7 @@ function ToolDetail({ item, conversationId, messageId }) {
       <div class="tool-section-label">${detail.argumentsLabel}</div>
       ${detail.arguments && html`<${ToolDocument} document=${detail.arguments} />`}
       ${detail.codeArgument && html`<${ToolCodeArgument} code=${detail.codeArgument} />`}
+      ${detail.searchProvider && html`<div class="tool-section-label search-provider">${detail.searchProvider}</div>`}
     </div>`}
     ${detail.kind === "MCP" && html`<div class="tool-mcp-meta tool-meta-row">
       <${ToolPill} text="MCP" emphasized /><${ToolPill} text=${detail.device} />

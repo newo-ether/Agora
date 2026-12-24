@@ -36,6 +36,7 @@ import kotlin.math.roundToInt
 
 /** Logical-start displacement of the painted area's centroid from its bounding-box center. */
 internal fun phoneCapsuleCentroidOffset(width: Float, height: Float, startRadius: Float, endRadius: Float): Float {
+    if (width == 0f || height == 0f) return 0f
     val scale = minOf(1f, width / (startRadius + endRadius), height / (2f * maxOf(startRadius, endRadius)))
     val start = startRadius * scale
     val end = endRadius * scale

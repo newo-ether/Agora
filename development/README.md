@@ -157,6 +157,8 @@ apply across those build boundaries.
 
 | Scope | Required module contract |
 |---|---|
+| Cross-device history and replica convergence | [cross-device-sync.md](cross-device-sync.md) |
+| CRDT sync for System Prompts, Skills, saved Memory and Active Memory | [Library integration](cross-device-sync.md#library-integration) |
 | External agent devices, existing sessions, independent Remote transport and shared chat presentation | [remote-sessions.md](remote-sessions.md) |
 | Conch/Filo encrypted network requests and client read limits | [encrypted-agent-transport.md](encrypted-agent-transport.md) |
 | Message generation, Run lifecycle, queue, tools, Compact, Regenerate, message actions/status, or Provider context | [message-generation.md](message-generation.md) |

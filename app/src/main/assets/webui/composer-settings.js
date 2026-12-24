@@ -9,7 +9,29 @@ import { sync } from "./sync.js";
 export function thinkingSummary(controls) {
   if (!controls?.displayedThinkingEnabled) return t.off;
   if (controls.displayedThinkingBudgetEnabled) return t.tokens(controls.displayedThinkingBudgetTokens);
+  if (!controls.thinkingEfforts.length) return t.on;
   return t.efforts[controls.displayedThinkingLevel] ?? controls.displayedThinkingLevel;
+}
+
+export function ThinkingMenuItem({ controls, available, pending, openTool }) {
+  const checked = !!controls?.displayedThinkingEnabled;
+  const canToggle = available && (!checked || controls.thinkingCanDisable);
+  const toggle = () => sync.setting("thinkingEnabled", !checked);
+  const glyph = icon(ICON_NEUROLOGY, "0 0 960 960");
+  const label = html`${t.thinking}<small>${thinkingSummary(controls)}</small>`;
+  if (!controls?.thinkingEfforts.length) {
+    return html`<button class="dropdown-item" role="menuitemcheckbox" aria-checked=${checked}
+      disabled=${!canToggle || pending} data-pending=${canToggle && pending} onClick=${toggle}>
+      ${glyph}<span class="tool-label">${label}</span><span class="tool-switch" data-checked=${checked}></span>
+    </button>`;
+  }
+  return html`<div class="dropdown-item tool-split" data-disabled=${!available}>
+    ${glyph}<button class="tool-label" role="menuitem" disabled=${!available} onClick=${() => openTool("thinking")}>
+      ${label}</button>
+    <button class="tool-switch" data-checked=${checked} role="menuitemcheckbox" aria-label=${t.thinking}
+      aria-checked=${checked} data-pending=${canToggle && pending} disabled=${!canToggle || pending}
+      onClick=${toggle}></button>
+  </div>`;
 }
 
 /** The native control panels' presentation; model policy and accepted values come from sync. */
@@ -48,7 +70,7 @@ export function ComposerSettings({ state, target, focusReturn, onClose }) {
           onClick=${() => sync.setting(thinking ? "thinkingEnabled" : "openAiServiceTierEnabled", !enabled, target)}></button>
       </div>
       ${thinking ? html`
-        <div class="tool-setting-body" data-disabled=${!effortAvailable}>
+        ${(controls.thinkingEfforts.length || controls.thinkingSupportsBudget) ? html`<div class="tool-setting-body" data-disabled=${!effortAvailable}>
           ${icon(ICON_NEUROLOGY, "0 0 960 960")}
           <div class="tool-setting-title"><strong>${t.thinkingEffort}</strong><span>${t.efforts[controls.thinkingEfforts[effortIndex]] ?? controls.thinkingEfforts[effortIndex] ?? ""}</span></div>
           <p>${t.effortDescription}</p>
@@ -57,7 +79,7 @@ export function ComposerSettings({ state, target, focusReturn, onClose }) {
             data-pending=${effortAvailable && !!state.pendingAction} disabled=${!editable || !effortAvailable || controls.thinkingEfforts.length < 2}
             onInput=${event => setSlider({ key: "effort", index: Number(event.currentTarget.value) })}
             onChange=${event => submit("thinkingLevel", controls.thinkingEfforts[Number(event.currentTarget.value)], controls.displayedThinkingLevel)} />
-        </div>
+        </div>` : null}
         <button class="tool-advanced" aria-expanded=${advanced} onClick=${() => setAdvanced(!advanced)}>
           ${advanced ? t.hideAdvanced : t.advanced}${icon(ICON_CHEVRON_DOWN)}</button>
         <div class="tool-budget-section" data-visible=${advanced} inert=${!advanced}>

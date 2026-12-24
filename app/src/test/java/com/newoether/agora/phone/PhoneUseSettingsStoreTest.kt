@@ -32,7 +32,7 @@ class PhoneUseSettingsStoreTest {
         try {
             val store = PhoneUseSettingsStore(preferences)
             assertEquals(PhoneUseSettings(), store.values.first())
-            assertEquals(5, store.values.first().maxScreenshots)
+            assertEquals(1, store.values.first().maxScreenshots)
             store.setMaxScreenshots(11)
             store.setEnabled(true)
             store.setMode("shizuku")
@@ -80,7 +80,7 @@ class PhoneUseSettingsStoreTest {
                 assertEquals(input, preferences.data.first()[screenshotKey])
             }
             preferences.edit { it.remove(screenshotKey) }
-            assertEquals(beforeLimitChanges.copy(maxScreenshots = 5), reopened.values.first())
+            assertEquals(beforeLimitChanges.copy(maxScreenshots = 1), reopened.values.first())
 
             reopened.setMaxScreenshots(16)
             reopened.setMaxScreenshots(PHONE_MAX_SCREENSHOTS_UNLIMITED)

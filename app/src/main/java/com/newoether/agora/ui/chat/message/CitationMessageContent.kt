@@ -75,6 +75,8 @@ import com.newoether.agora.ui.chat.caseInsensitiveMatchRanges
 import com.newoether.agora.ui.components.SmoothBottomSheet
 import com.newoether.agora.ui.components.rememberSmoothBottomSheetState
 import com.newoether.agora.ui.theme.ChatType
+import com.newoether.agora.ui.theme.WithChatFontSize
+import com.newoether.agora.ui.theme.WithUiFontSize
 
 internal const val CITATION_CAPSULE_TONAL_ELEVATION_DP = 2
 internal const val CITATION_CAPSULE_FOREGROUND_ALPHA = 0.7f
@@ -194,7 +196,7 @@ internal fun CitationInlineContentHost(
     projection: CitationMarkdownProjection?,
     onActivate: (List<CitationRecord>) -> Unit,
     content: @Composable () -> Unit,
-) {
+) = WithChatFontSize {
     val inlineFadeStateByPrimarySource = remember {
         mutableMapOf<String, Animatable<Float, AnimationVector1D>>()
     }
@@ -600,27 +602,31 @@ internal fun CitationSourceDetailDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(source.title) },
+        title = { WithUiFontSize { Text(source.title) } },
         text = {
-            Column {
-                source.fileName?.let {
-                    Text("${stringResource(R.string.citation_source_file)}: $it")
-                }
-                source.location?.let {
-                    Text("${stringResource(R.string.citation_source_location)}: $it")
-                }
-                source.excerpt?.takeIf(String::isNotBlank)?.let {
-                    Text(
-                        text = it,
-                        modifier = Modifier.padding(top = 8.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            WithUiFontSize {
+                Column {
+                    source.fileName?.let {
+                        Text("${stringResource(R.string.citation_source_file)}: $it")
+                    }
+                    source.location?.let {
+                        Text("${stringResource(R.string.citation_source_location)}: $it")
+                    }
+                    source.excerpt?.takeIf(String::isNotBlank)?.let {
+                        Text(
+                            text = it,
+                            modifier = Modifier.padding(top = 8.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.ok))
+            WithUiFontSize {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.ok))
+                }
             }
         },
     )

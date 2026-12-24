@@ -6,9 +6,15 @@ The composer also offers provider-hosted search where supported. **OpenAI Search
 
 ## Providers
 
-Agora supports Brave, Kagi, Serper, Tavily, Exa, SearXNG, and DuckDuckGo. Most require credentials; SearXNG requires the instance URL. DuckDuckGo and Exa answer without an API key: DuckDuckGo is the default best-effort scraper, and Exa has a keyless public MCP endpoint.
+Agora supports Brave, Kagi, Serper, Tavily, Exa, DeepSeek, SearXNG, and DuckDuckGo. Most require credentials; SearXNG requires the instance URL. DuckDuckGo and Exa answer without an API key: DuckDuckGo is the default best-effort scraper, and Exa has a keyless public MCP endpoint.
 
 Web search is enabled by default. The default result count is 5 and can be set from 1–10.
+
+## DeepSeek
+
+DeepSeek uses DeepSeek's standalone Search API (`https://api.deepseek.com/v1/tools/search`) and requires a DeepSeek API key from [platform.deepseek.com](https://platform.deepseek.com/api_keys). Enter that key under **Settings → Web Search**; it is separate from any DeepSeek model-provider credential or DeepSeek Account sign-in.
+
+Because this is a generic Web Search provider, it works with any chat model. The composer's **DeepSeek Search** switch is a separate provider-hosted server tool available only on DeepSeek models. DeepSeek bills successful Search API requests; see [DeepSeek's Search & Fetch guide](https://api-docs.deepseek.com/guides/search/) for pricing and query operators.
 
 ## Exa
 

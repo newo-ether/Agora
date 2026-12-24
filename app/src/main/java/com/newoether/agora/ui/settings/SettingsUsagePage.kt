@@ -115,7 +115,7 @@ fun SettingsUsagePage(viewModel: ChatViewModel, onBack: () -> Unit) {
     // Entry and every ledger write while the page is open reload the rows.
     LaunchedEffect(revision) { viewModel.dataControl.refreshUsage() }
 
-    val locale = Locale.getDefault()
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val compact = remember(locale) { CompactDecimalFormat.getInstance(locale, CompactDecimalFormat.CompactStyle.SHORT) }
     fun count(value: Long): String = compact.format(value)
     fun percent(value: Double): String = String.format(locale, "%.1f%%", value * 100)

@@ -1,28 +1,63 @@
-# Agora 用户手册
+---
+title: 用户手册
+hide:
+  - navigation
+---
 
-Agora 是 Android 客户端，可以使用 API Key、受支持的账号登录方式或本地模型。普通对话保存在设备上。[远程会话](conversations.md#remote)连接运行 Filo 的电脑。
+<div class="manual" markdown="1">
 
-## 开始使用
+# 用户手册 { #agora }
 
-- [快速开始](getting-started.md)
-- [提供商](provider.md)与[模型](models.md)
-- [对话](conversations.md)
-- [上下文与 Compact](context.md)
-- [隐私与安全](privacy.md)
+<div class="actions" markdown="1">
 
-## 生成与提示
+[快速开始 :material-arrow-right:](getting-started.md){ .start }
+[常见问题](faq.md){ .faq }
 
-- [生成参数](generation.md)
-- [标题生成](title-generation.md)
-- [图像转录](transcription.md)
-- [图像生成](image-generation.md)
-- [系统提示词](system-prompts.md)
+</div>
 
-## 扩展与数据
+## 开始使用 { #_1 }
 
-- [代理工具](tools.md)、[MCP](mcp.md)、[自动化](automation.md)
-- [网络搜索](web-search.md)、[远程 Shell](shell.md)、[沙盒](sandbox.md)
-- [对话搜索](search.md)、[嵌入 / RAG](embedding.md)、[记忆](memory.md)、[技能](skills.md)
-- [本地模型](local-model.md)、[PDF 导入](pdf-import.md)、[导入与导出](import-export.md)
+- [:agora-api: API 提供商](provider.md)
+- [:agora-layers: 模型管理](models.md)
+- [:agora-chat: 对话](conversations.md)
+- [:agora-memory: 上下文与 Compact](context.md)
+- [:agora-verified-user: 隐私与安全](privacy.md)
 
-使用[外观](appearance.md)、[语言](language.md)和[网络代理](proxy.md)调整设备级行为。
+## 生成与提示 { #_2 }
+
+- [:agora-tune: 生成参数](generation.md)
+- [:agora-psychology: 系统提示词](system-prompts.md)
+- [:agora-edit: 标题生成](title-generation.md)
+- [:agora-image-search: 图像转录](transcription.md)
+- [:agora-add-photo-alternate: 图像生成](image-generation.md)
+
+## 扩展与工具 { #_3 }
+
+- [:agora-build: 工具调用](tools.md)
+- [:agora-mcp: MCP 服务器](mcp.md)
+- [:agora-repeat: 自动化](automation.md)
+- [:agora-language: 网络搜索](web-search.md)
+- [:agora-terminal: 远程 Shell / Conch](shell.md)
+- [:agora-terminal: 沙盒](sandbox.md)
+- [:agora-devices: Filo 远程会话](conversations.md#remote)
+
+## 知识与数据 { #knowledge }
+
+- [:agora-search: 对话搜索](search.md)
+- [:agora-layers: 嵌入与 RAG](embedding.md)
+- [:agora-description: 记忆与缓存](memory.md)
+- [:agora-extension: 技能](skills.md)
+- [:agora-attach-file: PDF 导入](pdf-import.md)
+- [:agora-storage: 导入与导出](import-export.md)
+
+## 设备与应用 { #device }
+
+- [:agora-local-model: 本地模型](local-model.md)
+- [:agora-palette: 外观](appearance.md)
+- [:agora-translate: 语言](language.md)
+- [:agora-lan: 网络代理](proxy.md)
+- [:agora-info: 关于 Agora](about.md)
+
+普通对话保存在当前设备上。[远程会话](conversations.md#remote)连接运行 Filo 的电脑。缺少译文时显示英文原文。
+
+</div>

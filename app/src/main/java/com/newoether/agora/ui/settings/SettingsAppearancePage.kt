@@ -40,7 +40,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.data.repository.setCodeBlockFontSizeSp
 import com.newoether.agora.model.ToolCallDisplayModes
 import com.newoether.agora.model.ThinkingSegmentDisplayModes
 import com.newoether.agora.ui.theme.ColorSchemePreset
@@ -362,6 +361,8 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 }
                 )
 
+                SidebarWidthSettingsGroup(viewModel.settings)
+
                 // ── Motion & Feedback ──
                 SettingsGroup(
                     title = stringResource(R.string.appearance_motion_feedback),
@@ -501,7 +502,8 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         add {
                             CodeBlockFontSizeSlider(
                                 value = codeBlockFontSizeSp,
-                                onValueChange = viewModel.settings::setCodeBlockFontSizeSp,
+                                readCurrent = viewModel.settings.fontScales::currentCodeBlockFontSizeSp,
+                                onValueChange = viewModel.settings.fontScales::setCodeBlockFontSizeSp,
                             )
                         }
                         add {
@@ -692,6 +694,8 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 SettingsGroup(
                     title = stringResource(R.string.font_title),
                     items = buildList {
+                        add { UiFontSizeSlider(viewModel.settings) }
+                        add { ChatFontSizeSlider(viewModel.settings) }
                         add {
                             var expanded by remember { mutableStateOf(false) }
                             val selectedLabel = when (fontPreference) {

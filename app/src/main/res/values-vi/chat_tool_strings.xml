@@ -118,7 +118,7 @@
     <string name="tool_executed_shell">Đã thực thi: %1$s (%2$d byte)</string>
     <string name="tool_executed_no_output">Đã thực thi: %1$s (không có đầu ra)</string>
     <string name="tool_read_file_failed">Đọc tệp thất bại</string>
-    <string name="crash_log_label">Nhật ký sự cố</string>
+    <string name="crash_log_label">Chi tiết báo cáo</string>
     <string name="message_info">Thông tin tin nhắn</string>
     <string name="time_with_label">Thời gian: %1$s</string>
     <string name="model_with_label">Mô hình: %1$s</string>

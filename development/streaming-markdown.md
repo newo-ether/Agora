@@ -575,8 +575,8 @@ system bars, and leaving full screen or closing the player restores both.
 Markdown links are tappable in Agora-owned messages. `http://`, `https://` and `mailto:` leave
 through the platform handler. `/home/agora/…` and `shell://Local Sandbox/home/agora/…` resolve under
 the sandbox home; `/mnt/shared/…`, `/storage/emulated/0/…` and `/storage/self/primary/…` resolve to
-shared storage only while all-files access is granted, and otherwise the tap explains the missing
-permission. Bare paths written in prose follow the same rules, ending at whitespace, brackets or
+shared storage in the F-Droid build only while access is granted. F-Droid explains a missing
+permission. Play reports the target as unavailable without directing the user to grant permission. Bare paths written in prose follow the same rules, ending at whitespace, brackets or
 sentence punctuation. Images and videos open in the in-app viewer and player through the app
 FileProvider; other files open through the system chooser. `file:`, `content:`, `intent:`,
 `javascript:` and paths outside those roots stay inert. A tap counts only within touch slop and is
@@ -615,9 +615,12 @@ their own images.
 
 Android bounds the preview for extreme user text. Beyond 8,192 UTF-16 units or a bounded
 measurement overflowing two screens, 4,096 pixels or 100 lines, show a bounded excerpt and
-Read Full Message. Both this action and the long-press Select Text action open the same Select Text
-sheet. Its body lays out lazy blocks, preserves UTF-16 offsets, surrogate pairs
-and CRLF, and opens at the active search match. Copy uses the original text. This path avoids
+Read Full Message. Reuse the collapsed Expand preview's 320 dp cap, 64 dp fade and physical-left
+capsule overlay. Keep the label clear even when it wraps. Both this action and the long-press
+Select Text action open the same Select Text
+sheet. Selectable text follows the header divider directly, with no search or copy toolbar.
+Its lazy blocks preserve UTF-16 offsets, surrogate pairs and CRLF, and open at the active
+conversation search match. The message menu's Copy action uses the original text. This path avoids
 creating a full-height offscreen layer. The following inline disclosure rules cover ordinary bodies.
 
 Only native and WebUI user-message bodies taller than 320 dp/px start with a collapsed viewport.

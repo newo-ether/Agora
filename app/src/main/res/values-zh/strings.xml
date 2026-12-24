@@ -86,6 +86,8 @@
     <string name="about_developer_name">Newo Ether · 独立开发者</string>
     <string name="about_website">官网</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">赞助</string>
+    <string name="about_sponsor_unavailable">GitHub Sponsors 暂未开放。</string>
     <string name="about_issue_tracker">问题追踪</string>
     <string name="about_contribute">参与贡献</string>
     <string name="about_privacy_policy">隐私政策</string>
@@ -313,10 +315,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">Agora 意外退出</string>
-    <string name="crash_message">很抱歉。您可以通过发送匿名崩溃报告来帮助修复此问题。</string>
+    <string name="crash_message">要发送报告帮助修复这次崩溃吗？</string>
     <string name="crash_submit">提交报告</string>
     <string name="crash_dismiss">不发送</string>
-    <string name="crash_privacy_note">仅向 newoether.com 发送崩溃日志，不收集任何其他信息。</string>
+    <string name="crash_privacy_note">确认后将向 newoether.com 发送崩溃日志、事件及时间、应用和 Android 版本、设备型号。</string>
     <string name="crash_submitted">崩溃报告已发送，谢谢！</string>
     <string name="context_title">上下文</string>
     <string name="context_desc">上下文管理</string>
@@ -658,4 +660,8 @@
     <string name="automation_channel_name">自动化</string>
     <string name="media_play_content_description">播放</string>
     <string name="provider_api_key_label">%1$s API 密钥</string>
+    <string name="opencode_account_desc">在浏览器中使用 OpenCode Go 订阅登录。</string>
+    <string name="opencode_sign_in_error">无法登录 OpenCode Go，请重试。</string>
+    <string name="opencode_sign_in_expired">授权已过期，请重新登录。</string>
+    <string name="opencode_device_code">输入验证码 %1$s</string>
 </resources>

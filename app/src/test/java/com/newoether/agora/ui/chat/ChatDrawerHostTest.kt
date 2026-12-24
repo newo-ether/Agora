@@ -10,18 +10,18 @@ import org.junit.Test
 
 class ChatDrawerHostTest {
     @Test
-    fun drawerWidthIsBoundedByScreenAndMaximum() {
-        assertEquals(320.dp, drawerWidthFor(320.dp))
-        assertEquals(DRAWER_MAX_WIDTH, drawerWidthFor(DRAWER_MAX_WIDTH))
-        assertEquals(DRAWER_MAX_WIDTH, drawerWidthFor(1200.dp))
+    fun drawerWidthIsBoundedByScreenAndPreference() {
+        assertEquals(220.dp, drawerWidthFor(220.dp, 240.dp))
+        assertEquals(240.dp, drawerWidthFor(320.dp, 240.dp))
+        assertEquals(360.dp, drawerWidthFor(1200.dp, 360.dp))
     }
 
     @Test
-    fun sideBySideModeUsesStrictCombinedWidthThreshold() {
-        val threshold = DRAWER_MAX_WIDTH + CHAT_APP_WIDTH_THRESHOLD
-
-        assertFalse(usesSideBySideDrawer(threshold))
-        assertTrue(usesSideBySideDrawer(threshold + 1.dp))
+    fun sideBySideModeLeavesRoomForChatAtEitherWidth() {
+        assertFalse(usesSideBySideDrawer(840.dp, 240.dp))
+        assertTrue(usesSideBySideDrawer(841.dp, 240.dp))
+        assertFalse(usesSideBySideDrawer(841.dp, 360.dp))
+        assertTrue(usesSideBySideDrawer(961.dp, 360.dp))
     }
 
     @Test
@@ -68,9 +68,6 @@ class ChatDrawerHostTest {
         val effects = source("ui/chat/ChatAppInteractionEffects.kt")
         val topBar = source("ui/chat/ChatTopBar.kt")
 
-        assertTrue(host.contains("internal val DRAWER_MAX_WIDTH = 360.dp"))
-        assertTrue(host.contains("internal val CHAT_APP_WIDTH_THRESHOLD = 600.dp"))
-        assertTrue(host.contains("screenWidth > DRAWER_MAX_WIDTH + CHAT_APP_WIDTH_THRESHOLD"))
         assertTrue(host.contains("if (drawerEnabled && !sideBySide)"))
         // A touch during the settle animation must catch the drawer instead of losing every frame
         // to the animation that keeps writing the offset.

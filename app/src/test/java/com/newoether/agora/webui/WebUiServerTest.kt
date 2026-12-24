@@ -29,6 +29,7 @@ import org.junit.Test
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.PreferencesSerializer
@@ -182,8 +183,11 @@ class WebUiServerTest {
 
     @Test
     fun syncRefusesTheUpgradeWithoutASessionOrFromAnotherOrigin() {
-        var served = 0
-        webUi(syncSession = { _, _, _ -> served++ }) { _ ->
+        val served = AtomicInteger()
+        webUi(syncSession = { _, _, send ->
+            served.incrementAndGet()
+            send("ready")
+        }) { _ ->
             val sockets = createClient { install(ClientWebSockets) }
             val anonymous = runCatching { sockets.webSocket("/api/sync") {} }
             assertTrue(anonymous.isFailure)
@@ -196,15 +200,19 @@ class WebUiServerTest {
                 }) {}
             }
             assertTrue(crossSite.isFailure)
-            assertEquals(0, served)
+            assertEquals(0, served.get())
             // The same browser from its own origin is let through.
             sockets.webSocket("/api/sync", request = {
                 header(HttpHeaders.Cookie, "${WebUiServer.SESSION_COOKIE}=$token")
                 header(HttpHeaders.Host, "192.168.1.5:8686")
                 header(HttpHeaders.Origin, "http://192.168.1.5:8686")
-            }) {}
+            }) {
+                // Keep the client alive until the server has actually entered the session.
+                val ready = withTimeout(5_000) { incoming.receive() }
+                assertEquals("ready", (ready as Frame.Text).readText())
+            }
         }
-        assertEquals(1, served)
+        assertEquals(1, served.get())
     }
 
     @Test

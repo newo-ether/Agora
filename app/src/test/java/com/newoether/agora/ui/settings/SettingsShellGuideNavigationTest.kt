@@ -9,7 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -64,11 +64,11 @@ class SettingsShellGuideNavigationTest {
             Job().apply { complete() }
         }
         compose.setContent {
-            val context = LocalContext.current
+            val resources = LocalResources.current
             strings = listOf(
                 R.string.back, R.string.save, R.string.unsaved_changes_discard,
                 R.string.documentation, R.string.shell_add_device,
-            ).associateWith { context.getString(it) }
+            ).associateWith { resources.getString(it) }
             CompositionLocalProvider(
                 LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = true),
                 LocalSettingsScrollRetention provides retention,

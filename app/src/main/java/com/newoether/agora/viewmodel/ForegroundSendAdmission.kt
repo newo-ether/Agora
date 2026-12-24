@@ -16,6 +16,7 @@ internal data class ForegroundSendTarget(
     val newChatEntryId: Long?,
     val modelId: String,
     val newChatWorkspace: NewChatWorkspaceSnapshot? = null,
+    val onFirstInput: (suspend (String) -> Unit)? = null,
 ) {
     init {
         require(ownerId.isNotBlank())

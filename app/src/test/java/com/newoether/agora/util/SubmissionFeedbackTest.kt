@@ -8,6 +8,7 @@ import com.newoether.agora.data.SettingsManager
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
+import java.io.File
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +69,69 @@ class SubmissionFeedbackTest {
         assertEquals("1", json.getString("appVersion"))
         assertEquals("sample-v1", result.message?.id)
         assertFalse(CrashReporter.submit("invalid", "org.example.mobile").accepted)
+    }
+
+    @Test fun anonymousCaptureKeepsFramesButDropsPathsMessagesAndFreeFormNotes() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val cause = IOException("private response")
+        val error = IllegalStateException("private prompt", cause)
+        error.stackTrace = arrayOf(StackTraceElement("example.Job", "send", "/private/Job.kt", 42))
+        error.addSuppressed(IOException("private secret"))
+        cause.initCause(error)
+        CrashReporter.note("generate provider=private")
+        CrashReporter.note("private filename")
+        CrashReporter.note("FGS.acquire owners=2")
+        try {
+            CrashReporter.writeReport(context, error)
+            val raw = File(context.filesDir, "crash/pending.json").readText()
+            assertFalse(raw.contains("private"))
+            val preview = requireNotNull(CrashReporter.pendingReport(context))
+            assertFalse(preview.contains("private"))
+            var sent = ""
+            respond(200, payload) { sent = it }
+            assertTrue(CrashReporter.submit(preview, context.packageName).accepted)
+            assertFalse(sent.contains("private"))
+            assertEquals(CrashReporter.submissionPayload(preview, context.packageName), sent)
+            val report = JSONObject(sent)
+            for (field in listOf("packageName", "appVersion", "versionCode", "androidApi", "androidRelease", "device", "ts")) {
+                assertTrue(report.has(field))
+            }
+            val trace = report.getString("trace")
+            assertTrue(trace.contains("java.lang.IllegalStateException"))
+            assertTrue(trace.contains("example.Job.send(SourceFile:42)"))
+            assertTrue(trace.contains("Caused by: java.io.IOException"))
+            assertTrue(report.getJSONArray("breadcrumbs").toString().contains("FGS.acquire"))
+            assertFalse(report.has("traceFormat"))
+        } finally {
+            CrashReporter.clear(context)
+        }
+    }
+
+    @Test fun legacyCrashMessagesAndProviderNamesNeverReachPreviewOrSubmission() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val raw = JSONObject()
+            .put("trace", "java.io.IOException: /private/file\n\tat private.injected(Test.kt:1)")
+            .put("breadcrumbs", org.json.JSONArray().put("123 generate provider=private"))
+            .put("extra", "private")
+            .toString()
+        val pending = File(context.filesDir, "crash/pending.json")
+        pending.parentFile!!.mkdirs()
+        pending.writeText(raw)
+        try {
+            val preview = requireNotNull(CrashReporter.pendingReport(context))
+            assertFalse(preview.contains("private"))
+            assertEquals("java.io.IOException", JSONObject(preview).getString("trace"))
+            for (input in listOf(raw, preview)) {
+                var sent = ""
+                respond(200, payload) { sent = it }
+                assertTrue(CrashReporter.submit(input, context.packageName).accepted)
+                assertFalse(sent.contains("private"))
+                assertEquals("java.io.IOException", JSONObject(sent).getString("trace"))
+            }
+            assertEquals(raw, pending.readText())
+        } finally {
+            CrashReporter.clear(context)
+        }
     }
 
     @Test fun messageClaimsAreAtomicAcrossOwnersAndSurvivePortableSettingsReset() = runBlocking {

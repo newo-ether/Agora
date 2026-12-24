@@ -9,8 +9,8 @@ import { t } from "./i18n.js";
 import { icon, ICON_ADD, ICON_ARROW_UPWARD, ICON_EXPAND_ALL, ICON_COLLAPSE_ALL, ICON_MORE_VERT, ICON_STOP, ICON_CHECK, ICON_CLOSE, ICON_ATTACH_FILE, ICON_BUILD } from "./icons.js";
 import { sync } from "./sync.js";
 import { ChatToolsRow } from "./tools-row.js";
-import { ComposerSettings, thinkingSummary } from "./composer-settings.js";
-import { ICON_NEUROLOGY, ICON_MEMORY, ICON_SPEED, ICON_TERMINAL, ICON_LANGUAGE, ICON_COMPRESS, ICON_TUNE, ICON_GOOGLE, ICON_OPENAI } from "./icons.js";
+import { ComposerSettings, ThinkingMenuItem } from "./composer-settings.js";
+import { ICON_MEMORY, ICON_SPEED, ICON_TERMINAL, ICON_LANGUAGE, ICON_COMPRESS, ICON_TUNE, ICON_GOOGLE, ICON_OPENAI, ICON_DEEPSEEK } from "./icons.js";
 import { ICON_IMAGE, ICON_VIDEO } from "./icons.js";
 
 /** The phone's `contextUsagePercent`: whole percent of the window already used, reserve excluded. */
@@ -108,7 +108,8 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
   const capabilityAvailable = settingsAvailable && !controls?.lowContextModeEnabled;
   const capabilityEnabled = capabilityAvailable && !state.pendingAction;
   const validPanel = toolPanel && toolPanel.connectionId === state.connectionId && toolPanel.seq === state.composer?.seq &&
-    !!controls && (toolPanel.kind === "thinking" || (controls.openAiServiceTierAvailable && state.composer.modelValid));
+    !!controls && (toolPanel.kind === "thinking" ? controls.thinkingEfforts.length > 0 :
+      controls.openAiServiceTierAvailable && state.composer.modelValid);
   useEffect(() => { setToolsOpen(false); setToolPanel(null); setEditor(null); setContextOpen(false); }, [state.openId, state.connectionId]);
   useEffect(() => { setToolsSheet(null); }, [state.openId, state.connectionId, state.composer?.seq]);
   useEffect(() => { if (!contextReady) setContextOpen(false); }, [contextReady]);
@@ -299,12 +300,16 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
   // (`menuAnchor(enabled = true)`); only the items inside its menu carry their own gates.
   const editable = composerReady && phase === "IDLE";
   useEffect(() => { setAddOpen(false); }, [state.openId, state.connectionId]);
+  const [delivery, setDelivery] = useState(null);
+  const changing = editable && delivery && delivery.connectionId === state.connectionId &&
+    delivery.seq === state.composer?.seq && attachments.find(a => a.canChange && a.id === delivery.id);
+  const deliveryBlocked = attachments.some(a => a.blocked);
   const viewedId = viewer?.file?.id ?? viewer?.items?.[viewer.index]?.id;
   const currentViewer = viewer && viewer.connectionId === state.connectionId && viewer.seq === state.composer?.seq &&
     attachments.some(a => a.id === viewedId && !a.unavailable);
   useEffect(() => { if (viewer && !currentViewer) setViewer(null); }, [viewer, currentViewer]);
-  const pending = state.connected && phase === "IDLE" && (attachments.find(a => a.type === "pdf" && a.state === "PROCESSING" && a.pageCount > 0 && a.selectedPages == null)
-    ?? attachments.find(a => a.type === "video" && a.state === "PROCESSING" && a.staged && a.frameCount == null));
+  const pending = state.connected && phase === "IDLE" && (attachments.find(a => a.storage !== "LOCAL_SANDBOX_PENDING" && a.type === "pdf" && a.state === "PROCESSING" && a.pageCount > 0 && a.selectedPages == null)
+    ?? attachments.find(a => a.storage !== "LOCAL_SANDBOX_PENDING" && a.type === "video" && a.state === "PROCESSING" && a.staged && a.frameCount == null));
   function choose(kind) {
     const node = picker.current;
     pickerTarget.current = { target: sync.attachmentTarget(), forced: state.composer?.sandboxAttachments ? "sandbox" : kind === "videos" ? "video" : kind === "files" ? null : "image" };
@@ -324,10 +329,11 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
   }
   const actionable = composerReady && !admitted.length && !pendingPastes.some(item => item.uploading || item.queued) && !state.pendingAction && !state.composer.stopping &&
     !["loading", "failed", "deleted"].includes(state.openStatus) &&
-    (waiting || (phase === "IDLE" && (stop || ((state.text.trim() || attachments.length || canDrain) && state.composer.modelValid))));
+    (waiting || (phase === "IDLE" && (stop || ((state.text.trim() || attachments.length || canDrain) && !deliveryBlocked && state.composer.modelValid))));
   function submit() {
     if (actionable) {
       if (stop && !busy) sync.stopGeneration();
+      else if (!waiting && state.openId == null && state.composer.newChatSync?.review) sync.notify(t.reviewSync);
       else sync.submit();
     }
   }
@@ -595,9 +601,10 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
         </div>
         <div class="composer-input-clip" ref=${inputClip}>
         <div class="composer-input-content" ref=${inputContent}>
+        ${deliveryBlocked && html`<div role="status" class="delivery-warning">${t.resolveMode}</div>`}
         ${tiles.length > 0 && html`<div class="attachment-row edge-fade-x" aria-label=${t.attachments}>
           ${tiles.map(a => html`<${AttachmentTile} key=${`${state.connectionId}:${state.composer?.seq}:${a.id}`}
-            attachment=${a} editable=${editable} onPreview=${() => preview(a)} />`)}
+            attachment=${a} editable=${editable} onDelivery=${() => setDelivery({ connectionId: state.connectionId, seq: state.composer?.seq, id: a.id })} onPreview=${() => preview(a)} />`)}
         </div>`}
         <input class="attachment-input" type="file" ref=${picker} onChange=${event => {
           const captured = pickerTarget.current;
@@ -732,13 +739,7 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
         ${controls?.showLowContextMode && html`<button class="dropdown-item" role="menuitemcheckbox" aria-checked=${controls.lowContextModeEnabled}
           data-pending=${settingsAvailable && !!state.pendingAction} disabled=${!settingsEditable} onClick=${() => sync.setting("lowContextModeEnabled", !controls.lowContextModeEnabled)}>
           ${icon(ICON_MEMORY)}<span class="tool-label">${t.lowContext}</span><span class="tool-switch" data-checked=${controls.lowContextModeEnabled}></span></button>`}
-        <div class="dropdown-item tool-split" data-disabled=${!settingsAvailable}>
-          ${icon(ICON_NEUROLOGY, "0 0 960 960")}<button class="tool-label" role="menuitem" disabled=${!settingsAvailable} onClick=${() => openTool("thinking")}>
-            ${t.thinking}<small>${thinkingSummary(controls)}</small></button>
-          <button class="tool-switch" data-checked=${!!controls?.displayedThinkingEnabled} role="menuitemcheckbox" aria-label=${t.thinking}
-            aria-checked=${!!controls?.displayedThinkingEnabled} data-pending=${settingsAvailable && !!state.pendingAction && (controls?.thinkingCanDisable || !controls?.displayedThinkingEnabled)} disabled=${!settingsEditable || (!controls?.thinkingCanDisable && controls?.displayedThinkingEnabled)}
-            onClick=${() => sync.setting("thinkingEnabled", !controls.displayedThinkingEnabled)}></button>
-        </div>
+        <${ThinkingMenuItem} controls=${controls} available=${settingsAvailable} pending=${!!state.pendingAction} openTool=${openTool} />
         ${controls?.isGemini && [["codeExecutionEnabled", t.codeExecution, ICON_TERMINAL], ["googleSearchEnabled", t.googleSearch, ICON_GOOGLE]].map(([key, label, path]) => html`
           <button class="dropdown-item provider-capability" role="menuitemcheckbox" aria-checked=${controls[key]} data-pending=${capabilityAvailable && !!state.pendingAction} disabled=${!capabilityEnabled} onClick=${() => sync.setting(key, !controls[key])}>
             ${icon(path)}<span class="tool-label">${label}</span><small class="provider-badge">Gemini</small><span class="tool-switch" data-checked=${controls[key]}></span></button>`)}
@@ -748,10 +749,10 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
           <button class="tool-switch" data-checked=${controls.openAiServiceTierEnabled} role="menuitemcheckbox" aria-label=${t.serviceTier}
             aria-checked=${controls.openAiServiceTierEnabled} data-pending=${capabilityAvailable && !!state.pendingAction} disabled=${!capabilityEnabled} onClick=${() => sync.setting("openAiServiceTierEnabled", !controls.openAiServiceTierEnabled)}></button>
         </div>`}
-        ${[["openAiWebSearchAvailable", "openAiWebSearchEnabled", deepSeek ? t.deepSeekSearch : t.openAiSearch, deepSeek ? ICON_LANGUAGE : ICON_OPENAI], ["webSearchAvailable", "webSearchEnabled", t.webSearch, ICON_LANGUAGE], ["shellAvailable", "shellEnabled", t.shell, ICON_TERMINAL]]
+        ${[["openAiWebSearchAvailable", "openAiWebSearchEnabled", deepSeek ? t.deepSeekSearch : t.openAiSearch, deepSeek ? ICON_DEEPSEEK : ICON_OPENAI], ["webSearchAvailable", "webSearchEnabled", t.webSearch, ICON_LANGUAGE], ["shellAvailable", "shellEnabled", t.shell, ICON_TERMINAL]]
           .filter(([available]) => controls?.[available] && (available !== "openAiWebSearchAvailable" || state.composer.modelValid)).map(([, key, label, path]) => html`
           <button class=${`dropdown-item${key === "openAiWebSearchEnabled" ? " provider-capability" : ""}`} role="menuitemcheckbox" aria-checked=${controls[key]} data-pending=${capabilityAvailable && !!state.pendingAction} disabled=${!capabilityEnabled} onClick=${() => sync.setting(key, !controls[key])}>
-            ${icon(path)}<span class="tool-label">${label}</span>${key === "openAiWebSearchEnabled" && html`<small class="provider-badge">${deepSeek ? "DeepSeek" : "OpenAI"}</small>`}<span class="tool-switch" data-checked=${controls[key]}></span></button>`)}
+            ${icon(path, "0 0 24 24", path === ICON_DEEPSEEK ? "evenodd" : null)}<span class="tool-label">${label}</span>${key === "openAiWebSearchEnabled" && html`<small class="provider-badge">${deepSeek ? "DeepSeek" : "OpenAI"}</small>`}<span class="tool-switch" data-checked=${controls[key]}></span></button>`)}
         <button class="dropdown-item" role="menuitem" disabled=${!composerReady} onClick=${openSessionTools}>${icon(ICON_BUILD)}<span>${t.tools}</span></button>
         <button class="dropdown-item" role="menuitem" disabled=${!compactAvailable} onClick=${() => openEditor("compact")}>${icon(ICON_COMPRESS)}<span>${t.compact}</span></button>
         <button class="dropdown-item" role="menuitem" disabled=${!settingsAvailable || !state.composer.advanced} onClick=${() => openEditor("advanced")}>${icon(ICON_TUNE)}<span>${t.advanced}</span></button>
@@ -762,6 +763,8 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
         state=${state} target=${toolPanel} focusReturn=${toolsButton} onClose=${() => setToolPanel(null)} />`}
       ${validEditor && !retainedTools && html`<${ConversationEditor} key=${`${editor.connectionId}:${editor.seq}:${editor.kind}`} MoreMenu=${MoreMenu}
         editor=${editor} state=${state} focusReturn=${toolsButton} onClose=${() => setEditor(null)} />`}
+      ${!pending && changing && html`<${AttachmentEditor} key=${"delivery:" + changing.id} attachment=${changing} editable=${editable}
+        onClose=${() => setDelivery(null)} />`}
       ${pending && html`<${AttachmentEditor} key=${`${state.connectionId}:${state.composer.seq}:${pending.id}`} attachment=${pending} editable=${editable}
         onPreview=${index => setViewer({ ...sync.attachmentTarget(), items: Array.from({ length: pending.pagePreviewCount }, (_, i) => ({ ...pending, kind: "page", index: i })), index })} />`}
       ${currentViewer && html`<${AttachmentViewer} viewer=${viewer}

@@ -1,15 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29" />
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29"
-        tools:replace="android:maxSdkVersion" />
 
     <!-- Phone Use only ships in this flavor: the Play build is not allowed the accessibility,
          overlay, screen-timeout and package-inspection surface it needs. -->
@@ -19,12 +11,23 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <!-- Optional /mnt/shared mount. Attachments selected through the picker need no broad grant. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+
     <queries>
+        <intent>
+            <action android:name="android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" />
+            <data android:scheme="package" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION" />
+        </intent>
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
 
-    <!-- Android 10 has no MANAGE_EXTERNAL_STORAGE API. Keep full shared-storage access available
-         there only in the F-Droid sandbox flavor; Android 11+ uses the explicit all-files grant. -->
+    <!-- Android 10 requires legacy storage for the optional shared mount. -->
     <application android:requestLegacyExternalStorage="true">
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

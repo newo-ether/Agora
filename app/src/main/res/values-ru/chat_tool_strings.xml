@@ -115,7 +115,7 @@
     <string name="tool_executed_shell">Выполнено: %1$s (%2$d байт)</string>
     <string name="tool_executed_no_output">Выполнено: %1$s (нет вывода)</string>
     <string name="tool_read_file_failed">Не удалось прочитать файл</string>
-    <string name="crash_log_label">Журнал сбоев</string>
+    <string name="crash_log_label">Детали отчёта</string>
     <string name="message_info">Сведения о сообщении</string>
     <string name="time_with_label">Время: %1$s</string>
     <string name="model_with_label">Модель: %1$s</string>

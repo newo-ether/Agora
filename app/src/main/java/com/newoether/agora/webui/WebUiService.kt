@@ -22,7 +22,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 /**
  * Keeps the process alive while the WebUI server runs. It is a specialUse foreground service
@@ -53,8 +52,8 @@ class WebUiService : Service() {
                 return@launch
             }
             controller = webUi
-            launch { webUi.status.collectLatest(::render) }
             webUi.startServer()
+            webUi.status.collectLatest(::render)
         }
     }
 
@@ -69,8 +68,8 @@ class WebUiService : Service() {
     }
 
     override fun onDestroy() {
-        // Release the port before the process may be reused; stop() is bounded by its timeout.
-        controller?.let { runBlocking { it.stopServer() } }
+        // The process owner serializes this stop ahead of a later Service start.
+        controller?.stopServer()
         scope.cancel()
         super.onDestroy()
     }

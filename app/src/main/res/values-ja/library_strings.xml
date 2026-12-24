@@ -1,0 +1,36 @@
+<resources>
+    <string name="lib_title">ライブラリ</string>
+    <string name="lib_local">この端末のみ</string>
+    <string name="lib_wait">相手の端末の承認待ち</string>
+    <string name="lib_active">ペア設定した端末と共有中</string>
+    <string name="lib_review">両端末に残すバージョンを選択してください。削除を確定すると両方のコピーが消えます。</string>
+    <string name="lib_grant">両端末で承認後、%1$s とローカルの %2$d 件（%3$d バイト）を共有しますか？ 非公開チャットを含め、今後のユーザーやツールによる変更と確定した削除も共有します。選択中のプロンプトとアクティブメモリは今後のモデルへのリクエストに影響することがあります。両端末のアプリを更新してください。</string>
+    <string name="lib_stop">両端末のコピーは残ります。</string>
+    <string name="lib_new_title">新しいタイトル（任意）</string>
+    <string name="lib_new_file">ファイル名を変更（任意、.md）</string>
+    <string name="lib_remove">両端末から削除</string>
+    <string name="lib_clear">両端末のアクティブメモリを消去</string>
+    <string name="lib_grant_title">%1$s を同期しますか？</string>
+    <string name="lib_stop_title">%1$s の同期を停止しますか？</string>
+    <string name="lib_review_title">%1$s に変更を適用しますか？</string>
+    <string name="lib_sync">同期</string>
+    <string name="lib_compare">バージョンを比較</string>
+    <string name="lib_pending">保留中の変更を確認</string>
+    <string name="lib_keep">両方のデバイスに残すバージョンを選んでください。</string>
+    <string name="lib_both">両方のデバイス</string>
+    <string name="lib_copy">ローカルコピー</string>
+    <string name="lib_changed">差分あり</string>
+    <string name="lib_previous">前へ</string>
+    <string name="lib_delete_question">両方のデバイスから削除しますか？</string>
+    <string name="lib_clear_question">両方のデバイスのアクティブメモリを消去しますか？</string>
+    <string name="lib_stale">バージョンが更新されました。保存前に再度確認してください。</string>
+    <string name="lib_impact">今後のモデルへのリクエストに影響する場合があります。</string>
+    <string name="lib_review_action">確認</string>
+    <string name="lib_needs_review">確認が必要な変更があります</string>
+    <string name="lib_keep_one">両方のデバイスでこのバージョンを保持しますか？</string>
+    <string name="lib_keep_action">保持</string>
+    <string name="lib_use_action">選択を適用</string>
+    <string name="lib_missing_here">この端末で削除しました。両方の端末で保持しますか？</string>
+    <string name="lib_device">このデバイス</string>
+    <string name="lib_auto_resume">両方の端末でオンになると、自動的に同期が再開されます。</string>
+</resources>

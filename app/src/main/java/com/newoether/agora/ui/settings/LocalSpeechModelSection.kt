@@ -13,7 +13,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.ErrorOutline
 import com.newoether.agora.ui.icons.LocalModelIcon
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,16 +37,10 @@ import com.newoether.agora.speech.LocalSpeechModel
 import com.newoether.agora.speech.LocalSpeechModelStatus
 import com.newoether.agora.speech.LocalSpeechModelStore
 import com.newoether.agora.speech.LocalSpeechModels
-import com.newoether.agora.speech.LocalSpeechSource
+import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.speech.formatSize
 import com.newoether.agora.ui.motion.MotionAwareLinearProgressIndicator
 import kotlinx.coroutines.launch
-
-@Composable
-private fun sourceLabel(source: LocalSpeechSource): String = when (source) {
-    LocalSpeechSource.HF_MIRROR -> stringResource(R.string.speech_source_hf_mirror)
-    LocalSpeechSource.HUGGING_FACE -> "Hugging Face"
-}
 
 /**
  * Model picker, download host and the download/delete row for an on-device recognizer. Downloads
@@ -57,9 +50,9 @@ private fun sourceLabel(source: LocalSpeechSource): String = when (source) {
 internal fun LocalSpeechModelGroup(
     store: LocalSpeechModelStore,
     model: LocalSpeechModel,
-    source: LocalSpeechSource,
+    source: ModelDownloadSource,
     onModelChange: (LocalSpeechModel) -> Unit,
-    onSourceChange: (LocalSpeechSource) -> Unit,
+    onSourceChange: (ModelDownloadSource) -> Unit,
 ) {
     val statuses by store.status.collectAsState()
     val status = statuses[model.id] ?: LocalSpeechModelStatus.Missing
@@ -82,15 +75,7 @@ internal fun LocalSpeechModelGroup(
                 )
             },
             {
-                SpeechDropdownItem(
-                    title = stringResource(R.string.speech_download_source),
-                    description = stringResource(R.string.speech_download_source_desc),
-                    icon = Icons.Rounded.Public,
-                    selectedLabel = sourceLabel(source),
-                    options = LocalSpeechSource.entries.map { it.id to sourceLabel(it) },
-                    selectedKey = source.id,
-                    onSelect = { id -> onSourceChange(LocalSpeechSource.fromId(id)) },
-                )
+                ModelDownloadSourceItem(source, onSourceChange)
             },
             {
                 LocalModelStatusItem(

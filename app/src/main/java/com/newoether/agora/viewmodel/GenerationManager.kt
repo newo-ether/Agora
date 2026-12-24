@@ -217,7 +217,7 @@ class GenerationManager(
             onLoadingChange(true)
             // Slot ownership (generating flag / active set) is claimed synchronously by the
             // controller before this coroutine runs — GenerationManager no longer touches it.
-            com.newoether.agora.util.CrashReporter.note("generate provider=${config.providerName}")
+            com.newoether.agora.util.CrashReporter.note("generate")
             output.thinkingPlaceholder = context.getString(R.string.thinking_ellipsis)
             val placeholder = checkNotNull(conversations.getMessage(modelMessageId)) {
                 "Generation placeholder $modelMessageId does not exist"

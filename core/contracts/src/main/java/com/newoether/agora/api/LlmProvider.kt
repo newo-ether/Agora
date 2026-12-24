@@ -125,9 +125,9 @@ data class ProviderConfig(
     val topP: Float? = null,
     val frequencyPenalty: Float? = null,
     val presencePenalty: Float? = null,
-    /** Stable cache partition key. Set only for the official OpenAI provider. */
+    /** Stable per-conversation prompt cache key for supported providers. */
     val promptCacheKey: String? = null,
-    /** Stable per-conversation session id. Sent as the `x-opencode-session` header. */
+    /** ChatGPT Account sends session-id. OpenCode Go sends x-opencode-session. */
     val sessionId: String? = null,
     /** Resolves ordinary-generation prompt variables and rollout immediately before dispatch. */
     val requestResolver: ProviderRequestResolver? = null,

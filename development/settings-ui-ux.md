@@ -75,6 +75,20 @@ layout, states, density, or interaction design has been approved.
   relay-owned caching, negotiate relay policy, add block-level breakpoints, or retry with altered
   cache parameters. Provider settings must reach every applicable request caller.
 
+## Generation attachments
+
+- Above Image Quality, use one immediate-save dropdown row each for photos, videos, PDF and other files.
+  Hide link choices while the sandbox is unavailable. Show the effective inline defaults when disabled.
+  Rows span the group width with a minimum height of 64 dp.
+- Long-press the Android composer thumbnail for per-attachment changes. Tap to preview or retry.
+  Keep its column 64 dp wide without a persistent mode indicator.
+  The draft sheet uses the horizontal PillTabSwitcher for available choices. Fade the explanation
+  and picker together with one 400 ms height transition like Thinking Advanced. Cancel, Remove
+  and successful Apply slide down before disposal. Remove waits for the sheet to hide before
+  detaching its thumbnail. Respect reduced motion. Put one sentence
+  explaining the current choice just above the actions, with no settings footer. Apply commits the
+  selection. Dismissal leaves the draft and defaults unchanged.
+
 ## Generation image quality
 - Generation places its immediate-save Image Quality group last, after generation parameters.
   Its whole-row Quality Mode SettingsItem has a leading image icon, title,
@@ -94,7 +108,7 @@ layout, states, density, or interaction design has been approved.
 
 ## Sandbox distributions
 
-The F-Droid sandbox supports Alpine, Debian and Ubuntu arm64 userlands. Existing installations
+Both Play and F-Droid support Alpine, Debian and Ubuntu arm64 userlands. Existing installations
 remain on Alpine by default without moving or deleting their root filesystem. Each distribution
 retains its own root filesystem and installed packages; the existing `/home/agora` directory and
 optional `/mnt/shared` mount remain shared. Exactly one distribution is selected globally.
@@ -107,6 +121,13 @@ uses a list icon; the version row uses the selected distribution's brand mark. S
 applies immediately and does not start a download. Once the selected system is ready, show only
 its installed dashboard, with its own version, packages and quick-install suggestions. A completed
 reset returns to the setup rows. There is no Save action.
+
+The sandbox uses the same Download Source title and dropdown as voice and local models.
+Show Official first (the default), then mirrors.aliyun.com, mirrors.huaweicloud.com,
+mirrors.nju.edu.cn and mirrors.tuna.tsinghua.edu.cn. Retain stored source IDs. Use the
+chosen mirror for package repositories and Alpine and Ubuntu archives with official fallback.
+Debian uses the existing pinned OCI download chain. Preserve archive verification for every source.
+Disable and dismiss the picker while an operation is busy.
 
 The Upgrade action on an installed dashboard and the not-installed Install action fade once
 between their enabled and disabled paints when their state switches: the `primary` fill and its
@@ -140,6 +161,11 @@ the retained copy used for failure messages stays bounded. The terminal card kee
 monospace body and bottom-following scroll inside a 20 dp rounded surface.
 
 ## Sandbox storage usage
+
+Both variants keep the private sandbox, Browse Files and picker-based attachments. Only F-Droid
+offers the optional shared volume and Android permission action. Play omits the mount, legacy
+and all-files grants, and settings queries. Treat any saved shared-volume preference as off in
+Play without overwriting it, even if a previous installation had permission.
 
 The Sandbox dashboard displays approximate private regular-file usage from the root filesystem
 and the separate home directory, including attachments. It does not follow symbolic links or count
@@ -289,7 +315,10 @@ Revised 2026-11-22 (owner-approved): request ledger, statistics-card layout, in-
 Rich and plain views edit one source with identical body typography. The field consumes leftover
 vertical drag and fling distance.
 Material decoration surrounds the scrollable text, and rounded variable backgrounds track the actual
-glyph layout. The Plain Text switch has one pill-shaped hit area including its label. The picker uses
+glyph layout. Add Variable wraps its icon and translated label, with the role pill's minimum height. Plain Text
+uses the same height and the outlined selection pill from Vision. Its selected fill and content
+match Add Variable's secondaryContainer and onSecondaryContainer. Keep these actions together
+with the role tab gap and allow wrapping for long translations. The picker uses
 the Settings Memory document icon for Memory Catalog. Picker, chip and preview identify the user
 message or assistant reply for the current role. Each message template still requires one `{{prompt}}`.
 
@@ -379,6 +408,9 @@ in the existing editor. Source links retain the established external-link icon a
   one centered slot and crossfades over 250 ms without changing its geometry. Its failure notice uses
   surfaceContainerHigh with full onSurfaceVariant gray text, not error-colored content or fill.
 - Rows remain clickable as a whole and expose one clear semantic action.
+- MCP Custom Headers fades and animates each row's height above a persistent Add Header action.
+  Remove a deleted header from the draft immediately, including during the exit animation.
+  Reduced Motion changes the height immediately.
 - When an Add bottom sheet launches a destination, dialog, or platform picker, the tap starts that
   action and `sheetState.hide()` together. The sheet remains composed until hide completes; one
   in-flight/generation guard rejects double taps and stale hide completion. Reduced Motion applies
@@ -414,8 +446,8 @@ in the existing editor. Source links retain the established external-link icon a
 
 ## Welcome provider selection
 
-Show ChatGPT Account, DeepSeek Account and Local first. Follow with hosted providers,
-Ollama, saved custom providers and Custom. Both browser accounts use the same welcome
+Show ChatGPT Account, DeepSeek Account, OpenCode Account and Local first. Follow with hosted providers,
+Ollama, saved custom providers and Custom. All browser accounts use the same welcome
 card and 36 dp brand icon as the API key form. Place the full-width sign-in, cancel or
 sign-out action below the title. Account details remain in Settings.
 
@@ -424,10 +456,20 @@ sign-out action below the title. Account details remain in Settings.
 Local onboarding and new local chat and embedding editors offer Recommended Models alongside
 the existing file picker. The two welcome buttons share their width. Each editor opens a standard
 Settings child page from a row without a trailing chevron. Keep the two catalogs separate.
-Show the name, quantization and size or progress. Omit repository links, license lines and footer notes. Download directly in the row,
+Both catalogs start with the same Download Source row as local TTS and STT. All four use the
+same labels in this order: Hugging Face, hf-mirror.net, hf-mirror.com, hf-cdn.sufy.com,
+beta.hf-mirror.com. Default to Hugging Face and honor existing voice profile selections.
+Keep each catalog selection across recreation and apply it on start or resume.
+The model and optional Vision file use the same host for each attempt. Changing hosts preserves
+partial downloads and never changes the pinned repository, revision, size or digest.
+Show the name, quantization and size or progress. Omit repository links, license lines and footer notes.
+The entire model card, including the download icon and space around Vision, shares one bounded
+ripple clipped to the card shape. Vision and Cancel keep independent actions. Download directly in the row,
 crossfading the action into a circular indicator. Tap the ring to pause, then resume or cancel
-in place. Pause retains partial bytes and Cancel removes them. Offer a default-off mmproj checkbox
-only for chat models with a matching pinned projector. Show the extra size and combined progress.
+in place. Pause retains partial bytes and Cancel removes them. Offer a default-off Vision pill
+only for chat models with a matching pinned projector. Fade the outlined pill and empty circle
+to a filled pill, keeping its size stable. Draw the check from its short stroke to its long stroke
+and reverse it on deselection. Reduced Motion snaps the check. Show extra size and combined progress.
 Both files must pass verification before handoff to onboarding or the editor. A text model alone
 does not enable vision. Verify length,
 GGUF header and SHA-256 against the pinned revision before handing the file to the active

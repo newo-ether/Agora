@@ -12,10 +12,13 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 
-/** Attached only to Agora-owned calls. The first observed response status is the replay fence. */
+/** Once a write may have reached the peer, lack of a response is inconclusive. */
 class NetworkRequestProgress {
-    /** Status of the first response header block; null means the server never answered. */
+    @Volatile var sending = false
     @Volatile var statusCode: Int? = null
+
+    fun canRetryWrite(failure: Throwable): Boolean =
+        !sending && NetworkRetryPolicy.isReplayableUnanswered(failure, statusCode)
 }
 
 class NetworkHttpException(
@@ -65,8 +68,7 @@ fun <T> OkHttpClient.executeWithNetworkRetry(
             } catch (failure: Exception) {
                 NetworkRetryPolicy.throwIfCancelled(failure)
                 if (isCancelled()) throw CancellationException("Network request cancelled", failure)
-                val unanswered = status == null && progress.statusCode == null &&
-                    NetworkRetryPolicy.isReplayableUnanswered(failure)
+                val unanswered = status == null && progress.canRetryWrite(failure)
                 if ((!replaySafe && !unanswered) ||
                     (status != null && status !in 200..299 && status !in NetworkRetryPolicy.HTTP_CODES) ||
                     retries == maxRetries || !NetworkRetryPolicy.isTransient(failure)

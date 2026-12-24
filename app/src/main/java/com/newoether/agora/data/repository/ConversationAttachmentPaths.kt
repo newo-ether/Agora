@@ -22,7 +22,8 @@ internal fun List<SelectedAttachment>.removedReclaimablePaths(
 }
 
 internal fun List<SelectedAttachment>.appPrivatePaths(): Set<String> =
-    filter { it.storage == AttachmentStorage.APP_PRIVATE }.reclaimablePaths()
+    filter { it.storage == AttachmentStorage.APP_PRIVATE }.reclaimablePaths() +
+        mapNotNull { it.draftOriginal?.let(::normalizeAttachmentPath) }
 
 internal fun List<SelectedAttachment>.reclaimablePaths(): Set<String> =
     flatMapTo(linkedSetOf()) { attachment ->

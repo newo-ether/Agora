@@ -50,9 +50,10 @@ import com.newoether.agora.util.Constants
 import com.newoether.agora.ui.components.SecretVisibilityToggle
 import com.newoether.agora.ui.components.secretVisualTransformation
 
-// Start with the three options that work without an API key, then hosted APIs and servers.
+// Start with the four options that work without an API key, then hosted APIs and servers.
 internal val onboardingProviders = listOf(
-    Constants.PROVIDER_CHATGPT, Constants.PROVIDER_DEEPSEEK_ACCOUNT, Constants.PROVIDER_LOCAL,
+    Constants.PROVIDER_CHATGPT, Constants.PROVIDER_DEEPSEEK_ACCOUNT,
+    Constants.PROVIDER_OPENCODE_ACCOUNT, Constants.PROVIDER_LOCAL,
     Constants.PROVIDER_OPENAI, Constants.PROVIDER_GOOGLE, Constants.PROVIDER_ANTHROPIC,
     Constants.PROVIDER_DEEPSEEK, Constants.PROVIDER_QWEN, Constants.PROVIDER_GROQ,
     Constants.PROVIDER_OPEN_ROUTER, Constants.PROVIDER_OPENCODE_GO, Constants.PROVIDER_OLLAMA,
@@ -143,6 +144,7 @@ internal fun OnboardingAccountPage(
 ) {
     OnboardingProviderCard(provider, modifier.verticalScroll(rememberScrollState())) {
         val status = when {
+            state.userCode != null -> stringResource(R.string.opencode_device_code, state.userCode)
             state.busy -> stringResource(R.string.provider_account_waiting)
             state.signedIn -> state.account ?: stringResource(R.string.provider_account_signed_in)
             else -> null

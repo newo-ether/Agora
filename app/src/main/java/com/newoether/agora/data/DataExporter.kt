@@ -147,11 +147,12 @@ class DataExporter(
     )
 
     /** Captured JSONL spool file plus the byte-slice index describing its layout. */
-    private class ExportedSpool(
+    internal class ExportedSpool(
         val file: File,
         val index: ExportSpoolIndex,
         /** Conversations whose baseline item is copied as is; the spool holds only their header. */
         val reusedConversationIds: Set<String>,
+        val settingsDigests: Map<String, String>,
     ) {
         fun delete() {
             file.delete()
@@ -234,6 +235,11 @@ class DataExporter(
         conversationSettings: Map<String, ConversationSettings>,
         baseline: NativeBackupV5Baseline?,
     ): ExportedSpool {
+        // Use the exact DataStore values being exported, independent of the Room watermark.
+        val digests = conversationSettings.mapValues { (_, value) ->
+            val bytes = Json.encodeToString(value).toByteArray()
+            java.security.MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
+        }
         val spool = File.createTempFile(SNAPSHOT_PREFIX, SNAPSHOT_SUFFIX, context.cacheDir)
         val reused = mutableSetOf<String>()
         try {
@@ -242,7 +248,9 @@ class DataExporter(
                 // the baseline, so its runs, messages and loops are not read from the database.
                 ConversationExportSnapshotReader(context).readSnapshot(
                     includeBody = { conversation ->
-                        val reuse = baseline?.canReuse(conversation.id, conversation.dataChangedAt) == true
+                        val reuse = baseline?.canReuse(
+                            conversation.id, conversation.dataChangedAt, digests[conversation.id],
+                        ) == true
                         if (reuse) reused += conversation.id
                         !reuse
                     },
@@ -376,7 +384,7 @@ class DataExporter(
                 }
                 writer.finish()
             }
-            return ExportedSpool(spool, index, reused)
+            return ExportedSpool(spool, index, reused, digests)
         } catch (error: Throwable) {
             spool.delete()
             throw error
@@ -388,7 +396,7 @@ class DataExporter(
      * conversation is copied while its slice streams, the entry payload is assembled record by
      * record, and only dedup maps plus the index remain resident across conversations.
      */
-    private suspend fun writeConversationArchive(
+    internal suspend fun writeConversationArchive(
         zip: ZipArchiveOutputStream,
         spool: ExportedSpool,
         baseline: NativeBackupV5Baseline?,
@@ -402,6 +410,7 @@ class DataExporter(
         val indexEntries = mutableListOf<NativeConversationIndexEntry>()
         var imagesExported = 0
         var missingResourceCount = 0
+        var sourceUnavailable = false
 
         fun copySource(
             source: String,
@@ -422,12 +431,12 @@ class DataExporter(
                 openImageStream(source)
             } catch (_: Exception) {
                 null
-            }?.let(::checksumOf) ?: return null
+            }?.let(::checksumOf) ?: return null.also { sourceUnavailable = true }
             val input = try {
                 openImageStream(source)
             } catch (_: Exception) {
                 null
-            } ?: return null
+            } ?: return null.also { sourceUnavailable = true }
             NativeBackupV5Writer.writeStoredEntry(
                 zip = zip,
                 name = entry,
@@ -465,6 +474,8 @@ class DataExporter(
                 continue
             }
 
+            sourceUnavailable = false
+            val beforeMissing = missingResourceCount
             val referencedMedia = linkedSetOf<String>()
             val archivedImagesByMessage = mutableMapOf<String, List<String>>()
             val attachmentMetaByMessage = mutableMapOf<String, String?>()
@@ -595,7 +606,11 @@ class DataExporter(
                 mediaEntries = referencedMedia,
                 scratchDir = scratchDir,
                 checksums = rawChecksums,
+            ).copy(
+                missingMedia = sourceUnavailable || missingResourceCount != beforeMissing,
+                settingsDigest = spool.settingsDigests[conversation.id],
             )
+            if (sourceUnavailable && missingResourceCount == beforeMissing) missingResourceCount++
             onConversationWritten()
         }
 

@@ -7,6 +7,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IntrinsicThinkingCapabilityTest {
+    @Test fun localTemplateEffortsAreModelSpecific() {
+        for (family in listOf(ThinkingProviderFamily.LOCAL, ThinkingProviderFamily.OPENAI_COMPATIBLE)) {
+            val qwen = ModelThinkingCapabilities.forModel(family, "Qwen/Qwen4-35B-A3B-Q4_K_M.gguf")
+            assertEquals(listOf("low", "high", "xhigh"), qwen.supportedEfforts)
+            val glimmer = ModelThinkingCapabilities.forModel(family, "meta-models/Muse-Glimmer-1.5-30B")
+            assertEquals(listOf("low", "medium", "high", "xhigh"), glimmer.supportedEfforts)
+            assertFalse(glimmer.canDisableThinking)
+        }
+        assertFalse(isGlimmer15Template("muse-glimmer-1.0-30b"))
+        assertFalse(isQwen4Template("not-qwen4-35b-a3b"))
+    }
+
     private val sharedFamilies = listOf(ThinkingProviderFamily.OPENAI_COMPATIBLE,
         ThinkingProviderFamily.OPENROUTER, ThinkingProviderFamily.OPENAI,
         ThinkingProviderFamily.ANTHROPIC, ThinkingProviderFamily.GEMINI)
@@ -14,6 +26,10 @@ class IntrinsicThinkingCapabilityTest {
     @Test
     fun ownerMatrixAppliesAcrossCompatibleTransportsAndNormalizedIds() {
         val rows = listOf(
+            Row("gemini-4-neon", false, "low medium high xhigh"),
+            Row("gemini-4-hydrogen", false, "low medium high xhigh"),
+            Row("gemini-helium", false, "minimal low medium high xhigh"),
+            Row("gemini-4-carbon", false, "low medium high"),
             Row("glm-5.3", false, "low high max"),
             Row("glm-5.3-flash", false, "low high max"),
             Row("glm-5.3-flashx", false, "low high max"),

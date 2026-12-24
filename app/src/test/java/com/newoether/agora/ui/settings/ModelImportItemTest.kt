@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -36,6 +38,31 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ModelImportItemTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun visionPillTogglesWithoutResizingAndLocksDuringDownload() {
+        var selected by mutableStateOf(false)
+        var available by mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme {
+                VisionDownloadChip(selected, "205 MB", available, { selected = !selected })
+            }
+        }
+        val pill = compose.onNodeWithText("Vision +205 MB")
+        val before = pill.fetchSemanticsNode().boundsInRoot
+        compose.mainClock.autoAdvance = false
+        pill.assertIsNotSelected().performClick()
+        compose.mainClock.advanceTimeBy(112)
+        assertEquals(before, pill.assertIsSelected().fetchSemanticsNode().boundsInRoot)
+        pill.performClick()
+        compose.mainClock.advanceTimeBy(64)
+        pill.assertIsNotSelected().performClick()
+        compose.mainClock.autoAdvance = true
+        compose.runOnIdle { assertTrue(selected) }
+        pill.assertIsSelected()
+        assertEquals(before, pill.fetchSemanticsNode().boundsInRoot)
+        compose.runOnIdle { available = false }
+        pill.assertIsNotEnabled()
+    }
 
     @Test fun leftProgressCrossfadesWithoutMovingTheTitle() = verifyProgress(reduced = false)
 

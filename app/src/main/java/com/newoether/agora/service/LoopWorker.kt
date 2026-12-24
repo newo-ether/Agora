@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
@@ -22,6 +23,11 @@ class LoopWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
 
+    // Expedited work on API 26–30 asks for the notification before entering doWork.
+    override suspend fun getForegroundInfo(): ForegroundInfo = AutomationForegroundInfo.forLoop(
+        applicationContext, inputData.getString(KEY_CONVERSATION_ID).orEmpty(), id,
+    )
+
     override suspend fun doWork(): Result {
         val conversationId = inputData.getString(KEY_CONVERSATION_ID)
             ?.takeIf { it.isNotBlank() }
@@ -30,7 +36,7 @@ class LoopWorker(
         var customProviders = emptyList<CustomProviderConfig>()
 
         return try {
-            setForeground(AutomationForegroundInfo.forLoop(applicationContext, conversationId, id))
+            setForeground(getForegroundInfo())
             val container = (applicationContext as AgoraApplication)
                 .awaitContainer()
                 ?: return Result.failure(workDataOf(KEY_ERROR to "Database unavailable"))

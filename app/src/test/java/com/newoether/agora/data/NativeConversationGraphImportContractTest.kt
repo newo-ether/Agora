@@ -33,7 +33,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream
-import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -417,6 +417,56 @@ class NativeConversationGraphImportContractTest {
     }
 
     @Test
+    fun recoveredImageRebuildsWithoutChangingTheConversationWatermark() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val exporter = DataExporter(context, mockk(), mockk(), mockk())
+        val image = File(tempFolder.root, "temporarily-unavailable.png")
+        val conversation = NativeExportChatEntity("recover", "Test", 1L)
+        val message = NativeExportMessageEntity(
+            "image", conversation.id, text = "photo", images = listOf(image.absolutePath),
+            participant = "USER", timestamp = 1L,
+        )
+        val file = tempFolder.newFile("recovery.jsonl")
+        val index = ExportSpoolWriter(file).use { writer ->
+            writer.writeConversation(conversation.id, 0L, importJson.encodeToString(conversation))
+            writer.writeMessage(importJson.encodeToString(message))
+            writer.finish()
+        }
+        val spool = DataExporter.ExportedSpool(file, index, emptySet(), mapOf(conversation.id to "snapshot"))
+        val manifest = DataExporter.ExportManifest(
+            version = NativeBackupFormat.CURRENT_VERSION, appVersion = "1.0", exportedAt = "2026-09-27T05:14:46Z",
+            categories = listOf("conversations"), incrementalBaseline = NativeBackupFormat.INCREMENTAL_BASELINE_REVISION,
+        )
+        suspend fun export(destination: File, baseline: NativeBackupV5Baseline?) =
+            ZipArchiveOutputStream(destination.outputStream()).use { zip ->
+                zip.putArchiveEntry(ZipArchiveEntry(NativeBackupFormat.MANIFEST_ENTRY))
+                zip.write(Json.encodeToString(manifest).encodeToByteArray())
+                zip.closeArchiveEntry()
+                exporter.writeConversationArchive(zip, spool, baseline)
+            }
+
+        val first = tempFolder.newFile("partial.agora")
+        val second = tempFolder.newFile("complete.agora")
+        assertTrue(export(first, null).missingResourceCount > 0)
+        val bytes = byteArrayOf(1, 4, 9, -1)
+        image.writeBytes(bytes)
+        requireNotNull(NativeBackupV5Baseline.openOrNull(first)).use { baseline ->
+            assertFalse(baseline.canReuse(conversation.id, 0L, "snapshot"))
+            assertEquals(0, export(second, baseline).missingResourceCount)
+        }
+        val entry = requireNotNull(NativeBackupV5Baseline.openOrNull(second)).use { baseline ->
+            assertTrue(baseline.canReuse(conversation.id, 0L, "snapshot"))
+            assertFalse(baseline.canReuse(conversation.id, 0L, "different"))
+            requireNotNull(baseline.indexEntry(conversation.id)).mediaEntries.single()
+        }
+        NativeBackupArchive.open(second).use { archive ->
+            val restored = File(tempFolder.root, "restored.png")
+            assertEquals(bytes.size.toLong(), archive.copyTo(entry, restored))
+            assertArrayEquals(bytes, restored.readBytes())
+        }
+    }
+
+    @Test
     fun exporterZipRoundTripPreservesMissingAndRepeatedImageOccurrences() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val source = tempFolder.newFile("source.png").also { it.writeBytes(byteArrayOf(1, 4, 9, -1)) }
@@ -448,7 +498,7 @@ class NativeConversationGraphImportContractTest {
         val archiveFile = tempFolder.newFile("export.zip")
         val exporter = DataExporter(context, mockk(), mockk(), mockk())
         val result = ZipArchiveOutputStream(archiveFile.outputStream()).use { zip ->
-            writeExportSpool(exporter, zip, spoolFile, index)
+            exporter.writeConversationArchive(zip, DataExporter.ExportedSpool(spoolFile, index, emptySet(), emptyMap()), null)
         }
         assertEquals(3, result.imagesExported)
         assertEquals(5, result.missingResourceCount)
@@ -605,21 +655,6 @@ class NativeConversationGraphImportContractTest {
         } finally {
             bitmap.recycle()
         }
-    }
-
-    private suspend fun writeExportSpool(
-        exporter: DataExporter,
-        zip: ZipArchiveOutputStream,
-        file: File,
-        index: ExportSpoolIndex,
-    ): DataExporter.ExportResult = suspendCoroutineUninterceptedOrReturn { continuation ->
-        val spoolType = DataExporter::class.java.declaredClasses.single { it.simpleName == "ExportedSpool" }
-        val spool = spoolType.declaredConstructors.single().apply { isAccessible = true }
-            .newInstance(file, index, emptySet<String>())
-        val write = DataExporter::class.java.declaredMethods.single { it.name == "writeConversationArchive" }
-        write.isAccessible = true
-        val onConversationWritten: () -> Unit = {}
-        write.invoke(exporter, zip, spool, null, onConversationWritten, continuation)
     }
 
     private fun restoreArchive(entries: Map<String, ByteArray>): NativeConversationMediaRestorer.RestoredMedia {

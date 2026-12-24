@@ -1,0 +1,36 @@
+<resources>
+    <string name="lib_title">Libraries</string>
+    <string name="lib_local">This device only</string>
+    <string name="lib_wait">Waiting for the other device</string>
+    <string name="lib_active">Shared with paired device</string>
+    <string name="lib_review">Choose the version to keep on both devices. Confirming deletion removes both copies.</string>
+    <string name="lib_grant">Share with %1$s after approval on both devices? This includes %2$d local items (%3$d bytes), future edits by you and tools even in private chats, and confirmed deletions. Changes to selected prompts or Active Memory can affect future model requests. Both devices need the updated app.</string>
+    <string name="lib_stop">Both devices keep their copies.</string>
+    <string name="lib_new_title">New title (optional)</string>
+    <string name="lib_new_file">Rename selected file (optional, .md)</string>
+    <string name="lib_remove">Delete on both devices</string>
+    <string name="lib_clear">Clear Active Memory on both devices</string>
+    <string name="lib_grant_title">Sync %1$s?</string>
+    <string name="lib_stop_title">Stop Syncing %1$s?</string>
+    <string name="lib_review_title">Apply Changes to %1$s?</string>
+    <string name="lib_sync">Sync</string>
+    <string name="lib_compare">Compare Versions</string>
+    <string name="lib_pending">Review pending changes</string>
+    <string name="lib_keep">Choose one version for both devices.</string>
+    <string name="lib_both">Both Devices</string>
+    <string name="lib_copy">Local Copy</string>
+    <string name="lib_changed">Changed</string>
+    <string name="lib_previous">Previous</string>
+    <string name="lib_delete_question">Delete on Both Devices?</string>
+    <string name="lib_clear_question">Clear Active Memory on Both Devices?</string>
+    <string name="lib_stale">Versions changed. Review again before saving.</string>
+    <string name="lib_impact">This may change future model requests.</string>
+    <string name="lib_review_action">Review</string>
+    <string name="lib_needs_review">Changes need your review</string>
+    <string name="lib_keep_one">Keep this version on both devices?</string>
+    <string name="lib_keep_action">Keep</string>
+    <string name="lib_use_action">Use version</string>
+    <string name="lib_missing_here">Removed on this device. Keep it on both devices?</string>
+    <string name="lib_device">This device</string>
+    <string name="lib_auto_resume">Sync resumes automatically whenever both switches are on.</string>
+</resources>

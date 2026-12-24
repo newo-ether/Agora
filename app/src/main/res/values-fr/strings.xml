@@ -84,6 +84,8 @@
     <string name="about_developer_name">Newo Ether · Développeur indépendant</string>
     <string name="about_website">Site web</string>
     <string name="about_github">GitHub</string>
+    <string name="about_sponsor">Soutenir</string>
+    <string name="about_sponsor_unavailable">GitHub Sponsors est indisponible pour le moment.</string>
     <string name="about_issue_tracker">Suivi des problèmes</string>
     <string name="about_contribute">Contribuer</string>
     <string name="about_privacy_policy">Politique de confidentialité</string>
@@ -331,10 +333,10 @@
 
     <!-- Crash reporting -->
     <string name="crash_title">Agora s\'est fermé de façon inattendue</string>
-    <string name="crash_message">Désolé pour ce désagrément. Vous pouvez aider à corriger cela en envoyant un rapport de plantage anonyme.</string>
+    <string name="crash_message">Envoyer un rapport pour aider à corriger ce plantage ?</string>
     <string name="crash_submit">Envoyer le rapport</string>
     <string name="crash_dismiss">Ne pas envoyer</string>
-    <string name="crash_privacy_note">Seul le journal de plantage est envoyé à newoether.com. Aucune autre information n\'est collectée.</string>
+    <string name="crash_privacy_note">Avec votre accord, newoether.com recevra le journal du plantage, les événements horodatés, les versions de l’appli et d’Android et le modèle de l’appareil.</string>
     <string name="crash_submitted">Rapport de plantage envoyé. Merci !</string>
     <string name="conversation_fork">Créer une branche de la conversation ?</string>
     <string name="conversation_fork_menu">Créer une branche de la conversation</string>
@@ -738,4 +740,8 @@
     <string name="automation_channel_name">Automatisation</string>
     <string name="media_play_content_description">Lire</string>
     <string name="provider_api_key_label">Clé API %1$s</string>
+    <string name="opencode_account_desc">Connectez-vous dans votre navigateur avec un abonnement OpenCode Go.</string>
+    <string name="opencode_sign_in_error">Échec de la connexion à OpenCode Go. Réessayez.</string>
+    <string name="opencode_sign_in_expired">L’autorisation a expiré. Reconnectez-vous.</string>
+    <string name="opencode_device_code">Saisissez le code %1$s</string>
 </resources>

@@ -321,7 +321,11 @@ class SandboxJobStoreTest {
             }
             """.trimIndent())
         }
-        ProcessBuilder(java.absolutePath, source.absolutePath, command)
+        ProcessBuilder(java.absolutePath, source.absolutePath, command).apply {
+            // The fixture asserts the exact merged stdout/stderr byte stream. JVM launchers
+            // print inherited option banners to stderr before the fixture can write a byte.
+            environment().keys.removeAll(setOf("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"))
+        }
     }
 
     private suspend fun await(condition: suspend () -> Boolean) = withTimeout(10_000) {

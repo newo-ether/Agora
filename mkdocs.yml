@@ -1,31 +1,46 @@
-site_name: Agora User Manual
+site_name: Agora
 site_description: Guide for configuring and using Agora
 site_url: https://newo-ether.github.io/Agora/
 repo_url: https://github.com/newo-ether/Agora
 repo_name: newo-ether/Agora
 
+extra_css:
+  - assets/mi-outfit.css
+  - assets/guide.css
+
 theme:
   name: material
+  custom_dir: overrides
+  logo: assets/agora.svg
+  favicon: assets/agora.svg
+  icon:
+    repo: agora/code
+    menu: agora/menu
+    alternate: agora/translate
+    search: agora/search
+    previous: agora/arrow-back
+    share: agora/share
+    close: agora/close
+    top: agora/keyboard-double-arrow-up
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
-        icon: material/brightness-7
+        icon: agora/light-mode
         name: Switch to dark
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
-        icon: material/brightness-4
+        icon: agora/dark-mode
         name: Switch to light
-  font:
-    text: Inter
-    code: JetBrains Mono
+  font: false
   features:
     - navigation.tracking
+    - toc.follow
     - navigation.top
     - search.highlight
     - search.share
@@ -48,7 +63,7 @@ plugins:
             Conversations: 对话
             API Providers: API 提供商
             System Prompts: 系统提示词
-            Agentic Tools: 代理工具
+            Agentic Tools: 工具调用
             Overview: 概述
             Web Search: 网络搜索
             Remote Shell (Conch): 远程 Shell (Conch)
@@ -60,6 +75,7 @@ plugins:
             Local Models: 本地模型
             PDF Import: PDF 导入
             Data Portability: 数据迁移
+            Network Proxy: 网络代理
             FAQ: 常见问题
             Models: 模型
             Manage Models: 管理模型
@@ -86,27 +102,28 @@ plugins:
             Getting Started: 快速開始
             Conversations: 對話
             API Providers: API 服務商
-            System Prompts: 系統提示詞
-            Agentic Tools: 代理工具
+            System Prompts: 系統指令
+            Agentic Tools: 工具調用
             Overview: 概述
-            Web Search: 網路搜尋
-            Remote Shell (Conch): 遠端 Shell (Conch)
+            Web Search: 網頁搜尋
+            Remote Shell (Conch): 遠端 Shell（Conch）
             Knowledge Management: 知識管理
             Conversation Search: 對話搜尋
-            Embedding / RAG: 嵌入 / RAG
+            Embedding / RAG: 嵌入與 RAG
             Memory & Cache: 記憶與快取
             Skills: 技能
             Local Models: 本機模型
-            PDF Import: PDF 匯入
-            Data Portability: 資料可攜性
+            PDF Import: 匯入 PDF
+            Data Portability: 匯入與匯出
+            Network Proxy: 網路代理
             FAQ: 常見問題
             Models: 模型
             Manage Models: 管理模型
-            Generation: 生成參數
+            Generation: 生成
             Context: 上下文
             MCP: MCP
             Automation: 自動化
-            Parameters: 生成設定
+            Parameters: 生成參數
             Title Generation: 標題生成
             Image Transcription: 圖像轉錄
             Image Generation: 圖像生成
@@ -116,83 +133,87 @@ plugins:
             Shell Setup: Shell 設定
             Sandbox: 沙盒
             Privacy & Security: 隱私與安全
-            About: 關於
+            About: 關於 Agora
         - locale: es
           name: Español
           build: true
           nav_translations:
             Home: Inicio
-            Getting Started: Primeros Pasos
+            Getting Started: Primeros pasos
             Conversations: Conversaciones
-            API Providers: Proveedores API
-            System Prompts: Prompts del Sistema
-            Agentic Tools: Herramientas Agentes
-            Overview: Descripción General
-            Web Search: Búsqueda Web
-            Remote Shell (Conch): Shell Remoto (Conch)
-            Knowledge Management: Gestión de Conocimiento
-            Conversation Search: Búsqueda de Conversaciones
-            Embedding / RAG: Embedding / RAG
-            Memory & Cache: Memoria y Caché
+            API Providers: Proveedores de API
+            System Prompts: Instrucciones del sistema
+            Agentic Tools: Llamadas a herramientas
+            Overview: Descripción general
+            Web Search: Búsqueda web
+            Remote Shell (Conch): Terminal remota (Conch)
+            Knowledge Management: Gestión del conocimiento
+            Conversation Search: Buscar conversaciones
+            Embedding / RAG: Embeddings y RAG
+            Memory & Cache: Memoria y caché
             Skills: Habilidades
-            Local Models: Modelos Locales
-            PDF Import: Importación PDF
-            Data Portability: Portabilidad de Datos
-            FAQ: Preguntas Frecuentes
+            Local Models: Modelos locales
+            PDF Import: Importar PDF
+            Data Portability: Importar y exportar
+            Network Proxy: Proxy de red
+            FAQ: Preguntas frecuentes
             Models: Modelos
-            Manage Models: Gestionar Modelos
+            Manage Models: Gestionar modelos
             Generation: Generación
             Context: Contexto
             MCP: MCP
             Automation: Automatización
-            Parameters: Parámetros
-            Title Generation: Generación de Títulos
-            Image Transcription: Transcripción de Imágenes
-            Image Generation: Generación de Imágenes
+            Parameters: Parámetros de generación
+            Title Generation: Generación de títulos
+            Image Transcription: Transcripción de imágenes
+            Image Generation: Generación de imágenes
             Appearance: Apariencia
-            Appearance & Language: Apariencia e Idioma
+            Appearance & Language: Apariencia e idioma
             Language: Idioma
-            Shell Setup: Configuración Shell
-            Sandbox: Sandbox
-            About: Acerca de
+            Shell Setup: Configurar la terminal
+            Sandbox: Entorno aislado
+            Privacy & Security: Privacidad y seguridad
+            About: Acerca de Agora
         - locale: fr
           name: Français
           build: true
           nav_translations:
             Home: Accueil
-            Getting Started: Démarrage
+            Getting Started: Premiers pas
             Conversations: Conversations
-            API Providers: Fournisseurs API
-            System Prompts: Prompts Système
-            Agentic Tools: Outils Agentiques
-            Overview: Aperçu
-            Web Search: Recherche Web
-            Remote Shell (Conch): Shell Distant (Conch)
-            Knowledge Management: Gestion des Connaissances
-            Conversation Search: Recherche de Conversations
-            Embedding / RAG: Embedding / RAG
-            Memory & Cache: Mémoire et Cache
+            API Providers: Fournisseurs d’API
+            System Prompts: Instructions système
+            Agentic Tools: Appels d’outils
+            Overview: Présentation
+            Web Search: Recherche web
+            Remote Shell (Conch): Terminal distant (Conch)
+            Knowledge Management: Gestion des connaissances
+            Conversation Search: Rechercher des conversations
+            Embedding / RAG: Plongements et RAG
+            Memory & Cache: Mémoire et cache
             Skills: Compétences
-            Local Models: Modèles Locaux
-            PDF Import: Importation PDF
-            Data Portability: Portabilité des Données
-            FAQ: FAQ
+            Local Models: Modèles locaux
+            PDF Import: Importation de PDF
+            Data Portability: Importation et exportation
+            Network Proxy: Proxy réseau
+            FAQ: Questions fréquentes
             Models: Modèles
-            Manage Models: Gérer les Modèles
+            Manage Models: Gérer les modèles
             Generation: Génération
             Context: Contexte
             MCP: MCP
             Automation: Automatisation
-            Parameters: Paramètres
-            Title Generation: Génération de Titres
-            Image Transcription: Transcription d'Images
-            Image Generation: Génération d'Images
+            Parameters: Paramètres de génération
+            Title Generation: Génération de titres
+            Image Transcription: Transcription d’images
+            Image Generation: Génération d’images
             Appearance: Apparence
-            Appearance & Language: Apparence et Langue
+            Appearance & Language: Apparence et langue
             Language: Langue
-            Shell Setup: Configuration Shell
-            Sandbox: Sandbox
-            About: À propos
+            Shell Setup: Configuration du terminal
+            Sandbox: Bac à sable
+            Privacy & Security: Confidentialité et sécurité
+            About: À propos d’Agora
         - locale: de
           name: Deutsch
           build: true
@@ -201,112 +222,118 @@ plugins:
             Getting Started: Erste Schritte
             Conversations: Unterhaltungen
             API Providers: API-Anbieter
-            System Prompts: System-Prompts
-            Agentic Tools: Agenten-Tools
+            System Prompts: Systemanweisungen
+            Agentic Tools: Werkzeugaufrufe
             Overview: Übersicht
             Web Search: Websuche
-            Remote Shell (Conch): Remote Shell (Conch)
+            Remote Shell (Conch): Remote-Shell (Conch)
             Knowledge Management: Wissensverwaltung
-            Conversation Search: Unterhaltungssuche
-            Embedding / RAG: Embedding / RAG
-            Memory & Cache: Speicher & Cache
-            Skills: Fähigkeiten
+            Conversation Search: Unterhaltungen durchsuchen
+            Embedding / RAG: Embeddings und RAG
+            Memory & Cache: Gedächtnis und Cache
+            Skills: Skills
             Local Models: Lokale Modelle
             PDF Import: PDF-Import
-            Data Portability: Datenportabilität
-            FAQ: FAQ
+            Data Portability: Import und Export
+            Network Proxy: Netzwerkproxy
+            FAQ: Häufige Fragen
             Models: Modelle
-            Manage Models: Modelle Verwalten
+            Manage Models: Modelle verwalten
             Generation: Generierung
             Context: Kontext
             MCP: MCP
             Automation: Automatisierung
-            Parameters: Parameter
+            Parameters: Generierungsparameter
             Title Generation: Titelgenerierung
             Image Transcription: Bildtranskription
             Image Generation: Bildgenerierung
-            Appearance: Erscheinungsbild
-            Appearance & Language: Erscheinungsbild & Sprache
+            Appearance: Darstellung
+            Appearance & Language: Darstellung und Sprache
             Language: Sprache
-            Shell Setup: Shell-Einrichtung
+            Shell Setup: Shell einrichten
             Sandbox: Sandbox
-            About: Über
+            Privacy & Security: Datenschutz und Sicherheit
+            About: Über Agora
         - locale: ru
           name: Русский
           build: true
           nav_translations:
             Home: Главная
-            Getting Started: Начало Работы
+            Getting Started: Начало работы
             Conversations: Диалоги
-            API Providers: API Провайдеры
-            System Prompts: Системные Подсказки
-            Agentic Tools: Агентные Инструменты
+            API Providers: Провайдеры API
+            System Prompts: Системные инструкции
+            Agentic Tools: Вызовы инструментов
             Overview: Обзор
-            Web Search: Веб-Поиск
-            Remote Shell (Conch): Удалённый Shell (Conch)
-            Knowledge Management: Управление Знаниями
-            Conversation Search: Поиск по Диалогам
-            Embedding / RAG: Эмбеддинг / RAG
-            Memory & Cache: Память и Кэш
+            Web Search: Поиск в интернете
+            Remote Shell (Conch): Удалённая оболочка (Conch)
+            Knowledge Management: Управление знаниями
+            Conversation Search: Поиск по диалогам
+            Embedding / RAG: Эмбеддинги и RAG
+            Memory & Cache: Память и кеш
             Skills: Навыки
-            Local Models: Локальные Модели
+            Local Models: Локальные модели
             PDF Import: Импорт PDF
-            Data Portability: Переносимость Данных
-            FAQ: ЧаВо
+            Data Portability: Импорт и экспорт
+            Network Proxy: Сетевой прокси
+            FAQ: Частые вопросы
             Models: Модели
-            Manage Models: Управление Моделями
+            Manage Models: Управление моделями
             Generation: Генерация
             Context: Контекст
             MCP: MCP
             Automation: Автоматизация
-            Parameters: Параметры
-            Title Generation: Генерация Заголовков
-            Image Transcription: Транскрипция Изображений
-            Image Generation: Генерация Изображений
-            Appearance: Внешний Вид
-            Appearance & Language: Внешний Вид и Язык
+            Parameters: Параметры генерации
+            Title Generation: Генерация заголовков
+            Image Transcription: Распознавание текста на изображениях
+            Image Generation: Генерация изображений
+            Appearance: Оформление
+            Appearance & Language: Оформление и язык
             Language: Язык
-            Shell Setup: Настройка Shell
+            Shell Setup: Настройка оболочки
             Sandbox: Песочница
-            About: О Приложении
+            Privacy & Security: Конфиденциальность и безопасность
+            About: Об Agora
         - locale: pt-BR
           name: Português (Brasil)
           build: true
           nav_translations:
             Home: Início
-            Getting Started: Primeiros Passos
+            Getting Started: Primeiros passos
             Conversations: Conversas
-            API Providers: Provedores API
-            System Prompts: Prompts do Sistema
-            Agentic Tools: Ferramentas Agentes
-            Overview: Visão Geral
-            Web Search: Busca na Web
-            Remote Shell (Conch): Shell Remoto (Conch)
-            Knowledge Management: Gestão de Conhecimento
-            Conversation Search: Busca de Conversas
-            Embedding / RAG: Embedding / RAG
-            Memory & Cache: Memória e Cache
+            API Providers: Provedores de API
+            System Prompts: Instruções do sistema
+            Agentic Tools: Chamadas de ferramentas
+            Overview: Visão geral
+            Web Search: Pesquisa na web
+            Remote Shell (Conch): Shell remoto (Conch)
+            Knowledge Management: Gestão de conhecimento
+            Conversation Search: Pesquisar conversas
+            Embedding / RAG: Embeddings e RAG
+            Memory & Cache: Memória e cache
             Skills: Habilidades
-            Local Models: Modelos Locais
-            PDF Import: Importação PDF
-            Data Portability: Portabilidade de Dados
-            FAQ: Perguntas Frequentes
+            Local Models: Modelos locais
+            PDF Import: Importar PDF
+            Data Portability: Importar e exportar
+            Network Proxy: Proxy de rede
+            FAQ: Perguntas frequentes
             Models: Modelos
-            Manage Models: Gerenciar Modelos
+            Manage Models: Gerenciar modelos
             Generation: Geração
             Context: Contexto
             MCP: MCP
             Automation: Automação
-            Parameters: Parâmetros
-            Title Generation: Geração de Títulos
-            Image Transcription: Transcrição de Imagens
-            Image Generation: Geração de Imagens
+            Parameters: Parâmetros de geração
+            Title Generation: Geração de títulos
+            Image Transcription: Transcrição de imagens
+            Image Generation: Geração de imagens
             Appearance: Aparência
-            Appearance & Language: Aparência e Idioma
+            Appearance & Language: Aparência e idioma
             Language: Idioma
-            Shell Setup: Configuração do Shell
-            Sandbox: Sandbox
-            About: Sobre
+            Shell Setup: Configurar o shell
+            Sandbox: Ambiente isolado
+            Privacy & Security: Privacidade e segurança
+            About: Sobre o Agora
         - locale: ja
           name: 日本語
           build: true
@@ -316,35 +343,37 @@ plugins:
             Conversations: 会話
             API Providers: API プロバイダー
             System Prompts: システムプロンプト
-            Agentic Tools: エージェントツール
+            Agentic Tools: ツールの呼び出し
             Overview: 概要
             Web Search: ウェブ検索
-            Remote Shell (Conch): リモートシェル (Conch)
+            Remote Shell (Conch): リモートシェル（Conch）
             Knowledge Management: ナレッジ管理
-            Conversation Search: 会話検索
-            Embedding / RAG: 埋め込み / RAG
+            Conversation Search: 会話の検索
+            Embedding / RAG: 埋め込みと RAG
             Memory & Cache: メモリとキャッシュ
             Skills: スキル
             Local Models: ローカルモデル
-            PDF Import: PDF インポート
-            Data Portability: データポータビリティ
+            PDF Import: PDF のインポート
+            Data Portability: インポートとエクスポート
+            Network Proxy: ネットワークプロキシ
             FAQ: よくある質問
             Models: モデル
-            Manage Models: モデル管理
+            Manage Models: モデルの管理
             Generation: 生成
             Context: コンテキスト
             MCP: MCP
-            Automation: オートメーション
-            Parameters: パラメータ
+            Automation: 自動化
+            Parameters: 生成パラメータ
             Title Generation: タイトル生成
-            Image Transcription: 画像文字起こし
+            Image Transcription: 画像の文字起こし
             Image Generation: 画像生成
             Appearance: 外観
             Appearance & Language: 外観と言語
             Language: 言語
-            Shell Setup: シェル設定
+            Shell Setup: シェルの設定
             Sandbox: サンドボックス
-            About: について
+            Privacy & Security: プライバシーとセキュリティ
+            About: Agora について
         - locale: ko
           name: 한국어
           build: true
@@ -352,20 +381,21 @@ plugins:
             Home: 홈
             Getting Started: 시작하기
             Conversations: 대화
-            API Providers: API 제공자
+            API Providers: API 제공업체
             System Prompts: 시스템 프롬프트
-            Agentic Tools: 에이전트 도구
+            Agentic Tools: 도구 호출
             Overview: 개요
             Web Search: 웹 검색
-            Remote Shell (Conch): 원격 셸 (Conch)
+            Remote Shell (Conch): 원격 셸(Conch)
             Knowledge Management: 지식 관리
             Conversation Search: 대화 검색
-            Embedding / RAG: 임베딩 / RAG
+            Embedding / RAG: 임베딩 및 RAG
             Memory & Cache: 메모리 및 캐시
             Skills: 스킬
             Local Models: 로컬 모델
             PDF Import: PDF 가져오기
-            Data Portability: 데이터 이식성
+            Data Portability: 가져오기 및 내보내기
+            Network Proxy: 네트워크 프록시
             FAQ: 자주 묻는 질문
             Models: 모델
             Manage Models: 모델 관리
@@ -373,19 +403,57 @@ plugins:
             Context: 컨텍스트
             MCP: MCP
             Automation: 자동화
-            Parameters: 매개변수
+            Parameters: 생성 매개변수
             Title Generation: 제목 생성
-            Image Transcription: 이미지 트랜스크립션
+            Image Transcription: 이미지 텍스트 추출
             Image Generation: 이미지 생성
-            Appearance: 외관
-            Appearance & Language: 외관 및 언어
+            Appearance: 모양
+            Appearance & Language: 모양 및 언어
             Language: 언어
             Shell Setup: 셸 설정
             Sandbox: 샌드박스
-            About: 정보
+            Privacy & Security: 개인정보 보호 및 보안
+            About: Agora 정보
         - locale: vi
           name: Tiếng Việt
           build: true
+          nav_translations:
+            Home: Trang chủ
+            Getting Started: Bắt đầu
+            Conversations: Cuộc trò chuyện
+            API Providers: Nhà cung cấp API
+            System Prompts: Lời nhắc hệ thống
+            Agentic Tools: Gọi công cụ
+            Overview: Tổng quan
+            Web Search: Tìm kiếm trên web
+            Remote Shell (Conch): Shell từ xa (Conch)
+            Knowledge Management: Quản lý kiến thức
+            Conversation Search: Tìm cuộc trò chuyện
+            Embedding / RAG: Mô hình nhúng và RAG
+            Memory & Cache: Bộ nhớ và bộ nhớ đệm
+            Skills: Kỹ năng
+            Local Models: Mô hình cục bộ
+            PDF Import: Nhập PDF
+            Data Portability: Nhập và xuất
+            Network Proxy: Proxy mạng
+            FAQ: Câu hỏi thường gặp
+            Models: Mô hình
+            Manage Models: Quản lý mô hình
+            Generation: Tạo nội dung
+            Context: Ngữ cảnh
+            MCP: MCP
+            Automation: Tự động hóa
+            Parameters: Tham số tạo nội dung
+            Title Generation: Tạo tiêu đề
+            Image Transcription: Trích xuất văn bản từ ảnh
+            Image Generation: Tạo ảnh
+            Appearance: Giao diện
+            Appearance & Language: Giao diện và ngôn ngữ
+            Language: Ngôn ngữ
+            Shell Setup: Cấu hình shell
+            Sandbox: Môi trường cách ly
+            Privacy & Security: Quyền riêng tư và bảo mật
+            About: Giới thiệu về Agora
         - locale: ar
           name: العربية
           build: true
@@ -393,20 +461,21 @@ plugins:
             Home: الرئيسية
             Getting Started: البدء
             Conversations: المحادثات
-            API Providers: مزودو API
-            System Prompts: توجيهات النظام
-            Agentic Tools: أدوات الوكيل
+            API Providers: مزوّدو واجهات API
+            System Prompts: تعليمات النظام
+            Agentic Tools: استدعاء الأدوات
             Overview: نظرة عامة
-            Web Search: بحث الويب
-            Remote Shell (Conch): الصدفة البعيدة (Conch)
+            Web Search: البحث على الويب
+            Remote Shell (Conch): الطرفية البعيدة (Conch)
             Knowledge Management: إدارة المعرفة
-            Conversation Search: بحث المحادثات
-            Embedding / RAG: التضمين / RAG
+            Conversation Search: البحث في المحادثات
+            Embedding / RAG: التضمينات وRAG
             Memory & Cache: الذاكرة والتخزين المؤقت
             Skills: المهارات
             Local Models: النماذج المحلية
-            PDF Import: استيراد PDF
-            Data Portability: نقل البيانات
+            PDF Import: استيراد ملفات PDF
+            Data Portability: الاستيراد والتصدير
+            Network Proxy: وكيل الشبكة
             FAQ: الأسئلة الشائعة
             Models: النماذج
             Manage Models: إدارة النماذج
@@ -414,21 +483,29 @@ plugins:
             Context: السياق
             MCP: MCP
             Automation: الأتمتة
-            Parameters: المعاملات
+            Parameters: معلمات التوليد
             Title Generation: توليد العناوين
-            Image Transcription: نسخ الصور
+            Image Transcription: نسخ النص من الصور
             Image Generation: توليد الصور
             Appearance: المظهر
             Appearance & Language: المظهر واللغة
             Language: اللغة
-            Shell Setup: إعداد الصدفة
-            Sandbox: الصندوق الرملي
-            About: حول
+            Shell Setup: إعداد الطرفية
+            Sandbox: البيئة المعزولة
+            Privacy & Security: الخصوصية والأمان
+            About: حول Agora
   - search
 
 markdown_extensions:
   - admonition
   - attr_list
+  - md_in_html
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+      options:
+        custom_icons:
+          - overrides/.icons
   - pymdownx.details
   - pymdownx.superfences
   - pymdownx.highlight

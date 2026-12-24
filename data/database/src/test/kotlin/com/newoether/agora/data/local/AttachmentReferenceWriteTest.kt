@@ -100,6 +100,36 @@ class AttachmentReferenceWriteTest {
         }
     }
 
+    private fun removeSyncSchema(raw: androidx.sqlite.db.SupportSQLiteDatabase) {
+        raw.execSQL("DROP TRIGGER sync_clock_clear")
+        raw.execSQL("DROP TRIGGER sync_hint_run")
+        for (event in listOf("INSERT", "UPDATE", "DELETE")) {
+            raw.execSQL("DROP TRIGGER sync_hint_message_$event")
+        }
+        // Detail and identity triggers belong to tables removed below.
+        for (table in listOf("members", "lifecycle", "removed", "details", "facts", "roots", "draft_clock", "run_hints")) {
+            raw.execSQL("DROP TABLE sync_$table")
+        }
+    }
+
+    @Test fun migratingTextGrantKeepsItsOwnerAndDoesNotExpandConsent() = runBlocking {
+        val raw = database.openHelper.writableDatabase
+        raw.beginTransaction()
+        try {
+            removeSyncSchema(raw)
+            com.newoether.agora.data.local.migration.MIGRATION_52_53.migrate(raw)
+            raw.execSQL("INSERT INTO sync_roots(root, pair, conversationId) VALUES('root', 'pair', 'owner')")
+            raw.version = 53
+            raw.setTransactionSuccessful()
+        } finally { raw.endTransaction() }
+        database.close()
+        database = ChatDatabase.build(context)
+        val binding = checkNotNull(database.syncHistoryDao().binding("root"))
+        assertEquals("owner", binding.conversationId)
+        assertEquals("pair", binding.pair)
+        assertFalse(binding.full)
+    }
+
     @Test fun installedVersion45TriggersAreReplacedAndReferencesRebuildWithoutLosingSource() = runBlocking {
         val path = java.io.File(context.filesDir, "img_preserved").canonicalPath
         dao.insertMessage(message().copy(images = listOf(path)))
@@ -124,6 +154,8 @@ class AttachmentReferenceWriteTest {
                 val changed = columns.joinToString(" OR ") { "OLD.$it IS NOT NEW.$it" }
                 raw.execSQL("CREATE TRIGGER attachment_refs_${table}_update AFTER UPDATE OF ${columns.joinToString(",")} ON $table WHEN $changed BEGIN $mark END")
             }
+            // The fixture starts from today's schema. The v45 installation had no sync tables.
+            removeSyncSchema(raw)
             raw.version = 45
             raw.setTransactionSuccessful()
         } finally { raw.endTransaction() }

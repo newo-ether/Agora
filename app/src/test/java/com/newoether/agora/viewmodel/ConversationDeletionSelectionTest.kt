@@ -14,6 +14,8 @@ import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -34,6 +36,24 @@ class ConversationDeletionSelectionTest {
 
     @After
     fun restoreAndroidLog() = unmockkObject(DebugLog)
+
+    @Test
+    fun hiddenSharedSelectionLeavesChatWithoutInterruptingAnUnrelatedLocalDelete() = runTest {
+        val fixture = Fixture(backgroundScope)
+        fixture.controller.publishAcceptedConversation("shared", "parent-model")
+        every { fixture.conversations.observeConversation("shared") } returns flowOf(null)
+        coEvery { fixture.conversations.isHiddenBySync("shared") } returns false
+        fixture.controller.observeSelectedChat("shared").first()
+        runCurrent()
+        assertEquals("shared", fixture.controller.currentConversationId.value)
+
+        coEvery { fixture.conversations.isHiddenBySync("shared") } returns true
+        fixture.controller.observeSelectedChat("shared").first()
+        runCurrent()
+        assertTrue(fixture.controller.isNewChatMode.value)
+        assertNull(fixture.controller.currentConversationId.value)
+        assertEquals(1, fixture.clears)
+    }
 
     @Test
     fun selectedChildReturnsToItsSurvivingParentThroughOrdinarySelection() = runTest {
