@@ -107,6 +107,9 @@ abstract class BaseOpenAiProvider : LlmProvider {
 
     protected open val retryMissingV1BaseUrl: Boolean = false
 
+    /** Model catalog endpoint relative to the base URL, including any query the provider needs. */
+    protected open val modelsPath: String = "models"
+
     /**
      * OpenAI normally follows `finish_reason` with an optional usage-only event and `[DONE]`.
      * Compatible gateways sometimes omit `[DONE]` or keep the HTTP connection alive. Once the
@@ -760,7 +763,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
         val effectiveBaseUrl = baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
         val endpointUrls = openAiEndpointCandidates(
             effectiveBaseUrl,
-            "models",
+            modelsPath,
             retryMissingV1BaseUrl,
         )
         val headers = openAiAuthHeaders(apiKey)

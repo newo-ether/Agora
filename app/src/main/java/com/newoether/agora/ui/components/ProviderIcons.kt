@@ -16,5 +16,6 @@ fun providerIcon(name: String): Int = when (name.lowercase()) {
     "ollama" -> R.drawable.provider_ollama
     "open router" -> R.drawable.provider_openrouter
     "opencode go", "opencode account" -> R.drawable.provider_opencode
+    "trustedrouter" -> R.drawable.provider_trustedrouter
     else -> 0
 }
