@@ -1,0 +1,36 @@
+<resources>
+    <string name="lib_title">Biblioteki</string>
+    <string name="lib_local">Tylko to urządzenie</string>
+    <string name="lib_wait">Oczekiwanie na drugie urządzenie</string>
+    <string name="lib_active">Udostępnione sparowanemu urządzeniu</string>
+    <string name="lib_review">Wybierz wersję, która ma pozostać na obu urządzeniach. Potwierdzenie usunięcia usuwa obie kopie.</string>
+    <string name="lib_grant">Udostępnić urządzeniu %1$s po zatwierdzeniu na obu urządzeniach? Obejmuje to %2$d lokalnych elementów (%3$d bajtów), przyszłe edycje dokonywane przez Ciebie i narzędzia, nawet w prywatnych czatach, oraz potwierdzone usunięcia. Zmiany wybranych promptów lub aktywnej pamięci mogą wpływać na przyszłe zapytania do modelu. Oba urządzenia wymagają zaktualizowanej aplikacji.</string>
+    <string name="lib_stop">Oba urządzenia zachowają swoje kopie.</string>
+    <string name="lib_new_title">Nowy tytuł (opcjonalnie)</string>
+    <string name="lib_new_file">Zmień nazwę wybranego pliku (opcjonalnie, .md)</string>
+    <string name="lib_remove">Usuń na obu urządzeniach</string>
+    <string name="lib_clear">Wyczyść aktywną pamięć na obu urządzeniach</string>
+    <string name="lib_grant_title">Synchronizować „%1$s”?</string>
+    <string name="lib_stop_title">Zatrzymać synchronizację „%1$s”?</string>
+    <string name="lib_review_title">Zastosować zmiany w „%1$s”?</string>
+    <string name="lib_sync">Synchronizuj</string>
+    <string name="lib_compare">Porównaj wersje</string>
+    <string name="lib_pending">Przejrzyj oczekujące zmiany</string>
+    <string name="lib_keep">Wybierz jedną wersję dla obu urządzeń.</string>
+    <string name="lib_both">Oba urządzenia</string>
+    <string name="lib_copy">Kopia lokalna</string>
+    <string name="lib_changed">Zmieniono</string>
+    <string name="lib_previous">Poprzednia</string>
+    <string name="lib_delete_question">Usunąć na obu urządzeniach?</string>
+    <string name="lib_clear_question">Wyczyścić aktywną pamięć na obu urządzeniach?</string>
+    <string name="lib_stale">Wersje się zmieniły. Przejrzyj je ponownie przed zapisaniem.</string>
+    <string name="lib_impact">Może to zmienić przyszłe zapytania do modelu.</string>
+    <string name="lib_review_action">Przejrzyj</string>
+    <string name="lib_needs_review">Zmiany wymagają przejrzenia</string>
+    <string name="lib_keep_one">Zachować tę wersję na obu urządzeniach?</string>
+    <string name="lib_keep_action">Zachowaj</string>
+    <string name="lib_use_action">Użyj tej wersji</string>
+    <string name="lib_missing_here">Usunięto na tym urządzeniu. Zachować na obu urządzeniach?</string>
+    <string name="lib_device">To urządzenie</string>
+    <string name="lib_auto_resume">Synchronizacja wznawia się automatycznie, gdy oba przełączniki są włączone.</string>
+</resources>
