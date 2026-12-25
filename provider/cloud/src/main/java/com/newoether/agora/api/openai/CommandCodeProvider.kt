@@ -18,6 +18,12 @@ import kotlinx.serialization.json.jsonObject
 /**
  * Command Code's OpenAI-compatible provider API. It requires a stable CommandCode-Session-Id per
  * conversation; Claude models in its catalog are served only on /messages and hidden here.
+ *
+ * Command Code also reads a session ID from the request body: a custom OpenAI-compatible endpoint
+ * pointed here keeps working because Agora sends the conversation ID as prompt_cache_key when its
+ * Cache switch is on (the default). That fallback is undocumented for this purpose, disappears
+ * when the switch is off, and title/transcription requests never carry it — so this provider sends
+ * the canonical header on every path.
  */
 class CommandCodeProvider : BaseOpenAiProvider() {
     override val name: String = Constants.PROVIDER_COMMAND_CODE
