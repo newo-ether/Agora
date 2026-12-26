@@ -371,6 +371,11 @@ internal class FiloClient(
     suspend fun rename(id: String, name: String): RemoteSession =
         json.decodeFromString<RemoteSession>(request("v1/sessions/${sessionId(id)}/rename",
             body = json.encodeToString(mapOf("name" to name)))).also { require(it.id == id) }
+    suspend fun unarchiveSession(id: String) {
+        val result = json.parseToJsonElement(request("v1/sessions/${sessionId(id)}/unarchive", body = "{}")).jsonObject
+        require(result["unarchived"]?.jsonPrimitive?.booleanOrNull == true) { "Native unarchive is unconfirmed" }
+    }
+
     suspend fun archiveSession(id: String) {
         val result = json.parseToJsonElement(request("v1/sessions/${sessionId(id)}/archive", body = "{}")).jsonObject
         require(result["archived"]?.jsonPrimitive?.booleanOrNull == true) { "Native archive is unconfirmed" }

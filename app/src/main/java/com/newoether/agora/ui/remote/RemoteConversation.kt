@@ -701,7 +701,7 @@ internal fun RemoteConversation(
                                         enabled = tierControlEnabled,
                                         onClick = { activeMenu = null; showOpenAiServiceTierSheet = true },
                                     )
-                                    if (state.selectedAdapter.id == "codex-desktop" && state.session != null) {
+                                    if (state.supportsCodexControls) {
                                         AgoraDropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {

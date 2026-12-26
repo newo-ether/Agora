@@ -28,9 +28,10 @@
     <string name="remote_online">Online</string>
     <string name="remote_offline">Offline</string>
     <string name="remote_connecting">Connecting</string>
+    <string name="remote_unarchive">Unarchive</string>
     <string name="remote_archive">Archive</string>
     <string name="remote_archive_title">Archive task?</string>
-    <string name="remote_archive_message">Remove this task from the active lists in Codex and Remote? Its history will be kept.</string>
+    <string name="remote_archive_message">Remove this task from the active lists in %1$s and Remote? Its history will be kept.</string>
     <string name="remote_new_chat_hint">Start a Conversation</string>
     <string name="remote_empty_connecting_hint">Connecting to Codex</string>
     <string name="remote_empty_offline_hint">Codex Is Offline</string>

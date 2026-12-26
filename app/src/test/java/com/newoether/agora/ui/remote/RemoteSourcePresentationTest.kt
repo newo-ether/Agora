@@ -42,11 +42,12 @@ class RemoteSourcePresentationTest {
     private val desktop = RemoteAdapter("codex-desktop", "codex", "desktop", "connected")
     private val claude = RemoteAdapter("claude-code", "claude", "cli", "disconnected")
 
-    @Test fun readOnlyCompactHasTrailingRoomAndNoMenuOrClick() {
+    @Test fun readOnlyCompactMatchesMainChatInsetsWithoutMenuOrClick() {
+        var main by mutableStateOf(false)
         compose.setContent {
             MaterialTheme {
                 Box(Modifier.testTag("compact-bounds")) {
-                    ContextCompactPill(ContextCompactPillPresentation.IN_PROGRESS, showMenu = false, actionsEnabled = false)
+                    ContextCompactPill(ContextCompactPillPresentation.IN_PROGRESS, showMenu = main, actionsEnabled = main)
                 }
             }
         }
@@ -54,8 +55,14 @@ class RemoteSourcePresentationTest {
         val pill = compose.onNodeWithTag("compact-bounds").getUnclippedBoundsInRoot()
         val text = label.assertHasNoClickAction().getUnclippedBoundsInRoot()
         assertEquals(42f, (pill.bottom - pill.top).value, 0.1f)
-        assertEquals(24f, (pill.right - text.right).value, 0.1f)
+        assertEquals((text.left - pill.left).value, (pill.right - text.right).value, 0.1f)
         compose.onNodeWithContentDescription("More").assertDoesNotExist()
+        compose.runOnIdle { main = true }
+        compose.onNodeWithContentDescription("More").assertExists()
+        val mainPill = compose.onNodeWithTag("compact-bounds").getUnclippedBoundsInRoot()
+        val mainText = label.getUnclippedBoundsInRoot()
+        assertEquals(mainText.left - mainPill.left, text.left - pill.left)
+        assertEquals(mainPill.right - mainText.right, pill.right - text.right)
     }
 
     @Test fun fourInstalledChipsExposeIndependentStatusesAndHideOnlyRemovedSources() {

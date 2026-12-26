@@ -261,15 +261,16 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                 shown.sessions.forEach { session ->
                                     add {
                                         key(displayed.confirmationPath, session.id) {
-                                            var showMenu by remember { mutableStateOf(false) }
                                             var action by remember { mutableStateOf<String?>(null) }
                                             val actionsEnabled = current && active && !displayed.controlling
                                             val capabilities = displayed.capabilitiesFor(session)
-                                            val hasInfo = displayed.selectedAdapter.id == "codex-desktop"
-                                            LaunchedEffect(hasInfo, capabilities.rename, capabilities.archive) {
-                                                if (!hasInfo && !capabilities.rename && !capabilities.archive) showMenu = false
+                                            val archived = session.status == "archived"
+                                            var showMenu by remember(archived, capabilities.rename, capabilities.archive) {
+                                                mutableStateOf(false)
+                                            }
+                                            LaunchedEffect(archived, capabilities.rename, capabilities.archive) {
                                                 if ((action == "rename" && !capabilities.rename) ||
-                                                    (action == "archive" && !capabilities.archive)) action = null
+                                                    (action == "archive" && (archived || !capabilities.archive))) action = null
                                             }
                                             DisposableEffect(session.id) { onDispose { visibleRows.remove(session.id) } }
                                             SettingsItem(
@@ -294,7 +295,7 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                             isSelected = false,
                                                             hasUnreadGeneration = displayed.hasUnreadGeneration(session.id),
                                                         ))
-                                                        if (hasInfo || capabilities.rename || capabilities.archive) Box {
+                                                        Box {
                                                             IconButton(onClick = { showMenu = true }, enabled = current && active) {
                                                                 Icon(Icons.Rounded.MoreVert, stringResource(R.string.more))
                                                             }
@@ -303,7 +304,7 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                                 tonalElevation = 16.dp,
                                                                 expanded = showMenu, onDismissRequest = { showMenu = false },
                                                             ) {
-                                                                if (hasInfo) AgoraDropdownMenuItem(
+                                                                AgoraDropdownMenuItem(
                                                                     text = { Text(stringResource(R.string.info)) },
                                                                     leadingIcon = { Icon(Icons.Rounded.Info, null) },
                                                                     onClick = { showMenu = false; action = "info" },
@@ -314,7 +315,15 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                                     enabled = actionsEnabled,
                                                                     onClick = { showMenu = false; action = "rename" },
                                                                 )
-                                                                if (capabilities.archive) AgoraDropdownMenuItem(
+                                                                if (capabilities.archive && archived && displayed.selectedAdapter.id == "claude-desktop") {
+                                                                    AgoraDropdownMenuItem(
+                                                                        text = { Text(stringResource(R.string.remote_unarchive)) },
+                                                                        leadingIcon = { Icon(Icons.Rounded.Unarchive, null) },
+                                                                        enabled = actionsEnabled,
+                                                                        onClick = { showMenu = false; vm.archiveSession(session.id, restore = true) },
+                                                                    )
+                                                                }
+                                                                if (capabilities.archive && !archived) AgoraDropdownMenuItem(
                                                                     text = { Text(stringResource(R.string.remote_archive), color = MaterialTheme.colorScheme.error) },
                                                                     leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
                                                                     enabled = actionsEnabled,
@@ -335,7 +344,7 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                             if (action == "archive") ChatDeleteConfirmDialog(
                                                 phase = ChatDeleteDialogPhase.CONFIRM,
                                                 title = stringResource(R.string.remote_archive_title),
-                                                message = stringResource(R.string.remote_archive_message),
+                                                message = stringResource(R.string.remote_archive_message, remoteSourceName(displayed.selectedAdapter)),
                                                 confirmLabel = stringResource(R.string.remote_archive),
                                                 onConfirm = { vm.archiveSession(session.id); action = null },
                                                 onDismiss = { action = null },

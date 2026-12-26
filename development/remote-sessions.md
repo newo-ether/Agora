@@ -755,9 +755,16 @@ Full access requires a separate confirmation. Single-use approval cards use
 the main shell interaction host without its persistent option. If a native command offers
 cancel but no decline, label the action Cancel turn and reply with explicit cancellation.
 Send the decision or Ask User response immediately. The chosen action fades to
-loading before the shared card exits, even if the native request clears immediately.
+loading with disabled buttons before the shared card exits, even if the native request clears immediately.
 Permission selection applies optimistically and hides the sheet before removing it.
-Connected known active turns can provide completion and interaction notifications while
+On shared Codex CLI sessions, require both source and verified session
+`codexControls` grants before offering compact, permission or answers. Never
+infer approval authority from active input alone. CLI workspace downloads share
+the existing attachment cache and presentation. All sources offer session info.
+Claude Desktop archived rows use Unarchive and refresh the catalog grant after
+a confirmed receipt. Keep drafts on restore. All verified adapters may queue
+a single send behind settings on the original binding, turn and draft.
+Connected known active turns on all adapter sources can provide completion and interaction notifications while
 the Remote model is alive. Notification taps resolve only against the selected
 device and source. Only root sessions appear in the catalog, including during
 pagination and cache restoration. Show direct children in their parent's shared
@@ -786,8 +793,8 @@ Animate card height and color changes. Share ongoing transfers and reuse complet
 files across visits in private disposable storage, scoped to the connection,
 native session and attachment identity. Limit file storage to 512 MiB and 256 files,
 and image storage to 128 MiB and 64 images. Consume encrypted bodies to authenticated
-EOF and check sizes before publishing cache entries. Leave 24dp after the label
-in a read-only context compact pill. Preserve unknown
+EOF and check sizes before publishing cache entries. Use the main chat compact pill insets
+and reserve its 32dp menu space in read-only mode. Preserve unknown
 directives and raw tool details. Display a standalone browser completion as its title.
 
 ## Usage presentation correction (2026-09-13)

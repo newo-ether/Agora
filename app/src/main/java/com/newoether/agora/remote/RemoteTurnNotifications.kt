@@ -23,7 +23,7 @@ internal class RemoteTurnNotifications(private val context: Context) {
         while (isActive) {
             delay(4000)
             val snapshot = read()
-            if (snapshot.selectedAdapter.id != "codex-desktop" ||
+            if (snapshot.selectedAdapter.legacy || !snapshot.selectedAdapter.capabilities.live ||
                 snapshot.devices.none { it.id == snapshot.deviceId && it.status == RemoteDeviceStatus.CONNECTED }) continue
             val rows = (listOfNotNull(snapshot.session) + snapshot.sessions).distinctBy { it.id }
             val live = rows.filter { row ->
@@ -76,7 +76,7 @@ internal class RemoteTurnNotifications(private val context: Context) {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification).setContentTitle(title)
-            .setContentText(row.displayTitle("Codex Desktop")).setContentIntent(pending)
+            .setContentText(row.displayTitle(context.getString(R.string.new_chat))).setContentIntent(pending)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setAutoCancel(true).build()
         try { manager.notify(target, 1, notification) } catch (_: SecurityException) { return }
         seen += key

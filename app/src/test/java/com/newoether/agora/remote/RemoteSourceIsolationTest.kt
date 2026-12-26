@@ -28,6 +28,53 @@ class RemoteSourceIsolationTest {
         runtime = RemoteRuntime("active", "turn", "model", effort = "low"), models = listOf(model), hydrationEnabled = true,
     )
 
+    @Test fun sharedCliControlsRequireBothGrantsAndNeverApplyToChildrenOrClaude() {
+        val state = snapshot(cli)
+        assertFalse(state.supportsCodexControls)
+        val granted = caps.copy(codexControls = true)
+        val configured = state.copy(devices = listOf(state.devices.single().copy(
+            adapters = listOf(cli.copy(capabilities = granted)))))
+        assertFalse(configured.supportsCodexControls)
+        val session = requireNotNull(state.session)
+        val admitted = configured.copy(session = session.copy(access = session.access!!.copy(capabilities = granted)))
+        assertTrue(admitted.canEditPermission)
+        assertTrue(admitted.canReplyToPrompt)
+        assertFalse(admitted.canCompact)
+        assertTrue(admitted.copy(runtime = RemoteRuntime("idle", null, "model")).canCompact)
+        assertFalse(admitted.copy(session = admitted.session!!.copy(parentId = "root")).canEditPermission)
+        val claude = cli.copy(id = "claude-code", family = "claude", capabilities = granted)
+        assertFalse(admitted.copy(devices = listOf(state.devices.single().copy(adapters = listOf(claude))),
+            adapterSelections = mapOf("device" to claude.id)).supportsCodexControls)
+    }
+
+    @Test fun cliAndClaudeQueueOnlyForTheExactSettingsOwner() {
+        for (adapter in listOf(cli, cli.copy(id = "claude-code", family = "claude"),
+            cli.copy(id = "claude-desktop", family = "claude", origin = "desktop"))) {
+            val base = snapshot(cli)
+            val state = base.copy(devices = listOf(base.devices.single().copy(adapters = listOf(adapter))),
+                adapterSelections = mapOf("device" to adapter.id))
+            assertFalse(state.canQueueBehindSettings)
+            val pending = state.copy(optimisticSettings = mapOf(state.settingsKey!! to RemoteSettings(effort = "high")))
+            assertTrue(pending.canQueueBehindSettings)
+            val session = pending.session!!
+            assertFalse(pending.copy(session = session.copy(access = session.access!!.copy(binding = "other"))).canQueueBehindSettings)
+        }
+    }
+
+    @Test fun restoredRowDropsArchivedGrantAndKeepsDraftUntilRefresh() = runTest {
+        val base = snapshot()
+        val row = base.session!!.copy(status = "archived")
+        val owner = base.draftOwner(row)
+        val state = base.copy(session = null, sessions = listOf(row), drafts = mapOf(owner to "keep"))
+        val client = mockk<FiloClient>()
+        coEvery { client.unarchiveSession(row.id) } returns Unit
+        val result = state.afterManagement(row, client.changeArchive(row, restore = true))
+        assertNull(result.sessions.single().status)
+        assertNull(result.sessions.single().access)
+        assertEquals("keep", result.drafts[owner])
+        coVerify(exactly = 0) { client.archiveSession(any()) }
+    }
+
     @Test fun familyStatusReadsAreBatchedAndCannotOverwriteAnotherSelection() = runTest {
         val state = MutableStateFlow(snapshot())
         val client = mockk<FiloClient>()

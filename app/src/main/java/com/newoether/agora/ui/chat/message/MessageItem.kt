@@ -551,6 +551,7 @@ internal fun ContextCompactPill(
     var actionsExpanded by remember { mutableStateOf(false) }
     val motionPolicy = LocalAgoraMotionPolicy.current
     val pillShape = RoundedCornerShape(100.dp)
+    val sideSlot = 32.dp
     val presentationTransition = updateTransition(
         targetState = presentation,
         label = "compactPillPresentation",
@@ -609,7 +610,7 @@ internal fun ContextCompactPill(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Box(
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(sideSlot),
                 contentAlignment = Alignment.Center,
             ) {
                 presentationTransition.Crossfade(
@@ -674,7 +675,7 @@ internal fun ContextCompactPill(
             if (showMenu) Box {
                 IconButton(
                     onClick = { actionsExpanded = true },
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(sideSlot),
                 ) {
                     Icon(
                         imageVector = androidx.compose.material.icons.Icons.Rounded.MoreVert,
@@ -728,8 +729,8 @@ internal fun ContextCompactPill(
                     )
                 }
             } else {
-                // The row already contributes a 7dp gap and a 7dp end inset.
-                Spacer(Modifier.width(10.dp))
+                // Keep the same label alignment without exposing an inactive menu.
+                Spacer(Modifier.width(sideSlot))
             }
         }
     }

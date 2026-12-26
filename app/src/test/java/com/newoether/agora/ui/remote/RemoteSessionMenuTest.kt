@@ -61,14 +61,36 @@ class RemoteSessionMenuTest {
         )
     }
 
-    @Test fun cliWithoutManagementGrantHasNoDetailsEntryAndStillOpensHistory() {
+    @Test fun cliWithoutManagementGrantShowsOnlyDetailsAndStillOpensHistory() {
         selectCli(RemoteCapabilities(history = true))
         showScreen()
-        compose.onNodeWithContentDescription(text(R.string.more)).assertDoesNotExist()
         compose.onNodeWithText(session.title).assertIsEnabled().performClick()
         verify(exactly = 1) { vm.selectSession(state.value.sessions.single()) }
+        compose.onNodeWithContentDescription(text(R.string.more)).performClick()
+        compose.onNodeWithText(text(R.string.rename)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.remote_archive)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.remote_unarchive)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.info)).assertIsEnabled().performClick()
         verify(exactly = 0) { vm.renameSession(any(), any()) }
         verify(exactly = 0) { vm.archiveSession(any()) }
+    }
+
+    @Test fun archivedClaudeDesktopRowOffersRestoreOnly() {
+        val grants = RemoteCapabilities(history = true, archive = true)
+        val source = RemoteAdapter("claude-desktop", "claude", "desktop", "connected",
+            nativeScopeId = "scope", capabilities = grants)
+        state.value = state.value.copy(
+            devices = state.value.devices.map { it.copy(multiAdapter = true, adapters = listOf(source)) },
+            adapterSelections = mapOf("device" to source.id),
+            sessions = listOf(session.copy(status = "archived",
+                access = RemoteSessionAccess("scope", "canonical", "binding", grants))),
+        )
+        showScreen()
+        compose.onNodeWithContentDescription(text(R.string.more)).performClick()
+        compose.onNodeWithText(text(R.string.remote_archive)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.remote_unarchive)).assertIsEnabled().performClick()
+        verify(exactly = 1) { vm.archiveSession(session.id, restore = true) }
+        verify(exactly = 0) { vm.archiveSession(session.id, restore = false) }
     }
 
     @Test fun verifiedManagementOnlyShowsGrantedActionsAndClosesWhenRevoked() {
@@ -82,7 +104,8 @@ class RemoteSessionMenuTest {
                 access = state.value.sessions.single().access?.copy(capabilities = RemoteCapabilities(history = true)),
             )))
         }
-        compose.onNodeWithContentDescription(text(R.string.more)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(text(R.string.more)).assertIsEnabled()
+        compose.onNodeWithText(text(R.string.info)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.rename)).assertDoesNotExist()
         compose.runOnIdle { selectCli(RemoteCapabilities(history = true, archive = true)) }
         compose.onNodeWithContentDescription(text(R.string.more)).performClick()

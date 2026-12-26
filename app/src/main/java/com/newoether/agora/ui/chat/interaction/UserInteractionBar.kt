@@ -361,6 +361,7 @@ internal fun InteractionDeck(
                 Spacer(Modifier.height(6.dp))
                 when (current) {
                     is DeckPage.Shell -> ShellActions(
+                        enabled = active && !minimized,
                         cancelTurn = current.pending.cancelTurn,
                         submission = submission,
                         onNext = next,
@@ -483,6 +484,7 @@ private fun ShellEditDetail(detail: ShellActionDetail.Edit) {
 
 @Composable
 private fun ShellActions(
+    enabled: Boolean,
     cancelTurn: Boolean,
     submission: InteractionSubmission?,
     onNext: (() -> Unit)?,
@@ -492,10 +494,11 @@ private fun ShellActions(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        onNext?.let { TextButton(onClick = it) { Text(stringResource(R.string.ask_user_next)) } }
+        onNext?.let { TextButton(onClick = it, enabled = enabled) { Text(stringResource(R.string.ask_user_next)) } }
         Spacer(Modifier.weight(1f))
         TextButton(
             onClick = { onDecision(false) },
+            enabled = enabled,
             colors = ButtonDefaults.textButtonColors(
                 contentColor = MaterialTheme.colorScheme.error,
             ),
@@ -506,7 +509,7 @@ private fun ShellActions(
             )
         }
         Spacer(Modifier.width(4.dp))
-        Button(onClick = { onDecision(true) }) {
+        Button(onClick = { onDecision(true) }, enabled = enabled) {
             InteractionActionLabel(stringResource(R.string.shell_confirm_allow), InteractionAction.ALLOW, submission)
         }
     }

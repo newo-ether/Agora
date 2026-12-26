@@ -42,6 +42,12 @@ class FiloClientTest {
             try { client.archiveSession(id); fail("Legacy deletion is not an archive receipt") }
             catch (_: IllegalArgumentException) { }
             assertEquals(List(2) { "POST /v1/sessions/$id/archive" }, requests)
+            reply = """{"archived":true}"""
+            try { client.unarchiveSession(id); fail("Archive cannot confirm an unarchive") }
+            catch (_: IllegalArgumentException) { }
+            reply = """{"unarchived":true}"""
+            client.unarchiveSession(id)
+            assertEquals(List(2) { "POST /v1/sessions/$id/unarchive" }, requests.takeLast(2))
         } finally { server.stop(0) }
     }
 

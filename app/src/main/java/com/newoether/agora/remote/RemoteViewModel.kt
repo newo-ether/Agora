@@ -679,35 +679,29 @@ internal class RemoteViewModel(
         if (name.isBlank() || name.length > 4096 || !snapshot.capabilitiesFor(selected).rename) return
         manageSession(id) { it.rename(id, name) }
     }
-    fun archiveSession(id: String) {
+    fun archiveSession(id: String, restore: Boolean = false) {
         val snapshot = state.value
         val selected = snapshot.sessions.firstOrNull { it.id == id } ?: return
-        if (snapshot.capabilitiesFor(selected).archive) manageSession(id) { it.archiveSession(id); null }
+        if (!snapshot.capabilitiesFor(selected).archive || (selected.status == "archived") != restore) return
+        if (restore && snapshot.selectedAdapter.id != "claude-desktop") return
+        manageSession(id) { it.changeArchive(selected, restore) }
     }
     private fun manageSession(id: String, operation: suspend (FiloClient) -> RemoteSession?) {
         val snapshot = state.value
         if (snapshot.session != null || snapshot.controlling || snapshot.sessions.none { it.id == id }) return
         val selected = selectionEpoch
         invalidateReads()
-        controls.run(snapshot = snapshot.copy(session = snapshot.sessions.first { it.id == id }),
-            clientOverride = clientFor(snapshot.copy(session = snapshot.sessions.first { it.id == id }))) { client ->
+        val target = snapshot.copy(session = snapshot.sessions.first { it.id == id })
+        controls.run(snapshot = target, clientOverride = clientFor(target)) { client ->
             try {
                 val live = client.managementClient(snapshot, id)
                 if (selected != selectionEpoch || !sameConnection(snapshot.deviceId, client)) return@run
                 val updated = operation(live)
                 if (selected != selectionEpoch || !sameConnection(snapshot.deviceId, client)) return@run
                 val managed = snapshot.sessions.first { it.id == id }
-                val owner = snapshot.draftOwner(managed)
-                mutableState.value = state.value.copy(
-                    sessions = state.value.sessions.mapNotNull { session ->
-                        if (session.id != id) session else updated?.let { session.copy(title = it.title, updatedAt = it.updatedAt) }
-                    },
-                    sessionStatuses = if (updated == null) state.value.sessionStatuses - snapshot.sessionKey(id) else state.value.sessionStatuses,
-                    drafts = if (updated == null) state.value.drafts - owner else state.value.drafts,
-                    attempts = if (updated == null) state.value.attempts - owner else state.value.attempts,
-                    failure = null,
-                )
+                mutableState.value = state.value.afterManagement(managed, updated)
                 sessionCaches.put(snapshot.deviceId, snapshot.selectedAdapter.id, state.value.sessions, state.value.sessionCursor)
+                if (managed.status == "archived") refresh()
             } finally { if (selected == selectionEpoch) startSessionStatusReads() }
         }
     }

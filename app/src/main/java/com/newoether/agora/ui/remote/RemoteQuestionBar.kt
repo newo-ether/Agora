@@ -43,7 +43,7 @@ internal fun RemoteConversationTools(
         }
     }
     val prompt = runtime?.question?.takeIf {
-        state.canAnswer && runtime.activeTurnId == it.turnId && it.questions.isNotEmpty()
+        state.canReplyToPrompt && runtime.activeTurnId == it.turnId && it.questions.isNotEmpty()
     }
     key(family?.familyId) {
         val requests = remember(owner, prompt) {
@@ -68,13 +68,14 @@ internal fun RemoteConversationTools(
             if (!active || prompt == null || busy) return
             vm.answer(owner, prompt.reply(answers))
         }
-        val deck = remember(prompt, requests) {
+        val sourceName = remoteSourceName(state.selectedAdapter)
+        val deck = remember(prompt, requests, sourceName) {
             when {
                 prompt == null || requests.isEmpty() -> emptyList()
                 prompt.approval == null -> listOf(UserInteraction.Question(requests))
                 prompt.approval in setOf("commandExecution", "fileChange") && prompt.questions.size == 1 -> listOf(UserInteraction.ShellCommand(
                     com.newoether.agora.viewmodel.ShellConfirmationController.PendingShellCommand(
-                        id = 1L, server = "Codex Desktop", summary = approvalSummary(prompt.questions.single().question),
+                        id = 1L, server = sourceName, summary = approvalSummary(prompt.questions.single().question),
                         deferred = kotlinx.coroutines.CompletableDeferred(), conversationId = conversation,
                         singleUse = true, cancelTurn = prompt.cancelTurn,
                     )

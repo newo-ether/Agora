@@ -10,8 +10,10 @@ internal data class RemoteCapabilities(
     val settings: List<String> = emptyList(), val rename: Boolean = false, val archive: Boolean = false,
     val uploads: Boolean = false, val models: Boolean = false, val usage: Boolean = false,
     val lazyMessages: Boolean = false, val historyMode: String = "bounded",
+    val codexControls: Boolean = false,
 ) {
     fun intersect(other: RemoteCapabilities) = RemoteCapabilities(
+        codexControls = codexControls && other.codexControls,
         create = create && other.create, history = history && other.history, live = live && other.live,
         idleSend = idleSend && other.idleSend,
         activeSend = if (activeSend == "native-steer" && other.activeSend == "native-steer") "native-steer" else "unsupported",

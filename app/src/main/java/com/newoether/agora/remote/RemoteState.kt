@@ -135,7 +135,9 @@ internal data class RemoteState(
     private val settingsProjection: RemoteSettings? get() = if (isDraft) null else optimisticSettings[settingsKey]
     val selectedPermission: String? get() = if (isDraft) draftPermission?.takeIf { it.first == owner }?.second
         else settingsProjection?.permission ?: runtime?.pendingPermission ?: runtime?.permission
-    val canQueueBehindSettings: Boolean get() = selectedAdapter.id == "codex-desktop" &&
+    val supportsCodexControls: Boolean get() = selectedAdapter.id == "codex-desktop" ||
+        (selectedAdapter.id == "codex-cli" && verifiedSessionAccess && capabilities.live && capabilities.codexControls)
+    val canQueueBehindSettings: Boolean get() = !selectedAdapter.legacy &&
         verifiedSessionAccess && settingsProjection != null
     val settingsPending: Boolean get() = settingsProjection != null ||
         optimisticSettings.keys.any { it != settingsKey && it.startsWith("${owner.orEmpty()}/@settings/") }
@@ -163,7 +165,7 @@ internal data class RemoteState(
     val canChooseModel: Boolean get() = capabilities.models && "model" in capabilities.settings &&
         canControlSettings && (!settingsPending || canQueueBehindSettings)
     // Codex multi-agent v2 rejects direct thread/settings/update for child threads.
-    val canEditPermission: Boolean get() = selectedAdapter.id == "codex-desktop" &&
+    val canEditPermission: Boolean get() = supportsCodexControls &&
         session?.parentId.isNullOrBlank() && session?.returnTo == null && verifiedSessionAccess && canControlSettings
     val canEditSettings: Boolean get() = canControlSettings && (settingsModel != null || effortChoices.isNotEmpty())
     val historyBounded: Boolean get() = !selectedAdapter.legacy && capabilities.historyMode == "bounded"
@@ -171,12 +173,13 @@ internal data class RemoteState(
     val canCreate: Boolean get() = selectedAdapter.origin != "cli" && selectedAdapter.capabilities.create
     val canAnswer: Boolean get() = verifiedSessionAccess && runtime?.isRunning == true &&
         capabilities.activeSend == "native-steer"
-    val canCompact: Boolean get() = !isDraft && runtime?.isRunning != true && capabilities.idleSend && canSend
+    val canReplyToPrompt: Boolean get() = supportsCodexControls && canAnswer
+    val canCompact: Boolean get() = supportsCodexControls && !isDraft && runtime?.isRunning != true && capabilities.idleSend && canSend
     val canSend: Boolean get() = when {
         isDraft -> canCreate
         // A compact turn can advertise native-steer right up to the next binding.
         // Keep the editable draft local until Desktop publishes the next usable grant.
-        selectedAdapter.id == "codex-desktop" && (runtime?.compacting == true || loading && runtime == null) -> false
+        supportsCodexControls && (runtime?.compacting == true || loading && runtime == null) -> false
         runtime?.isRunning == true -> canAnswer
         else -> capabilities.idleSend
     }

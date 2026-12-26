@@ -54,3 +54,31 @@ internal suspend fun FiloClient.managementClient(snapshot: RemoteState, id: Stri
     require(fresh.nativeScopeId == catalog.nativeScopeId && fresh.canonicalSessionRef == catalog.canonicalSessionRef)
     return scoped(RemoteAccessPath(snapshot.selectedAdapter.id, fresh.binding, fresh.nativeScopeId))
 }
+
+// A restored catalog row awaits a fresh grant. Keep its draft and clear stale status.
+internal fun RemoteState.afterManagement(managed: RemoteSession, updated: RemoteSession?): RemoteState {
+    val owner = draftOwner(managed)
+    val restored = managed.status == "archived" && updated != null
+    return copy(
+        sessions = sessions.mapNotNull { session ->
+            when {
+                session.id != managed.id -> session
+                restored -> updated
+                else -> updated?.let { session.copy(title = it.title, updatedAt = it.updatedAt) }
+            }
+        },
+        sessionStatuses = if (updated == null || restored) sessionStatuses - sessionKey(managed.id) else sessionStatuses,
+        drafts = if (updated == null) drafts - owner else drafts,
+        attempts = if (updated == null) attempts - owner else attempts,
+        failure = null,
+    )
+}
+
+internal suspend fun FiloClient.changeArchive(session: RemoteSession, restore: Boolean): RemoteSession? {
+    if (restore) {
+        unarchiveSession(session.id)
+        return session.copy(status = null, access = null)
+    }
+    archiveSession(session.id)
+    return null
+}

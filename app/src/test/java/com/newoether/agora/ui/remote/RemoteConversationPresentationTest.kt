@@ -423,8 +423,14 @@ class RemoteConversationPresentationTest {
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText(text(R.string.remote_cancel_turn)).assertIsDisplayed().performClick()
         verify(exactly = 1) { vm.answer(requireNotNull(state.accessOwner), request.reply(mapOf(1L to listOf("cancel-turn")))) }
-        compose.runOnIdle { state = state.copy(runtime = RemoteRuntime("idle")) }
-        compose.mainClock.advanceTimeBy(208)
+        compose.runOnIdle { state = state.copy(controlling = true) }
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(256)
+        compose.onNodeWithText(text(R.string.remote_cancel_turn), useUnmergedTree = true).onParent().assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.shell_confirm_allow), useUnmergedTree = true).onParent().assertIsNotEnabled()
+        compose.runOnIdle { state = state.copy(controlling = false, runtime = RemoteRuntime("idle")) }
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(64)
         compose.onNodeWithText(text(R.string.remote_cancel_turn), useUnmergedTree = true).assertExists()
         compose.mainClock.advanceTimeBy(600)
         compose.onNodeWithText(text(R.string.remote_cancel_turn), useUnmergedTree = true).assertDoesNotExist()
