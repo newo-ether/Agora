@@ -26,7 +26,7 @@ override an explicit contract.
 
 These generation and Room invariants govern Agora-owned conversations. Externally owned
 Remote sessions follow [remote-sessions.md](remote-sessions.md), as explicitly requested
-by the owner; they reuse the presentation while leaving execution and durable truth in Codex.
+by the owner; they reuse the presentation while leaving execution and durable truth with each native harness.
 
 - Reuse the ordinary pipeline, state owners, durable transactions, concepts, and objects to the
   maximum practical extent.
@@ -201,7 +201,21 @@ every discovered regression blocks delivery until repaired or the change is reve
 Compiler/cache success, artifact creation, deployment and owner phone UI acceptance
 remain separate evidence. Keep the active goal open until its authorized work is complete.
 
-Before completion:
+### Release optimization and crash diagnostics
+
+To make crash diagnosis and reverse engineering easier, minimize obfuscation.
+Preserve class, method, field and other original names wherever possible. This
+guideline leaves other compiler optimizations unrestricted, including shrinking,
+inlining and merging. For Android releases (F-Droid and Play), keep R8 enabled
+with `-dontobfuscate` and
+`-keepattributes SourceFile,LineNumberTable` in `app/proguard-rules.pro` and verify
+the merged release configuration when changing build rules or upgrading R8.
+Retain the mapping for the exact build when diagnosing a crash. Optimizations
+can inline or merge frames, so a mapping may be needed even with names preserved.
+Crash reports use the literal `SourceFile` and omit free-form exception messages
+to protect private data. Preserve this boundary when improving diagnostics.
+
+### Before completion
 
 1. re-read this document and every applicable module contract;
 2. review the complete task diff against every touched invariant and prohibited behavior;

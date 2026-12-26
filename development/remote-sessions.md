@@ -1,11 +1,33 @@
 # Remote Sessions
 
-Status: current owner-approved Filo four-source installation and integration, 2026-10-22. Earlier staged
-plans and superseded decisions are retained in Git and the single active task log.
+## Native session acceptance (2026-12-26)
+
+Target Codex Desktop, Codex CLI, Claude Code, Claude Desktop Code, Agora Desktop,
+OpenCode, DeepSeek Harness and Antigravity. A target is qualified only after a real
+run on the current supported native release. Selection and confirmation in the
+Filo installer must configure the integration, including any required plugin,
+without manual steps. The user launches the original client normally and keeps
+using its existing session. Test this with the client already running, as well
+as after a normal relaunch. Never silently replace the session or owner.
+
+Use the common Filo protocol, source capabilities and shared Remote UI. Match
+Codex Desktop for native coding workflows. Omit unsupported operations such as
+visualization on clients without that feature. Aim for the closest native parity
+on Agora Desktop, including relevant actions below each model message. Exercise
+history paging, native and remote turns in the same conversation, live tools,
+answers and approvals, cancellation, model controls, attachments, disconnection
+and recovery as supported. Record the native version, real results, unsupported
+features and blockers separately. Repeat the affected flows after repairs.
+Fixture tests and successful builds alone do not qualify a source.
+
+Tool groups can split and reorder when native events arrive late. Reserve each
+node's ID for the fragment containing that node. Keep display keys unique and
+stable through replay and prepends. Hydration still uses the original node ID
+and revision.
 
 ## Ownership and protocol
 
-Remote connects Agora to an independent Filo service. Installed sources are Codex Desktop,
+Remote connects Agora to an independent Filo service. The original integrations cover Codex Desktop,
 Codex CLI, Claude Code and Claude Desktop (Code surface). Filo discovers installed native
 clients under the selected Windows account and offers one checkbox per source. Selecting a
 source authorizes automatic installation and persistent official registration of its required
@@ -429,7 +451,7 @@ rejects stale results. Collapsed cards, body observation, paging and Search neve
 images; reopening an expanded preview reuses the private image cache.
 Tool progress/results and genuine timing retain native semantics. Trim only terminal CR/LF
 in presentation text, not interior whitespace, tool payloads or original cached records.
-Supported native tool formats from all four sources reuse the shared detail components through
+Supported native tool formats from all sources reuse the shared detail components through
 [tool-presentation.md](tool-presentation.md#remote-native-tools). Incomplete or unsupported payloads
 retain their original JSON/plain display; this projection does not change the native records.
 
@@ -797,8 +819,8 @@ Animate card height and color changes. Share ongoing transfers and reuse complet
 files across visits in private disposable storage, scoped to the connection,
 native session and attachment identity. Limit file storage to 512 MiB and 256 files,
 and image storage to 128 MiB and 64 images. Consume encrypted bodies to authenticated
-EOF and check sizes before publishing cache entries. Use the main chat compact pill insets
-and reserve its 32dp menu space in read-only mode. Preserve unknown
+EOF and check sizes before publishing cache entries. Keep the main chat compact pill and its 32dp details button unchanged.
+A pill without details uses the short 10dp end spacer with no menu reservation. Preserve unknown
 directives and raw tool details. Display a standalone browser completion as its title.
 
 ## Usage presentation correction (2026-09-13)
