@@ -38,9 +38,9 @@
     <string name="remote_empty_retry_hint">Unable to Load Conversation</string>
     <string name="remote_empty_conversation_hint">No Messages Yet</string>
     <string name="remote_source_codex_desktop">Codex Desktop</string>
-    <string name="remote_source_agora" translatable="false">Agora Desktop</string>
-    <string name="remote_source_opencode" translatable="false">OpenCode</string>
-    <string name="remote_source_deepseek" translatable="false">DeepSeek Harness</string>
+    <string name="remote_source_agora">Agora Desktop</string>
+    <string name="remote_source_opencode">OpenCode</string>
+    <string name="remote_source_deepseek">DeepSeek Harness</string>
     <string name="remote_source_codex_cli">Codex CLI</string>
     <string name="remote_source_claude_code">Claude Code</string>
     <string name="remote_source_claude_desktop">Claude Desktop</string>

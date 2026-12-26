@@ -38,6 +38,9 @@
     <string name="remote_empty_retry_hint">無法載入對話</string>
     <string name="remote_empty_conversation_hint">尚無訊息</string>
     <string name="remote_source_codex_desktop">Codex Desktop</string>
+    <string name="remote_source_agora">Agora Desktop</string>
+    <string name="remote_source_opencode">OpenCode</string>
+    <string name="remote_source_deepseek">DeepSeek Harness</string>
     <string name="remote_source_codex_cli">Codex CLI</string>
     <string name="remote_source_claude_code">Claude Code</string>
     <string name="remote_source_claude_desktop">Claude Desktop</string>
