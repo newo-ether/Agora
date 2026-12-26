@@ -229,7 +229,7 @@ internal class RemoteSettingsMutation(
             owner.confirmed = page.runtime
             if (isCurrent(owner, patch.selection)) acceptPage(owner.client, owner.session, generation, page)
             val change = page.runtime?.settingsChange
-            if (change != null && !owner.snapshot.selectedAdapter.legacy && owner.snapshot.verifiedSessionAccess &&
+            if (change != null && owner.snapshot.acceptsNextTurnSettings &&
                 mode == null && !patch.settings.updateServiceTier) {
                 check((patch.settings.model == null || change.requested.model == patch.settings.model) &&
                     (patch.settings.effort == null || change.requested.effort == patch.settings.effort)) {

@@ -15,6 +15,11 @@ internal enum class RemoteSource(val id: String, val family: String, val origin:
     ANTIGRAVITY_DESKTOP("antigravity-desktop", "antigravity", "desktop", catalog = 2),
     ANTIGRAVITY_CLI("antigravity-cli", "antigravity", "cli", catalog = 2);
 
+    val supportsNextTurnSettings: Boolean get() = when (this) {
+        CLAUDE_CODE, CLAUDE_DESKTOP, ANTIGRAVITY_CLI, ANTIGRAVITY_DESKTOP -> true
+        else -> false
+    }
+
     companion object {
         fun find(id: String) = entries.firstOrNull { it.id == id }
     }

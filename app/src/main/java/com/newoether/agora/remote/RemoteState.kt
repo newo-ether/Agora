@@ -117,8 +117,14 @@ internal data class RemoteState(
     val isDraft: Boolean get() = session != null && session.id == draftSessionId
     val controlPending: Boolean get() = owner != null && pendingControls.containsKey(owner)
     // A next-turn choice is valid only on the authenticated session that granted the setting.
+    val acceptsNextTurnSettings: Boolean get() {
+        val adapter = selectedAdapter
+        val source = RemoteSource.find(adapter.id) ?: return false
+        return verifiedSessionAccess && adapter.family == source.family && adapter.origin == source.origin &&
+            source.supportsNextTurnSettings
+    }
     private val nextTurnSettings: RemoteSettings? get() = runtime?.settingsChange?.takeIf {
-        it.state == "pending" && !selectedAdapter.legacy && verifiedSessionAccess
+        it.state == "pending" && acceptsNextTurnSettings
     }?.requested
     val selectedModel: String? get() = if (isDraft) {
         draftSettings.model ?: models.firstOrNull { it.isDefault }?.id

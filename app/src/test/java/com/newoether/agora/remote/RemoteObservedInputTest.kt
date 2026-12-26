@@ -339,6 +339,10 @@ class RemoteObservedInputTest {
             device.copy(adapters = device.adapters.map { it.copy(family = "codex") })
         })
         assertEquals("high", codex.selectedEffort)
+        val nativeCodex = state.selectedAdapter.copy(id = "codex-cli", family = "codex")
+        val immediate = state.copy(devices = state.devices.map { it.copy(adapters = listOf(nativeCodex)) },
+            adapterSelections = mapOf("device" to nativeCodex.id))
+        assertEquals("high", immediate.selectedEffort)
     }
 
     @Test fun pendingSettingsReleasesSendBarrierWithoutClaimingAppliedValues() = runTest {
