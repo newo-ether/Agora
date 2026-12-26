@@ -10,6 +10,10 @@ internal fun remoteSourceName(source: RemoteAdapter): String = stringResource(wh
     "agora-desktop" -> R.string.remote_source_agora
     "opencode" -> R.string.remote_source_opencode
     "deepseek-harness" -> R.string.remote_source_deepseek
+    "opencode-desktop" -> R.string.remote_source_opencode_desktop
+    "deepseek-desktop" -> R.string.remote_source_deepseek_desktop
+    "antigravity-desktop" -> R.string.remote_source_antigravity_desktop
+    "antigravity-cli" -> R.string.remote_source_antigravity_cli
     "codex-cli" -> R.string.remote_source_codex_cli
     "claude-code" -> R.string.remote_source_claude_code
     "claude-desktop" -> R.string.remote_source_claude_desktop
@@ -22,6 +26,7 @@ internal fun remoteSourceIcon(source: RemoteAdapter): Int =
         "agora" -> R.drawable.agora_transparent
         "opencode" -> R.drawable.provider_opencode
         "deepseek" -> R.drawable.provider_deepseek
+        "antigravity" -> R.drawable.provider_google
         "claude" -> R.drawable.provider_claude
         else -> R.drawable.provider_openai
     }

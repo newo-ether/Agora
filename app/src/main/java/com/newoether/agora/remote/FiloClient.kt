@@ -159,7 +159,7 @@ internal class FiloClient(
                 require(info.sources == null)
                 requireNotNull(info.adapters).also { require(it.size <= 4) }
             } else {
-                require(catalog == JsonPrimitive(1))
+                require(catalog == JsonPrimitive(1) || catalog == JsonPrimitive(2))
                 requireNotNull(info.sources).also { all ->
                     require(all.size in 1..RemoteSource.entries.size)
                     require(all.filter { RemoteSource.find(it.id)?.original == true } == info.adapters.orEmpty())
@@ -171,6 +171,7 @@ internal class FiloClient(
                 require(adapter.nativeScopeId.length <= 512 && adapter.nativeScopeId.none { it.isISOControl() })
                 val expected = requireNotNull(RemoteSource.find(adapter.id))
                 require(expected.original || catalog != null)
+                require(expected.catalog == 1 || catalog == JsonPrimitive(2))
                 require(adapter.family == expected.family && adapter.origin == expected.origin)
                 validateCapabilities(adapter.capabilities)
             }
@@ -499,6 +500,7 @@ internal class FiloClient(
         suspendCancellableCoroutine { continuation ->
             val url = requireNotNull(endpoint.resolve(route(path))).newBuilder().apply {
                 cursor?.let { addQueryParameter("cursor", it) }
+                if (path == "v1/info") addQueryParameter("sourceCatalog", "2")
                 if (includeActivity) addQueryParameter("includeActivity", "true")
                 statusIds?.let { addQueryParameter("ids", it) }
                 payloadQuery?.let { addQueryParameter("messages", it) }

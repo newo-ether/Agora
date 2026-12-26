@@ -2,14 +2,18 @@ package com.newoether.agora.remote
 
 import kotlinx.serialization.Serializable
 
-internal enum class RemoteSource(val id: String, val family: String, val origin: String, val original: Boolean = false) {
+internal enum class RemoteSource(val id: String, val family: String, val origin: String, val original: Boolean = false, val catalog: Int = 1) {
     CODEX_DESKTOP("codex-desktop", "codex", "desktop", true),
     CODEX_CLI("codex-cli", "codex", "cli", true),
     CLAUDE_CODE("claude-code", "claude", "cli", true),
     CLAUDE_DESKTOP("claude-desktop", "claude", "desktop", true),
     AGORA("agora-desktop", "agora", "desktop"),
     OPENCODE("opencode", "opencode", "cli"),
-    DEEPSEEK("deepseek-harness", "deepseek", "cli");
+    DEEPSEEK("deepseek-harness", "deepseek", "cli"),
+    OPENCODE_DESKTOP("opencode-desktop", "opencode", "desktop", catalog = 2),
+    DEEPSEEK_DESKTOP("deepseek-desktop", "deepseek", "desktop", catalog = 2),
+    ANTIGRAVITY_DESKTOP("antigravity-desktop", "antigravity", "desktop", catalog = 2),
+    ANTIGRAVITY_CLI("antigravity-cli", "antigravity", "cli", catalog = 2);
 
     companion object {
         fun find(id: String) = entries.firstOrNull { it.id == id }

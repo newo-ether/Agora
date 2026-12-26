@@ -71,15 +71,19 @@ class FiloAdapterDiscoveryTest {
         runBlocking {
             val all = RemoteSource.entries.map { RemoteAdapter(it.id, it.family, it.origin, "connected") }
             val original = all.take(4)
-            fun info(sources: List<RemoteAdapter>, legacy: List<RemoteAdapter>) =
-                """{"protocolVersion":2,"extensions":{"multiAdapter":1,"sourceCatalog":1},"adapters":${Json.encodeToString(legacy)},"sources":${Json.encodeToString(sources)}}"""
+            fun info(sources: List<RemoteAdapter>, legacy: List<RemoteAdapter>, version: Int = 2) =
+                """{"protocolVersion":2,"extensions":{"multiAdapter":1,"sourceCatalog":$version},"adapters":${Json.encodeToString(legacy)},"sources":${Json.encodeToString(sources)}}"""
+            val firstCatalog = all.filter { RemoteSource.find(it.id)?.catalog == 1 }
+            respond(info(firstCatalog, original, 1))
+            client.connect()
+            assertEquals(firstCatalog, client.adapters)
             respond(info(all, original))
             client.connect()
             assertEquals(all, client.adapters)
             respond(info(all.drop(4), emptyList()))
             client.connect()
             assertEquals(all.drop(4), client.adapters)
-            for (invalid in listOf(info(all, original.drop(1)), info(all + all.last(), original),
+            for (invalid in listOf(info(all, original, 1), info(all, original, 3), info(all, original.drop(1)), info(all + all.last(), original),
                 info(all.dropLast(1) + all.last().copy(origin = "desktop"), original), discovery(all.takeLast(1)))) {
                 respond(invalid)
                 try { client.connect(); fail("Invalid extended catalog") }
