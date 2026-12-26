@@ -172,7 +172,7 @@ internal data class RemoteState(
     val canCreate: Boolean get() = selectedAdapter.capabilities.create && selectedAdapter.id !in setOf("codex-cli", "claude-code")
     val canAnswer: Boolean get() = verifiedSessionAccess && runtime?.isRunning == true &&
         capabilities.activeSend == "native-steer"
-    val canReplyToPrompt: Boolean get() = controls.answer && verifiedSessionAccess && capabilities.live && runtime?.isRunning == true
+    val canReplyToPrompt: Boolean get() = controls.answer && verifiedSessionAccess && capabilities.live && runtime?.hasAnswerTarget() == true
     val canCompact: Boolean get() = controls.compact && verifiedSessionAccess && !isDraft && runtime?.isRunning != true && capabilities.idleSend && canSend
     val canSend: Boolean get() = when {
         isDraft -> canCreate

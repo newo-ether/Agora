@@ -37,6 +37,14 @@ class RemoteSourceIsolationTest {
         val current = state.copy(devices = listOf(state.devices.single().copy(adapters = listOf(source))),
             session = session.copy(access = access.copy(capabilities = all.copy(controls = RemoteControls(answer = true)))))
         assertTrue(current.canReplyToPrompt)
+        val later = RemoteQuestion("set", "ask-set", listOf(RemoteQuestion.Item("q0", question = "Pick", allowMultiple = true)),
+            async = true)
+        fun accepts(prompt: RemoteQuestion) = current.copy(runtime = RemoteRuntime("idle", question = prompt)).canReplyToPrompt
+        assertTrue(accepts(later))
+        assertFalse(accepts(later.copy(async = false)))
+        assertFalse(accepts(later.copy(approval = "commandExecution")))
+        assertFalse(accepts(later.copy(turnId = "")))
+        assertEquals(listOf("A", "B"), later.reply(mapOf(1L to listOf("A", "B"))).answers["q0"])
         assertFalse(current.canSend)
         assertFalse(current.canEditPermission)
         assertFalse(current.copy(runtime = RemoteRuntime("idle", null, "model")).canCompact)

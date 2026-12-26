@@ -9,6 +9,7 @@ internal data class RemoteQuestion(
     val questions: List<Item>,
     val approval: String? = null,
     val cancelTurn: Boolean = false,
+    val async: Boolean = false,
 ) {
     fun decision(allow: Boolean) = when {
         allow -> "allow-once"
@@ -22,6 +23,7 @@ internal data class RemoteQuestion(
         val header: String = "",
         val question: String,
         val options: List<Option>? = null,
+        val allowMultiple: Boolean = false,
     )
 
     @Serializable
@@ -40,3 +42,10 @@ internal data class RemoteQuestionReply(
     val turnId: String,
     val answers: Map<String, List<String>>,
 )
+
+internal fun RemoteRuntime.hasAnswerTarget(): Boolean {
+    val prompt = question ?: return isRunning
+    if (prompt.id.isBlank() || prompt.turnId.isBlank()) return false
+    if (prompt.async) return prompt.approval == null
+    return isRunning && prompt.turnId == activeTurnId
+}

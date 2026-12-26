@@ -43,7 +43,7 @@ internal fun RemoteConversationTools(
         }
     }
     val prompt = runtime?.question?.takeIf {
-        state.canReplyToPrompt && runtime.activeTurnId == it.turnId && it.questions.isNotEmpty()
+        state.canReplyToPrompt && it.questions.isNotEmpty()
     }
     key(family?.familyId) {
         val requests = remember(owner, prompt) {
@@ -58,8 +58,8 @@ internal fun RemoteConversationTools(
                 }.joinToString("\n\n")
                 AskUserController.Request(
                     id = index + 1L, conversationId = conversation, question = description,
-                    options = item.options.orEmpty().map { it.label }, allowMultiple = false,
-                    blocking = true, setId = 1L, runId = prompt.turnId,
+                    options = item.options.orEmpty().map { it.label }, allowMultiple = item.allowMultiple,
+                    blocking = !prompt.async, setId = 1L, runId = prompt.turnId,
                 )
             }
         }
@@ -75,7 +75,9 @@ internal fun RemoteConversationTools(
                 prompt.approval == null -> listOf(UserInteraction.Question(requests))
                 prompt.approval in setOf("commandExecution", "fileChange") && prompt.questions.size == 1 -> listOf(UserInteraction.ShellCommand(
                     com.newoether.agora.viewmodel.ShellConfirmationController.PendingShellCommand(
-                        id = 1L, server = sourceName, summary = approvalSummary(prompt.questions.single().question),
+                        id = 1L, server = prompt.questions.single().header.takeIf {
+                            it.isNotBlank() && it != prompt.approval
+                        } ?: sourceName, summary = approvalSummary(prompt.questions.single().question),
                         deferred = kotlinx.coroutines.CompletableDeferred(), conversationId = conversation,
                         singleUse = true, cancelTurn = prompt.cancelTurn,
                     )

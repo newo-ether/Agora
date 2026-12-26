@@ -53,8 +53,8 @@ internal class RemoteControl(
         val state = mutableState.value
         val session = state.session ?: return
         val runtime = state.runtime ?: return
-        if (owner != state.accessOwner || !state.canReplyToPrompt || runtime.activeTurnId != reply.turnId ||
-            runtime.question?.id != reply.requestId) return
+        if (owner != state.accessOwner || !state.canReplyToPrompt || runtime.question?.turnId != reply.turnId ||
+            runtime.question.id != reply.requestId) return
         run(snapshot = state) { it.answer(session.id, reply) }
     }
 
