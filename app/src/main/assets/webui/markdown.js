@@ -11,7 +11,7 @@ import { htmlPreviewFence } from "./html-preview-fence.js";
 import { mountHtmlPreview } from "./html-preview.js";
 import { mountMarkdownImage } from "./markdown-images.js";
 import { mountMarkdownVideo } from "./markdown-videos.js";
-import { embedVideos, linkBarePaths, linkedMediaType, localMediaPath, openLinkedMedia } from "./markdown-links.js";
+import { driveMediaPath, embedVideos, linkBarePaths, linkedMediaType, localMediaPath, openLinkedMedia } from "./markdown-links.js";
 
 const escapeHtml = (text) =>
   text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -30,7 +30,7 @@ function mediaExtension(raw) {
 // Native renders these as player cards and excludes them from the image occurrence set.
 function isMarkdownMedia(link, extensions) {
   const raw = link.trim().replace(/^<([\s\S]*)>$/, "$1");
-  const local = !!localMediaPath(raw);
+  const local = !!localMediaPath(raw) || (extensions === VIDEO_EXTENSIONS && driveMediaPath(raw));
   if (!(/^shell:\/\//i.test(raw) || /^https?:\/\//i.test(raw) || local)) return false;
   return extensions.has(mediaExtension(raw));
 }
@@ -61,7 +61,7 @@ function supportsImageSnapshot(link) {
   if (isMarkdownVideo(raw) || isMarkdownAudio(raw) || isMarkdownHtmlFile(raw)) return false;
   if (/^https?:\/\/[^\s/?#]+(?:[/?#][^\s]*)?$/i.test(raw)) return true;
   // Readable roots and `file:` URLs over them stream through the phone, never the browser.
-  if (localMediaPath(raw)) return true;
+  if (localMediaPath(raw) || driveMediaPath(raw)) return true;
   if (!/^shell:\/\//i.test(raw)) return false;
   const rest = raw.slice("shell://".length), slash = rest.indexOf("/");
   if (slash <= 0) return false;

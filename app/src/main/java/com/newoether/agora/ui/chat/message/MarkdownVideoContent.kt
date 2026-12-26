@@ -35,6 +35,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.newoether.agora.R
+import com.newoether.agora.sync.AnswerTransfers
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.newoether.agora.ui.chat.MEDIA_STATE_CROSSFADE_MILLIS
 import com.newoether.agora.ui.chat.VideoActionsSheet
 import com.newoether.agora.ui.chat.VideoPlayer
@@ -77,7 +80,7 @@ internal fun markdownVideoSource(link: String): MarkdownVideoSource? {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
+internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier, owner: String? = null) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val notify = LocalSnackbarMessage.current
@@ -86,9 +89,13 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
     val haptics = LocalAgoraHaptics.current
     val motionPolicy = LocalAgoraMotionPolicy.current
     val source = remember(link) { markdownVideoSource(link) }
+    val answers = if (owner == null) null else media?.peerAnswers
+    val scope = rememberCoroutineScope()
+    var received by remember(link, owner) { mutableStateOf<File?>(null) }
+    var fetching by remember(link, owner) { mutableStateOf(false) }
     val managedDownload = (source is MarkdownVideoSource.Conch || source is MarkdownVideoSource.Remote) && media != null
     val download = if (managedDownload) media.videos.peek(link) else null
-    val readyFile = (download as? MarkdownVideoDownload.Ready)?.file
+    val readyFile = received ?: (download as? MarkdownVideoDownload.Ready)?.file
     var playingUri by remember(link) { mutableStateOf<String?>(null) }
     var actionsVisible by remember(link) { mutableStateOf(false) }
     var cardActionsUri by remember(link) { mutableStateOf<String?>(null) }
@@ -117,11 +124,45 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
     }
     val localPoster = if (source is MarkdownVideoSource.Local) rememberVideoPoster(localPosterPath) else null
     val managedPoster = if (managedDownload) media.videos.peekPoster(link) else null
-    val poster = managedPoster ?: localPoster
+    val localBitmap = managedPoster ?: localPoster
+    val peerPoster by produceState<android.graphics.Bitmap?>(null, owner, link, localBitmap) {
+        if (answers == null || owner == null) return@produceState
+        withContext(Dispatchers.IO) {
+            if (localBitmap != null) {
+                val file = File(context.cacheDir, "markdown-video/answer-posters/" +
+                    AnswerTransfers.slot(2, 0, owner + link) + ".jpg")
+                file.parentFile?.mkdirs()
+                runCatching {
+                    if (!file.isFile || file.length() == 0L) {
+                        file.outputStream().use { localBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }
+                    }
+                    answers.publish(owner, link, 2, 0, file)
+                }
+            } else {
+                answers.pull(owner, link, 2, 0, fallback = true)?.let { file ->
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+                    if (bounds.outWidth in 1..4096 && bounds.outHeight in 1..4096) {
+                        bounds.inJustDecodeBounds = false
+                        while (maxOf(bounds.outWidth, bounds.outHeight) / bounds.inSampleSize.coerceAtLeast(1) > 1024)
+                            bounds.inSampleSize = bounds.inSampleSize.coerceAtLeast(1) * 2
+                        value = android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(answers, owner, readyFile, localPosterPath, localBitmap) {
+        val sourceFile = readyFile ?: localPosterPath?.let(::File)
+        if (answers != null && owner != null && sourceFile != null && localBitmap != null) {
+            withContext(Dispatchers.IO) { answers.publish(owner, link, 3, 0, sourceFile) }
+        }
+    }
+    val poster = localBitmap ?: peerPoster
     // The URI the answer's media viewer pages to; a downloadable video joins once its copy is cached.
     val viewerUri by produceState<String?>(initialValue = null, source, managedDownload, readyFile, context) {
         value = withContext(Dispatchers.IO) {
-            if (managedDownload) readyFile?.let { cachedVideoUri(context, it) }
+            if (managedDownload || readyFile != null) readyFile?.let { cachedVideoUri(context, it) }
             else resolveVideoUri(context, source)
         }
     }
@@ -177,7 +218,33 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
         }
     }
     val requiresDownload = managedDownload || source is MarkdownVideoSource.Conch
+    fun activate(actions: Boolean) {
+        fun local() {
+            if (received != null) {
+                val uri = received?.let { cachedVideoUri(context, it) }
+                if (actions) openActions(uri) else playingUri = uri
+            } else if (requiresDownload) remoteVideoTap(actions)
+            else if (actions) openActions(resolveVideoUri(context, source))
+            else openVideo(resolveVideoUri(context, source))
+        }
+        if (answers == null || owner == null || readyFile != null || fetching) {
+            if (!fetching) local()
+            return
+        }
+        fetching = true
+        scope.launch {
+            try {
+                val copy = answers.pull(owner, link, 3, 0, fallback = localPosterPath == null && source !is MarkdownVideoSource.Remote)
+                if (copy == null) local() else {
+                    received = copy
+                    val uri = cachedVideoUri(context, copy)
+                    if (actions) openActions(uri) else playingUri = uri
+                }
+            } finally { fetching = false }
+        }
+    }
     val badgeState = when {
+        fetching -> MediaOverlayBadgeState.Downloading(0L, 0L)
         !requiresDownload || readyFile != null -> MediaOverlayBadgeState.Play
         download is MarkdownVideoDownload.Downloading ->
             MediaOverlayBadgeState.Downloading(download.loaded, download.total)
@@ -190,14 +257,8 @@ internal fun MarkdownVideoCard(link: String, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
             .combinedClickable(
-                onClick = {
-                    if (requiresDownload) remoteVideoTap(startSheet = false)
-                    else openVideo(resolveVideoUri(context, source))
-                },
-                onLongClick = {
-                    if (requiresDownload) remoteVideoTap(startSheet = true)
-                    else openActions(resolveVideoUri(context, source))
-                },
+                onClick = { activate(false) },
+                onLongClick = { activate(true) },
                 hapticFeedbackEnabled = false,
             ),
         contentAlignment = Alignment.Center,

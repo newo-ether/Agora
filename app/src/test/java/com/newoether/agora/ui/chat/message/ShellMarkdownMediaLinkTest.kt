@@ -6,6 +6,17 @@ import org.junit.Test
 
 class ShellMarkdownMediaLinkTest {
     @Test
+    fun windowsReferencesArePeerIdentitiesOnly() {
+        val path = "C:/media/image.png"
+        assertNull(resolveMarkdownDestination(path))
+        assertEquals("windows:$path", markdownImageSnapshotKey(path))
+        assertEquals(1, shellMarkdownImageCount("![clip](D:/clip.mp4) ![picture]($path)"))
+        assertEquals("D:/clip.mp4", markdownVideoLink("D:/clip.mp4"))
+        assertNull(markdownImageSnapshotKey("D:/../outside.png"))
+        assertNull(markdownVideoLink("file:///C:/clip.mp4"))
+    }
+
+    @Test
     fun posixPathIsAbsoluteFromRoot() {
         assertEquals(ShellMediaLink("tinybox", "/root/out/a.png"), parseShellMediaLink("shell://tinybox/root/out/a.png"))
     }

@@ -27,6 +27,10 @@ class RoomRunner(name: String, val pair: String) : AutoCloseable {
             }
         }).build()
     private var database = open()
+    internal fun answerFiles() = AnswerTransfers(context, database.syncHistoryDao(), store) { pair }
+    suspend fun answerId(root: String, wire: String) =
+        checkNotNull(database.syncHistoryDao().answerByWire(pair, root, wire)).localId
+
     val lifecycle get() = PeerLifecycle(database, context)
 
     suspend fun evictDelivered(root: String) {

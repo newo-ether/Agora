@@ -39,10 +39,17 @@ internal fun parseShellMediaLink(link: String): ShellMediaLink? {
     return ShellMediaLink(server, path)
 }
 
+// Drive paths are identities for peer display copies only. They grant no local file access.
+private fun String.windowsMediaPath() = length > 3 &&
+    (this[0] in 'A'..'Z' || this[0] in 'a'..'z') && this[1] == ':' &&
+    (this[2] == '/' || this[2] == '\\') && none { it.isISOControl() } &&
+    ".." !in replace('\\', '/').split('/')
+
 /** The same supported destination set determines native and browser occurrence ordinals. */
 internal fun markdownImageSnapshotKey(link: String): String? {
     if (markdownVideoLink(link) != null || markdownAudioLink(link) != null || markdownHtmlLink(link) != null) return null
     val raw = link.trim().removeSurrounding("<", ">")
+    if (raw.windowsMediaPath()) return "windows:$raw"
     if (HTTP_MARKDOWN_IMAGE.matches(raw)) return raw
     return when (val destination = resolveMarkdownDestination(raw)) {
         is MarkdownDestination.File -> destination.identity()
@@ -61,7 +68,7 @@ internal fun markdownImageRequiresDownload(link: String): Boolean {
         return false
     }
     val raw = link.trim().removeSurrounding("<", ">")
-    if (HTTP_MARKDOWN_IMAGE.matches(raw)) return true
+    if (raw.windowsMediaPath() || HTTP_MARKDOWN_IMAGE.matches(raw)) return true
     return when (val destination = resolveMarkdownDestination(raw)) {
         is MarkdownDestination.Web -> true
         is MarkdownDestination.Device -> !destination.link.server.equals(LOCAL_SANDBOX_SERVER, ignoreCase = true)
@@ -104,7 +111,8 @@ private fun markdownMediaLinkWithExtensions(link: String, extensions: Set<String
     if (raw.isEmpty()) return null
     val extension = raw.substringBefore('?').substringBefore('#').substringAfterLast('.', "").lowercase()
     if (extension !in extensions) return null
-    val supported = parseShellMediaLink(raw) != null || HTTP_MARKDOWN_IMAGE.matches(raw) ||
+    val supported = (extensions == VIDEO_EXTENSIONS && raw.windowsMediaPath()) ||
+        parseShellMediaLink(raw) != null || HTTP_MARKDOWN_IMAGE.matches(raw) ||
         resolveMarkdownDestination(raw) is MarkdownDestination.File
     return raw.takeIf { supported }
 }

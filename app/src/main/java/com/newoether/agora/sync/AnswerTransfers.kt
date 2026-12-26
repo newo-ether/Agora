@@ -1,0 +1,194 @@
+package com.newoether.agora.sync
+
+import android.content.Context
+import android.util.AtomicFile
+import com.newoether.agora.data.local.AnswerBinding
+import com.newoether.agora.data.local.SyncHistoryDao
+import com.newoether.agora.model.sync.SyncBlob
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+
+/** Requests carry only message identities and a digest of a rendered occurrence.
+ * Only an admitted local display copy can be served, never a path from the wire. */
+internal class AnswerTransfers(
+    context: Context,
+    private val dao: SyncHistoryDao,
+    private val store: RoomSyncStore,
+    private val active: () -> String?,
+) {
+    companion object {
+        const val PICTURE = 1
+        const val POSTER = 2
+        const val VIDEO = 3
+
+        fun limit(kind: Int) = when (kind) {
+            PICTURE -> 20L shl 20
+            POSTER -> 2L shl 20
+            VIDEO -> 128L shl 20
+            else -> throw IllegalArgumentException()
+        }
+
+        fun slot(kind: Int, index: Int, link: String): String {
+            val raw = link.trim().removeSurrounding("<", ">").replace("%20", " ").replace('\\', '/')
+            return hash("$kind\n$index\n$raw".encodeToByteArray()).hex()
+        }
+    }
+
+    data class Pending(
+        val owner: AnswerBinding, val kind: Int, val slot: String,
+        val done: CompletableDeferred<File?> = CompletableDeferred(),
+    )
+
+    private val requests = ConcurrentHashMap<String, Pending>()
+    fun page() = requests.values.toList().sortedByDescending { it.kind }.take(8)
+    private val receipts = File(context.noBackupFilesDir, "answer-bindings")
+    private val pictures = File(context.filesDir, "markdown-media")
+    private val videos = File(context.cacheDir, "markdown-video")
+    private val images = File(context.filesDir, "images")
+    private val home = File(context.filesDir, "sandbox-home")
+
+    private fun receipt(id: String, slot: String, received: Boolean): AtomicFile {
+        val key = hash("$id\n$slot".encodeToByteArray()).hex()
+        return AtomicFile(File(receipts, if (received) "peer-$key" else "offer-$key"))
+    }
+
+    private fun safe(file: File, kind: Int): Boolean {
+        if (!file.isFile || file.length() !in 1..limit(kind)) return false
+        val base = when (kind) {
+            VIDEO -> if (file.startsWith(home)) home else videos
+            POSTER -> videos
+            else -> pictures
+        }
+        // Android may alias the application directory. Reject links and traversal below it.
+        return file.startsWith(base) && file.canonicalFile == base.canonicalFile.resolve(file.relativeTo(base))
+    }
+
+    @Synchronized
+    private fun save(id: String, slot: String, kind: Int, file: File, received: Boolean) {
+        if (!safe(file, kind)) return
+        val record = receipt(id, slot, received)
+        val json = JSONObject().put("file", file.path).put("size", file.length())
+            .put("modified", file.lastModified()).put("kind", kind).toString()
+        if (record.baseFile.isFile && record.baseFile.readText() == json) return
+        receipts.mkdirs()
+        val stream = record.startWrite()
+        try {
+            stream.write(json.encodeToByteArray())
+            record.finishWrite(stream)
+        } catch (e: Exception) {
+            record.failWrite(stream)
+            throw e
+        }
+    }
+
+    @Synchronized
+    private fun read(id: String, slot: String, kind: Int, received: Boolean): File? = runCatching {
+        val record = receipt(id, slot, received)
+        if (record.baseFile.length() !in 1..8192) return null
+        val json = JSONObject(record.readFully().decodeToString())
+        val file = File(json.getString("file"))
+        file.takeIf { json.getInt("kind") == kind && safe(it, kind) &&
+            it.length() == json.getLong("size") && it.lastModified() == json.getLong("modified") }
+    }.getOrNull()
+
+    fun publish(id: String, link: String, kind: Int, index: Int, file: File) {
+        try { save(id, slot(kind, index, link), kind, file, false) } catch (_: IOException) { }
+    }
+
+    suspend fun pull(id: String, link: String, kind: Int, index: Int, fallback: Boolean = false): File? =
+        withContext(Dispatchers.IO) {
+            val slot = slot(kind, index, link)
+            read(id, slot, kind, true)?.let { return@withContext it }
+            val pair = active() ?: return@withContext null
+            val owner = dao.answerByLocal(pair, id) ?: return@withContext null
+            val imported = owner.runId.startsWith("peer_")
+            if (!imported && !fallback) return@withContext null
+            if (imported && fallback && kind == PICTURE) return@withContext null // already attempted
+            if (requests.size >= 64 || !allowed(pair, owner)) return@withContext null
+            val key = "$id:$slot"
+            val item = requests.computeIfAbsent(key) { Pending(owner, kind, slot) }
+            try { withTimeoutOrNull(if (kind == VIDEO) 180000L else 24000L) { item.done.await() } }
+            finally { requests.remove(key, item) }
+        }
+
+    suspend fun allowed(pair: String, owner: AnswerBinding): Boolean =
+        active() == pair && store.isShared(pair, owner.root) &&
+            dao.answerByWire(pair, owner.root, owner.wireId) == owner
+
+    suspend fun offer(pair: String, root: String, wire: String, slot: String, kind: Int): Pair<AnswerBinding, SyncBlob>? {
+        val owner = dao.answerByWire(pair, root, wire) ?: return null
+        if (owner.runId.startsWith("peer_") || !allowed(pair, owner)) return null
+        val source = dao.answerText(owner.localId) ?: return null
+        val occurrence = com.newoether.agora.ui.chat.message.answerOccurrence(source, slot, kind) ?: return null
+        val historical = if (kind == PICTURE)
+            com.newoether.agora.ui.chat.message.historicalPicture(pictures, owner.localId, occurrence) else null
+        val file = historical ?: read(owner.localId, slot, kind, false) ?: return null
+        if (!safe(file, kind)) return null
+        val digest = MessageDigest.getInstance("SHA-256")
+        try {
+            file.inputStream().use { input ->
+                val buf = ByteArray(262144)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buf)
+                    if (count < 0) break
+                    total += count
+                    if (total > limit(kind)) return null
+                    digest.update(buf, 0, count)
+                }
+            }
+        } catch (_: IOException) { return null }
+        return owner to SyncBlob(digest.digest().hex(), file.length(), file.path)
+    }
+
+    private fun target(kind: Int, digest: String) =
+        File(if (kind == PICTURE) pictures else videos, "received-" + digest + if (kind == VIDEO) ".mp4" else ".img")
+
+    fun reuse(work: Pending, digest: String, length: Long): File? {
+        val output = target(work.kind, digest)
+        val file = if (safe(output, work.kind)) output else {
+            val hint = store.recentMedia(work.owner.root, digest) ?: return null
+            val source = File(hint)
+            if (source.parentFile != images.canonicalFile || source != source.canonicalFile || !source.isFile) return null
+            source
+        }
+        if (file.length() != length) return null
+        val hash = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(262144)
+            while (true) {
+                val size = input.read(buffer)
+                if (size < 0) break
+                hash.update(buffer, 0, size)
+            }
+        }
+        if (hash.digest().hex() != digest) return null
+        if (output != file) {
+            // Keep display lifetime independent from the original attachment.
+            output.parentFile!!.mkdirs()
+            val tmp = File.createTempFile("reuse-", ".tmp", output.parentFile)
+            try {
+                file.copyTo(tmp, overwrite = true)
+                if (!tmp.renameTo(output)) return null
+            } finally { tmp.delete() }
+        }
+        save(work.owner.localId, work.slot, work.kind, output, true)
+        return output
+    }
+
+    fun accept(work: Pending, file: SyncBlob): File {
+        val dir = if (work.kind == PICTURE) pictures else videos
+        dir.mkdirs()
+        val target = target(work.kind, file.hash)
+        check(File(file.path).renameTo(target))
+        save(work.owner.localId, work.slot, work.kind, target, true)
+        return target
+    }
+}

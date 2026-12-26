@@ -35,6 +35,10 @@ const val SYNC_INLINE_TOOL_PREFIX = "peer_call_"
 
 /** Only the authenticated service may submit history to this adapter. */
 class RoomSyncStore(private val database: ChatDatabase, private val context: Context? = null) {
+    // Bounded hints only. A display consumer must still verify the actual bytes.
+    private val recent = android.util.LruCache<String, String>(256)
+    fun recentMedia(root: String, digest: String): String? = recent.get("$root:$digest")
+
     private val preflight = SyncPreflight(database, context)
     private val projection = SyncProjectionIndex()
     private val dao = database.chatDao()
@@ -477,6 +481,11 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                 withContext(NonCancellable) {
                     val changed = merge(pair, incoming, before, prior, kinds, prefixes, localMedia, media, offer)
                     media.commit()
+                    for (file in incoming.blobs) {
+                        if (media.available(file.hash)) media.blob(file.hash)?.let {
+                            recent.put("${incoming.root}:${file.hash}", it.path)
+                        }
+                    }
                     changed
                 }
             } finally {
@@ -590,7 +599,8 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
                 blobs = (local.blobs + incoming.blobs).sortedByDescending { it.size }.distinctBy { it.hash },
             ).validate(localMedia.allowPending)
         }
-        val runMap = wireToLocal(known, RUN, incoming.runs.map { it.id })
+        // An imported answer cannot authorize serving local device files back to its author.
+        val runMap = wireToLocal(known, RUN, incoming.runs.map { it.id }) { "peer_" }
         val inlineCalls = incoming.messages.asSequence()
             .filter { kinds.getValue(it.id) == "result" }
             .mapNotNull { it.parentId }

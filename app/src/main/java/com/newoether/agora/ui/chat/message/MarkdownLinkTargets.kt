@@ -101,7 +101,7 @@ internal fun mentionsMarkdownDestination(text: String): Boolean =
         text.contains("file://", ignoreCase = true) ||
         text.contains("http://", ignoreCase = true) ||
         text.contains("https://", ignoreCase = true) ||
-        SANDBOX_HOME_PREFIX in text || SHARED_STORAGE_PREFIXES.any { it in text }
+        ":/" in text || ":\\" in text || SANDBOX_HOME_PREFIX in text || SHARED_STORAGE_PREFIXES.any { it in text }
 
 /** A guest path as the file this app opens: the sandbox home or shared storage. */
 private fun localDestination(path: String): MarkdownDestination? {

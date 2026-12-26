@@ -314,6 +314,7 @@ internal class WebUiServer(
                         call.parameters["messageId"].orEmpty(), link,
                         sourceStart = call.request.queryParameters["start"]?.toIntOrNull() ?: 0,
                         document = call.request.queryParameters["document"] ?: "answer",
+                        preview = call.request.queryParameters["preview"],
                     ) ?: return@get call.respond(HttpStatusCode.NotFound)
                     if (!auth.isValidSession(token)) return@get call.respond(HttpStatusCode.Forbidden)
                     coroutineScope {

@@ -4,12 +4,15 @@ import test from "node:test";
 import vm from "node:vm";
 import { Marked, Renderer } from "../../main/assets/webui/vendor/marked.esm.js";
 
+globalThis.document ??= { documentElement: {} };
+globalThis.navigator ??= { language: "en" };
+const { driveMediaPath } = await import("../../main/assets/webui/markdown-links.js");
 const source = fs.readFileSync(new URL("../../main/assets/webui/markdown.js", import.meta.url), "utf8")
   .replace(/^import\b[\s\S]*?;\r?\n/gm, "").replace(/\bexport /g, "");
 const context = vm.createContext({ Marked, Renderer, html: () => "", t: { copy: "Copy" },
   ICON_CONTENT_COPY: "", htmlPreviewFence: () => null, NodeFilter: { SHOW_TEXT: 4 },
   // markdown-links.js: no video rewrite, plain escaped text and no media links in these cases.
-  embedVideos: () => null, linkedMediaType: () => null, localMediaPath: () => null, openLinkedMedia: () => {},
+  driveMediaPath, embedVideos: () => null, linkedMediaType: () => null, localMediaPath: () => null, openLinkedMedia: () => {},
   linkBarePaths: text => text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]),
   document: {
     createElement: () => ({ innerHTML: "", content: {} }),
@@ -73,4 +76,11 @@ test("local and shell html destinations do not consume image snapshot ordinals",
   assert.deepEqual([...markup.matchAll(/data-image-ordinal="(\d+)"/g)].map(match => match[1]), ["0"]);
   assert.deepEqual([...markup.matchAll(/data-shell-image="([^"]+)"/g)].map(match => match[1]),
     ["shell://Quantum/F:/a.png"]);
+});
+
+test("drive path videos and file URLs do not consume a paired picture ordinal", () => {
+  const markup = context.renderHtml("![movie](C:/media/movie.mp4)\n\n![blocked](file:///C:/private.png)\n\n![pic](D:/media/pic.png)", []);
+  assert.match(markup, /data-shell-video="C:\/media\/movie.mp4"/);
+  assert.match(markup, /data-shell-image="D:\/media\/pic.png"/);
+  assert.deepEqual([...markup.matchAll(/data-image-ordinal="(\d+)"/g)].map(m => m[1]), ["0"]);
 });

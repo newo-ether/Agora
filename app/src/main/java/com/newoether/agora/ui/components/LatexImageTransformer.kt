@@ -47,7 +47,7 @@ internal class LatexImageTransformer(
     private val onMediaClick: (List<String>, Int) -> Unit = { _, _ -> },
     /** Native-chat loader for `shell://` images; Remote passes null and keeps its own images. */
     private val shellMedia: ShellMarkdownMedia? = null,
-    private val imageOwnerId: String? = null,
+    internal val imageOwnerId: String? = null,
 ) : ImageTransformer {
     private fun messageImage(link: String): MarkdownImage? {
         fun decoded(value: String) = android.net.Uri.decode(value.removeSurrounding("<", ">"))

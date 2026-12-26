@@ -44,6 +44,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
     private val chats = database.chatDao()
     private val incoming = File(context.noBackupFilesDir, "peer-incoming")
     private val progress = PeerSyncProgress()
+    internal val answers = AnswerTransfers(context, watch, store, { pairId?.takeIf { state.value.enabled } })
     val chatStatuses = progress.statuses
     val chatSwitches = progress.chatSwitches
     val lastConfirmed = progress.lastConfirmed
@@ -250,7 +251,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
 
     private suspend fun exchange(raw: Socket, peer: PhoneProfile, inventory: PeerInventory, generation: Long): Boolean {
         val pair = peer.pair
-        return PeerTransport.connect(raw, peer.host, bytes(peer.desktop[2]), peer.keys).use { tls ->
+        return PeerTransport.connect(raw, peer.host, bytes(peer.desktop[2]), peer.keys, answers = true).use { tls ->
             var pending = emptyMap<String, com.newoether.agora.data.local.ShareStamp?>()
             val rejected = mutableSetOf<String>()
             val failures = mutableMapOf<String, String>()
@@ -325,6 +326,9 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 if (store.apply(pair, chat, allowPendingMedia = true)) changes.tryEmit(Unit)
             }, inventory.receipts, allowed)
             if (v6) LibraryExchange(peer, tls.inputStream, tls.outputStream, libraries, transcript).exchange()
+            if (tls.applicationProtocol == "agora-peer/1+media") {
+                AnswerExchange(peer, tls.inputStream, tls.outputStream, File(incoming, pair), answers).exchange()
+            } else answers.page().forEach { it.done.complete(null) }
             sent && received && metadataSent && chatStatuses.value.values.all { it == "Synced" || it == "Paused" }
         }
     }

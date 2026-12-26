@@ -12,11 +12,14 @@ import { t } from "./i18n.js";
 function MarkdownVideo({ node, url, label, description }) {
   const [preview, setPreview] = useState(null);
   const [poster, setPoster] = useState(false);
+  // A browser metadata probe must never fetch the original from another device.
+  const [posterOnly, setPosterOnly] = useState(false);
   return html`<button type="button" class="markdown-video-card" aria-label=${description} disabled=${!url}
     data-poster=${poster ? "" : null} onClick=${() => setPreview(galleryFrom(node))}>
-    ${url && html`<video class="markdown-video-poster" src=${`${url}#t=0.1`} preload="metadata" muted playsinline
+    ${url && (posterOnly ? html`<img class="markdown-video-poster" alt="" src=${`${url}&preview=poster`}
+      onLoad=${() => setPoster(true)} />` : html`<video class="markdown-video-poster" src=${`${url}&preview=local#t=0.1`} preload="metadata" muted playsinline
       disablepictureinpicture disableremoteplayback tabindex="-1" aria-hidden="true"
-      onLoadedData=${() => setPoster(true)} onSeeked=${() => setPoster(true)} onError=${() => setPoster(false)}></video>`}
+      onLoadedData=${() => setPoster(true)} onSeeked=${() => setPoster(true)} onError=${() => { setPoster(false); setPosterOnly(true); }}></video>`)}
     <span class="markdown-video-scrim" aria-hidden="true"></span>
     <span class="markdown-video-play" aria-hidden="true">${icon(ICON_PLAY_ARROW)}</span>
     <span class="markdown-video-label">${label}</span>

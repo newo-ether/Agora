@@ -58,6 +58,9 @@ internal class ShellMarkdownMedia(
     val scope: CoroutineScope,
 ) {
     // Created on the first rendered image, never during ViewModel construction.
+    internal val peerAnswers by lazy {
+        (context.applicationContext as? com.newoether.agora.AgoraApplication)?.requireContainer()?.peerSync?.answers
+    }
     private val directory by lazy { File(context.applicationContext.filesDir, "markdown-media") }
     private val store by lazy { ToolImageStore(context, directory, prepareForModel = false) }
     private val cache by lazy { MarkdownImageSnapshotStore(directory) }
@@ -193,7 +196,7 @@ internal class ShellMarkdownMedia(
                     }
                 }
                 val outcome = try {
-                    val snapshot = cache.load(key) { fetch(link, onProgress) }
+                    val snapshot = answerImage(link, occurrence, key, onProgress)
                     MarkdownImageDownload.Ready(MarkdownImage(snapshot.image, snapshotSha256 = snapshot.sha256))
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -217,6 +220,25 @@ internal class ShellMarkdownMedia(
         return task
     }
 
+    private suspend fun answerImage(
+        link: String, occurrence: String, key: String, progress: (Long, Long) -> Unit = { _, _ -> },
+    ): MarkdownImageSnapshotStore.Snapshot = withContext(Dispatchers.IO) {
+        val index = occurrence.substringAfterLast(":answer:", "").toIntOrNull()
+        val message = occurrence.substringBeforeLast(":answer:")
+        val peer = if (index != null) peerAnswers else null
+        val snapshot = cache.load(key) {
+            val local = peer?.pull(message, link, 1, index!!)
+            val copy = local ?: try {
+                return@load fetch(link, progress)
+            } catch (failure: IOException) {
+                peer?.pull(message, link, 1, index!!, fallback = true) ?: throw failure
+            }
+            com.newoether.agora.util.ImageArtifactProcessor(context).inspect(copy.path)
+        }
+        if (index != null) peer?.publish(message, link, 1, index, File(snapshot.image.path))
+        snapshot
+    }
+
     /** Explicit preview capabilities supply their validated message occurrence identity. */
     suspend fun previewImage(link: String, occurrence: String? = null): ToolImageAttachment? {
         val target = markdownImageSnapshotKey(link) ?: return null
@@ -226,7 +248,7 @@ internal class ShellMarkdownMedia(
                 val destination = resolveMarkdownDestination(link)
                 if (destination == null || destination is MarkdownDestination.Web) return null
                 previewCache.load(target) { fetchInto(link, previewStore) }
-            } else cache.load("$occurrence\n$target") { fetch(link) }.image
+            } else answerImage(link, occurrence, "$occurrence\n$target").image
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

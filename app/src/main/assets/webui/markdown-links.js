@@ -15,6 +15,10 @@ const LOCAL_ROOTS = [SANDBOX_HOME, "/mnt/shared/", "/storage/emulated/0/", "/sto
 const PATH_DELIMITERS = " \t\r\n\"'`<>()[]{}|，。；：！？、）】》”’";
 const PATH_TRAILING = ".,;:!?)]}\"'";
 
+// Drive paths identify paired copies. They are never browser or phone file URLs.
+export const driveMediaPath = raw => /^[A-Za-z]:[\\/]./.test(raw) &&
+  !/[\u0000-\u001f\u007f]/.test(raw) && !raw.replace(/\\/g, "/").split("/").includes("..");
+
 const unwrap = link => link.trim().replace(/^<([\s\S]*)>$/, "$1");
 
 /** Path of a `file:` URL, the same folding fileUrlPath does on the phone. */
@@ -72,7 +76,7 @@ export function linkedMediaType(link) {
 function videoDestination(link) {
   const raw = unwrap(link);
   const supported = /^shell:\/\//i.test(raw) || /^https?:\/\/[^\s/?#]+(?:[/?#]\S*)?$/i.test(raw) ||
-    !!localMediaPath(raw);
+    !!localMediaPath(raw) || driveMediaPath(raw);
   return raw && supported && VIDEO_EXTENSIONS.has(extension(raw)) ? raw : null;
 }
 

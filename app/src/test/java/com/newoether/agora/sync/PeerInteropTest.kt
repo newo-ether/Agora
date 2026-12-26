@@ -6,6 +6,7 @@ import com.newoether.agora.data.*
 import java.io.File
 import java.net.Socket
 import java.util.Base64
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -97,9 +98,9 @@ class PeerInteropTest {
                 val inventory = PeerInventory()
                 val delivery = PeerLifeDelivery()
                 val applied = inventory.receipts
-                suspend fun round(outgoing: MutableSet<String>? = null, defer: String? = null, missing: String? = null) {
+                suspend fun round(outgoing: MutableSet<String>? = null, defer: String? = null, missing: String? = null, answers: AnswerTransfers? = null) {
                     Socket().use { raw ->
-                        PeerTransport.connect(raw, profile.host, bytes(profile.desktop[2]), profile.keys).use { tls ->
+                        PeerTransport.connect(raw, profile.host, bytes(profile.desktop[2]), profile.keys, answers = answers != null).use { tls ->
                             val protocol = PeerProtocol(profile, tls.inputStream, tls.outputStream, room.incoming,
                                 cached = { room.store.exportRoot(pair, it, allowPendingMedia = true) },
                                 canReceiveFull = { defer != "sharing" && room.store.canReceiveFull(pair, it) },
@@ -135,6 +136,10 @@ class PeerInteropTest {
                             }, applied, allowed)
                             if (missing == null) check(received == (defer == null))
                             LibraryExchange(profile, tls.inputStream, tls.outputStream, library, transcript).exchange()
+                            if (answers != null) {
+                                check(tls.applicationProtocol == "agora-peer/1+media")
+                                AnswerExchange(profile, tls.inputStream, tls.outputStream, room.incoming, answers).exchange()
+                            }
                         }
                     }
                 }
@@ -210,23 +215,45 @@ class PeerInteropTest {
                 room.verify(root, merged)
                 regrant()
                 receive("reverse")
-                val another = room.append("手机发起的会话", "second answer")
-                room.addFamily(another)
-                round()
-                send("phone-root", another)
-                val tree = receive("tree")
-                val expected = ByteArray(833311) { (it % 251).toByte() }
-                room.incoming.mkdirs()
-                val partial = File(room.incoming, hash(expected).hex() + ".part")
-                partial.writeBytes(expected.copyOf(530000).also { it[270000] = 42 })
-                round()
-                val rich = room.snapshot(tree)
-                check(rich.full && rich.messages.size == 4)
-                check(rich.messages.any { it.detail?.contains("toolResult") == true })
-                check(rich.messages.any { it.detail?.contains("/private/trace/demo") == true })
-                check(rich.messages.any { it.detail?.contains("Desktop fixture") == true })
-                check(File(rich.blobs.single().path).readBytes().contentEquals(expected))
-                check(!partial.exists())
+                suspend fun verifyResponseMedia(): Pair<String, String> {
+                    val clip = "/home/agora/clip.mp4"
+                    val another = room.append("手机发起的会话", "second answer ![clip]($clip)")
+                    room.addFamily(another)
+                    round()
+                    val answers = room.answerFiles()
+                    val phoneMessage = room.snapshot(another).messages.single { it.text.startsWith("second answer") }
+                    val bytes = ByteArray(833311) { (it % 239).toByte() }
+                    val video = File(app.cacheDir, "markdown-video/clip.mp4")
+                    video.parentFile!!.mkdirs()
+                    video.writeBytes(bytes)
+                    answers.publish(room.answerId(another, phoneMessage.id), clip, 3, 0, video)
+                    val slot = AnswerTransfers.slot(3, 0, clip)
+                    checkNotNull(com.newoether.agora.ui.chat.message.answerOccurrence(phoneMessage.text, slot, 3))
+                    checkNotNull(answers.offer(pair, another, phoneMessage.id, slot, 3))
+                    check(answers.offer(pair, another, phoneMessage.id, AnswerTransfers.slot(3, 0, "/wrong.mp4"), 3) == null)
+                    send("phone-root", another)
+                    val tree = receive("tree")
+                    val expected = ByteArray(833311) { (it % 251).toByte() }
+                    room.incoming.mkdirs()
+                    val partial = File(room.incoming, hash(expected).hex() + ".part")
+                    partial.writeBytes(expected.copyOf(530000).also { it[270000] = 42 })
+                    val remote = room.snapshot(root).messages.single { it.text.startsWith("First answer") }
+                    val picture = async(kotlinx.coroutines.Dispatchers.IO) {
+                        answers.pull(room.answerId(root, remote.id), "shell://Local%20Windows/D:/pixel.png", 1, 0)
+                    }
+                    withTimeout(5000) { while (answers.page().isEmpty()) delay(10) }
+                    round(answers = answers)
+                    check(checkNotNull(picture.await()).readBytes().contentEquals(Base64.getDecoder().decode(receive("pixel"))))
+                    val rich = room.snapshot(tree)
+                    check(rich.full && rich.messages.size == 4)
+                    check(rich.messages.any { it.detail?.contains("toolResult") == true })
+                    check(rich.messages.any { it.detail?.contains("/private/trace/demo") == true })
+                    check(rich.messages.any { it.detail?.contains("Desktop fixture") == true })
+                    check(File(rich.blobs.single().path).readBytes().contentEquals(expected))
+                    check(!partial.exists())
+                    return another to tree
+                }
+                val (another, tree) = verifyResponseMedia()
                 room.reopen()
                 room.append("new input", "after first delivery", tree)
                 val media = room.mediaFixture()
@@ -279,7 +306,7 @@ class PeerInteropTest {
                 room.lifecycle.act(pair, another, "reopen")
                 round(mutableSetOf())
                 val family = room.snapshot(another)
-                check(family.messages.any { it.text == "second answer" })
+                check(family.messages.any { it.text.startsWith("second answer") })
                 check(family.messages.count { it.text == "private worker history" } == 1)
                 check(family.members.single { it.parent == another }.plan.contains("child goal"))
                 check(family.members.single { it.id == another }.plan.contains("phone task"))

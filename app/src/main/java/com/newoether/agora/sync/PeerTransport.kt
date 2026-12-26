@@ -32,7 +32,7 @@ private class PinnedDesktop(private val pin: ByteArray) : X509TrustManager {
 internal object PeerTransport {
     // Each dial has its own TLS context. No shared ticket cache, fallback or global trust change.
     @Suppress("NewApi")
-    fun connect(raw: Socket, host: String, pin: ByteArray, keys: PhoneKeys?): SSLSocket {
+    fun connect(raw: Socket, host: String, pin: ByteArray, keys: PhoneKeys?, answers: Boolean = false): SSLSocket {
         val pairing = keys == null
         val alpn = if (pairing) "agora-pair/1" else "agora-peer/1"
         val managers = keys?.let {
@@ -47,12 +47,13 @@ internal object PeerTransport {
         raw.tcpNoDelay = true
         raw.soTimeout = 12000
         val socket = context.socketFactory.createSocket(raw, host, 39453, true) as SSLSocket
+        val offered = if (!pairing && answers) arrayOf("agora-peer/1+media", alpn) else arrayOf(alpn)
         socket.sslParameters = socket.sslParameters.apply {
             protocols = arrayOf("TLSv1.3")
-            applicationProtocols = arrayOf(alpn)
+            applicationProtocols = offered
         }
         socket.startHandshake()
-        require(socket.session.protocol == "TLSv1.3" && socket.applicationProtocol == alpn) {
+        require(socket.session.protocol == "TLSv1.3" && socket.applicationProtocol in offered) {
             "Protocol mismatch on ${context.provider.name}: ${socket.session.protocol} with ${socket.applicationProtocol}"
         }
         if (pairing) socket.soTimeout = 120000

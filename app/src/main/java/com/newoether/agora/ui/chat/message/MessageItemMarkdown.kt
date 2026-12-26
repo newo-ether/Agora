@@ -497,7 +497,7 @@ internal fun String.embedStandaloneHtmlPaths(): String =
     embedStandaloneMediaPaths(::markdownHtmlLink)
 
 private fun String.embedStandaloneMediaPaths(classify: (String) -> String?): String {
-    if (indexOf('/') < 0) return this
+    if (indexOf('/') < 0 && indexOf('\\') < 0) return this
     var fence: String? = null
     var changed = false
     val lines = split('\n').map { line ->

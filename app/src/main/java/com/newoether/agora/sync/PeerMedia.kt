@@ -1,6 +1,7 @@
 package com.newoether.agora.sync
 
 import com.newoether.agora.model.sync.SyncChat
+import com.newoether.agora.model.sync.SyncBlob
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -105,30 +106,35 @@ internal class PeerMedia(
             require(allowed())
             val blob = requireNotNull(files.remove(digest.hex()))
             progress(chat.root, "Transferring attachments")
-            RandomAccessFile(blob.path, "r").use { file ->
-                require(file.length() == blob.size)
-                val hashes = mutableListOf<ByteArray>()
-                val sha = MessageDigest.getInstance("SHA-256")
-                while (file.filePointer < blob.size) {
-                    val data = ByteArray(size(blob.size, file.filePointer)).also(file::readFully)
-                    sha.update(data)
-                    hashes.add(hash(data))
-                }
-                expect(sha.digest(), digest)
-                val manifest = profile.record(4, edit, nonce(), digest, blob.size, hashes)
-                val manifestId = hash(pack(manifest))
-                output.packet(listOf(7, manifest))
-                val resume = fields(input.packet(), 3)
-                val start = resume[2] as Long
-                expect(resume, listOf(12, manifestId, start))
-                require(start in 0L..hashes.size.toLong())
-                file.seek(minOf(start * CHUNK, blob.size))
-                for (i in start.toInt() until hashes.size) {
-                    require(allowed())
-                    val data = ByteArray(size(blob.size, file.filePointer)).also(file::readFully)
-                    expect(hash(data), hashes[i])
-                    output.packet(listOf(13, manifestId, i, data))
-                }
+            serveFile(blob, edit, allowed)
+        }
+    }
+
+    suspend fun serveFile(blob: SyncBlob, edit: ByteArray, allowed: suspend () -> Boolean) {
+        val digest = blob.hash.binary()
+        RandomAccessFile(blob.path, "r").use { file ->
+            require(file.length() == blob.size)
+            val hashes = mutableListOf<ByteArray>()
+            val sha = MessageDigest.getInstance("SHA-256")
+            while (file.filePointer < blob.size) {
+                val data = ByteArray(size(blob.size, file.filePointer)).also(file::readFully)
+                sha.update(data)
+                hashes.add(hash(data))
+            }
+            expect(sha.digest(), digest)
+            val manifest = profile.record(4, edit, nonce(), digest, blob.size, hashes)
+            val manifestId = hash(pack(manifest))
+            output.packet(listOf(7, manifest))
+            val resume = fields(input.packet(), 3)
+            val start = resume[2] as Long
+            expect(resume, listOf(12, manifestId, start))
+            require(start in 0L..hashes.size.toLong())
+            file.seek(minOf(start * CHUNK, blob.size))
+            for (i in start.toInt() until hashes.size) {
+                require(allowed())
+                val data = ByteArray(size(blob.size, file.filePointer)).also(file::readFully)
+                expect(hash(data), hashes[i])
+                output.packet(listOf(13, manifestId, i, data))
             }
         }
     }
@@ -184,10 +190,10 @@ internal class PeerMedia(
         return true
     }
 
-    private suspend fun fetchFiles(chat: SyncChat, edit: ByteArray): SyncChat {
+    internal suspend fun fetchFiles(chat: SyncChat, edit: ByteArray, answers: Boolean = false): SyncChat {
         if (chat.blobs.isEmpty()) return chat
         progress(chat.root, "Transferring attachments")
-        val directory = requireNotNull(staging)
+        val directory = if (answers) File(requireNotNull(staging), "answers") else requireNotNull(staging)
         require(directory.isDirectory || directory.mkdirs())
         pruneIncoming(directory, chat.blobs.mapTo(hashSetOf()) { it.hash + ".part" })
         return chat.copy(blobs = chat.blobs.map { blob ->

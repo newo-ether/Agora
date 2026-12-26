@@ -96,6 +96,7 @@ internal class WebUiMarkdownVideos(
         link: String,
         sourceStart: Int = 0,
         document: String = "answer",
+        preview: String? = null,
     ): WebUiMarkdownVideoSource? {
         if (link.length > MAX_LINK_LENGTH) return null
         val destination = markdownVideoLink(link) ?: return null
@@ -103,6 +104,21 @@ internal class WebUiMarkdownVideos(
         val owned = withContext(Dispatchers.Default) { message.ownsMarkdownVideo(destination, sourceStart, document) }
         if (!owned) return null
         val mimeType = videoMimeType(destination)
+        val app = context.applicationContext as? com.newoether.agora.AgoraApplication
+        val answers = if (document == "answer") app?.requireContainer()?.peerSync?.answers else null
+        if (preview == "poster") {
+            val frame = answers?.pull(messageId, destination, 2, 0, fallback = true) ?: return null
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            withContext(Dispatchers.IO) { android.graphics.BitmapFactory.decodeFile(frame.path, bounds) }
+            if (bounds.outMimeType !in setOf("image/jpeg", "image/png", "image/webp")) return null
+            return WebUiMarkdownVideoSource.Local(frame, bounds.outMimeType)
+        }
+        if (preview != null && preview != "local") return null
+        if (preview == null) {
+            answers?.pull(messageId, destination, 3, 0, fallback = destination.getOrNull(1) == ':')?.let {
+                return WebUiMarkdownVideoSource.Local(it, mimeType)
+            }
+        }
         val shell = parseShellMediaLink(destination)
         if (shell == null || shell.server.equals(LOCAL_SANDBOX_SERVER, ignoreCase = true)) {
             val target = resolveMarkdownDestination(destination) as? MarkdownDestination.File

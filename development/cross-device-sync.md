@@ -5,6 +5,24 @@ under AgoraDesktop development in crdt-sync.md, e2e-transport.md and
 sync-implementation-plan.md. The repository-local contract here owns Android
 integration. External agent sessions remain separate.
 
+## Media in model replies
+
+Keep the original Markdown and its chat commitment unchanged. A loaded image
+or video card can request a private display copy for a shared model message.
+The optional `agora-peer/1+media` phase runs after chat and library receipts.
+Fall back to `agora-peer/1` with older peers. Pairing stays unchanged.
+
+Validate the active grant, full root, message and current rendered reference.
+Use a local display snapshot or an admitted app-owned video. Never open a
+path, URL or device on the peer's instruction. A drive path is a display
+identity on Android. It confers no file access. The sender may lack a
+snapshot until its owner opens the reply. A video poster has a separate
+identity from the original, which is fetched on playback.
+
+Reuse the local receipt across openings. Recent attachments are lookup
+hints scoped to a root. Verify bytes before reuse. Never scan conversation
+history to find missing media. See the desktop sync prototype for framing.
+
 ## Library integration
 
 The shared L1 design and logical cases live in the sibling checkout under
