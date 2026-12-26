@@ -11,7 +11,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.*
@@ -124,7 +129,9 @@ internal fun RemoteConversation(
     }
     val generationVisible = tail != null
     var showPermissions by remember(state.accessOwner) { mutableStateOf(false) }
-    if (showPermissions) RemotePermissionSheet(if (state.isDraft) state.draftPermission?.takeIf { it.first == owner }?.second else state.runtime?.pendingPermission ?: state.runtime?.permission, { showPermissions = false }, vm::desktopControl)
+    val selectedPermission = if (state.isDraft) state.draftPermission?.takeIf { it.first == owner }?.second
+        else state.runtime?.pendingPermission ?: state.runtime?.permission
+    if (showPermissions) RemotePermissionSheet(selectedPermission, { showPermissions = false }, vm::desktopControl)
     var activeMenu by remember(owner) { mutableStateOf<String?>(null) }
     var lastModelDismissTime by remember(owner) { mutableLongStateOf(0L) }
     var lastContextDismissTime by remember(owner) { mutableLongStateOf(0L) }
@@ -529,10 +536,12 @@ internal fun RemoteConversation(
                                     }
                                     if (!state.capabilities.models) AgoraDropdownMenuItem(
                                         text = { Text(stringResource(R.string.remote_model_unavailable)) },
+                                        leadingIcon = { Icon(Icons.Rounded.Block, null) },
                                         enabled = false,
                                         onClick = {},
                                     ) else if (sortedModels.isEmpty()) AgoraDropdownMenuItem(
                                         text = { Text(stringResource(if (state.modelsLoading) R.string.loading_label else R.string.retry)) },
+                                        leadingIcon = { Icon(if (state.modelsLoading) Icons.Rounded.HourglassEmpty else Icons.Rounded.Refresh, null) },
                                         enabled = !state.modelsLoading,
                                         onClick = vm::refreshModels,
                                     )
@@ -647,22 +656,37 @@ internal fun RemoteConversation(
                                         onClick = { activeMenu = null; showOpenAiServiceTierSheet = true },
                                     )
                                     if (state.selectedAdapter.id == "codex-desktop" && state.session != null) {
-                                        AgoraDropdownMenuItem(text = { Text(stringResource(R.string.context_compact)) },
-                                            enabled = !state.isDraft && state.capabilities.idleSend && !state.controlling && !running,
-                                            onClick = { activeMenu = null; vm.desktopControl(null) })
-                                        AgoraDropdownMenuItem(text = {
-                                            Column {
-                                                Text(stringResource(R.string.remote_permission))
-                                                val selectedMode = if (state.isDraft) state.draftPermission?.takeIf { it.first == owner }?.second
-                                                    else state.runtime?.pendingPermission ?: state.runtime?.permission
-                                                selectedMode?.let {
-                                                    Text(permissionLabel(it, state.runtime?.pendingPermission != null),
-                                                        style = MaterialTheme.typography.labelSmall)
+                                        AgoraDropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(Icons.Rounded.Compress, null, Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp))
+                                                    Spacer(Modifier.width(12.dp))
+                                                    Text(stringResource(R.string.context_compact))
                                                 }
-                                            }
-                                        },
+                                            },
+                                            enabled = !state.isDraft && state.capabilities.idleSend && !state.controlling && !running,
+                                            onClick = { activeMenu = null; vm.desktopControl(null) },
+                                        )
+                                        AgoraDropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(Icons.Rounded.Shield, null, Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp))
+                                                    Spacer(Modifier.width(12.dp))
+                                                    Column {
+                                                        Text(stringResource(R.string.remote_permission))
+                                                        selectedPermission?.let {
+                                                            Text(
+                                                                permissionLabel(it, state.runtime?.pendingPermission != null),
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            },
                                             enabled = state.capabilities.settings.isNotEmpty() && !state.controlling,
-                                            onClick = { activeMenu = null; showPermissions = true })
+                                            onClick = { activeMenu = null; showPermissions = true },
+                                        )
                                     }
                                 }
                             }

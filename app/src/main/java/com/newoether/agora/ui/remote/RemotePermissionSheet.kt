@@ -1,13 +1,19 @@
 package com.newoether.agora.ui.remote
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet
@@ -18,28 +24,52 @@ internal fun RemotePermissionSheet(current: String?, dismiss: () -> Unit, apply:
     var confirm by remember { mutableStateOf(false) }
     MotionAwareModalBottomSheet(onDismissRequest = dismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         com.newoether.agora.ui.components.DialogWindowEdgeToEdge()
-        Column(Modifier.navigationBarsPadding().padding(16.dp)) {
-            Text(stringResource(R.string.remote_permission), style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(12.dp))
-            for ((key, label) in listOf("ask" to R.string.remote_ask, "guardian" to R.string.remote_guardian,
-                "full" to R.string.remote_full)) {
-                Row(Modifier.fillMaxWidth().selectable(current == key, role = Role.RadioButton) {
-                    when {
-                        current == key -> dismiss()
-                        key == "full" -> confirm = true
-                        else -> { dismiss(); apply(key) }
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .navigationBarsPadding().padding(horizontal = 8.dp, vertical = 16.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.remote_permission),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(16.dp))
+            Column(Modifier.selectableGroup()) {
+                for ((key, label) in listOf(
+                    "ask" to R.string.remote_ask,
+                    "guardian" to R.string.remote_guardian,
+                    "full" to R.string.remote_full,
+                )) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(CircleShape)
+                            .selectable(
+                                selected = current == key,
+                                role = Role.RadioButton,
+                                interactionSource = null,
+                                indication = ripple(bounded = true),
+                            ) {
+                                when {
+                                    current == key -> dismiss()
+                                    key == "full" -> confirm = true
+                                    else -> { dismiss(); apply(key) }
+                                }
+                            }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = current == key, onClick = null)
+                        Spacer(Modifier.width(16.dp))
+                        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
                     }
-                }.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(current == key, onClick = null)
-                    Spacer(Modifier.width(16.dp))
-                    Text(stringResource(label))
                 }
             }
+            Spacer(Modifier.height(24.dp))
         }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text(stringResource(R.string.remote_full)) },
+        title = { Text(stringResource(R.string.remote_full), fontWeight = FontWeight.Bold) },
         text = { Text(stringResource(R.string.remote_full_warning)) },
         confirmButton = { TextButton(onClick = { dismiss(); apply("full") }) { Text(stringResource(R.string.remote_full)) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } },
