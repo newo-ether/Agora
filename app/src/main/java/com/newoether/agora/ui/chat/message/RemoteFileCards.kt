@@ -18,8 +18,6 @@ import androidx.core.content.FileProvider
 import com.newoether.agora.R
 import com.newoether.agora.model.RemoteFileReference
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -56,28 +54,16 @@ private fun RemoteFileCard(ref: RemoteFileReference) {
         }
         return
     }
+    val inlineLink = ref.inlineLink
+    if (html && inlineLink != null) {
+        val media = remember(playback, ref) { remoteMediaFile(playback, ref, directory, load) }
+        MarkdownHtmlPreviewCard(inlineLink, "Visualize", Modifier.fillMaxWidth(), visualization = media)
+        return
+    }
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var local by remember { mutableStateOf<File?>(null) }
-    var visFailed by remember(ref) { mutableStateOf(false) }
-    if (html && ref.inlineLink != null && !visFailed) {
-        var document by remember(ref) { mutableStateOf<HtmlPreviewDocument?>(null) }
-        LaunchedEffect(ref) {
-            try {
-                val file = load(ref, directory)
-                document = withContext(Dispatchers.IO) {
-                    try { HtmlPreviewDocument(file.readText(), visualization = true) }
-                    finally { file.delete() }
-                }
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { visFailed = true }
-        }
-        val vis = document
-        if (vis == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        else HtmlPreviewBrowser(vis.html, Modifier.fillMaxWidth(), visualization = vis)
-        return
-    }
     ElevatedCard(
         enabled = !loading,
         onClick = {

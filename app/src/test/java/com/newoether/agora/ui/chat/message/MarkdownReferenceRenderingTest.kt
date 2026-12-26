@@ -122,6 +122,54 @@ class MarkdownReferenceRenderingTest {
         assertEquals(listOf("chart.html"), loads)
     }
 
+    @Test fun remoteVisualizationKeepsFollowingRowAnchoredWhileLoadingAndReusesPreviewControls() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val ref = com.newoether.agora.model.RemoteFileReference("m", "rev", 0, "chart.html", "text/html", "vis")
+        val available = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val list = LazyListState()
+        val mounted = mutableStateOf(true)
+        var reads = 0
+        val full = context.getString(com.newoether.agora.R.string.html_preview_fullscreen)
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalRemotePlayback provides rememberRemotePlayback("session"),
+                    LocalRemoteFileLoader provides { _, directory ->
+                    reads++
+                    available.await()
+                    directory.mkdirs()
+                    java.io.File(directory, "chart.html").apply {
+                        writeText("<audio src='data:audio/mpeg;base64,AQID'></audio>")
+                    }
+                }) {
+                    LazyColumn(state = list, modifier = Modifier.size(360.dp, 550.dp)) {
+                        item(key = "answer") { if (mounted.value) RemoteFileCards(listOf(ref)) }
+                        item(key = "following") { androidx.compose.material3.Text("Following message") }
+                        item { Box(Modifier.size(360.dp, 450.dp)) }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Visualize").assertIsDisplayed()
+        compose.runOnIdle { list.requestScrollToItem(0, 24) }
+        fun anchor() = compose.onNodeWithText("Following message").fetchSemanticsNode().boundsInRoot.top
+        val before = anchor()
+        available.complete(Unit)
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(full).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(before, anchor(), 0.1f)
+        compose.runOnIdle {
+            list.requestScrollToItem(0)
+            mounted.value = false
+        }
+        compose.onNodeWithText("Visualize").assertDoesNotExist()
+        compose.runOnIdle { mounted.value = true }
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(full).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, reads)
+        compose.onNodeWithContentDescription(full).performClick()
+        compose.onNodeWithContentDescription(context.getString(com.newoether.agora.R.string.provider_close)).performClick()
+        compose.onNodeWithContentDescription(context.getString(com.newoether.agora.R.string.more)).performClick()
+        compose.onNodeWithText("visualize-1.mp3").assertIsDisplayed()
+    }
+
     @Test fun remoteAudioAndVideoEmbedsUseTheirOwnCardsInPlace() {
         val files = listOf("notes.mp3" to "audio/mpeg", "orbit.mp4" to "video/mp4").mapIndexed { index, (name, mime) ->
             com.newoether.agora.model.RemoteFileReference("m", "rev", index, name, mime, "C:/outputs/$name")

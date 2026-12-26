@@ -29,6 +29,9 @@ import com.newoether.agora.R
 import com.newoether.agora.ui.chat.MEDIA_LOADING_INDICATOR_STROKE_WIDTH
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 import com.newoether.agora.ui.theme.WithUiFontSize
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Recognizes a closed `html-preview` fence whose body is a single local, Local Sandbox, or
@@ -53,7 +56,7 @@ internal fun markdownHtmlPreviewTitle(link: String, title: String? = null): Stri
 
 private sealed interface HtmlFileLoadState {
     data object Loading : HtmlFileLoadState
-    data class Ready(val html: String) : HtmlFileLoadState
+    data class Ready(val html: String, val visualization: HtmlPreviewDocument? = null) : HtmlFileLoadState
     data class Failed(val messageResId: Int, val detail: String? = null) : HtmlFileLoadState
 }
 
@@ -67,13 +70,27 @@ internal fun MarkdownHtmlPreviewCard(
     link: String,
     title: String? = null,
     modifier: Modifier = Modifier,
+    visualization: RemoteMediaFile? = null,
 ) = WithUiFontSize {
-    val media = LocalShellMarkdownMedia.current
+    val media = if (visualization == null) LocalShellMarkdownMedia.current else null
     val headerTitle = remember(link, title) { markdownHtmlPreviewTitle(link, title) }
     var loadTrigger by remember(link) { mutableIntStateOf(0) }
-    var state by remember(link) { mutableStateOf<HtmlFileLoadState>(HtmlFileLoadState.Loading) }
+    var state by remember(link, visualization) { mutableStateOf<HtmlFileLoadState>(HtmlFileLoadState.Loading) }
 
-    LaunchedEffect(media, link, loadTrigger) {
+    val placeholderHeight = if (visualization == null) 160.dp else 360.dp
+    LaunchedEffect(media, link, visualization, loadTrigger) {
+        if (visualization != null) {
+            state = HtmlFileLoadState.Loading
+            state = try {
+                val file = visualization.fetch()
+                withContext(Dispatchers.IO) {
+                    val document = HtmlPreviewDocument(file.readText(), visualization = true)
+                    HtmlFileLoadState.Ready(document.html, document)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { HtmlFileLoadState.Failed(R.string.html_preview_failed) }
+            return@LaunchedEffect
+        }
         if (media == null) {
             state = HtmlFileLoadState.Failed(R.string.markdown_link_file_unavailable)
             return@LaunchedEffect
@@ -87,7 +104,20 @@ internal fun MarkdownHtmlPreviewCard(
     }
 
     ChatCodeBlockSurface(modifier = modifier.padding(vertical = 8.dp)) {
-        when (val current = state) {
+        val current = state
+        if (current !is HtmlFileLoadState.Ready) {
+            ChatCodeBlockHeader(
+                language = "html-preview",
+                code = link,
+                showCopy = false,
+                displayTitle = headerTitle,
+                actions = {
+                    // Keep the ready toolbar's geometry even at widths where its buttons wrap.
+                    if (visualization != null) repeat(4) { Spacer(Modifier.size(40.dp)) }
+                },
+            )
+        }
+        when (current) {
             is HtmlFileLoadState.Ready -> {
                 HtmlPreviewCodeContent(
                     code = current.html,
@@ -95,7 +125,8 @@ internal fun MarkdownHtmlPreviewCard(
                     eligible = true,
                     searching = false,
                     headerTitle = headerTitle,
-                    onReload = { loadTrigger++ },
+                    visualization = current.visualization,
+                    onReload = if (visualization == null) { { loadTrigger++ } } else null,
                 ) {
                     ChatCodeBlockSourceText(
                         text = AnnotatedString(current.html),
@@ -106,14 +137,8 @@ internal fun MarkdownHtmlPreviewCard(
             }
 
             HtmlFileLoadState.Loading -> {
-                ChatCodeBlockHeader(
-                    language = "html-preview",
-                    code = link,
-                    showCopy = false,
-                    displayTitle = headerTitle,
-                )
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(160.dp),
+                    modifier = Modifier.fillMaxWidth().height(placeholderHeight),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -133,14 +158,8 @@ internal fun MarkdownHtmlPreviewCard(
             }
 
             is HtmlFileLoadState.Failed -> {
-                ChatCodeBlockHeader(
-                    language = "html-preview",
-                    code = link,
-                    showCopy = false,
-                    displayTitle = headerTitle,
-                )
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(160.dp).padding(horizontal = 20.dp),
+                    modifier = Modifier.fillMaxWidth().height(placeholderHeight).padding(horizontal = 20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(

@@ -8,6 +8,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HtmlPreviewDocumentTest {
+    @Test fun visualizationSuppliesHostStylesAndExportsOnlyEmbeddedMedia() {
+        val source = """
+            <svg><path stroke="var(--viz-series-1)"/></svg>
+            <video controls src="data:video/mp4;base64,AQID"></video>
+            <audio><source src='data:audio/mpeg;base64,BAU='/></audio>
+            <img src="data:image/png;base64,Bg==">
+            <img src="data:image/png;base64,Bg==">
+            <script>const text = '<img src="data:image/jpeg;base64,Bw==">'</script>
+            <img src="file:///data/private"><audio src="https://example.org/file.mp3"></audio>
+            <source src="data:text/html;base64,Bw==">
+        """.trimIndent()
+        val vis = HtmlPreviewDocument(source, visualization = true)
+        assertEquals(source, vis.html)
+        val dark = vis.frame("#101010", "#eeeeee")
+        assertTrue("--viz-series-1:#" in dark && "--viz-series-2:#" in dark && ".btn[" in dark)
+        assertFalse("--viz-series-2:" in HtmlPreviewDocument(source).frame("#ffffff", "#000000"))
+        assertEquals(listOf("visualize-1.mp4", "visualize-2.mp3", "visualize-3.png"), vis.embeddedMedia.map { it.name })
+        assertEquals(listOf(1, 2, 3, 4, 5, 6), vis.embeddedMedia.flatMap { it.bytes().map(Byte::toInt) })
+        assertTrue(vis.images.isEmpty())
+    }
+
     @Test fun visualizationAcceptsEmbeddedMediaWithoutRemoteOriginsOrDeviceImages() {
         val source = "<video src='data:video/mp4;base64," + "A".repeat(710_000) + "'></video>"
         val vis = HtmlPreviewDocument(source, visualization = true)

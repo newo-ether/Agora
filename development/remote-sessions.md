@@ -754,7 +754,9 @@ parent-scoped agent metadata when present, with catalog links as a fallback.
 
 Open indexed workspace files on demand, including HTML via the system viewer.
 Render Filo's standalone VIS file marker at its original position in the isolated
-HTML sandbox. Use the main chat video poster and audio card with session-scoped
+HTML sandbox. Reserve the Visualize header and 360dp canvas through loading and
+failure, and reuse the session's downloaded artifact on re-entry so the following
+message stays anchored. Use the main chat video poster and audio card with session-scoped
 downloaded files and player controls. Do not send
 client paths to the worker. Use matching media artifact slots for Markdown audio
 and video embeds in place, without duplicate file cards or image reads. Consume

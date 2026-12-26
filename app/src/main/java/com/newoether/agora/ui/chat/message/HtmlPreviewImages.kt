@@ -3,7 +3,10 @@ package com.newoether.agora.ui.chat.message
 import org.intellij.markdown.html.entities.Entities
 
 /** Finds quoted img/src attributes without interpreting strings in comments or raw-text elements. */
-internal fun rewriteHtmlPreviewImages(source: String, capability: (String) -> String?): String {
+internal fun rewriteHtmlPreviewImages(source: String, capability: (String) -> String?): String =
+    rewritePreviewSources(source, setOf("img"), capability)
+
+internal fun rewritePreviewSources(source: String, tags: Set<String>, capability: (String) -> String?): String {
     val result = StringBuilder(source.length)
     var cursor = 0
     var rawText: String? = null
@@ -40,7 +43,7 @@ internal fun rewriteHtmlPreviewImages(source: String, capability: (String) -> St
             result.append(source, start, end)
             if (closing && name == raw) rawText = null
         } else {
-            if (!closing && name == "img") {
+            if (!closing && name in tags) {
                 result.append(rewriteImageTag(source.substring(start, end), nameEnd - start, capability))
             } else result.append(source, start, end)
             if (!closing && name in setOf("script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes")) {

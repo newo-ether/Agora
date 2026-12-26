@@ -51,6 +51,7 @@ internal fun HtmlPreviewCodeContent(
     searching: Boolean,
     headerTitle: String? = null,
     onReload: (() -> Unit)? = null,
+    visualization: HtmlPreviewDocument? = null,
     source: @Composable () -> Unit,
 ) {
     if (!eligible) {
@@ -68,6 +69,10 @@ internal fun HtmlPreviewCodeContent(
         notify(resources.getString(R.string.html_preview_export_failed))
     }
     val showingPreview = preview && !searching
+    val assets = visualization?.embeddedMedia.orEmpty()
+    val saveAsset = if (assets.isEmpty()) null else rememberVisualizationExport {
+        notify(resources.getString(R.string.html_preview_export_failed))
+    }
     ChatCodeBlockHeader(language = language, code = code, showCopy = !showingPreview, displayTitle = headerTitle, actions = {
         ChatCodeBlockAction(
             icon = if (showingPreview) Icons.Rounded.Code else Icons.Rounded.PlayArrow,
@@ -104,11 +109,18 @@ internal fun HtmlPreviewCodeContent(
                     leadingIcon = { Icon(Icons.Rounded.Share, null, Modifier.size(24.dp)) },
                     onClick = { menu = false; export(true) },
                 )
+                if (saveAsset != null) for (asset in assets) {
+                    AgoraDropdownMenuItem(
+                        text = { Text(asset.name) },
+                        leadingIcon = { Icon(Icons.Rounded.Download, null, Modifier.size(24.dp)) },
+                        onClick = { menu = false; saveAsset(asset) },
+                    )
+                }
             }
         }
     })
     if (showingPreview) {
-        if (!fullScreen) key(revision) { HtmlPreviewBrowser(code, Modifier.fillMaxWidth()) }
+        if (!fullScreen) key(revision) { HtmlPreviewBrowser(code, Modifier.fillMaxWidth(), visualization = visualization) }
         else Box(Modifier.fillMaxWidth().height(360.dp))
     } else source()
     if (fullScreen && !searching) {
@@ -143,7 +155,8 @@ internal fun HtmlPreviewCodeContent(
                                 )
                             })
                             key(revision) {
-                                HtmlPreviewBrowser(code, Modifier.weight(1f).fillMaxWidth(), fullScreen = true)
+                                HtmlPreviewBrowser(code, Modifier.weight(1f).fillMaxWidth(), fullScreen = true,
+                                    visualization = visualization)
                             }
                         }
                     }

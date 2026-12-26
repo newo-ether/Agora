@@ -11,6 +11,7 @@ internal class HtmlPreviewDocument(
     val rootUrl = "$origin/index.html"
     val frameUrl = "$origin/frame.html"
     val images: Map<String, String>
+    val embeddedMedia: List<VisualizationAsset>
     val html: String
 
     init {
@@ -28,6 +29,7 @@ internal class HtmlPreviewDocument(
         declaredImages.forEach { require(capability(it) != null) { "Invalid HTML image" } }
         html = if (visualization) source else rewriteHtmlPreviewImages(source, ::capability)
         images = references.toMap()
+        embeddedMedia = if (visualization) visualizationAssets(source) else emptyList()
     }
 
     val contentPolicy: String = if (visualization) {
@@ -54,6 +56,7 @@ internal class HtmlPreviewDocument(
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="referrer" content="no-referrer">
         <style>html,body{margin:0;background:$background;color:$foreground;font-family:system-ui,sans-serif}body{padding:12px;box-sizing:border-box}img,canvas,svg{max-width:100%}</style>
+        ${if (visualization) visualizationStyles(background, foreground) else ""}
         </head><body>$html</body></html>
     """.trimIndent()
 
