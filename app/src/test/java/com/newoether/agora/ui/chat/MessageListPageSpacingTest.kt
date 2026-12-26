@@ -17,6 +17,22 @@ class MessageListPageSpacingTest {
         assertEquals(24, spacing[fragments[2].id])
     }
 
+    @Test fun remoteCompactionKeepsTheMainChatPillGapsWithinATurnAndAcrossPages() {
+        val before = message("before", Participant.MODEL, "older").copy(endsWithActivity = true)
+        val after = message("after", Participant.MODEL, "current")
+        for (turn in listOf("turn", "other")) {
+            val pill = message("compact_remote:item:1", Participant.MODEL, "current", turn)
+            val gaps = messageListPageTrailingSpacing(listOf(before, pill, after))
+            assertEquals(32, gaps[before.id]) // Assistant 24 + pill 8
+            assertEquals(22, gaps[pill.id]) // Pill 8 + assistant 14
+            assertEquals(8, messageListPageLeadingSpacing(pill))
+            assertEquals(8, messageListPageTrailingSpacing(listOf(pill))[pill.id])
+            val user = message("next", Participant.USER, "current")
+            assertEquals(16, messageListPageTrailingSpacing(listOf(pill, user))[pill.id])
+            assertTrue(messageListPageTrailingSpacing(listOf(pill.copy(displayPageId = null))).isEmpty())
+        }
+    }
+
     @Test fun ordinaryAdjacentMessagesRetainTheirOriginalCombinedSpacing() {
         val user = message("u", Participant.USER, "page")
         val answer = message("a", Participant.MODEL, "page")

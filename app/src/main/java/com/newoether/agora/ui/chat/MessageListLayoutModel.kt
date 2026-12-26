@@ -14,9 +14,11 @@ import kotlin.math.roundToInt
  * Put the original adjacent-message spacing after its predecessor, matching timeline gaps
  * inside an assistant turn split across fragments. Ordinary ChatApp messages opt out.
  */
-internal fun messageListPageLeadingSpacing(message: ChatMessage?): Int = when (message?.participant) {
-    null -> 0
-    Participant.USER -> 8
+private fun ChatMessage.hasAssistantSpacing() = participant != Participant.USER && !isContextCompact()
+
+internal fun messageListPageLeadingSpacing(message: ChatMessage?): Int = when {
+    message == null -> 0
+    !message.hasAssistantSpacing() -> 8
     else -> 14
 }
 
@@ -26,9 +28,10 @@ internal fun messageListPageTrailingSpacing(messages: List<ChatMessage>): Map<St
         val next = messages.getOrNull(index + 1)
         val continues = next?.displayPageId != null &&
             message.participant == Participant.MODEL && next.participant == Participant.MODEL &&
+            !message.isContextCompact() && !next.isContextCompact() &&
             !message.runId.isNullOrBlank() && message.runId == next.runId
         put(message.id, when {
-            !continues -> (if (message.participant == Participant.USER) 8 else 24) + messageListPageLeadingSpacing(next)
+            !continues -> (if (message.hasAssistantSpacing()) 24 else 8) + messageListPageLeadingSpacing(next)
             message.endsWithActivity == next?.startsWithActivity -> 0
             message.endsWithActivity -> ACTIVITY_TO_ANSWER_EXTRA_DP
             else -> ANSWER_TO_ACTIVITY_EXTRA_DP
