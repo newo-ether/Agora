@@ -25,6 +25,23 @@ node's ID for the fragment containing that node. Keep display keys unique and
 stable through replay and prepends. Hydration still uses the original node ID
 and revision.
 
+## Live-only CLI connections
+
+Show desktop and CLI sources separately, including OpenCode and Antigravity.
+Each has its own installation, status, selection, navigation and session
+bindings. All CLI sources connect only to online native sessions. An attached
+terminal waiting for input counts as online. Server availability, a desktop
+window, cached history and a previously valid binding do not establish that a
+terminal still owns a session. Hide New Chat for every CLI, even against an
+older server. On detach, stop admitting the row and its actions, discard stale
+results and require a fresh binding on reopen. Never silently fall back to a
+desktop route. Check terminal exit with the shared server still running and
+verify that a closed session cannot be reopened, sent to or controlled remotely.
+
+Keep the compact pill's normal main-chat vertical spacing in paged Remote
+histories, even within one turn. Only the variant without a detail button uses
+the shorter trailing slot. Preserve the main-chat menu geometry.
+
 ## Ownership and protocol
 
 Remote connects Agora to an independent Filo service. The original integrations cover Codex Desktop,
@@ -72,7 +89,7 @@ session-local rewrites for subsequent main turns; they remain pending until the 
 pending; mismatches fail and expose actual values. Named effort choices come from the native
 request API, not a per-model support guarantee. Claude Desktop uses the same Code
 Mod implementation but still needs embedded-engine runtime qualification; CLI probes do not
-qualify Desktop. Codex CLI and Claude Code never expose remote creation; their source descriptors
+qualify Desktop. CLI sources never expose remote creation; their source descriptors
 and scoped creation routes refuse it before native allocation. Agora also hides CLI New Chat
 against an older service that still advertises creation. Existing CLI conversations, including
 previously Filo-created work, retain their independently admitted controls.
