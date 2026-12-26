@@ -28,13 +28,28 @@ class RemoteSourceIsolationTest {
         runtime = RemoteRuntime("active", "turn", "model", effort = "low"), models = listOf(model), hydrationEnabled = true,
     )
 
+    @Test fun explicitControlsRequireBothGrantsAndDoNotRequireSteering() {
+        val all = caps.copy(activeSend = "unsupported", controls = RemoteControls(true, true, true))
+        val source = RemoteAdapter("agora-desktop", "agora", "desktop", "connected", nativeScopeId = "scope", capabilities = all)
+        val state = snapshot(source)
+        val session = state.session!!
+        val access = session.access!!
+        val current = state.copy(devices = listOf(state.devices.single().copy(adapters = listOf(source))),
+            session = session.copy(access = access.copy(capabilities = all.copy(controls = RemoteControls(answer = true)))))
+        assertTrue(current.canReplyToPrompt)
+        assertFalse(current.canSend)
+        assertFalse(current.canEditPermission)
+        assertFalse(current.copy(runtime = RemoteRuntime("idle", null, "model")).canCompact)
+        assertFalse(current.copy(session = session).canReplyToPrompt)
+    }
+
     @Test fun sharedCliControlsRequireBothGrantsAndNeverApplyToChildrenOrClaude() {
         val state = snapshot(cli)
-        assertFalse(state.supportsCodexControls)
+        assertFalse(state.controls.permission)
         val granted = caps.copy(codexControls = true)
         val configured = state.copy(devices = listOf(state.devices.single().copy(
             adapters = listOf(cli.copy(capabilities = granted)))))
-        assertFalse(configured.supportsCodexControls)
+        assertFalse(configured.controls.permission)
         val session = requireNotNull(state.session)
         val admitted = configured.copy(session = session.copy(access = session.access!!.copy(capabilities = granted)))
         assertTrue(admitted.canEditPermission)
@@ -44,7 +59,7 @@ class RemoteSourceIsolationTest {
         assertFalse(admitted.copy(session = admitted.session!!.copy(parentId = "root")).canEditPermission)
         val claude = cli.copy(id = "claude-code", family = "claude", capabilities = granted)
         assertFalse(admitted.copy(devices = listOf(state.devices.single().copy(adapters = listOf(claude))),
-            adapterSelections = mapOf("device" to claude.id)).supportsCodexControls)
+            adapterSelections = mapOf("device" to claude.id)).controls.permission)
     }
 
     @Test fun cliAndClaudeQueueOnlyForTheExactSettingsOwner() {

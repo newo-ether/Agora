@@ -42,7 +42,6 @@ internal class RemoteControl(
     fun compact(refresh: () -> Unit) {
         val snapshot = mutableState.value
         val session = snapshot.session ?: return
-        if (!snapshot.supportsCodexControls || !snapshot.verifiedSessionAccess) return
         if (!snapshot.canCompact) return
         run(snapshot) {
             it.desktopControl(session.id, null)

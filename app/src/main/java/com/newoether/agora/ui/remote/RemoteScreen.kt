@@ -315,7 +315,7 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                                     enabled = actionsEnabled,
                                                                     onClick = { showMenu = false; action = "rename" },
                                                                 )
-                                                                if (capabilities.archive && archived && displayed.selectedAdapter.id == "claude-desktop") {
+                                                                if (capabilities.archive && archived && capabilities.controlsFor(displayed.selectedAdapter.id).restore) {
                                                                     AgoraDropdownMenuItem(
                                                                         text = { Text(stringResource(R.string.remote_unarchive)) },
                                                                         leadingIcon = { Icon(Icons.Rounded.Unarchive, null) },

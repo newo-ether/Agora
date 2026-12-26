@@ -7,6 +7,9 @@ import com.newoether.agora.remote.RemoteAdapter
 
 @Composable
 internal fun remoteSourceName(source: RemoteAdapter): String = stringResource(when (source.id) {
+    "agora-desktop" -> R.string.remote_source_agora
+    "opencode" -> R.string.remote_source_opencode
+    "deepseek-harness" -> R.string.remote_source_deepseek
     "codex-cli" -> R.string.remote_source_codex_cli
     "claude-code" -> R.string.remote_source_claude_code
     "claude-desktop" -> R.string.remote_source_claude_desktop
@@ -15,4 +18,10 @@ internal fun remoteSourceName(source: RemoteAdapter): String = stringResource(wh
 })
 
 internal fun remoteSourceIcon(source: RemoteAdapter): Int =
-    if (source.family == "claude") R.drawable.provider_claude else R.drawable.provider_openai
+    when (source.family) {
+        "agora" -> R.drawable.agora_transparent
+        "opencode" -> R.drawable.provider_opencode
+        "deepseek" -> R.drawable.provider_deepseek
+        "claude" -> R.drawable.provider_claude
+        else -> R.drawable.provider_openai
+    }

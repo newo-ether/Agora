@@ -683,7 +683,7 @@ internal class RemoteViewModel(
         val snapshot = state.value
         val selected = snapshot.sessions.firstOrNull { it.id == id } ?: return
         if (!snapshot.capabilitiesFor(selected).archive || (selected.status == "archived") != restore) return
-        if (restore && snapshot.selectedAdapter.id != "claude-desktop") return
+        if (restore && !snapshot.capabilitiesFor(selected).controlsFor(snapshot.selectedAdapter.id).restore) return
         manageSession(id) { it.changeArchive(selected, restore) }
     }
     private fun manageSession(id: String, operation: suspend (FiloClient) -> RemoteSession?) {

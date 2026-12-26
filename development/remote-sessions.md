@@ -78,6 +78,10 @@ stay bound to their original owner. No automatic POST retry or input replay is a
 Protocol 2 uses the shared authenticated encrypted channel and an explicit service address.
 Legacy `/v1/*` remains the fixed Codex Desktop projection. Negotiated `extensions.multiAdapter=1`
 adds at most four installed source descriptors and `/v1/adapters/{adapterId}/...` routes.
+The additive `sourceCatalog=1` extension supplies the ordered `sources` list for up to seven
+registered identities. Its original-source subset must exactly match `adapters`. Extra sources
+require the extension. Both source and session must grant a control. An explicit empty
+`controls` object disables compatibility defaults. Answering does not require native steering.
 A new client against an old service synthesizes one connection-local legacy Desktop source;
 a Claude-only service never pretends to be legacy Codex. Unknown required schemas fail closed.
 Create, history, live, idle Send, active Send semantics, Stop, individual settings, model/usage,

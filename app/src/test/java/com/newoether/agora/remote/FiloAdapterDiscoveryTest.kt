@@ -67,6 +67,27 @@ class FiloAdapterDiscoveryTest {
         }
     }
 
+    @Test fun extendedCatalogIsAuthoritativeOnlyWithMatchingOriginalProjection() = fixture { client, respond ->
+        runBlocking {
+            val all = RemoteSource.entries.map { RemoteAdapter(it.id, it.family, it.origin, "connected") }
+            val original = all.take(4)
+            fun info(sources: List<RemoteAdapter>, legacy: List<RemoteAdapter>) =
+                """{"protocolVersion":2,"extensions":{"multiAdapter":1,"sourceCatalog":1},"adapters":${Json.encodeToString(legacy)},"sources":${Json.encodeToString(sources)}}"""
+            respond(info(all, original))
+            client.connect()
+            assertEquals(all, client.adapters)
+            respond(info(all.drop(4), emptyList()))
+            client.connect()
+            assertEquals(all.drop(4), client.adapters)
+            for (invalid in listOf(info(all, original.drop(1)), info(all + all.last(), original),
+                info(all.dropLast(1) + all.last().copy(origin = "desktop"), original), discovery(all.takeLast(1)))) {
+                respond(invalid)
+                try { client.connect(); fail("Invalid extended catalog") }
+                catch (_: IllegalArgumentException) { }
+            }
+        }
+    }
+
     @Test fun malformedExtensionsDuplicateIdsAndConfusedFamilyOriginAreRejected() = fixture { client, respond ->
         runBlocking {
             val source = RemoteAdapter("codex-desktop", "codex", "desktop", "connected")

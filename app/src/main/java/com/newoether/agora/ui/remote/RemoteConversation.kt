@@ -701,7 +701,7 @@ internal fun RemoteConversation(
                                         enabled = tierControlEnabled,
                                         onClick = { activeMenu = null; showOpenAiServiceTierSheet = true },
                                     )
-                                    if (state.supportsCodexControls) {
+                                    if (state.controls.compact) {
                                         AgoraDropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -713,6 +713,8 @@ internal fun RemoteConversation(
                                             enabled = state.canCompact && !state.controlling,
                                             onClick = { activeMenu = null; vm.desktopControl(null) },
                                         )
+                                    }
+                                    if (state.controls.permission) {
                                         AgoraDropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {

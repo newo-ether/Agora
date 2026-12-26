@@ -44,6 +44,7 @@ private data class FiloInfo(
     val desktop: JsonObject? = null,
     val extensions: JsonObject? = null,
     val adapters: List<RemoteAdapter>? = null,
+    val sources: List<RemoteAdapter>? = null,
 )
 @Serializable
 private data class SendInput(val text: String, val clientId: String, val attachments: List<String> = emptyList())
@@ -152,24 +153,30 @@ internal class FiloClient(
         val extension = (extensionValue as? JsonPrimitive)?.intOrNull
         require(extensionValue == null || extension != null) { "Invalid adapter extension" }
         if (extension != null) {
-            require(extension == 1 && info.adapters != null && info.adapters.size <= 4)
-            require(info.adapters.map { it.id }.distinct().size == info.adapters.size)
-            info.adapters.forEach { adapter ->
+            require(extension == 1)
+            val catalog = info.extensions.get("sourceCatalog")
+            val sources = if (catalog == null) {
+                require(info.sources == null)
+                requireNotNull(info.adapters).also { require(it.size <= 4) }
+            } else {
+                require(catalog == JsonPrimitive(1))
+                requireNotNull(info.sources).also { all ->
+                    require(all.size in 1..RemoteSource.entries.size)
+                    require(all.filter { RemoteSource.find(it.id)?.original == true } == info.adapters.orEmpty())
+                }
+            }
+            require(sources.distinctBy { it.id }.size == sources.size)
+            sources.forEach { adapter ->
                 RemoteAccessPath(adapter.id)
                 require(adapter.nativeScopeId.length <= 512 && adapter.nativeScopeId.none { it.isISOControl() })
-                val expected = when (adapter.id) {
-                    "codex-desktop" -> "codex" to "desktop"
-                    "codex-cli" -> "codex" to "cli"
-                    "claude-code" -> "claude" to "cli"
-                    "claude-desktop" -> "claude" to "desktop"
-                    else -> throw IllegalArgumentException("Unknown native source")
-                }
-                require(adapter.family == expected.first && adapter.origin == expected.second)
+                val expected = requireNotNull(RemoteSource.find(adapter.id))
+                require(expected.original || catalog != null)
+                require(adapter.family == expected.family && adapter.origin == expected.origin)
                 validateCapabilities(adapter.capabilities)
             }
-            adapters = info.adapters
+            adapters = sources
         } else {
-            require(info.adapters == null) { "Adapter discovery needs its extension" }
+            require(info.adapters == null && info.sources == null && info.extensions?.get("sourceCatalog") == null) { "Adapter discovery needs its extension" }
             require(info.agent == "codex" && info.sessionMode == "existing" &&
                 info.messageDelivery == "native-steer" && info.outputMode == "live-messages" &&
                 info.supportsLazyMessages) { "Incompatible Filo service" }

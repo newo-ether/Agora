@@ -2,6 +2,31 @@ package com.newoether.agora.remote
 
 import kotlinx.serialization.Serializable
 
+internal enum class RemoteSource(val id: String, val family: String, val origin: String, val original: Boolean = false) {
+    CODEX_DESKTOP("codex-desktop", "codex", "desktop", true),
+    CODEX_CLI("codex-cli", "codex", "cli", true),
+    CLAUDE_CODE("claude-code", "claude", "cli", true),
+    CLAUDE_DESKTOP("claude-desktop", "claude", "desktop", true),
+    AGORA("agora-desktop", "agora", "desktop"),
+    OPENCODE("opencode", "opencode", "cli"),
+    DEEPSEEK("deepseek-harness", "deepseek", "cli");
+
+    companion object {
+        fun find(id: String) = entries.firstOrNull { it.id == id }
+    }
+}
+
+@Serializable
+internal data class RemoteControls(
+    val compact: Boolean = false,
+    val permission: Boolean = false,
+    val answer: Boolean = false,
+    val restore: Boolean = false,
+) {
+    fun intersect(other: RemoteControls) = RemoteControls(compact && other.compact,
+        permission && other.permission, answer && other.answer, restore && other.restore)
+}
+
 /** Authenticated protocol-2 discovery; absent capabilities never grant a native operation. */
 @Serializable
 internal data class RemoteCapabilities(
@@ -11,8 +36,21 @@ internal data class RemoteCapabilities(
     val uploads: Boolean = false, val models: Boolean = false, val usage: Boolean = false,
     val lazyMessages: Boolean = false, val historyMode: String = "bounded",
     val codexControls: Boolean = false,
+    val controls: RemoteControls? = null,
 ) {
+    // Only original sources have compatibility grants from before explicit controls.
+    fun controlsFor(id: String): RemoteControls {
+        controls?.let { return it }
+        val codex = id == "codex-desktop" || id == "codex-cli" && live && codexControls
+        return RemoteControls(codex, codex, codex && live && activeSend == "native-steer",
+            id == "claude-desktop" && archive)
+    }
+
     fun intersect(other: RemoteCapabilities) = RemoteCapabilities(
+        controls = when {
+            controls == null && other.controls == null -> null
+            else -> controls?.intersect(other.controls ?: RemoteControls()) ?: RemoteControls()
+        },
         codexControls = codexControls && other.codexControls,
         create = create && other.create, history = history && other.history, live = live && other.live,
         idleSend = idleSend && other.idleSend,
