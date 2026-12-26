@@ -96,6 +96,17 @@ internal data class RemoteModel(
         if (family == "codex") it.replace('-', ' ') else it
     } ?: inferModelAlias(id)
 }
+private val modelVersion = Regex("""(\d+)(?:\.(\d+))?""")
+
+internal fun List<RemoteModel>.menuOrder(family: String): List<RemoteModel> {
+    if (family != "codex") return sortedByDescending { it.id.lowercase() }
+    return map { model ->
+        val version = modelVersion.find(model.displayName(family))?.groupValues
+        Triple(model, version?.get(1)?.toIntOrNull() ?: -1, version?.get(2)?.toIntOrNull() ?: 0)
+    }.sortedWith(compareByDescending<Triple<RemoteModel, Int, Int>> { it.second }
+        .thenByDescending { it.third }.thenByDescending { it.first.id.lowercase() }).map { it.first }
+}
+
 @Serializable
 internal data class RemoteServiceTier(val id: String, val name: String, val description: String = "")
 @Serializable

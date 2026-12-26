@@ -531,8 +531,8 @@ internal fun RemoteConversation(
                                     }
                                 },
                                 menuContent = {
-                                    val sortedModels = remember(state.models, state.capabilities.models) {
-                                        if (state.capabilities.models) state.models.sortedBy { it.id.lowercase() } else emptyList()
+                                    val sortedModels = remember(state.models, state.capabilities.models, state.selectedAdapter.family) {
+                                        if (state.capabilities.models) state.models.menuOrder(state.selectedAdapter.family) else emptyList()
                                     }
                                     if (!state.capabilities.models) AgoraDropdownMenuItem(
                                         text = { Text(stringResource(R.string.remote_model_unavailable)) },

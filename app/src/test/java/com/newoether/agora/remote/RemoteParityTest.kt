@@ -9,6 +9,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RemoteParityTest {
+    @Test fun codexMenuPutsNewerVersionsFirst() {
+        val versions = listOf("6", "6.2", "6.10", "6.3", "6.1")
+        val models = versions.map { RemoteModel(it, "GPT $it Astra") }
+        assertEquals(listOf("6.10", "6.3", "6.2", "6.1", "6"), models.menuOrder("codex").map { it.id })
+    }
+
     @Test fun collapseOnlyMarkedCommentaryAtFinalAnswer() {
         val report = RemoteMessage("report", "turn", null, "assistant", "checking", 1, phase = "commentary")
         val tool = report.copy(id = "tool", phase = null, text = "", activity = RemoteActivity("tool", "fixture"))

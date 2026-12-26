@@ -26,7 +26,7 @@ internal fun Resources.remoteToolDetailPresentation(segment: MessageSegment): To
         is ToolDetailBody.Shell -> body.copy(
             status = body.status.toIntOrNull()?.let { getString(R.string.tool_shell_detail_returned_code, it) }
                 ?: shellExecutionSummary(native),
-            device = segment.toolTarget ?: getString(R.string.tool_unknown_device),
+            device = segment.toolTarget?.takeIf(String::isNotBlank) ?: getString(R.string.local_title),
             output = body.output ?: getString(R.string.tool_no_output).takeUnless { native.isActive },
         )
         is ToolDetailBody.Paths -> body.takeIf { it.values.isNotEmpty() }
