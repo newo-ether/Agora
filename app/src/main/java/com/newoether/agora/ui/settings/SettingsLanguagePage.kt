@@ -42,7 +42,8 @@ fun SettingsLanguagePage(viewModel: ChatViewModel, onBack: () -> Unit) {
         LanguageOption("ja", "日本語"),
         LanguageOption("ko", "한국어"),
         LanguageOption("ar", "العربية"),
-        LanguageOption("vi", "Tiếng Việt")
+        LanguageOption("vi", "Tiếng Việt"),
+        LanguageOption("pl", "Polski")
     )
 
     CollapsingSettingsScaffold(

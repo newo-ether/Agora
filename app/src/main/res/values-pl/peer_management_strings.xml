@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="peer_trash">Współdzielony kosz</string>
+    <string name="peer_trash_action">Przenieś do kosza</string>
+    <string name="peer_trash_question">Przenieść do współdzielonego kosza?</string>
+    <string name="peer_trash_desc">Ten czat zostanie przeniesiony do kosza na obu urządzeniach na 30 dni. Urządzenia offline zaktualizują się po ponownym połączeniu.\n\n%1$s</string>
+    <string name="peer_trash_until">Przechowywane do %1$s</string>
+    <string name="peer_purge">Usuń trwale</string>
+    <string name="peer_purge_question">Usunąć trwale?</string>
+    <string name="peer_purge_desc">Spowoduje to trwałe usunięcie współdzielonego czatu na obu urządzeniach. Tej operacji nie można cofnąć.\n\n%1$s</string>
+    <string name="peer_purged">Usunięto trwale</string>
+    <string name="peer_recovery">Odzyskane zmiany</string>
+    <string name="peer_removed">Usunięto z tego urządzenia</string>
+    <string name="peer_remove">Usuń z tego urządzenia</string>
+    <string name="peer_remove_question">Usunąć z tego urządzenia?</string>
+    <string name="peer_remove_desc">Usuń ten czat i jego podagentów tylko z tego urządzenia. Niezsynchronizowane zmiany zostaną utracone.</string>
+    <string name="peer_reopen">Otwórz ponownie na tym urządzeniu</string>
+    <string name="peer_copy">Zapisz kopię lokalną</string>
+    <string name="peer_pause">Wstrzymaj synchronizację</string>
+    <string name="peer_resume">Wznów synchronizację</string>
+    <string name="peer_restore">Przywróć jako nowy czat</string>
+    <string name="peer_restore_desc">Na obu urządzeniach zostanie utworzony nowy współdzielony czat.</string>
+    <string name="peer_title_conflict">Konflikt tytułów</string>
+    <string name="peer_keep_title">Zachowaj bieżący tytuł</string>
+    <string name="peer_other_title">Użyj innego tytułu</string>
+    <string name="peer_branch_desc">Ta zmiana zostanie zsynchronizowana na obu urządzeniach.\n\n%1$s</string>
+    <string name="peer_local_delete_desc">Usunięta zostanie tylko kopia na tym urządzeniu.</string>
+    <string name="peer_forget_retained">Zapisz odzyskane zmiany i opróżnij współdzielony kosz przed zapomnieniem tego urządzenia.</string>
+    <string name="peer_trash_clock_hold">Automatyczne usuwanie wstrzymano. Sprawdź zegary urządzeń.</string>
+</resources>

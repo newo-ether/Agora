@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_webui">WebUI</string>
+    <string name="settings_webui_desc">Steruj Agorą z przeglądarki</string>
+    <string name="webui_enable">Włącz WebUI</string>
+    <string name="webui_status_stopped">Wył. Uruchamia serwer WWW na tym telefonie i pokazuje powiadomienie, gdy jest włączony.</string>
+    <string name="webui_status_starting">Uruchamianie…</string>
+    <string name="webui_status_running">Działa na porcie %1$d</string>
+    <string name="webui_status_failed">Nie udało się uruchomić: %1$s</string>
+    <string name="webui_password_required">Ustaw poniżej hasło, aby włączyć WebUI.</string>
+    <string name="webui_port">Port</string>
+    <string name="webui_port_desc">Od 1024 do 65535. Zmiana powoduje ponowne uruchomienie serwera.</string>
+    <string name="webui_password_set">Ustaw hasło</string>
+    <string name="webui_password_change">Zmień hasło</string>
+    <string name="webui_password_desc_unset">Wymagane, zanim WebUI będzie można włączyć</string>
+    <string name="webui_password_desc_set">Ustawione. Jego zmiana wylogowuje wszystkie przeglądarki.</string>
+    <string name="webui_password_new">Nowe hasło</string>
+    <string name="webui_password_confirm">Potwierdź hasło</string>
+    <string name="webui_password_too_short">Użyj co najmniej %1$d znaków.</string>
+    <string name="webui_password_mismatch">Hasła nie są zgodne.</string>
+    <string name="webui_access">Dostęp</string>
+    <string name="webui_access_urls_desc">Otwórz jeden z tych adresów w przeglądarce w tej samej sieci.</string>
+    <string name="webui_access_off">Adresy pojawią się tutaj, gdy WebUI będzie działać.</string>
+    <string name="webui_access_none">Nie znaleziono adresu sieciowego.</string>
+    <string name="webui_http_warning">HTTP nie jest szyfrowany. Każdy w tej samej sieci może odczytać hasło i rozmowy. Używaj go tylko w zaufanych sieciach, takich jak Tailscale.</string>
+    <string name="webui_notification_channel">Serwer WebUI</string>
+    <string name="webui_notification_title">Agora WebUI</string>
+    <string name="webui_notification_starting">Uruchamianie…</string>
+    <string name="webui_notification_running">Otwórz %1$s</string>
+    <string name="webui_notification_failed">Zatrzymano: %1$s</string>
+    <string name="webui_notification_stop">Zatrzymaj</string>
+    <string name="webui_security">Bezpieczeństwo</string>
+    <string name="webui_https">HTTPS</string>
+    <string name="webui_https_desc">Szyfruje połączenie. Przeglądarki ostrzegają raz, ponieważ certyfikat jest samopodpisany; zaakceptuj go po sprawdzeniu odcisku.</string>
+    <string name="webui_certificate_fingerprint">Odcisk SHA-256</string>
+    <string name="webui_certificate_fingerprint_desc">Porównaj go z odciskiem wyświetlanym przez przeglądarkę, zanim zaakceptujesz certyfikat.</string>
+    <string name="webui_certificate_regenerate">Wygeneruj certyfikat ponownie</string>
+    <string name="webui_certificate_regenerate_desc">Tworzy nowy certyfikat. Każda przeglądarka będzie musiała zaakceptować go ponownie.</string>
+    <string name="webui_certificate_regenerate_action">Wygeneruj ponownie</string>
+</resources>

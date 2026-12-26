@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="todo_title">Do zrobienia</string>
+    <string name="todo_progress">%1$d / %2$d</string>
+    <string name="todo_pending">Oczekujące</string>
+    <string name="todo_in_progress">W trakcie</string>
+    <string name="todo_completed">Ukończone</string>
+    <string name="remote_goal">Cel</string>
+    <string name="remote_goal_paused">Wstrzymany</string>
+    <string name="remote_goal_blocked">Zablokowany</string>
+    <string name="remote_goal_usage">Limit użycia</string>
+    <string name="remote_goal_budget">Limit budżetu</string>
+</resources>

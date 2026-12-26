@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sandbox_shared_storage">Pamięć współdzielona</string>
+    <string name="sandbox_shared_storage_desc">Opcjonalnie udostępnij pamięć współdzieloną urządzenia piaskownicy Linux.</string>
+    <string name="sandbox_shared_storage_mounted">Zamontowano w /mnt/shared</string>
+    <string name="sandbox_shared_storage_permission_required">Włączono · nadal wymagany jest dostęp do pamięci</string>
+    <string name="sandbox_shared_storage_grant">Przyznaj dostęp do pamięci</string>
+    <string name="sandbox_shared_storage_warning">Umożliwia to poleceniom piaskownicy odczytywanie i modyfikowanie zdjęć, pobranych plików i innych współdzielonych plików. Wywołania narzędzi zmieniające dane wymagają potwierdzenia.</string>
+    <string name="sandbox_distribution">Dystrybucja</string>
+    <string name="sandbox_distribution_desc">Wybierz środowisko Linux. Zainstaluj je osobno, jeśli to konieczne.</string>
+    <string name="sandbox_distribution_busy">Zatrzymaj uruchomione zadania piaskownicy i poczekaj na zakończenie bieżących operacji przed przełączeniem dystrybucji.</string>
+    <string name="sandbox_distribution_switch_failed">Nie udało się przełączyć dystrybucji. Spróbuj ponownie.</string>
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_failed">Zdalny dostęp nie mógł ukończyć tej czynności. Zobacz szczegóły błędu.</string>
+    <string name="remote_unknown">Nie udało się potwierdzić wysłania wiadomości.</string>
+    <string name="remote_rejected">Codex nie przyjął tej wiadomości. Sprawdź szczegóły błędu przed ponowną próbą.</string>
+    <string name="remote_storage_failed">Agora nie mogła uzyskać dostępu do lokalnej pamięci Zdalnego dostępu. Sprawdź dostępne miejsce.</string>
+    <string name="remote_network_failed">Nie można połączyć się z Filo. Sprawdź komputer docelowy, adres usługi i sieć.</string>
+    <string name="remote_auth_failed">Filo nie mogło uwierzytelnić tego zapytania. Nie musi to oznaczać, że token dostępu jest nieprawidłowy. Jeśli problem się utrzymuje, sprawdź token i zegar komputera docelowego.</string>
+    <string name="remote_configuration_failed">Wprowadź prawidłowy adres URL usługi i 64-znakowy token dostępu.</string>
+    <string name="remote_protocol_failed">Agora nie mogła zweryfikować ani odczytać odpowiedzi Filo. Sprawdź, czy obie aplikacje są aktualne.</string>
+    <string name="remote_service_failed">Codex nie mógł ukończyć zapytania.</string>
+    <string name="remote_save_failed">Agora nie mogła zapisać tego urządzenia. Sprawdź dostępne miejsce i zapisz ponownie.</string>
+    <string name="remote_session_busy">Inny proces Codex jest właścicielem tej rozmowy. Poczekaj, aż ją zwolni.</string>
+    <string name="remote_response_too_large">Odpowiedź lub załącznik przekracza obsługiwany rozmiar.</string>
+    <string name="remote_invalid_request">Filo nie mogło odczytać tego zapytania. Sprawdź podane wartości.</string>
+    <string name="remote_not_found">Żądany element nie jest już dostępny. Odśwież listę.</string>
+    <string name="remote_not_supported">To źródło nie obsługuje tej czynności.</string>
+    <string name="remote_desktop_unavailable">Filo nie może połączyć się z Codex Desktop. Otwórz Codex na komputerze docelowym.</string>
+    <string name="remote_session_unavailable">Codex nie przygotował jeszcze tej rozmowy. Sprawdź ją na komputerze docelowym.</string>
+    <string name="remote_helper_unavailable">Filo nie może połączyć się ze swoim pomocnikiem użytkownika. Sprawdź usługę Filo na komputerze docelowym.</string>
+    <string name="remote_runtime_unavailable">Środowisko uruchomieniowe Codex Desktop jest niedostępne. Otwórz Codex, aby dokończyć konfigurację.</string>
+    <string name="remote_service_restarting">Filo się wyłącza. Poczekaj, aż usługa stanie się dostępna.</string>
+    <string name="remote_request_timeout">Upłynął limit czasu zapytania. Sprawdź rozmowę przed ponownym wysłaniem.</string>
+    <string name="remote_turn_changed">Aktywna odpowiedź się zmieniła. Odśwież rozmowę przed ponowną próbą wykonania operacji.</string>
+    <string name="remote_image_unavailable">Ten obraz jest niedostępny na komputerze docelowym.</string>
+    <string name="remote_upload_invalid">Przesyłanie załącznika jest niekompletne lub nieprawidłowe. Wybierz plik ponownie.</string>
+    <string name="remote_upload_unavailable">Filo nie może zapisać załącznika. Sprawdź pamięć na komputerze docelowym.</string>
+    <string name="remote_busy">Filo obsługuje zbyt wiele zapytań. Poczekaj chwilę.</string>
+    <string name="remote_usage_unavailable">Informacje o użyciu Codex są obecnie niedostępne.</string>
+    <string name="remote_settings_unavailable">Codex nie obsługuje wybranego ustawienia dla tego modelu.</string>
+</resources>
