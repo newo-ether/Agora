@@ -30,6 +30,54 @@ class RemoteTopologyTest {
         assertEquals(MessageStatus.TOOL_CALLING, groups.last().stub.status)
     }
 
+    @Test fun reorderedToolGroupKeepsItsKeyOnTheFragmentContainingItsAnchor() {
+        val anchor = node("exec-anchor").copy(activity = RemoteNodeActivity("tool"))
+        val second = node("exec-second").copy(activity = RemoteNodeActivity("tool"))
+        val other = node("other", turn = "interleaved")
+        val previous = admitRemoteNodes(emptyList(), listOf(anchor, second))
+        val packet = listOf(second, other, anchor)
+        val merged = admitRemoteNodes(previous, packet)
+        val groups = projectRemoteTopology(merged, RemoteRuntime("active", "turn"))
+        val stubs = groups.map { it.stub }
+        val turns = com.newoether.agora.ui.chat.MessageListTurnCache().update(stubs)
+        assertEquals(listOf("exec-second", "other", "exec-anchor"), turns.map { it.key })
+        assertEquals(listOf(null, "exec-second", "other"), stubs.map { it.parentId })
+        assertEquals(packet.map { it.id }, groups.flatMap { it.nodes }.map { it.id })
+        val replay = admitRemoteNodes(merged, packet)
+        assertEquals(stubs.map { it.id }, projectRemoteTopology(replay, null).map { it.stub.id })
+    }
+
+    @Test fun replayAcrossSplitAndOlderPagesKeepsEveryNativeNodeExactlyOnce() {
+        val anchor = node("a")
+        val b = node("b")
+        val c = node("c")
+        val turn = node("barrier", turn = "other")
+        val compact = node("marker").copy(compaction = "completed")
+        val previous = admitRemoteNodes(emptyList(), listOf(anchor, b, c))
+        for (first in listOf(anchor, b, c)) for (last in listOf(anchor, b, c) - first) {
+            val middle = (listOf(anchor, b, c) - first - last).single()
+            val packet = listOf(first, turn, middle, compact, last)
+            val merged = admitRemoteNodes(previous, packet + first)
+            val old = node("old", turn = "history")
+            val loaded = admitRemoteNodes(merged, listOf(old, old, first), older = true)
+            assertEquals(listOf(old.id) + packet.map { it.id }, loaded.map { it.id })
+            val groups = projectRemoteTopology(loaded, null)
+            assertEquals(loaded.size, groups.map { it.stub.id }.toSet().size)
+            for (group in groups.filter { it.nodes.isNotEmpty() }) {
+                assertEquals(group.nodes.single().id, group.stub.id)
+            }
+        }
+    }
+
+    @Test fun generationPlaceholderCannotCollideWithAnIdenticallyNamedNativeNode() {
+        val user = node("remote-active-turn", "user")
+        val nodes = admitRemoteNodes(emptyList(), listOf(node("remote-node:remote-active-turn"), user))
+        val groups = projectRemoteTopology(nodes, RemoteRuntime("active", "turn"))
+        assertEquals(3, groups.map { it.stub.id }.toSet().size)
+        assertEquals("remote-active-turn", groups.last().stub.id)
+        assertEquals(user.id, groups[1].nodes.single().id)
+    }
+
     @Test fun reorderedSnapshotKeepsTheNewOrderAndNeverDuplicatesAnOldRevision() {
         val initial = admitRemoteNodes(emptyList(), listOf(node("u", "user"), node("a"), node("b")))
         val reordered = listOf(node("b"), node("a").copy(textLength = 200))
