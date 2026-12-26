@@ -91,6 +91,27 @@ class FiloNativeClientLiveTest {
                 dir.delete()
             }
         }
+        if (System.getenv("FILO_TEST_NATIVE_DECLINE") == "1") {
+            require(owner == "claude-code" && System.getenv("FILO_TEST_NATIVE_DISPOSABLE") == "1")
+            val pending = withTimeout(55_000L) {
+                var current = page
+                while (current.runtime?.question == null) {
+                    delay(350)
+                    current = chat.conversation(row.id)
+                }
+                current
+            }
+            val request = requireNotNull(pending.runtime?.question)
+            assertEquals("fileChange", request.approval)
+            require("FILO_INTEROP_DECLINE" in request.questions.single().question)
+            assertTrue(pending.runtime!!.hasAnswerTarget())
+            assertTrue(requireNotNull(pending.access).capabilities.controlsFor(owner).answer)
+            assertEquals(request.id, client.statuses(listOf(row.id)).single().requestId)
+            chat.answer(row.id, request.reply(mapOf(1L to listOf(request.decision(allow = false)))))
+            withTimeout(12_000L) {
+                while (chat.conversation(row.id).runtime?.question?.id == request.id) delay(250)
+            }
+        }
         if (System.getenv("FILO_TEST_NATIVE_PROMPTS") == "1") {
             require(owner == "agora-desktop" && System.getenv("FILO_TEST_NATIVE_DISPOSABLE") == "1")
             val prompt = requireNotNull(page.runtime?.question)
