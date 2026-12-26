@@ -56,7 +56,8 @@ internal val onboardingProviders = listOf(
     Constants.PROVIDER_OPENCODE_ACCOUNT, Constants.PROVIDER_LOCAL,
     Constants.PROVIDER_OPENAI, Constants.PROVIDER_GOOGLE, Constants.PROVIDER_ANTHROPIC,
     Constants.PROVIDER_DEEPSEEK, Constants.PROVIDER_QWEN, Constants.PROVIDER_GROQ,
-    Constants.PROVIDER_OPEN_ROUTER, Constants.PROVIDER_OPENCODE_GO, Constants.PROVIDER_OLLAMA,
+    Constants.PROVIDER_OPEN_ROUTER, Constants.PROVIDER_OPENCODE_GO,
+    Constants.PROVIDER_COMMAND_CODE, Constants.PROVIDER_OLLAMA,
 )
 
 @Composable
