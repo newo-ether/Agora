@@ -217,7 +217,14 @@ class PeerInteropTest {
                 receive("reverse")
                 suspend fun verifyResponseMedia(): Pair<String, String> {
                     val clip = "/home/agora/clip.mp4"
-                    val another = room.append("手机发起的会话", "second answer ![clip]($clip)")
+                    val attached = File(app.filesDir, "sandbox-home/attachments/demo/user.mp4")
+                    attached.parentFile!!.mkdirs()
+                    attached.writeBytes(ByteArray(310001) { (it % 197).toByte() })
+                    val uri = kotlinx.serialization.json.Json.encodeToString("file://${attached.path}")
+                    val meta = """{"items":[{"type":"video","file_name":"user.mp4","file_size":310001,
+                        "originalUri":$uri,"storage":"local_sandbox_runtime",
+                        "sandbox_path":"/home/agora/attachments/demo/user.mp4"}]}"""
+                    val another = room.append("手机发起的会话", "second answer ![clip]($clip)", attachment = meta)
                     room.addFamily(another)
                     round()
                     val answers = room.answerFiles()
@@ -231,6 +238,11 @@ class PeerInteropTest {
                     checkNotNull(com.newoether.agora.ui.chat.message.answerOccurrence(phoneMessage.text, slot, 3))
                     checkNotNull(answers.offer(pair, another, phoneMessage.id, slot, 3))
                     check(answers.offer(pair, another, phoneMessage.id, AnswerTransfers.slot(3, 0, "/wrong.mp4"), 3) == null)
+                    val user = room.snapshot(another).messages.single { it.text == "手机发起的会话" }
+                    val userSlot = AnswerTransfers.slot(3, 0, "user-video")
+                    checkNotNull(answers.offer(pair, another, user.id, userSlot, 3))
+                    check(answers.offer(pair, another, user.id, userSlot, 2) == null)
+                    check(answers.offer(pair, another, user.id, AnswerTransfers.slot(3, 1, "user-video"), 3) == null)
                     send("phone-root", another)
                     val tree = receive("tree")
                     val expected = ByteArray(833311) { (it % 251).toByte() }

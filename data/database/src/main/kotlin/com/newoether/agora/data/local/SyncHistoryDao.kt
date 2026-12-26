@@ -121,7 +121,7 @@ private const val ANSWER_BINDING = """
     SELECT f.root,f.wireId,f.localId,m.runId FROM sync_facts f
     JOIN messages m ON m.id=f.localId JOIN sync_roots r ON r.root=f.root
     WHERE f.kind='message' AND r.pair=:pair AND r.full=1 AND r.conversationId IS NOT NULL
-    AND m.participant='MODEL' AND NOT EXISTS (
+    AND NOT EXISTS (
         SELECT 1 FROM sync_removed d WHERE d.root=f.root AND d.wireId=f.wireId)
 """
 
@@ -130,12 +130,18 @@ interface SyncHistoryDao : SyncLifecycleDao {
     @Query("SELECT text FROM messages WHERE id=:id AND participant='MODEL'")
     suspend fun answerText(id: String): String?
 
-    @Query(ANSWER_BINDING + """ AND f.localId=:id AND f.root IN (
+    @Query("SELECT attachmentMeta FROM messages WHERE id=:id AND participant='USER'")
+    suspend fun userVideoMeta(id: String): String?
+
+    @Query(ANSWER_BINDING + " AND m.participant='USER' AND f.root=:root AND f.wireId=:wire")
+    suspend fun videoByWire(pair: String, root: String, wire: String): AnswerBinding?
+
+    @Query(ANSWER_BINDING + """ AND m.participant='MODEL' AND f.localId=:id AND f.root IN (
         SELECT root FROM sync_roots WHERE conversationId=(SELECT conversationId FROM messages WHERE id=:id)
         UNION SELECT root FROM sync_members WHERE conversationId=(SELECT conversationId FROM messages WHERE id=:id))""")
     suspend fun answerByLocal(pair: String, id: String): AnswerBinding?
 
-    @Query(ANSWER_BINDING + " AND f.root=:root AND f.wireId=:wire")
+    @Query(ANSWER_BINDING + " AND m.participant='MODEL' AND f.root=:root AND f.wireId=:wire")
     suspend fun answerByWire(pair: String, root: String, wire: String): AnswerBinding?
 
     @Query("SELECT * FROM sync_members WHERE root = :root")

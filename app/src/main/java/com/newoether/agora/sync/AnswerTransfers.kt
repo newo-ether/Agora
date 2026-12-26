@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.AtomicFile
 import com.newoether.agora.data.local.AnswerBinding
 import com.newoether.agora.data.local.SyncHistoryDao
+import com.newoether.agora.model.AttachmentMeta
+import com.newoether.agora.model.AttachmentStorage
 import com.newoether.agora.model.sync.SyncBlob
 import java.io.File
 import java.io.IOException
@@ -13,6 +15,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
 import org.json.JSONObject
 
 /** Requests carry only message identities and a digest of a rendered occurrence.
@@ -120,16 +123,40 @@ internal class AnswerTransfers(
 
     suspend fun allowed(pair: String, owner: AnswerBinding): Boolean =
         active() == pair && store.isShared(pair, owner.root) &&
-            dao.answerByWire(pair, owner.root, owner.wireId) == owner
+            (dao.answerByWire(pair, owner.root, owner.wireId) == owner ||
+                dao.videoByWire(pair, owner.root, owner.wireId) == owner)
+
+    // Only the original attachment published by the composer, never a path
+    // supplied by a peer, a tool result, or an arbitrary sandbox link.
+    private suspend fun userVideo(owner: AnswerBinding, slot: String): File? {
+        val raw = dao.userVideoMeta(owner.localId) ?: return null
+        val items = try { Json.decodeFromString<AttachmentMeta>(raw).items }
+            catch (_: IllegalArgumentException) { return null }
+        val item = items.withIndex().firstOrNull { (i, value) ->
+            value.type == "video" && AnswerTransfers.slot(VIDEO, i, "user-video") == slot
+        }?.value ?: return null
+        if (item.unavailable || item.storage != AttachmentStorage.LOCAL_SANDBOX_RUNTIME) return null
+        val relative = item.sandboxPath?.removePrefix("/home/agora/") ?: return null
+        val parts = relative.split('/')
+        if (parts.size != 3 || parts[0] != "attachments" || parts[2] != item.fileName ||
+            parts.any { it.isBlank() || it == "." || it == ".." } || item.sandboxPath != "/home/agora/$relative") return null
+        val file = File(home, relative)
+        return try {
+            file.takeIf { item.originalUri == "file://${it.path}" && safe(it, VIDEO) && it.length() == item.fileSize }
+        } catch (_: IOException) { null }
+    }
 
     suspend fun offer(pair: String, root: String, wire: String, slot: String, kind: Int): Pair<AnswerBinding, SyncBlob>? {
-        val owner = dao.answerByWire(pair, root, wire) ?: return null
+        val answer = dao.answerByWire(pair, root, wire)
+        val owner = answer ?: (if (kind == VIDEO) dao.videoByWire(pair, root, wire) else null) ?: return null
         if (owner.runId.startsWith("peer_") || !allowed(pair, owner)) return null
-        val source = dao.answerText(owner.localId) ?: return null
-        val occurrence = com.newoether.agora.ui.chat.message.answerOccurrence(source, slot, kind) ?: return null
-        val historical = if (kind == PICTURE)
-            com.newoether.agora.ui.chat.message.historicalPicture(pictures, owner.localId, occurrence) else null
-        val file = historical ?: read(owner.localId, slot, kind, false) ?: return null
+        val file = if (answer == null) userVideo(owner, slot) ?: return null else {
+            val source = dao.answerText(owner.localId) ?: return null
+            val occurrence = com.newoether.agora.ui.chat.message.answerOccurrence(source, slot, kind) ?: return null
+            val historical = if (kind == PICTURE)
+                com.newoether.agora.ui.chat.message.historicalPicture(pictures, owner.localId, occurrence) else null
+            historical ?: read(owner.localId, slot, kind, false) ?: return null
+        }
         if (!safe(file, kind)) return null
         val digest = MessageDigest.getInstance("SHA-256")
         try {

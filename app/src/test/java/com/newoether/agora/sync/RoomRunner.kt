@@ -45,7 +45,7 @@ class RoomRunner(name: String, val pair: String) : AutoCloseable {
         store = RoomSyncStore(database, context)
     }
 
-    suspend fun append(text: String, reply: String, root: String? = null): String {
+    suspend fun append(text: String, reply: String, root: String? = null, attachment: String? = null): String {
         val dao = database.chatDao()
         val id = root?.let { store.shared(pair).entries.single { it.value == root }.key }
             ?: UUID.randomUUID().toString()
@@ -60,7 +60,7 @@ class RoomRunner(name: String, val pair: String) : AutoCloseable {
             )
             val input = MessageEntity(
                 UUID.randomUUID().toString(), id, base?.id, text, participant = Participant.USER,
-                timestamp = at, runId = run.id, runSequence = 0, consumedAtPass = 0,
+                timestamp = at, runId = run.id, runSequence = 0, consumedAtPass = 0, attachmentMeta = attachment,
             )
             val answer = MessageEntity(
                 UUID.randomUUID().toString(), id, input.id, reply, participant = Participant.MODEL,

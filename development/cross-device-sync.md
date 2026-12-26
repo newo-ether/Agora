@@ -13,6 +13,13 @@ The optional `agora-peer/1+media` phase runs after chat and library receipts.
 Fall back to `agora-peer/1` with older peers. Pairing stays unchanged.
 
 Validate the active grant, full root, message and current rendered reference.
+A desktop may request a user video from the original Android sender using
+kind 3, the zero-based attachment index and the literal slot link `user-video`.
+Require an active full grant and a locally sent user message. Only an exact
+composer sandbox attachment with matching original URI, name, size and
+canonical path under the attachment directory qualifies. The display copy
+does not change the historical placeholder or provider input.
+
 Use a local display snapshot or an admitted app-owned video. Never open a
 path, URL or device on the peer's instruction. A drive path is a display
 identity on Android. It confers no file access. The sender may lack a
