@@ -1,5 +1,9 @@
 package com.newoether.agora.ui.remote
 
+import com.newoether.agora.ui.chat.message.LocalRemotePlayback
+import com.newoether.agora.ui.chat.message.MarkdownAudioOverlayHost
+import com.newoether.agora.ui.chat.message.rememberRemotePlayback
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -93,6 +97,7 @@ internal fun RemoteConversation(
 ) {
     val owner = state.owner ?: return
     val payloadOwner = state.payloadOwner ?: return
+    val playback = rememberRemotePlayback(state.accessOwner ?: payloadOwner)
     val session = state.session ?: return
     val connectionStatus = state.remoteConnectionStatus()
     val density = LocalDensity.current
@@ -378,6 +383,7 @@ internal fun RemoteConversation(
                         val search = frame.interaction
                         val historyModifier = if (state.isDraft) exitingHistory else Modifier
                         CompositionLocalProvider(com.newoether.agora.ui.chat.message.LocalToolImageLoader provides frame.loadToolImage,
+                            LocalRemotePlayback provides playback,
                             com.newoether.agora.ui.chat.message.LocalRemoteFileLoader provides { file, dir -> vm.loadFile(payloadOwner, file, dir) },
                             com.newoether.agora.ui.chat.message.LocalToolDetailLoader provides { vm.loadToolDetail(payloadOwner, it) }) {
                             MessageList(messages = StableMessageList(frame.rows), allMessages = StableMessageList(frame.messages),
@@ -468,6 +474,7 @@ internal fun RemoteConversation(
                 }
             }
         }
+        MarkdownAudioOverlayHost(hidden = expanded, remotePlayer = playback.audio)
         val voiceCanSend = active && !stopping && !state.controlling && !state.controlPending &&
             (!state.settingsPending || state.canQueueBehindSettings) && !submitting && state.canSend
         val voice = rememberComposerVoice(owner, active && !submitting, field, attachments, voiceCanSend) {

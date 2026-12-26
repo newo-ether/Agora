@@ -106,13 +106,14 @@ private data class MiniSubtitleKey(
 @Composable
 internal fun BoxScope.MarkdownAudioOverlayHost(
     hidden: Boolean = false,
+    remotePlayer: MarkdownAudioPlayerController? = null,
 ) {
-    val media = LocalShellMarkdownMedia.current ?: return
-    val controller = media.audioPlayer
+    val media = LocalShellMarkdownMedia.current
+    val controller = remotePlayer ?: media?.audioPlayer ?: return
     val playback by controller.state.collectAsState()
     val track = playback.track
     val download = if (track?.source is MarkdownAudioSource.Conch && playback.isDownloading) {
-        media.audio.peek(track.link) as? MarkdownVideoDownload.Downloading
+        media?.audio?.peek(track.link) as? MarkdownVideoDownload.Downloading
     } else null
     val motionPolicy = LocalAgoraMotionPolicy.current
     val topCapsuleHeight = if (chatCompactWidth) 48.dp else 52.dp

@@ -39,6 +39,28 @@ import org.robolectric.shadows.ShadowLooper
 class MarkdownAudioPlayerControllerTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun remoteAttachmentPlaysThroughTheSharedControllerWithoutShellAccess() = runBlocking {
+        val context = isolatedContext()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val player = FakeAudioPlayer()
+        val controller = MarkdownAudioPlayerController(context, null, scope) { player.mock }
+        try {
+            val file = temporary.newFile("notes.mp3")
+            val attachment = RemoteMediaFile(com.newoether.agora.model.RemoteFileReference(
+                "id", "rev", 0, "notes.mp3", "audio/mpeg")) { file }
+            val track = MarkdownAudioTrack(attachment.key, attachment.key, attachment.name, "MP3",
+                MarkdownAudioSource.Attachment(attachment))
+            controller.playOrToggle(track, openSheet = true)
+            val ready = awaitState(controller) { it.isPlaying && it.resolvedFile != null }
+            assertTrue(ready.sheetExpanded)
+            assertEquals(file, ready.resolvedFile)
+            assertEquals(Uri.fromFile(file), player.lastMediaItem?.localConfiguration?.uri)
+        } finally {
+            controller.release()
+            scope.cancel()
+        }
+    }
+
     @Test
     fun playsLocalSandboxHomeTrackAndKeepsPlayingWhenSheetDismissed() = runBlocking {
         val context = isolatedContext()

@@ -8,6 +8,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HtmlPreviewDocumentTest {
+    @Test fun visualizationAcceptsEmbeddedMediaWithoutRemoteOriginsOrDeviceImages() {
+        val source = "<video src='data:video/mp4;base64," + "A".repeat(710_000) + "'></video>"
+        val vis = HtmlPreviewDocument(source, visualization = true)
+        assertEquals(source, vis.html)
+        assertTrue(vis.images.isEmpty())
+        assertTrue("media-src data: blob:" in vis.contentPolicy)
+        assertFalse("https://" in vis.contentPolicy)
+        assertThrows(IllegalArgumentException::class.java) { HtmlPreviewDocument(source) }
+    }
+
     @Test
     fun allowsOnlyStaticHttpsLibrariesAndNumericMapTiles() {
         listOf(

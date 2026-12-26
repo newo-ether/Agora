@@ -44,7 +44,7 @@ internal class HtmlPreviewResources(
         }
         if (mainFrame) return blocked()
         if (url == document.frameUrl) return html(document.frame(background, foreground), document.contentPolicy)
-        if (!permits.tryAcquire()) return blocked()
+        if (document.visualization || !permits.tryAcquire()) return blocked()
         return try {
             images[url]?.let { return image(it) }
             if (!allowedHtmlResource(url)) return blocked()

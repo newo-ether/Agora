@@ -4,8 +4,11 @@ Native Agora chat and browser WebUI recognize completed `html-preview` fenced bl
 Ordinary `html` fences keep their source and expose a Run action. Unclosed fences never execute.
 At a live tail, a closing delimiter needs its completed line; already stable parser blocks and
 terminal messages use their existing AST fence-end token. Search retains the original source and
-source offsets. Raw HTML outside fences is still literal Markdown text. Remote sessions remain
-source-only. No second Markdown parser or generation lifecycle is introduced.
+source offsets. Raw HTML outside fences is still literal Markdown text. Remote fences remain
+source-only. Remote VIS uses a separate offline document from an indexed HTML artifact
+up to 2 MiB, allowing embedded data and blob media without device capabilities,
+external resources or navigation. Ordinary HTML attachments open through the system.
+No second Markdown parser or generation lifecycle is introduced.
 
 Cards reuse the shared Material 3 Expressive code shell, header and actions defined in
 [streaming-markdown.md](streaming-markdown.md), with distinct controls for source and preview states.

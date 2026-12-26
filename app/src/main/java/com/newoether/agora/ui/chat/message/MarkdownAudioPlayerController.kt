@@ -51,7 +51,7 @@ internal data class MarkdownAudioPlaybackState(
  */
 internal class MarkdownAudioPlayerController(
     private val context: Context,
-    private val audioLoader: ShellMarkdownVideo,
+    private val audioLoader: ShellMarkdownVideo?,
     private val scope: CoroutineScope,
     private val createPlayer: (Context) -> Player = ::defaultMarkdownAudioPlayer,
 ) {
@@ -208,10 +208,11 @@ internal class MarkdownAudioPlayerController(
         loadedTrackKey = null
         player?.pause()
         val speed = _state.value.playbackSpeed
+        val needsCopy = track.source is MarkdownAudioSource.Conch || track.source is MarkdownAudioSource.Attachment
         _state.value = MarkdownAudioPlaybackState(
             track = track,
-            isBuffering = track.source !is MarkdownAudioSource.Conch,
-            isDownloading = track.source is MarkdownAudioSource.Conch,
+            isBuffering = !needsCopy,
+            isDownloading = needsCopy,
             playbackSpeed = speed,
             sheetExpanded = openSheet,
         )
@@ -289,8 +290,12 @@ internal class MarkdownAudioPlayerController(
                     )
                 }
             }
+            is MarkdownAudioSource.Attachment -> {
+                val file = source.file.fetch()
+                ResolvedAudio(Uri.fromFile(file), file)
+            }
             is MarkdownAudioSource.Conch -> {
-                val file = audioLoader.fetchFile(track.link)
+                val file = requireNotNull(audioLoader).fetchFile(track.link)
                 ResolvedAudio(Uri.fromFile(file), file)
             }
         }
@@ -458,6 +463,7 @@ internal fun buildMarkdownAudioTrack(link: String, title: String? = null): Markd
         cleanTitle
     } else {
         val rawName = when (source) {
+            is MarkdownAudioSource.Attachment -> source.file.name
             is MarkdownAudioSource.Remote -> source.url.substringBefore('?').substringBefore('#').substringAfterLast('/')
             is MarkdownAudioSource.Local -> source.file.relativePath.substringAfterLast('/')
             is MarkdownAudioSource.Conch -> source.path.substringAfterLast('/')

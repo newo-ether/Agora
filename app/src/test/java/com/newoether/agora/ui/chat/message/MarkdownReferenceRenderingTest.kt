@@ -26,6 +26,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.model.ReferenceLinkHandlerImpl
 import com.mikepenz.markdown.model.State
+import com.newoether.agora.remote.RemoteArtifact
+import com.newoether.agora.remote.RemoteMessage
+import com.newoether.agora.remote.withInlineArtifacts
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.parser.MarkdownParser
 import org.junit.Assert.*
@@ -50,17 +53,89 @@ class MarkdownReferenceRenderingTest {
     private var lazyState: LazyListState? = null
     private val definitions = (1..48).joinToString("\n") { "[Z$it]: https://example.com/$it" }
 
+    @Test fun remoteHtmlOpensThroughReadOnlySystemIntentOnTap() {
+        val ref = com.newoether.agora.model.RemoteFileReference("m", "rev", 0, "page.html", "text/html")
+        var reads = 0
+        val started = mutableListOf<android.content.Intent>()
+        val context = object : android.content.ContextWrapper(org.robolectric.RuntimeEnvironment.getApplication()) {
+            override fun startActivity(intent: android.content.Intent) { started += intent }
+        }
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalContext provides context,
+                    LocalRemoteFileLoader provides { _, directory ->
+                    reads++
+                    directory.mkdirs()
+                    java.io.File(directory, "page.html").apply { writeText("<p>Test</p>") }
+                }) {
+                    RemoteFileCards(listOf(ref))
+                }
+            }
+        }
+        assertEquals(0, reads)
+        // AndroidX FileProvider compares slash-separated canonical paths. Robolectric's
+        // Windows files have backslashes, so check the actual root and stub URI encoding.
+        val expected = java.io.File(context.cacheDir, "shared/remote/page.html")
+        io.mockk.mockkStatic(androidx.core.content.FileProvider::class)
+        try {
+            io.mockk.every {
+                androidx.core.content.FileProvider.getUriForFile(any(), "${context.packageName}.fileprovider", expected)
+            } returns android.net.Uri.parse("content://${context.packageName}.fileprovider/shared/remote/page.html")
+            compose.onNodeWithText("page.html").performClick()
+            compose.waitForIdle()
+            assertEquals(1, reads)
+            assertTrue(expected.isFile)
+        } finally {
+            io.mockk.unmockkStatic(androidx.core.content.FileProvider::class)
+        }
+        val intent = started.single()
+        assertEquals(android.content.Intent.ACTION_VIEW, intent.action)
+        assertEquals("text/html", intent.type)
+        assertEquals("content", intent.data?.scheme)
+        assertTrue(intent.flags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+    }
+
+    @Test fun remoteVisualizationIsLoadedAtItsMarkdownPositionWhileOrdinaryHtmlStaysAnAttachment() {
+        val source = RemoteMessage("m", "t", null, "assistant",
+            "[chart.html](<C:/outputs/chart.html>)\n\n[report](report.html)", null,
+            artifacts = listOf(RemoteArtifact("chart.html", "text/html"), RemoteArtifact("report.html", "text/html")))
+        val display = source.withInlineArtifacts()
+        assertNull(display.artifacts.last().inlineLink)
+        val vis = com.newoether.agora.model.RemoteFileReference("m", "rev", 0, "chart.html", "text/html",
+            requireNotNull(display.artifacts.first().inlineLink))
+        val loads = mutableListOf<String>()
+        compose.setContent {
+            MaterialTheme {
+                val assets = rememberChatMarkdownAssets(textColor = MaterialTheme.colorScheme.onSurface)
+                CompositionLocalProvider(LocalRemoteFileLoader provides { ref, _ ->
+                    loads.add(ref.name)
+                    kotlinx.coroutines.awaitCancellation()
+                }) {
+                    MarkdownMediaGalleryHost(listOf(vis)) {
+                        StreamingMarkdownMessage(display.text, false, assets.renderContext)
+                    }
+                }
+            }
+        }
+        compose.waitUntil(10_000) { loads.isNotEmpty() }
+        compose.waitForIdle()
+        assertEquals(listOf("chart.html"), loads)
+    }
+
     @Test fun remoteAudioAndVideoEmbedsUseTheirOwnCardsInPlace() {
         val files = listOf("notes.mp3" to "audio/mpeg", "orbit.mp4" to "video/mp4").mapIndexed { index, (name, mime) ->
             com.newoether.agora.model.RemoteFileReference("m", "rev", index, name, mime, "C:/outputs/$name")
         }
+        val message = RemoteMessage("m", "turn", null, "assistant",
+            "![audio](C:/outputs/notes.mp3)\n\n![video](C:/outputs/orbit.mp4)\n\n[Open MP4](C:/outputs/orbit.mp4)", null,
+            artifacts = files.map { RemoteArtifact(it.name, it.mime, it.inlineLink) }).withInlineArtifacts()
+        assertFalse("Open MP4" in message.text)
         compose.setContent {
             MaterialTheme {
                 val assets = rememberChatMarkdownAssets(textColor = MaterialTheme.colorScheme.onSurface)
                 CompositionLocalProvider(LocalRemoteFileLoader provides { _, _ -> error("on-demand only") }) {
                     MarkdownMediaGalleryHost(files) {
-                        StreamingMarkdownMessage("![audio](C:/outputs/notes.mp3)\n\n![video](C:/outputs/orbit.mp4)",
-                            false, assets.renderContext)
+                        StreamingMarkdownMessage(message.text, false, assets.renderContext)
                     }
                 }
             }

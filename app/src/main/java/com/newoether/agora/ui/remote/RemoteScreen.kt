@@ -116,7 +116,10 @@ internal fun RemoteOverlay(
     }
     SettingsOverlayHost(visible, onDismiss, onExitFinished = onExitFinished) {
         val hapticsEnabled by settings.hapticsEnabled.collectAsState(initial = false)
-        CompositionLocalProvider(LocalAgoraHaptics provides rememberAgoraHaptics(hapticsEnabled && hapticsActive)) {
+        CompositionLocalProvider(
+            LocalAgoraHaptics provides rememberAgoraHaptics(hapticsEnabled && hapticsActive),
+            com.newoether.agora.ui.common.LocalSnackbarMessage provides { onMessage(it, null, null) },
+        ) {
             RemoteScreen(remote, settings, visible, onDismiss, onMediaClick, onSnackbarOffsetChanged)
         }
     }

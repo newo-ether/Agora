@@ -50,7 +50,10 @@ import java.util.Locale
 
 /** Visibility and lifecycle bound both device image reads and the browser instance. */
 @Composable
-internal fun HtmlPreviewBrowser(code: String, modifier: Modifier = Modifier, fullScreen: Boolean = false) = WithUiFontSize {
+internal fun HtmlPreviewBrowser(
+    code: String, modifier: Modifier = Modifier, fullScreen: Boolean = false,
+    visualization: HtmlPreviewDocument? = null,
+) = WithUiFontSize {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     DisposableEffect(lifecycle) {
@@ -90,7 +93,7 @@ internal fun HtmlPreviewBrowser(code: String, modifier: Modifier = Modifier, ful
         contentAlignment = Alignment.Center,
     ) {
         if (wantBrowser || keepBrowser) {
-            HtmlPreviewActiveBrowser(code, focus)
+            HtmlPreviewActiveBrowser(code, focus, visualization)
         } else if (active) {
             Box(
                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
@@ -129,10 +132,10 @@ internal class HtmlPreviewFocus {
 }
 
 @Composable
-private fun HtmlPreviewActiveBrowser(code: String, focus: HtmlPreviewFocus) {
+private fun HtmlPreviewActiveBrowser(code: String, focus: HtmlPreviewFocus, visualization: HtmlPreviewDocument?) {
     val context = LocalContext.current
     val media = LocalShellMarkdownMedia.current
-    val document = remember(code) { runCatching { HtmlPreviewDocument(code) }.getOrNull() }
+    val document = visualization ?: remember(code) { runCatching { HtmlPreviewDocument(code) }.getOrNull() }
     var images by remember(document) { mutableStateOf<Map<String, ToolImageAttachment>?>(null) }
     var failed by remember(document) { mutableStateOf(document == null) }
     val surface = MaterialTheme.colorScheme.surface

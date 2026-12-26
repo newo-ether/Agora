@@ -741,8 +741,10 @@ Permission presets apply to a verified thread or to a specific new draft.
 Full access requires a separate confirmation. Single-use approval cards use
 the main shell interaction host without its persistent option. If a native command offers
 cancel but no decline, label the action Cancel turn and reply with explicit cancellation.
-Connected
-known active turns can provide completion and interaction notifications while
+Send the decision or Ask User response immediately. The chosen action fades to
+loading before the shared card exits, even if the native request clears immediately.
+Permission selection applies optimistically and hides the sheet before removing it.
+Connected known active turns can provide completion and interaction notifications while
 the Remote model is alive. Notification taps resolve only against the selected
 device and source. Only root sessions appear in the catalog, including during
 pagination and cache restoration. Show direct children in their parent's shared
@@ -750,8 +752,10 @@ conversation tools row, honoring the main chat capsule display mode. Selecting
 a child opens its own session and Back returns to the immediate parent. Use
 parent-scoped agent metadata when present, with catalog links as a fallback.
 
-Open indexed workspace files on demand. Use the existing isolated HTML preview
-for supported visualizations and a local player for audio and video. Do not send
+Open indexed workspace files on demand, including HTML via the system viewer.
+Render Filo's standalone VIS file marker at its original position in the isolated
+HTML sandbox. Use the main chat video poster and audio card with session-scoped
+downloaded files and player controls. Do not send
 client paths to the worker. Use matching media artifact slots for Markdown audio
 and video embeds in place, without duplicate file cards or image reads. Consume
 unknown-length encrypted bodies to EOF with decoded size limits. Preserve unknown

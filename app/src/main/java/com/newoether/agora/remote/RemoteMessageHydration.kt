@@ -138,14 +138,16 @@ internal class RemoteMessageHydration(
         val message = projector.project {
             val details = group.nodes.zip(messages).filter { it.second.activity?.deferred == true }.associate { it.first.id to it.first.revision }
             val imageKeys = group.nodes.filter { it.activity?.hasImage == true }.associate { it.id to it.revision }
-            val projected = projectRemoteMessages(messages.map { it.copy(groupId = group.stub.id) }).firstOrNull()
+            val display = messages.map { it.withInlineArtifacts().copy(groupId = group.stub.id) }
+            val projected = projectRemoteMessages(display).firstOrNull()
                 ?.copy(id = group.stub.id, parentId = group.stub.parentId, status = group.stub.status,
                     displayPageId = group.stub.displayPageId) ?: group.stub
-            val files = messages.flatMapIndexed { offset, item ->
+            val files = display.flatMapIndexed { offset, item ->
                 item.artifacts.take(16).mapIndexed { index, file ->
                     com.newoether.agora.model.RemoteFileReference(item.id, group.nodes[offset].revision, index,
                         file.name, file.mime, file.inlineLink?.takeIf { link ->
-                            link.isNotBlank() && (file.mime.startsWith("video/") || file.mime.startsWith("audio/")) &&
+                            link.isNotBlank() && (file.mime.startsWith("video/") || file.mime.startsWith("audio/") ||
+                                file.mime == "text/html" && link.startsWith("filo-vis-")) &&
                                 link in item.text && item.phase != "commentary"
                         })
                 }
