@@ -49,11 +49,11 @@ internal class RemoteControl(
                 mutableState.value = snapshot.copy(draftPermission = owner to mode)
             return
         }
-        if (mode == null && !snapshot.capabilities.idleSend ||
+        if (mode == null && !snapshot.canCompact ||
             mode != null && (mode !in setOf("ask", "guardian", "full") || snapshot.capabilities.settings.isEmpty())) return
         run(snapshot) {
             it.desktopControl(session.id, mode)
-            if (mutableState.value.accessOwner == snapshot.accessOwner && !snapshot.capabilities.live) refresh()
+            if (mutableState.value.accessOwner == snapshot.accessOwner && (mode == null || !snapshot.capabilities.live)) refresh()
         }
     }
 
@@ -61,8 +61,7 @@ internal class RemoteControl(
         val state = mutableState.value
         val session = state.session ?: return
         val runtime = state.runtime ?: return
-        if (owner != state.accessOwner || !state.verifiedSessionAccess || !state.canSend ||
-            !runtime.isRunning || runtime.activeTurnId != reply.turnId ||
+        if (owner != state.accessOwner || !state.canAnswer || runtime.activeTurnId != reply.turnId ||
             runtime.question?.id != reply.requestId) return
         run(snapshot = state) { it.answer(session.id, reply) }
     }

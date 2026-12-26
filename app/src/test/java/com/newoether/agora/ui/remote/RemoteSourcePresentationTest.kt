@@ -1,11 +1,15 @@
 package com.newoether.agora.ui.remote
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -22,6 +26,8 @@ import com.newoether.agora.remote.RemoteRuntime
 import com.newoether.agora.remote.RemoteSession
 import com.newoether.agora.remote.RemoteSessionAccess
 import com.newoether.agora.remote.RemoteState
+import com.newoether.agora.ui.chat.message.ContextCompactPill
+import com.newoether.agora.ui.chat.message.ContextCompactPillPresentation
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +41,22 @@ class RemoteSourcePresentationTest {
     @get:Rule val compose = createComposeRule()
     private val desktop = RemoteAdapter("codex-desktop", "codex", "desktop", "connected")
     private val claude = RemoteAdapter("claude-code", "claude", "cli", "disconnected")
+
+    @Test fun readOnlyCompactHasTrailingRoomAndNoMenuOrClick() {
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.testTag("compact-bounds")) {
+                    ContextCompactPill(ContextCompactPillPresentation.IN_PROGRESS, showMenu = false, actionsEnabled = false)
+                }
+            }
+        }
+        val label = compose.onNodeWithText("Compacting context…", useUnmergedTree = true)
+        val pill = compose.onNodeWithTag("compact-bounds").getUnclippedBoundsInRoot()
+        val text = label.assertHasNoClickAction().getUnclippedBoundsInRoot()
+        assertEquals(42f, (pill.bottom - pill.top).value, 0.1f)
+        assertEquals(18f, (pill.right - text.right).value, 0.1f)
+        compose.onNodeWithContentDescription("More").assertDoesNotExist()
+    }
 
     @Test fun fourInstalledChipsExposeIndependentStatusesAndHideOnlyRemovedSources() {
         val cli = desktop.copy(id = "codex-cli", origin = "cli", state = "connecting")

@@ -324,7 +324,10 @@ boundary before publication. Older pages load only at the actual upward list edg
 upward gesture can publish a batch of up to eight scoped packets, stopping at about
 52 estimated lines, 512 records or 2 MiB of estimated decoded text. A single packet can
 cross an estimate. The display group still splits at 512 records. A short opening can
-trigger one edge fill. Keep legacy single-packet paging and sealed fragments intact.
+trigger one edge fill. Measure the collapsed layout under the switching cover, wait for
+that bounded fill and settle at the new bottom before revealing the list. Only an
+upward gesture may request further batches. Cap the user-text height estimate at the
+collapsed preview. Keep legacy single-packet paging and sealed fragments intact.
 Thinking/Tool Call groups may span pages.
 Legacy continuation hints never trigger group completion. Existing live-tail updates still
 bridge genuine gaps before merging. Bodies stay in the original bounded LRU. Each node
@@ -720,7 +723,11 @@ thought relinquishes it. Inline image transfers share the same message and
 link key while the tail grows. Large tool previews fetch the exact revision
 when the shared detail sheet expands.
 
-Use the shared read-only compaction pill and explicit compact action.
+Show native compaction as a transient standalone Compact turn in the shared list.
+Use the shared read-only pill with trailing space, no menu or detail action, and keep
+the explicit compact action. Publish access and runtime together. While compacting,
+keep drafts editable and suspend ordinary Send without blocking a verified question
+or Stop. A native Send conflict may refresh the original selection, never replay input.
 Permission presets apply to a verified thread or to a specific new draft.
 Full access requires a separate confirmation. Single-use approval cards use
 the main shell interaction host without its persistent option. Connected

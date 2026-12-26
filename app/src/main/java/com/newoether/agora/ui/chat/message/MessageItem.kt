@@ -388,7 +388,8 @@ internal fun MessageItem(
                         ContextCompactPill(
                             presentation = compactPresentation,
                             actionsEnabled = compactActionsEnabled && !compactInProgress,
-                            onClick = { showCompactDetail = true },
+                            showMenu = !readOnlyActions,
+                            onClick = if (readOnlyActions) null else ({ showCompactDetail = true }),
                             onRecompact = { onRecompact(message.id) },
                             onDelete = onShowDelete,
                         )
@@ -726,6 +727,9 @@ internal fun ContextCompactPill(
                         },
                     )
                 }
+            } else {
+                // The row already contributes a 7dp gap and a 7dp end inset.
+                Spacer(Modifier.width(4.dp))
             }
         }
     }

@@ -493,16 +493,8 @@ internal class RemoteViewModel(
         client: FiloClient, sessionId: String, generation: Long, page: RemoteConversationPage,
         controlReady: Boolean = true, confirmedSettings: Boolean = false,
     ) {
-        if (generation != epoch) return
-        page.access?.let { access ->
-            require(!state.value.selectedAdapter.legacy && access.nativeScopeId.isNotBlank() &&
-                access.nativeScopeId == state.value.selectedAdapter.nativeScopeId &&
-                access.canonicalSessionRef.isNotBlank() && access.binding.isNotBlank())
-            val selected = state.value.session ?: return
-            selected.access?.let { old -> require(old.nativeScopeId == access.nativeScopeId &&
-                old.canonicalSessionRef == access.canonicalSessionRef) { "Native session identity changed" } }
-            mutableState.value = state.value.copy(session = selected.copy(access = access))
-        }
+        if (generation != epoch || state.value.session?.id != sessionId) return
+        val admittedOwner = state.value.withPageAccess(page.access).owner ?: return
         val settingsVersion = settingsMutation.snapshotVersion()
         val old = state.value.nodes
         val oldIds = old.mapTo(HashSet()) { it.id }
@@ -528,7 +520,10 @@ internal class RemoteViewModel(
             val groups = projectRemoteTopology(nodes, runtime)
             for (chunk in incoming.asReversed()) hydration.accept(payloadOwner(owner), chunk, groups, live = false)
             if (generation != epoch) return
-            val settingsKey = state.value.settingsKey ?: owner
+            // History hydration can suspend. Publish the grant and its runtime together,
+            // so the composer cannot steer with a binding from a different snapshot.
+            val admitted = state.value.withPageAccess(page.access)
+            val settingsKey = admitted.settingsKey ?: owner
             val acceptsSettings = confirmedSettings || settingsMutation.acceptsSnapshot(settingsVersion, settingsKey)
             val previousRuntime = settingsMutation.confirmedRuntime(settingsKey) ?: state.value.runtime
             val nativeRuntime = if (acceptsSettings) page.runtime else page.runtime?.copy(
@@ -536,13 +531,13 @@ internal class RemoteViewModel(
                 effort = previousRuntime?.effort, serviceTier = previousRuntime?.serviceTier,
                 serviceTierKnown = previousRuntime?.serviceTierKnown == true,
             )
-            if (acceptsSettings && !confirmedSettings) settingsMutation.observeRuntime(state.value, nativeRuntime)
-            mutableState.value = state.value.copy(
+            if (acceptsSettings && !confirmedSettings) settingsMutation.observeRuntime(admitted, nativeRuntime)
+            mutableState.value = admitted.copy(
                 nodes = nodes, messageGroups = groups, hydrationEnabled = visible,
                 historyCursor = if (old.isEmpty()) incoming.last().nextCursor else state.value.historyCursor,
                 queued = page.queued, loading = false, failure = null,
-                session = state.value.session?.let { current ->
-                    nativeRuntime?.title?.let { current.copy(title = it) } ?: current
+                session = admitted.session?.let { session ->
+                    nativeRuntime?.title?.let { session.copy(title = it) } ?: session
                 },
                 sessions = state.value.sessions.map { current ->
                     if (current.id == sessionId && nativeRuntime?.title != null) current.copy(title = nativeRuntime.title) else current
@@ -553,7 +548,7 @@ internal class RemoteViewModel(
         }
         state.value.deviceId?.let { id -> updateDevice(id) { it.copy(status = RemoteDeviceStatus.CONNECTED, failure = null) } }
         deviceDirectory.observeDesktop(state.value.deviceId.takeIf { visible })
-        state.value.attempts[owner]?.let { attempt -> submission.confirm(owner, attempt, page.inputReceipts) }
+        state.value.attempts[admittedOwner]?.let { submission.confirm(admittedOwner, it, page.inputReceipts) }
         controls.settle(page.runtime)
         page.runtime?.takeIf { it.status in setOf("idle", "active", "running", "ready") || it.completedTurnId != null }?.let { runtime ->
             val key = state.value.sessionKey(sessionId)
@@ -715,6 +710,11 @@ internal class RemoteViewModel(
                 sessionCaches.put(snapshot.deviceId, snapshot.selectedAdapter.id, state.value.sessions, state.value.sessionCursor)
             } finally { if (selected == selectionEpoch) startSessionStatusReads() }
         }
+    }
+    suspend fun fillOpeningHistory(owner: String) {
+        if (state.value.owner != owner || state.value.historyCursor == null || state.value.error) return
+        loadMore()
+        paging?.join()
     }
     fun loadMore() {
         if (paging?.isActive == true || state.value.loading) return

@@ -28,7 +28,7 @@ internal fun RemoteConversationTools(
     val runtime = state.runtime ?: return
     if (!state.verifiedSessionAccess) return
     val prompt = runtime.question?.takeIf {
-        state.canSend && runtime.isRunning && runtime.activeTurnId == it.turnId && it.questions.isNotEmpty()
+        state.canAnswer && runtime.activeTurnId == it.turnId && it.questions.isNotEmpty()
     }
     key(owner) {
         val requests = remember(prompt) {

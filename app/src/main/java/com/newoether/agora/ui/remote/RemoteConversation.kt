@@ -40,6 +40,9 @@ import com.newoether.agora.R
 import com.newoether.agora.data.inferModelAlias
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.model.ModelConstants
+import com.newoether.agora.model.Participant
+import com.newoether.agora.model.isContextCompact
 import com.newoether.agora.model.ToolImageAttachment
 import com.newoether.agora.model.StableMessageList
 import com.newoether.agora.model.MessageStatus
@@ -123,7 +126,23 @@ internal fun RemoteConversation(
         onShowLaunchContent = {},
         onInitialFocusRequested = { vm.completeComposerFocus(owner) },
     )
-    val messages = remember(state.messageGroups) { state.messageGroups.map { it.stub } }
+    // Desktop exposes progress only. Give the shared list a transient Compact turn,
+    // without adding a history node, summary or payload request.
+    val compactTurn = state.runtime?.takeIf { it.compacting && state.verifiedSessionAccess && !state.isDraft }
+    val compact = remember(owner, compactTurn != null, compactTurn?.activeTurnId) {
+        compactTurn?.let {
+            ChatMessage(
+                id = ModelConstants.COMPACT_MSG_PREFIX + "remote:" + it.activeTurnId.orEmpty(),
+                text = "", participant = Participant.MODEL, status = MessageStatus.THINKING,
+            )
+        }
+    }
+    val messages = remember(state.messageGroups, compact) {
+        buildList {
+            state.messageGroups.forEach { add(it.stub) }
+            if (compact != null) add(compact)
+        }
+    }
     val tail = messages.lastOrNull()?.takeIf {
         it.status in setOf(MessageStatus.SENDING, MessageStatus.THINKING, MessageStatus.TOOL_CALLING)
     }
@@ -193,7 +212,7 @@ internal fun RemoteConversation(
         { id, revision -> vm.loadToolImage(payloadOwner, id, revision) }
     }
     val initialMessage = remember(vm, payloadOwner) { { id: String -> vm.cachedMessage(payloadOwner, id) } }
-    val streaming = tail?.let { message ->
+    val streaming = compact ?: tail?.let { message ->
         key(payloadOwner, message.id) {
             // A suspended observer does not delete the body already shown during navigation.
             val flow = remember(observe, message.id) { observe(message.id).filterNotNull() }
@@ -266,12 +285,6 @@ internal fun RemoteConversation(
     var initialLeadingSpace by remember(owner) { mutableStateOf<Int?>(null) }
     val leadingSpace = initialLeadingSpace ?: messageListPageLeadingSpacing(renderMessages.value.firstOrNull())
     SideEffect { if (initialLeadingSpace == null && renderMessages.value.isNotEmpty()) initialLeadingSpace = leadingSpace }
-    LaunchedEffect(owner, state.hydrationEnabled) {
-        if (state.hydrationEnabled && !initiallyPositioned) {
-            scroll.settleOpenedConversation(messageState)
-            initiallyPositioned = true
-        }
-    }
     val follow = streamingTailAvailability(
         generationActive = generationVisible,
         blocked = switching || interaction.searchActive || !motion.allowProgrammaticScrollMotion,
@@ -286,7 +299,18 @@ internal fun RemoteConversation(
         }
     }
     val currentHistoryBoundary = rememberUpdatedState(atHistoryBoundary)
-    var filledShortPage by remember(owner) { mutableStateOf(false) }
+    LaunchedEffect(owner, state.hydrationEnabled) {
+        if (state.hydrationEnabled && !initiallyPositioned) {
+            // Measure the actual collapsed rows under the switching cover. Only when
+            // both ends fit, admit one bounded batch before revealing the conversation.
+            if (scroll.settleOpenedConversation(messageState) && currentHistoryBoundary.value &&
+                !scroll.listState.canScrollForward && vm.state.value.historyCursor != null) {
+                vm.fillOpeningHistory(owner)
+                scroll.settleOpenedConversation(messageState)
+            }
+            initiallyPositioned = true
+        }
+    }
     var edgeDrag by remember(owner) { mutableStateOf(false) }
     LaunchedEffect(scroll.listState) {
         scroll.listState.interactionSource.interactions.collect { action ->
@@ -298,8 +322,7 @@ internal fun RemoteConversation(
         // Topology passes through scroll isolation before the list measures it. An old
         // layout is not the boundary of the newly admitted page, even while still at index 0.
         snapshotFlow { currentHistoryBoundary.value to edgeDrag }.collect { (atTop, moving) ->
-            if (atTop && (moving || !filledShortPage)) {
-                filledShortPage = true
+            if (atTop && moving) {
                 edgeDrag = false
                 vm.loadMore()
             }
@@ -381,6 +404,7 @@ internal fun RemoteConversation(
                                 state = frame.scroll.listState, overscrollEffect = historyOverscroll, onMediaClick = onMediaClick, messageActionsEnabled = false, readOnlyActions = true, parseInlineDollarMath = inlineMath,
                                 autoWrapCodeBlocks = autoWrapCodeBlocks,
                                 isLoading = frame.loading, isSwitching = frame.switching, streamingMessage = frame.streaming,
+                                isCompacting = frame.streaming?.isContextCompact() == true,
                                 searchQuery = if (search.searchActive) search.searchQuery else "",
                                 activeSearchMatch = search.searchMatches.getOrNull(search.searchMatchIndex),
                                 searchScrollRequestKey = search.searchScrollRequestKey,
@@ -468,12 +492,6 @@ internal fun RemoteConversation(
         val voice = rememberComposerVoice(owner, active && !submitting, field, attachments, voiceCanSend) {
             vm.editDraft(owner, field.text.toString())
             if (vm.state.value.owner == owner) vm.send()
-        }
-        if (state.runtime?.compacting == true && toolsOwner != null) {
-            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight + messageInset + 8.dp)) {
-                com.newoether.agora.ui.chat.message.ContextCompactPill(
-                    com.newoether.agora.ui.chat.message.ContextCompactPillPresentation.IN_PROGRESS, showMenu = false, actionsEnabled = false)
-            }
         }
         if (toolsOwner != null) {
             RemoteConversationTools(
@@ -664,7 +682,7 @@ internal fun RemoteConversation(
                                                     Text(stringResource(R.string.context_compact))
                                                 }
                                             },
-                                            enabled = !state.isDraft && state.capabilities.idleSend && !state.controlling && !running,
+                                            enabled = state.canCompact && !state.controlling,
                                             onClick = { activeMenu = null; vm.desktopControl(null) },
                                         )
                                         AgoraDropdownMenuItem(

@@ -13,7 +13,11 @@ internal fun needsRemoteHistory(packets: List<RemoteConversationPage>): Boolean 
         bytes += node.textLength
         if (node.role != previous?.role || node.turnId != previous.turnId ||
             node.role == "user" && (node.nativeId ?: node.id) != (previous.nativeId ?: previous.id)) lines += 3
-        if (node.activity == null && node.phase != "commentary") lines += node.textLength / 46 + node.imageCount * 8
+        if (node.activity == null && node.phase != "commentary") {
+            // The initial user bubble is capped at 320dp, even for very long prompts.
+            val textLines = node.textLength / 46
+            lines += (if (node.role == "user") textLines.coerceAtMost(12) else textLines) + node.imageCount * 8
+        }
         if (lines >= 52 || bytes >= 1024 * 1024) return false
         previous = node
     }

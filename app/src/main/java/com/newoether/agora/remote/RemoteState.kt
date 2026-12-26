@@ -94,6 +94,18 @@ internal data class RemoteState(
         it.nativeScopeId.isNotBlank() && it.nativeScopeId == selectedAdapter.nativeScopeId &&
             it.canonicalSessionRef.isNotBlank() && it.binding.isNotBlank()
     } == true
+    fun withPageAccess(access: RemoteSessionAccess?): RemoteState {
+        if (access == null) return this
+        val selected = requireNotNull(session)
+        require(!selectedAdapter.legacy && access.nativeScopeId.isNotBlank() &&
+            access.nativeScopeId == selectedAdapter.nativeScopeId &&
+            access.canonicalSessionRef.isNotBlank() && access.binding.isNotBlank())
+        selected.access?.let { old ->
+            require(old.nativeScopeId == access.nativeScopeId &&
+                old.canonicalSessionRef == access.canonicalSessionRef) { "Native session identity changed" }
+        }
+        return if (selected.access == access) this else copy(session = selected.copy(access = access))
+    }
     fun hasUnreadGeneration(sessionId: String): Boolean {
         val status = sessionStatuses[sessionKey(sessionId)] ?: return false
         val completed = status.completedTurnId ?: return false
@@ -149,8 +161,17 @@ internal data class RemoteState(
     val historyBounded: Boolean get() = !selectedAdapter.legacy && capabilities.historyMode == "bounded"
     val canRead: Boolean get() = selectedAdapter.capabilities.history
     val canCreate: Boolean get() = selectedAdapter.origin != "cli" && selectedAdapter.capabilities.create
-    val canSend: Boolean get() = if (isDraft) canCreate else if (runtime?.isRunning == true)
-        capabilities.activeSend == "native-steer" else capabilities.idleSend
+    val canAnswer: Boolean get() = verifiedSessionAccess && runtime?.isRunning == true &&
+        capabilities.activeSend == "native-steer"
+    val canCompact: Boolean get() = !isDraft && runtime?.isRunning != true && capabilities.idleSend && canSend
+    val canSend: Boolean get() = when {
+        isDraft -> canCreate
+        // A compact turn can advertise native-steer right up to the next binding.
+        // Keep the editable draft local until Desktop publishes the next usable grant.
+        selectedAdapter.id == "codex-desktop" && (runtime?.compacting == true || loading && runtime == null) -> false
+        runtime?.isRunning == true -> canAnswer
+        else -> capabilities.idleSend
+    }
     val canStop: Boolean get() = capabilities.stop && runtime?.activeTurnId != null
     fun settingsForModel(model: RemoteModel) = RemoteSettings(model.id,
         selectedEffort?.takeIf { it in model.reasoningEfforts.orEmpty() } ?: model.defaultReasoningEffort,

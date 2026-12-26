@@ -28,6 +28,44 @@ class RemoteObservedInputTest {
         return state.copy(drafts = mapOf(requireNotNull(state.owner) to "original input"))
     }
 
+    @Test fun desktopCompactionKeepsDraftAndConflictRefreshesWithoutReplaying() = runTest {
+        val base = initial()
+        val source = base.selectedAdapter.copy(id = "codex-desktop", family = "codex", origin = "desktop")
+        val state = MutableStateFlow(base.copy(
+            devices = listOf(base.devices.single().copy(adapters = listOf(source))),
+            adapterSelections = mapOf("device" to source.id),
+            runtime = RemoteRuntime("active", activeTurnId = "compact", compacting = true),
+        ))
+        val client = mockk<FiloClient>()
+        val owner = requireNotNull(state.value.owner)
+        var refreshes = 0
+        val submission = RemoteSubmission(backgroundScope, state, { client }, { _, _ -> true }, { 1 },
+            { true }, { refreshes++ }, null, ScrollRequestCoordinator(), { _, _, _ -> RemoteFailure.SERVICE }, {}, { false })
+        assertFalse(state.value.canSend)
+        assertFalse(state.value.canCompact)
+        assertTrue(state.value.canAnswer)
+        assertTrue(state.value.canStop)
+        submission.send()
+        state.value = state.value.copy(runtime = null, loading = true)
+        submission.send()
+        runCurrent()
+        assertTrue(state.value.attempts.isEmpty())
+        assertEquals("original input", state.value.drafts[owner])
+        state.value = state.value.copy(runtime = RemoteRuntime("active", activeTurnId = "next"), loading = false)
+        assertTrue(state.value.canSend)
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } throws
+            FiloHttpException(409, detail = "Native access binding changed")
+        submission.send()
+        runCurrent()
+        assertEquals(1, refreshes)
+        assertEquals(RemoteDelivery.REJECTED, state.value.attempts[owner]?.delivery)
+        assertEquals("original input", state.value.drafts[owner])
+        state.value = state.value.copy(runtime = RemoteRuntime("idle"))
+        runCurrent()
+        assertTrue(state.value.canSend)
+        coVerify(exactly = 1) { client.sendReceipt("session", "original input", any(), emptyList()) }
+    }
+
     @Test fun grantedSendWithUnknownRuntimeDispatchesOnceAndPreservesNativeState() = runTest {
         for (runtime in listOf(null, RemoteRuntime("unknown"), RemoteRuntime("notLoaded"), RemoteRuntime("disconnected"))) {
             val state = MutableStateFlow(initial().copy(runtime = runtime, failure = RemoteFailure.NETWORK))

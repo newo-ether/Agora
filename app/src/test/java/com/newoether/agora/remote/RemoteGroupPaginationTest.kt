@@ -91,6 +91,26 @@ class RemoteGroupPaginationTest {
         vm.setVisible(false)
     }
 
+    @Test fun openingWaitsForOneMeasuredFillAndIgnoresAnOutgoingOwner() = runTest(dispatcher) {
+        val prefix = CompletableDeferred<RemoteConversationPage>()
+        coEvery { client.conversation("history", null) } returns packet(80..95, "older", null, "tail")
+        coEvery { client.conversation("history", "older") } coAnswers { prefix.await() }
+        val vm = open()
+        vm.fillOpeningHistory("outgoing")
+        coVerify(exactly = 0) { client.conversation("history", "older") }
+        val fill = launch { vm.fillOpeningHistory(requireNotNull(vm.state.value.owner)) }
+        runCurrent()
+        assertTrue(vm.state.value.loadingMore)
+        assertFalse(fill.isCompleted)
+        prefix.complete(packet(64..79, "earlier", null, "older"))
+        fill.join()
+        assertFalse(vm.state.value.loadingMore)
+        assertEquals("tool-64", vm.state.value.nodes.first().id)
+        coVerify(exactly = 1) { client.conversation("history", "older") }
+        coVerify(exactly = 0) { client.conversation("history", "earlier") }
+        vm.setVisible(false)
+    }
+
     @Test fun shortToolOnlyLatestPageDoesNotFetchAnyOlderPageBeforeUpwardPaging() = runTest(dispatcher) {
         coEvery { client.conversation("history", null) } returns packet(80..95, "older", null, "tail")
         coEvery { client.conversation("history", "older") } returns packet(64..79, "earlier", null, "older")

@@ -132,6 +132,11 @@ internal class RemoteSubmission(
                             failure == RemoteFailure.SESSION_BUSY) failure else mutableState.value.failure,
                         attempts = mutableState.value.attempts +
                             (owner to current.copy(delivery = if (rejected) RemoteDelivery.REJECTED else RemoteDelivery.UNKNOWN)))
+                    // A transition can still win after the tap. Re-read only the original
+                    // selection on conflict. Never replay a write with a replacement grant.
+                    if (error is FiloHttpException && error.status == 409 && !snapshot.isDraft &&
+                        snapshot.selectedAdapter.id == "codex-desktop" && selected == selectionEpoch() &&
+                        mutableState.value.accessOwner == snapshot.accessOwner && visible()) refresh()
                 }
             }
         }

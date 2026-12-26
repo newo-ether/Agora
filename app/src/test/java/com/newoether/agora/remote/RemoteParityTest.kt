@@ -26,6 +26,13 @@ class RemoteParityTest {
         assertTrue(shouldShowStreamingTailIndicator(true, false, message.copy(status = MessageStatus.SENDING)))
     }
 
+    @Test fun collapsedLongPromptDoesNotCountAsAFullScreenOfHistory() {
+        val node = RemoteMessageNode("long", "turn", null, "user", 1, "r", 12000)
+        val page = RemoteConversationPage(emptyList(), "older", emptyList(), nodes = listOf(node))
+        assertTrue(needsRemoteHistory(listOf(page)))
+        assertFalse(needsRemoteHistory(listOf(page.copy(nodes = listOf(node.copy(role = "assistant"))))))
+    }
+
     @Test fun shortPageBatchesUntilCeilingWithPerPacketBookmarks() = runTest {
         var count = 0
         val batch = loadHistoryBatch("0") { cursor ->
