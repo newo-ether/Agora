@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = android.app.Application::class, qualifiers = "en-w400dp-h800dp-mdpi")
 class RemoteUsageSheetTest {
     @get:Rule val compose = createComposeRule()
-    private fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id)
+    private fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id, "Codex Desktop")
 
     @Test fun headerReadsAndDisplaysUsageThroughTheRealViewModelAndClient() {
         readUsage(200, """{"limits":[{"id":"codex","name":"Codex","primary":{"usedPercent":49,"windowDurationMins":10080},"secondary":null}]}""", true)

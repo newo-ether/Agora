@@ -2,23 +2,23 @@
 <resources>
     <string name="remote_failed">Die Remote-Aktion konnte nicht abgeschlossen werden. Siehe Fehlerdetails.</string>
     <string name="remote_unknown">Es konnte nicht bestätigt werden, dass die Nachricht gesendet wurde.</string>
-    <string name="remote_rejected">Codex hat die Nachricht nicht angenommen. Prüfe vor einem neuen Versuch die Fehlerdetails.</string>
+    <string name="remote_rejected">%1$s hat die Nachricht nicht angenommen. Prüfe vor einem neuen Versuch die Fehlerdetails.</string>
     <string name="remote_storage_failed">Agora kann nicht auf lokale Remote-Daten zugreifen. Prüfe den freien Speicher.</string>
     <string name="remote_network_failed">Filo ist nicht erreichbar. Prüfe Zielcomputer, Dienstadresse und Netzwerk.</string>
     <string name="remote_auth_failed">Filo konnte diese Anfrage nicht authentifizieren. Das Zugriffstoken ist deshalb nicht unbedingt falsch. Prüfe bei wiederholtem Auftreten Token und Uhrzeit des Zielcomputers.</string>
     <string name="remote_configuration_failed">Gib eine gültige Dienst-URL und ein Zugriffstoken mit 64 Zeichen ein.</string>
     <string name="remote_protocol_failed">Agora kann die Filo-Antwort nicht prüfen oder lesen. Prüfe, ob beide Apps aktuell sind.</string>
-    <string name="remote_service_failed">Codex konnte die Anfrage nicht abschließen.</string>
+    <string name="remote_service_failed">%1$s konnte die Anfrage nicht abschließen.</string>
     <string name="remote_save_failed">Agora konnte das Gerät nicht speichern. Prüfe den Speicher und speichere erneut.</string>
-    <string name="remote_session_busy">Ein anderer Codex-Prozess verwendet diese Unterhaltung. Warte auf die Freigabe.</string>
+    <string name="remote_session_busy">Ein anderer %1$s-Prozess verwendet diese Unterhaltung. Warte auf die Freigabe.</string>
     <string name="remote_response_too_large">Die Antwort oder der Anhang überschreitet die unterstützte Größe.</string>
     <string name="remote_invalid_request">Filo kann die Anfrage nicht lesen. Prüfe die Eingaben.</string>
     <string name="remote_not_found">Das angeforderte Element ist nicht mehr verfügbar. Aktualisiere die Liste.</string>
     <string name="remote_not_supported">Diese Quelle unterstützt diese Aktion nicht.</string>
-    <string name="remote_desktop_unavailable">Filo erreicht Codex Desktop nicht. Öffne Codex auf dem Zielcomputer.</string>
-    <string name="remote_session_unavailable">Codex hat diese Unterhaltung noch nicht bereitgestellt. Prüfe sie auf dem Zielcomputer.</string>
+    <string name="remote_desktop_unavailable">Filo erreicht %1$s nicht. Öffne %1$s auf dem Zielcomputer.</string>
+    <string name="remote_session_unavailable">%1$s hat diese Unterhaltung noch nicht bereitgestellt. Prüfe sie auf dem Zielcomputer.</string>
     <string name="remote_helper_unavailable">Filo erreicht seinen Benutzer-Hilfsprozess nicht. Prüfe den Filo-Dienst auf dem Zielcomputer.</string>
-    <string name="remote_runtime_unavailable">Die Codex-Desktop-Laufzeit ist nicht verfügbar. Öffne Codex, um die Einrichtung abzuschließen.</string>
+    <string name="remote_runtime_unavailable">Die %1$s-Desktop-Laufzeit ist nicht verfügbar. Öffne %1$s, um die Einrichtung abzuschließen.</string>
     <string name="remote_service_restarting">Filo wird beendet. Warte, bis der Dienst wieder verfügbar ist.</string>
     <string name="remote_request_timeout">Die Anfrage hat das Zeitlimit überschritten. Prüfe die Unterhaltung vor dem erneuten Senden.</string>
     <string name="remote_turn_changed">Die laufende Antwort hat sich geändert. Aktualisiere die Unterhaltung vor der nächsten Aktion.</string>
@@ -26,6 +26,6 @@
     <string name="remote_upload_invalid">Der Anhang wurde unvollständig oder ungültig hochgeladen. Wähle die Datei erneut aus.</string>
     <string name="remote_upload_unavailable">Filo kann den Anhang nicht speichern. Prüfe den Speicher auf dem Zielcomputer.</string>
     <string name="remote_busy">Filo bearbeitet zu viele Anfragen. Warte einen Moment.</string>
-    <string name="remote_usage_unavailable">Codex-Nutzungsdaten sind derzeit nicht verfügbar.</string>
-    <string name="remote_settings_unavailable">Codex unterstützt die gewählte Einstellung für dieses Modell nicht.</string>
+    <string name="remote_usage_unavailable">%1$s-Nutzungsdaten sind derzeit nicht verfügbar.</string>
+    <string name="remote_settings_unavailable">%1$s unterstützt die gewählte Einstellung für dieses Modell nicht.</string>
 </resources>

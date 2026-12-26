@@ -102,7 +102,7 @@ internal fun RemoteOverlay(
         if (!visible) return@LaunchedEffect
         remote.notices.collect { notice ->
             if (remote.isNoticeCurrent(notice)) messageHandler(
-                remoteNoticeMessage(messageContext, notice),
+                remoteNoticeMessage(messageContext, notice, remote.state.value.selectedAdapter.id),
                 if (notice.canRetryRead) messageContext.getString(R.string.retry) else null,
                 if (notice.canRetryRead) ({ remote.retryNotice(notice) }) else null,
             )
@@ -168,7 +168,7 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
             page.second != null -> RemoteConversation(displayed, vm, settings, active && current, back, onMediaClick, onSnackbarOffsetChanged)
             page.first != null -> {
                 var showUsage by remember(displayed.deviceId, displayed.confirmationPath) { mutableStateOf(false) }
-                if (showUsage && current && active) RemoteUsageSheet(vm) { showUsage = false }
+                if (showUsage && current && active) RemoteUsageSheet(vm, remoteSourceName(displayed.selectedAdapter)) { showUsage = false }
                 lateinit var listState: androidx.compose.foundation.lazy.LazyListState
                 key(displayed.deviceId, displayed.confirmationPath) {
                     CompositionLocalProvider(

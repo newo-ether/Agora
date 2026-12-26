@@ -2,23 +2,23 @@
 <resources>
     <string name="remote_failed">Не удалось выполнить удалённое действие. Проверьте сведения об ошибке.</string>
     <string name="remote_unknown">Не удалось подтвердить отправку сообщения.</string>
-    <string name="remote_rejected">Codex не принял сообщение. Перед новой попыткой проверьте сведения об ошибке.</string>
+    <string name="remote_rejected">%1$s не принял сообщение. Перед новой попыткой проверьте сведения об ошибке.</string>
     <string name="remote_storage_failed">Agora не может открыть локальные данные Remote. Проверьте свободное место.</string>
     <string name="remote_network_failed">Не удалось подключиться к Filo. Проверьте целевой компьютер, адрес службы и сеть.</string>
     <string name="remote_auth_failed">Filo не смог аутентифицировать этот запрос. Это не обязательно означает, что токен доступа неверен. Если ошибка повторяется, проверьте токен и время на целевом компьютере.</string>
     <string name="remote_configuration_failed">Введите корректный URL службы и токен доступа из 64 символов.</string>
     <string name="remote_protocol_failed">Agora не может проверить или прочитать ответ Filo. Убедитесь, что оба приложения обновлены.</string>
-    <string name="remote_service_failed">Codex не удалось выполнить запрос.</string>
+    <string name="remote_service_failed">%1$s не удалось выполнить запрос.</string>
     <string name="remote_save_failed">Agora не удалось сохранить устройство. Проверьте свободное место и сохраните снова.</string>
-    <string name="remote_session_busy">Другой процесс Codex использует этот диалог. Дождитесь его освобождения.</string>
+    <string name="remote_session_busy">Другой процесс %1$s использует этот диалог. Дождитесь его освобождения.</string>
     <string name="remote_response_too_large">Ответ или вложение превышает допустимый размер.</string>
     <string name="remote_invalid_request">Filo не может прочитать запрос. Проверьте введённые значения.</string>
     <string name="remote_not_found">Запрошенный элемент больше недоступен. Обновите список.</string>
     <string name="remote_not_supported">Этот источник не поддерживает это действие.</string>
-    <string name="remote_desktop_unavailable">Filo не может подключиться к Codex Desktop. Откройте Codex на целевом компьютере.</string>
-    <string name="remote_session_unavailable">Codex ещё не подготовил этот диалог. Проверьте его на целевом компьютере.</string>
+    <string name="remote_desktop_unavailable">Filo не может подключиться к %1$s. Откройте %1$s на целевом компьютере.</string>
+    <string name="remote_session_unavailable">%1$s ещё не подготовил этот диалог. Проверьте его на целевом компьютере.</string>
     <string name="remote_helper_unavailable">Filo не может связаться со вспомогательным процессом пользователя. Проверьте службу Filo на целевом компьютере.</string>
-    <string name="remote_runtime_unavailable">Среда выполнения Codex Desktop недоступна. Откройте Codex для завершения настройки.</string>
+    <string name="remote_runtime_unavailable">Среда выполнения %1$s недоступна. Откройте %1$s для завершения настройки.</string>
     <string name="remote_service_restarting">Filo завершает работу. Дождитесь доступности службы.</string>
     <string name="remote_request_timeout">Время ожидания запроса истекло. Проверьте диалог перед повторной отправкой.</string>
     <string name="remote_turn_changed">Текущий ответ изменился. Обновите диалог перед повторением операции.</string>
@@ -26,6 +26,6 @@
     <string name="remote_upload_invalid">Загрузка вложения не завершена или некорректна. Выберите файл заново.</string>
     <string name="remote_upload_unavailable">Filo не может сохранить вложение. Проверьте место на целевом компьютере.</string>
     <string name="remote_busy">Filo обрабатывает слишком много запросов. Немного подождите.</string>
-    <string name="remote_usage_unavailable">Информация об использовании Codex пока недоступна.</string>
-    <string name="remote_settings_unavailable">Codex не поддерживает выбранную настройку для этой модели.</string>
+    <string name="remote_usage_unavailable">Информация об использовании %1$s пока недоступна.</string>
+    <string name="remote_settings_unavailable">%1$s не поддерживает выбранную настройку для этой модели.</string>
 </resources>

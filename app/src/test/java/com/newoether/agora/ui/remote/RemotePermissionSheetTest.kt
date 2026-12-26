@@ -18,12 +18,21 @@ import org.robolectric.annotation.Config
 class RemotePermissionSheetTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun fullAccessWarningNamesTheActualClient() {
+        compose.setContent {
+            MaterialTheme { RemotePermissionSheet("ask", "Antigravity Desktop", {}, { fail("premature grant") }) }
+        }
+        compose.onNodeWithText("Full access").performClick()
+        compose.onNodeWithText("Antigravity Desktop can edit files", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Codex", substring = true).assertDoesNotExist()
+    }
+
     @Test fun selectionAppliesBeforeDismissAndSheetSlidesAway() {
         var mode by mutableStateOf("ask")
         var visible by mutableStateOf(true)
         compose.setContent {
             MaterialTheme {
-                if (visible) RemotePermissionSheet(mode, { visible = false }, { mode = it })
+                if (visible) RemotePermissionSheet(mode, "OpenCode CLI", { visible = false }, { mode = it })
             }
         }
         val option = compose.onNodeWithText("Approve for me")

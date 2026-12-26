@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RemotePermissionSheet(current: String?, dismiss: () -> Unit, apply: (String) -> Unit) {
+internal fun RemotePermissionSheet(current: String?, sourceName: String, dismiss: () -> Unit, apply: (String) -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     val sheet = rememberModalBottomSheetState()
     val scope = rememberCoroutineScope()
@@ -91,7 +91,7 @@ internal fun RemotePermissionSheet(current: String?, dismiss: () -> Unit, apply:
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text(stringResource(R.string.remote_full), fontWeight = FontWeight.Bold) },
-        text = { Text(stringResource(R.string.remote_full_warning)) },
+        text = { Text(stringResource(R.string.remote_full_warning, sourceName)) },
         confirmButton = { TextButton(onClick = { choose("full") }) { Text(stringResource(R.string.remote_full)) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } },
     )

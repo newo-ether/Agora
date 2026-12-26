@@ -6,7 +6,7 @@ import com.newoether.agora.remote.RemoteFailure
 import com.newoether.agora.remote.RemoteNotice
 
 /** Stable wire codes select local resources. Native diagnostic text stays in the notice. */
-internal fun remoteNoticeMessage(context: Context, notice: RemoteNotice): String {
+internal fun remoteNoticeMessage(context: Context, notice: RemoteNotice, sourceId: String): String {
     if (notice.stage == "models_failed") return context.getString(R.string.remote_model_unavailable)
     val resource = when (notice.code) {
         "authentication_failed" -> R.string.remote_auth_failed
@@ -31,8 +31,9 @@ internal fun remoteNoticeMessage(context: Context, notice: RemoteNotice): String
         "settings_unavailable" -> R.string.remote_settings_unavailable
         else -> null
     }
-    if (resource != null) return context.getString(resource)
-    val fallback = context.getString(remoteFailureResource(notice.failure))
+    val name = context.getString(remoteSourceNameRes(sourceId))
+    if (resource != null) return context.getString(resource, name)
+    val fallback = context.getString(remoteFailureResource(notice.failure), name)
     // Older servers and provider failures can carry the only useful explanation.
     // Keep it, alongside a localized heading, rather than silently hiding it.
     return notice.detail?.takeIf { it.isNotBlank() }?.let { "$fallback\n$it" } ?: fallback

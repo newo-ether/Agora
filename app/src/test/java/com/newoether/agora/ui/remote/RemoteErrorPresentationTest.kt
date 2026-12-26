@@ -25,13 +25,31 @@ class RemoteErrorPresentationTest {
     @Test fun knownCodesFollowTheUiLocaleAndKeepDiagnosticsOutOfTheSnackbar() {
         val notice = RemoteNotice("read_failed", RemoteFailure.SERVICE, 1,
             "Original desktop owner is unavailable", "desktop_unavailable")
-        val english = remoteNoticeMessage(context("en"), notice)
-        val chinese = remoteNoticeMessage(context("zh-CN"), notice)
+        val english = remoteNoticeMessage(context("en"), notice, "codex-desktop")
+        val chinese = remoteNoticeMessage(context("zh-CN"), notice, "codex-desktop")
         assertTrue(english.contains("Open Codex"))
         assertTrue(chinese.contains("目标电脑"))
         assertFalse(chinese.contains("Original desktop owner"))
-        assertTrue(remoteNoticeMessage(context("zh-TW"), notice).contains("目標電腦"))
+        assertTrue(remoteNoticeMessage(context("zh-TW"), notice, "codex-desktop").contains("目標電腦"))
         assertTrue(notice.canRetryRead)
+    }
+
+    @Test fun sharedNoticesUseTheSelectedNativeClientAcrossLocales() {
+        val codes = listOf(null, "session_busy", "desktop_unavailable", "session_unavailable",
+            "runtime_unavailable", "usage_unavailable", "settings_unavailable")
+        val locales = listOf("en", "ar", "de", "es", "fr", "ja", "ko", "pt-BR", "ru", "vi", "zh-CN", "zh-TW")
+        for (tag in locales) {
+            val localized = context(tag)
+            for (source in com.newoether.agora.remote.RemoteSource.entries) {
+                val name = localized.getString(remoteSourceNameRes(source.id))
+                for (code in codes) {
+                    val notice = RemoteNotice("read_failed", RemoteFailure.SERVICE, 1, code = code)
+                    val text = remoteNoticeMessage(localized, notice, source.id)
+                    assertTrue("$tag/${source.id}/$code: $text", name in text && '%' !in text)
+                    if (source.family != "codex") assertFalse("Wrong client: $text", "Codex" in text)
+                }
+            }
+        }
     }
 
     @Test fun transportFailuresSelectTheMatchingLocalizedSnackbar() {
@@ -46,17 +64,17 @@ class RemoteErrorPresentationTest {
         for (locale in listOf("en", "zh-CN", "zh-TW")) for ((error, resource) in failures) {
             val localized = context(locale)
             val notice = RemoteNotice("connect_failed", com.newoether.agora.remote.classifyRemoteFailure(error), 1)
-            assertEquals(localized.getString(resource), remoteNoticeMessage(localized, notice))
+            assertEquals(localized.getString(resource, "Codex Desktop"), remoteNoticeMessage(localized, notice, "codex-desktop"))
         }
     }
 
     @Test fun authenticationFailureDoesNotClaimTheCredentialIsWrongOrSuggestResending() {
         for (code in listOf(null, "authentication_failed")) {
             val notice = RemoteNotice("send_failed", RemoteFailure.AUTHENTICATION, 1, code = code)
-            val english = remoteNoticeMessage(context("en"), notice)
+            val english = remoteNoticeMessage(context("en"), notice, "codex-desktop")
             assertTrue(english.contains("could not authenticate this request"))
             assertTrue(english.contains("does not necessarily mean"))
-            assertTrue(remoteNoticeMessage(context("zh-CN"), notice).contains("不一定表示访问令牌有误"))
+            assertTrue(remoteNoticeMessage(context("zh-CN"), notice, "codex-desktop").contains("不一定表示访问令牌有误"))
             assertFalse(notice.canRetryRead)
         }
     }
@@ -64,9 +82,9 @@ class RemoteErrorPresentationTest {
     @Test fun unknownAndLegacyErrorsKeepProviderDetailsWithALocalizedHeading() {
         for (code in listOf(null, "native_error", "future_server_code")) {
             val notice = RemoteNotice("send_failed", RemoteFailure.SERVICE, 1, "Provider limit: 429", code)
-            val text = remoteNoticeMessage(context("zh-CN"), notice)
+            val text = remoteNoticeMessage(context("zh-CN"), notice, "codex-desktop")
             assertTrue(text.contains("Provider limit: 429"))
-            assertTrue(text.contains("Codex 未能"))
+            assertTrue(text.contains("Codex Desktop 未能"))
             assertFalse(notice.canRetryRead)
         }
     }
@@ -88,7 +106,7 @@ class RemoteErrorPresentationTest {
             "zh-TW" to "未能確認傳送成功。",
         )
         expectedByLocale.forEach { (tag, expected) ->
-            assertEquals(tag, expected, remoteNoticeMessage(context(tag), notice))
+            assertEquals(tag, expected, remoteNoticeMessage(context(tag), notice, "codex-desktop"))
         }
         assertFalse(notice.canRetryRead)
     }

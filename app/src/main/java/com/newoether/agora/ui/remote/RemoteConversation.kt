@@ -148,7 +148,7 @@ internal fun RemoteConversation(
     val selectedPermission = state.selectedPermission
     if (showPermissions && session.parentId.isNullOrBlank() && session.returnTo == null) {
         val target = state.accessOwner
-        RemotePermissionSheet(selectedPermission, { showPermissions = false }) {
+        RemotePermissionSheet(selectedPermission, remoteSourceName(state.selectedAdapter), { showPermissions = false }) {
             if (vm.state.value.accessOwner == target && vm.state.value.canEditPermission) {
                 haptics.selection()
                 vm.desktopControl(it)

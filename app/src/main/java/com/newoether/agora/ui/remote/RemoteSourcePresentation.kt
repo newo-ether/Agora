@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.remote
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.newoether.agora.R
@@ -7,7 +8,10 @@ import com.newoether.agora.remote.RemoteAdapter
 import com.newoether.agora.remote.RemoteDeviceStatus
 
 @Composable
-internal fun remoteSourceName(source: RemoteAdapter): String = stringResource(when (source.id) {
+internal fun remoteSourceName(source: RemoteAdapter): String = stringResource(remoteSourceNameRes(source.id))
+
+@StringRes
+internal fun remoteSourceNameRes(id: String): Int = when (id) {
     "agora-desktop" -> R.string.remote_source_agora
     "opencode" -> R.string.remote_source_opencode
     "deepseek-harness", "deepseek-desktop" -> R.string.remote_source_deepseek
@@ -19,7 +23,7 @@ internal fun remoteSourceName(source: RemoteAdapter): String = stringResource(wh
     "claude-desktop" -> R.string.remote_source_claude_desktop
     "codex-desktop", RemoteAdapter.LEGACY_DESKTOP -> R.string.remote_source_codex_desktop
     else -> R.string.remote_source_unavailable
-})
+}
 
 internal fun remoteSourceIcon(source: RemoteAdapter): Int =
     when (source.family) {

@@ -4,5 +4,5 @@
     <string name="remote_ask">Nachfragen</string>
     <string name="remote_guardian">Für mich genehmigen</string>
     <string name="remote_full">Vollzugriff</string>
-    <string name="remote_full_warning">Codex kann außerhalb des Arbeitsbereichs ohne Nachfrage Dateien ändern und Befehle ausführen. Vollzugriff aktivieren?</string>
+    <string name="remote_full_warning">%1$s kann außerhalb des Arbeitsbereichs ohne Nachfrage Dateien ändern und Befehle ausführen. Vollzugriff aktivieren?</string>
 </resources>

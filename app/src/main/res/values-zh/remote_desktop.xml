@@ -4,5 +4,5 @@
     <string name="remote_ask">询问</string>
     <string name="remote_guardian">帮我审批</string>
     <string name="remote_full">完整访问权限</string>
-    <string name="remote_full_warning">Codex 可直接修改工作区外的文件并运行命令，无需询问。开启完整访问权限？</string>
+    <string name="remote_full_warning">%1$s 可直接修改工作区外的文件并运行命令，无需询问。开启完整访问权限？</string>
 </resources>

@@ -2,23 +2,23 @@
 <resources>
     <string name="remote_failed">远程操作未完成，请查看错误详情。</string>
     <string name="remote_unknown">未能确认发送成功。</string>
-    <string name="remote_rejected">Codex 未接受这条消息，请查看错误详情后再尝试。</string>
+    <string name="remote_rejected">%1$s 未接受这条消息，请查看错误详情后再尝试。</string>
     <string name="remote_storage_failed">Agora 无法访问本地远程数据，请检查剩余存储空间。</string>
     <string name="remote_network_failed">无法连接 Filo，请检查目标电脑、服务地址和网络。</string>
     <string name="remote_auth_failed">Filo 未能完成本次请求的认证，这不一定表示访问令牌有误。若持续发生，请核对目标电脑上的令牌和系统时间。</string>
     <string name="remote_configuration_failed">请输入有效的服务 URL 和 64 位访问令牌。</string>
     <string name="remote_protocol_failed">Agora 无法验证或读取 Filo 的响应，请检查两端应用是否已更新。</string>
-    <string name="remote_service_failed">Codex 未能完成请求。</string>
+    <string name="remote_service_failed">%1$s 未能完成请求。</string>
     <string name="remote_save_failed">Agora 未能保存设备，请检查存储空间后重新保存。</string>
-    <string name="remote_session_busy">其他 Codex 进程正在占用此对话，请等待它释放对话。</string>
+    <string name="remote_session_busy">其他 %1$s 进程正在占用此对话，请等待它释放对话。</string>
     <string name="remote_response_too_large">响应或附件超出了支持的大小。</string>
     <string name="remote_invalid_request">Filo 无法读取此请求，请检查输入内容。</string>
     <string name="remote_not_found">请求的内容已不可用，请刷新列表。</string>
     <string name="remote_not_supported">此来源不支持此操作。</string>
-    <string name="remote_desktop_unavailable">Filo 无法连接 Codex Desktop，请在目标电脑上打开 Codex。</string>
-    <string name="remote_session_unavailable">Codex 尚未准备好此对话，请在目标电脑上检查。</string>
+    <string name="remote_desktop_unavailable">Filo 无法连接 %1$s，请在目标电脑上打开 %1$s。</string>
+    <string name="remote_session_unavailable">%1$s 尚未准备好此对话，请在目标电脑上检查。</string>
     <string name="remote_helper_unavailable">Filo 无法连接用户辅助进程，请检查目标电脑上的 Filo 服务。</string>
-    <string name="remote_runtime_unavailable">Codex Desktop 运行时不可用，请打开 Codex 完成初始化。</string>
+    <string name="remote_runtime_unavailable">%1$s 运行时不可用，请打开 %1$s 完成初始化。</string>
     <string name="remote_service_restarting">Filo 正在关闭，请等待服务恢复可用。</string>
     <string name="remote_request_timeout">请求已超时。再次发送前，请先核对该对话。</string>
     <string name="remote_turn_changed">正在生成的回复已变化，请刷新对话后再操作。</string>
@@ -26,6 +26,6 @@
     <string name="remote_upload_invalid">附件上传不完整或无效，请重新选择文件。</string>
     <string name="remote_upload_unavailable">Filo 无法保存附件，请检查目标电脑的存储空间。</string>
     <string name="remote_busy">Filo 当前请求过多，请稍等。</string>
-    <string name="remote_usage_unavailable">暂时无法获取 Codex 用量信息。</string>
-    <string name="remote_settings_unavailable">Codex 的当前模型不支持所选设置。</string>
+    <string name="remote_usage_unavailable">暂时无法获取 %1$s 用量信息。</string>
+    <string name="remote_settings_unavailable">%1$s 的当前模型不支持所选设置。</string>
 </resources>

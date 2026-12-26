@@ -64,6 +64,7 @@ internal fun RemoteEmptyConversation(
         // Name the source directly, e.g. "No active Claude Code session".
         hint == R.string.remote_source_unavailable ->
             stringResource(R.string.remote_source_no_session, remoteSourceName(state.selectedAdapter))
+        hint == R.string.remote_empty_offline_hint -> stringResource(hint, remoteSourceName(state.selectedAdapter))
         else -> stringResource(hint)
     }
     val deviceName = remoteDeviceName(state.devices.firstOrNull { it.id == state.deviceId }?.name.orEmpty())

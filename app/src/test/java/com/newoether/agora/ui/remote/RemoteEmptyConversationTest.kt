@@ -73,7 +73,7 @@ class RemoteEmptyConversationTest {
     private var expectedSubtitleColor = Color.Unspecified
     private lateinit var drawingView: View
     private var retries = 0
-    private fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id)
+    private fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id, "Codex Desktop")
 
     private fun show(reduceMotion: Boolean = false, opacityProbe: Boolean = false) {
         compose.setContent {
@@ -514,8 +514,8 @@ class RemoteEmptyConversationTest {
             setLocale(Locale.SIMPLIFIED_CHINESE)
         })
         expected.forEach { (key, pair) ->
-            assertEquals(pair.first, english.getString(key))
-            assertEquals(pair.second, chinese.getString(key))
+            assertEquals(pair.first, english.getString(key, "Codex"))
+            assertEquals(pair.second, chinese.getString(key, "Codex"))
         }
     }
 

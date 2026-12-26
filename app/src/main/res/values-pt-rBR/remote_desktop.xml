@@ -4,5 +4,5 @@
     <string name="remote_ask">Perguntar</string>
     <string name="remote_guardian">Aprovar por mim</string>
     <string name="remote_full">Acesso total</string>
-    <string name="remote_full_warning">O Codex poderá editar arquivos e executar comandos fora do espaço de trabalho sem perguntar. Ativar acesso total?</string>
+    <string name="remote_full_warning">O %1$s poderá editar arquivos e executar comandos fora do espaço de trabalho sem perguntar. Ativar acesso total?</string>
 </resources>

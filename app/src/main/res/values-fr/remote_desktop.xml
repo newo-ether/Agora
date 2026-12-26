@@ -4,5 +4,5 @@
     <string name="remote_ask">Demander</string>
     <string name="remote_guardian">Approuver pour moi</string>
     <string name="remote_full">Accès complet</string>
-    <string name="remote_full_warning">Codex pourra modifier des fichiers et exécuter des commandes hors de cet espace sans demander. Activer l’accès complet ?</string>
+    <string name="remote_full_warning">%1$s pourra modifier des fichiers et exécuter des commandes hors de cet espace sans demander. Activer l’accès complet ?</string>
 </resources>

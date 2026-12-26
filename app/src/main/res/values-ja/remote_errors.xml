@@ -2,23 +2,23 @@
 <resources>
     <string name="remote_failed">リモート操作を完了できませんでした。エラーの詳細を確認してください。</string>
     <string name="remote_unknown">メッセージが送信されたことを確認できませんでした。</string>
-    <string name="remote_rejected">Codex がメッセージを受け付けませんでした。再試行する前にエラーの詳細を確認してください。</string>
+    <string name="remote_rejected">%1$s がメッセージを受け付けませんでした。再試行する前にエラーの詳細を確認してください。</string>
     <string name="remote_storage_failed">Agora がリモート用のローカルデータにアクセスできません。空き容量を確認してください。</string>
     <string name="remote_network_failed">Filo に接続できません。接続先のパソコン、サービスのアドレス、ネットワークを確認してください。</string>
     <string name="remote_auth_failed">Filo はこのリクエストを認証できませんでした。アクセストークンが間違っているとは限りません。繰り返し発生する場合は、接続先のパソコンのトークンと時刻を確認してください。</string>
     <string name="remote_configuration_failed">有効なサービス URL と 64 文字のアクセストークンを入力してください。</string>
     <string name="remote_protocol_failed">Agora が Filo の応答を検証または読み取りできません。両方のアプリが最新か確認してください。</string>
-    <string name="remote_service_failed">Codex がリクエストを完了できませんでした。</string>
+    <string name="remote_service_failed">%1$s がリクエストを完了できませんでした。</string>
     <string name="remote_save_failed">Agora がデバイスを保存できませんでした。空き容量を確認して保存し直してください。</string>
-    <string name="remote_session_busy">別の Codex プロセスがこの会話を使用中です。解放されるまでお待ちください。</string>
+    <string name="remote_session_busy">別の %1$s プロセスがこの会話を使用中です。解放されるまでお待ちください。</string>
     <string name="remote_response_too_large">応答または添付ファイルが対応するサイズを超えています。</string>
     <string name="remote_invalid_request">Filo がリクエストを読み取れません。入力内容を確認してください。</string>
     <string name="remote_not_found">要求された項目は利用できません。一覧を更新してください。</string>
     <string name="remote_not_supported">この接続元では、この操作はサポートされていません。</string>
-    <string name="remote_desktop_unavailable">Filo が Codex Desktop に接続できません。接続先のパソコンで Codex を開いてください。</string>
-    <string name="remote_session_unavailable">Codex がこの会話を準備できていません。接続先のパソコンで確認してください。</string>
+    <string name="remote_desktop_unavailable">Filo が %1$s に接続できません。接続先のパソコンで %1$s を開いてください。</string>
+    <string name="remote_session_unavailable">%1$s がこの会話を準備できていません。接続先のパソコンで確認してください。</string>
     <string name="remote_helper_unavailable">Filo がユーザー補助プロセスに接続できません。接続先の Filo サービスを確認してください。</string>
-    <string name="remote_runtime_unavailable">Codex Desktop の実行環境を利用できません。Codex を開いて初期設定を完了してください。</string>
+    <string name="remote_runtime_unavailable">%1$s の実行環境を利用できません。%1$s を開いて初期設定を完了してください。</string>
     <string name="remote_service_restarting">Filo を終了しています。サービスが利用可能になるまでお待ちください。</string>
     <string name="remote_request_timeout">リクエストがタイムアウトしました。再送信する前に会話を確認してください。</string>
     <string name="remote_turn_changed">生成中の応答が変わりました。会話を更新してから操作してください。</string>
@@ -26,6 +26,6 @@
     <string name="remote_upload_invalid">添付ファイルのアップロードが未完了または無効です。ファイルを選び直してください。</string>
     <string name="remote_upload_unavailable">Filo が添付ファイルを保存できません。接続先のパソコンの空き容量を確認してください。</string>
     <string name="remote_busy">Filo へのリクエストが多すぎます。しばらくお待ちください。</string>
-    <string name="remote_usage_unavailable">Codex の使用量情報を現在取得できません。</string>
-    <string name="remote_settings_unavailable">Codex の現在のモデルは選択した設定に対応していません。</string>
+    <string name="remote_usage_unavailable">%1$s の使用量情報を現在取得できません。</string>
+    <string name="remote_settings_unavailable">%1$s の現在のモデルは選択した設定に対応していません。</string>
 </resources>

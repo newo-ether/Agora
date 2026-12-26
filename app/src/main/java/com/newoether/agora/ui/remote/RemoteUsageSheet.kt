@@ -32,7 +32,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RemoteUsageSheet(vm: RemoteViewModel, onDismiss: () -> Unit) {
+internal fun RemoteUsageSheet(vm: RemoteViewModel, sourceName: String, onDismiss: () -> Unit) {
     var usage by remember(vm) { mutableStateOf<RemoteUsage?>(null) }
     var loading by remember(vm) { mutableStateOf(true) }
     var appeared by remember { mutableStateOf(false) }
@@ -65,7 +65,7 @@ internal fun RemoteUsageSheet(vm: RemoteViewModel, onDismiss: () -> Unit) {
                             MotionAwareCircularProgressIndicator(Modifier.size(36.dp), strokeWidth = 4.dp)
                         }
                     } else if (usage?.limits.isNullOrEmpty()) {
-                        Text(stringResource(R.string.remote_usage_unavailable),
+                        Text(stringResource(R.string.remote_usage_unavailable, sourceName),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         usage?.limits?.forEach { limit ->

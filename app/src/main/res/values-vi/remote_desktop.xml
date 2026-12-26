@@ -4,5 +4,5 @@
     <string name="remote_ask">Hỏi trước</string>
     <string name="remote_guardian">Phê duyệt giúp tôi</string>
     <string name="remote_full">Toàn quyền truy cập</string>
-    <string name="remote_full_warning">Codex có thể sửa tệp và chạy lệnh ngoài không gian làm việc mà không hỏi. Cho phép toàn quyền truy cập?</string>
+    <string name="remote_full_warning">%1$s có thể sửa tệp và chạy lệnh ngoài không gian làm việc mà không hỏi. Cho phép toàn quyền truy cập?</string>
 </resources>

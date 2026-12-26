@@ -2,23 +2,23 @@
 <resources>
     <string name="remote_failed">Remote could not complete this action. See the error details.</string>
     <string name="remote_unknown">Could not confirm that the message was sent.</string>
-    <string name="remote_rejected">Codex did not accept this message. Check the error details before trying again.</string>
+    <string name="remote_rejected">%1$s did not accept this message. Check the error details before trying again.</string>
     <string name="remote_storage_failed">Agora could not access local Remote storage. Check available space.</string>
     <string name="remote_network_failed">Cannot reach Filo. Check the target computer, service address and network.</string>
     <string name="remote_auth_failed">Filo could not authenticate this request. This does not necessarily mean the access token is wrong. If it persists, check the target computer’s token and clock.</string>
     <string name="remote_configuration_failed">Enter a valid service URL and a 64-character access token.</string>
     <string name="remote_protocol_failed">Agora could not verify or read the Filo response. Check that both apps are up to date.</string>
-    <string name="remote_service_failed">Codex could not complete the request.</string>
+    <string name="remote_service_failed">%1$s could not complete the request.</string>
     <string name="remote_save_failed">Agora could not save this device. Check available storage and save again.</string>
-    <string name="remote_session_busy">Another Codex process owns this conversation. Wait for it to release the conversation.</string>
+    <string name="remote_session_busy">Another %1$s process owns this conversation. Wait for it to release the conversation.</string>
     <string name="remote_response_too_large">The response or attachment exceeds the supported size.</string>
     <string name="remote_invalid_request">Filo could not read this request. Check the supplied values.</string>
     <string name="remote_not_found">The requested item is no longer available. Refresh the list.</string>
     <string name="remote_not_supported">This source does not support this action.</string>
-    <string name="remote_desktop_unavailable">Filo cannot reach Codex Desktop. Open Codex on the target computer.</string>
-    <string name="remote_session_unavailable">Codex has not made this conversation ready. Check it on the target computer.</string>
+    <string name="remote_desktop_unavailable">Filo cannot reach %1$s. Open %1$s on the target computer.</string>
+    <string name="remote_session_unavailable">%1$s has not made this conversation ready. Check it on the target computer.</string>
     <string name="remote_helper_unavailable">Filo cannot reach its user helper. Check the Filo service on the target computer.</string>
-    <string name="remote_runtime_unavailable">The Codex Desktop runtime is unavailable. Open Codex to finish its setup.</string>
+    <string name="remote_runtime_unavailable">The %1$s runtime is unavailable. Open %1$s to finish its setup.</string>
     <string name="remote_service_restarting">Filo is shutting down. Wait for the service to become available.</string>
     <string name="remote_request_timeout">The request timed out. Check the conversation before sending again.</string>
     <string name="remote_turn_changed">The active response changed. Refresh the conversation before trying the operation again.</string>
@@ -26,6 +26,6 @@
     <string name="remote_upload_invalid">The attachment upload is incomplete or invalid. Select the file again.</string>
     <string name="remote_upload_unavailable">Filo cannot store the attachment. Check storage on the target computer.</string>
     <string name="remote_busy">Filo is handling too many requests. Wait a moment.</string>
-    <string name="remote_usage_unavailable">Codex usage information is currently unavailable.</string>
-    <string name="remote_settings_unavailable">Codex does not support the selected setting for this model.</string>
+    <string name="remote_usage_unavailable">%1$s usage information is currently unavailable.</string>
+    <string name="remote_settings_unavailable">%1$s does not support the selected setting for this model.</string>
 </resources>

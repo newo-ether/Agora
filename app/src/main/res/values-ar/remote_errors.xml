@@ -2,23 +2,23 @@
 <resources>
     <string name="remote_failed">تعذر إكمال الإجراء عن بُعد. راجع تفاصيل الخطأ.</string>
     <string name="remote_unknown">تعذر تأكيد إرسال الرسالة.</string>
-    <string name="remote_rejected">لم يقبل Codex الرسالة. راجع تفاصيل الخطأ قبل المحاولة مجددًا.</string>
+    <string name="remote_rejected">لم يقبل %1$s الرسالة. راجع تفاصيل الخطأ قبل المحاولة مجددًا.</string>
     <string name="remote_storage_failed">تعذر على Agora الوصول إلى بيانات Remote المحلية. تحقق من المساحة المتاحة.</string>
     <string name="remote_network_failed">تعذر الاتصال بـ Filo. تحقق من الكمبيوتر المستهدف وعنوان الخدمة والشبكة.</string>
     <string name="remote_auth_failed">تعذر على Filo مصادقة هذا الطلب. لا يعني ذلك بالضرورة أن رمز الوصول غير صحيح. إذا استمرت المشكلة، تحقق من الرمز والوقت على الكمبيوتر المستهدف.</string>
     <string name="remote_configuration_failed">أدخل عنوان URL صالحًا للخدمة ورمز وصول من 64 حرفًا.</string>
     <string name="remote_protocol_failed">تعذر على Agora التحقق من استجابة Filo أو قراءتها. تأكد من تحديث التطبيقين.</string>
-    <string name="remote_service_failed">تعذر على Codex إكمال الطلب.</string>
+    <string name="remote_service_failed">تعذر على %1$s إكمال الطلب.</string>
     <string name="remote_save_failed">تعذر على Agora حفظ الجهاز. تحقق من المساحة ثم احفظه مجددًا.</string>
-    <string name="remote_session_busy">تستخدم عملية Codex أخرى هذه المحادثة. انتظر حتى تحررها.</string>
+    <string name="remote_session_busy">تستخدم عملية %1$s أخرى هذه المحادثة. انتظر حتى تحررها.</string>
     <string name="remote_response_too_large">تتجاوز الاستجابة أو المرفق الحجم المدعوم.</string>
     <string name="remote_invalid_request">تعذر على Filo قراءة الطلب. تحقق من القيم المدخلة.</string>
     <string name="remote_not_found">لم يعد العنصر المطلوب متاحًا. حدّث القائمة.</string>
     <string name="remote_not_supported">هذا المصدر لا يدعم هذا الإجراء.</string>
-    <string name="remote_desktop_unavailable">تعذر على Filo الاتصال بـ Codex Desktop. افتح Codex على الكمبيوتر المستهدف.</string>
-    <string name="remote_session_unavailable">لم يجهّز Codex هذه المحادثة بعد. تحقق منها على الكمبيوتر المستهدف.</string>
+    <string name="remote_desktop_unavailable">تعذر على Filo الاتصال بـ %1$s. افتح %1$s على الكمبيوتر المستهدف.</string>
+    <string name="remote_session_unavailable">لم يجهّز %1$s هذه المحادثة بعد. تحقق منها على الكمبيوتر المستهدف.</string>
     <string name="remote_helper_unavailable">تعذر على Filo الاتصال بعملية المستخدم المساعدة. تحقق من خدمة Filo على الكمبيوتر المستهدف.</string>
-    <string name="remote_runtime_unavailable">بيئة تشغيل Codex Desktop غير متاحة. افتح Codex لإكمال الإعداد.</string>
+    <string name="remote_runtime_unavailable">بيئة تشغيل %1$s غير متاحة. افتح %1$s لإكمال الإعداد.</string>
     <string name="remote_service_restarting">يجري إيقاف Filo. انتظر حتى تصبح الخدمة متاحة.</string>
     <string name="remote_request_timeout">انتهت مهلة الطلب. تحقق من المحادثة قبل الإرسال مجددًا.</string>
     <string name="remote_turn_changed">تغير الرد الجاري إنشاؤه. حدّث المحادثة قبل تكرار العملية.</string>
@@ -26,6 +26,6 @@
     <string name="remote_upload_invalid">تحميل المرفق غير مكتمل أو غير صالح. اختر الملف مجددًا.</string>
     <string name="remote_upload_unavailable">تعذر على Filo حفظ المرفق. تحقق من مساحة التخزين على الكمبيوتر المستهدف.</string>
     <string name="remote_busy">يعالج Filo طلبات كثيرة جدًا. انتظر قليلًا.</string>
-    <string name="remote_usage_unavailable">معلومات استخدام Codex غير متاحة حاليًا.</string>
-    <string name="remote_settings_unavailable">لا يدعم Codex الإعداد المحدد لهذا النموذج.</string>
+    <string name="remote_usage_unavailable">معلومات استخدام %1$s غير متاحة حاليًا.</string>
+    <string name="remote_settings_unavailable">لا يدعم %1$s الإعداد المحدد لهذا النموذج.</string>
 </resources>
