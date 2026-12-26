@@ -729,7 +729,7 @@ internal fun ContextCompactPill(
                 }
             } else {
                 // The row already contributes a 7dp gap and a 7dp end inset.
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(10.dp))
             }
         }
     }

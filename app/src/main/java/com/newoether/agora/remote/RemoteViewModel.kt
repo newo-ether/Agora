@@ -52,7 +52,8 @@ internal class RemoteViewModel(
         val store = imageStore ?: throw java.io.IOException("Image storage is unavailable")
         val cache = imageCache ?: throw java.io.IOException("Image cache is unavailable")
         val identity = request.displayLink?.let { "link:$it" } ?: "revision:${request.revision}"
-        cache.loadShared(viewModelScope, remoteIdentity(owner, request.id, identity, request.imageIndex.toString())) {
+        cache.loadShared(viewModelScope, remoteIdentity(client.attachmentScope, owner, request.id, identity,
+            request.imageIndex.toString())) {
             client.image(snapshot.session!!.id, request, store::persistStream)
         }
     }, projectionDispatcher = projectionDispatcher)
@@ -62,11 +63,7 @@ internal class RemoteViewModel(
     fun cachedMessage(payloadOwner: String, id: String) = state.value.messageGroups.firstOrNull { it.stub.id == id }
         ?.let { hydration.cachedMessage(payloadOwner, it) }
     fun observeMessage(payloadOwner: String, id: String) = hydration.observeMessage(payloadOwner, id)
-    suspend fun loadFile(owner: String, file: com.newoether.agora.model.RemoteFileReference, dir: java.io.File): java.io.File {
-        val snapshot = state.value
-        require(snapshot.payloadOwner == owner && snapshot.nodes.any { it.id == file.messageId && it.revision == file.revision })
-        return requireNotNull(clientFor(snapshot)).artifact(snapshot.session!!.id, file, dir)
-    }
+    val files = RemoteFileAccess(viewModelScope, state, ::clientFor)
     suspend fun loadToolDetail(owner: String, segment: com.newoether.agora.model.MessageSegment): com.newoether.agora.model.MessageSegment {
         val snapshot = state.value
         val id = requireNotNull(segment.toolCallId)

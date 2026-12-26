@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import com.newoether.agora.model.RemoteFileReference
 import com.newoether.agora.remote.remoteIdentity
+import com.newoether.agora.remote.RemoteProgress
 import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -14,27 +15,38 @@ internal val LocalRemotePlayback = staticCompositionLocalOf<RemotePlayback?> { n
 
 internal fun remoteMediaFile(
     playback: RemotePlayback?, ref: RemoteFileReference, directory: File,
-    load: suspend (RemoteFileReference, File) -> File,
+    load: RemoteFileLoader,
 ): RemoteMediaFile {
-    val fetch: suspend () -> File = { load(ref, directory) }
+    val fetch: suspend (RemoteProgress?) -> File? = { load(ref, directory, it) }
     return playback?.media(ref, fetch) ?: RemoteMediaFile(ref, fetch)
 }
 
 /** Files come only from the authenticated message slot, never from a Markdown URL. */
 internal class RemoteMediaFile(
     ref: RemoteFileReference,
-    private val load: suspend () -> File,
+    private val load: suspend (RemoteProgress?) -> File?,
 ) {
     val name = ref.name
     val key = remoteIdentity(ref.messageId, ref.revision, ref.index.toString(), name)
     private val mutex = Mutex()
     var cached by mutableStateOf<File?>(null)
         private set
+    var progress by mutableStateOf<MarkdownVideoDownload.Downloading?>(null)
+        private set
+
+    suspend fun restore() = mutex.withLock {
+        try { cached = load(null) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { cached = null }
+    }
 
     suspend fun fetch(): File = mutex.withLock {
         val file = cached
         if (file != null && withContext(Dispatchers.IO) { file.isFile }) return file
-        load().also { cached = it }
+        try {
+            checkNotNull(load { read, total -> progress = MarkdownVideoDownload.Downloading(read, total) })
+                .also { cached = it }
+        } finally { progress = null }
     }
 }
 
@@ -43,16 +55,12 @@ internal class RemotePlayback(context: Context, private val scope: CoroutineScop
     val audio = MarkdownAudioPlayerController(context, null, scope)
     private val files = mutableMapOf<RemoteFileReference, RemoteMediaFile>()
 
-    fun media(ref: RemoteFileReference, load: suspend () -> File): RemoteMediaFile =
+    fun media(ref: RemoteFileReference, load: suspend (RemoteProgress?) -> File?): RemoteMediaFile =
         files.getOrPut(ref) { RemoteMediaFile(ref, load) }
 
     fun release() {
         audio.release()
-        val downloaded = files.values.mapNotNull { it.cached }
         files.clear()
-        if (downloaded.isNotEmpty()) scope.launch(NonCancellable + Dispatchers.IO) {
-            downloaded.forEach { it.delete() }
-        }
     }
 }
 

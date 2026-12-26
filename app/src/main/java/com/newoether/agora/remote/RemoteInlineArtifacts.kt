@@ -29,10 +29,19 @@ internal fun RemoteMessage.withInlineArtifacts(): RemoteMessage {
         val match = standaloneArtifact.matchEntire(trimmed) ?: return@map line
         val (image, label, raw) = match.destructured
         val dest = raw.removeSurrounding("<", ">")
-        if (dest in media && image.isNotEmpty()) embedded.add(dest)
-        if (image.isEmpty() && dest in embedded) {
-            changed = true
-            return@map ""
+        if (dest in media) {
+            if (!embedded.add(dest) && image.isEmpty()) {
+                changed = true
+                return@map ""
+            }
+            // Only a matching native slot can turn an ordinary file link into an inline player.
+            val index = artifacts.indexOfFirst { it.inlineLink == dest }
+            if (image.isEmpty() || dest != raw || files[index].inlineLink != dest) {
+                val slot = "filo-media-$index-${id.hashCode().toUInt()}." + files[index].name.substringAfterLast('.')
+                files[index] = files[index].copy(inlineLink = slot)
+                changed = true
+                return@map "![]($slot)"
+            }
         }
         if (image.isNotEmpty() || dest == raw || label != dest.substringAfterLast('/')) return@map line
         val index = files.indices.singleOrNull { files[it].mime == "text/html" && files[it].name == label }

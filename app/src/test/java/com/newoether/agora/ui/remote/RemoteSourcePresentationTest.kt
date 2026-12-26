@@ -54,7 +54,7 @@ class RemoteSourcePresentationTest {
         val pill = compose.onNodeWithTag("compact-bounds").getUnclippedBoundsInRoot()
         val text = label.assertHasNoClickAction().getUnclippedBoundsInRoot()
         assertEquals(42f, (pill.bottom - pill.top).value, 0.1f)
-        assertEquals(18f, (pill.right - text.right).value, 0.1f)
+        assertEquals(24f, (pill.right - text.right).value, 0.1f)
         compose.onNodeWithContentDescription("More").assertDoesNotExist()
     }
 

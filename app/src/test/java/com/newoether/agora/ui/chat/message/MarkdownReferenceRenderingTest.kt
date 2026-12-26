@@ -63,7 +63,7 @@ class MarkdownReferenceRenderingTest {
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalContext provides context,
-                    LocalRemoteFileLoader provides { _, directory ->
+                    LocalRemoteFileLoader provides { _, directory, _ ->
                     reads++
                     directory.mkdirs()
                     java.io.File(directory, "page.html").apply { writeText("<p>Test</p>") }
@@ -107,7 +107,7 @@ class MarkdownReferenceRenderingTest {
         compose.setContent {
             MaterialTheme {
                 val assets = rememberChatMarkdownAssets(textColor = MaterialTheme.colorScheme.onSurface)
-                CompositionLocalProvider(LocalRemoteFileLoader provides { ref, _ ->
+                CompositionLocalProvider(LocalRemoteFileLoader provides { ref, _, _ ->
                     loads.add(ref.name)
                     kotlinx.coroutines.awaitCancellation()
                 }) {
@@ -133,7 +133,7 @@ class MarkdownReferenceRenderingTest {
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalRemotePlayback provides rememberRemotePlayback("session"),
-                    LocalRemoteFileLoader provides { _, directory ->
+                    LocalRemoteFileLoader provides { _, directory, _ ->
                     reads++
                     available.await()
                     directory.mkdirs()
@@ -170,6 +170,49 @@ class MarkdownReferenceRenderingTest {
         compose.onNodeWithText("visualize-1.mp3").assertIsDisplayed()
     }
 
+    @Test fun remoteDesktopVideoLinkShowsDownloadProgressInPlace() {
+        val name = "received-" + "a".repeat(64) + ".mp4"
+        val path = "C:/Users/example/AppData/Local/AgoraDesktop/markdown-media/$name"
+        val message = RemoteMessage("m", "turn", null, "assistant", "[直接打开这条视频]($path)", null,
+            artifacts = listOf(RemoteArtifact(name, "video/mp4", path))).withInlineArtifacts()
+        assertFalse(message.text.contains("C:/"))
+        val file = com.newoether.agora.model.RemoteFileReference("m", "rev", 0, name, "video/mp4",
+            message.artifacts.single().inlineLink)
+        compose.setContent {
+            MaterialTheme {
+                val assets = rememberChatMarkdownAssets(textColor = MaterialTheme.colorScheme.onSurface)
+                CompositionLocalProvider(LocalRemoteFileLoader provides { ref, _, progress ->
+                    check(ref == file)
+                    if (progress == null) null else {
+                        progress(50, 100)
+                        kotlinx.coroutines.awaitCancellation()
+                    }
+                }) {
+                    MarkdownMediaGalleryHost(listOf(file)) {
+                        StreamingMarkdownMessage(message.text, false, assets.renderContext)
+                    }
+                }
+            }
+        }
+        awaitText(name)
+        compose.onNodeWithText(name).performClick()
+        compose.onNodeWithText("50%", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun remoteDocumentShowsProgressAfterClick() {
+        val file = com.newoether.agora.model.RemoteFileReference("m", "rev", 0, "book.pdf", "application/pdf")
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalRemoteFileLoader provides { _, _, progress ->
+                    checkNotNull(progress)(123, 400)
+                    kotlinx.coroutines.awaitCancellation()
+                }) { RemoteFileCards(listOf(file)) }
+            }
+        }
+        compose.onNodeWithText("book.pdf").performClick()
+        compose.onNodeWithText("30%", substring = true).assertIsDisplayed()
+    }
+
     @Test fun remoteAudioAndVideoEmbedsUseTheirOwnCardsInPlace() {
         val files = listOf("notes.mp3" to "audio/mpeg", "orbit.mp4" to "video/mp4").mapIndexed { index, (name, mime) ->
             com.newoether.agora.model.RemoteFileReference("m", "rev", index, name, mime, "C:/outputs/$name")
@@ -181,7 +224,10 @@ class MarkdownReferenceRenderingTest {
         compose.setContent {
             MaterialTheme {
                 val assets = rememberChatMarkdownAssets(textColor = MaterialTheme.colorScheme.onSurface)
-                CompositionLocalProvider(LocalRemoteFileLoader provides { _, _ -> error("on-demand only") }) {
+                CompositionLocalProvider(LocalRemoteFileLoader provides { _, _, progress ->
+                    check(progress == null)
+                    null
+                }) {
                     MarkdownMediaGalleryHost(files) {
                         StreamingMarkdownMessage(message.text, false, assets.renderContext)
                     }

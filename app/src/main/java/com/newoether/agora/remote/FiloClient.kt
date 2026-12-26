@@ -115,6 +115,9 @@ internal class FiloClient(
         require(token.matches(Regex("[a-fA-F0-9]{64}")))
     } } catch (_: IllegalArgumentException) { throw FiloConfigurationException() }
     val address: String get() = endpoint.toString()
+    val attachmentScope by lazy {
+        com.newoether.agora.util.ShellCrypto.sha256Hex(remoteIdentity(address, token).toByteArray())
+    }
     private val json = Json { ignoreUnknownKeys = true }
     var adapters: List<RemoteAdapter>? = null
         private set
@@ -204,10 +207,12 @@ internal class FiloClient(
         requireNotNull(item.activity).also { require(it.type == "tool" && !it.deferred) }
     }
 
-    suspend fun artifact(id: String, ref: com.newoether.agora.model.RemoteFileReference, dir: java.io.File): java.io.File {
+    suspend fun artifact(id: String, ref: com.newoether.agora.model.RemoteFileReference, dir: java.io.File,
+        progress: RemoteProgress = { _, _ -> }): java.io.File {
         val requested = RemotePayloadRequest(ref.messageId, ref.revision, ref.index)
         val url = endpoint.newBuilder().addPathSegments(route("v1/sessions/${sessionId(id)}/image"))
             .addQueryParameter("artifact", "true")
+            .addQueryParameter("artifactSize", "true")
             .addQueryParameter("messages", json.encodeToString(listOf(requested))).build()
         val call = readCalls.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build())
         return withContext(Dispatchers.IO) {
@@ -218,9 +223,14 @@ internal class FiloClient(
             val file = java.io.File.createTempFile("filo-", ".$extension", dir)
             try {
                 call.execute().use { response ->
-                    val size = response.body.contentLength()
+                    val declared = response.body.contentLength()
+                    val type = response.header("Content-Type").orEmpty()
+                    val size = if (type == ref.mime) declared
+                        else type.removePrefix(ref.mime + "; size=").toLongOrNull()
+                            ?.takeIf { type == ref.mime + "; size=" + it && it > 0 }
+                            ?: error("Invalid artifact media type")
                     val limit = if (extension == "html") 2L shl 20 else 128L shl 20
-                    require(response.isSuccessful && response.header("Content-Type") == ref.mime)
+                    require(response.isSuccessful && (declared == -1L || declared == size))
                     require(extension != "html" || ref.mime == "text/html")
                     require(size == -1L || size in 1L..limit)
                     response.body.byteStream().use { input ->
@@ -229,15 +239,23 @@ internal class FiloClient(
                             // Encrypted responses have no declared length. Read through the
                             // authenticated end frame and enforce the bound on decoded bytes.
                             var received = 0L
+                            var lastUpdate = 0L
+                            progress(0, size)
                             while (true) {
                                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                                 val count = input.read(buffer)
                                 if (count == -1) break
                                 received += count
-                                require(count > 0 && received <= limit)
+                                require(count > 0 && received <= limit && (size < 0 || received <= size))
                                 out.write(buffer, 0, count)
+                                val now = System.nanoTime()
+                                if (lastUpdate == 0L || now - lastUpdate >= 50_000_000L) {
+                                    progress(received, size)
+                                    lastUpdate = now
+                                }
                             }
                             require(received > 0 && (size == -1L || received == size))
+                            progress(received, received)
                         }
                     }
                 }

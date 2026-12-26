@@ -384,7 +384,9 @@ internal fun RemoteConversation(
                         val historyModifier = if (state.isDraft) exitingHistory else Modifier
                         CompositionLocalProvider(com.newoether.agora.ui.chat.message.LocalToolImageLoader provides frame.loadToolImage,
                             LocalRemotePlayback provides playback,
-                            com.newoether.agora.ui.chat.message.LocalRemoteFileLoader provides { file, dir -> vm.loadFile(payloadOwner, file, dir) },
+                            com.newoether.agora.ui.chat.message.LocalRemoteFileLoader provides { file, dir, progress ->
+                                vm.files.load(payloadOwner, file, dir, progress)
+                            },
                             com.newoether.agora.ui.chat.message.LocalToolDetailLoader provides { vm.loadToolDetail(payloadOwner, it) }) {
                             MessageList(messages = StableMessageList(frame.rows), allMessages = StableMessageList(frame.messages),
                                 authoritativeMessages = StableMessageList(frame.messages), conversationId = frame.owner,

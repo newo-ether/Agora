@@ -179,7 +179,7 @@ private fun MarkdownAudioCardContent(
     val download = if (track?.source is MarkdownAudioSource.Conch && media != null) {
         media.audio.peek(link)
     } else null
-    val downloading = download as? MarkdownVideoDownload.Downloading
+    val downloading = attachment?.progress ?: (download as? MarkdownVideoDownload.Downloading)
     val readyFile = (download as? MarkdownVideoDownload.Ready)?.file
     var cardActionsUrl by remember(link) { mutableStateOf<String?>(null) }
     var pendingActions by remember(link) { mutableStateOf(false) }
@@ -269,7 +269,7 @@ private fun MarkdownAudioCardContent(
     }
 
     val subtitleMode = when {
-        downloading != null && downloading.total > 0 -> AudioSubtitleMode.DOWNLOADING
+        downloading != null && (attachment != null || downloading.total > 0) -> AudioSubtitleMode.DOWNLOADING
         isActive && durationMs > 0L -> AudioSubtitleMode.TIMECODE
         activePlayback?.isDownloading == true -> AudioSubtitleMode.LOADING
         track != null && track.extensionBadge.isNotEmpty() -> AudioSubtitleMode.BADGE
@@ -379,7 +379,8 @@ private fun MarkdownAudioCardContent(
                     label = "audioCardSubtitle",
                 ) { mode ->
                     val modeText = when (mode) {
-                        AudioSubtitleMode.DOWNLOADING -> downloading?.takeIf { it.total > 0 }
+                        AudioSubtitleMode.DOWNLOADING -> if (attachment != null && downloading != null)
+                            downloadLabel(downloading) else downloading?.takeIf { it.total > 0 }
                             ?.let {
                                 stringResource(
                                     R.string.markdown_audio_downloading,

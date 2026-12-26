@@ -1,6 +1,11 @@
 package com.newoether.agora.ui.chat.message
 
 import android.content.Intent
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.text.style.TextOverflow
+import com.newoether.agora.remote.RemoteProgress
+import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AttachFile
@@ -21,8 +26,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
 
-internal val LocalRemoteFileLoader =
-    staticCompositionLocalOf<(suspend (RemoteFileReference, File) -> File)?> { null }
+internal typealias RemoteFileLoader = suspend (RemoteFileReference, File, RemoteProgress?) -> File?
+internal val LocalRemoteFileLoader = staticCompositionLocalOf<RemoteFileLoader?> { null }
+
+@Composable
+internal fun downloadLabel(progress: MarkdownVideoDownload.Downloading): String {
+    val size = android.text.format.Formatter.formatShortFileSize(LocalContext.current, progress.loaded)
+    return if (progress.total > 0) "$size · ${progress.loaded * 100 / progress.total}%" else size
+}
 
 internal val LocalRemoteInlineFiles = compositionLocalOf<Map<String, RemoteFileReference>> { emptyMap() }
 
@@ -46,6 +57,7 @@ private fun RemoteFileCard(ref: RemoteFileReference) {
             remoteMediaFile(playback, ref, directory, load)
         }
         if (ref.mime.startsWith("video/")) {
+            LaunchedEffect(media) { media.restore() }
             MarkdownVideoCard(media.key, Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(16f / 9f),
                 attachment = media)
         } else {
@@ -63,16 +75,23 @@ private fun RemoteFileCard(ref: RemoteFileReference) {
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var local by remember { mutableStateOf<File?>(null) }
+    var progress by remember { mutableStateOf(MarkdownVideoDownload.Downloading(0, -1)) }
+    val duration = if (LocalAgoraMotionPolicy.current.reduceMotion) 0 else 180
+    val colors = MaterialTheme.colorScheme
+    val color by animateColorAsState(
+        if (loading) colors.secondaryContainer else colors.surfaceContainerLow, tween(duration), label = "fileColor")
     ElevatedCard(
-        enabled = !loading,
+        colors = CardDefaults.elevatedCardColors(containerColor = color, contentColor = colors.onSurface),
         onClick = {
+            if (loading) return@ElevatedCard
+            progress = MarkdownVideoDownload.Downloading(0, -1)
             loading = true
             failed = false
             scope.launch {
                 try {
-                    val file = local?.takeIf(File::exists) ?: load(ref, directory)
-                    local = file
+                    val file = checkNotNull(load(ref, directory) { read, total ->
+                        progress = MarkdownVideoDownload.Downloading(read, total)
+                    })
                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                     context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, ref.mime)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
@@ -86,24 +105,34 @@ private fun RemoteFileCard(ref: RemoteFileReference) {
         },
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(when {
-                html -> Icons.Rounded.Code
-                else -> Icons.Rounded.AttachFile
-            }, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Text(ref.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            if (failed) {
-                Spacer(Modifier.width(8.dp))
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(stringResource(R.string.retry), style = MaterialTheme.typography.labelMedium)
+        Column(Modifier.fillMaxWidth().animateContentSize(tween(duration))) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(when {
+                    html -> Icons.Rounded.Code
+                    else -> Icons.Rounded.AttachFile
+                }, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(12.dp))
+                Text(ref.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                AnimatedVisibility(visible = loading, enter = fadeIn(tween(duration)), exit = fadeOut(tween(duration))) {
+                    Text(downloadLabel(progress), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelMedium)
+                }
+                AnimatedVisibility(visible = failed, enter = fadeIn(tween(duration)), exit = fadeOut(tween(duration))) {
+                    Surface(Modifier.padding(start = 8.dp), shape = CircleShape, color = colors.secondaryContainer) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(stringResource(R.string.retry), style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
             }
+            AnimatedVisibility(visible = loading, enter = fadeIn(tween(duration)), exit = fadeOut(tween(duration))) {
+                if (progress.total > 0) LinearProgressIndicator(
+                    progress = { (progress.loaded.toFloat() / progress.total).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) else LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
         }
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }

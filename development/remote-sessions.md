@@ -759,8 +759,15 @@ failure, and reuse the session's downloaded artifact on re-entry so the followin
 message stays anchored. Use the main chat video poster and audio card with session-scoped
 downloaded files and player controls. Do not send
 client paths to the worker. Use matching media artifact slots for Markdown audio
-and video embeds in place, without duplicate file cards or image reads. Consume
-unknown-length encrypted bodies to EOF with decoded size limits. Preserve unknown
+and video embeds and standalone media links in place, without duplicate file cards
+or image reads. A desktop cache video also requires a verified Filo slot.
+Show decoded byte progress, adding a percentage only when the total is known.
+Animate card height and color changes. Share ongoing transfers and reuse completed
+files across visits in private disposable storage, scoped to the connection,
+native session and attachment identity. Limit file storage to 512 MiB and 256 files,
+and image storage to 128 MiB and 64 images. Consume encrypted bodies to authenticated
+EOF and check sizes before publishing cache entries. Leave 24dp after the label
+in a read-only context compact pill. Preserve unknown
 directives and raw tool details. Display a standalone browser completion as its title.
 
 ## Usage presentation correction (2026-09-13)

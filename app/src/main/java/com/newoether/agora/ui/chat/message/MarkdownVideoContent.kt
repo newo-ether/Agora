@@ -2,6 +2,7 @@ package com.newoether.agora.ui.chat.message
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -91,6 +92,12 @@ internal fun MarkdownVideoCard(
     val haptics = LocalAgoraHaptics.current
     val motionPolicy = LocalAgoraMotionPolicy.current
     val source = remember(link, attachment) { if (attachment == null) markdownVideoSource(link) else null }
+    if (attachment == null && source == null && LocalRemoteFileLoader.current != null) {
+        Text(link.substringAfterLast('/').substringAfterLast('\\') + " · " +
+            resources.getString(R.string.markdown_link_file_unavailable),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
     val answers = if (owner == null) null else media?.peerAnswers
     val scope = rememberCoroutineScope()
     var received by remember(link, owner) { mutableStateOf<File?>(null) }
@@ -262,7 +269,9 @@ internal fun MarkdownVideoCard(
             } finally { fetching = false }
         }
     }
+    val transfer = attachment?.progress
     val badgeState = when {
+        transfer != null -> MediaOverlayBadgeState.Downloading(transfer.loaded, transfer.total)
         fetching -> MediaOverlayBadgeState.Downloading(0L, 0L)
         !requiresDownload || readyFile != null -> MediaOverlayBadgeState.Play
         download is MarkdownVideoDownload.Downloading ->
@@ -270,6 +279,9 @@ internal fun MarkdownVideoCard(
         else -> MediaOverlayBadgeState.Download
     }
     val posterFadeMillis = if (motionPolicy.reduceMotion) 0 else MEDIA_STATE_CROSSFADE_MILLIS
+    val labelColor by animateColorAsState(
+        if (poster != null) Color.White.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurfaceVariant,
+        tween(posterFadeMillis), label = "videoCaption")
     Box(
         modifier = modifier
             .then(galleryEntry?.modifier ?: Modifier)
@@ -310,10 +322,10 @@ internal fun MarkdownVideoCard(
             state = badgeState,
         )
         Text(
-            text = label,
+            text = if (transfer != null) downloadLabel(transfer) else label,
             modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
             style = MaterialTheme.typography.labelSmall,
-            color = if (poster != null) Color.White.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
