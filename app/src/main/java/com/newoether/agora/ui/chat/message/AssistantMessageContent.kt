@@ -455,6 +455,7 @@ internal fun AssistantMessageContent(
                     }
                 }
                 }
+                if (message.remoteFiles.isNotEmpty()) RemoteFileCards(message.remoteFiles)
                 var retainedErrorText by remember { mutableStateOf("") }
                 var retainedShowLocalContextHelp by remember { mutableStateOf(false) }
                 LaunchedEffect(errorContent) {
@@ -512,6 +513,13 @@ internal fun AssistantMessageContent(
                                     )
                             )
                         }
+                    }
+                }
+                // Remote suppresses the action row but still owns the streaming tail.
+                if (!showActions && message.displayPageId != null && message.status == com.newoether.agora.model.MessageStatus.SENDING &&
+                    shouldShowStreamingTailIndicator(isStreaming, isStopping, message)) {
+                    Box(Modifier.fillMaxWidth().height(44.dp).padding(top = 12.dp), contentAlignment = Alignment.CenterStart) {
+                        GenerationActivityDot()
                     }
                 }
                 if (message.participant == Participant.MODEL && showActions) {

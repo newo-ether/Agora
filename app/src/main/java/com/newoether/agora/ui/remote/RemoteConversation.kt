@@ -123,6 +123,8 @@ internal fun RemoteConversation(
         it.status in setOf(MessageStatus.SENDING, MessageStatus.THINKING, MessageStatus.TOOL_CALLING)
     }
     val generationVisible = tail != null
+    var showPermissions by remember(state.accessOwner) { mutableStateOf(false) }
+    if (showPermissions) RemotePermissionSheet(if (state.isDraft) state.draftPermission?.takeIf { it.first == owner }?.second else state.runtime?.pendingPermission ?: state.runtime?.permission, { showPermissions = false }, vm::desktopControl)
     var activeMenu by remember(owner) { mutableStateOf<String?>(null) }
     var lastModelDismissTime by remember(owner) { mutableLongStateOf(0L) }
     var lastContextDismissTime by remember(owner) { mutableLongStateOf(0L) }
@@ -276,13 +278,24 @@ internal fun RemoteConversation(
                 scroll.listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.key == historyStartId
         }
     }
-    LaunchedEffect(owner, active, switching, interaction.searchActive, state.historyCursor, state.loadingMore, state.error, historyStartId) {
-        if (!active || switching || interaction.searchActive || state.historyCursor == null ||
-            state.loadingMore || state.error) return@LaunchedEffect
+    val currentHistoryBoundary = rememberUpdatedState(atHistoryBoundary)
+    var filledShortPage by remember(owner) { mutableStateOf(false) }
+    var edgeDrag by remember(owner) { mutableStateOf(false) }
+    LaunchedEffect(scroll.listState) {
+        scroll.listState.interactionSource.interactions.collect { action ->
+            if (action is androidx.compose.foundation.interaction.DragInteraction.Start) edgeDrag = true
+        }
+    }
+    LaunchedEffect(owner, active, switching, interaction.searchActive, state.error) {
+        if (!active || switching || interaction.searchActive || state.error) return@LaunchedEffect
         // Topology passes through scroll isolation before the list measures it. An old
         // layout is not the boundary of the newly admitted page, even while still at index 0.
-        snapshotFlow { atHistoryBoundary }.collect { atTop ->
-            if (atTop) vm.loadMore()
+        snapshotFlow { currentHistoryBoundary.value to edgeDrag }.collect { (atTop, moving) ->
+            if (atTop && (moving || !filledShortPage)) {
+                filledShortPage = true
+                edgeDrag = false
+                vm.loadMore()
+            }
         }
     }
     val historyProgress = remember(owner) { androidx.compose.animation.core.MutableTransitionState(false) }
@@ -353,7 +366,9 @@ internal fun RemoteConversation(
                         }
                         val search = frame.interaction
                         val historyModifier = if (state.isDraft) exitingHistory else Modifier
-                        CompositionLocalProvider(com.newoether.agora.ui.chat.message.LocalToolImageLoader provides frame.loadToolImage) {
+                        CompositionLocalProvider(com.newoether.agora.ui.chat.message.LocalToolImageLoader provides frame.loadToolImage,
+                            com.newoether.agora.ui.chat.message.LocalRemoteFileLoader provides { file, dir -> vm.loadFile(payloadOwner, file, dir) },
+                            com.newoether.agora.ui.chat.message.LocalToolDetailLoader provides { vm.loadToolDetail(payloadOwner, it) }) {
                             MessageList(messages = StableMessageList(frame.rows), allMessages = StableMessageList(frame.messages),
                                 authoritativeMessages = StableMessageList(frame.messages), conversationId = frame.owner,
                                 state = frame.scroll.listState, overscrollEffect = historyOverscroll, onMediaClick = onMediaClick, messageActionsEnabled = false, readOnlyActions = true, parseInlineDollarMath = inlineMath,
@@ -446,6 +461,12 @@ internal fun RemoteConversation(
         val voice = rememberComposerVoice(owner, active && !submitting, field, attachments, voiceCanSend) {
             vm.editDraft(owner, field.text.toString())
             if (vm.state.value.owner == owner) vm.send()
+        }
+        if (state.runtime?.compacting == true && toolsOwner != null) {
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight + messageInset + 8.dp)) {
+                com.newoether.agora.ui.chat.message.ContextCompactPill(
+                    com.newoether.agora.ui.chat.message.ContextCompactPillPresentation.IN_PROGRESS, showMenu = false, actionsEnabled = false)
+            }
         }
         if (toolsOwner != null) {
             RemoteConversationTools(
@@ -625,6 +646,24 @@ internal fun RemoteConversation(
                                         enabled = tierControlEnabled,
                                         onClick = { activeMenu = null; showOpenAiServiceTierSheet = true },
                                     )
+                                    if (state.selectedAdapter.id == "codex-desktop" && state.session != null) {
+                                        AgoraDropdownMenuItem(text = { Text(stringResource(R.string.context_compact)) },
+                                            enabled = !state.isDraft && state.capabilities.idleSend && !state.controlling && !running,
+                                            onClick = { activeMenu = null; vm.desktopControl(null) })
+                                        AgoraDropdownMenuItem(text = {
+                                            Column {
+                                                Text(stringResource(R.string.remote_permission))
+                                                val selectedMode = if (state.isDraft) state.draftPermission?.takeIf { it.first == owner }?.second
+                                                    else state.runtime?.pendingPermission ?: state.runtime?.permission
+                                                selectedMode?.let {
+                                                    Text(permissionLabel(it, state.runtime?.pendingPermission != null),
+                                                        style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        },
+                                            enabled = state.capabilities.settings.isNotEmpty() && !state.controlling,
+                                            onClick = { activeMenu = null; showPermissions = true })
+                                    }
                                 }
                             }
                         }

@@ -38,7 +38,7 @@ class MessageListPageSpacingTest {
             assertEquals(38, messageListPageTrailingSpacing(listOf(a, b))[a.id])
         }
         val b = message("b", Participant.MODEL, "page")
-        assertEquals(38, messageListPageTrailingSpacing(listOf(a, b))[a.id])
+        assertEquals(0, messageListPageTrailingSpacing(listOf(a, b))[a.id])
     }
 
     @Test fun repeatedPrependKeepsEveryExistingContentOriginHeightAndLazyKey() {

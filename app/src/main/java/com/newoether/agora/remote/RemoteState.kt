@@ -38,6 +38,7 @@ internal data class RemoteState(
     val runtime: RemoteRuntime? = null, val lastKnownModel: String? = null,
     val models: List<RemoteModel> = emptyList(),
     val controlling: Boolean = false, val composerFocusOwner: String? = null,
+    val draftPermission: Pair<String, String>? = null,
     val draftSessionId: String? = null, val draftSettings: RemoteSettings = RemoteSettings(),
     val modelsLoading: Boolean = false,
     val sessionOwners: Map<String, String> = emptyMap(),

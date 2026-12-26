@@ -57,12 +57,15 @@ internal class RemoteSubmission(
                 if (!sameSource(snapshot, client)) throw FiloInputException()
                 var acceptedTurnId: String?
                 var sendReceipt: RemoteSendReceipt? = null
+                val startsTurn = snapshot.selectedAdapter.id == "codex-desktop" && (snapshot.isDraft || snapshot.capabilities.idleSend && snapshot.runtime?.isRunning != true)
                 if (snapshot.isDraft) {
                     val settings = snapshot.settingsModel?.let {
                         RemoteSettings(it.id, snapshot.selectedEffort, snapshot.selectedServiceTier,
                             updateServiceTier = it.serviceTiers != null)
                     }
-                    val created = client.create(text, attempt.clientId, uploads.map { it.id }, settings)
+                    val permission = snapshot.draftPermission?.takeIf { it.first == owner }?.second
+                    val created = client.create(text, attempt.clientId, uploads.map { it.id },
+                        if (permission == null) settings else (settings ?: RemoteSettings()).copy(draftPermission = permission))
                     if (!sameSource(snapshot, client)) return@launch
                     if (!snapshot.selectedAdapter.legacy) {
                         val access = requireNotNull(created.access)
@@ -82,23 +85,42 @@ internal class RemoteSubmission(
                     }
                 } else {
                     // Navigation never transfers an admitted write to a different native route.
-                    sendReceipt = if (snapshot.selectedAdapter.family == "claude") {
-                        client.sendReceipt(snapshot.session!!.id, text, attempt.clientId, uploads.map { it.id })
-                    } else RemoteSendReceipt(client.send(snapshot.session!!.id, text, attempt.clientId, uploads.map { it.id }), attempt.clientId)
-                    acceptedTurnId = sendReceipt.turnId.takeIf { it.isNotBlank() }
+                    if (snapshot.selectedAdapter.family == "claude" || snapshot.selectedAdapter.id == "codex-desktop") {
+                        sendReceipt = client.sendReceipt(snapshot.session!!.id, text, attempt.clientId, uploads.map { it.id })
+                        acceptedTurnId = sendReceipt.turnId.takeIf { it.isNotBlank() }
+                    } else acceptedTurnId = client.send(snapshot.session!!.id, text, attempt.clientId, uploads.map { it.id })
                 }
                 if (!sameSource(snapshot, client)) return@launch
                 val current = mutableState.value.attempts[owner]
                 if (current?.clientId == attempt.clientId && current.delivery == RemoteDelivery.SUBMITTING) {
                     mutableState.value = mutableState.value.copy(attempts = mutableState.value.attempts +
                         (owner to current.copy(delivery = if (sendReceipt?.state == "unconfirmed") RemoteDelivery.UNKNOWN else RemoteDelivery.ACCEPTED,
-                            turnId = acceptedTurnId, receiptKind = sendReceipt?.kind.orEmpty())))
+                            turnId = acceptedTurnId, receiptKind = if (startsTurn && !acceptedTurnId.isNullOrBlank()) "started" else sendReceipt?.kind.orEmpty())))
                     confirm(owner, attempt, sendReceipt?.let { listOf(RemoteInputReceipt(it.clientId, it.turnId, it.messageId, it.kind, it.state)) }.orEmpty())
+                    if (startsTurn && !snapshot.isDraft && selected == selectionEpoch() && mutableState.value.owner == owner) refresh()
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 val rejected = !uploadComplete || error is FiloInputException ||
                     error is FiloHttpException && error.status in setOf(400, 401, 403, 404, 409, 413, 415, 429)
+                if (!rejected && !snapshot.isDraft && snapshot.selectedAdapter.id == "codex-desktop" &&
+                    selected == selectionEpoch() && sameSource(snapshot, client) && mutableState.value.owner == owner) {
+                    // A transport failure can follow a committed turn. Check the latest native
+                    // receipt once without ever sending the input again.
+                    try {
+                        val page = client.conversation(snapshot.session!!.id)
+                        if (sameSource(snapshot, client) && page.access?.canonicalSessionRef == snapshot.session.access?.canonicalSessionRef) {
+                            confirm(owner, attempt, page.inputReceipts + page.nodes.filter {
+                                it.role == "user" && it.clientId == attempt.clientId
+                            }.map { RemoteInputReceipt(attempt.clientId, it.turnId, it.id) })
+                            if (mutableState.value.attempts[owner]?.delivery == RemoteDelivery.DELIVERED) {
+                                refresh()
+                                return@launch
+                            }
+                        }
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { /* Keep the original unconfirmed outcome. */ }
+                }
                 val failure = report("send_failed", error, false)
                 if (!sameSource(snapshot, client)) return@launch
                 val current = mutableState.value.attempts[owner]
@@ -142,7 +164,8 @@ internal class RemoteSubmission(
                 (owner to current.copy(delivery = delivery, receiptKind = observation.kind)))
             return
         }
-        val message = snapshot.nodes.firstOrNull { it.role == "user" && it.clientId == attempt.clientId &&
+        val message = snapshot.nodes.firstOrNull { it.role == "user" && (it.clientId == attempt.clientId ||
+            current.receiptKind == "started" && it.clientId.isNullOrBlank() && it.turnId == current.turnId) &&
             (current.turnId == null || current.turnId == it.turnId) }
         val receipt = receipts.firstOrNull { it.clientId == current.clientId &&
             (it.kind == "submitted_observed" && it.state == "observed" && (it.turnId.isNotBlank() || it.messageId.isNotBlank()) ||

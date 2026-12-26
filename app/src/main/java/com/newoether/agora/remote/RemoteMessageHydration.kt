@@ -81,10 +81,20 @@ internal class RemoteMessageHydration(
             val node = nodes[message.id] ?: error("Filo page metadata is missing")
             val old = records.remove(message.id)
             old?.let { recordBytes -= weight(it.second) }
-            val retained = if (preserveImages && old?.first == node.revision)
-                message.copy(activity = message.activity?.copy(images = old.second.activity?.images.orEmpty()),
-                    inlineImages = old.second.inlineImages)
-                else message
+            val retained = when {
+                !preserveImages || old == null -> message
+                old.first == node.revision -> message.copy(
+                    activity = message.activity?.copy(images = old.second.activity?.images.orEmpty()),
+                    inlineImages = old.second.inlineImages,
+                )
+                live && message.role == "assistant" && message.turnId == old.second.turnId &&
+                    message.text.startsWith(old.second.text) -> message.copy(
+                    inlineImages = old.second.inlineImages.filter { (link, value) ->
+                        link in message.imageLinks && value.attachment != null
+                    },
+                )
+                else -> message
+            }
             records[message.id] = node.revision to retained
             recordBytes += weight(retained)
             while (recordBytes > maxRecordBytes && records.isNotEmpty()) {
@@ -124,12 +134,18 @@ internal class RemoteMessageHydration(
 
     private suspend fun project(group: RemoteMessageGroup, messages: List<RemoteMessage>): ChatMessage {
         val message = projector.project {
+            val details = group.nodes.zip(messages).filter { it.second.activity?.deferred == true }.associate { it.first.id to it.first.revision }
             val imageKeys = group.nodes.filter { it.activity?.hasImage == true }.associate { it.id to it.revision }
             val projected = projectRemoteMessages(messages.map { it.copy(groupId = group.stub.id) }).firstOrNull()
                 ?.copy(id = group.stub.id, parentId = group.stub.parentId, status = group.stub.status,
                     displayPageId = group.stub.displayPageId) ?: group.stub
-            projected.copy(segments = projected.segments?.map { segment ->
-                segment.copy(toolImageRequestKey = imageKeys[segment.toolCallId])
+            val files = messages.flatMapIndexed { offset, item ->
+                item.artifacts.take(16).mapIndexed { index, file ->
+                    com.newoether.agora.model.RemoteFileReference(item.id, group.nodes[offset].revision, index, file.name, file.mime)
+                }
+            }
+            projected.copy(remoteFiles = files, segments = projected.segments?.map { segment ->
+                segment.copy(toolImageRequestKey = imageKeys[segment.toolCallId], remoteDetailRevision = details[segment.toolCallId])
             })
         }
         if (message.participant != Participant.MODEL ||
@@ -241,7 +257,8 @@ internal class RemoteMessageHydration(
                     if (image != null) {
                         val request = group.requests.first { it.id == message.id }
                         suspend fun load(index: Int? = null) = try {
-                            image.invoke(owner, request.copy(imageIndex = index))
+                            image.invoke(owner, request.copy(imageIndex = index,
+                                displayLink = index?.let { message.imageLinks[it] }?.takeIf { message.role == "assistant" }))
                         } catch (cancelled: CancellationException) { throw cancelled }
                         catch (error: Exception) { failed(error); null }
                         val inline = message.inlineImages.toMutableMap()

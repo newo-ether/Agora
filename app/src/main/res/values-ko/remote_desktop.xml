@@ -1,0 +1,7 @@
+<resources>
+    <string name="remote_permission">권한</string>
+    <string name="remote_ask">물어보기</string>
+    <string name="remote_guardian">대신 승인</string>
+    <string name="remote_full">전체 액세스</string>
+    <string name="remote_full_warning">Codex가 확인 없이 작업 공간 외부의 파일을 수정하고 명령을 실행할 수 있습니다. 전체 액세스를 허용할까요?</string>
+</resources>

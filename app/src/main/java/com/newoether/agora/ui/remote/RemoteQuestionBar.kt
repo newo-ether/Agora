@@ -58,10 +58,25 @@ internal fun RemoteConversationTools(
             submission = action
             vm.answer(owner, prompt.reply(answers))
         }
+        val deck = remember(prompt, requests) {
+            when {
+                prompt == null || requests.isEmpty() -> emptyList()
+                prompt.approval == null -> listOf(UserInteraction.Question(requests))
+                prompt.approval in setOf("commandExecution", "fileChange") && prompt.questions.size == 1 -> listOf(UserInteraction.ShellCommand(
+                    com.newoether.agora.viewmodel.ShellConfirmationController.PendingShellCommand(
+                        id = 1L, server = "Codex Desktop", summary = approvalSummary(prompt.questions.single().question),
+                        deferred = kotlinx.coroutines.CompletableDeferred(), conversationId = owner,
+                        singleUse = true,
+                    )
+                ))
+                else -> emptyList()
+            }
+        }
+        key(prompt?.id) {
         ConversationInteractionHost(
             conversationId = owner,
-            interactions = if (requests.isEmpty()) emptyList() else listOf(UserInteraction.Question(requests)),
-            questions = requests,
+            interactions = deck,
+            questions = if (prompt?.approval == null) requests else emptyList(),
             autoWrapCodeBlocks = true,
             requestKey = prompt?.id,
             submission = submission,
@@ -72,14 +87,16 @@ internal fun RemoteConversationTools(
                 })
             },
             onSkipQuestion = { if (it == requests.firstOrNull()?.id) submit(QuestionSubmission.SKIP, emptyMap()) },
-            onShellDecision = { _, _, _ -> },
+            onShellDecision = { _, allow, _ ->
+                submit(QuestionSubmission.SEND, mapOf(1L to listOf(if (allow) "allow-once" else "deny")))
+            },
         ) { waiting, revealKey, expanded, expansion, interaction ->
             ConversationToolsRow(
                 conversationId = owner,
                 items = runtime.plan,
                 goal = runtime.goal?.takeIf { it.objective.isNotBlank() }?.asConversationGoal(),
-                agents = emptyList(),
-                onSelect = {},
+                agents = state.sessions.filter { it.parentId == state.session?.id }.map { state.agentSummary(it) },
+                onSelect = { id -> state.sessions.firstOrNull { it.id == id }?.let(vm::selectSession) },
                 hasInteraction = waiting,
                 interactionRevealKey = revealKey,
                 interactionExpanded = expanded,
@@ -90,5 +107,13 @@ internal fun RemoteConversationTools(
                 modifier = modifier,
             )
         }
+        }
     }
 }
+
+private fun approvalSummary(raw: String): String = runCatching {
+    val body = org.json.JSONObject(raw)
+    body.remove("itemId")
+    val command = body.remove("command") as? String
+    listOfNotNull(command, body.takeIf { it.length() > 0 }?.toString(2)).joinToString("\n\n").ifBlank { raw }
+}.getOrDefault(raw)

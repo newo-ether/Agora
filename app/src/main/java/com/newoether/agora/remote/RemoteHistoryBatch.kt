@@ -1,0 +1,52 @@
+package com.newoether.agora.remote
+
+internal const val REMOTE_DISPLAY_LIMIT = 512
+
+/** Count collapsed runs once. The wire and cache limits remain independent. */
+internal fun needsRemoteHistory(packets: List<RemoteConversationPage>): Boolean {
+    if (packets.size >= 8 || packets.sumOf { it.nodes.size } >= REMOTE_DISPLAY_LIMIT ||
+        packets.last().nextCursor == null || packets.last().nodes.isEmpty()) return false
+    var previous: RemoteMessageNode? = null
+    var lines = 0
+    var bytes = 0L
+    for (packet in packets.asReversed()) for (node in packet.nodes) {
+        bytes += node.textLength
+        if (node.role != previous?.role || node.turnId != previous.turnId ||
+            node.role == "user" && (node.nativeId ?: node.id) != (previous.nativeId ?: previous.id)) lines += 3
+        if (node.activity == null && node.phase != "commentary") lines += node.textLength / 46 + node.imageCount * 8
+        if (lines >= 52 || bytes >= 1024 * 1024) return false
+        previous = node
+    }
+    return true
+}
+
+internal fun combinedHistory(packets: List<RemoteConversationPage>) = packets.first().copy(
+    nodes = packets.asReversed().flatMap { it.nodes }.distinctBy { it.id },
+    nextCursor = packets.last().nextCursor,
+    inputReceipts = packets.flatMap { it.inputReceipts },
+)
+
+internal suspend fun loadHistoryBatch(cursor: String, batch: Boolean = true, fetch: suspend (String) -> RemoteConversationPage): RemoteConversationPage {
+    val packets = mutableListOf<RemoteConversationPage>()
+    var cost = 0L
+    val visited = mutableSetOf<String>()
+    var next: String? = cursor
+    do {
+        val key = next ?: break
+        require(visited.add(key)) { "Filo history cursor did not advance" }
+        val page = fetch(key)
+        packets += page
+        cost += page.displayBytes
+        next = page.nextCursor
+        require(next !in visited) { "Filo history cursor did not advance" }
+    } while (batch && cost < 2L * 1024 * 1024 && needsRemoteHistory(packets))
+    return combinedHistory(packets)
+}
+
+internal suspend fun FiloClient.managementClient(snapshot: RemoteState, id: String): FiloClient {
+    if (snapshot.selectedAdapter.id != "codex-desktop") return this
+    val catalog = snapshot.sessions.first { it.id == id }.access ?: throw FiloInputException()
+    val fresh = conversation(id).access ?: throw FiloInputException()
+    require(fresh.nativeScopeId == catalog.nativeScopeId && fresh.canonicalSessionRef == catalog.canonicalSessionRef)
+    return scoped(RemoteAccessPath(snapshot.selectedAdapter.id, fresh.binding, fresh.nativeScopeId))
+}

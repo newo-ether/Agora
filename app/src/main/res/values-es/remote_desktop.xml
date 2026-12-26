@@ -1,0 +1,7 @@
+<resources>
+    <string name="remote_permission">Permisos</string>
+    <string name="remote_ask">Preguntar</string>
+    <string name="remote_guardian">Aprobar por mí</string>
+    <string name="remote_full">Acceso completo</string>
+    <string name="remote_full_warning">Codex podrá modificar archivos y ejecutar comandos fuera del espacio de trabajo sin preguntar. ¿Activar el acceso completo?</string>
+</resources>

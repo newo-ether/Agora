@@ -311,6 +311,7 @@ fun MainNavigation(
         }
     }
     var showTasks by rememberSaveable { mutableStateOf(false) }
+    var remoteTarget by rememberSaveable { mutableStateOf<String?>(null) }
     var showRemote by rememberSaveable { mutableStateOf(false) }
     val topLevelPresentation = remember {
         TopLevelPresentationState(
@@ -344,6 +345,13 @@ fun MainNavigation(
     LaunchedEffect(notificationTarget) {
         val id = notificationTarget ?: return@LaunchedEffect
         try {
+            if (id.startsWith(com.newoether.agora.remote.REMOTE_TARGET)) {
+                showSettings = false
+                showTasks = false
+                showRemote = true
+                remoteTarget = id
+                return@LaunchedEffect
+            }
             val exists = withContext(Dispatchers.IO) {
                 (appContext as AgoraApplication).requireContainer().conversationRepository
                     .getConversation(id) != null
@@ -564,8 +572,9 @@ fun MainNavigation(
             CompositionLocalProvider(com.newoether.agora.ui.chat.bottombar.LocalSpeechInput provides viewModel.speechInput) {
                 com.newoether.agora.ui.remote.RemoteOverlay(
                     visible = showRemote, settings = viewModel.settings,
+                    target = remoteTarget, consumeTarget = { remoteTarget = null },
                     hapticsActive = topLevelPresentation.owner == TopLevelPresentation.REMOTE,
-                    onDismiss = { showRemote = false },
+                    onDismiss = { showRemote = false; remoteTarget = null },
                     onExitFinished = { topLevelPresentation.release(TopLevelPresentation.REMOTE) },
                     onMessage = viewModel::emitSnackbar,
                     onMediaClick = openMediaPreview,

@@ -58,7 +58,7 @@ class RemoteSourceLifecycleTest {
 
     @Test fun nativeReceiptOnTheAdmittedSourceConfirmsAfterTurnBindingRotates() = runTest {
         val client = mockk<FiloClient>()
-        coEvery { client.send(any(), any(), any(), any()) } returns "native-turn"
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt("native-turn", thirdArg()) }
         val mutable = MutableStateFlow(state())
         val scroll = ScrollRequestCoordinator()
         val submission = RemoteSubmission(backgroundScope, mutable, { client }, { _, _ -> true }, { 1 },
@@ -81,12 +81,12 @@ class RemoteSourceLifecycleTest {
         submission.confirm(owner, accepted, listOf(RemoteInputReceipt(accepted.clientId, "native-turn", "user")))
         assertEquals(RemoteDelivery.DELIVERED, mutable.value.attempts[owner]?.delivery)
         assertNull(mutable.value.drafts[owner])
-        coVerify(exactly = 1) { client.send("session", "hello", accepted.clientId, emptyList()) }
+        coVerify(exactly = 1) { client.sendReceipt("session", "hello", accepted.clientId, emptyList()) }
     }
 
     @Test fun unknownOutcomeNeverTransfersToAnotherSourceAndExplicitOriginalRetryGetsFreshIdentity() = runTest {
         val client = mockk<FiloClient>()
-        coEvery { client.send(any(), any(), any(), any()) } throws IOException("lost")
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } throws IOException("lost")
         val mutable = MutableStateFlow(state())
         val submission = RemoteSubmission(backgroundScope, mutable, { client }, { _, _ -> true }, { 1 },
             { true }, {}, null, ScrollRequestCoordinator(), { _, _, _ -> RemoteFailure.NETWORK }, {}, { false })
@@ -99,12 +99,12 @@ class RemoteSourceLifecycleTest {
         submission.send()
         runCurrent()
         assertEquals(unknown, mutable.value.attempts[owner])
-        coVerify(exactly = 1) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
         mutable.value = mutable.value.copy(adapterSelections = mapOf("device" to desktop.id))
         submission.send()
         runCurrent()
         assertNotEquals(unknown.clientId, mutable.value.attempts[owner]?.clientId)
-        coVerify(exactly = 2) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 2) { client.sendReceipt(any(), any(), any(), any()) }
     }
 
     @Test fun lateCreationAfterConnectionOrAccountReplacementCannotPublishAliasesOrNavigate() = runTest {
@@ -152,7 +152,7 @@ class RemoteSourceLifecycleTest {
         assertFalse(readonly.canCreate)
         assertFalse(readonly.canChooseModel)
         assertFalse(readonly.canEditSettings)
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
     }
 }

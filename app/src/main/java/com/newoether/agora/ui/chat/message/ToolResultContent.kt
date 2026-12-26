@@ -59,7 +59,7 @@ internal val LocalToolImageLoader =
     staticCompositionLocalOf<(suspend (String, String) -> ToolImageAttachment)?> { null }
 
 @Composable
-internal fun ToolDetailContent(
+internal fun ResolvedToolDetailContent(
     segment: MessageSegment,
     onMediaClick: (List<String>, Int) -> Unit,
 ) {

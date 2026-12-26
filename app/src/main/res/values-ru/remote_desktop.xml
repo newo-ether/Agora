@@ -1,0 +1,7 @@
+<resources>
+    <string name="remote_permission">Разрешения</string>
+    <string name="remote_ask">Спрашивать</string>
+    <string name="remote_guardian">Одобрять за меня</string>
+    <string name="remote_full">Полный доступ</string>
+    <string name="remote_full_warning">Codex сможет изменять файлы и выполнять команды вне рабочей области без запроса. Включить полный доступ?</string>
+</resources>

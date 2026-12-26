@@ -1,0 +1,7 @@
+<resources>
+    <string name="remote_permission">Permissions</string>
+    <string name="remote_ask">Ask for approval</string>
+    <string name="remote_guardian">Approve for me</string>
+    <string name="remote_full">Full access</string>
+    <string name="remote_full_warning">Codex can edit files and run commands outside this workspace without asking. Enable full access?</string>
+</resources>

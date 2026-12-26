@@ -14,6 +14,7 @@ internal data class RemoteMessageNode(
     val activity: RemoteNodeActivity? = null, val hasContent: Boolean? = null,
     val imageCount: Int = 0,
     val error: Boolean = false,
+    val phase: String? = null,
     @kotlinx.serialization.Transient val displayPageId: String? = null,
     @kotlinx.serialization.Transient val displayGroupId: String? = null,
     @kotlinx.serialization.Transient val pageCursor: String? = null,
@@ -22,7 +23,8 @@ internal data class RemoteMessageNode(
 internal data class RemoteNodeActivity(val type: String, val state: String? = null, val durationMs: Long? = null,
     val hasImage: Boolean = false)
 @Serializable
-internal data class RemotePayloadRequest(val id: String, val revision: String, val imageIndex: Int? = null)
+internal data class RemotePayloadRequest(val id: String, val revision: String, val imageIndex: Int? = null,
+    @kotlinx.serialization.Transient val displayLink: String? = null)
 
 internal data class RemoteMessageGroup(val stub: ChatMessage, val nodes: List<RemoteMessageNode>) {
     val revision: List<String> get() = nodes.map { it.revision }
@@ -58,7 +60,7 @@ internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: Remo
             status = if (group.any { it.error }) MessageStatus.ERROR else MessageStatus.SUCCESS), group))
     }
     if (runtime?.isRunning == true && runtime.activeTurnId != null &&
-        (runtime.activeTurnHasUserMessage || nodes.any { it.role == "user" && it.turnId == runtime.activeTurnId })) {
+        (runtime.activeTurnHasUserMessage || nodes.any { it.turnId == runtime.activeTurnId })) {
         val tail = lastOrNull()
         // Preserve the native failure through hydration and stale active snapshots.
         if (tail?.stub?.runId == runtime.activeTurnId && tail.stub.status == MessageStatus.ERROR) return@buildList
@@ -104,7 +106,7 @@ internal fun admitRemoteNodes(
         val admitted = if (old != null) node.copy(
             displayPageId = old.displayPageId, displayGroupId = old.displayGroupId, pageCursor = node.pageCursor,
         ) else {
-            if (pageId == null || pageCount >= 128) {
+            if (pageId == null || pageCount >= REMOTE_DISPLAY_LIMIT) {
                 pageId = node.id; pageCount = 0; preceding = null
             }
             val sameGroup = preceding?.let {

@@ -1,0 +1,7 @@
+<resources>
+    <string name="remote_permission">الأذونات</string>
+    <string name="remote_ask">طلب الموافقة</string>
+    <string name="remote_guardian">الموافقة نيابة عني</string>
+    <string name="remote_full">وصول كامل</string>
+    <string name="remote_full_warning">يمكن لـ Codex تعديل الملفات وتنفيذ الأوامر خارج مساحة العمل دون سؤالك. هل تريد تفعيل الوصول الكامل؟</string>
+</resources>

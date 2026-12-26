@@ -23,7 +23,6 @@ internal class RemoteAttachmentStore(context: Context) {
 
     suspend fun import(uri: Uri, id: String): SelectedAttachment = withContext(Dispatchers.IO) {
         val mime = resolver.getType(uri) ?: "application/octet-stream"
-        if (mime.startsWith("video/", ignoreCase = true)) throw RemoteAttachmentException("Video attachments are not supported")
         var name = "attachment"
         var declaredSize: Long? = null
         resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
@@ -38,6 +37,7 @@ internal class RemoteAttachmentStore(context: Context) {
         }
         if (declaredSize != null && declaredSize > REMOTE_ATTACHMENT_LIMIT) throw RemoteContentLimitException()
         if (!directory.isDirectory && !directory.mkdirs()) throw RemoteAttachmentException("Attachment storage is unavailable")
+        name = remoteUploadName(name)
         val file = File(directory, UUID.randomUUID().toString())
         try {
             var count = 0L
@@ -65,4 +65,19 @@ internal class RemoteAttachmentStore(context: Context) {
         val file = File(path)
         if (file.parentFile?.canonicalFile == directory.canonicalFile) file.delete()
     }
+}
+
+/** Encode a portable basename before proposing an upload. Preserve the original extension. */
+internal fun remoteUploadName(displayName: String): String {
+    val name = displayName.map { if (it.code < 32 || it in "/\\:<>\"|?*") '_' else it }
+        .joinToString("").trim().trimEnd('.').ifBlank { "attachment" }
+    val extension = name.substringAfterLast('.', "").takeIf { '.' in name && it.length in 1..16 }?.let { ".$it" }.orEmpty()
+    var stem = name.removeSuffix(extension)
+    if (stem.substringBefore('.').uppercase().matches(Regex("CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]"))) stem = "_$stem"
+    // Filo prefixes its opaque identity when storing the file.
+    return (stem.take(160).let { short ->
+        var end = short.length
+        while (end > 0 && (short.take(end) + extension).toByteArray().size > 180) end--
+        short.take(end).trimEnd { it.isHighSurrogate() }
+    }).ifEmpty { "attachment" } + extension
 }

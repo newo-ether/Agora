@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
-internal fun RemoteSession.displayTitle(untitled: String): String = title.takeUnless { it.isBlank() || it == id } ?: untitled
+internal fun RemoteSession.displayTitle(untitled: String): String = agentName?.takeIf { parentId != null && it.isNotBlank() } ?: title.takeUnless { it.isBlank() || it == id } ?: untitled
 
 /** Windows extended paths are retained for native operations, but not shown as device syntax. */
 internal fun RemoteSession.displayDirectory(): String = when {
@@ -43,6 +43,8 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
         }
         val segments = if (first.role == "assistant") buildList<MessageSegment> {
             var current = first
+            val hasFinal = messages.asSequence().drop(index - 1)
+                .takeWhile { it.role == "assistant" && it.turnId == first.turnId }.any { it.phase == "final_answer" }
             var previousNativeId: String? = null
             while (true) {
                 current.imageLinks.forEach { link ->
@@ -50,7 +52,7 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
                 }
                 val activity = current.activity
                 val segment = if (current.error) MessageSegment(type = "error", content = current.displayText()) else when (activity?.type) {
-                    null -> MessageSegment(type = "answer", content = current.displayText(),
+                    null -> MessageSegment(type = if (hasFinal && current.phase == "commentary") "thought" else "answer", content = current.displayText(),
                         streamingTextDeltas = current.streamingTextDeltas)
                     "thought" -> MessageSegment(type = "thought", content = current.displayText(), durationMs = activity.durationMs)
                     "tool" -> MessageSegment(

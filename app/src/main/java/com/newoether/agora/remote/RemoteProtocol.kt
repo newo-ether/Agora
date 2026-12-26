@@ -13,11 +13,13 @@ internal data class RemoteSession(
     @kotlinx.serialization.Transient val listCursor: String? = null,
     @kotlinx.serialization.Transient val acceptedTurnId: String? = null,
     val access: RemoteSessionAccess? = null,
+    val parentId: String? = null, val agentName: String? = null,
 )
 @Serializable
 internal data class RemoteSessionStatus(
     val id: String, val status: String? = null, val activeTurnId: String? = null,
     val completedTurnId: String? = null, val hasUnreadTurn: Boolean = false,
+    val requestId: String? = null, val approval: Boolean = false,
 )
 @Serializable
 internal data class RemoteMessage(
@@ -33,12 +35,17 @@ internal data class RemoteMessage(
     val inlineImages: Map<String, com.newoether.agora.model.MarkdownImage> = emptyMap(),
     val error: Boolean = false,
     val attachmentNames: List<String> = emptyList(),
+    val phase: String? = null,
+    val artifacts: List<RemoteArtifact> = emptyList(),
 )
+@Serializable
+internal data class RemoteArtifact(val name: String, val mime: String)
 @Serializable
 internal data class RemoteActivity(
     val type: String, val toolName: String? = null, val arguments: String? = null,
     val result: String? = null, val state: String? = null, val durationMs: Long? = null,
     val imagePath: String? = null,
+    val deferred: Boolean = false,
     @kotlinx.serialization.Transient
     val images: List<com.newoether.agora.model.ToolImageAttachment> = emptyList(),
 )
@@ -56,6 +63,7 @@ internal data class RemoteConversationPage(
     val continuationCursor: String? = null,
     val nodes: List<RemoteMessageNode> = emptyList(),
     val inputReceipts: List<RemoteInputReceipt> = emptyList(),
+    @kotlinx.serialization.Transient val displayBytes: Long = 0,
     val access: RemoteSessionAccess? = null,
 )
 /** Input confirmed by the native owner, independent of bounded presentation pages. */
@@ -74,6 +82,7 @@ internal data class RemoteRuntime(
     val question: RemoteQuestion? = null,
     val plan: List<com.newoether.agora.model.ConversationTodoItem> = emptyList(),
     val goal: RemoteGoal? = null,
+    val compacting: Boolean = false, val permission: String? = null, val pendingPermission: String? = null,
 ) { val isRunning: Boolean get() = status == "active" || status == "running" }
 @Serializable
 internal data class RemoteGoal(val objective: String, val status: String)
@@ -103,6 +112,7 @@ internal data class RemoteSendReceipt(
 internal data class RemoteSettings(
     val model: String? = null, val effort: String? = null,
     val serviceTier: String? = null, val updateServiceTier: Boolean = false,
+    @kotlinx.serialization.Transient val draftPermission: String? = null,
 ) {
     fun merge(patch: RemoteSettings) = RemoteSettings(patch.model ?: model, patch.effort ?: effort,
         if (patch.updateServiceTier) patch.serviceTier else serviceTier, updateServiceTier || patch.updateServiceTier)

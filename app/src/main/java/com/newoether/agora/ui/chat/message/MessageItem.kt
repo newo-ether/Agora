@@ -541,6 +541,7 @@ internal fun MessageItem(
 @Composable
 internal fun ContextCompactPill(
     presentation: ContextCompactPillPresentation,
+    showMenu: Boolean = true,
     actionsEnabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     onRecompact: () -> Unit = {},
@@ -669,7 +670,7 @@ internal fun ContextCompactPill(
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            Box {
+            if (showMenu) Box {
                 IconButton(
                     onClick = { actionsExpanded = true },
                     modifier = Modifier.size(32.dp),

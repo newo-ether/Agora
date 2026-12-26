@@ -7,6 +7,7 @@ internal data class RemoteQuestion(
     val id: String,
     val turnId: String,
     val questions: List<Item>,
+    val approval: String? = null,
 ) {
     @Serializable
     data class Item(

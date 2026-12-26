@@ -39,6 +39,24 @@ internal class RemoteControl(
         }
     }
 
+    fun desktopControl(mode: String?, refresh: () -> Unit) {
+        val snapshot = mutableState.value
+        val session = snapshot.session ?: return
+        if (snapshot.selectedAdapter.id != "codex-desktop" || !snapshot.verifiedSessionAccess) return
+        if (snapshot.isDraft) {
+            val owner = snapshot.owner ?: return
+            if (mode in setOf("ask", "guardian", "full") && mode != null)
+                mutableState.value = snapshot.copy(draftPermission = owner to mode)
+            return
+        }
+        if (mode == null && !snapshot.capabilities.idleSend ||
+            mode != null && (mode !in setOf("ask", "guardian", "full") || snapshot.capabilities.settings.isEmpty())) return
+        run(snapshot) {
+            it.desktopControl(session.id, mode)
+            if (mutableState.value.accessOwner == snapshot.accessOwner && !snapshot.capabilities.live) refresh()
+        }
+    }
+
     fun answer(owner: String, reply: RemoteQuestionReply) {
         val state = mutableState.value
         val session = state.session ?: return

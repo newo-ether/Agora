@@ -57,15 +57,15 @@ class RemoteTopologyTest {
 
     @Test fun overlappingStreamUpdatesCannotReassignSealedPageKeysOrDropItsNativePrefix() {
         fun record(index: Int) = RemoteMessage("a$index", "turn", null, "assistant", "text $index", 1)
-        var nodes = admitRemotePage(emptyList(), bodyPage((0..127).map(::record), null, emptyList()))
+        var nodes = admitRemotePage(emptyList(), bodyPage((0..511).map(::record), null, emptyList()))
         val firstPage = projectRemoteTopology(nodes, null).single()
-        nodes = admitRemotePage(nodes, bodyPage(listOf(record(127), record(128)), "older", emptyList()))
+        nodes = admitRemotePage(nodes, bodyPage(listOf(record(511), record(512)), "older", emptyList()))
         val after = projectRemoteTopology(nodes, null)
         assertEquals(firstPage, after.first())
         assertNotEquals(after.first().stub.displayPageId, after.last().stub.displayPageId)
-        assertEquals((0..128).map { "a$it" }, nodes.map { it.id })
+        assertEquals((0..512).map { "a$it" }, nodes.map { it.id })
         val snapshot = nodes
-        nodes = admitRemotePage(nodes, bodyPage(listOf(record(127), record(128)), "older", emptyList()))
+        nodes = admitRemotePage(nodes, bodyPage(listOf(record(511), record(512)), "older", emptyList()))
         assertEquals(snapshot, nodes)
     }
 
@@ -99,10 +99,10 @@ class RemoteTopologyTest {
     @Test fun continuousThoughtAndToolGroupsRespectDisplayPageLimitAndPreserveSealedFragments() {
         fun tool(index: Int) = RemoteMessage("tool-$index", "turn", null, "assistant", "", 1,
             activity = RemoteActivity(if (index % 2 == 0) "thought" else "tool", state = "succeeded"))
-        val packet = bodyPage((0..349).map(::tool), "older", emptyList())
+        val packet = bodyPage((0..1117).map(::tool), "older", emptyList())
         val nodes = admitRemotePage(emptyList(), packet)
         val groups = projectRemoteTopology(nodes, null)
-        assertEquals(listOf(128, 128, 94), groups.map { it.nodes.size })
+        assertEquals(listOf(512, 512, 94), groups.map { it.nodes.size })
         val cache = com.newoether.agora.ui.chat.MessageListTurnCache()
         val before = cache.update(groups.map { it.stub })
         val answer = RemoteMessage("earlier-answer", "turn", null, "assistant", "Earlier", 1)
@@ -110,10 +110,10 @@ class RemoteTopologyTest {
         val turns = cache.update(projectRemoteTopology(prepended, null).map { it.stub })
         before.forEach { original -> assertSame(original, turns.first { it.key == original.key }) }
         assertEquals(nodes, prepended.drop(1))
-        val extended = admitRemotePage(nodes, bodyPage(listOf(tool(349), tool(350)), "older", emptyList()))
-        assertEquals(listOf(128, 128, 95), projectRemoteTopology(extended, null).map { it.nodes.size })
-        val complete = admitRemotePage(extended, bodyPage(listOf(tool(350), answer.copy(id = "final")), null, emptyList()))
-        assertEquals(listOf(128, 128, 96), projectRemoteTopology(complete, null).map { it.nodes.size })
+        val extended = admitRemotePage(nodes, bodyPage(listOf(tool(1117), tool(1118)), "older", emptyList()))
+        assertEquals(listOf(512, 512, 95), projectRemoteTopology(extended, null).map { it.nodes.size })
+        val complete = admitRemotePage(extended, bodyPage(listOf(tool(1118), answer.copy(id = "final")), null, emptyList()))
+        assertEquals(listOf(512, 512, 96), projectRemoteTopology(complete, null).map { it.nodes.size })
     }
 
     private val revision = "a".repeat(64)

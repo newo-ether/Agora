@@ -1,6 +1,7 @@
 package com.newoether.agora.remote
 
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.awaitClose
@@ -176,6 +177,13 @@ internal class FiloClient(
             ?: RemoteDeviceStatus.IDLE
     }
 
+    suspend fun statuses(ids: List<String>): List<RemoteSessionStatus> {
+        require(ids.size in 1..12 && ids.none { ',' in it })
+        val response = request("v1/sessions/status", statusIds = ids.joinToString(","))
+        return json.decodeFromString<Map<String, List<RemoteSessionStatus>>>(response).getValue("statuses")
+            .also { items -> require(items.map { it.id }.distinct().size == items.size && items.all { it.id in ids }) }
+    }
+
     suspend fun sessions(cursor: String? = null): RemoteSessionPage = withContext(Dispatchers.Default) {
         val page = json.decodeFromString<RemoteSessionPage>(request("v1/sessions", cursor))
         page.sessions.forEach { validateAccess(it.access) }
@@ -186,6 +194,50 @@ internal class FiloClient(
         decodePage(
             request("v1/sessions/${sessionId(id)}", cursor, includeActivity = true, includeMetadata = true),
         )
+    }
+
+    suspend fun toolPayload(session: String, id: String, revision: String): RemoteActivity = withContext(Dispatchers.Default) {
+        val data = request("v1/sessions/${sessionId(session)}/payloads",
+            payloadQuery = json.encodeToString(listOf(RemotePayloadRequest(id, revision))))
+        val item = json.decodeFromString<Map<String, List<RemoteMessage>>>(data).getValue("messages").single()
+        require(item.id == id && item.role == "assistant")
+        requireNotNull(item.activity).also { require(it.type == "tool" && !it.deferred) }
+    }
+
+    suspend fun artifact(id: String, ref: com.newoether.agora.model.RemoteFileReference, dir: java.io.File): java.io.File {
+        val requested = RemotePayloadRequest(ref.messageId, ref.revision, ref.index)
+        val url = endpoint.newBuilder().addPathSegments(route("v1/sessions/${sessionId(id)}/image"))
+            .addQueryParameter("artifact", "true")
+            .addQueryParameter("messages", json.encodeToString(listOf(requested))).build()
+        val call = readCalls.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build())
+        return withContext(Dispatchers.IO) {
+            val extension = ref.name.substringAfterLast('.').lowercase()
+            require(extension in setOf("mp4", "m4v", "mov", "webm", "mp3", "wav", "m4a", "ogg", "flac",
+                "pdf", "pptx", "docx", "xlsx", "csv", "zip", "html"))
+            dir.mkdirs()
+            val file = java.io.File.createTempFile("filo-", ".$extension", dir)
+            try {
+                call.execute().use { response ->
+                    val size = response.body.contentLength()
+                    require(response.isSuccessful && size in 1L..134217728L && response.header("Content-Type") == ref.mime)
+                    require(extension != "html" || ref.mime == "text/html" && size <= 2097152L)
+                    response.body.byteStream().use { input ->
+                        file.outputStream().use { out ->
+                            val buffer = ByteArray(65536)
+                            var remaining = size
+                            while (remaining > 0) {
+                                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                val count = input.read(buffer, 0, minOf(remaining, buffer.size.toLong()).toInt())
+                                require(count > 0)
+                                out.write(buffer, 0, count)
+                                remaining -= count
+                            }
+                        }
+                    }
+                }
+                file
+            } catch (e: Throwable) { call.cancel(); file.delete(); throw e }
+        }
     }
 
     suspend fun image(
@@ -249,7 +301,7 @@ internal class FiloClient(
     private fun <T> eventStream(id: String, view: String?, decode: (String) -> T): Flow<T> = callbackFlow {
         val request = Request.Builder().url(endpoint.newBuilder()
             .addPathSegments(route("v1/sessions/${sessionId(id)}/events"))
-            .apply { view?.let { addQueryParameter("view", it) } }.build())
+            .apply { view?.let { addQueryParameter("view", it) }; if (accessPath != null) addQueryParameter("toolDetails", "lazy") }.build())
             .header("Authorization", "Bearer $token").build()
         val call = readCalls.newCall(request)
         call.timeout().clearTimeout()
@@ -299,7 +351,8 @@ internal class FiloClient(
         val body = JsonObject(buildJsonObject {
             put("text", JsonPrimitive(text)); put("clientId", JsonPrimitive(clientId))
             put("attachments", JsonArray(attachments.map(::JsonPrimitive)))
-            settings?.let { put("settings", it.jsonSettings()) }
+            settings?.draftPermission?.let { put("permission", JsonPrimitive(it)) }
+            settings?.takeIf { it.model != null || it.draftPermission == null }?.let { put("settings", it.jsonSettings()) }
         }).toString()
         if (body.toByteArray(Charsets.UTF_8).size > 65536) throw FiloInputException()
         return json.decodeFromString<CreateResult>(request("v1/sessions", body = body))
@@ -330,6 +383,13 @@ internal class FiloClient(
     suspend fun updateSettings(id: String, settings: RemoteSettings) {
         request("v1/sessions/${sessionId(id)}/settings", body = settings.body())
     }
+    suspend fun desktopControl(id: String, mode: String?) {
+        val action = if (mode == null) "compact" else "permission"
+        val response = request("v1/sessions/${sessionId(id)}/$action",
+            body = if (mode == null) "{}" else json.encodeToString(mapOf("mode" to mode)))
+        require(json.decodeFromString<Map<String, Boolean>>(response)["accepted"] == true)
+    }
+
     suspend fun answer(id: String, reply: RemoteQuestionReply) {
         request("v1/sessions/${sessionId(id)}/answer", body = json.encodeToString(reply))
     }
@@ -388,13 +448,16 @@ internal class FiloClient(
 
     private suspend fun request(
         path: String, cursor: String? = null, body: String? = null, includeActivity: Boolean = false,
-        includeMetadata: Boolean = false,
+        includeMetadata: Boolean = false, payloadQuery: String? = null, statusIds: String? = null,
         uploadBody: okhttp3.RequestBody? = null, method: String? = null,
     ): String =
         suspendCancellableCoroutine { continuation ->
             val url = requireNotNull(endpoint.resolve(route(path))).newBuilder().apply {
                 cursor?.let { addQueryParameter("cursor", it) }
                 if (includeActivity) addQueryParameter("includeActivity", "true")
+                statusIds?.let { addQueryParameter("ids", it) }
+                payloadQuery?.let { addQueryParameter("messages", it) }
+                if (includeMetadata && accessPath != null) addQueryParameter("toolDetails", "lazy")
                 if (includeMetadata) addQueryParameter("includeMetadata", "true")
             }.build()
             val request = Request.Builder().url(url).header("Authorization", "Bearer $token")

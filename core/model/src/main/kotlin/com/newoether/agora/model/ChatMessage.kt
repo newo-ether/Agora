@@ -89,6 +89,7 @@ data class MessageSegment(
     /** Opaque revision for a demand-loaded preview; never persisted or sent to a Provider. */
     @Transient
     val toolImageRequestKey: String? = null,
+    @Transient val remoteDetailRevision: String? = null,
     /**
      * Transcription description of a tool-result image (file_view_image). Persisted WITH the result
      * row so the API projection can inject it into the model context — the round-boundary path
@@ -184,6 +185,8 @@ enum class MessageStatus {
 }
 
 @Immutable
+data class RemoteFileReference(val messageId: String, val revision: String, val index: Int, val name: String, val mime: String)
+
 data class ChatMessage(
     val id: String = UUID.randomUUID().toString(),
     val parentId: String? = null,
@@ -209,6 +212,7 @@ data class ChatMessage(
     val source: MessageSource? = null,
     /** Optional in-memory page boundary; older pages cannot reparent a rendered list item. */
     val displayPageId: String? = null,
+    val remoteFiles: List<RemoteFileReference> = emptyList(),
     /** Authenticated private files for inline Markdown images; never part of native history. */
     val markdownImages: Map<String, MarkdownImage> = emptyMap(),
     /** Disposable off-main Markdown preparation; never persisted in Room or native history. */

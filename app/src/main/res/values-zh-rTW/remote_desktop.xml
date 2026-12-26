@@ -1,0 +1,7 @@
+<resources>
+    <string name="remote_permission">權限</string>
+    <string name="remote_ask">詢問</string>
+    <string name="remote_guardian">幫我審批</string>
+    <string name="remote_full">完整存取權限</string>
+    <string name="remote_full_warning">Codex 可直接修改工作區外的檔案並執行命令，無需詢問。開啟完整存取權限？</string>
+</resources>

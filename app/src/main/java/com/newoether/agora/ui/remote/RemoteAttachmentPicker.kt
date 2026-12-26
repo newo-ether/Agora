@@ -23,8 +23,8 @@ internal fun RemoteAttachmentPicker(owner: String, enabled: Boolean, itemsEnable
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         fileOwner?.let { vm.addAttachments(it, uris) }; fileOwner = null
     }
-    AttachmentAddMenu(enabled = enabled, showCamera = false, showVideos = false, itemsEnabled = itemsEnabled,
-        onCamera = {}, onVideos = {},
+    AttachmentAddMenu(enabled = enabled, showCamera = false, showVideos = true, itemsEnabled = itemsEnabled,
+        onCamera = {}, onVideos = { photoOwner = owner; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
         onPhotos = { photoOwner = owner; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         onFiles = { fileOwner = owner; files.launch(arrayOf("*/*")) })
 }

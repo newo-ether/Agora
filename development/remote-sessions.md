@@ -97,8 +97,9 @@ Native mutations have a 210-second mobile read/whole-call budget, enclosing Filo
 180-second private request, 90-second executor readiness and 60-second protected
 creation budgets. Ordinary reads retain their shorter timeout. Cancellation still
 closes only the request; a timeout never grants permission to replay accepted input.
-Native approvals remain with their owner. Remote supports raw photo/file uploads as defined
-below; approval handling, transcript editing, branching and tool-execution controls remain unsupported.
+Remote can answer a verified Codex Desktop command or file-change request once.
+The native owner retains its original approval surface. Session-wide grants and secret
+input stay on Desktop. Transcript editing and branching remain unsupported.
 
 ## Canonical identity and source-qualified control
 
@@ -320,7 +321,10 @@ path above; it never takes over an active or unknown native writer.
 Opening publishes only the latest bounded packet and settles at its bottom, including when
 it contains only tool/thinking records. Never scan older packets for ordinary text or a group
 boundary before publication. Older pages load only at the actual upward list edge; each
-request publishes one bounded packet and never merges into an existing rendered fragment.
+upward gesture can publish a batch of up to eight scoped packets, stopping at about
+52 estimated lines, 512 records or 2 MiB of estimated decoded text. A single packet can
+cross an estimate. The display group still splits at 512 records. A short opening can
+trigger one edge fill. Keep legacy single-packet paging and sealed fragments intact.
 Thinking/Tool Call groups may span pages.
 Legacy continuation hints never trigger group completion. Existing live-tail updates still
 bridge genuine gaps before merging. Bodies stay in the original bounded LRU. Each node
@@ -685,11 +689,11 @@ through the same owner and revision checks as other tool images, never a path fr
 Render Claude PowerShell commands as PowerShell code, keeping output separate.
 
 ## Raw attachments and delivery gate (2026-09-12)
-Remote picks photos and files with the shared attachment menu and preview row.
+Remote picks photos, videos and files with the shared attachment menu and preview row.
 IME image commits and clipboard paste use the same draft import.
 Retain IME read grants
 until the draft copy finishes. Remote
-never offers video, extracts documents, converts images, or uploads when New Chat
+does not extract documents, transcode video, convert images or upload when New Chat
 opens. Private draft copies preserve the source bytes. Sending first uploads
 bounded 256 KiB chunks, confirms size and SHA-256 on the selected target, then
 submits only server-issued attachment identities. Filo resolves those identities
@@ -706,6 +710,27 @@ pass before any further Agora deployment. Partial feature builds are development
 checkpoints only. The Filo runtime assembly, actual encrypted upload/native-input
 round trip and owner-visible phone acceptance remain separate required evidence.
 
+
+## Codex Desktop presentation and controls
+
+Keep native item order and project commentary into the collapsed trace only when
+a final answer is marked within that assistant group. A streaming answer owns
+the shared generation dot even with the action row hidden. A trailing tool or
+thought relinquishes it. Inline image transfers share the same message and
+link key while the tail grows. Large tool previews fetch the exact revision
+when the shared detail sheet expands.
+
+Use the shared read-only compaction pill and explicit compact action.
+Permission presets apply to a verified thread or to a specific new draft.
+Full access requires a separate confirmation. Single-use approval cards use
+the main shell interaction host without its persistent option. Connected
+known active turns can provide completion and interaction notifications while
+the Remote model is alive. Notification taps resolve only against the selected
+device and source. Present thread spawns using the shared subagent capsule.
+
+Open indexed workspace files on demand. Use the existing isolated HTML preview
+for supported visualizations and a local player for audio and video. Do not send
+client paths to the worker. Preserve unknown directives and raw tool details.
 
 ## Usage presentation correction (2026-09-13)
 Retain the existing Usage bottom-sheet layout and ordering. Use a bold title, semibold

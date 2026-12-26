@@ -22,7 +22,7 @@ internal fun messageListPageTrailingSpacing(messages: List<ChatMessage>): Map<St
     messages.forEachIndexed { index, message ->
         if (message.displayPageId == null) return@forEachIndexed
         val next = messages.getOrNull(index + 1)
-        val continues = next?.displayPageId != null && next.displayPageId != message.displayPageId &&
+        val continues = next?.displayPageId != null &&
             message.participant == Participant.MODEL && next.participant == Participant.MODEL &&
             !message.runId.isNullOrBlank() && message.runId == next.runId
         put(message.id, if (continues) 0 else

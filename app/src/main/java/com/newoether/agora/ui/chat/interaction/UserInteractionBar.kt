@@ -363,7 +363,7 @@ internal fun InteractionDeck(
                             if (active) onShellDecision(
                                 current.pending.id,
                                 allow,
-                                allow && alwaysAllow[current.pending.id] == true,
+                                allow && !current.pending.singleUse && alwaysAllow[current.pending.id] == true,
                             )
                         },
                     )
@@ -425,6 +425,7 @@ private fun ShellBody(
             }
         }
     }
+    if (pending.singleUse) return
     Spacer(Modifier.height(10.dp))
     Row(
         modifier = Modifier
