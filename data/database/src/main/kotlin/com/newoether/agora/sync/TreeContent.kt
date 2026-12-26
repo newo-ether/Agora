@@ -15,6 +15,27 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+// Reuse validated references only for the exact immutable wire row. Never retain
+// parsed tool arguments or results. An absent weak key just costs another decode.
+internal data class DetailLinks(val kind: String?, val prefix: String, val media: Set<String>, val calls: Set<String>)
+private val checked = java.util.WeakHashMap<SyncMessage, DetailLinks>()
+
+internal fun rememberLinks(row: SyncMessage, links: DetailLinks) {
+    synchronized(checked) {
+        if (checked.size >= 16384) checked.clear()
+        checked[row] = links
+    }
+}
+
+internal fun SyncMessage.checkedLinks(): DetailLinks {
+    synchronized(checked) { checked[this]?.let { return it } }
+    val body = TreeContent.parse(this, true)
+    val links = DetailLinks(body.kind, body.prefix, body.paths().mapTo(hashSetOf(), ::mediaHash),
+        body.segments.mapNotNullTo(hashSetOf()) { it.toolRoundId })
+    rememberLinks(this, links)
+    return links
+}
+
 private val kinds = mapOf(
     "tool" to ModelConstants.TOOL_MSG_PREFIX,
     "result" to ModelConstants.RESULT_MSG_PREFIX,

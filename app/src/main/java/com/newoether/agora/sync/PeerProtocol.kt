@@ -20,6 +20,9 @@ internal class PeerProtocol(
     private val generationActive: suspend (String) -> Boolean = { false },
 ) {
     private val media = PeerMedia(profile, input, output, staging, progress, cached)
+    // Same-session echo only. A changed peer or a restart must take the normal
+    // incoming path. Remember only the digest of a successfully acknowledged offer.
+    private val acknowledged = mutableMapOf<String, String>()
     private val local = profile.keys.id
     private val remote = profile.remoteId
     private val roster = profile.rosterId
@@ -114,6 +117,7 @@ internal class PeerProtocol(
             expect(fields(response, 2)[0], 7)
             expect(profile.read(fields(response[1], 2)), listOf(5, local, id, 1))
             journal.confirm(checkpoint, id)
+            if (offer != null && chat.blobs.all { it.path.isNotEmpty() }) acknowledged[key] = hash(payload).hex()
             progress(key, "Synced")
         }
         output.packet(end)
@@ -126,6 +130,19 @@ internal class PeerProtocol(
         val record = fields(packet[1], 2)
         expect(hash(pack(record)), id)
         return profile.read(record)
+    }
+
+    private suspend fun confirmedEcho(key: String, edit: ByteArray, manifest: ByteArray): Boolean {
+        val digest = acknowledged.remove(key) ?: return false
+        if (digest != hash(manifest).hex()) return false
+        val sent = RunCheckpoint(staging, key, sent = true).load()
+        if (sent.isEmpty()) return false
+        val fresh = offer?.invoke(key, sent.keys) ?: return false
+        if (fresh.chat.blobs.any { it.path.isEmpty() }) return false
+        val journal = RunJournal.capture(fresh.chat, known = sent, offer = fresh)
+        if (!journal.manifest().contentEquals(manifest) || !canReceiveFull(key)) return false
+        journal.confirm(RunCheckpoint(staging, key, sent = false), edit)
+        return true
     }
 
     suspend fun receiveChats(
@@ -171,7 +188,7 @@ internal class PeerProtocol(
                 expect(edit, listOf(3, root, scopeId, empty, 3, body))
                 val data = media.receiveTree(id, body)
                 try {
-                    if (!media.receiveChanges(root, id, data, apply)) {
+                    if (!confirmedEcho(key, id, data) && !media.receiveChanges(root, id, data, apply)) {
                         progress(key, "Missing attachment")
                         output.packet(listOf(9, 3, id))
                         complete = false

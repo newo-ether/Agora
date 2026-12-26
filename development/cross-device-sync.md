@@ -128,11 +128,22 @@ Room schema 59 separates the backup clock from the shared family revision for
 private draft saves. The sender can substitute a local per-Run token for the
 revision stamp only after validating a complete projection. Mutating a Run,
 message, stored detail or identity invalidates its token transactionally.
-Only a matching sent ACK permits skipping that body. Recheck graph headers,
-plans and grants. Re-read media, snapshot-bearing Runs and external tool
-dependencies. A fresh WANT can still request the original hash. Lost tokens,
-missing receipts and races fall back to ordinary projection. No token or
-draft enters the wire protocol.
+Only a matching sent ACK permits omitting a body from the sender's offer.
+Recheck graph headers, plans and grants. A bounded per-store index may reuse
+a verified Run's native byte totals, headers, identities and file slots only
+while its Room ticket matches inside the transaction. Read frozen Plan fields
+again and remeasure referenced files outside the transaction. For these Runs,
+the private ticket differs from the sent stamp so losing the dependency index
+forces fresh projection. Always reproject external tool dependencies. A fresh
+WANT can still request the original hash. Lost tokens, missing receipts and
+races fall back to ordinary projection. No token or draft enters the wire
+protocol.
+
+An exact echo in the same authenticated exchange can finish without a second
+join only after verifying the sent receipt, checking the received manifest
+against that offer and a fresh local projection, and rechecking permission
+and file availability. Otherwise use the regular receive and merge path.
+An incoming history always uses complete records, never sender-only headers.
 
 ### Version 5 history checkpoints
 

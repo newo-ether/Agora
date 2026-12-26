@@ -1,7 +1,5 @@
 package com.newoether.agora.sync
 
-import com.newoether.agora.model.sync.HistoryNode
-import com.newoether.agora.model.sync.HistoryReplica
 import com.newoether.agora.model.sync.SyncChat
 import com.newoether.agora.model.sync.SyncMessage
 import com.newoether.agora.model.sync.SyncRun
@@ -47,7 +45,23 @@ internal fun SyncMessage.digest() = commitment(id, parentId, runId, sequence, ro
 
 private fun String.sizeInBytes(max: Int): Int {
     require(length <= max)
-    return encodeToByteArray(throwOnInvalidSequence = true).size.also { require(it <= max) }
+    var size = 0
+    var index = 0
+    while (index < length) {
+        val c = this[index++]
+        size += when {
+            c.code < 0x80 -> 1
+            c.code < 0x800 -> 2
+            c.isHighSurrogate() -> {
+                require(index < length && this[index++].isLowSurrogate())
+                4
+            }
+            c.isLowSurrogate() -> throw IllegalArgumentException("Invalid UTF-8 input")
+            else -> 3
+        }
+        require(size <= max)
+    }
+    return size
 }
 
 internal fun SyncChat.validate(
@@ -93,10 +107,24 @@ internal fun SyncChat.validate(
     require(positions.mapTo(hashSetOf()) { it.first } == ids)
     // Regeneration may create a Run with no user message. Its parent and the message parent
     // must be checked in their respective trees, without inventing a link between them.
-    require(HistoryReplica(root, runs.map { HistoryNode(it.id, it.parentId, it.digest()) })
-        .project().visible.size == runs.size)
-    require(HistoryReplica(root, messages.map { HistoryNode(it.id, it.parentId, it.digest()) })
-        .project().visible.size == messages.size)
+    requireForest(runs.associate { it.id to it.parentId }, runs.size)
+    requireForest(messages.associate { it.id to it.parentId }, messages.size)
+}
+
+// Each identity has one definition here. Validate reachability directly. The
+// immutable payload commitment is computed at binding, not on each tree walk.
+private fun requireForest(parents: Map<String, String?>, count: Int) {
+    require(parents.size == count)
+    val walks = HashMap<String, Int>(count)
+    for ((walk, start) in parents.keys.withIndex()) {
+        var cursor: String? = start
+        while (cursor != null) {
+            val prior = walks.putIfAbsent(cursor, walk)
+            require(prior != walk && cursor in parents)
+            if (prior != null) break
+            cursor = parents[cursor]
+        }
+    }
 }
 
 internal fun <T> parentFirst(input: List<T>, id: (T) -> String, parent: (T) -> String?): List<T> {

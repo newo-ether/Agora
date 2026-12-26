@@ -131,6 +131,12 @@ internal class LocalMedia(private val context: Context?, val allowPending: Boole
         return MEDIA_PREFIX + blob.hash
     }
 
+    fun slots(id: String, names: Set<String>): List<MediaSlot> = names.map { raw ->
+        val path = raw.removePrefix("file://")
+        val blob = requireNotNull(original[id to path] ?: original["" to path])
+        MediaSlot(path, blob.copy(path = ""))
+    }
+
     fun missing(id: String): Map<String, SyncBlob> = lost[id].orEmpty()
     fun blob(hash: String) = files[hash]
     fun referenced() = used.sorted().map(files::getValue)

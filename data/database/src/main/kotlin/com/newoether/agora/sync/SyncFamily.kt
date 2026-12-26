@@ -52,19 +52,18 @@ internal fun SyncChat.owners(): Map<String, String> {
     val byMessage = messages.associate { it.id to owners.getValue(it.runId) }
     for (row in messages) {
         require(row.id !in byId && (row.parentId == null || byMessage[row.parentId] == byMessage[row.id]))
-        TreeContent.parse(row, true).segments.forEach {
-            require(it.toolRoundId == null || byMessage[it.toolRoundId] == byMessage[row.id])
-        }
+        row.checkedLinks().calls.forEach { require(byMessage[it] == byMessage[row.id]) }
     }
     return owners
 }
 
-internal fun SyncChat.checkSnapshots() {
+internal fun SyncChat.checkSnapshots(verifiedRuns: Set<String> = emptySet()) {
     val byMessage = messages.associateBy { it.id }
     require(full || snapshots.isEmpty())
     for ((key, value) in snapshots) {
         val row = requireNotNull(byMessage[key])
-        val kind = TreeContent.parse(row, true).kind
+        if (row.runId in verifiedRuns) continue
+        val kind = row.checkedLinks().kind
         require(kind == "compact" || row.role == 0 && kind == null)
         require(value.toByteArray().size <= 1_000_000)
         PlanSnapshot.decode(value)

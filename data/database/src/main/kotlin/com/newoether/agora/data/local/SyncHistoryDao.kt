@@ -96,6 +96,10 @@ data class SyncMessageRow(
     val planSnapshotJson: String? = null,
 )
 
+data class SyncFrozenPlan(val id: String, val planSnapshotJson: String?)
+
+data class SyncRunBytes(val runId: String, val payload: Long, val extras: Long, val segments: Long)
+
 data class SyncRowKey(
     val id: String, val runId: String, val parentId: String?, val runSequence: Long,
     val participant: Participant, val status: MessageStatus, val timestamp: Long,
@@ -204,6 +208,12 @@ interface SyncHistoryDao : SyncLifecycleDao {
     @Query("SELECT * FROM sync_facts WHERE root = :root")
     suspend fun facts(root: String): List<SyncFact>
 
+    @Query("SELECT * FROM sync_facts WHERE root=:root AND kind='run'")
+    suspend fun runFacts(root: String): List<SyncFact>
+
+    @Query("SELECT * FROM sync_facts WHERE root=:root AND kind='message' AND localId IN (:ids)")
+    suspend fun messageFacts(root: String, ids: List<String>): List<SyncFact>
+
     // Free the local key for a new immutable revision without losing the old wire barrier.
     @Query("UPDATE sync_facts SET localId = 'retired:' || wireId WHERE root = :root AND wireId IN (:ids)")
     suspend fun detachFacts(root: String, ids: List<String>)
@@ -231,6 +241,15 @@ interface SyncHistoryDao : SyncLifecycleDao {
 
     @Query("SELECT count(*) FROM messages WHERE conversationId = :id")
     suspend fun messageCount(id: String): Int
+
+    @Query("""
+        SELECT runId, sum(length(cast(text AS BLOB)) + coalesce(length(cast(modelName AS BLOB)), 0)) AS payload,
+            sum(length(cast(images AS BLOB)) + coalesce(length(cast(attachmentMeta AS BLOB)), 0) +
+                coalesce(length(cast(thoughts AS BLOB)), 0) + coalesce(length(cast(thoughtTitle AS BLOB)), 0)) AS extras,
+            coalesce(sum(length(cast(toolCallJson AS BLOB))), 0) AS segments
+        FROM messages WHERE conversationId = :id AND runId IN (:runs) GROUP BY runId
+    """)
+    suspend fun runBytes(id: String, runs: List<String>): List<SyncRunBytes>
 
     @Query("""
         SELECT coalesce(sum(length(cast(text AS BLOB)) + coalesce(length(cast(modelName AS BLOB)), 0)), 0)
@@ -270,6 +289,13 @@ interface SyncHistoryDao : SyncLifecycleDao {
     @Query("""SELECT id, runId, parentId, runSequence, participant, status, timestamp
         FROM messages WHERE conversationId = :id ORDER BY id""")
     suspend fun rowKeys(id: String): List<SyncRowKey>
+
+    @Query("""SELECT id, runId, parentId, runSequence, participant, status, timestamp
+        FROM messages WHERE conversationId = :id AND runId IN (:runs) ORDER BY id""")
+    suspend fun keysForRuns(id: String, runs: List<String>): List<SyncRowKey>
+
+    @Query("SELECT id, planSnapshotJson FROM messages WHERE id IN (:ids)")
+    suspend fun frozenPlans(ids: List<String>): List<SyncFrozenPlan>
 
     @Query("SELECT * FROM sync_details WHERE root = :root AND localId IN (:ids)")
     suspend fun pageDetails(root: String, ids: List<String>): List<SyncDetail>
