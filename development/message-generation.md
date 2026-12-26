@@ -211,7 +211,9 @@ without affecting any other conversation. Headless Task/Loop execution retains i
 foreground/background notification policy, but Compact SUCCESS never posts a completion notification
 in either path; Compact ERROR handling is unchanged.
 
-The continuous answering haptic texture has one side-effect owner: `AnsweringHapticEffect`. It may
+The continuous answering haptic texture has one side-effect owner: `AnsweringHapticEffect`.
+Remote uses this same effect with its selected native turn as defined in remote-sessions.md.
+For local Chat it may
 run only while haptics are enabled, the app is foreground, Chat owns top-level presentation, and the
 selected runtime snapshot exposes an ordinary active MODEL message in `SENDING` state with an active
 Answer segment. `ConversationSelectionController` is the single binding owner for selected

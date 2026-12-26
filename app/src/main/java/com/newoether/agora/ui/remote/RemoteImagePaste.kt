@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import com.newoether.agora.remote.RemoteViewModel
+import com.newoether.agora.ui.common.LocalAgoraHaptics
 import kotlinx.coroutines.Job
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
@@ -37,13 +38,15 @@ internal fun RemoteImagePaste(
     val resolver = LocalContext.current.contentResolver
     val ready by rememberUpdatedState(enabled)
     val currentOwner by rememberUpdatedState(owner)
+    val haptics by rememberUpdatedState(LocalAgoraHaptics.current)
+    fun enqueue(images: List<Uri>): Job? = vm.addAttachments(owner, images)?.also { haptics.selection() }
     // The keyboard may connect before the first capabilities snapshot arrives.
     val interceptor = remember(owner, vm) {
         PlatformTextInputInterceptor { request, next ->
             next.startInputMethod(PlatformTextInputMethodRequest { info ->
                 remoteImageConnection(request.createInputConnection(info), info,
                     { ready && owner == currentOwner },
-                    { vm.addAttachments(owner, listOf(it)) })
+                    { enqueue(listOf(it)) })
             })
         }
     }
@@ -57,7 +60,7 @@ internal fun RemoteImagePaste(
                     val uri = item.imageUri(resolver, advertised) ?: return@consume false
                     images.add(uri)
                 }
-                if (images.isNotEmpty()) vm.addAttachments(owner, images)
+                if (images.isNotEmpty()) enqueue(images)
                 return remaining
             }
         }

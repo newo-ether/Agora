@@ -82,6 +82,15 @@ private class RemoteHistoryFrame(
     val loadToolImage: suspend (String, String) -> ToolImageAttachment,
 )
 
+internal fun RemoteState.isAnsweringForHaptics(body: ChatMessage?): Boolean {
+    val live = runtime ?: return false
+    val tail = messageGroups.lastOrNull()?.stub ?: return false
+    return hydrationEnabled && verifiedSessionAccess && !error && live.isRunning &&
+        !live.compacting && live.question == null && live.activeTurnId != null &&
+        tail.runId == live.activeTurnId && tail.status == MessageStatus.SENDING &&
+        body != null && body.id == tail.id && body.runId == tail.runId && body.isAnsweringForHaptics()
+}
+
 private val exitingHistory = Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
@@ -139,7 +148,10 @@ internal fun RemoteConversation(
     if (showPermissions && session.parentId.isNullOrBlank() && session.returnTo == null) {
         val target = state.accessOwner
         RemotePermissionSheet(selectedPermission, { showPermissions = false }) {
-            if (vm.state.value.accessOwner == target) vm.desktopControl(it)
+            if (vm.state.value.accessOwner == target && vm.state.value.canEditPermission) {
+                haptics.selection()
+                vm.desktopControl(it)
+            }
         }
     }
     var activeMenu by remember(owner) { mutableStateOf<String?>(null) }
@@ -148,6 +160,9 @@ internal fun RemoteConversation(
     var lastToolsDismissTime by remember(owner) { mutableLongStateOf(0L) }
     var showThinkingSheet by remember(owner) { mutableStateOf(false) }
     var showOpenAiServiceTierSheet by remember(owner) { mutableStateOf(false) }
+    val uncovered = active && chatWindow.isWindowFocused && activeMenu == null &&
+        !showPermissions && !showThinkingSheet && !showOpenAiServiceTierSheet
+    val visibleHaptics by rememberUpdatedState(haptics.takeIf { uncovered })
     val effortChoices = state.effortChoices
     val tierChoices = state.settingsModel?.serviceTiers.orEmpty()
     val ultraFastLabel = stringResource(R.string.openai_service_tier_ultrafast)
@@ -192,8 +207,7 @@ internal fun RemoteConversation(
                 field.edit { replace(0, length, "") }
             }
             expanded = false
-            if (chatWindow.isWindowFocused && activeMenu == null &&
-                !showThinkingSheet && !showOpenAiServiceTierSheet) haptics.confirm()
+            visibleHaptics?.confirm()
         }
     }
     // The outgoing LazyColumn can measure rows after a different session is selected.
@@ -256,6 +270,10 @@ internal fun RemoteConversation(
     val topBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
     var initiallyPositioned by remember(owner) { mutableStateOf(state.isDraft) }
     val switching = !initiallyPositioned
+    AnsweringHapticEffect(
+        active = uncovered && !switching && !stopping && state.isAnsweringForHaptics(streaming),
+        haptics = haptics,
+    )
     val showBottomButton by rememberAbsoluteBottomButtonVisible(
         conversationId = owner,
         loadedMessagesConversationId = owner.takeIf { initiallyPositioned },
@@ -296,12 +314,17 @@ internal fun RemoteConversation(
         if (state.hydrationEnabled && !initiallyPositioned) {
             // Measure the actual collapsed rows under the switching cover. Only when
             // both ends fit, admit one bounded batch before revealing the conversation.
-            if (scroll.settleOpenedConversation(messageState) && currentHistoryBoundary.value &&
+            var settled = scroll.settleOpenedConversation(messageState)
+            if (settled && currentHistoryBoundary.value &&
                 !scroll.listState.canScrollForward && vm.state.value.historyCursor != null) {
                 vm.fillOpeningHistory(owner)
-                scroll.settleOpenedConversation(messageState)
+                settled = scroll.settleOpenedConversation(messageState)
             }
             initiallyPositioned = true
+            val latest = vm.state.value
+            if (settled && latest.owner == owner && latest.hydrationEnabled && !latest.error) {
+                visibleHaptics?.confirm()
+            }
         }
     }
     var edgeDrag by remember(owner) { mutableStateOf(false) }
@@ -724,8 +747,10 @@ internal fun RemoteConversation(
                             (if (showStop) state.canStop else state.canSend && (field.text.isNotBlank() || attachments.isNotEmpty())),
                             isBusy = submitting || stopping, showStop = showStop,
                             onBusyShown = { shownBusyAttempt = attempt?.clientId }) {
-                            if (showStop) vm.stop()
-                            else { vm.editDraft(owner, field.text.toString()); vm.send() }
+                            if (showStop) {
+                                haptics.interrupt()
+                                vm.stop()
+                            } else { vm.editDraft(owner, field.text.toString()); vm.send() }
                         }
                         }
                     })
@@ -739,7 +764,10 @@ internal fun RemoteConversation(
         ) {
             com.newoether.agora.ui.components.DialogWindowEdgeToEdge()
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp)) {
-                RemoteThinkingControl(state, thinkingControlEnabled, vm::setThinkingLevel)
+                RemoteThinkingControl(state, thinkingControlEnabled) {
+                    haptics.selection()
+                    vm.setThinkingLevel(it)
+                }
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -751,7 +779,10 @@ internal fun RemoteConversation(
         ) {
             com.newoether.agora.ui.components.DialogWindowEdgeToEdge()
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp)) {
-                RemoteServiceTierControl(state, tierControlEnabled, tierLabels, vm::setServiceTier)
+                RemoteServiceTierControl(state, tierControlEnabled, tierLabels) {
+                    haptics.selection()
+                    vm.setServiceTier(it)
+                }
                 Spacer(Modifier.height(24.dp))
             }
         }

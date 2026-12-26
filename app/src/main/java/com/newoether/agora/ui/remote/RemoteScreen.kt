@@ -56,7 +56,9 @@ import com.newoether.agora.ui.chat.resolveDrawerConversationIndicator
 import com.newoether.agora.ui.components.InfoDialog
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 import com.newoether.agora.ui.motion.MotionAwareLinearProgressIndicator
+import com.newoether.agora.ui.common.AgoraHaptics
 import com.newoether.agora.ui.common.LocalAgoraHaptics
+import com.newoether.agora.ui.common.NoOpAgoraHaptics
 import com.newoether.agora.ui.common.rememberAgoraHaptics
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
@@ -115,14 +117,22 @@ internal fun RemoteOverlay(
         onDispose { lifecycle.removeObserver(observer); remote.setVisible(false) }
     }
     SettingsOverlayHost(visible, onDismiss, onExitFinished = onExitFinished) {
-        val hapticsEnabled by settings.hapticsEnabled.collectAsState(initial = false)
         CompositionLocalProvider(
-            LocalAgoraHaptics provides rememberAgoraHaptics(hapticsEnabled && hapticsActive),
+            LocalAgoraHaptics provides rememberRemoteHaptics(settings, hapticsActive && visible),
             com.newoether.agora.ui.common.LocalSnackbarMessage provides { onMessage(it, null, null) },
         ) {
             RemoteScreen(remote, settings, visible, onDismiss, onMediaClick, onSnackbarOffsetChanged)
         }
     }
+}
+
+@Composable
+internal fun rememberRemoteHaptics(settings: SettingsRepository, presented: Boolean): AgoraHaptics {
+    val preference by settings.hapticsEnabled.collectAsState()
+    val enabled = preference && presented
+    val haptics = rememberAgoraHaptics(enabled)
+    // Changing the provided instance also disposes any active answer texture immediately.
+    return if (enabled) haptics else NoOpAgoraHaptics
 }
 
 @Composable

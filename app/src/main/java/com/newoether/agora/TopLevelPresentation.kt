@@ -40,6 +40,12 @@ internal class TopLevelPresentationState(
         onOwnerChanged(owner)
     }
 
+    /** Keep previews and exiting overlays in charge until their own release callbacks. */
+    fun presentRemoteFromNotification() {
+        if (presentations.isEmpty()) present(TopLevelPresentation.REMOTE)
+        else if (TopLevelPresentation.REMOTE !in presentations) presentations.add(0, TopLevelPresentation.REMOTE)
+    }
+
     /** A stale exiting surface cannot return ownership after a newer surface was presented. */
     fun release(presentation: TopLevelPresentation): Boolean {
         // An underlying surface may finish exiting while a preview still covers it.

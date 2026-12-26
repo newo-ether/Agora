@@ -347,6 +347,17 @@ Already admitted IDs and presentation-page membership remain resident and immuta
 older pages arrive or body caches are evicted. Existing rendered fragments never merge with
 an incoming older fragment. ChatMessage.displayPageId expresses this boundary to the
 canonical MessageList turn builder; ordinary null-boundary grouping remains unchanged.
+Remote shares Chat's Haptic Feedback preference and platform controller. A successful
+opening confirms once after layout settles, including the optional opening fill and
+each parent/child switch. Drafts, page prepends, background refreshes and failed or
+superseded loads do not confirm. Use selection feedback for model, effort, tier,
+permission and admitted attachment batches. Stop uses interruption feedback.
+Only the foreground, uncovered conversation can request Chat's answering texture.
+Its hydrated answer must match the live turn and current tail. Waiting for a reply,
+compact, tool activity, thinking, losing presentation or disabling feedback ends it.
+
+The drag collector follows both the selected conversation and its list. The list
+survives parent/child navigation while each conversation has its own gesture state.
 Automatic history paging must compare the authoritative first message ID with the measured
 index-zero LazyColumn key. Topology publication, scroll-isolated render publication and
 measurement are separate steps; an old layout must not trigger another cursor request.

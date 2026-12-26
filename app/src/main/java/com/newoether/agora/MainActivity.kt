@@ -346,6 +346,7 @@ fun MainNavigation(
         val id = notificationTarget ?: return@LaunchedEffect
         try {
             if (id.startsWith(com.newoether.agora.remote.REMOTE_TARGET)) {
+                topLevelPresentation.presentRemoteFromNotification()
                 showSettings = false
                 showTasks = false
                 showRemote = true

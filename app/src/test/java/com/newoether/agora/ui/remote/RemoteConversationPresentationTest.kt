@@ -13,10 +13,15 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import com.newoether.agora.R
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.model.MessageSegment
+import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.ThinkingSegmentDisplayModes
 import com.newoether.agora.model.ToolCallDisplayModes
 import com.newoether.agora.remote.*
+import com.newoether.agora.ui.common.AgoraHaptics
+import com.newoether.agora.ui.common.LocalAgoraHaptics
+import com.newoether.agora.ui.common.NoOpAgoraHaptics
 import com.newoether.agora.viewmodel.AnimatedScrollRequest
 import io.mockk.every
 import io.mockk.mockk
@@ -24,6 +29,7 @@ import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +55,7 @@ class RemoteConversationPresentationTest {
     private fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id)
 
     private val capsuleMode = MutableStateFlow("grouped")
+    private val feedback = mockk<AgoraHaptics>(relaxed = true)
 
     private fun show() {
         every { vm.state } answers { vmState.apply { value = state } }
@@ -65,8 +72,46 @@ class RemoteConversationPresentationTest {
         every { settings.subagentCapsuleDisplayMode } returns capsuleMode
         compose.setContent {
             MaterialTheme {
-                RemoteConversation(state, vm, settings, true, {}, { _, _ -> })
+                androidx.compose.runtime.CompositionLocalProvider(LocalAgoraHaptics provides feedback) {
+                    RemoteConversation(state, vm, settings, true, {}, { _, _ -> })
+                }
             }
+        }
+    }
+
+    @Test fun feedbackRequiresBothTheLiveSettingAndRemotePresentation() {
+        val enabled = MutableStateFlow(false)
+        every { settings.hapticsEnabled } returns enabled
+        var presented by mutableStateOf(true)
+        var current: AgoraHaptics? = null
+        compose.setContent { current = rememberRemoteHaptics(settings, presented) }
+        compose.runOnIdle { assertTrue(current === NoOpAgoraHaptics); enabled.value = true }
+        compose.runOnIdle { assertTrue(current !== NoOpAgoraHaptics); presented = false }
+        compose.runOnIdle { assertTrue(current === NoOpAgoraHaptics); presented = true }
+        compose.runOnIdle { assertTrue(current !== NoOpAgoraHaptics); enabled.value = false }
+        compose.runOnIdle { assertTrue(current === NoOpAgoraHaptics) }
+    }
+
+    @Test fun onlyHydratedAnswerFromTheCurrentLiveTurnRequestsTexture() {
+        val answer = ChatMessage(id = "row", runId = "turn", participant = Participant.MODEL,
+            text = "Answer", status = MessageStatus.SENDING)
+        val runtime = RemoteRuntime("active", activeTurnId = "turn")
+        val group = RemoteMessageGroup(answer.copy(text = ""), emptyList())
+        val live = state.copy(session = RemoteSession("parent", "Root", "", 0), draftSessionId = null,
+            runtime = runtime, hydrationEnabled = true, messageGroups = listOf(group))
+        assertTrue(live.isAnsweringForHaptics(answer))
+        assertFalse(live.isAnsweringForHaptics(null))
+        assertFalse(live.isAnsweringForHaptics(group.stub))
+        assertFalse(live.isAnsweringForHaptics(answer.copy(runId = "old")))
+        assertFalse(live.isAnsweringForHaptics(answer.copy(id = "old")))
+        assertFalse(live.isAnsweringForHaptics(answer.copy(status = MessageStatus.SUCCESS)))
+        assertFalse(live.copy(hydrationEnabled = false).isAnsweringForHaptics(answer))
+        assertFalse(live.copy(runtime = runtime.copy(status = "idle")).isAnsweringForHaptics(answer))
+        assertFalse(live.copy(runtime = runtime.copy(compacting = true)).isAnsweringForHaptics(answer))
+        assertFalse(live.copy(runtime = runtime.copy(question = RemoteQuestion("req", "turn", emptyList())))
+            .isAnsweringForHaptics(answer))
+        for (phase in listOf("tool", "thought")) {
+            assertFalse(live.isAnsweringForHaptics(answer.copy(segments = listOf(MessageSegment(phase, "active")))))
         }
     }
 
@@ -290,6 +335,7 @@ class RemoteConversationPresentationTest {
                 .performSemanticsAction(SemanticsActions.Dismiss) { it() }
         }
         verify(exactly = 2) { vm.setThinkingLevel("max") }
+        verify(exactly = 2) { feedback.selection() }
     }
 
     @Test fun cliNativeNameAndEffortChoicesSurviveTheSessionCapabilityFence() {
@@ -310,6 +356,7 @@ class RemoteConversationPresentationTest {
         compose.onNodeWithText("GPT 6.1 Sol").assertIsDisplayed().performClick()
         compose.onAllNodesWithText("GPT 6.1 Sol").onLast().assertIsEnabled().performClick()
         verify(exactly = 1) { vm.setModel("gpt-6.1-sol") }
+        verify(exactly = 1) { feedback.selection() }
         compose.onNodeWithContentDescription(text(R.string.tools)).performClick()
         compose.onNodeWithText(text(R.string.thinking)).assertIsEnabled().performClick()
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
@@ -395,6 +442,7 @@ class RemoteConversationPresentationTest {
                 .performSemanticsAction(SemanticsActions.Dismiss) { it() }
         }
         verify(exactly = 2) { vm.setServiceTier("fast") }
+        verify(exactly = 2) { feedback.selection() }
     }
 
     @Test fun bothClaudeSourcesHideServiceTierAndAllowEffortWhileActive() {
@@ -494,13 +542,21 @@ class RemoteConversationPresentationTest {
         }
         state = state.copy(session = parent, draftSessionId = null, hydrationEnabled = true,
             runtime = RemoteRuntime("idle"), messageGroups = rows, historyCursor = "older")
+        val openings = mutableListOf<String?>()
+        every { feedback.confirm() } answers { openings.add(state.session?.id); Unit }
+        fun settle() {
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(1000)
+            compose.waitForIdle()
+        }
         show()
-        compose.mainClock.advanceTimeBy(1000)
+        settle()
         compose.runOnIdle { state = state.copy(session = child, messageGroups = rows.takeLast(1), historyCursor = null) }
-        compose.mainClock.advanceTimeBy(1000)
+        settle()
         compose.runOnIdle { state = state.copy(session = parent, messageGroups = rows, historyCursor = "older") }
-        compose.mainClock.advanceTimeBy(1000)
+        settle()
         val list = compose.onNode(hasScrollToIndexAction())
+        assertEquals(listOf("parent", "child", "parent"), openings)
         list.performScrollToIndex(0)
         compose.waitForIdle()
         verify(exactly = 0) { vm.loadMore() }
@@ -511,7 +567,22 @@ class RemoteConversationPresentationTest {
         }
         compose.waitForIdle()
         verify(exactly = 1) { vm.loadMore() }
+        val anchor = compose.onNodeWithText("History 1", useUnmergedTree = true)
+        val top = anchor.assertIsDisplayed().getUnclippedBoundsInRoot().top
+        val earlier = ChatMessage(id = "earlier", text = "Earlier page", participant = Participant.USER)
+        every { vm.observeMessage(any(), earlier.id) } returns flowOf(earlier)
+        every { vm.cachedMessage(any(), earlier.id) } returns earlier
+        compose.runOnIdle {
+            state = state.copy(messageGroups = listOf(RemoteMessageGroup(earlier, emptyList())) + rows,
+                historyCursor = "oldest")
+        }
+        settle()
+        assertEquals(top, anchor.getUnclippedBoundsInRoot().top)
+        verify(exactly = 1) { vm.loadMore() }
+        verify(exactly = 3) { feedback.confirm() }
         list.performTouchInput { up() }
+        list.performScrollToIndex(0)
+        compose.onNodeWithText("Earlier page", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun plusCrossfadesTheOriginalHistoryIntoOneNewDraftWithoutReplacingTheComposer() {

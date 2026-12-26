@@ -6,6 +6,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TopLevelPresentationStateTest {
+    @Test fun notificationOwnsRemoteFeedbackOnlyWhenUncovered() {
+        val state = TopLevelPresentationState()
+        state.presentRemoteFromNotification()
+        assertEquals(TopLevelPresentation.REMOTE, state.owner)
+        state.release(TopLevelPresentation.REMOTE)
+        state.present(TopLevelPresentation.SETTINGS)
+        state.present(TopLevelPresentation.MEDIA_PREVIEW)
+        repeat(2) { state.presentRemoteFromNotification() }
+        state.release(TopLevelPresentation.SETTINGS)
+        assertEquals(TopLevelPresentation.MEDIA_PREVIEW, state.owner)
+        state.release(TopLevelPresentation.MEDIA_PREVIEW)
+        assertEquals(TopLevelPresentation.REMOTE, state.owner)
+        state.release(TopLevelPresentation.REMOTE)
+        assertEquals(TopLevelPresentation.CHAT, state.owner)
+    }
+
     @Test
     fun presentingChatWhileAlreadyVisibleDoesNotAddAnOverlay() {
         val owners = mutableListOf<TopLevelPresentation>()

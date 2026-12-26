@@ -397,11 +397,11 @@ internal fun answeringHapticEligible(
     presentation: com.newoether.agora.TopLevelPresentation,
 ): Boolean = presentation == com.newoether.agora.TopLevelPresentation.CHAT &&
     snapshot.isLoading && snapshot.isGenerating &&
-    snapshot.streamingMessage?.let { message ->
-        !message.isContextCompact() &&
-            message.participant == Participant.MODEL &&
-            message.status == MessageStatus.SENDING && message.hasActiveAnswerSegment()
-    } == true
+    snapshot.streamingMessage?.isAnsweringForHaptics() == true
+
+internal fun ChatMessage.isAnsweringForHaptics(): Boolean =
+    !isContextCompact() && participant == Participant.MODEL &&
+        status == MessageStatus.SENDING && hasActiveAnswerSegment()
 
 @Composable
 internal fun AnsweringHapticEffect(
@@ -410,13 +410,17 @@ internal fun AnsweringHapticEffect(
     hapticsEnabled: Boolean,
     haptics: com.newoether.agora.ui.common.AgoraHaptics,
 ) {
-    val answeringHapticActive = answeringHapticEligible(
-        generationSnapshot,
-        topLevelPresentation,
+    AnsweringHapticEffect(
+        active = hapticsEnabled && answeringHapticEligible(generationSnapshot, topLevelPresentation),
+        haptics = haptics,
     )
+}
+
+@Composable
+internal fun AnsweringHapticEffect(active: Boolean, haptics: AgoraHaptics) {
     val appInForeground by com.newoether.agora.service.AppForegroundTracker.foreground.collectAsState()
-    DisposableEffect(answeringHapticActive, hapticsEnabled, appInForeground, haptics) {
-        if (answeringHapticActive && hapticsEnabled && appInForeground) {
+    DisposableEffect(active, appInForeground, haptics) {
+        if (active && appInForeground) {
             haptics.startAnsweringTexture()
         }
         onDispose {
