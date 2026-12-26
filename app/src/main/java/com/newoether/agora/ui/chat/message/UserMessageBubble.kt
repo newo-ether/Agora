@@ -197,6 +197,7 @@ internal fun UserMessageBubble(
     onShowDelete: () -> Unit,
     searchHighlight: SearchHighlightSpec?,
     allowMutations: Boolean = true,
+    allowDelete: Boolean = allowMutations,
     onLayoutMutationStarted: (String) -> Unit = {},
     onLayoutMutationSettled: (String) -> Unit = {},
 ) {
@@ -480,7 +481,7 @@ internal fun UserMessageBubble(
                     },
                     leadingIcon = { Icon(Icons.Rounded.Info, null) },
                 )
-                if (allowMutations) AgoraDropdownMenuItem(
+                if (allowDelete) AgoraDropdownMenuItem(
                     text = {
                         Text(
                             stringResource(R.string.delete),

@@ -115,7 +115,7 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
             source = reply,
             text = if (segments == null) reply?.askUserReadableText() ?: userText else answerText.toString(),
             participant = if (first.role == "user") Participant.USER else Participant.MODEL,
-            timestamp = first.timestamp ?: 0L, modelName = "Codex", runId = first.turnId,
+            timestamp = first.timestamp ?: 0L, modelName = first.modelName ?: "Codex", runId = first.turnId,
             segments = segments, markdownImages = inlineImages,
             status = if (segments?.any { it.type == "error" } == true) MessageStatus.ERROR else MessageStatus.SUCCESS,
         ))

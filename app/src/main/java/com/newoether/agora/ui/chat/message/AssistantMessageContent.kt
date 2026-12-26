@@ -81,6 +81,7 @@ internal fun AssistantMessageContent(
     isRegenerationExiting: Boolean,
     isEditingAllowed: Boolean,
     showActions: Boolean,
+    permissions: com.newoether.agora.ui.chat.MessagePermissions? = null,
     includeOuterSpacing: Boolean = true,
     actionCopyText: String?,
     showBranchSelector: Boolean,
@@ -154,7 +155,7 @@ internal fun AssistantMessageContent(
     val regenerationActionsExiting = regenerateRequested || isRegenerationExiting
     val actionAvailability = assistantActionAvailability(
         isStreaming = isStreaming,
-        isLoading = isLoading,
+        isLoading = isLoading || permissions?.pending == true,
         regenerateRequested = regenerationActionsExiting,
     )
     val sourcesSummaryVisible = citationSummaryVisible(
@@ -604,10 +605,10 @@ internal fun AssistantMessageContent(
                                 )
                             }
                         }
-                        IconButton(
+                        if (permissions?.regenerate != false) IconButton(
                             onClick = {
                                 if (onRegenerate(message.id)) {
-                                    regenerateRequested = true
+                                    regenerateRequested = permissions == null
                                     showMenu = false
                                 }
                             },
@@ -623,7 +624,7 @@ internal fun AssistantMessageContent(
                                 tint = terminalActionTint,
                             )
                         }
-                        IconButton(
+                        if (permissions?.fork != false) IconButton(
                             onClick = onFork,
                             enabled = actionAvailability.terminalEnabled,
                             modifier = Modifier
@@ -717,7 +718,7 @@ internal fun AssistantMessageContent(
                                     enabled = actionAvailability.informationEnabled,
                                     leadingIcon = { Icon(Icons.Rounded.Info, null) },
                                 )
-                                AgoraDropdownMenuItem(
+                                if (permissions?.delete != false) AgoraDropdownMenuItem(
                                     text = {
                                         Text(
                                             stringResource(R.string.delete),

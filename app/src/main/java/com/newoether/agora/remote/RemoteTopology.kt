@@ -19,6 +19,8 @@ internal data class RemoteMessageNode(
     val error: Boolean = false,
     val phase: String? = null,
     val compaction: String? = null,
+    val actions: RemoteMessageActions? = null,
+    val modelName: String? = null,
     @kotlinx.serialization.Transient val displayPageId: String? = null,
     @kotlinx.serialization.Transient val displayGroupId: String? = null,
     @kotlinx.serialization.Transient val pageCursor: String? = null,
@@ -107,7 +109,7 @@ internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: Remo
                 it.displayPageId == first.displayPageId
             }?.id, text = "",
             participant = if (first.role == "user") Participant.USER else Participant.MODEL,
-            timestamp = first.timestamp ?: 0L, modelName = "Codex", runId = first.turnId,
+            timestamp = first.timestamp ?: 0L, modelName = first.modelName ?: "Codex", runId = first.turnId,
             displayPageId = first.displayPageId,
             startsWithActivity = start?.isActivity(hasFinal) == true,
             endsWithActivity = end?.isActivity(hasFinal) == true,

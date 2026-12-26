@@ -436,6 +436,23 @@ internal class FiloClient(
         require(json.decodeFromString<Map<String, Boolean>>(response)["accepted"] == true)
     }
 
+    suspend fun messageAction(id: String, grant: RemoteMessageActions, action: String, text: String?): RemoteMessageActionReceipt {
+        require(accessPath?.binding != null && grant.allows(action, text))
+        val body = buildJsonObject {
+            put("messageId", JsonPrimitive(grant.messageId))
+            put("revision", JsonPrimitive(grant.revision))
+            put("action", JsonPrimitive(action))
+            text?.let { put("text", JsonPrimitive(it)) }
+        }.toString()
+        if (body.toByteArray(Charsets.UTF_8).size > 65536) throw FiloInputException()
+        return json.decodeFromString<RemoteMessageActionReceipt>(
+            request("v1/sessions/${sessionId(id)}/message-action", body = body)
+        ).also {
+            require(it.accepted && (action == "fork") == !it.sessionId.isNullOrBlank() && it.sessionId != id &&
+                (action == "regenerate" || action == "edit") == !it.turnId.isNullOrBlank())
+        }
+    }
+
     suspend fun answer(id: String, reply: RemoteQuestionReply) {
         request("v1/sessions/${sessionId(id)}/answer", body = json.encodeToString(reply))
     }

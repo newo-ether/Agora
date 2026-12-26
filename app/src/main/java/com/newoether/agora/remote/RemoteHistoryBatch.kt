@@ -82,3 +82,46 @@ internal suspend fun FiloClient.changeArchive(session: RemoteSession, restore: B
     archiveSession(session.id)
     return null
 }
+
+/**
+ * A branch edit can replace every ID, including the first user bubble. Once the
+ * owner switches paths, a disjoint older branch is never a prefix of this one.
+ * Renew row grants for the loaded window when its native graph revision changes.
+ */
+internal class RemoteHistoryWindow(
+    val pages: List<RemoteConversationPage>,
+    val replace: Boolean,
+) {
+    fun applyTo(previous: List<RemoteMessageNode>): List<RemoteMessageNode> {
+        if (replace) {
+            val rows = combinedHistory(pages).nodes
+            val incoming = rows.mapTo(hashSetOf()) { it.id }
+            return admitRemoteNodes(previous.filter { it.id in incoming }, rows)
+        }
+        return pages.asReversed().fold(previous) { nodes, chunk -> admitRemoteNodes(nodes, chunk.nodes) }
+    }
+}
+
+internal suspend fun liveHistoryWindow(
+    previous: List<RemoteMessageNode>,
+    latest: RemoteConversationPage,
+    branches: Boolean,
+    fetch: suspend (String) -> RemoteConversationPage,
+): RemoteHistoryWindow {
+    val pages = mutableListOf(latest)
+    if (previous.isEmpty()) return RemoteHistoryWindow(pages, true)
+    val old = previous.associateBy { it.id }
+    val replace = branches && (latest.nextCursor == null || latest.nodes.none { it.id in old } ||
+        latest.nodes.any { it.actions != null && it.actions != old[it.id]?.actions })
+    var count = latest.nodes.size
+    val cursors = mutableSetOf<String>()
+    while (if (replace) count < previous.size && pages.last().nodes.isNotEmpty() && pages.last().nodes.none { it.id == previous.first().id }
+        else pages.last().nodes.none { it.id in old }) {
+        val key = pages.last().nextCursor ?: break
+        require(cursors.add(key)) { "Filo history cursor did not advance" }
+        val older = fetch(key)
+        pages += older
+        count += older.nodes.size
+    }
+    return RemoteHistoryWindow(pages, replace)
+}

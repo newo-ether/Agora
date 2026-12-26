@@ -493,29 +493,20 @@ internal class RemoteViewModel(
         if (generation != epoch || state.value.session?.id != sessionId) return
         val admittedOwner = state.value.withPageAccess(page.access).owner ?: return
         val settingsVersion = settingsMutation.snapshotVersion()
-        val old = state.value.nodes
-        val oldIds = old.mapTo(HashSet()) { it.id }
         val owner = state.value.owner ?: return
-        val incoming = mutableListOf(cachePage(payloadOwner(owner), page, live = true))
-        var cursor = page.nextCursor
-        val cursors = mutableSetOf<String>()
-        // Opening publishes exactly the latest packet; only live updates bridge existing history.
-        while (old.isNotEmpty() && cursor != null && incoming.last().nodes.none { it.id in oldIds }) {
-            require(cursors.add(cursor)) { "Filo history cursor did not advance" }
+        val window = liveHistoryWindow(state.value.nodes, cachePage(payloadOwner(owner), page, live = true),
+            state.value.withPageAccess(page.access).controls.messageActions) { cursor ->
             val raw = client.conversation(sessionId, cursor)
-            if (generation != epoch) return
-            val older = cachePage(payloadOwner(owner), raw, live = false)
-            incoming += older
-            cursor = older.nextCursor
+            if (generation != epoch) throw CancellationException()
+            cachePage(payloadOwner(owner), raw, live = false)
         }
         if (generation != epoch) return
         historyMutation.withLock {
             if (generation != epoch) return
-            var nodes = state.value.nodes
-            for (chunk in incoming.asReversed()) nodes = admitRemoteNodes(nodes, chunk.nodes)
+            val nodes = window.applyTo(state.value.nodes)
             val runtime = page.runtime?.takeUnless { it.compacting && (!controlReady || !state.value.withPageAccess(page.access).verifiedSessionAccess) }
             val groups = projectRemoteTopology(nodes, runtime)
-            for (chunk in incoming.asReversed()) hydration.accept(payloadOwner(owner), chunk, groups, live = false)
+            for (chunk in window.pages.asReversed()) hydration.accept(payloadOwner(owner), chunk, groups, live = false)
             if (generation != epoch) return
             // History hydration can suspend. Publish the grant and its runtime together,
             // so the composer cannot steer with a binding from a different snapshot.
@@ -532,7 +523,7 @@ internal class RemoteViewModel(
             if (acceptsSettings && !confirmedSettings) settingsMutation.observeRuntime(admitted, nativeRuntime)
             mutableState.value = admitted.copy(
                 nodes = nodes, messageGroups = groups, hydrationEnabled = visible,
-                historyCursor = if (old.isEmpty()) incoming.last().nextCursor else state.value.historyCursor,
+                historyCursor = if (window.replace) window.pages.last().nextCursor else state.value.historyCursor,
                 queued = page.queued, loading = false, failure = null,
                 session = admitted.session?.let { it.copy(title = nativeRuntime?.title ?: it.title, agents = page.agents ?: it.agents) },
                 sessions = state.value.sessions.map { current ->
@@ -666,6 +657,9 @@ internal class RemoteViewModel(
     fun setServiceTier(tier: String?) = settingsMutation.setServiceTier(tier)
     fun answer(owner: String, reply: RemoteQuestionReply) = controls.answer(owner, reply)
     fun desktopControl(mode: String?) = if (mode == null) controls.compact(::refresh) else settingsMutation.setPermission(mode)
+    fun messageAction(owner: String, row: String, grant: RemoteMessageActions, action: String,
+        text: String? = null, done: (Boolean) -> Unit = {}) =
+        controls.messageAction(owner, row, grant, action, text, ::refresh, ::selectSession, done)
     fun stop() {
         val snapshot = state.value
         val session = snapshot.session ?: return

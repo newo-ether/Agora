@@ -132,6 +132,7 @@ internal fun MessageItem(
     onCancelEdit: () -> Unit = {},
     showActions: Boolean = true,
     readOnlyActions: Boolean = false,
+    permissions: com.newoether.agora.ui.chat.MessagePermissions? = null,
     actionCopyText: String? = message.text,
     showBranchSelector: Boolean = true,
     branchIndex: Int = 0,
@@ -180,10 +181,11 @@ internal fun MessageItem(
     }
     var showInfoDialog by remember { mutableStateOf(false) }
     var showUserTextSelection by remember(message.id) { mutableStateOf(false) }
-    var pendingDelete by remember(message.id) { mutableStateOf<PendingMessageDeletion?>(null) }
-    var confirmedDelete by remember(message.id) { mutableStateOf<PendingMessageDeletion?>(null) }
+    var pendingDelete by remember(message.id, permissions?.revision) { mutableStateOf<PendingMessageDeletion?>(null) }
+    var confirmedDelete by remember(message.id, permissions?.revision) { mutableStateOf<PendingMessageDeletion?>(null) }
     val onShowDelete = {
-        pendingDelete = PendingMessageDeletion(
+        pendingDelete = if (permissions != null) PendingMessageDeletion(deleteTargetMessageId, false, emptySet())
+        else PendingMessageDeletion(
             messages = conversationMessages(),
             targetMessageId = deleteTargetMessageId,
             compactOnly = message.isContextCompact(),
@@ -225,7 +227,7 @@ internal fun MessageItem(
     }
 
     pendingDelete?.let { pending ->
-        val target = com.newoether.agora.ui.chat.rememberDeleteTarget(conversationId) {
+        val target = com.newoether.agora.ui.chat.rememberDeleteTarget(conversationId.takeIf { permissions == null }) {
             pendingDelete = null
         } ?: return@let
         // Removing even the last visible shared branch must leave its root available for unseen siblings.
@@ -404,10 +406,11 @@ internal fun MessageItem(
                         contextAlpha = contextAlpha,
                         isEditing = isEditing,
                         sizeAnimationReady = userBubbleSizeAnimationReady,
-                        isLoading = isLoading,
+                        isLoading = isLoading || permissions?.pending == true,
                         isEditingAllowed = isEditingAllowed,
                         showActions = showActions || readOnlyActions,
-                        allowMutations = !readOnlyActions,
+                        allowMutations = permissions?.edit ?: !readOnlyActions,
+                        allowDelete = permissions?.delete ?: !readOnlyActions,
                         actionCopyText = displayActionCopyText,
                         showBranchSelector = showBranchSelector,
                         branchIndex = branchIndex,
@@ -439,6 +442,7 @@ internal fun MessageItem(
                         isRegenerationExiting = isRegenerationExiting,
                         isEditingAllowed = isEditingAllowed,
                         showActions = showActions,
+                        permissions = permissions,
                         actionCopyText = displayActionCopyText,
                         showBranchSelector = showBranchSelector,
                         toolCallDisplayMode = toolCallDisplayMode,

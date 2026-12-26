@@ -80,6 +80,7 @@ internal fun MessageList(
     userScrollEnabled: Boolean = true,
     overscrollEffect: OverscrollEffect? = rememberOverscrollEffect(),
     messageActionsEnabled: Boolean = true,
+    externalActions: ExternalMessageActions? = null,
     readOnlyActions: Boolean = false,
     isLoading: Boolean = false,
     isCompacting: Boolean = false, compactPreview: StateFlow<String>? = null,
@@ -493,8 +494,9 @@ internal fun MessageList(
         // transparent old answer. Retain its exact presentation until the branch-replacement
         // handoff releases that composition, otherwise the action row is conditionally removed instead
         // of participating in the fade.
-        val presentation =
-            runPresentation[message.id] ?: retainedBranchReplacementPresentations[message.id]
+        val local = runPresentation[message.id] ?: retainedBranchReplacementPresentations[message.id]
+        val permissions = externalActions?.permissions?.invoke(message.id)
+        val presentation = permissions?.project(message.id, local) ?: local
         val animateLifecycleEntrance =
             !isRetainedBranchReplacementExit &&
             message.id != regenerationTransition?.targetUserMessageId &&
@@ -542,7 +544,7 @@ internal fun MessageList(
                     pendingEditMessageId = id
                     mutationScope.launch {
                         val accepted = try {
-                            onEditMessage(id, text)
+                            (externalActions?.edit ?: onEditMessage)(id, text)
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
@@ -573,7 +575,7 @@ internal fun MessageList(
                 isCompacting = isCompacting,
             ),
             isRegenerationExiting = message.id in branchReplacementExitIds,
-            isEditingAllowed = messageActionsEnabled && !isRetainedBranchReplacementExit &&
+            isEditingAllowed = messageActionsEnabled && permissions?.pending != true && !isRetainedBranchReplacementExit &&
                 !selectionMode &&
                 (editingMessageId == null || editingMessageId == message.id) &&
                 !isLoading,
@@ -598,6 +600,7 @@ internal fun MessageList(
             onCancelEdit = { editingMessageId = null },
             showActions = messageActionsEnabled && !selectionMode && presentation?.showActions == true,
             readOnlyActions = readOnlyActions && !selectionMode,
+            permissions = permissions,
             actionCopyText = presentation
                 ?.takeIf { it.showActions }
                 ?.let {
@@ -614,19 +617,19 @@ internal fun MessageList(
             onSwitchBranch = { direction ->
                 val anchorId = presentation?.branchAnchorMessageId
                 if (anchorId != null) {
-                    onSwitchBranch(
+                    if (externalActions != null) externalActions.switch(message.id, direction) else onSwitchBranch(
                         presentation.branchAnchorParentId,
                         anchorId,
                         direction,
                     )
                 }
             },
-            onRegenerate = onRegenerate,
-            onFork = onFork,
-            onShare = onShare,
+            onRegenerate = externalActions?.regenerate ?: onRegenerate,
+            onFork = externalActions?.fork ?: onFork,
+            onShare = if (externalActions == null) onShare else ({ _ -> externalActions.share(message) }),
             onRecompact = onRecompact,
             deleteTargetMessageId = deleteTargetMessageId,
-            onDelete = onDelete,
+            onDelete = externalActions?.delete ?: onDelete,
             conversationMessages = { allMessages.list },
             onDeleteConversation = onDeleteConversation,
             onMediaClick = onMediaClick,

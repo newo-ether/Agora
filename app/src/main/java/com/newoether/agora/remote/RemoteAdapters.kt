@@ -26,9 +26,11 @@ internal data class RemoteControls(
     val permission: Boolean = false,
     val answer: Boolean = false,
     val restore: Boolean = false,
+    val messageActions: Boolean = false,
 ) {
     fun intersect(other: RemoteControls) = RemoteControls(compact && other.compact,
-        permission && other.permission, answer && other.answer, restore && other.restore)
+        permission && other.permission, answer && other.answer, restore && other.restore,
+        messageActions && other.messageActions)
 }
 
 /** Authenticated protocol-2 discovery; absent capabilities never grant a native operation. */

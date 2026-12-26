@@ -1,5 +1,6 @@
 package com.newoether.agora.remote
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -47,10 +48,49 @@ class FiloNativeClientLiveTest {
             val more = chat.conversation(row.id, cursor)
             assertNotEquals(cursor, more.nextCursor)
         }
+        if (System.getenv("FILO_TEST_NATIVE_ACTIONS") == "1") {
+            require(owner == "agora-desktop" && System.getenv("FILO_TEST_NATIVE_DISPOSABLE") == "1")
+            require(access.capabilities.controls?.messageActions == true)
+            val fork = chat.messageAction(row.id, page.action("assistant"), "fork", null)
+            val fresh = client.sessions().sessions.single { it.id == fork.sessionId }
+            val binding = requireNotNull(fresh.access)
+            val replica = root.scoped(RemoteAccessPath(info.id, binding.binding, binding.nativeScopeId))
+            exerciseFork(replica, fresh.id)
+        }
         if (access.capabilities.live) {
             val initial = withTimeout(25000L) { chat.events(row.id).first() }
             assertEquals(access.binding, initial.access?.binding)
             assertTrue(initial.nodes.isNotEmpty())
         }
+    }
+
+    private fun RemoteConversationPage.action(role: String) =
+        nodes.last { it.role == role && it.actions != null }.actions!!
+
+    // Mutate only the new disposable fork. This also checks the original binding survives the edits.
+    private suspend fun exerciseFork(chat: FiloClient, id: String) {
+        suspend fun apply(role: String, name: String, text: String? = null): RemoteConversationPage {
+            val grant = chat.conversation(id).action(role)
+            val receipt = chat.messageAction(id, grant, name, text)
+            return withTimeout(60000) {
+                var result = chat.conversation(id)
+                while (result.runtime?.isRunning == true ||
+                    (receipt.turnId != null && result.runtime?.completedTurnId != receipt.turnId)) {
+                    delay(400)
+                    result = chat.conversation(id)
+                }
+                result
+            }
+        }
+        val original = chat.conversation(id).action("assistant")
+        val replacement = apply("assistant", "regenerate").action("assistant")
+        assertEquals(2, replacement.branchCount)
+        assertNotEquals(original.messageId, replacement.messageId)
+        assertEquals(original.messageId, apply("assistant", "previous").action("assistant").messageId)
+        assertEquals(replacement.messageId, apply("assistant", "next").action("assistant").messageId)
+        val edited = apply("user", "edit", "Reply with FILO_EDIT_OK only")
+        assertEquals(2, edited.action("user").branchCount)
+        assertTrue(edited.messages.any { it.role == "assistant" && "FILO_EDIT_OK" in it.text })
+        assertEquals(replacement.messageId, apply("user", "delete").action("assistant").messageId)
     }
 }

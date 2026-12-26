@@ -106,6 +106,7 @@ internal fun RemoteConversation(
 ) {
     val owner = state.owner ?: return
     val payloadOwner = state.payloadOwner ?: return
+    val actions = rememberRemoteMessageActions(state, vm)
     val playback = rememberRemotePlayback(state.accessOwner ?: payloadOwner)
     val session = state.session ?: return
     val connectionStatus = state.remoteConnectionStatus()
@@ -422,7 +423,9 @@ internal fun RemoteConversation(
                             com.newoether.agora.ui.chat.message.LocalToolDetailLoader provides { vm.loadToolDetail(payloadOwner, it) }) {
                             MessageList(messages = StableMessageList(frame.rows), allMessages = StableMessageList(frame.messages),
                                 authoritativeMessages = StableMessageList(frame.messages), conversationId = frame.owner,
-                                state = frame.scroll.listState, overscrollEffect = historyOverscroll, onMediaClick = onMediaClick, messageActionsEnabled = false, readOnlyActions = true, parseInlineDollarMath = inlineMath,
+                                state = frame.scroll.listState, overscrollEffect = historyOverscroll, onMediaClick = onMediaClick,
+                                messageActionsEnabled = actions != null && frame.owner == owner, readOnlyActions = true,
+                                externalActions = actions?.takeIf { frame.owner == owner }, parseInlineDollarMath = inlineMath,
                                 autoWrapCodeBlocks = autoWrapCodeBlocks,
                                 isLoading = frame.loading, isSwitching = frame.switching, streamingMessage = frame.streaming,
                                 isCompacting = frame.streaming?.isContextCompact() == true,

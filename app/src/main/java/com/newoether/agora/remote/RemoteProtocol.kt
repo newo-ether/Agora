@@ -41,6 +41,8 @@ internal data class RemoteMessage(
     val attachmentNames: List<String> = emptyList(),
     val phase: String? = null,
     val artifacts: List<RemoteArtifact> = emptyList(),
+    val actions: RemoteMessageActions? = null,
+    val modelName: String? = null,
 )
 @Serializable
 internal data class RemoteArtifact(val name: String, val mime: String, val inlineLink: String? = null)

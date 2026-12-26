@@ -58,12 +58,35 @@ internal class RemoteControl(
         run(snapshot = state) { it.answer(session.id, reply) }
     }
 
+    fun messageAction(
+        owner: String, rowId: String, grant: RemoteMessageActions, action: String, text: String?,
+        refresh: () -> Unit, open: (RemoteSession) -> Unit, done: (Boolean) -> Unit,
+    ): Boolean {
+        val snapshot = mutableState.value
+        val id = snapshot.session?.id ?: return false
+        if (!snapshot.admitsMessageAction(owner, rowId, grant) || !grant.allows(action, text)) return false
+        val selected = selectionEpoch()
+        var fork: RemoteSession? = null
+        return run(snapshot, finished = { accepted ->
+            val current = selected == selectionEpoch() && owner == mutableState.value.accessOwner
+            done(accepted && current)
+            if (accepted && current) fork?.let(open) ?: refresh()
+        }) { client ->
+            val result = client.messageAction(id, grant, action, text)
+            if (selected != selectionEpoch() || owner != mutableState.value.accessOwner) return@run
+            result.sessionId?.let { created ->
+                fork = client.sessions().sessions.firstOrNull { it.id == created }
+                    ?: RemoteSession(created, "", "", 0L, access = client.conversation(created).access)
+            }
+        }
+    }
+
     fun run(
         snapshot: RemoteState = mutableState.value, stoppingTurnId: String? = null,
-        clientOverride: FiloClient? = null, operation: suspend (FiloClient) -> Unit,
-    ) {
-        if (snapshot.controlling || snapshot.controlPending || snapshot.isStopping || settingsConflict(snapshot)) return
-        val client = clientOverride ?: clientFor(snapshot) ?: return
+        clientOverride: FiloClient? = null, finished: (Boolean) -> Unit = {}, operation: suspend (FiloClient) -> Unit,
+    ): Boolean {
+        if (snapshot.controlling || snapshot.controlPending || snapshot.isStopping || settingsConflict(snapshot)) return false
+        val client = clientOverride ?: clientFor(snapshot) ?: return false
         val selected = selectionEpoch()
         val owner = snapshot.owner
         if (owner != null && stoppingTurnId != null) stops[owner] = Stop(snapshot.confirmationPath, stoppingTurnId, selected)
@@ -101,7 +124,9 @@ internal class RemoteControl(
                         stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
                     settle()
                 }
+                finished(succeeded)
             }
         }
+        return true
     }
 }
