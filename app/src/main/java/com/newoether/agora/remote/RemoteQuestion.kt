@@ -8,7 +8,14 @@ internal data class RemoteQuestion(
     val turnId: String,
     val questions: List<Item>,
     val approval: String? = null,
+    val cancelTurn: Boolean = false,
 ) {
+    fun decision(allow: Boolean) = when {
+        allow -> "allow-once"
+        cancelTurn -> "cancel-turn"
+        else -> "deny"
+    }
+
     @Serializable
     data class Item(
         val id: String,

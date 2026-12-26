@@ -1,4 +1,5 @@
 <resources>
+    <string name="remote_cancel_turn">턴 취소</string>
     <string name="remote_permission">권한</string>
     <string name="remote_ask">물어보기</string>
     <string name="remote_guardian">대신 승인</string>

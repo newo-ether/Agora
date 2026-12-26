@@ -1,4 +1,5 @@
 <resources>
+    <string name="remote_cancel_turn">إلغاء الدور</string>
     <string name="remote_permission">الأذونات</string>
     <string name="remote_ask">طلب الموافقة</string>
     <string name="remote_guardian">الموافقة نيابة عني</string>

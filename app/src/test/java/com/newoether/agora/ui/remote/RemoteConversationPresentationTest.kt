@@ -60,6 +60,7 @@ class RemoteConversationPresentationTest {
         every { settings.toolCallDisplayMode } returns MutableStateFlow(ToolCallDisplayModes.DEFAULT)
         every { settings.thinkingSegmentDisplayMode } returns MutableStateFlow(ThinkingSegmentDisplayModes.DEFAULT)
         every { settings.autoExpandActiveGroup } returns MutableStateFlow(true)
+        every { settings.subagentCapsuleDisplayMode } returns MutableStateFlow("grouped")
         compose.setContent {
             MaterialTheme {
                 RemoteConversation(state, vm, settings, true, {}, { _, _ -> })
@@ -267,6 +268,26 @@ class RemoteConversationPresentationTest {
         compose.onNodeWithText("GPT 6.1 Sol").assertIsDisplayed().performClick()
         compose.onAllNodesWithText("GPT 6.1 Sol").onLast().assertIsEnabled().performClick()
         verify(exactly = 1) { vm.setModel("gpt-6.1-sol") }
+    }
+
+    @Test fun nativeApprovalWithOnlyCancelShowsExplicitOneTimeActions() {
+        val caps = RemoteCapabilities.legacy
+        val source = RemoteAdapter("codex-desktop", "codex", "desktop", "connected",
+            nativeScopeId = "scope", capabilities = caps)
+        val request = com.newoether.agora.remote.RemoteQuestion("req", "turn",
+            listOf(com.newoether.agora.remote.RemoteQuestion.Item("decision", "commandExecution",
+                """{"command":"Write-Output fixture","itemId":"action"}""")), "commandExecution", true)
+        state = state.copy(
+            devices = state.devices.map { it.copy(multiAdapter = true, adapters = listOf(source)) },
+            adapterSelections = mapOf("device" to source.id),
+            session = RemoteSession("native", "", "", 0,
+                access = RemoteSessionAccess("scope", "canonical", "binding", caps)),
+            draftSessionId = null, runtime = RemoteRuntime("active", activeTurnId = "turn", question = request),
+        )
+        show()
+        compose.onNodeWithText(text(R.string.shell_confirm_allow)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.remote_cancel_turn)).assertIsDisplayed().performClick()
+        verify(exactly = 1) { vm.answer(requireNotNull(state.accessOwner), request.reply(mapOf(1L to listOf("cancel-turn")))) }
     }
 
     @Test fun bothCodexSourcesKeepEffortAndTierControlsAvailableWhileActive() {

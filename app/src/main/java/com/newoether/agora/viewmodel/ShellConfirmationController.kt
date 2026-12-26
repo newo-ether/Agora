@@ -62,6 +62,7 @@ class ShellConfirmationController internal constructor(
         /** A phone_claim request: [server] names Phone Use and [summary] is plain text. */
         val phone: Boolean = false,
         val singleUse: Boolean = false,
+        val cancelTurn: Boolean = false,
     )
     val notificationSessionId: String = java.util.UUID.randomUUID().toString()
 

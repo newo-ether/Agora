@@ -68,7 +68,7 @@ internal fun RemoteConversationTools(
                     com.newoether.agora.viewmodel.ShellConfirmationController.PendingShellCommand(
                         id = 1L, server = "Codex Desktop", summary = approvalSummary(prompt.questions.single().question),
                         deferred = kotlinx.coroutines.CompletableDeferred(), conversationId = owner,
-                        singleUse = true,
+                        singleUse = true, cancelTurn = prompt.cancelTurn,
                     )
                 ))
                 else -> emptyList()
@@ -90,7 +90,7 @@ internal fun RemoteConversationTools(
             },
             onSkipQuestion = { if (it == requests.firstOrNull()?.id) submit(QuestionSubmission.SKIP, emptyMap()) },
             onShellDecision = { _, allow, _ ->
-                submit(QuestionSubmission.SEND, mapOf(1L to listOf(if (allow) "allow-once" else "deny")))
+                prompt?.let { submit(QuestionSubmission.SEND, mapOf(1L to listOf(it.decision(allow)))) }
             },
         ) { waiting, revealKey, expanded, expansion, interaction ->
             ConversationToolsRow(

@@ -1,4 +1,5 @@
 <resources>
+    <string name="remote_cancel_turn">Cancelar turno</string>
     <string name="remote_permission">Permissões</string>
     <string name="remote_ask">Perguntar</string>
     <string name="remote_guardian">Aprovar por mim</string>

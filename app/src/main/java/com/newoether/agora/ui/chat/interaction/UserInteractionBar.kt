@@ -358,6 +358,7 @@ internal fun InteractionDeck(
                 Spacer(Modifier.height(6.dp))
                 when (current) {
                     is DeckPage.Shell -> ShellActions(
+                        cancelTurn = current.pending.cancelTurn,
                         onNext = next,
                         onDecision = { allow ->
                             if (active) onShellDecision(
@@ -473,6 +474,7 @@ private fun ShellEditDetail(detail: ShellActionDetail.Edit) {
 
 @Composable
 private fun ShellActions(
+    cancelTurn: Boolean,
     onNext: (() -> Unit)?,
     onDecision: (Boolean) -> Unit,
 ) {
@@ -487,7 +489,7 @@ private fun ShellActions(
             colors = ButtonDefaults.textButtonColors(
                 contentColor = MaterialTheme.colorScheme.error,
             ),
-        ) { Text(stringResource(R.string.shell_confirm_deny)) }
+        ) { Text(stringResource(if (cancelTurn) R.string.remote_cancel_turn else R.string.shell_confirm_deny)) }
         Spacer(Modifier.width(4.dp))
         Button(onClick = { onDecision(true) }) {
             Text(stringResource(R.string.shell_confirm_allow))
