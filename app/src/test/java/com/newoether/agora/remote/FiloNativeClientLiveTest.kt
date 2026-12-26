@@ -48,6 +48,21 @@ class FiloNativeClientLiveTest {
             val more = chat.conversation(row.id, cursor)
             assertNotEquals(cursor, more.nextCursor)
         }
+        if (System.getenv("FILO_TEST_NATIVE_PROMPTS") == "1") {
+            require(owner == "agora-desktop" && System.getenv("FILO_TEST_NATIVE_DISPOSABLE") == "1")
+            val prompt = requireNotNull(page.runtime?.question)
+            assertTrue(prompt.async && prompt.questions.single().allowMultiple)
+            require(prompt.questions.single().question == "FILO_INTEROP_MULTI")
+            assertTrue(page.runtime!!.hasAnswerTarget())
+            chat.answer(row.id, prompt.reply(mapOf(1L to listOf("First", "Second"))))
+            assertNull(chat.conversation(row.id).runtime?.question)
+            val enabled = client.models().single { it.id == "Parity:deepseek-flash" }
+            assertTrue("high" in enabled.reasoningEfforts.orEmpty())
+            chat.updateSettings(row.id, RemoteSettings(enabled.id, effort = "high", updateServiceTier = true))
+            assertEquals("high", chat.conversation(row.id).runtime?.effort)
+            chat.updateSettings(row.id, RemoteSettings(effort = "none"))
+            assertEquals("none", chat.conversation(row.id).runtime?.effort)
+        }
         if (System.getenv("FILO_TEST_NATIVE_ACTIONS") == "1") {
             require(owner == "agora-desktop" && System.getenv("FILO_TEST_NATIVE_DISPOSABLE") == "1")
             require(access.capabilities.controls?.messageActions == true)
@@ -58,6 +73,9 @@ class FiloNativeClientLiveTest {
             exerciseFork(replica, fresh.id)
         }
         if (access.capabilities.live) {
+            val statuses = client.statuses(listOf(row.id))
+            assertEquals(row.id, statuses.single().id)
+            assertNotNull(statuses.single().status)
             val initial = withTimeout(25000L) { chat.events(row.id).first() }
             assertEquals(access.binding, initial.access?.binding)
             assertTrue(initial.nodes.isNotEmpty())

@@ -11,7 +11,7 @@ internal suspend fun watchRemoteAgentStatuses(
 ) {
     val snapshot = state.value
     if (snapshot.accessOwner != owner || !snapshot.verifiedSessionAccess ||
-        snapshot.selectedAdapter.family != "codex") return
+        !snapshot.capabilities.live) return
     val batches = ids.distinct().filter { it != snapshot.session?.id }.chunked(12)
     if (batches.isEmpty()) return
     val client = clientFor(snapshot) ?: return
