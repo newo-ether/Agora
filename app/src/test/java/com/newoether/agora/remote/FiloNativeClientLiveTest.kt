@@ -48,6 +48,31 @@ class FiloNativeClientLiveTest {
             val more = chat.conversation(row.id, cursor)
             assertNotEquals(cursor, more.nextCursor)
         }
+        if (System.getenv("FILO_TEST_NATIVE_DOWNLOAD") == "1") {
+            val user = page.messages.first { it.role == "user" && it.artifacts.isNotEmpty() }
+            val csv = user.artifacts.single { it.name == "filo-probe.csv" }
+            val node = page.nodes.single { it.id == user.id }
+            val ref = com.newoether.agora.model.RemoteFileReference(user.id, node.revision,
+                user.artifacts.indexOf(csv), csv.name, csv.mime)
+            val dir = kotlin.io.path.createTempDirectory("filo-artifact").toFile()
+            try {
+                var received = 0L
+                var total = 0L
+                val cache = RemoteFileCache(this)
+                val downloaded = cache.load(dir, info.id, ref, { _, _ -> }) {
+                    chat.artifact(row.id, ref, dir) { read, size -> received = read; total = size }
+                }
+                assertEquals("answer\n42", downloaded.readText())
+                assertEquals(downloaded.length(), received)
+                assertEquals(received, total)
+                assertEquals(downloaded, RemoteFileCache(this).load(dir, info.id, ref, { _, _ -> }) {
+                    error("second transfer")
+                })
+                assertTrue(downloaded.delete())
+            } finally {
+                dir.delete()
+            }
+        }
         if (System.getenv("FILO_TEST_NATIVE_PROMPTS") == "1") {
             require(owner == "agora-desktop" && System.getenv("FILO_TEST_NATIVE_DISPOSABLE") == "1")
             val prompt = requireNotNull(page.runtime?.question)

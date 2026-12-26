@@ -224,9 +224,7 @@ internal class FiloClient(
             .addQueryParameter("messages", json.encodeToString(listOf(requested))).build()
         val call = readCalls.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build())
         return withContext(Dispatchers.IO) {
-            val extension = ref.name.substringAfterLast('.').lowercase()
-            require(extension in setOf("mp4", "m4v", "mov", "webm", "mp3", "wav", "m4a", "ogg", "flac",
-                "pdf", "pptx", "docx", "xlsx", "csv", "zip", "html"))
+            val extension = ref.downloadExtension()
             dir.mkdirs()
             val file = java.io.File.createTempFile("filo-", ".$extension", dir)
             try {
@@ -239,7 +237,6 @@ internal class FiloClient(
                             ?: error("Invalid artifact media type")
                     val limit = if (extension == "html") 2L shl 20 else 128L shl 20
                     require(response.isSuccessful && (declared == -1L || declared == size))
-                    require(extension != "html" || ref.mime == "text/html")
                     require(size == -1L || size in 1L..limit)
                     response.body.byteStream().use { input ->
                         file.outputStream().use { out ->

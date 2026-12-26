@@ -312,7 +312,14 @@ internal fun UserMessageBubble(
                     horizontalAlignment = Alignment.Start
                 ) {
                     val hasMetaItems = message.attachmentMeta?.items?.isNotEmpty() == true
-                if (message.images.isNotEmpty() || hasMetaItems) {
+                    if (message.remoteFiles.isNotEmpty()) {
+                        MarkdownMediaGalleryHost(message.remoteFiles) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                RemoteFileCards(message.remoteFiles)
+                            }
+                        }
+                    }
+                    if (message.images.isNotEmpty() || hasMetaItems) {
                         val filesDir = LocalContext.current.filesDir
                         val displayItems = remember(message.images, message.attachmentMeta, filesDir) {
                             storedMediaDisplayItems(message, filesDir)

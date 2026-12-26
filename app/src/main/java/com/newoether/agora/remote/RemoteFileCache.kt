@@ -8,6 +8,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
+// A stored text excerpt may have a source filename such as build.gradle.kts.
+// Give the Android viewer the content type of the bytes we actually received.
+internal fun RemoteFileReference.downloadExtension(): String = when (mime) {
+    "text/plain" -> "txt"
+    "application/octet-stream" -> "bin"
+    else -> name.substringAfterLast('.', "").lowercase().also {
+        require(it in setOf("mp4", "m4v", "mov", "webm", "mp3", "wav", "m4a", "ogg", "flac",
+            "pdf", "pptx", "docx", "xlsx", "csv", "zip", "html"))
+        require(it != "html" || mime == "text/html")
+    }
+}
+
 internal typealias RemoteProgress = (Long, Long) -> Unit
 
 internal class RemoteFileAccess(
@@ -46,8 +58,7 @@ internal class RemoteFileCache(private val scope: CoroutineScope, private val bu
 
     private fun target(dir: File, owner: String, ref: RemoteFileReference): File {
         val key = remoteIdentity(owner, ref.messageId, ref.revision, ref.index.toString(), ref.name, ref.mime)
-        val extension = ref.name.substringAfterLast('.').lowercase()
-        require(extension.matches(Regex("[a-z0-9]{1,8}")))
+        val extension = ref.downloadExtension()
         return File(dir, "asset-" + ShellCrypto.sha256Hex(key.toByteArray()) + "." + extension)
     }
 

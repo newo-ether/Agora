@@ -13,6 +13,14 @@ class RemoteFileCacheTest {
     @get:Rule val temp = TemporaryFolder()
     private val ref = RemoteFileReference("message", "revision", 0, "clip.mp4", "video/mp4")
 
+    @Test fun nativeTextUsesAnInertExtensionEvenWhenTheNameLooksExecutable() {
+        assertEquals("txt", ref.copy(name = "build.gradle.kts", mime = "text/plain").downloadExtension())
+        assertEquals("txt", ref.copy(name = "page.html", mime = "text/plain").downloadExtension())
+        assertEquals("bin", ref.copy(name = "unknown.apk", mime = "application/octet-stream").downloadExtension())
+        assertThrows(IllegalArgumentException::class.java) { ref.copy(name = "page.html").downloadExtension() }
+        assertThrows(IllegalArgumentException::class.java) { ref.copy(name = "unknown.apk").downloadExtension() }
+    }
+
     @Test fun repeatedReadersShareOneTransferAcrossDisposalAndLaterDiskHits() = runBlocking {
         val dir = temp.newFolder()
         val cache = RemoteFileCache(this)
