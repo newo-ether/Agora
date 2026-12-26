@@ -38,6 +38,24 @@ class FiloNativeClientLiveTest {
         assertFalse(page.nodes.isEmpty())
         assertEquals(page.nodes.size, page.nodes.map { it.id }.toSet().size)
         assertNotNull(page.runtime)
+        if (System.getenv("FILO_TEST_NATIVE_EFFORT_MAP") == "1") {
+            require(info.family == "antigravity" && System.getenv("FILO_TEST_NATIVE_DISPOSABLE") == "1")
+            assertTrue(access.capabilities.settings.containsAll(listOf("model", "effort")))
+            val catalog = client.models()
+            assertEquals(catalog.size, catalog.distinctBy { it.id }.size)
+            val model = catalog.first { "medium" in it.reasoningEfforts.orEmpty() && "high" in it.reasoningEfforts.orEmpty() }
+            val effortSuffix = Regex("""(?i)\((none|minimal|low|medium|high|xhigh|extra high|max)\)$""")
+            assertFalse(catalog.any { effortSuffix.containsMatchIn(it.name) })
+            val request = RemoteSettings(model.id, "medium")
+            chat.updateSettings(row.id, request)
+            val first = requireNotNull(chat.conversation(row.id).runtime?.settingsChange)
+            assertEquals("pending", first.state)
+            assertEquals(request, first.requested)
+            chat.updateSettings(row.id, RemoteSettings(effort = "high"))
+            val second = requireNotNull(chat.conversation(row.id).runtime?.settingsChange)
+            assertNotEquals(first.id, second.id)
+            assertEquals(request.copy(effort = "high"), second.requested)
+        }
         val want = System.getenv("FILO_TEST_NATIVE_TEXT").orEmpty()
         if (want.isNotEmpty()) assertTrue(page.messages.any { it.role == "assistant" && want in it.text })
         page.nodes.firstOrNull { it.activity?.type == "tool" }?.let { node ->

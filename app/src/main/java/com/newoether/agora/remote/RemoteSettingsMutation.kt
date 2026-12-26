@@ -43,7 +43,7 @@ internal class RemoteSettingsMutation(
         connectionForDevice(it.device) === it.connection
     }?.confirmed
 
-    /** Settles delayed Claude request evidence through the existing failure notice owner. */
+    /** Settles delayed native request evidence through the existing failure notice owner. */
     fun observeRuntime(snapshot: RemoteState, runtime: RemoteRuntime?) {
         val key = snapshot.settingsKey ?: return
         val (owner, changeId) = pendingConfirmations[key] ?: return
@@ -51,7 +51,11 @@ internal class RemoteSettingsMutation(
             pendingConfirmations.remove(key)
             return
         }
-        val change = runtime?.settingsChange ?: return
+        val change = runtime?.settingsChange ?: run {
+            // Some backends consume the pending receipt on send without a separate terminal event.
+            if (runtime != null) pendingConfirmations.remove(key)
+            return
+        }
         if (change.id != changeId || change.state == "pending") return
         pendingConfirmations.remove(key)
         if (change.state == "failed" && isSelected(owner)) {
@@ -225,7 +229,8 @@ internal class RemoteSettingsMutation(
             owner.confirmed = page.runtime
             if (isCurrent(owner, patch.selection)) acceptPage(owner.client, owner.session, generation, page)
             val change = page.runtime?.settingsChange
-            if (owner.snapshot.selectedAdapter.family == "claude" && change != null) {
+            if (change != null && !owner.snapshot.selectedAdapter.legacy && owner.snapshot.verifiedSessionAccess &&
+                mode == null && !patch.settings.updateServiceTier) {
                 check((patch.settings.model == null || change.requested.model == patch.settings.model) &&
                     (patch.settings.effort == null || change.requested.effort == patch.settings.effort)) {
                     "Native settings evidence belongs to another change"

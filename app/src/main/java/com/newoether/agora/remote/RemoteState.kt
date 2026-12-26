@@ -116,9 +116,13 @@ internal data class RemoteState(
         stoppingAccessKey == attemptAccessKey
     val isDraft: Boolean get() = session != null && session.id == draftSessionId
     val controlPending: Boolean get() = owner != null && pendingControls.containsKey(owner)
+    // A next-turn choice is valid only on the authenticated session that granted the setting.
+    private val nextTurnSettings: RemoteSettings? get() = runtime?.settingsChange?.takeIf {
+        it.state == "pending" && !selectedAdapter.legacy && verifiedSessionAccess
+    }?.requested
     val selectedModel: String? get() = if (isDraft) {
         draftSettings.model ?: models.firstOrNull { it.isDefault }?.id
-    } else runtime?.model ?: lastKnownModel
+    } else nextTurnSettings?.model?.takeIf { "model" in capabilities.settings } ?: runtime?.model ?: lastKnownModel
     val settingsModel: RemoteModel? get() = models.firstOrNull { it.id == selectedModel }
     val effortChoices: List<String> get() = when {
         settingsModel != null -> settingsModel?.reasoningEfforts.orEmpty()
@@ -141,10 +145,8 @@ internal data class RemoteState(
     val settingsPending: Boolean get() = settingsProjection != null ||
         optimisticSettings.keys.any { it != settingsKey && it.startsWith("${owner.orEmpty()}/@settings/") }
     val selectedEffort: String? get() = if (isDraft) draftSettings.effort ?: settingsModel?.defaultReasoningEffort
-        else settingsProjection?.effort ?: runtime?.settingsChange?.takeIf {
-            selectedAdapter.family == "claude" && verifiedSessionAccess &&
-                "effort" in capabilities.settings && it.state == "pending"
-        }?.requested?.effort ?: runtime?.effort
+        else settingsProjection?.effort ?: nextTurnSettings?.effort?.takeIf { "effort" in capabilities.settings }
+            ?: runtime?.effort?.takeIf { selectedModel == runtime.model || nextTurnSettings?.model == null }
     val selectedServiceTier: String? get() {
         val tier = when {
             isDraft -> if (draftSettings.updateServiceTier) draftSettings.serviceTier else settingsModel?.defaultServiceTier

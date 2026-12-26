@@ -20,7 +20,7 @@ internal class RemoteDelayedSettingsTest : RemoteViewModelFixture() {
         activeSend = "native-steer", stop = true, settings = listOf("effort"))
     private var source = RemoteAdapter("claude-desktop", "claude", "desktop", "connected",
         nativeScopeId = "scope", capabilities = caps)
-    private val nativeSession = session.copy(access = RemoteSessionAccess("scope", "canonical", "binding", caps))
+    private val nativeSession get() = session.copy(access = RemoteSessionAccess("scope", "canonical", "binding", source.capabilities))
     private val updates = MutableSharedFlow<RemoteConversationPage>(extraBufferCapacity = 8)
     private var runtime = RemoteRuntime("idle", model = "actual-model", effort = "high")
     private val pending = RemoteSettingsChange("change", "pending", RemoteSettings(effort = "low"))
@@ -53,6 +53,46 @@ internal class RemoteDelayedSettingsTest : RemoteViewModelFixture() {
         val notices = mutableListOf<RemoteNotice>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.notices.collect { notices += it } }
         return vm to notices
+    }
+
+    @Test fun nextTurnModelAndEffortSurviveRefreshAndSuccessiveChanges() = runTest(dispatcher) {
+        source = RemoteAdapter("antigravity-cli", "antigravity", "cli", "connected",
+            nativeScopeId = "scope", capabilities = caps.copy(models = true, settings = listOf("model", "effort")))
+        val model = RemoteModel("gemini-4-neon", "Gemini 4 Neon", reasoningEfforts = listOf("medium", "high"),
+            defaultReasoningEffort = "medium")
+        coEvery { client.models() } returns listOf(model, RemoteModel("actual-model", "Actual", true))
+        val (vm, notices) = open()
+        val initial = RemoteSettings(model = model.id, effort = "high")
+        val adjusted = initial.copy(effort = "medium")
+        coEvery { client.updateSettings(any(), any()) } answers {
+            val request = secondArg<RemoteSettings>()
+            runtime = runtime.copy(settingsChange = pending.copy(
+                id = request.effort!!, requested = request.copy(model = model.id)))
+        }
+        vm.setModel(model.id)
+        runCurrent()
+        coVerify(exactly = 1) { client.updateSettings("session", initial) }
+        assertEquals(model.id, vm.state.value.selectedModel)
+        assertEquals("high", vm.state.value.selectedEffort)
+        assertEquals(model.reasoningEfforts, vm.state.value.effortChoices)
+        vm.setThinkingLevel("medium")
+        runCurrent()
+        coVerify(exactly = 1) { client.updateSettings("session", RemoteSettings(effort = "medium")) }
+        vm.refresh()
+        runCurrent()
+        assertEquals(adjusted, vm.state.value.runtime?.settingsChange?.requested)
+        assertEquals("medium", vm.state.value.selectedEffort)
+        assertFalse(vm.state.value.settingsPending)
+        val revoked = vm.state.value.copy(session = nativeSession.copy(access = null))
+        assertEquals("actual-model", revoked.selectedModel)
+        assertEquals("high", revoked.selectedEffort)
+        runtime = runtime.copy(model = model.id, effort = "medium", settingsChange = null)
+        assertTrue(updates.tryEmit(page()))
+        runCurrent()
+        assertEquals(model.id, vm.state.value.selectedModel)
+        assertEquals("medium", vm.state.value.selectedEffort)
+        assertTrue(notices.isEmpty())
+        vm.setVisible(false)
     }
 
     @Test fun unknownDesktopEffortDispatchesAndKeepsPendingSelectionWithoutCatalog() = runTest(dispatcher) {
