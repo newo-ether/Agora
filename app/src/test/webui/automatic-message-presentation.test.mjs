@@ -277,3 +277,16 @@ test("receipt updates preserve attachments and remove the old body ref without e
   assert.match(text(f.tree), /report\.txt/);
   f.dispose();
 });
+
+test("oversized user messages mount only a reading block and preserve the full selectable source", () => {
+  const markdown = "x".repeat(479) + "😀" + "z".repeat(7800);
+  const f = bubble({ message: message({ text: { markdown } }) });
+  assert.equal(mountedText(f).textContent, markdown.slice(0, 481));
+  f.component("CollapsibleMessageBody").props.onRead();
+  f.render();
+  assert.equal(text(f.component("DetailSheet")), markdown);
+  assert.equal(f.value('readingBlock("a".repeat(479) + "\\r\\nmore").text.length'), 481);
+  assert.equal(f.value('readingBlock("a".repeat(980), {start:477,endExclusive:484}).start'), 477);
+  assert.equal(f.value('readingBlock("x\\n".repeat(100)).text.length'), 28);
+  f.dispose();
+});

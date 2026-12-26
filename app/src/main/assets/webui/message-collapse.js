@@ -1,9 +1,27 @@
-// User disclosure keeps the complete text mounted and shares Thinking's vertical timing.
+// Ordinary disclosures share Thinking’s motion. Reader previews only mount one block.
 import { useLayoutEffect, useRef, useState } from "./vendor/preact-hooks.mjs";
 import { html } from "./html.js";
 import { t } from "./i18n.js";
 
-export function CollapsibleMessageBody({ messageKey, searchActive = false, reduceMotion = false, children }) {
+// Keep search offsets in UTF-16, matching Compose and highlightSearch.
+export function readingBlock(text, focus) {
+  let start = 0;
+  while (start < text.length) {
+    let end = start, lines = 0, lastBreak = start;
+    while (end < text.length && end - start < 480 && lines < 14) {
+      if (text[end++] === "\n") { lines++; lastBreak = end; }
+    }
+    if (end < text.length && lastBreak > start + 120) end = lastBreak;
+    if (focus && focus.start > start && focus.start < end && focus.endExclusive > end) end = focus.start;
+    if (end < text.length && ((/[\uD800-\uDBFF]/.test(text[end - 1]) && /[\uDC00-\uDFFF]/.test(text[end])) ||
+        (text[end - 1] === "\r" && text[end] === "\n"))) end++;
+    if (!focus || focus.start < end) return { start, text: text.slice(start, end) };
+    start = end;
+  }
+  return { start: 0, text: text.slice(0, 480) };
+}
+
+export function CollapsibleMessageBody({ messageKey, searchActive = false, reduceMotion = false, onRead, children }) {
   const body = useRef(null);
   const footer = useRef(null);
   const viewport = useRef(null);
@@ -11,8 +29,8 @@ export function CollapsibleMessageBody({ messageKey, searchActive = false, reduc
   const [expanded, setExpanded] = useState(false);
   const [size, setSize] = useState(null);
   const overflows = size?.body > 320;
-  const collapsed = overflows && !expanded && !searchActive;
-  const controlled = overflows && !searchActive;
+  const collapsed = !!onRead || (overflows && !expanded && !searchActive);
+  const controlled = !!onRead || (overflows && !searchActive);
   const notify = (active) => {
     if (mutation.current === active) return;
     mutation.current = active;
@@ -21,6 +39,7 @@ export function CollapsibleMessageBody({ messageKey, searchActive = false, reduc
     }));
   };
   useLayoutEffect(() => {
+    if (onRead) return undefined;
     const node = body.current;
     if (!node) return undefined;
     const measure = () => {
@@ -33,7 +52,7 @@ export function CollapsibleMessageBody({ messageKey, searchActive = false, reduc
     observer.observe(node);
     observer.observe(footer.current);
     return () => observer.disconnect();
-  }, [messageKey, controlled]);
+  }, [messageKey, controlled, !!onRead]);
   useLayoutEffect(() => {
     if (!mutation.current) return undefined;
     // Retargeted or zero-distance transitions may have no transitionend event.
@@ -59,6 +78,11 @@ export function CollapsibleMessageBody({ messageKey, searchActive = false, reduc
   const settle = (event) => {
     if (event.target === viewport.current && event.propertyName === "height") notify(false);
   };
+  if (onRead) return html`<div class="collapsible-message reader-preview" data-controlled="true"
+    data-collapsed="true" ref=${viewport}>
+    <div class="message-preview" data-collapsed="true"><div class="message-preview-body" ref=${body}>${children}</div></div>
+    <button class="message-expand" type="button" ref=${footer} onClick=${onRead}>${t.readFullMessage}</button>
+  </div>`;
   return html`<div class="collapsible-message" data-collapsed=${collapsed}
     data-controlled=${controlled} data-search-active=${searchActive} data-reduce-motion=${reduceMotion} ref=${viewport}
     style=${size == null ? null : { height: `${collapsed ? 320 : size.body + (controlled ? size.footer : 0)}px` }}

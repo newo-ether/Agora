@@ -106,6 +106,12 @@
   overflow: clip;
   transition: height 400ms cubic-bezier(0.4, 0, 0.2, 1);
 }
+.reader-preview .message-preview {
+  min-height: calc(112px + 1lh);
+  max-height: 320px;
+  height: auto;
+}
+.reader-preview { width: 270px; max-width: 100%; }
 .message-preview {
   height: 100%;
   overflow: clip;

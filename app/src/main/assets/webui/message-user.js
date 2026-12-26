@@ -1,7 +1,7 @@
 // User-message bodies preserve raw text, source labels, attachment occurrences and action state.
 import { useLayoutEffect, useRef, useState } from "./vendor/preact-hooks.mjs";
 import { html } from "./html.js";
-import { CollapsibleMessageBody } from "./message-collapse.js";
+import { CollapsibleMessageBody, readingBlock } from "./message-collapse.js";
 import { highlightSearch } from "./markdown.js";
 import {
   icon, ICON_ACCOUNT_TREE, ICON_QUESTION_ANSWER, ICON_REPEAT, ICON_SCHEDULE,
@@ -96,11 +96,40 @@ export function UserBubble({ message, search, matches, reduceMotion, generating,
   const searchKey = JSON.stringify([!!search?.query.trim(), matches.map(match =>
     [match.key, match.start, match.endExclusive])]);
   const activeMatch = search?.matches[search.index]?.key;
+  const [oversize, setOversize] = useState(false);
+  const reader = visible.length > 8192 || oversize;
+  const excerpt = reader ? readingBlock(visible, matches.find(m => m.key === activeMatch)) : null;
+  useLayoutEffect(() => {
+    const node = text.current;
+    if (!node?.isConnected || visible.length > 8192 || (visible.length < 24 && !visible.includes("\n"))) {
+      setOversize(false);
+      return;
+    }
+    // Measure the complete, bounded source only when the available width or window changes.
+    const bubble = node.closest(".user-bubble");
+    const row = bubble.closest(".user-row");
+    const measure = () => {
+      const probe = node.cloneNode(false);
+      probe.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;margin:0;max-width:none";
+      probe.style.width = Math.min(270, Math.max(1, row.clientWidth - 30)) + "px";
+      probe.textContent = visible;
+      bubble.append(probe);
+      const limit = Math.min(2 * window.innerHeight, 4096, parseFloat(getComputedStyle(probe).lineHeight) * 100);
+      setOversize(probe.getBoundingClientRect().height > limit + 0.1);
+      probe.remove();
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    window.addEventListener("resize", measure);
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, [visible, hasText, askUserKey]);
   useLayoutEffect(() => {
     if (!text.current) return;
-    if (askUser) fillAskUserPairs(text.current, askUser);
+    if (excerpt) text.current.textContent = excerpt.text;
+    else if (askUser) fillAskUserPairs(text.current, askUser);
     else text.current.textContent = visible;
-  }, [visible, askUserKey, hasText]);
+  }, [visible, askUserKey, hasText, excerpt?.start, excerpt?.text]);
   useLayoutEffect(() => {
     if (displayedId.current === message.id) return;
     displayedId.current = message.id;
@@ -112,8 +141,8 @@ export function UserBubble({ message, search, matches, reduceMotion, generating,
     return () => fade?.cancel();
   }, [message.id]);
   useLayoutEffect(() => {
-    return text.current ? highlightSearch(text.current, search, matches) : undefined;
-  }, [visible, askUserKey, hasText, searchKey]);
+    return text.current ? highlightSearch(text.current, search, matches, excerpt?.start ?? 0) : undefined;
+  }, [visible, askUserKey, hasText, excerpt?.start, excerpt?.text, searchKey]);
   useLayoutEffect(() => {
     const active = CSS.highlights.get("agora-search-active");
     for (const range of CSS.highlights.get("agora-search") ?? []) {
@@ -121,7 +150,7 @@ export function UserBubble({ message, search, matches, reduceMotion, generating,
       if (range.searchKey === activeMatch) active?.add(range);
       else active?.delete(range);
     }
-  }, [visible, askUserKey, hasText, searchKey, activeMatch]);
+  }, [visible, askUserKey, hasText, excerpt?.start, excerpt?.text, searchKey, activeMatch]);
   return html`
     <div class="user-row" onContextMenu=${(event) => {
       event.preventDefault();
@@ -158,7 +187,7 @@ export function UserBubble({ message, search, matches, reduceMotion, generating,
             })}
           </div>`}
           ${result ? html`<${SubagentResult} result=${result} />`
-            : (hasText || askUser) && html`<${CollapsibleMessageBody} messageKey=${message.id}
+            : (hasText || askUser) && html`<${CollapsibleMessageBody} messageKey=${message.id} onRead=${reader ? () => setSelecting(true) : null}
               searchActive=${!!search?.query.trim()} reduceMotion=${reduceMotion}><div class="user-text" ref=${text}></div></${CollapsibleMessageBody}>`}
         </div>
       </div>
