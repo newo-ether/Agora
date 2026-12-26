@@ -5,12 +5,14 @@ import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageGenerationBoundaryResolver
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.isContextCompact
+import com.newoether.agora.ui.chat.message.ACTIVITY_TO_ANSWER_EXTRA_DP
+import com.newoether.agora.ui.chat.message.ANSWER_TO_ACTIVITY_EXTRA_DP
 import com.newoether.agora.util.Constants
 import kotlin.math.roundToInt
 
 /** Page fragments keep their content origin fixed when an older page is prepended.
- * Put the original adjacent-message spacing after its predecessor, with no gap inside
- * a native assistant turn split only for paging. Ordinary ChatApp messages opt out.
+ * Put the original adjacent-message spacing after its predecessor, matching timeline gaps
+ * inside an assistant turn split across fragments. Ordinary ChatApp messages opt out.
  */
 internal fun messageListPageLeadingSpacing(message: ChatMessage?): Int = when (message?.participant) {
     null -> 0
@@ -25,8 +27,12 @@ internal fun messageListPageTrailingSpacing(messages: List<ChatMessage>): Map<St
         val continues = next?.displayPageId != null &&
             message.participant == Participant.MODEL && next.participant == Participant.MODEL &&
             !message.runId.isNullOrBlank() && message.runId == next.runId
-        put(message.id, if (continues) 0 else
-            (if (message.participant == Participant.USER) 8 else 24) + messageListPageLeadingSpacing(next))
+        put(message.id, when {
+            !continues -> (if (message.participant == Participant.USER) 8 else 24) + messageListPageLeadingSpacing(next)
+            message.endsWithActivity == next?.startsWithActivity -> 0
+            message.endsWithActivity -> ACTIVITY_TO_ANSWER_EXTRA_DP
+            else -> ANSWER_TO_ACTIVITY_EXTRA_DP
+        })
     }
 }
 

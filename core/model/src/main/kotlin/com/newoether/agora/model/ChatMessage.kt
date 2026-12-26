@@ -212,6 +212,9 @@ data class ChatMessage(
     val source: MessageSource? = null,
     /** Optional in-memory page boundary; older pages cannot reparent a rendered list item. */
     val displayPageId: String? = null,
+    /** Timeline edges supplied by paged list stubs, without loading the message body. */
+    val startsWithActivity: Boolean = false,
+    val endsWithActivity: Boolean = false,
     val remoteFiles: List<RemoteFileReference> = emptyList(),
     /** Authenticated private files for inline Markdown images; never part of native history. */
     val markdownImages: Map<String, MarkdownImage> = emptyMap(),

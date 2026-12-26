@@ -572,8 +572,11 @@ internal fun retainExpandedLayoutDuringFade(
     targetExpanded: Boolean,
 ): Boolean = currentExpanded || targetExpanded
 
+internal const val ANSWER_TO_ACTIVITY_EXTRA_DP = 8
+internal const val ACTIVITY_TO_ANSWER_EXTRA_DP = 6
+
 internal fun timelineInfoTopPaddingExtra(hasVisibleMessageAbove: Boolean): Dp =
-    if (hasVisibleMessageAbove) 8.dp else 0.dp
+    if (hasVisibleMessageAbove) ANSWER_TO_ACTIVITY_EXTRA_DP.dp else 0.dp
 
 internal const val SEGMENT_GROUP_GAP_DP = 2
 private const val GENERATED_IMAGE_BOUNDARY_GAP_DP = 8

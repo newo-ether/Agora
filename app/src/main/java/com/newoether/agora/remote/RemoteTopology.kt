@@ -31,6 +31,11 @@ internal data class RemoteMessageGroup(val stub: ChatMessage, val nodes: List<Re
     val requests: List<RemotePayloadRequest> get() = nodes.map { RemotePayloadRequest(it.id, it.revision) }
 }
 
+private fun RemoteMessageNode.visibleInTimeline() = hasContent ?: (textLength > 0 || activity?.type == "tool")
+
+private fun RemoteMessageNode.isActivity(hasFinal: Boolean) =
+    !error && (activity != null || (hasFinal && phase == "commentary"))
+
 /** Admitted page structure stays resident. Payload loading never changes its IDs or positions. */
 internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: RemoteRuntime?): List<RemoteMessageGroup> = buildList {
     val projectedIds = HashSet<String>()
@@ -46,7 +51,11 @@ internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: Remo
             group += next
             index++
         }
-        if (first.role == "assistant" && group.none { it.hasContent ?: (it.textLength > 0 || it.activity?.type == "tool") }) continue
+        val start = group.firstOrNull { it.visibleInTimeline() }
+        if (first.role == "assistant" && start == null) continue
+        val end = group.lastOrNull { it.visibleInTimeline() }
+        val hasFinal = (start?.phase == "commentary" || end?.phase == "commentary") &&
+            group.any { it.phase == "final_answer" }
         val preferredId = first.displayGroupId ?: first.groupId ?: first.nativeId ?: first.id
         // A late native user can split an admitted assistant group. Keep the
         // earlier fragment's key and give the later fragment its own native key.
@@ -57,6 +66,8 @@ internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: Remo
             participant = if (first.role == "user") Participant.USER else Participant.MODEL,
             timestamp = first.timestamp ?: 0L, modelName = "Codex", runId = first.turnId,
             displayPageId = first.displayPageId,
+            startsWithActivity = start?.isActivity(hasFinal) == true,
+            endsWithActivity = end?.isActivity(hasFinal) == true,
             status = if (group.any { it.error }) MessageStatus.ERROR else MessageStatus.SUCCESS), group))
     }
     if (runtime?.isRunning == true && runtime.activeTurnId != null &&

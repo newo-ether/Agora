@@ -120,6 +120,21 @@ class RemoteTopologyTest {
     private fun node(id: String, role: String = "assistant", turn: String = "turn") =
         RemoteMessageNode(id, turn, null, role, 1, revision, 100, groupId = if (role == "assistant") "group-$turn" else null)
 
+    @Test fun splitTimelineUsesTheSameTextAndToolGapsAcrossGroupsAndPages() {
+        for (page in listOf("first", "second")) {
+            val records = listOf(
+                node("report").copy(phase = "commentary", displayPageId = "first", displayGroupId = "a"),
+                node("empty").copy(hasContent = false, displayPageId = page, displayGroupId = "b"),
+                node("tools").copy(activity = RemoteNodeActivity("tool"), displayPageId = page, displayGroupId = "b"),
+                node("more").copy(activity = RemoteNodeActivity("thought"), displayPageId = page, displayGroupId = "c"),
+                node("answer").copy(phase = "final_answer", displayPageId = page, displayGroupId = "d"),
+            )
+            val stubs = projectRemoteTopology(records, null).map { it.stub }
+            val gaps = com.newoether.agora.ui.chat.messageListPageTrailingSpacing(stubs)
+            assertEquals(listOf(8, 0, 6, 24), stubs.map { gaps[it.id] })
+        }
+    }
+
     @Test fun largeTopologyHasStableBubbleKeysAndNoBodiesBeforeOrAfterPayloadRevisionChanges() {
         val nodes = (0..1000).flatMap { index ->
             listOf(node("u$index", "user", "t$index"), node("a$index", turn = "t$index"))

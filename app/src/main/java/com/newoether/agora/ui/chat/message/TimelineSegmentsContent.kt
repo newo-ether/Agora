@@ -70,7 +70,7 @@ internal fun TimelineSegmentsContent(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = if (index == 0) 0.dp else 6.dp)
+                                .padding(top = if (index == 0) 0.dp else ACTIVITY_TO_ANSWER_EXTRA_DP.dp)
                         ) {
                             CitationTerminalProjectionHost(
                                 animationKey = answerAppearanceKey,
