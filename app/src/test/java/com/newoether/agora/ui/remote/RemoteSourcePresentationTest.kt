@@ -42,7 +42,7 @@ class RemoteSourcePresentationTest {
     private val desktop = RemoteAdapter("codex-desktop", "codex", "desktop", "connected")
     private val claude = RemoteAdapter("claude-code", "claude", "cli", "disconnected")
 
-    @Test fun readOnlyCompactMatchesMainChatInsetsWithoutMenuOrClick() {
+    @Test fun readOnlyCompactKeepsLeadingIconAndCompactEndInsetWithoutMenuOrClick() {
         var main by mutableStateOf(false)
         compose.setContent {
             MaterialTheme {
@@ -55,14 +55,14 @@ class RemoteSourcePresentationTest {
         val pill = compose.onNodeWithTag("compact-bounds").getUnclippedBoundsInRoot()
         val text = label.assertHasNoClickAction().getUnclippedBoundsInRoot()
         assertEquals(42f, (pill.bottom - pill.top).value, 0.1f)
-        assertEquals((text.left - pill.left).value, (pill.right - text.right).value, 0.1f)
+        assertEquals(24.dp, pill.right - text.right)
         compose.onNodeWithContentDescription("More").assertDoesNotExist()
         compose.runOnIdle { main = true }
         compose.onNodeWithContentDescription("More").assertExists()
         val mainPill = compose.onNodeWithTag("compact-bounds").getUnclippedBoundsInRoot()
         val mainText = label.getUnclippedBoundsInRoot()
         assertEquals(mainText.left - mainPill.left, text.left - pill.left)
-        assertEquals(mainPill.right - mainText.right, pill.right - text.right)
+        assertEquals(46.dp, mainPill.right - mainText.right)
     }
 
     @Test fun fourInstalledChipsExposeIndependentStatusesAndHideOnlyRemovedSources() {

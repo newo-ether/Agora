@@ -729,8 +729,8 @@ internal fun ContextCompactPill(
                     )
                 }
             } else {
-                // Keep the same label alignment without exposing an inactive menu.
-                Spacer(Modifier.width(sideSlot))
+                // The row already contributes a 7dp gap and a 7dp end inset.
+                Spacer(Modifier.width(10.dp))
             }
         }
     }
