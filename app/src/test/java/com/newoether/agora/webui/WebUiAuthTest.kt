@@ -138,11 +138,7 @@ class WebUiAuthTest {
             override val defaultValue get() = PreferencesSerializer.defaultValue
             override suspend fun readFrom(source: okio.BufferedSource): androidx.datastore.preferences.core.Preferences {
                 val value = PreferencesSerializer.readFrom(source)
-                if (holdWrite) {
-                    // Release the consumed file before unblocking its replacement on Windows.
-                    source.close()
-                    readDuringWrite.complete(Unit)
-                }
+                if (writeStarted.isCompleted) readDuringWrite.complete(Unit)
                 return value
             }
             override suspend fun writeTo(t: androidx.datastore.preferences.core.Preferences, sink: okio.BufferedSink) {
@@ -153,7 +149,11 @@ class WebUiAuthTest {
                 PreferencesSerializer.writeTo(t, sink)
             }
         }
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also(scopes::add)
+        // A suspended writer must overlap the observer, but DataStore owns
+        // both the source and its enclosing file handle. Let the read scope
+        // unwind before the writer resumes its atomic replacement on Windows.
+        val io = Dispatchers.IO.limitedParallelism(1)
+        val scope = CoroutineScope(SupervisorJob() + io).also(scopes::add)
         val path = temporary.root.resolve("concurrent-logout.preferences_pb")
         val store = WebUiSettingsStore(PreferenceDataStoreFactory.create(scope = scope,
             storage = OkioStorage(FileSystem.SYSTEM, serializer) { path.absolutePath.toPath() },
@@ -163,8 +163,8 @@ class WebUiAuthTest {
         val token = (auth.login("pw") as WebUiLoginResult.Success).sessionToken
         holdWrite = true
         // Start the observer while logout holds the write lock but its new bytes are not visible.
-        val logout = async { auth.logout(token) }
-        val ended = async(start = CoroutineStart.LAZY) { auth.awaitSessionEnd(token) }
+        val logout = async(io) { auth.logout(token) }
+        val ended = async(io, start = CoroutineStart.LAZY) { auth.awaitSessionEnd(token) }
         try {
             withTimeout(5000) {
                 writeStarted.await()
