@@ -1,8 +1,8 @@
 package com.newoether.agora.ui.chat.interaction
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
@@ -173,15 +173,24 @@ internal fun QuestionBody(
  * page hands all of them over in one [onSubmit], marking any left blank. Skip declines every
  * question on the card.
  */
-internal enum class QuestionSubmission { SEND, SKIP }
+internal enum class InteractionAction { SEND, SKIP, ALLOW, DENY }
+
+internal class InteractionSubmission(val action: InteractionAction, val deck: List<UserInteraction>) {
+    val progress = Animatable(0f)
+    var loaded by mutableStateOf(false)
+}
 
 @Composable
-private fun QuestionActionLabel(label: String, loading: Boolean) {
-    val alpha by animateFloatAsState(if (loading) 0f else 1f, tween(150), label = "questionAction")
+internal fun InteractionActionLabel(label: String, action: InteractionAction, submission: InteractionSubmission?) {
+    val loading = submission?.takeIf { it.action == action }?.progress
     Box(contentAlignment = Alignment.Center) {
-        Text(label, Modifier.alpha(alpha))
-        AnimatedVisibility(loading, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
-            MotionAwareCircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        Text(label, Modifier.graphicsLayer { alpha = 1f - (loading?.value ?: 0f) })
+        if (loading != null) {
+            MotionAwareCircularProgressIndicator(
+                Modifier.size(16.dp).graphicsLayer { alpha = loading.value },
+                color = androidx.compose.material3.LocalContentColor.current,
+                strokeWidth = 2.dp,
+            )
         }
     }
 }
@@ -193,17 +202,17 @@ internal fun QuestionActions(
     onBack: (() -> Unit)?,
     onNext: (() -> Unit)?,
     onSubmit: (List<Pair<Long, AskUserController.Answer>>) -> Unit,
-    onSkip: (Long) -> Unit,
+    onSkip: () -> Unit,
     enabled: Boolean = true,
-    submission: QuestionSubmission? = null,
+    submission: InteractionSubmission? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(onClick = { if (enabled) requests.forEach { onSkip(it.id) } }, enabled = enabled) {
-            QuestionActionLabel(stringResource(R.string.ask_user_skip), submission == QuestionSubmission.SKIP)
+        TextButton(onClick = onSkip, enabled = enabled) {
+            InteractionActionLabel(stringResource(R.string.ask_user_skip), InteractionAction.SKIP, submission)
         }
         Spacer(Modifier.weight(1f))
         onBack?.let {
@@ -217,7 +226,7 @@ internal fun QuestionActions(
                 // A question left blank on an earlier page is marked unanswered, not invented.
                 onClick = { if (enabled) onSubmit(requests.map { it.id to draftOf(it).answerFor(it) }) },
                 enabled = enabled && requests.any { draftOf(it).answered },
-            ) { QuestionActionLabel(stringResource(R.string.ask_user_send), submission == QuestionSubmission.SEND) }
+            ) { InteractionActionLabel(stringResource(R.string.ask_user_send), InteractionAction.SEND, submission) }
         }
     }
 }

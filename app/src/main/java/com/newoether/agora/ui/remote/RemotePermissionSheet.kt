@@ -16,13 +16,37 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RemotePermissionSheet(current: String?, dismiss: () -> Unit, apply: (String) -> Unit) {
     var confirm by remember { mutableStateOf(false) }
-    MotionAwareModalBottomSheet(onDismissRequest = dismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    val sheet = rememberModalBottomSheetState()
+    val scope = rememberCoroutineScope()
+    val spatial = LocalAgoraMotionPolicy.current.allowSpatialTransitions
+    var closing by remember { mutableStateOf(false) }
+    fun choose(mode: String) {
+        if (closing) return
+        closing = true
+        confirm = false
+        if (mode != current) apply(mode)
+        scope.launch {
+            try {
+                if (spatial) sheet.hide()
+                if (!spatial || !sheet.isVisible) dismiss()
+            } finally {
+                closing = false
+            }
+        }
+    }
+    MotionAwareModalBottomSheet(
+        onDismissRequest = dismiss,
+        sheetState = sheet,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
         com.newoether.agora.ui.components.DialogWindowEdgeToEdge()
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -45,15 +69,12 @@ internal fun RemotePermissionSheet(current: String?, dismiss: () -> Unit, apply:
                         modifier = Modifier.fillMaxWidth().clip(CircleShape)
                             .selectable(
                                 selected = current == key,
+                                enabled = !closing,
                                 role = Role.RadioButton,
                                 interactionSource = null,
                                 indication = ripple(bounded = true),
                             ) {
-                                when {
-                                    current == key -> dismiss()
-                                    key == "full" -> confirm = true
-                                    else -> { dismiss(); apply(key) }
-                                }
+                                if (key == "full" && current != key) confirm = true else choose(key)
                             }
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -71,7 +92,7 @@ internal fun RemotePermissionSheet(current: String?, dismiss: () -> Unit, apply:
         onDismissRequest = { confirm = false },
         title = { Text(stringResource(R.string.remote_full), fontWeight = FontWeight.Bold) },
         text = { Text(stringResource(R.string.remote_full_warning)) },
-        confirmButton = { TextButton(onClick = { dismiss(); apply("full") }) { Text(stringResource(R.string.remote_full)) } },
+        confirmButton = { TextButton(onClick = { choose("full") }) { Text(stringResource(R.string.remote_full)) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } },
     )
 }

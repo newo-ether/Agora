@@ -286,8 +286,15 @@ class RemoteConversationPresentationTest {
         )
         show()
         compose.onNodeWithText(text(R.string.shell_confirm_allow)).assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
         compose.onNodeWithText(text(R.string.remote_cancel_turn)).assertIsDisplayed().performClick()
         verify(exactly = 1) { vm.answer(requireNotNull(state.accessOwner), request.reply(mapOf(1L to listOf("cancel-turn")))) }
+        compose.runOnIdle { state = state.copy(runtime = RemoteRuntime("idle")) }
+        compose.mainClock.advanceTimeBy(208)
+        compose.onNodeWithText(text(R.string.remote_cancel_turn), useUnmergedTree = true).assertExists()
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText(text(R.string.remote_cancel_turn), useUnmergedTree = true).assertDoesNotExist()
+        compose.mainClock.autoAdvance = true
     }
 
     @Test fun bothCodexSourcesKeepEffortAndTierControlsAvailableWhileActive() {

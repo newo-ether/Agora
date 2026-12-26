@@ -8,11 +8,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.newoether.agora.remote.RemoteState
 import com.newoether.agora.remote.RemoteViewModel
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import com.newoether.agora.ui.chat.interaction.ConversationInteractionHost
 import com.newoether.agora.ui.chat.interaction.ConversationToolsRow
-import com.newoether.agora.ui.chat.interaction.QuestionSubmission
 import com.newoether.agora.ui.chat.interaction.UserInteraction
 import com.newoether.agora.viewmodel.AskUserController
 
@@ -51,13 +50,8 @@ internal fun RemoteConversationTools(
             }
         }
         val busy = state.controlling || state.controlPending
-        var submission by remember(prompt?.turnId, prompt?.id) { mutableStateOf<QuestionSubmission?>(null) }
-        LaunchedEffect(busy, submission) {
-            if (!busy) submission = null
-        }
-        fun submit(action: QuestionSubmission, answers: Map<Long, List<String>>) {
-            if (prompt == null || busy || submission != null) return
-            submission = action
+        fun submit(answers: Map<Long, List<String>>) {
+            if (prompt == null || busy) return
             vm.answer(owner, prompt.reply(answers))
         }
         val deck = remember(prompt, requests) {
@@ -74,23 +68,28 @@ internal fun RemoteConversationTools(
                 else -> emptyList()
             }
         }
-        key(prompt?.id) {
+        // Preserve the outgoing deck until its exit finishes. A different request
+        // must still get fresh drafts even though Remote reuses numeric page IDs.
+        var lastRequest by remember { mutableStateOf<Pair<String, String>?>(null) }
+        val request = prompt?.let { it.turnId to it.id } ?: lastRequest
+        SideEffect { lastRequest = request }
+        key(request) {
         ConversationInteractionHost(
             conversationId = owner,
             interactions = deck,
             questions = if (prompt?.approval == null) requests else emptyList(),
             autoWrapCodeBlocks = true,
-            requestKey = prompt?.id,
-            submission = submission,
+            requestKey = request?.second,
+            responding = busy,
             onSubmitQuestions = { answers ->
-                submit(QuestionSubmission.SEND, answers.associate { (id, answer) ->
+                submit(answers.associate { (id, answer) ->
                     id to if (answer.answered) answer.choices + listOfNotNull(answer.text?.takeIf(String::isNotBlank))
                     else emptyList()
                 })
             },
-            onSkipQuestion = { if (it == requests.firstOrNull()?.id) submit(QuestionSubmission.SKIP, emptyMap()) },
+            onSkipQuestion = { if (it == requests.firstOrNull()?.id) submit(emptyMap()) },
             onShellDecision = { _, allow, _ ->
-                prompt?.let { submit(QuestionSubmission.SEND, mapOf(1L to listOf(it.decision(allow)))) }
+                prompt?.let { submit(mapOf(1L to listOf(it.decision(allow)))) }
             },
         ) { waiting, revealKey, expanded, expansion, interaction ->
             ConversationToolsRow(

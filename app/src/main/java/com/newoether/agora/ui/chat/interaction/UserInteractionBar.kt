@@ -146,7 +146,8 @@ internal fun UserInteractionBar(
     animateEntry: Boolean = true,
     onTransitionChanged: (String?, Boolean) -> Unit = { _, _ -> },
     onExpansionChanged: (Float) -> Unit = {},
-    submission: QuestionSubmission? = null,
+    submission: InteractionSubmission? = null,
+    beginSubmission: (InteractionAction) -> Boolean = { true },
 ) {
     val motionPolicy = LocalAgoraMotionPolicy.current
     val desired = (conversationId to interactions).takeIf { interactions.isNotEmpty() }
@@ -228,6 +229,7 @@ internal fun UserInteractionBar(
                 onExpansionChanged = { latestExpansionChanged(it * expansionPresence) },
                 active = active && submission == null,
                 submission = submission,
+                beginSubmission = beginSubmission,
             )
         }
     }
@@ -249,7 +251,8 @@ internal fun InteractionDeck(
     inSharedRow: Boolean,
     onExpansionChanged: (Float) -> Unit,
     active: Boolean,
-    submission: QuestionSubmission? = null,
+    submission: InteractionSubmission? = null,
+    beginSubmission: (InteractionAction) -> Boolean = { true },
     questionTextFieldModifier: @Composable (AskUserController.Request) -> Modifier = { Modifier },
     prepareQuestionTextInput: suspend () -> Unit = {},
 ) {
@@ -359,9 +362,11 @@ internal fun InteractionDeck(
                 when (current) {
                     is DeckPage.Shell -> ShellActions(
                         cancelTurn = current.pending.cancelTurn,
+                        submission = submission,
                         onNext = next,
                         onDecision = { allow ->
-                            if (active) onShellDecision(
+                            val action = if (allow) InteractionAction.ALLOW else InteractionAction.DENY
+                            if (active && beginSubmission(action)) onShellDecision(
                                 current.pending.id,
                                 allow,
                                 allow && !current.pending.singleUse && alwaysAllow[current.pending.id] == true,
@@ -373,8 +378,12 @@ internal fun InteractionDeck(
                         draftOf = draftOf,
                         onBack = back,
                         onNext = next,
-                        onSubmit = { if (active) onSubmitQuestions(it) },
-                        onSkip = { if (active) onSkipQuestion(it) },
+                        onSubmit = { if (active && beginSubmission(InteractionAction.SEND)) onSubmitQuestions(it) },
+                        onSkip = {
+                            if (active && beginSubmission(InteractionAction.SKIP)) {
+                                questions.forEach { onSkipQuestion(it.id) }
+                            }
+                        },
                         enabled = active && !minimized,
                         submission = submission,
                     )
@@ -475,6 +484,7 @@ private fun ShellEditDetail(detail: ShellActionDetail.Edit) {
 @Composable
 private fun ShellActions(
     cancelTurn: Boolean,
+    submission: InteractionSubmission?,
     onNext: (() -> Unit)?,
     onDecision: (Boolean) -> Unit,
 ) {
@@ -489,10 +499,15 @@ private fun ShellActions(
             colors = ButtonDefaults.textButtonColors(
                 contentColor = MaterialTheme.colorScheme.error,
             ),
-        ) { Text(stringResource(if (cancelTurn) R.string.remote_cancel_turn else R.string.shell_confirm_deny)) }
+        ) {
+            InteractionActionLabel(
+                stringResource(if (cancelTurn) R.string.remote_cancel_turn else R.string.shell_confirm_deny),
+                InteractionAction.DENY, submission,
+            )
+        }
         Spacer(Modifier.width(4.dp))
         Button(onClick = { onDecision(true) }) {
-            Text(stringResource(R.string.shell_confirm_allow))
+            InteractionActionLabel(stringResource(R.string.shell_confirm_allow), InteractionAction.ALLOW, submission)
         }
     }
 }

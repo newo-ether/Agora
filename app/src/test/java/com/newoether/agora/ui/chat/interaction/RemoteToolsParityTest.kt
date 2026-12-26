@@ -46,7 +46,17 @@ class RemoteToolsParityTest {
         compose.onNodeWithText("Goal").assertExists()
         compose.waitForIdle()
         val expandedInset = inset
+        compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Skip").performClick()
+        compose.mainClock.advanceTimeBy(112)
+        compose.waitForIdle()
+        assertTrue(!pending && inset == expandedInset)
+        compose.onNodeWithText("Which?", useUnmergedTree = true).assertExists()
+        compose.mainClock.advanceTimeBy(144)
+        compose.waitForIdle()
+        // The shared row can retain its expanded inset while re-centering the remaining tools.
+        compose.onNodeWithText("Which?", useUnmergedTree = true).assertExists()
+        compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         assertTrue("Only the capsules remain: $inset / $expandedInset", inset > 0 && inset < expandedInset)
         compose.onNodeWithText("Goal").assertIsDisplayed().performClick()

@@ -1,6 +1,8 @@
 package com.newoether.agora.ui.chat.interaction
 
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -56,12 +58,33 @@ internal fun ConversationInteractionHost(
     onSubmitQuestions: (List<Pair<Long, AskUserController.Answer>>) -> Unit,
     onSkipQuestion: (Long) -> Unit,
     onShellDecision: (Long, Boolean, Boolean) -> Unit,
-    submission: QuestionSubmission? = null,
+    responding: Boolean = false,
     requestKey: String? = null,
     content: @Composable (Boolean, Any?, Boolean, Float, @Composable (
         Modifier, (Float) -> Unit, (Float) -> Unit, Boolean, Boolean, (String?, Boolean) -> Unit,
     ) -> Unit) -> Unit,
 ) {
+    var submission by remember(conversationId, requestKey) { mutableStateOf<InteractionSubmission?>(null) }
+    val pending = submission
+    // The reply is dispatched immediately. Even a synchronous removal must let the
+    // selected label finish crossfading before the bar starts its normal exit.
+    LaunchedEffect(pending) {
+        if (pending != null) {
+            pending.progress.animateTo(1f, tween(150))
+            pending.loaded = true
+        }
+    }
+    val displayed = if (pending != null && !pending.loaded) pending.deck else interactions
+    LaunchedEffect(pending, pending?.loaded, responding, interactions) {
+        if (pending != null && pending.loaded && interactions.isNotEmpty()) {
+            if (pending.deck == interactions) {
+                if (responding) return@LaunchedEffect
+                // The request is still actionable after the reply failed.
+                pending.progress.animateTo(0f, tween(150))
+            }
+            submission = null
+        }
+    }
     var minimizedIn by rememberSaveable(requestKey, saver = MinimizedSaver) { mutableStateOf(emptySet<String>()) }
     val minimizedKey = conversationId.orEmpty()
     val drafts = rememberSaveable(requestKey, saver = QuestionDrafts.Saver) { QuestionDrafts() }
@@ -98,12 +121,12 @@ internal fun ConversationInteractionHost(
     val interactionRevealKey = revealEvent.takeIf {
         observedOwner == conversationId && it?.first == minimizedKey
     }
-    content(interactions.isNotEmpty(), interactionRevealKey,
-        interactions.isNotEmpty() && minimizedKey !in minimizedIn, expansionProgress) {
+    content(displayed.isNotEmpty(), interactionRevealKey,
+        displayed.isNotEmpty() && minimizedKey !in minimizedIn, expansionProgress) {
             modifier, onHeightChanged, onMessageInsetChanged, appearanceReady, animateEntry, onTransitionChanged ->
         UserInteractionBar(
             conversationId = minimizedKey,
-            interactions = interactions,
+            interactions = displayed,
             minimizedIn = minimizedIn,
             onMinimizedChange = { owner, folded ->
                 minimizedIn = if (folded) minimizedIn + owner else minimizedIn - owner
@@ -118,6 +141,7 @@ internal fun ConversationInteractionHost(
             onPageChange = { owner, key -> pageIn = pageIn + (owner to key) },
             onCardGone = { owner ->
                 if (owner == minimizedKey && interactions.isEmpty()) {
+                    submission = null
                     minimizedIn = minimizedIn - owner
                     pageIn = pageIn - owner
                 }
@@ -126,6 +150,13 @@ internal fun ConversationInteractionHost(
             onSkipQuestion = onSkipQuestion,
             onShellDecision = onShellDecision,
             submission = submission,
+            beginSubmission = { action ->
+                if (responding || submission != null || interactions.isEmpty()) false
+                else {
+                    submission = InteractionSubmission(action, interactions)
+                    true
+                }
+            },
             onHeightChanged = onHeightChanged,
             onMessageInsetChanged = onMessageInsetChanged,
             modifier = modifier,
