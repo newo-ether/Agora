@@ -187,6 +187,52 @@ class RemoteConversationSettingsTest {
         compose.onNodeWithText("Default").assertExists()
     }
 
+    @Test fun antigravityPendingModelLimitsTheSliderBeforeTheNextTurn() {
+        val caps = RemoteCapabilities(history = true, live = true, models = true, settings = listOf("model", "effort"))
+        val adapter = RemoteAdapter("antigravity-cli", "antigravity", "cli", "connected",
+            nativeScopeId = "scope", capabilities = caps)
+        val device = RemoteDevice("device", "PC", "", adapters = listOf(adapter), multiAdapter = true)
+        val neon = RemoteModel("gemini-4-neon", "Gemini 4 Neon",
+            reasoningEfforts = listOf("low", "medium", "high", "xhigh"), defaultReasoningEffort = "high")
+        val pro = RemoteModel("gemini-3.1-pro", "Gemini 3.1 Pro",
+            reasoningEfforts = listOf("low", "high"), defaultReasoningEffort = "high")
+        val flash = RemoteModel("gemini-3.8-flash", "Gemini 3.8 Flash",
+            reasoningEfforts = listOf("low", "medium", "high"), defaultReasoningEffort = "high")
+        val runtime = RemoteRuntime("idle", model = neon.id, effort = "xhigh")
+        var state by mutableStateOf(RemoteState(
+            deviceId = device.id, devices = listOf(device), adapterSelections = mapOf(device.id to adapter.id),
+            session = RemoteSession("session", "Task", "/native", 1,
+                access = RemoteSessionAccess("scope", "canonical", "binding", caps)),
+            models = listOf(neon, pro, flash), runtime = runtime,
+        ))
+        val changes = mutableListOf<String>()
+        compose.setContent {
+            MaterialTheme { RemoteThinkingControl(state, state.canEditSettings) { changes += it } }
+        }
+        fun checkTick(last: Int, to: Int) {
+            compose.onNode(slider).assertIsEnabled().assert(SemanticsMatcher.expectValue(
+                SemanticsProperties.ProgressBarRangeInfo,
+                ProgressBarRangeInfo(last.toFloat(), 0f..last.toFloat(), last - 1),
+            )).performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(to.toFloat())) }
+        }
+        fun select(model: RemoteModel) = compose.runOnIdle {
+            val requested = state.settingsForModel(model)
+            assertEquals("high", requested.effort)
+            state = state.copy(runtime = runtime.copy(settingsChange = RemoteSettingsChange(
+                model.id, "pending", RemoteSettings(model.id, requested.effort))))
+        }
+
+        checkTick(3, 0)
+        select(pro)
+        checkTick(1, 0)
+        select(flash)
+        checkTick(2, 1)
+        compose.runOnIdle {
+            assertEquals(listOf("low", "low", "medium"), changes)
+            assertEquals("xhigh", state.runtime?.effort)
+        }
+    }
+
     @Test fun retiredThinkingStaysUnselectedAndDisabledPanelCannotWrite() {
         val state = state().copy(runtime = state().runtime!!.copy(effort = "retired"))
         val changes = mutableListOf<String>()
