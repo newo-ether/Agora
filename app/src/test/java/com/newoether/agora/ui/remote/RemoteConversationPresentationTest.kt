@@ -483,6 +483,37 @@ class RemoteConversationPresentationTest {
         verify { vm.editDraft("device/draft", "Unsent draft continued more") }
     }
 
+    @Test fun parentPullStillPagesAfterVisitingAChildOnTheSameList() {
+        val parent = RemoteSession("parent", "Root", "", 0)
+        val child = RemoteSession("child", "Child", "", 0, parentId = parent.id, returnTo = parent)
+        val rows = (1..15).map {
+            val message = ChatMessage(id = "row-$it", text = "History $it", participant = Participant.USER)
+            every { vm.observeMessage(any(), message.id) } returns flowOf(message)
+            every { vm.cachedMessage(any(), message.id) } returns message
+            RemoteMessageGroup(message, emptyList())
+        }
+        state = state.copy(session = parent, draftSessionId = null, hydrationEnabled = true,
+            runtime = RemoteRuntime("idle"), messageGroups = rows, historyCursor = "older")
+        show()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.runOnIdle { state = state.copy(session = child, messageGroups = rows.takeLast(1), historyCursor = null) }
+        compose.mainClock.advanceTimeBy(1000)
+        compose.runOnIdle { state = state.copy(session = parent, messageGroups = rows, historyCursor = "older") }
+        compose.mainClock.advanceTimeBy(1000)
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToIndex(0)
+        compose.waitForIdle()
+        verify(exactly = 0) { vm.loadMore() }
+        list.performTouchInput {
+            down(center)
+            moveBy(androidx.compose.ui.geometry.Offset(0f, 100f))
+            moveBy(androidx.compose.ui.geometry.Offset(0f, 50f))
+        }
+        compose.waitForIdle()
+        verify(exactly = 1) { vm.loadMore() }
+        list.performTouchInput { up() }
+    }
+
     @Test fun plusCrossfadesTheOriginalHistoryIntoOneNewDraftWithoutReplacingTheComposer() {
         val draft = state.copy(drafts = emptyMap(), composerFocusOwner = state.owner)
         val message = ChatMessage(id = "old", text = "Original history", participant = Participant.USER)

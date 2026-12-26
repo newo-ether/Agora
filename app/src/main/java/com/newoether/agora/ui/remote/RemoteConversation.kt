@@ -305,7 +305,8 @@ internal fun RemoteConversation(
         }
     }
     var edgeDrag by remember(owner) { mutableStateOf(false) }
-    LaunchedEffect(scroll.listState) {
+    // The list survives a parent/child switch, but the drag flag belongs to one conversation.
+    LaunchedEffect(owner, scroll.listState) {
         scroll.listState.interactionSource.interactions.collect { action ->
             if (action is androidx.compose.foundation.interaction.DragInteraction.Start) edgeDrag = true
         }
