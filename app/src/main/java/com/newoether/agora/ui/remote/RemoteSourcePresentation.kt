@@ -23,10 +23,10 @@ internal fun remoteSourceName(source: RemoteAdapter): String = stringResource(wh
 
 internal fun remoteSourceIcon(source: RemoteAdapter): Int =
     when (source.family) {
-        "agora" -> R.drawable.agora_transparent
+        "agora" -> R.drawable.provider_agora
         "opencode" -> R.drawable.provider_opencode
         "deepseek" -> R.drawable.provider_deepseek
-        "antigravity" -> R.drawable.provider_google
+        "antigravity" -> R.drawable.provider_antigravity
         "claude" -> R.drawable.provider_claude
         else -> R.drawable.provider_openai
     }

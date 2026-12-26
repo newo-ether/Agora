@@ -1,0 +1,20 @@
+<!-- From assets/agora_transparent.svg. Remove launcher padding only in Remote. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="90"
+    android:viewportHeight="90">
+    <group
+        android:translateX="-75"
+        android:translateY="-75">
+        <path
+            android:fillColor="#000000"
+            android:pathData="M79.7,162.1l23.8-84.1h12.8l-23.8,84.1h-12.8Z" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M160.3,162.1l-23.8-84.1h-12.8l23.8,84.1h12.8Z" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M110.9,129.1a9.1,9.1 0 1,0 18.2,0a9.1,9.1 0 1,0 -18.2,0Z" />
+    </group>
+</vector>
