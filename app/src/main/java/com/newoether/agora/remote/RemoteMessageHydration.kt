@@ -114,7 +114,9 @@ internal class RemoteMessageHydration(
 
     fun cachedMessage(owner: String, group: RemoteMessageGroup): ChatMessage? = synchronized(cacheLock) {
         // A synchronous Compose read must never cancel, evict, or rebind another screen.
-        if (state.value.payloadOwner != owner || cacheOwner != owner) return@synchronized null
+        if (state.value.payloadOwner != owner) return@synchronized null
+        if (group.nodes.isEmpty()) return@synchronized group.stub
+        if (cacheOwner != owner) return@synchronized null
         cache[group.stub.id]?.takeIf { revisions[group.stub.id] == group.revision }
             ?.copy(status = group.stub.status, parentId = group.stub.parentId, displayPageId = group.stub.displayPageId)
     }
@@ -141,7 +143,11 @@ internal class RemoteMessageHydration(
                     displayPageId = group.stub.displayPageId) ?: group.stub
             val files = messages.flatMapIndexed { offset, item ->
                 item.artifacts.take(16).mapIndexed { index, file ->
-                    com.newoether.agora.model.RemoteFileReference(item.id, group.nodes[offset].revision, index, file.name, file.mime)
+                    com.newoether.agora.model.RemoteFileReference(item.id, group.nodes[offset].revision, index,
+                        file.name, file.mime, file.inlineLink?.takeIf { link ->
+                            link.isNotBlank() && (file.mime.startsWith("video/") || file.mime.startsWith("audio/")) &&
+                                link in item.text && item.phase != "commentary"
+                        })
                 }
             }
             projected.copy(remoteFiles = files, segments = projected.segments?.map { segment ->

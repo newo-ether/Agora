@@ -661,7 +661,8 @@ internal fun SearchHighlightedMarkdownText(
     val citationTokens = LocalCitationInlineTokens.current
     val transformer = LocalImageTransformer.current as? LatexImageTransformer
     val fallbackColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val base = remember(model.content, textNode, style, literalText, settings, citationTokens, transformer, fallbackColor) {
+    val inlineFiles = LocalRemoteInlineFiles.current
+    val base = remember(model.content, textNode, style, literalText, settings, citationTokens, transformer, fallbackColor, inlineFiles) {
         val annotated = buildCitationAwareMarkdownAnnotatedString(
             content = model.content,
             textNode = textNode,
@@ -671,7 +672,8 @@ internal fun SearchHighlightedMarkdownText(
             literalText = literalText,
         )
         if (literalText == null && transformer != null) {
-            annotated.replaceUnsupportedMarkdownImages(model.content, textNode, transformer::isSupportedImage, fallbackColor)
+            annotated.replaceUnsupportedMarkdownImages(model.content, textNode,
+                { it in inlineFiles || transformer.isSupportedImage(it) }, fallbackColor)
         } else annotated
     }
     val streamingFadeSpec = LocalStreamingGlyphFadeSpec.current

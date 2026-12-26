@@ -50,6 +50,29 @@ class MarkdownReferenceRenderingTest {
     private var lazyState: LazyListState? = null
     private val definitions = (1..48).joinToString("\n") { "[Z$it]: https://example.com/$it" }
 
+    @Test fun remoteAudioAndVideoEmbedsUseTheirOwnCardsInPlace() {
+        val files = listOf("notes.mp3" to "audio/mpeg", "orbit.mp4" to "video/mp4").mapIndexed { index, (name, mime) ->
+            com.newoether.agora.model.RemoteFileReference("m", "rev", index, name, mime, "C:/outputs/$name")
+        }
+        compose.setContent {
+            MaterialTheme {
+                val assets = rememberChatMarkdownAssets(textColor = MaterialTheme.colorScheme.onSurface)
+                CompositionLocalProvider(LocalRemoteFileLoader provides { _, _ -> error("on-demand only") }) {
+                    MarkdownMediaGalleryHost(files) {
+                        StreamingMarkdownMessage("![audio](C:/outputs/notes.mp3)\n\n![video](C:/outputs/orbit.mp4)",
+                            false, assets.renderContext)
+                    }
+                }
+            }
+        }
+        awaitText("orbit.mp4")
+        for (file in files) {
+            val label = compose.onNodeWithText(file.name, useUnmergedTree = true)
+            label.assertExists().assertIsDisplayed()
+            label.assert(hasAnyAncestor(hasClickAction()))
+        }
+    }
+
     @Test fun taskMarkersAreReadOnlyCheckboxesInStreamingAndFinalLists() {
         content.value = "- [x] **Done**\n- [ ] Next\n  - [X] Nested\n- Plain `[x]`"
         streaming.value = true

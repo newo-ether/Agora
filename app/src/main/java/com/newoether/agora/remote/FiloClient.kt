@@ -219,19 +219,25 @@ internal class FiloClient(
             try {
                 call.execute().use { response ->
                     val size = response.body.contentLength()
-                    require(response.isSuccessful && size in 1L..134217728L && response.header("Content-Type") == ref.mime)
-                    require(extension != "html" || ref.mime == "text/html" && size <= 2097152L)
+                    val limit = if (extension == "html") 2L shl 20 else 128L shl 20
+                    require(response.isSuccessful && response.header("Content-Type") == ref.mime)
+                    require(extension != "html" || ref.mime == "text/html")
+                    require(size == -1L || size in 1L..limit)
                     response.body.byteStream().use { input ->
                         file.outputStream().use { out ->
                             val buffer = ByteArray(65536)
-                            var remaining = size
-                            while (remaining > 0) {
+                            // Encrypted responses have no declared length. Read through the
+                            // authenticated end frame and enforce the bound on decoded bytes.
+                            var received = 0L
+                            while (true) {
                                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                                val count = input.read(buffer, 0, minOf(remaining, buffer.size.toLong()).toInt())
-                                require(count > 0)
+                                val count = input.read(buffer)
+                                if (count == -1) break
+                                received += count
+                                require(count > 0 && received <= limit)
                                 out.write(buffer, 0, count)
-                                remaining -= count
                             }
+                            require(received > 0 && (size == -1L || received == size))
                         }
                     }
                 }

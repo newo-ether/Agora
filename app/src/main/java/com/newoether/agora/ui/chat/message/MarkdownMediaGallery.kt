@@ -76,9 +76,13 @@ internal val LocalMarkdownMediaGallery = staticCompositionLocalOf<MarkdownMediaG
 
 /** Gives [content] one shared media gallery and hosts its full-screen viewer. */
 @Composable
-internal fun MarkdownMediaGalleryHost(content: @Composable () -> Unit) {
+internal fun MarkdownMediaGalleryHost(
+    files: List<com.newoether.agora.model.RemoteFileReference> = emptyList(),
+    content: @Composable () -> Unit,
+) {
     val gallery = remember { MarkdownMediaGallery() }
-    CompositionLocalProvider(LocalMarkdownMediaGallery provides gallery, content = content)
+    val inline = remember(files) { files.mapNotNull { file -> file.inlineLink?.let { it to file } }.toMap() }
+    CompositionLocalProvider(LocalMarkdownMediaGallery provides gallery, LocalRemoteInlineFiles provides inline, content = content)
     val pages = gallery.opened ?: return
     Dialog(
         onDismissRequest = { gallery.opened = null },

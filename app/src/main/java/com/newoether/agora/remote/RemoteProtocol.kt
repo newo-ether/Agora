@@ -39,7 +39,7 @@ internal data class RemoteMessage(
     val artifacts: List<RemoteArtifact> = emptyList(),
 )
 @Serializable
-internal data class RemoteArtifact(val name: String, val mime: String)
+internal data class RemoteArtifact(val name: String, val mime: String, val inlineLink: String? = null)
 @Serializable
 internal data class RemoteActivity(
     val type: String, val toolName: String? = null, val arguments: String? = null,

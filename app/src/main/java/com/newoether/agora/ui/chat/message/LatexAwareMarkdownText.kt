@@ -90,10 +90,14 @@ internal fun LatexAwareMarkdownText(
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     val transformer = LocalImageTransformer.current as? LatexImageTransformer
-    val slots = remember(content, node, promoteWideLatex, transformer) {
-        if (!promoteWideLatex || transformer == null) emptyList() else inlineImageSlots(content, node)
+    val files = LocalRemoteInlineFiles.current
+    val checkMath = promoteWideLatex && transformer != null
+    val slots = remember(content, node, checkMath, files.isEmpty()) {
+        if (!checkMath && files.isEmpty()) emptyList() else inlineImageSlots(content, node)
     }
-    if (transformer == null || slots.none { it.latexSource != null }) {
+    // Inline text reserves a fixed placeholder. A player must be free to grow on click.
+    val hasPlayer = files.isNotEmpty() && slots.any { it.link in files }
+    if (!hasPlayer && (!checkMath || slots.none { it.latexSource != null })) {
         AnimatedMarkdownText(content, node, modifier, style, sourceContent, onTextLayout)
         return
     }
@@ -103,11 +107,12 @@ internal fun LatexAwareMarkdownText(
         if (lineHeight.isSpecified) lineHeight.toPx() else 0f
     }
     BoxWithConstraints(modifier) {
-        val blocks = if (constraints.hasBoundedWidth) {
+        val promoted = if (checkMath && transformer != null && constraints.hasBoundedWidth) {
             blockImageSlots(slots, constraints.maxWidth.toFloat(), lineHeightPx, transformer::formulaSize)
         } else {
             emptyList()
         }
+        val blocks = if (hasPlayer && promoted.isEmpty()) slots.filter { it.latexSource == null } else promoted
         if (blocks.isEmpty()) {
             AnimatedMarkdownText(content, node, Modifier, style, sourceContent, onTextLayout)
             return@BoxWithConstraints
@@ -123,6 +128,8 @@ internal fun LatexAwareMarkdownText(
                 if (block.latexSource != null) {
                     // Keep the original inline link so the promoted line is typeset in text style.
                     DisplayLatexBlock(block.link, block.latexSource, style)
+                } else if (block.link in files) {
+                    RemoteFileCards(listOf(files.getValue(block.link)))
                 } else if (block.node != null) {
                     components.image(MarkdownComponentModel(sourceContent, block.node, typography))
                 }

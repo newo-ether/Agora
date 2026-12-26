@@ -185,7 +185,10 @@ enum class MessageStatus {
 }
 
 @Immutable
-data class RemoteFileReference(val messageId: String, val revision: String, val index: Int, val name: String, val mime: String)
+data class RemoteFileReference(
+    val messageId: String, val revision: String, val index: Int, val name: String, val mime: String,
+    val inlineLink: String? = null,
+)
 
 data class ChatMessage(
     val id: String = UUID.randomUUID().toString(),

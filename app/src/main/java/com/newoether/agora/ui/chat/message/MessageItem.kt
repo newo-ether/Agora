@@ -426,7 +426,7 @@ internal fun MessageItem(
                         onLayoutMutationStarted = onLayoutMutationStarted,
                         onLayoutMutationSettled = onLayoutMutationSettled,
                     )
-                } else MarkdownMediaGalleryHost {
+                } else MarkdownMediaGalleryHost(displayMessage.remoteFiles) {
                     // One viewer pages through every picture and video of this answer.
                     AssistantMessageContent(
                         message = displayMessage,

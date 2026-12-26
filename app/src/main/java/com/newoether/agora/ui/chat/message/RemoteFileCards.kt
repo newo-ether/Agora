@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,11 +29,13 @@ import java.io.File
 internal val LocalRemoteFileLoader =
     staticCompositionLocalOf<(suspend (RemoteFileReference, File) -> File)?> { null }
 
+internal val LocalRemoteInlineFiles = compositionLocalOf<Map<String, RemoteFileReference>> { emptyMap() }
+
 @Composable
 internal fun RemoteFileCards(files: List<RemoteFileReference>) {
     val load = LocalRemoteFileLoader.current ?: return
     val context = LocalContext.current
-    for (ref in files) key(ref.messageId, ref.name, ref.index) {
+    for (ref in files) key(ref.messageId, ref.revision, ref.index) {
         val html = ref.mime == "text/html"
         val media = ref.mime.startsWith("video/") || ref.mime.startsWith("audio/")
         val scope = rememberCoroutineScope()
@@ -64,10 +69,23 @@ internal fun RemoteFileCards(files: List<RemoteFileReference>) {
             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         ) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (media) Icons.Rounded.PlayArrow else Icons.Rounded.AttachFile, null)
+                Icon(when {
+                    media -> Icons.Rounded.PlayArrow
+                    html -> Icons.Rounded.Code
+                    else -> Icons.Rounded.AttachFile
+                }, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))
                 Text(ref.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                if (failed) Text(stringResource(R.string.retry))
+                if (failed) {
+                    Spacer(Modifier.width(8.dp))
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(stringResource(R.string.retry), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             source?.let { HtmlPreviewBrowser(it, Modifier.fillMaxWidth().height(320.dp)) }

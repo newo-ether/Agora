@@ -455,7 +455,7 @@ internal fun AssistantMessageContent(
                     }
                 }
                 }
-                if (message.remoteFiles.isNotEmpty()) RemoteFileCards(message.remoteFiles)
+                if (message.remoteFiles.isNotEmpty()) RemoteFileCards(message.remoteFiles.filter { it.inlineLink == null })
                 var retainedErrorText by remember { mutableStateOf("") }
                 var retainedShowLocalContextHelp by remember { mutableStateOf(false) }
                 LaunchedEffect(errorContent) {
