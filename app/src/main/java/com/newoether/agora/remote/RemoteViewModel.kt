@@ -296,7 +296,7 @@ internal class RemoteViewModel(
         deviceDirectory.observeDesktop(null)
         // Suspend control readiness, not the last native presentation. Reconnecting is not completion.
         mutableState.value = state.value.copy(loading = false, loadingMore = false,
-            runtime = state.value.runtime.takeIf { preserveRuntime }, hydrationEnabled = false)
+            runtime = state.value.runtime.takeIf { preserveRuntime }, hydrationEnabled = preserveRuntime && state.value.hydrationEnabled)
     }
 
     /**
@@ -378,8 +378,8 @@ internal class RemoteViewModel(
             mutableState.value = state.value.copy(loading = false, sessions = emptyList(), failure = null)
             return
         }
-        loadModels(id, client)
-        mutableState.value = state.value.copy(loading = true)
+        if (!preserveRuntime || state.value.models.isEmpty()) loadModels(id, client)
+        mutableState.value = state.value.copy(loading = !preserveRuntime)
         polling = viewModelScope.launch {
             var consecutiveFailures = 0
             var notifiedFailure: RemoteFailure? = null
@@ -530,6 +530,7 @@ internal class RemoteViewModel(
                 model = previousRuntime?.model ?: state.value.lastKnownModel,
                 effort = previousRuntime?.effort, serviceTier = previousRuntime?.serviceTier,
                 serviceTierKnown = previousRuntime?.serviceTierKnown == true,
+                permission = previousRuntime?.permission, pendingPermission = previousRuntime?.pendingPermission,
             )
             if (acceptsSettings && !confirmedSettings) settingsMutation.observeRuntime(admitted, nativeRuntime)
             mutableState.value = admitted.copy(
@@ -638,7 +639,8 @@ internal class RemoteViewModel(
     fun completeComposerFocus(owner: String) {
         if (state.value.composerFocusOwner == owner) mutableState.value = state.value.copy(composerFocusOwner = null)
     }
-    fun setModel(model: String) {
+    fun setModel(model: String) = settingsMutation.afterSettings { chooseModel(model) }
+    private fun chooseModel(model: String) {
         val snapshot = state.value
         val session = snapshot.session ?: return
         val available = snapshot.models.firstOrNull { it.id == model } ?: return
@@ -664,7 +666,7 @@ internal class RemoteViewModel(
     fun setServiceTierEnabled(enabled: Boolean) = settingsMutation.setServiceTierEnabled(enabled)
     fun setServiceTier(tier: String?) = settingsMutation.setServiceTier(tier)
     fun answer(owner: String, reply: RemoteQuestionReply) = controls.answer(owner, reply)
-    fun desktopControl(mode: String?) = controls.desktopControl(mode, ::refresh)
+    fun desktopControl(mode: String?) = if (mode == null) controls.compact(::refresh) else settingsMutation.setPermission(mode)
     fun stop() {
         val snapshot = state.value
         val session = snapshot.session ?: return
@@ -794,5 +796,5 @@ internal class RemoteViewModel(
     fun editDraft(owner: String, text: String) {
         mutableState.value = state.value.copy(drafts = state.value.drafts + (owner to text))
     }
-    fun send() = submission.send()
+    fun send() = settingsMutation.afterSettings { submission.send() }
 }

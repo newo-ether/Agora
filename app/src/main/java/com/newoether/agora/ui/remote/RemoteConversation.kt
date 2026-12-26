@@ -130,8 +130,7 @@ internal fun RemoteConversation(
     }
     val generationVisible = tail != null
     var showPermissions by remember(state.accessOwner) { mutableStateOf(false) }
-    val selectedPermission = if (state.isDraft) state.draftPermission?.takeIf { it.first == owner }?.second
-        else state.runtime?.pendingPermission ?: state.runtime?.permission
+    val selectedPermission = state.selectedPermission
     if (showPermissions) RemotePermissionSheet(selectedPermission, { showPermissions = false }, vm::desktopControl)
     var activeMenu by remember(owner) { mutableStateOf<String?>(null) }
     var lastModelDismissTime by remember(owner) { mutableLongStateOf(0L) }
@@ -470,7 +469,7 @@ internal fun RemoteConversation(
             }
         }
         val voiceCanSend = active && !stopping && !state.controlling && !state.controlPending &&
-            !state.settingsPending && !submitting && state.canSend
+            (!state.settingsPending || state.canQueueBehindSettings) && !submitting && state.canSend
         val voice = rememberComposerVoice(owner, active && !submitting, field, attachments, voiceCanSend) {
             vm.editDraft(owner, field.text.toString())
             if (vm.state.value.owner == owner) vm.send()
@@ -686,7 +685,7 @@ internal fun RemoteConversation(
                                                     }
                                                 }
                                             },
-                                            enabled = state.capabilities.settings.isNotEmpty() && !state.controlling,
+                                            enabled = active && state.canEditPermission,
                                             onClick = { activeMenu = null; showPermissions = true },
                                         )
                                     }
@@ -701,7 +700,7 @@ internal fun RemoteConversation(
                         ) {
                             voice.finishAndSend()
                         } else
-                        ComposerSendButton(isActionable = active && !stopping && !state.controlling && !state.controlPending && (showStop || !state.settingsPending) && !submitting &&
+                        ComposerSendButton(isActionable = active && !stopping && !state.controlling && !state.controlPending && (showStop || !state.settingsPending || state.canQueueBehindSettings) && !submitting &&
                             (if (showStop) state.canStop else state.canSend && (field.text.isNotBlank() || attachments.isNotEmpty())),
                             isBusy = submitting || stopping, showStop = showStop,
                             onBusyShown = { shownBusyAttempt = attempt?.clientId }) {

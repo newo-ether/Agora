@@ -133,6 +133,10 @@ internal data class RemoteState(
         if (selectedAdapter.legacy) it else "${owner}/@settings/$it"
     }
     private val settingsProjection: RemoteSettings? get() = if (isDraft) null else optimisticSettings[settingsKey]
+    val selectedPermission: String? get() = if (isDraft) draftPermission?.takeIf { it.first == owner }?.second
+        else settingsProjection?.permission ?: runtime?.pendingPermission ?: runtime?.permission
+    val canQueueBehindSettings: Boolean get() = selectedAdapter.id == "codex-desktop" &&
+        verifiedSessionAccess && settingsProjection != null
     val settingsPending: Boolean get() = settingsProjection != null ||
         optimisticSettings.keys.any { it != settingsKey && it.startsWith("${owner.orEmpty()}/@settings/") }
     val selectedEffort: String? get() = if (isDraft) draftSettings.effort ?: settingsModel?.defaultReasoningEffort
@@ -156,7 +160,9 @@ internal data class RemoteState(
                 capabilities.settings == listOf("effort") && runtime?.status == "unknown") &&
         !controlling && !controlPending && !isStopping && attempts[owner]?.delivery !in
             setOf(RemoteDelivery.SUBMITTING, RemoteDelivery.ACCEPTED, RemoteDelivery.UNKNOWN)
-    val canChooseModel: Boolean get() = capabilities.models && "model" in capabilities.settings && canControlSettings && !settingsPending
+    val canChooseModel: Boolean get() = capabilities.models && "model" in capabilities.settings &&
+        canControlSettings && (!settingsPending || canQueueBehindSettings)
+    val canEditPermission: Boolean get() = selectedAdapter.id == "codex-desktop" && verifiedSessionAccess && canControlSettings
     val canEditSettings: Boolean get() = canControlSettings && (settingsModel != null || effortChoices.isNotEmpty())
     val historyBounded: Boolean get() = !selectedAdapter.legacy && capabilities.historyMode == "bounded"
     val canRead: Boolean get() = selectedAdapter.capabilities.history

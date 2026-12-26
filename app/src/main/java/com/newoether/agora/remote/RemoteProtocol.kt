@@ -129,9 +129,11 @@ internal data class RemoteSettings(
     val model: String? = null, val effort: String? = null,
     val serviceTier: String? = null, val updateServiceTier: Boolean = false,
     @kotlinx.serialization.Transient val draftPermission: String? = null,
+    @kotlinx.serialization.Transient val permission: String? = null,
 ) {
     fun merge(patch: RemoteSettings) = RemoteSettings(patch.model ?: model, patch.effort ?: effort,
-        if (patch.updateServiceTier) patch.serviceTier else serviceTier, updateServiceTier || patch.updateServiceTier)
+        if (patch.updateServiceTier) patch.serviceTier else serviceTier, updateServiceTier || patch.updateServiceTier,
+        permission = patch.permission ?: permission)
     fun body(): String = buildJsonObject {
         model?.let { put("model", it) }; effort?.let { put("effort", it) }
         if (updateServiceTier) put("serviceTier", serviceTier?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: JsonNull)

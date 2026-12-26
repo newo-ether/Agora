@@ -28,6 +28,51 @@ class RemoteSourceIsolationTest {
         runtime = RemoteRuntime("active", "turn", "model", effort = "low"), models = listOf(model), hydrationEnabled = true,
     )
 
+    @Test fun permissionAndEffortStayEditableAndOnlyTheFinalChoiceReleasesSend() = runTest {
+        val state = MutableStateFlow(snapshot())
+        val client = mockk<FiloClient>()
+        val gate = CompletableDeferred<Unit>()
+        var runtime = state.value.runtime!!.copy(permission = "ask")
+        val modes = mutableListOf<String>()
+        coEvery { client.desktopControl(any(), any()) } coAnswers {
+            modes += secondArg<String>()
+            gate.await()
+            runtime = runtime.copy(permission = secondArg())
+        }
+        coEvery { client.updateSettings(any(), any()) } coAnswers {
+            runtime = runtime.copy(effort = secondArg<RemoteSettings>().effort)
+        }
+        coEvery { client.conversation(any(), any()) } answers { bodyPage(emptyList(), null, emptyList(), runtime) }
+        val mutation = RemoteSettingsMutation(backgroundScope, state, { client }, { client }, { _, _ -> true },
+            { 1 }, { 1 }, { _, _, _, page -> state.value = state.value.copy(runtime = page.runtime) }, {}, { null })
+        mutation.setPermission("guardian")
+        assertEquals("guardian", state.value.selectedPermission)
+        runCurrent()
+        mutation.setPermission("full")
+        mutation.setThinkingLevel("high")
+        mutation.setPermission("ask")
+        assertEquals("ask", state.value.selectedPermission)
+        assertEquals("high", state.value.selectedEffort)
+        assertTrue(state.value.canChooseModel && state.value.canEditPermission && state.value.canEditSettings)
+        assertFalse(state.value.controlling)
+        var fired = 0
+        repeat(2) { mutation.afterSettings { fired++ } }
+        assertEquals(0, fired)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("guardian", "ask"), modes)
+        assertEquals(1, fired)
+        assertFalse(state.value.settingsPending)
+        assertEquals("ask", state.value.runtime?.permission)
+        assertEquals("high", state.value.runtime?.effort)
+        coEvery { client.desktopControl(any(), any()) } throws java.io.IOException("not applied")
+        mutation.setPermission("guardian")
+        mutation.afterSettings { fired++ }
+        runCurrent()
+        assertEquals(1, fired)
+        assertEquals("ask", state.value.selectedPermission)
+    }
+
     @Test fun settingsMergeOnlyOnOneBindingAndRejectOtherCanonicalAccessWhilePending() = runTest {
         val state = MutableStateFlow(snapshot())
         val connection = mockk<FiloClient>()

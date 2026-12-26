@@ -31,6 +31,7 @@ internal class RemoteSettingsMutation(
         var pending: Patch?,
         var active: Patch? = null,
         var confirmed: RemoteRuntime? = null,
+        var afterWrite: (() -> Unit)? = null,
     )
     private val owners = mutableMapOf<String, Owner>()
     private val pendingConfirmations = mutableMapOf<String, Pair<Owner, String>>()
@@ -93,9 +94,34 @@ internal class RemoteSettingsMutation(
         change(RemoteSettings(serviceTier = tier, updateServiceTier = true))
     }
 
+    fun setPermission(mode: String) {
+        val snapshot = mutableState.value
+        if (!snapshot.canEditPermission || mode !in setOf("ask", "guardian", "full") ||
+            mode == snapshot.selectedPermission) return
+        if (snapshot.isDraft) {
+            mutableState.value = snapshot.copy(draftPermission = (snapshot.owner ?: return) to mode)
+        } else change(RemoteSettings(permission = mode))
+    }
+
+    /** Hold one explicit action until its settings settle. Never move it across a turn or a draft edit. */
+    fun afterSettings(action: () -> Unit) {
+        val before = mutableState.value
+        if (!before.settingsPending) return action()
+        if (!before.canQueueBehindSettings) return
+        val owner = owners[before.settingsKey] ?: return
+        val selection = selectionEpoch()
+        val key = before.owner ?: return
+        owner.afterWrite = {
+            val now = mutableState.value
+            if (isCurrent(owner, selection) && now.hydrationEnabled &&
+                before.runtime?.activeTurnId == now.runtime?.activeTurnId &&
+                before.drafts[key] == now.drafts[key] && before.attachments[key] == now.attachments[key]) action()
+        }
+    }
+
     private fun change(settings: RemoteSettings) {
         val snapshot = mutableState.value
-        if (!snapshot.canEditSettings) return
+        if (settings.permission == null && !snapshot.canEditSettings) return
         if (snapshot.isDraft) {
             mutableState.value = snapshot.copy(draftSettings = snapshot.draftSettings.merge(settings))
             return
@@ -140,8 +166,12 @@ internal class RemoteSettingsMutation(
         var succeeded = false
         try {
             while (connectionForDevice(owner.device) === owner.connection && sameSource(owner.snapshot, owner.client)) {
-                val patch = owner.pending ?: break
-                owner.pending = null
+                val next = owner.pending ?: break
+                // Permission uses a different endpoint. Preserve the other fields on failure.
+                val mode = next.settings.permission
+                val patch = if (mode == null) next else next.copy(settings = RemoteSettings(permission = mode))
+                owner.pending = if (mode != null && (next.settings.effort != null || next.settings.updateServiceTier))
+                    next.copy(settings = next.settings.copy(permission = null)) else null
                 owner.active = patch
                 publish(owner)
                 try {
@@ -152,6 +182,7 @@ internal class RemoteSettingsMutation(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
+                    owner.afterWrite = null
                     if (isSelected(owner)) {
                         val failure = report(error)
                         mutableState.value = mutableState.value.copy(failure = failure)
@@ -173,7 +204,10 @@ internal class RemoteSettingsMutation(
             publish(owner)
             owners.remove(owner.id)
             // Fence already-buffered stream pages before releasing the final presentation.
-            if (succeeded && isSelected(owner)) readsSettled()
+            if (succeeded && isSelected(owner)) {
+                owner.afterWrite?.invoke()
+                readsSettled()
+            }
         }
     }
 
@@ -182,7 +216,9 @@ internal class RemoteSettingsMutation(
         settingsVersion++
         try {
             pendingConfirmations.remove(owner.id)
-            owner.client.updateSettings(owner.session, patch.settings)
+            val mode = patch.settings.permission
+            if (mode != null) owner.client.desktopControl(owner.session, mode)
+            else owner.client.updateSettings(owner.session, patch.settings)
             if (!sameSource(owner.snapshot, owner.client)) return
             val page = owner.client.conversation(owner.session)
             if (!sameSource(owner.snapshot, owner.client)) return
@@ -233,6 +269,7 @@ internal class RemoteSettingsMutation(
     private fun confirms(runtime: RemoteRuntime?, settings: RemoteSettings): Boolean {
         runtime ?: return false
         return (settings.model == null || settings.model == runtime.model) &&
+            (settings.permission == null || settings.permission == (runtime.pendingPermission ?: runtime.permission)) &&
             (settings.effort == null || settings.effort == runtime.effort) &&
             (!settings.updateServiceTier ||
                 (runtime.serviceTierKnown || runtime.serviceTier != null) &&

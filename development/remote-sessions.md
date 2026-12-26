@@ -570,8 +570,12 @@ Native None, when supported, and default tier remain selectable on their sliders
 Unknown current values do not open a falsely preselected panel.
 Ordinary ChatApp defaults and panels remain unchanged. Ultra remains Ultra. Unsupported
 none/budget/tier options are absent/disabled; unknown current values stay unknown.
-Explicit Thinking and Service Tier choices update their presentation optimistically and keep
-both controls usable while native confirmation is pending. Native runtime remains authoritative;
+Explicit Thinking and Service Tier choices and Codex Desktop permission changes update
+optimistically. Keep the editors usable while native confirmation is pending. Preserve
+Full access confirmation before projecting the selection. Serialize the separate permission
+and settings endpoints. A Codex Desktop Send or model selection may wait behind these
+writes. Keep only the latest action and discard it on failure or a change of draft,
+attachments, turn, access binding or selection. Native runtime remains authoritative;
 this transient projection must not fabricate an applied native setting or overwrite runtime.
 For one exact native access binding, serialize setting mutations and merge newer unsent choices
 into a bounded latest patch. Shared canonical draft identity never merges pending settings across
@@ -735,7 +739,9 @@ keep drafts editable and suspend ordinary Send without blocking a verified quest
 or Stop. A native Send conflict may refresh the original selection, never replay input.
 Permission presets apply to a verified thread or to a specific new draft.
 Full access requires a separate confirmation. Single-use approval cards use
-the main shell interaction host without its persistent option. Connected
+the main shell interaction host without its persistent option. If a native command offers
+cancel but no decline, label the action Cancel turn and reply with explicit cancellation.
+Connected
 known active turns can provide completion and interaction notifications while
 the Remote model is alive. Notification taps resolve only against the selected
 device and source. Only root sessions appear in the catalog, including during
