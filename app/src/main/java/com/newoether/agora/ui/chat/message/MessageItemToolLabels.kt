@@ -188,7 +188,12 @@ private fun Resources.toolBaseDisplayName(
 }
 
 internal fun Resources.toolSummary(segment: MessageSegment): String {
-    return this.toolSummary(ToolPresentationResolver.resolve(segment))
+    val resolved = ToolPresentationResolver.resolve(segment)
+    if (segment.remoteToolSource != null && resolved.kind == ToolKind.SHELL_EXECUTE &&
+        resolved.exitCode != null && resolved.state == ToolPresentationState.FAILED) {
+        return getString(R.string.tool_shell_returned_code, resolved.exitCode)
+    }
+    return this.toolSummary(resolved)
 }
 
 internal fun Resources.toolSummary(presentation: ToolPresentation): String {

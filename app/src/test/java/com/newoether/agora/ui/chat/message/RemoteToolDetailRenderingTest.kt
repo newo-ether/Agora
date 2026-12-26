@@ -38,6 +38,14 @@ class RemoteToolDetailRenderingTest {
         MessageSegment(type = "tool", toolName = name, toolArgs = args, toolResult = result,
             toolState = state, remoteToolSource = "filo")
 
+    @Test fun deferredShellUsesTheNativeCodeForBothSuccessAndFailure() {
+        for (code in listOf(0, 1, -7)) {
+            val row = segment("execute_shell_command", """{"command":"echo"}""", """{"exit_code":$code}""",
+                if (code == 0) "succeeded" else "failed")
+            assertEquals("Command returned $code", resources.toolSummary(row))
+        }
+    }
+
     @Test fun projectionPreservesNativeIdentityAndMarksRemoteOnly() {
         val activity = RemoteActivity("tool", "Read", """{"file_path":"a.kt"}""", "1→literal", "succeeded")
         val projected = projectRemoteMessages(listOf(RemoteMessage("tool", turnId = "turn", clientId = null, role = "assistant", text = "", timestamp = null, activity = activity)))
