@@ -751,6 +751,13 @@ pagination and cache restoration. Show direct children in their parent's shared
 conversation tools row, honoring the main chat capsule display mode. Selecting
 a child opens its own session and Back returns to the immediate parent. Use
 parent-scoped agent metadata when present, with catalog links as a fallback.
+Keep the same family and selected sibling across parent and child navigation,
+including while a child's access grant loads. Reuse Chat's individual and grouped
+capsules, running count, status indicators and selection sheet. Observe family
+status only while visible, in batches of at most twelve. A child shows disabled
+Permissions because Codex rejects direct subagent permission updates. Never
+redirect that choice to the parent. While the initial session or model read is
+pending and no model name is known, show Loading in the composer.
 
 Open indexed workspace files on demand, including HTML via the system viewer.
 Render Filo's standalone VIS file marker at its original position in the isolated

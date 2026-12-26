@@ -28,6 +28,46 @@ class RemoteSourceIsolationTest {
         runtime = RemoteRuntime("active", "turn", "model", effort = "low"), models = listOf(model), hydrationEnabled = true,
     )
 
+    @Test fun familyStatusReadsAreBatchedAndCannotOverwriteAnotherSelection() = runTest {
+        val state = MutableStateFlow(snapshot())
+        val client = mockk<FiloClient>()
+        val ids = List(14) { "worker-$it" }
+        val calls = mutableListOf<List<String>>()
+        val gate = CompletableDeferred<Unit>()
+        coEvery { client.statuses(any()) } coAnswers {
+            val requested = firstArg<List<String>>()
+            calls += requested
+            if (calls.size == 2) gate.await()
+            requested.map { RemoteSessionStatus(it, "active", "turn") }
+        }
+        val job = backgroundScope.async {
+            watchRemoteAgentStatuses(state, state.value.accessOwner!!, ids + "session", { client })
+        }
+        runCurrent()
+        assertEquals(ids.chunked(12), calls)
+        assertEquals("active", state.value.sessionStatuses[state.value.sessionKey(ids.first())]?.status)
+        state.value = snapshot(binding = "changed")
+        gate.complete(Unit)
+        job.await()
+        assertTrue(state.value.sessionStatuses.isEmpty())
+    }
+
+    @Test fun childPermissionsAreReadOnlyEvenWithAFullDesktopGrant() = runTest {
+        val root = snapshot()
+        val child = root.session!!.copy(id = "worker", parentId = "session")
+        val state = MutableStateFlow(root.copy(session = child, runtime = root.runtime!!.copy(permission = "ask")))
+        val client = mockk<FiloClient>()
+        val mutation = RemoteSettingsMutation(backgroundScope, state, { client }, { client }, { _, _ -> true },
+            { 1 }, { 1 }, { _, _, _, _ -> error("unexpected update") }, {}, { null })
+        assertTrue(root.canEditPermission)
+        assertFalse(state.value.canEditPermission)
+        mutation.setPermission("full")
+        runCurrent()
+        assertEquals("ask", state.value.selectedPermission)
+        assertFalse(state.value.settingsPending)
+        coVerify(exactly = 0) { client.desktopControl(any(), any()) }
+    }
+
     @Test fun permissionAndEffortStayEditableAndOnlyTheFinalChoiceReleasesSend() = runTest {
         val state = MutableStateFlow(snapshot())
         val client = mockk<FiloClient>()

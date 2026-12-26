@@ -162,7 +162,9 @@ internal data class RemoteState(
             setOf(RemoteDelivery.SUBMITTING, RemoteDelivery.ACCEPTED, RemoteDelivery.UNKNOWN)
     val canChooseModel: Boolean get() = capabilities.models && "model" in capabilities.settings &&
         canControlSettings && (!settingsPending || canQueueBehindSettings)
-    val canEditPermission: Boolean get() = selectedAdapter.id == "codex-desktop" && verifiedSessionAccess && canControlSettings
+    // Codex multi-agent v2 rejects direct thread/settings/update for child threads.
+    val canEditPermission: Boolean get() = selectedAdapter.id == "codex-desktop" &&
+        session?.parentId.isNullOrBlank() && session?.returnTo == null && verifiedSessionAccess && canControlSettings
     val canEditSettings: Boolean get() = canControlSettings && (settingsModel != null || effortChoices.isNotEmpty())
     val historyBounded: Boolean get() = !selectedAdapter.legacy && capabilities.historyMode == "bounded"
     val canRead: Boolean get() = selectedAdapter.capabilities.history

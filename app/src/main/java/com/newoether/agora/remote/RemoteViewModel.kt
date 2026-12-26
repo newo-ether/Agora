@@ -534,7 +534,7 @@ internal class RemoteViewModel(
                 nodes = nodes, messageGroups = groups, hydrationEnabled = visible,
                 historyCursor = if (old.isEmpty()) incoming.last().nextCursor else state.value.historyCursor,
                 queued = page.queued, loading = false, failure = null,
-                session = admitted.session?.let { it.copy(title = nativeRuntime?.title ?: it.title, agents = page.agents) },
+                session = admitted.session?.let { it.copy(title = nativeRuntime?.title ?: it.title, agents = page.agents ?: it.agents) },
                 sessions = state.value.sessions.map { current ->
                     if (current.id == sessionId && nativeRuntime?.title != null) current.copy(title = nativeRuntime.title) else current
                 },
@@ -573,6 +573,8 @@ internal class RemoteViewModel(
             }
         }
     }
+    suspend fun observeAgentStatuses(owner: String, ids: List<String>) =
+        watchRemoteAgentStatuses(mutableState, owner, ids, ::clientFor)
     fun observeSessions(deviceId: String, ids: List<String>) {
         if (state.value.deviceId != deviceId || state.value.session != null) return
         val allowed = state.value.sessions.map { it.id }.toSet()

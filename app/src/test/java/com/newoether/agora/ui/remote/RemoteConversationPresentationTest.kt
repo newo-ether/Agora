@@ -48,6 +48,8 @@ class RemoteConversationPresentationTest {
     private val settings = mockk<SettingsRepository>(relaxed = true)
     private fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id)
 
+    private val capsuleMode = MutableStateFlow("grouped")
+
     private fun show() {
         every { vm.state } answers { vmState.apply { value = state } }
         every { vm.animatedScrollRequest } returns MutableStateFlow<AnimatedScrollRequest?>(null)
@@ -60,7 +62,7 @@ class RemoteConversationPresentationTest {
         every { settings.toolCallDisplayMode } returns MutableStateFlow(ToolCallDisplayModes.DEFAULT)
         every { settings.thinkingSegmentDisplayMode } returns MutableStateFlow(ThinkingSegmentDisplayModes.DEFAULT)
         every { settings.autoExpandActiveGroup } returns MutableStateFlow(true)
-        every { settings.subagentCapsuleDisplayMode } returns MutableStateFlow("grouped")
+        every { settings.subagentCapsuleDisplayMode } returns capsuleMode
         compose.setContent {
             MaterialTheme {
                 RemoteConversation(state, vm, settings, true, {}, { _, _ -> })
@@ -174,6 +176,71 @@ class RemoteConversationPresentationTest {
         compose.onNodeWithText("Actual Native Model").performClick()
         compose.onNodeWithText("Cached model option").assertExists()
         verify(exactly = 0) { vm.setModel(any()) }
+    }
+
+    private fun openDesktop() {
+        val desktop = RemoteAdapter("codex-desktop", "codex", "desktop", "connected",
+            nativeScopeId = "scope", capabilities = RemoteCapabilities.legacy)
+        state = state.copy(devices = state.devices.map { it.copy(multiAdapter = true, adapters = listOf(desktop)) },
+            adapterSelections = mapOf("device" to desktop.id), session = RemoteSession("parent", "Root", "", 0),
+            loading = true, draftSessionId = null)
+    }
+
+    @Test fun modelLoadsBeforeTheFirstSessionGrantInsteadOfFlashingUnavailable() {
+        openDesktop()
+        show()
+        compose.onNodeWithText(text(R.string.loading_label)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.remote_model_unavailable)).assertDoesNotExist()
+        compose.runOnIdle { state = state.copy(loading = false) }
+        compose.onNodeWithText(text(R.string.loading_label)).assertIsNotEnabled()
+        compose.runOnIdle {
+            state = state.copy(loading = false, runtime = RemoteRuntime("idle", model = "actual-model"),
+                session = state.session!!.copy(access = RemoteSessionAccess("scope", "root", "a", RemoteCapabilities.legacy)))
+        }
+        compose.onNodeWithText(com.newoether.agora.data.inferModelAlias("actual-model")).assertExists()
+    }
+
+    @Test fun childKeepsSiblingSelectionProgressAndLiveDisplayPreference() {
+        openDesktop()
+        val root = state.session!!.copy(access = RemoteSessionAccess("scope", "root", "a", RemoteCapabilities.legacy),
+            agents = listOf(RemoteChildAgent("one", "Poincare"), RemoteChildAgent("two", "Socrates")))
+        val key = state.sessionKey("one")
+        state = state.copy(session = root, loading = false, runtime = RemoteRuntime("idle"),
+            sessionStatuses = mapOf(key to RemoteSessionStatus("one", "active", "turn")))
+        show()
+        val group = compose.onNodeWithTag("subagents-capsule:" + state.sessionKey("parent"))
+        val identity = group.fetchSemanticsNode().id
+        group.assertIsNotSelected()
+        compose.onNodeWithText("1 Running").assertExists()
+        val progress = SemanticsMatcher.expectValue(
+            SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
+        compose.onNodeWithTag("subagent-status:group:" + state.sessionKey("parent"), useUnmergedTree = true)
+            .assert(hasAnyDescendant(progress))
+        group.performClick()
+        compose.onNodeWithTag("subagents-sheet-agent:$key").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        val child = state.agentRows().first()
+        verify { vm.selectSession(child) }
+        compose.runOnIdle { state = state.copy(session = child, loading = true, runtime = null) }
+        assertEquals(identity, group.assertIsSelected().fetchSemanticsNode().id)
+        compose.runOnIdle {
+            state = state.copy(session = child.copy(access = RemoteSessionAccess("scope", "child", "b", RemoteCapabilities.legacy)),
+                loading = false, runtime = RemoteRuntime("active", "turn", permission = "ask"))
+        }
+        assertEquals(identity, group.assertIsSelected().fetchSemanticsNode().id)
+        group.performClick()
+        compose.onNodeWithTag("subagents-sheet-agent:$key").assertIsSelected()
+        compose.onNodeWithTag("subagents-sheet-agent:" + state.sessionKey("two")).assertIsNotSelected().performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        val sibling = state.agentRows().last()
+        assertEquals(root, sibling.returnTo)
+        verify { vm.selectSession(sibling) }
+        compose.runOnIdle { capsuleMode.value = "individual" }
+        compose.onNode(hasText("Poincare") and isSelected()).assertExists()
+        compose.onNodeWithTag("subagent-status:$key", useUnmergedTree = true).assert(hasAnyDescendant(progress))
+        compose.onNodeWithText("Socrates").assertIsNotSelected()
+        compose.onNodeWithContentDescription(text(R.string.tools)).performClick()
+        compose.onNodeWithText(text(R.string.remote_permission)).assertIsNotEnabled()
     }
 
     @Test fun loadingAndUnavailableModelTriggersCannotOpenAMenuOrRefresh() {

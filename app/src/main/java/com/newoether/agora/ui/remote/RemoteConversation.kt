@@ -136,7 +136,12 @@ internal fun RemoteConversation(
     val generationVisible = tail != null
     var showPermissions by remember(state.accessOwner) { mutableStateOf(false) }
     val selectedPermission = state.selectedPermission
-    if (showPermissions) RemotePermissionSheet(selectedPermission, { showPermissions = false }, vm::desktopControl)
+    if (showPermissions && session.parentId.isNullOrBlank() && session.returnTo == null) {
+        val target = state.accessOwner
+        RemotePermissionSheet(selectedPermission, { showPermissions = false }) {
+            if (vm.state.value.accessOwner == target) vm.desktopControl(it)
+        }
+    }
     var activeMenu by remember(owner) { mutableStateOf<String?>(null) }
     var lastModelDismissTime by remember(owner) { mutableLongStateOf(0L) }
     var lastContextDismissTime by remember(owner) { mutableLongStateOf(0L) }
@@ -226,7 +231,9 @@ internal fun RemoteConversation(
     }
     val animatedScrollRequest by vm.animatedScrollRequest.collectAsState()
     var barHeightPx by remember { mutableFloatStateOf(0f) }
-    val toolsOwner = state.accessOwner.takeIf { active && state.verifiedSessionAccess && !state.isDraft }
+    val toolsOwner = state.sessionKey(session.parentId ?: session.id).takeIf {
+        active && !state.isDraft && (state.verifiedSessionAccess || session.returnTo != null || session.agents != null)
+    }
     var toolsHeight by remember(toolsOwner) { mutableFloatStateOf(0f) }
     var toolsInset by remember(toolsOwner) { mutableFloatStateOf(0f) }
     val messageInset = with(density) { toolsInset.toDp() }
@@ -518,11 +525,13 @@ internal fun RemoteConversation(
                             val modelChoice = active && state.canChooseModel && state.selectedModel != null &&
                                 state.models.isNotEmpty() && !state.modelsLoading && !state.loading &&
                                 !submitting && !stopping && !state.controlling
+                            val resolvingModel = state.loading || state.modelsLoading ||
+                                (!state.isDraft && state.canRead && !state.hydrationEnabled && !state.error && state.runtime == null)
                             ComposerModelSelector(
                                 displayText = (state.models.takeIf { state.capabilities.models }
                                     ?.firstOrNull { it.id == state.selectedModel }?.displayName(state.selectedAdapter.family)
                                     ?: state.selectedModel?.let(::inferModelAlias)) ?: stringResource(
-                                        if (state.capabilities.models && (state.modelsLoading || state.loading)) R.string.loading_label
+                                        if (resolvingModel) R.string.loading_label
                                         else R.string.remote_model_unavailable),
                                 isModelValid = state.selectedModel != null, expanded = activeMenu == "model" && modelChoice,
                                 enabled = modelChoice,
@@ -688,7 +697,8 @@ internal fun RemoteConversation(
                                                             Text(
                                                                 permissionLabel(it, state.runtime?.pendingPermission != null),
                                                                 style = MaterialTheme.typography.labelSmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                color = if (active && state.canEditPermission)
+                                                                    MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current,
                                                             )
                                                         }
                                                     }

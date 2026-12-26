@@ -1,6 +1,7 @@
 package com.newoether.agora.ui.remote
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -10,6 +11,9 @@ import com.newoether.agora.remote.RemoteState
 import com.newoether.agora.remote.RemoteViewModel
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.newoether.agora.ui.chat.interaction.ConversationInteractionHost
 import com.newoether.agora.ui.chat.interaction.ConversationToolsRow
 import com.newoether.agora.ui.chat.interaction.UserInteraction
@@ -25,14 +29,23 @@ internal fun RemoteConversationTools(
     onMessageInsetChanged: (Float) -> Unit,
 ) {
     val owner = state.accessOwner ?: return
-    val runtime = state.runtime
-    if (!state.verifiedSessionAccess) return
-    val children = remember(state.session, state.sessions) { state.conversationAgents() }
+    // Presentation follows the stable conversation. Replies still require the captured access binding.
+    val conversation = state.sessionKey(state.session?.id ?: return)
+    val runtime = state.runtime.takeIf { state.verifiedSessionAccess }
+    val children = remember(state.session, state.sessions) { state.agentRows() }
+    val family = state.agentFamily(children)
+    val ids = remember(children) { children.map { it.id } }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, owner, ids, state.verifiedSessionAccess) {
+        if (state.verifiedSessionAccess && ids.isNotEmpty()) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            vm.observeAgentStatuses(owner, ids)
+        }
+    }
     val prompt = runtime?.question?.takeIf {
         state.canAnswer && runtime.activeTurnId == it.turnId && it.questions.isNotEmpty()
     }
-    key(owner) {
-        val requests = remember(prompt) {
+    key(family?.familyId) {
+        val requests = remember(owner, prompt) {
             if (prompt == null) return@remember emptyList()
             prompt.questions.mapIndexed { index, item ->
                 val description = buildList {
@@ -43,7 +56,7 @@ internal fun RemoteConversationTools(
                     }
                 }.joinToString("\n\n")
                 AskUserController.Request(
-                    id = index + 1L, conversationId = owner, question = description,
+                    id = index + 1L, conversationId = conversation, question = description,
                     options = item.options.orEmpty().map { it.label }, allowMultiple = false,
                     blocking = true, setId = 1L, runId = prompt.turnId,
                 )
@@ -61,7 +74,7 @@ internal fun RemoteConversationTools(
                 prompt.approval in setOf("commandExecution", "fileChange") && prompt.questions.size == 1 -> listOf(UserInteraction.ShellCommand(
                     com.newoether.agora.viewmodel.ShellConfirmationController.PendingShellCommand(
                         id = 1L, server = "Codex Desktop", summary = approvalSummary(prompt.questions.single().question),
-                        deferred = kotlinx.coroutines.CompletableDeferred(), conversationId = owner,
+                        deferred = kotlinx.coroutines.CompletableDeferred(), conversationId = conversation,
                         singleUse = true, cancelTurn = prompt.cancelTurn,
                     )
                 ))
@@ -70,16 +83,15 @@ internal fun RemoteConversationTools(
         }
         // Preserve the outgoing deck until its exit finishes. A different request
         // must still get fresh drafts even though Remote reuses numeric page IDs.
-        var lastRequest by remember { mutableStateOf<Pair<String, String>?>(null) }
+        var lastRequest by remember(owner) { mutableStateOf<Pair<String, String>?>(null) }
         val request = prompt?.let { it.turnId to it.id } ?: lastRequest
         SideEffect { lastRequest = request }
-        key(request) {
         ConversationInteractionHost(
-            conversationId = owner,
+            conversationId = conversation,
             interactions = deck,
             questions = if (prompt?.approval == null) requests else emptyList(),
             autoWrapCodeBlocks = true,
-            requestKey = request?.second,
+            requestKey = request?.let { com.newoether.agora.remote.remoteIdentity(owner, it.first, it.second) },
             responding = busy,
             onSubmitQuestions = { answers ->
                 submit(answers.associate { (id, answer) ->
@@ -93,13 +105,17 @@ internal fun RemoteConversationTools(
             },
         ) { waiting, revealKey, expanded, expansion, interaction ->
             ConversationToolsRow(
-                conversationId = owner,
+                conversationId = conversation,
                 items = runtime?.plan.orEmpty(),
                 goal = runtime?.goal?.takeIf { it.objective.isNotBlank() }?.asConversationGoal(),
-                agents = children.map { state.agentSummary(it) },
+                agents = family?.agents.orEmpty(),
+                familyId = family?.familyId,
                 subagentCapsuleDisplayMode = capsuleDisplayMode,
                 onSelect = { id ->
-                    if (vm.state.value.accessOwner == owner) children.firstOrNull { it.id == id }?.let(vm::selectSession)
+                    val now = vm.state.value
+                    if (now.accessOwner == owner && id != conversation) {
+                        now.agentRows().firstOrNull { now.sessionKey(it.id) == id }?.let(vm::selectSession)
+                    }
                 },
                 hasInteraction = waiting,
                 interactionRevealKey = revealKey,
@@ -110,7 +126,6 @@ internal fun RemoteConversationTools(
                 onMessageInsetChanged = onMessageInsetChanged,
                 modifier = modifier,
             )
-        }
         }
     }
 }
