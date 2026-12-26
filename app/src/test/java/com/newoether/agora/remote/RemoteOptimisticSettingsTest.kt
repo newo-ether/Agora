@@ -74,7 +74,7 @@ class RemoteOptimisticSettingsTest {
         assertEquals("priority", vm.state.value.selectedServiceTier)
         val owner = vm.state.value.owner!!
         vm.editDraft(owner, "next turn"); vm.send(); vm.setModel("second-model"); runCurrent()
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.setModel(any(), any()) }
         gate.complete(Unit); runCurrent()
         assertFalse(vm.state.value.settingsPending)

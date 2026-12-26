@@ -65,7 +65,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
     }
     @Test fun sendAcceptanceIsBoundToOriginAndDoesNotClearEditedDraft() = runTest(dispatcher) {
         val gate = CompletableDeferred<String>()
-        coEvery { client.send(any(), any(), any(), any()) } coAnswers { gate.await() }
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt(gate.await(), thirdArg()) }
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
         saveAndSelect(vm)
         vm.selectSession(session); vm.setVisible(true); runCurrent()
@@ -76,7 +76,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         assertEquals("second", vm.state.value.drafts[owner])
         assertEquals(RemoteDelivery.ACCEPTED, vm.state.value.attempts[owner]?.delivery)
         assertEquals("other", vm.state.value.session?.id)
-        coVerify(exactly = 1) { client.send("session", "first", any()) }
+        coVerify(exactly = 1) { client.sendReceipt("session", "first", any()) }
         val acceptedId = vm.state.value.attempts[owner]!!.clientId
         coEvery { client.conversation(any(), any()) } returns bodyPage(
             emptyList(), null, listOf(RemoteQueuedMessage("queue", acceptedId, "first")))
@@ -89,7 +89,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
 
     @Test fun uncertainSendKeepsDraftAndCannotAutomaticallyRetry() = runTest(dispatcher) {
         val retry = CompletableDeferred<String>()
-        coEvery { client.send(any(), any(), any(), any()) } throws IOException("Lost response")
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } throws IOException("Lost response")
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }
         runCurrent()
         saveAndSelect(vm)
@@ -117,15 +117,15 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         runCurrent()
         assertEquals(unknown, vm.state.value.attempts[owner])
         assertEquals("hello", vm.state.value.drafts[owner])
-        coVerify(exactly = 1) { client.send(any(), any(), any(), any()) }
-        coEvery { client.send(any(), any(), any(), any()) } coAnswers { retry.await() }
+        coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt(retry.await(), thirdArg()) }
         vm.send()
         vm.send()
         runCurrent()
         val pending = requireNotNull(vm.state.value.attempts[owner])
         assertEquals(RemoteDelivery.SUBMITTING, pending.delivery)
         assertNotEquals(unknown.clientId, pending.clientId)
-        coVerify(exactly = 2) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 2) { client.sendReceipt(any(), any(), any(), any()) }
         val oldInput = RemoteMessage("old-input", "old-turn", unknown.clientId, "user", "hello", 1)
         coEvery { client.conversation(session.id, null) } returns bodyPage(
             listOf(oldInput), null, emptyList(), RemoteRuntime("idle", model = "model"),
@@ -147,9 +147,9 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         assertEquals(accepted, vm.state.value.attempts[owner])
         assertEquals("edited while retrying", vm.state.value.drafts[owner])
         assertNull(vm.animatedScrollRequest.value)
-        coVerify(exactly = 2) { client.send(any(), any(), any(), any()) }
-        coVerify(exactly = 1) { client.send(session.id, "hello", unknown.clientId, emptyList()) }
-        coVerify(exactly = 1) { client.send(session.id, "hello", pending.clientId, emptyList()) }
+        coVerify(exactly = 2) { client.sendReceipt(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { client.sendReceipt(session.id, "hello", unknown.clientId, emptyList()) }
+        coVerify(exactly = 1) { client.sendReceipt(session.id, "hello", pending.clientId, emptyList()) }
         coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
@@ -161,10 +161,10 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
             val events = MutableSharedFlow<RemoteConversationPage>()
             var originalResumed = false
             every { client.events(any()) } returns events
-            coEvery { client.send(any(), any(), any(), any()) } coAnswers {
+            coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers {
                 val result = originalResponse.await()
                 originalResumed = true
-                result.getOrThrow()
+                RemoteSendReceipt(result.getOrThrow(), thirdArg())
             }
             val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }
             val notices = mutableListOf<RemoteNotice>()
@@ -186,7 +186,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
             runCurrent()
             assertEquals(RemoteDelivery.DELIVERED, vm.state.value.attempts[owner]?.delivery)
             vm.completeAnimatedScroll(requireNotNull(vm.animatedScrollRequest.value).id)
-            coEvery { client.send(any(), any(), any(), any()) } coAnswers { retryResponse.await() }
+            coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt(retryResponse.await(), thirdArg()) }
             vm.editDraft(owner, "next input")
             vm.send()
             runCurrent()
@@ -207,16 +207,16 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
             assertEquals(pending.copy(delivery = RemoteDelivery.ACCEPTED, turnId = "next-turn"),
                 vm.state.value.attempts[owner])
             assertEquals("newer unsent draft", vm.state.value.drafts[owner])
-            coVerify(exactly = 1) { client.send(session.id, "original", original.clientId, emptyList()) }
-            coVerify(exactly = 1) { client.send(session.id, "next input", pending.clientId, emptyList()) }
+            coVerify(exactly = 1) { client.sendReceipt(session.id, "original", original.clientId, emptyList()) }
+            coVerify(exactly = 1) { client.sendReceipt(session.id, "next input", pending.clientId, emptyList()) }
             vm.setVisible(false)
         }
-        coVerify(exactly = 4) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 4) { client.sendReceipt(any(), any(), any(), any()) }
     }
 
     @Test fun unavailableRuntimeAllowsExplicitSendAndShowsNativeRejectionWithoutReplay() = runTest(dispatcher) {
         val detail = "Original desktop owner is unavailable; refresh before continuing"
-        coEvery { client.send(any(), any(), any(), any()) } throws FiloHttpException(409, detail = detail)
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } throws FiloHttpException(409, detail = detail)
         for (status in listOf("notLoaded", "systemError")) {
             coEvery { client.conversation(any(), any()) } returns bodyPage(emptyList(), null, emptyList())
                 .copy(runtime = RemoteRuntime(status, model = "model"))
@@ -237,12 +237,12 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
             }
             vm.setVisible(false)
         }
-        coVerify(exactly = 4) { client.send(any(), "hello", any()) }
+        coVerify(exactly = 4) { client.sendReceipt(any(), "hello", any()) }
     }
 
     @Test fun acceptedSendRequestsOneOwnedScrollAndNavigationClearsIt() = runTest(dispatcher) {
         val gate = CompletableDeferred<String>()
-        coEvery { client.send(any(), any(), any(), any()) } coAnswers { gate.await() }
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt(gate.await(), thirdArg()) }
         coEvery { client.conversation(any(), any()) } returns bodyPage(
             listOf(
                 RemoteMessage("tail", "turn", null, "assistant", "Previous answer", 1),
@@ -276,7 +276,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         assertNull(vm.animatedScrollRequest.value)
         vm.refresh(); runCurrent()
         assertNull(vm.animatedScrollRequest.value)
-        coEvery { client.send(any(), any(), any(), any()) } returns "second-turn"
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt("second-turn", thirdArg()) }
         vm.editDraft(owner, "next"); vm.send(); runCurrent()
         assertNull(vm.animatedScrollRequest.value)
         val nextId = vm.state.value.attempts[owner]!!.clientId
@@ -290,7 +290,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
     }
 
     @Test fun malformedAcceptedResponseIsUnknownRatherThanRejected() = runTest(dispatcher) {
-        coEvery { client.send(any(), any(), any(), any()) } throws SerializationException("Invalid response")
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } throws SerializationException("Invalid response")
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
         saveAndSelect(vm)
         vm.selectSession(session); vm.setVisible(true); runCurrent()
@@ -305,7 +305,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         val events = MutableSharedFlow<RemoteConversationPage>()
         every { client.events(any()) } returns events
         val response = CompletableDeferred<String>()
-        coEvery { client.send(any(), any(), any(), any()) } coAnswers { response.await() }
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt(response.await(), thirdArg()) }
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
         saveAndSelect(vm); vm.selectSession(session); vm.setVisible(true); runCurrent()
         val running = RemoteRuntime("active", "turn", "model", 1234, 256000)
@@ -324,7 +324,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         vm.setVisible(false)
         assertNull(vm.state.value.runtime)
         vm.editDraft(owner, "offline"); vm.send(); runCurrent()
-        coVerify(exactly = 1) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
     }
 
     @Test fun nativeGenerationChangesAreVisibleBeforeAnyMessageOrLocalSubmission() = runTest(dispatcher) {
@@ -341,7 +341,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         events.emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("idle")))
         runCurrent()
         assertFalse(vm.state.value.runtime!!.isRunning)
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.stop(any(), any()) }
         vm.setVisible(false)
     }
@@ -364,7 +364,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         vm.editDraft(vm.state.value.owner!!, "cannot send while stopping")
         vm.send(); vm.stop(); vm.setModel("model"); runCurrent()
         coVerify(exactly = 1) { client.stop("session", "turn") }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.setModel(any(), any()) }
         events.emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("idle")))
         runCurrent()
@@ -430,7 +430,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         assertFalse(vm.state.value.isStopping)
         vm.stop(); vm.send(); runCurrent()
         coVerify(exactly = 1) { client.stop("session", "turn") }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -509,7 +509,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         }
         coEvery { client.models() } returns listOf(
             RemoteModel("model", "Model", true), RemoteModel("chosen", "Chosen"))
-        coEvery { client.send(any(), any(), any(), any()) } returns "turn"
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt("turn", thirdArg()) }
         every { client.events(any()) } returns events
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
         saveAndSelect(vm); vm.setVisible(true); runCurrent()
@@ -534,7 +534,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
             client.create("hello", attempt.clientId, emptyList(), RemoteSettings(model = "chosen"))
         }
         coVerify(exactly = 0) { client.setModel(any(), any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         events.emit(bodyPage(
             listOf(RemoteMessage("user", "turn", attempt.clientId, "user", "hello", 1)),
             null, emptyList(), RemoteRuntime("active", "turn", "chosen")))
@@ -566,7 +566,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         assertTrue(vm.state.value.sessionOwners.any { (key, value) -> key.endsWith("/new") && value == owner })
         assertEquals("hello", vm.state.value.drafts[owner])
         coVerify(exactly = 1) { client.create(any(), any(), any(), any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -620,7 +620,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         coVerify(exactly = 2) { client.create(any(), any(), any(), any()) }
         coVerify(exactly = 1) { client.create("hello", unknown.clientId, emptyList(), RemoteSettings(model = "model")) }
         coVerify(exactly = 1) { client.create("hello", pending.clientId, emptyList(), RemoteSettings(model = "model")) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -650,7 +650,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         val catalog = CompletableDeferred<List<RemoteModel>>()
         coEvery { client.models() } coAnswers { catalog.await() }
         coEvery { client.create(any(), any(), any(), any()) } returns RemoteSession("native", "New", "/host/default", 1)
-        coEvery { client.send(any(), any(), any(), any()) } returns "turn"
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt("turn", thirdArg()) }
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
         saveAndSelect(vm); vm.setVisible(true); runCurrent()
         vm.newSession()
@@ -660,7 +660,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         val owner = vm.state.value.owner!!
         vm.editDraft(owner, "hello"); vm.send(); runCurrent()
         coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         assertTrue(vm.state.value.attempts.isEmpty())
         assertEquals("hello", vm.state.value.drafts[owner])
         coEvery { client.models() } returns listOf(RemoteModel("model", "Model", true))
@@ -701,17 +701,17 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
     @Test fun unloadedOriginalTaskStillLoadsModelsAndDispatchesExplicitSend() = runTest(dispatcher) {
         coEvery { client.conversation("history", any()) } returns bodyPage(
             emptyList(), null, emptyList(), RemoteRuntime("notLoaded"))
-        coEvery { client.send("history", any(), any()) } throws FiloHttpException(409, detail = "Original owner unavailable")
+        coEvery { client.sendReceipt("history", any(), any()) } throws FiloHttpException(409, detail = "Original owner unavailable")
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
         vm.setVisible(true); saveAndSelect(vm)
         vm.selectSession(session.copy(id = "history")); runCurrent()
         assertEquals("notLoaded", vm.state.value.runtime?.status)
         assertEquals("model", vm.state.value.models.single().id)
         verify(exactly = 1) { client.events("history") }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.editDraft(vm.state.value.owner!!, "Explicit input")
         vm.send(); runCurrent()
-        coVerify(exactly = 1) { client.send("history", "Explicit input", any()) }
+        coVerify(exactly = 1) { client.sendReceipt("history", "Explicit input", any()) }
         assertEquals("Explicit input", vm.state.value.drafts[vm.state.value.owner])
         assertFalse(vm.state.value.controlling)
         vm.setVisible(false)
@@ -759,7 +759,7 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         coVerify(exactly = 1) { client.conversation("historical", null) }
         coVerify(exactly = 1) { client.conversation("historical", "older") }
         verify(exactly = 1) { client.events("historical") }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.stop(any(), any()) }
         coVerify(exactly = 0) { client.setModel(any(), any()) }
         vm.setVisible(false)

@@ -53,8 +53,15 @@ private data class SendResult(val turnId: String, val clientId: String)
 // createSessionResponse: the full session spread plus the first-turn receipt.
 @Serializable
 private data class CreateResult(val id: String, val title: String, val cwd: String, val updatedAt: Long,
-    val status: String? = null, val turnId: String, val clientId: String,
-    val access: RemoteSessionAccess? = null)
+    val status: String? = null, val turnId: String = "", val clientId: String,
+    val access: RemoteSessionAccess? = null, val kind: String = "", val state: String = "", val messageId: String = "")
+
+private fun RemoteSendReceipt.validated(expected: String) = apply {
+    require(clientId == expected && clientId.isNotBlank() && turnId.length <= 1024 && messageId.length <= 1024 &&
+        (kind == "" && state == "" && turnId.isNotBlank() ||
+            kind == "submitted_observed" && state in setOf("submitted", "observed", "unconfirmed") &&
+            (state != "observed" || turnId.isNotBlank() || messageId.isNotBlank())))
+}
 
 @Serializable
 private data class FiloError(val code: String? = null, val error: String? = null)
@@ -399,12 +406,14 @@ internal class FiloClient(
         }).toString()
         if (body.toByteArray(Charsets.UTF_8).size > 65536) throw FiloInputException()
         return json.decodeFromString<CreateResult>(request("v1/sessions", body = body))
-            .also {
-                require(it.clientId == clientId && it.turnId.isNotBlank() && it.id.isNotBlank())
+            .let {
+                require(it.id.isNotBlank())
                 validateAccess(it.access)
+                val receipt = RemoteSendReceipt(it.turnId, it.clientId, it.kind, it.state, it.messageId).validated(clientId)
+                RemoteSession(it.id, it.title, it.cwd, it.updatedAt, it.status,
+                    acceptedTurnId = receipt.turnId.takeIf(String::isNotBlank), access = it.access,
+                    creationReceipt = receipt.takeIf { ack -> ack.kind.isNotEmpty() })
             }
-            .let { RemoteSession(it.id, it.title, it.cwd, it.updatedAt, it.status,
-                acceptedTurnId = it.turnId, access = it.access) }
     }
 
     // Only the three next-turn keys leave the device; a malformed body never reaches native.
@@ -489,10 +498,7 @@ internal class FiloClient(
             attachments.any { !validRemoteUploadId(it, accessPath != null) } || body.toByteArray(Charsets.UTF_8).size > 65536) throw FiloInputException()
         return json.decodeFromString<RemoteSendReceipt>(
             request("v1/sessions/${sessionId(id)}/messages", body = body),
-        ).also { require(it.clientId == clientId && it.turnId.length <= 1024 && it.messageId.length <= 1024 &&
-            (it.kind == "" && it.state == "" && it.turnId.isNotBlank() ||
-                it.kind == "submitted_observed" && it.state in setOf("submitted", "observed", "unconfirmed") &&
-                (it.state != "observed" || it.turnId.isNotBlank() || it.messageId.isNotBlank()))) }
+        ).validated(clientId)
     }
     suspend fun send(id: String, text: String, clientId: String, attachments: List<String> = emptyList()): String =
         sendReceipt(id, text, clientId, attachments).turnId

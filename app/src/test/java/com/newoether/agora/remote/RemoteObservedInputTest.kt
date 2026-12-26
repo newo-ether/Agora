@@ -250,7 +250,7 @@ class RemoteObservedInputTest {
             assertEquals(pending, state.value.runtime?.settingsChange)
             assertFalse(state.value.settingsPending)
             assertTrue(state.value.canSend)
-            coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         }
     }
 

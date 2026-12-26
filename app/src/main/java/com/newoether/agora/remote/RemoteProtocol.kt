@@ -16,6 +16,7 @@ internal data class RemoteSession(
     val parentId: String? = null, val agentName: String? = null,
     @kotlinx.serialization.Transient val agents: List<RemoteChildAgent>? = null,
     @kotlinx.serialization.Transient val returnTo: RemoteSession? = null,
+    @kotlinx.serialization.Transient val creationReceipt: RemoteSendReceipt? = null,
 )
 @Serializable
 internal data class RemoteChildAgent(val id: String, val name: String)

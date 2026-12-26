@@ -60,7 +60,7 @@ class RemoteSettingsTest {
 
     @Test fun draftSettingsStayLocalUntilOneCreateCarriesThemWithTheFirstMessage() = runTest(dispatcher) {
         coEvery { client.create(any(), any(), any(), any()) } returns session
-        coEvery { client.send(any(), any(), any(), any()) } returns "turn"
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt("turn", thirdArg()) }
         val vm = open(draft = true)
         vm.setThinkingLevel("ultra"); vm.setServiceTierEnabled(true); vm.refresh(); runCurrent()
         assertEquals("ultra", vm.state.value.selectedEffort)
@@ -73,7 +73,7 @@ class RemoteSettingsTest {
             client.create("hello", any(), emptyList(), RemoteSettings("model", "ultra", "priority", true))
         }
         coVerify(exactly = 0) { client.updateSettings(any(), any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         assertEquals(owner, vm.state.value.owner)
         assertFalse(vm.state.value.isDraft)
         vm.setVisible(false)
@@ -81,7 +81,7 @@ class RemoteSettingsTest {
 
     @Test fun draftWithoutExplicitChoicesStillCarriesTheNativeDefaultsInOneCreate() = runTest(dispatcher) {
         coEvery { client.create(any(), any(), any(), any()) } returns session
-        coEvery { client.send(any(), any(), any(), any()) } returns "turn"
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt("turn", thirdArg()) }
         val vm = open(draft = true)
         val owner = vm.state.value.owner!!
         vm.editDraft(owner, "hello"); vm.send(); runCurrent()
@@ -89,24 +89,24 @@ class RemoteSettingsTest {
             client.create("hello", any(), emptyList(), RemoteSettings("model", "high", null, true))
         }
         coVerify(exactly = 0) { client.updateSettings(any(), any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
     @Test fun refusedCreationKeepsTheDraftRetryableAndNothingIsEverSentWithoutAFirstMessage() = runTest(dispatcher) {
         coEvery { client.create(any(), any(), any(), any()) } throws FiloHttpException(400, detail = "drafted settings rejected")
-        coEvery { client.send(any(), any(), any(), any()) } returns "turn"
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt("turn", thirdArg()) }
         val vm = open(draft = true)
         val owner = vm.state.value.owner!!
         vm.setThinkingLevel("ultra"); runCurrent()
         vm.editDraft(owner, "hello"); vm.send(); runCurrent()
         assertTrue(vm.state.value.isDraft)
         assertEquals(RemoteDelivery.REJECTED, vm.state.value.attempts[owner]?.delivery)
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         coEvery { client.create(any(), any(), any(), any()) } returns session
         vm.send(); runCurrent()
         coVerify(exactly = 2) { client.create(any(), any(), any(), any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         assertFalse(vm.state.value.isDraft)
         assertEquals(RemoteDelivery.ACCEPTED, vm.state.value.attempts[owner]?.delivery)
         vm.setVisible(false)
@@ -125,7 +125,7 @@ class RemoteSettingsTest {
         vm.setServiceTierEnabled(false); runCurrent()
         assertNull(vm.state.value.selectedServiceTier)
         coVerify(exactly = 1) { client.updateSettings("session", RemoteSettings(updateServiceTier = true)) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -169,7 +169,7 @@ class RemoteSettingsTest {
         runCurrent()
         assertEquals("persistent", vm.state.value.selectedEffort)
         coVerify(exactly = 1) { client.updateSettings("session", RemoteSettings(effort = "persistent")) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -184,7 +184,7 @@ class RemoteSettingsTest {
             client.updateSettings("session", RemoteSettings(serviceTier = "ultrafast", updateServiceTier = true))
         }
         assertTrue(vm.state.value.runtime!!.isRunning)
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 

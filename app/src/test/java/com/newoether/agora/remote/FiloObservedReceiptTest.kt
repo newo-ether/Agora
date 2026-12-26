@@ -22,6 +22,12 @@ class FiloObservedReceiptTest {
             val client = applicationFixtureClient("http://127.0.0.1:${server.address.port}/", "a".repeat(64))
             reply = """{"clientId":"input","kind":"submitted_observed","state":"submitted"}"""
             val submitted = client.sendReceipt(id, "hello", "input")
+            reply = """{"id":"$id","title":"test","cwd":"","updatedAt":0,"clientId":"input","kind":"submitted_observed","state":"submitted","messageId":"pending"}"""
+            val created = client.create("hello", "input", settings = RemoteSettings("test-model"))
+            assertNull(created.acceptedTurnId)
+            assertEquals("pending", created.creationReceipt?.messageId)
+            try { client.create("hello", "different", settings = RemoteSettings("test-model")); fail("Mismatched creation accepted") }
+            catch (_: IllegalArgumentException) { }
             assertEquals("submitted", submitted.state)
             assertEquals("", submitted.turnId)
             reply = """{"clientId":"input","kind":"submitted_observed","state":"observed","messageId":"native-user"}"""

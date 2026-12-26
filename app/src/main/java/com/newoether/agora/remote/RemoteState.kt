@@ -169,7 +169,7 @@ internal data class RemoteState(
     val canEditSettings: Boolean get() = canControlSettings && (settingsModel != null || effortChoices.isNotEmpty())
     val historyBounded: Boolean get() = !selectedAdapter.legacy && capabilities.historyMode == "bounded"
     val canRead: Boolean get() = selectedAdapter.capabilities.history
-    val canCreate: Boolean get() = selectedAdapter.capabilities.create && selectedAdapter.id !in setOf("codex-cli", "claude-code")
+    val canCreate: Boolean get() = selectedAdapter.capabilities.create && selectedAdapter.origin == "desktop"
     val canAnswer: Boolean get() = verifiedSessionAccess && runtime?.isRunning == true &&
         capabilities.activeSend == "native-steer"
     val canReplyToPrompt: Boolean get() = controls.answer && verifiedSessionAccess && capabilities.live && runtime?.hasAnswerTarget() == true

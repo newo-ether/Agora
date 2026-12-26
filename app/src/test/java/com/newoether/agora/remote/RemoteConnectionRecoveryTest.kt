@@ -69,7 +69,7 @@ class RemoteConnectionRecoveryTest {
         every { client.events(any()) } returns flow { emit(page); awaitCancellation() }
         for (navigate in listOf(false, true)) {
             val response = CompletableDeferred<String>()
-            coEvery { client.send(any(), any(), any(), any()) } coAnswers { response.await() }
+            coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt(response.await(), thirdArg()) }
             val vm = open()
             val notices = notices(vm)
             val owner = requireNotNull(vm.state.value.owner)
@@ -92,7 +92,7 @@ class RemoteConnectionRecoveryTest {
             }
             vm.setVisible(false)
         }
-        coVerify(exactly = 2) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 2) { client.sendReceipt(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
     }
 
@@ -112,7 +112,7 @@ class RemoteConnectionRecoveryTest {
         assertEquals(2, reads)
         assertEquals("idle", vm.state.value.runtime?.status)
         assertTrue(notices.isEmpty())
-        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -193,7 +193,7 @@ class RemoteConnectionRecoveryTest {
         assertEquals(RemoteDeviceStatus.CONNECTED, vm.state.value.devices.single().desktopStatus)
         assertEquals(loaded.drafts, vm.state.value.drafts)
         coVerify(exactly = 3) { client.connect() }
-        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.sendReceipt(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.updateSettings(any(), any()); client.setModel(any(), any()); client.stop(any(), any()) }
         vm.setVisible(false)
     }
@@ -312,7 +312,7 @@ class RemoteConnectionRecoveryTest {
             assertFalse(vm.state.value.loading)
             assertEquals(RemoteFailure.NETWORK, vm.state.value.failure)
         }
-        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -330,7 +330,7 @@ class RemoteConnectionRecoveryTest {
         assertNull(vm.state.value.session)
         assertNull(vm.state.value.failure)
         assertFalse(vm.state.value.loading)
-        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.sendReceipt(any(), any(), any(), any()) }
     }
 
     @Test fun successfulSnapshotEndsFailureEpisodeAndAllowsANewNotice() = runTest(dispatcher) {
@@ -368,7 +368,7 @@ class RemoteConnectionRecoveryTest {
         assertEquals(listOf(message.id), vm.state.value.nodes.map { it.id })
         assertEquals(RemoteFailure.SERVICE, notices.single().failure)
         coVerify(exactly = 2) { client.connect() }
-        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 }

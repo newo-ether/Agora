@@ -56,7 +56,7 @@ internal class RemoteSubmission(
                 uploadComplete = true
                 if (!sameSource(snapshot, client)) throw FiloInputException()
                 var acceptedTurnId: String?
-                var sendReceipt: RemoteSendReceipt? = null
+                val sendReceipt: RemoteSendReceipt?
                 val startsTurn = snapshot.selectedAdapter.id == "codex-desktop" && (snapshot.isDraft || snapshot.capabilities.idleSend && snapshot.runtime?.isRunning != true)
                 if (snapshot.isDraft) {
                     val settings = snapshot.settingsModel?.let {
@@ -72,6 +72,7 @@ internal class RemoteSubmission(
                         require(access.nativeScopeId == snapshot.selectedAdapter.nativeScopeId &&
                             access.canonicalSessionRef.isNotBlank())
                     }
+                    sendReceipt = created.creationReceipt
                     acceptedTurnId = created.acceptedTurnId
                     val createdState = snapshot.copy(session = created, draftSessionId = null)
                     val key = snapshot.sessionKey(created.id)
@@ -85,10 +86,8 @@ internal class RemoteSubmission(
                     }
                 } else {
                     // Navigation never transfers an admitted write to a different native route.
-                    if (snapshot.selectedAdapter.family == "claude" || snapshot.selectedAdapter.id == "codex-desktop") {
-                        sendReceipt = client.sendReceipt(snapshot.session!!.id, text, attempt.clientId, uploads.map { it.id })
-                        acceptedTurnId = sendReceipt.turnId.takeIf { it.isNotBlank() }
-                    } else acceptedTurnId = client.send(snapshot.session!!.id, text, attempt.clientId, uploads.map { it.id })
+                    sendReceipt = client.sendReceipt(snapshot.session!!.id, text, attempt.clientId, uploads.map { it.id })
+                    acceptedTurnId = sendReceipt.turnId.takeIf { it.isNotBlank() }
                 }
                 if (!sameSource(snapshot, client)) return@launch
                 val current = mutableState.value.attempts[owner]
@@ -97,13 +96,13 @@ internal class RemoteSubmission(
                         (owner to current.copy(delivery = if (sendReceipt?.state == "unconfirmed") RemoteDelivery.UNKNOWN else RemoteDelivery.ACCEPTED,
                             turnId = acceptedTurnId, receiptKind = if (startsTurn && !acceptedTurnId.isNullOrBlank()) "started" else sendReceipt?.kind.orEmpty())))
                     confirm(owner, attempt, sendReceipt?.let { listOf(RemoteInputReceipt(it.clientId, it.turnId, it.messageId, it.kind, it.state)) }.orEmpty())
-                    if (startsTurn && !snapshot.isDraft && selected == selectionEpoch() && mutableState.value.owner == owner) refresh()
+                    if ((startsTurn || sendReceipt?.state == "submitted") && !snapshot.isDraft && selected == selectionEpoch() && mutableState.value.owner == owner) refresh()
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 val rejected = !uploadComplete || error is FiloInputException ||
                     error is FiloHttpException && error.status in setOf(400, 401, 403, 404, 409, 413, 415, 429)
-                if (!rejected && !snapshot.isDraft && snapshot.selectedAdapter.id == "codex-desktop" &&
+                if (!rejected && !snapshot.isDraft && !snapshot.selectedAdapter.legacy && snapshot.verifiedSessionAccess &&
                     selected == selectionEpoch() && sameSource(snapshot, client) && mutableState.value.owner == owner) {
                     // A transport failure can follow a committed turn. Check the latest native
                     // receipt once without ever sending the input again.
@@ -149,8 +148,7 @@ internal class RemoteSubmission(
             current.accessKey != snapshot.confirmationPath) return
         val observation = receipts.firstOrNull { it.clientId == current.clientId && it.kind == "submitted_observed" }
         if (observation != null && observation.state == "submitted") {
-            // The Claude native queue took the prompt exactly like pressing Enter
-            // in the terminal, so it is delivered; run the observed-path cleanup.
+            // Admission to the native queue confirms delivery even before a turn is assigned.
             snapshot.attachments[owner].orEmpty().forEach { attachmentStore?.remove(it) }
             mutableState.value = snapshot.copy(attachments = snapshot.attachments - owner,
                 drafts = if (snapshot.drafts[owner] == attempt.text) snapshot.drafts - owner else snapshot.drafts,

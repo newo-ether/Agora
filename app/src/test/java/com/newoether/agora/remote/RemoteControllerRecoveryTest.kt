@@ -28,7 +28,7 @@ internal class RemoteControllerRecoveryTest : RemoteViewModelFixture() {
 
     @Test fun offPageReceiptConfirmsExactInputOnceWithoutFetchingHistoryOrErasingEditedText() = runTest(dispatcher) {
         val events = MutableSharedFlow<RemoteConversationPage>()
-        coEvery { client.send(any(), any(), any(), any()) } returns "turn"
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt("turn", thirdArg()) }
         val vm = open(events)
         val owner = vm.state.value.owner!!
         vm.editDraft(owner, "sent"); vm.send(); runCurrent()
@@ -51,13 +51,13 @@ internal class RemoteControllerRecoveryTest : RemoteViewModelFixture() {
         events.emit(confirmed); runCurrent()
         assertNull(vm.animatedScrollRequest.value)
         coVerify(exactly = 0) { client.conversation(any(), "older") }
-        coVerify(exactly = 1) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
     @Test fun loadedUserProofMustMatchTheAcceptedTurn() = runTest(dispatcher) {
         val events = MutableSharedFlow<RemoteConversationPage>()
-        coEvery { client.send(any(), any(), any(), any()) } returns "accepted-turn"
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt("accepted-turn", thirdArg()) }
         val vm = open(events)
         val owner = vm.state.value.owner!!
         vm.editDraft(owner, "sent"); vm.send(); runCurrent()
@@ -74,7 +74,7 @@ internal class RemoteControllerRecoveryTest : RemoteViewModelFixture() {
     @Test fun offPageNativeInputCanConfirmBeforeALostHttpReceipt() = runTest(dispatcher) {
         val events = MutableSharedFlow<RemoteConversationPage>()
         val receipt = CompletableDeferred<String>()
-        coEvery { client.send(any(), any(), any(), any()) } coAnswers { receipt.await() }
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt(receipt.await(), thirdArg()) }
         val vm = open(events)
         val owner = vm.state.value.owner!!
         vm.editDraft(owner, "sent"); vm.send(); runCurrent()
@@ -86,13 +86,13 @@ internal class RemoteControllerRecoveryTest : RemoteViewModelFixture() {
         assertNull(vm.state.value.drafts[owner])
         receipt.completeExceptionally(IOException("Lost receipt")); runCurrent()
         assertEquals(RemoteDelivery.DELIVERED, vm.state.value.attempts[owner]?.delivery)
-        coVerify(exactly = 1) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
     @Test fun explicitOlderPageReconcilesLegacyOffPageClientConfirmation() = runTest(dispatcher) {
         val events = MutableSharedFlow<RemoteConversationPage>()
-        coEvery { client.send(any(), any(), any(), any()) } returns "turn"
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt("turn", thirdArg()) }
         val vm = open(events)
         val owner = vm.state.value.owner!!
         vm.editDraft(owner, "sent"); vm.send(); runCurrent()

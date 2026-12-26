@@ -53,7 +53,7 @@ internal class RemoteSnapshotControlsTest : RemoteViewModelFixture() {
 
     private fun assertNoExecution() {
         coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.stop(any(), any()) }
     }
 

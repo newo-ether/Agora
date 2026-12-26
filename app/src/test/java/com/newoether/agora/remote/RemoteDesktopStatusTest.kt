@@ -118,7 +118,7 @@ internal class RemoteDesktopStatusTest : RemoteViewModelFixture() {
         coVerify(exactly = 1) { client.sessions(any()) }
         coVerify(exactly = 0) { connections.markViewed(any(), any(), any()) }
         coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -178,7 +178,7 @@ internal class RemoteDesktopStatusTest : RemoteViewModelFixture() {
         coVerify(exactly = 0) { client.models() }
         coVerify(exactly = 0) { connections.save(any(), any()) }
         coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -214,7 +214,7 @@ internal class RemoteDesktopStatusTest : RemoteViewModelFixture() {
         coVerify(exactly = 0) { client.models() }
         coVerify(exactly = 0) { connections.save(any(), any()) }
         coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -283,7 +283,7 @@ internal class RemoteDesktopStatusTest : RemoteViewModelFixture() {
         coVerify(exactly = 1) { replacement.connect() }
         coVerify(exactly = 1) { connections.save(any(), address) }
         coVerify(exactly = 0) { client.sessions(any()); replacement.sessions(any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()); other.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()); other.send(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -458,7 +458,7 @@ internal class RemoteDesktopStatusTest : RemoteViewModelFixture() {
         coVerify(exactly = 5) { client.connect() }
         coVerify(exactly = 1) { client.sessions(any()) }
         coVerify(exactly = 1) { client.conversation(any(), any()) }
-        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -537,7 +537,7 @@ internal class RemoteDesktopStatusTest : RemoteViewModelFixture() {
         coVerify(exactly = 1) { client.models() }
         coVerify(exactly = 0) { client.conversation(any(), any()) }
         coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.updateSettings(any(), any()); client.setModel(any(), any()) }
         vm.setVisible(false)
     }
@@ -569,7 +569,7 @@ internal class RemoteDesktopStatusTest : RemoteViewModelFixture() {
         }), vm.state.value)
         coVerify(exactly = 3) { client.connect() }
         coVerify(exactly = 1) { client.models(); client.sessions(any()) }
-        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.sendReceipt(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.updateSettings(any(), any()); client.setModel(any(), any()) }
         vm.setVisible(false)
     }
@@ -649,7 +649,7 @@ internal class RemoteDesktopStatusTest : RemoteViewModelFixture() {
         coVerify(exactly = 2) { client.connect() }
         coVerify(exactly = 0) { client.sessions(any()) }
         coVerify(exactly = 0) { connections.save(any(), any()) }
-        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.create(any(), any(), any(), any()); client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 

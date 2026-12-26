@@ -81,7 +81,7 @@ internal class RemoteDelayedSettingsTest : RemoteViewModelFixture() {
         runCurrent()
         assertEquals("low", vm.state.value.selectedEffort)
         coVerify(exactly = 1) { client.updateSettings(any(), any()) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -107,7 +107,7 @@ internal class RemoteDelayedSettingsTest : RemoteViewModelFixture() {
         runCurrent()
         assertEquals(1, notices.size)
         coVerify(exactly = 1) { client.updateSettings("session", RemoteSettings(effort = "low")) }
-        coVerify(exactly = 0) { client.send(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
