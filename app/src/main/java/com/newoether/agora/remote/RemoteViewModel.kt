@@ -516,7 +516,7 @@ internal class RemoteViewModel(
             if (generation != epoch) return
             var nodes = state.value.nodes
             for (chunk in incoming.asReversed()) nodes = admitRemoteNodes(nodes, chunk.nodes)
-            val runtime = page.runtime
+            val runtime = page.runtime?.takeUnless { it.compacting && (!controlReady || !state.value.withPageAccess(page.access).verifiedSessionAccess) }
             val groups = projectRemoteTopology(nodes, runtime)
             for (chunk in incoming.asReversed()) hydration.accept(payloadOwner(owner), chunk, groups, live = false)
             if (generation != epoch) return
@@ -536,15 +536,14 @@ internal class RemoteViewModel(
                 nodes = nodes, messageGroups = groups, hydrationEnabled = visible,
                 historyCursor = if (old.isEmpty()) incoming.last().nextCursor else state.value.historyCursor,
                 queued = page.queued, loading = false, failure = null,
-                session = admitted.session?.let { session ->
-                    nativeRuntime?.title?.let { session.copy(title = it) } ?: session
-                },
+                session = admitted.session?.let { it.copy(title = nativeRuntime?.title ?: it.title, agents = page.agents) },
                 sessions = state.value.sessions.map { current ->
                     if (current.id == sessionId && nativeRuntime?.title != null) current.copy(title = nativeRuntime.title) else current
                 },
                 runtime = nativeRuntime.takeIf { controlReady },
                 lastKnownModel = nativeRuntime?.model ?: state.value.lastKnownModel,
             )
+            scrollRequests.followRemoteCompact(admitted, state.value)
         }
         state.value.deviceId?.let { id -> updateDevice(id) { it.copy(status = RemoteDeviceStatus.CONNECTED, failure = null) } }
         deviceDirectory.observeDesktop(state.value.deviceId.takeIf { visible })

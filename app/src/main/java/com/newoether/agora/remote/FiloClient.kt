@@ -287,6 +287,15 @@ internal class FiloClient(
             }
             require(page.messages.all { it.role == "user" || it.role == "assistant" })
             require(page.messages.map { it.id }.toSet().size == page.messages.size)
+            page.agents?.let { agents ->
+                require(agents.size <= 256 && agents.all { it.id.isNotBlank() && it.id.length <= 512 &&
+                    it.name.length <= 192 && it.id.none(Char::isISOControl) })
+            }
+            page.nodes.forEach { node ->
+                if (node.compaction != null) require(node.role == "assistant" && node.id.isNotBlank() &&
+                    node.textLength == 0 && node.activity == null &&
+                    node.compaction in setOf("running", "completed", "failed", "stopped"))
+            }
             require(page.inputReceipts.size <= 128 && page.inputReceipts.all {
                 it.clientId.isNotBlank() && it.clientId.length <= 256 && it.turnId.length <= 1024 && it.messageId.length <= 1024 &&
                     (it.kind == "" && it.state == "" && it.turnId.isNotBlank() && it.messageId.isNotBlank() ||

@@ -16,18 +16,17 @@ internal fun RemoteState.agentSummary(row: RemoteSession): SubagentSummary {
     return SubagentSummary(row.id, row.displayTitle("Agent"), null, row.parentId.orEmpty(), status)
 }
 
-/** Preserve navigation even when the parent is archived or on another catalog page. */
-internal fun List<RemoteSession>.withAgentChildren(): List<RemoteSession> {
-    val children = groupBy { it.parentId }
-    val ids = mapTo(hashSetOf()) { it.id }
-    val visited = hashSetOf<String>()
-    val ordered = mutableListOf<RemoteSession>()
-    fun append(row: RemoteSession) {
-        if (!visited.add(row.id)) return
-        ordered += row
-        children[row.id]?.forEach(::append)
-    }
-    filter { it.parentId !in ids }.forEach(::append)
-    forEach(::append)
-    return ordered
+internal fun List<RemoteSession>.catalogRoots() = filter { it.parentId.isNullOrBlank() }
+
+/** Resolve only direct children. A selected child obtains its own access on open. */
+internal fun RemoteState.conversationAgents(): List<RemoteSession> {
+    val parent = session ?: return emptyList()
+    val listed = sessions.filter { it.parentId == parent.id }.associateBy { it.id }
+    val direct = parent.agents?.map { agent ->
+        listed[agent.id]?.copy(agentName = agent.name)
+            ?: RemoteSession(agent.id, "", parent.cwd, 0, parentId = parent.id, agentName = agent.name)
+    } ?: listed.values
+    val ancestors = generateSequence(parent) { it.returnTo }.mapTo(hashSetOf()) { it.id }
+    return direct.filter { it.id.isNotBlank() && it.id !in ancestors }.distinctBy { it.id }
+        .map { it.copy(returnTo = parent) }
 }

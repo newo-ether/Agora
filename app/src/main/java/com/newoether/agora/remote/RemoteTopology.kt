@@ -2,7 +2,10 @@ package com.newoether.agora.remote
 
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageStatus
+import com.newoether.agora.model.ModelConstants
 import com.newoether.agora.model.Participant
+import com.newoether.agora.model.isContextCompact
+import com.newoether.agora.viewmodel.ScrollRequestCoordinator
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -15,6 +18,7 @@ internal data class RemoteMessageNode(
     val imageCount: Int = 0,
     val error: Boolean = false,
     val phase: String? = null,
+    val compaction: String? = null,
     @kotlinx.serialization.Transient val displayPageId: String? = null,
     @kotlinx.serialization.Transient val displayGroupId: String? = null,
     @kotlinx.serialization.Transient val pageCursor: String? = null,
@@ -36,18 +40,52 @@ private fun RemoteMessageNode.visibleInTimeline() = hasContent ?: (textLength > 
 private fun RemoteMessageNode.isActivity(hasFinal: Boolean) =
     !error && (activity != null || (hasFinal && phase == "commentary"))
 
+private const val PENDING_COMPACT = ModelConstants.COMPACT_MSG_PREFIX + "remote:pending:"
+
+// Native markers are complete without a payload. Keep the same key as the status changes.
+private fun compactGroup(node: RemoteMessageNode?, turn: String, previous: ChatMessage?): RemoteMessageGroup {
+    val status = when (node?.compaction) {
+        "completed" -> MessageStatus.SUCCESS
+        "failed" -> MessageStatus.ERROR
+        "stopped" -> MessageStatus.STOPPED
+        null, "running" -> MessageStatus.THINKING
+        else -> error("Unknown compaction status")
+    }
+    val page = if (node == null) previous?.displayPageId else node.displayPageId
+    return RemoteMessageGroup(ChatMessage(
+        id = if (node == null) PENDING_COMPACT + turn else ModelConstants.COMPACT_MSG_PREFIX + "remote:item:" + node.id,
+        parentId = previous?.takeIf { it.displayPageId == page }?.id,
+        text = "", participant = Participant.MODEL, status = status, runId = turn,
+        timestamp = node?.timestamp ?: previous?.timestamp ?: 0L, displayPageId = page,
+    ), emptyList())
+}
+
+internal fun ScrollRequestCoordinator.followRemoteCompact(previous: RemoteState, current: RemoteState) {
+    val tail = current.messageGroups.lastOrNull()?.stub ?: return
+    if (!tail.isContextCompact() || !current.hydrationEnabled || !current.verifiedSessionAccess ||
+        previous.owner != current.owner) return
+    val last = previous.messageGroups.lastOrNull()?.stub ?: return // Opening has its own settlement.
+    if (last.id == tail.id || last.id.startsWith(PENDING_COMPACT) && last.runId == tail.runId) return
+    if (previous.messageGroups.any { it.stub.id == tail.id }) return
+    requestAbsoluteBottomAfter(current.owner ?: return, tail.id, attachedOnly = true)
+}
+
 /** Admitted page structure stays resident. Payload loading never changes its IDs or positions. */
 internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: RemoteRuntime?): List<RemoteMessageGroup> = buildList {
     val projectedIds = HashSet<String>()
     var index = 0
     while (index < nodes.size) {
         val first = nodes[index++]
+        if (first.compaction != null) {
+            add(compactGroup(first, first.turnId, lastOrNull()?.stub))
+            continue
+        }
         val group = mutableListOf(first)
         while (index < nodes.size) {
             val next = nodes[index]
             val same = if (first.role == "assistant") next.role == "assistant" && next.turnId == first.turnId
             else next.role == "user" && (next.nativeId ?: next.id) == (first.nativeId ?: first.id)
-            if (!same || next.displayGroupId != first.displayGroupId) break
+            if (!same || next.compaction != null || next.displayGroupId != first.displayGroupId) break
             group += next
             index++
         }
@@ -69,6 +107,13 @@ internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: Remo
             startsWithActivity = start?.isActivity(hasFinal) == true,
             endsWithActivity = end?.isActivity(hasFinal) == true,
             status = if (group.any { it.error }) MessageStatus.ERROR else MessageStatus.SUCCESS), group))
+    }
+    val last = lastOrNull()?.stub
+    if (last?.isContextCompact() == true && last.runId == runtime?.activeTurnId) return@buildList
+    // Older gateways and native owners can expose progress before the indexed item arrives.
+    if (runtime?.compacting == true) {
+        add(compactGroup(null, runtime.activeTurnId.orEmpty(), last))
+        return@buildList
     }
     if (runtime?.isRunning == true && runtime.activeTurnId != null &&
         (runtime.activeTurnHasUserMessage || nodes.any { it.turnId == runtime.activeTurnId })) {
@@ -121,7 +166,7 @@ internal fun admitRemoteNodes(
                 pageId = node.id; pageCount = 0; preceding = null
             }
             val sameGroup = preceding?.let {
-                it.displayPageId == pageId && it.role == node.role &&
+                it.compaction == null && node.compaction == null && it.displayPageId == pageId && it.role == node.role &&
                     (if (node.role == "assistant") it.turnId == node.turnId
                     else (it.nativeId ?: it.id) == (node.nativeId ?: node.id))
             } == true

@@ -40,8 +40,6 @@ import com.newoether.agora.R
 import com.newoether.agora.data.inferModelAlias
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatMessage
-import com.newoether.agora.model.ModelConstants
-import com.newoether.agora.model.Participant
 import com.newoether.agora.model.isContextCompact
 import com.newoether.agora.model.ToolImageAttachment
 import com.newoether.agora.model.StableMessageList
@@ -126,23 +124,7 @@ internal fun RemoteConversation(
         onShowLaunchContent = {},
         onInitialFocusRequested = { vm.completeComposerFocus(owner) },
     )
-    // Desktop exposes progress only. Give the shared list a transient Compact turn,
-    // without adding a history node, summary or payload request.
-    val compactTurn = state.runtime?.takeIf { it.compacting && state.verifiedSessionAccess && !state.isDraft }
-    val compact = remember(owner, compactTurn != null, compactTurn?.activeTurnId) {
-        compactTurn?.let {
-            ChatMessage(
-                id = ModelConstants.COMPACT_MSG_PREFIX + "remote:" + it.activeTurnId.orEmpty(),
-                text = "", participant = Participant.MODEL, status = MessageStatus.THINKING,
-            )
-        }
-    }
-    val messages = remember(state.messageGroups, compact) {
-        buildList {
-            state.messageGroups.forEach { add(it.stub) }
-            if (compact != null) add(compact)
-        }
-    }
+    val messages = remember(state.messageGroups) { state.messageGroups.map { it.stub } }
     val tail = messages.lastOrNull()?.takeIf {
         it.status in setOf(MessageStatus.SENDING, MessageStatus.THINKING, MessageStatus.TOOL_CALLING)
     }
@@ -212,7 +194,7 @@ internal fun RemoteConversation(
         { id, revision -> vm.loadToolImage(payloadOwner, id, revision) }
     }
     val initialMessage = remember(vm, payloadOwner) { { id: String -> vm.cachedMessage(payloadOwner, id) } }
-    val streaming = compact ?: tail?.let { message ->
+    val streaming = tail?.takeIf { it.isContextCompact() } ?: tail?.let { message ->
         key(payloadOwner, message.id) {
             // A suspended observer does not delete the body already shown during navigation.
             val flow = remember(observe, message.id) { observe(message.id).filterNotNull() }
@@ -240,7 +222,7 @@ internal fun RemoteConversation(
     }
     val animatedScrollRequest by vm.animatedScrollRequest.collectAsState()
     var barHeightPx by remember { mutableFloatStateOf(0f) }
-    val toolsOwner = state.accessOwner.takeIf { active && state.verifiedSessionAccess && state.runtime != null }
+    val toolsOwner = state.accessOwner.takeIf { active && state.verifiedSessionAccess && !state.isDraft }
     var toolsHeight by remember(toolsOwner) { mutableFloatStateOf(0f) }
     var toolsInset by remember(toolsOwner) { mutableFloatStateOf(0f) }
     val messageInset = with(density) { toolsInset.toDp() }
@@ -494,8 +476,10 @@ internal fun RemoteConversation(
             if (vm.state.value.owner == owner) vm.send()
         }
         if (toolsOwner != null) {
+            val capsuleDisplayMode by settings.subagentCapsuleDisplayMode.collectAsState()
             RemoteConversationTools(
                 state, vm, Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight),
+                capsuleDisplayMode = capsuleDisplayMode,
                 onHeightChanged = { toolsHeight = it },
                 onMessageInsetChanged = { toolsInset = it },
             )

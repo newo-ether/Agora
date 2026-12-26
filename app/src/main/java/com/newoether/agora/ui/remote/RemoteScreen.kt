@@ -133,7 +133,7 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
         forward = false
         focus.clearFocus()
         when {
-            state.session != null -> vm.selectSession(null)
+            state.session != null -> vm.selectSession(state.session?.returnTo)
             state.deviceId != null -> vm.selectDevice(null)
             state.addingDevice -> vm.selectDevice(null)
             else -> onBack()
@@ -164,19 +164,21 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                     ) { listState = rememberSettingsLazyListState() }
                 }
                 val visibleRows = remember { mutableStateMapOf<String, Boolean>() }
+                val roots = remember(displayed.sessions) { displayed.sessions.catalogRoots() }
                 // Remember the previous catalog size so a cold tab can sketch the same number of skeleton rows.
                 var lastSessionRowCount by remember(displayed.deviceId) { mutableStateOf(0) }
-                SideEffect { if (displayed.sessions.isNotEmpty()) lastSessionRowCount = displayed.sessions.size }
+                SideEffect { if (roots.isNotEmpty()) lastSessionRowCount = roots.size }
                 LaunchedEffect(current, active, displayed.deviceId, displayed.sessions) {
                     if (!current || !active) return@LaunchedEffect
-                    snapshotFlow { displayed.sessions.map { it.id }.filter { visibleRows[it] == true } }
+                    snapshotFlow { roots.map { it.id }.filter { visibleRows[it] == true } }
                         .collect { vm.observeSessions(page.first!!, it) }
                 }
                 LaunchedEffect(current, active, displayed.sessionCursor, displayed.loading, displayed.loadingMore, displayed.error) {
                     if (!current || !active || displayed.sessionCursor == null ||
                         displayed.loading || displayed.loadingMore || displayed.error) return@LaunchedEffect
                     snapshotFlow {
-                        listState.layoutInfo.visibleItemsInfo.any { it.key == "sessions" } && !listState.canScrollForward
+                        roots.isEmpty() ||
+                            listState.layoutInfo.visibleItemsInfo.any { it.key == "sessions" } && !listState.canScrollForward
                     }.collect { atBottom -> if (atBottom) vm.loadMore() }
                 }
                 // The pull indicator belongs to a user pull only; background polling keeps the bottom bar.
@@ -212,7 +214,8 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                             enabled = current && active)
                     }
                     item(key = "sessions") {
-                        val frame = RemoteSessionListFrame(displayed.selectedAdapter.id, displayed.sessions, displayed.loading)
+                        val frame = RemoteSessionListFrame(displayed.selectedAdapter.id, roots,
+                            displayed.loading || (roots.isEmpty() && displayed.sessionCursor != null && !displayed.error))
                         // Source switches and loading/empty/list changes cross-fade; edits within one list do not.
                         AnimatedContent(frame, label = "remoteSessionList",
                             transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) using null },
@@ -242,7 +245,7 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                         },
                                     )
                                 }
-                                shown.sessions.withAgentChildren().forEach { session ->
+                                shown.sessions.forEach { session ->
                                     add {
                                         key(displayed.confirmationPath, session.id) {
                                             var showMenu by remember { mutableStateOf(false) }
@@ -256,14 +259,7 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                     (action == "archive" && !capabilities.archive)) action = null
                                             }
                                             DisposableEffect(session.id) { onDispose { visibleRows.remove(session.id) } }
-                                            if (session.parentId != null) {
-                                                com.newoether.agora.ui.chat.interaction.ConversationSubagentCapsule(
-                                                    displayed.agentSummary(session), selected = false, active = current && active,
-                                                    onSelect = { forward = true; focus.clearFocus(); vm.selectSession(session) },
-                                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                                                        .onGloballyPositioned { visibleRows[session.id] = it.boundsInWindow().height > 0 },
-                                                )
-                                            } else SettingsItem(
+                                            SettingsItem(
                                                 modifier = Modifier.testTag("remote-session-row").onGloballyPositioned { coordinates ->
                                                     val bounds = coordinates.boundsInWindow()
                                                     val shown = bounds.width > 0 && bounds.height > 0

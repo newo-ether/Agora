@@ -21,13 +21,15 @@ internal fun RemoteConversationTools(
     state: RemoteState,
     vm: RemoteViewModel,
     modifier: Modifier,
+    capsuleDisplayMode: String,
     onHeightChanged: (Float) -> Unit,
     onMessageInsetChanged: (Float) -> Unit,
 ) {
     val owner = state.accessOwner ?: return
-    val runtime = state.runtime ?: return
+    val runtime = state.runtime
     if (!state.verifiedSessionAccess) return
-    val prompt = runtime.question?.takeIf {
+    val children = remember(state.session, state.sessions) { state.conversationAgents() }
+    val prompt = runtime?.question?.takeIf {
         state.canAnswer && runtime.activeTurnId == it.turnId && it.questions.isNotEmpty()
     }
     key(owner) {
@@ -93,10 +95,13 @@ internal fun RemoteConversationTools(
         ) { waiting, revealKey, expanded, expansion, interaction ->
             ConversationToolsRow(
                 conversationId = owner,
-                items = runtime.plan,
-                goal = runtime.goal?.takeIf { it.objective.isNotBlank() }?.asConversationGoal(),
-                agents = state.sessions.filter { it.parentId == state.session?.id }.map { state.agentSummary(it) },
-                onSelect = { id -> state.sessions.firstOrNull { it.id == id }?.let(vm::selectSession) },
+                items = runtime?.plan.orEmpty(),
+                goal = runtime?.goal?.takeIf { it.objective.isNotBlank() }?.asConversationGoal(),
+                agents = children.map { state.agentSummary(it) },
+                subagentCapsuleDisplayMode = capsuleDisplayMode,
+                onSelect = { id ->
+                    if (vm.state.value.accessOwner == owner) children.firstOrNull { it.id == id }?.let(vm::selectSession)
+                },
                 hasInteraction = waiting,
                 interactionRevealKey = revealKey,
                 interactionExpanded = expanded,

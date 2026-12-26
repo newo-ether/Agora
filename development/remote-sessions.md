@@ -723,7 +723,12 @@ thought relinquishes it. Inline image transfers share the same message and
 link key while the tail grows. Large tool previews fetch the exact revision
 when the shared detail sheet expands.
 
-Show native compaction as a transient standalone Compact turn in the shared list.
+Keep each native compaction item in the shared message list as a standalone
+Compact turn keyed by item ID. A single turn may compact more than once. Preserve
+its position across completion, history reload and pagination. A progress-only
+gateway can show a temporary marker until the native record arrives. On first
+appearance at the live tail, use the main chat attached-only bottom animation
+once. Opening, replay, completion and history prepends must not request it again.
 Use the shared read-only pill with trailing space, no menu or detail action, and keep
 the explicit compact action. Publish access and runtime together. While compacting,
 keep drafts editable and suspend ordinary Send without blocking a verified question
@@ -733,11 +738,18 @@ Full access requires a separate confirmation. Single-use approval cards use
 the main shell interaction host without its persistent option. Connected
 known active turns can provide completion and interaction notifications while
 the Remote model is alive. Notification taps resolve only against the selected
-device and source. Present thread spawns using the shared subagent capsule.
+device and source. Only root sessions appear in the catalog, including during
+pagination and cache restoration. Show direct children in their parent's shared
+conversation tools row, honoring the main chat capsule display mode. Selecting
+a child opens its own session and Back returns to the immediate parent. Use
+parent-scoped agent metadata when present, with catalog links as a fallback.
 
 Open indexed workspace files on demand. Use the existing isolated HTML preview
 for supported visualizations and a local player for audio and video. Do not send
-client paths to the worker. Preserve unknown directives and raw tool details.
+client paths to the worker. Use matching media artifact slots for Markdown audio
+and video embeds in place, without duplicate file cards or image reads. Consume
+unknown-length encrypted bodies to EOF with decoded size limits. Preserve unknown
+directives and raw tool details. Display a standalone browser completion as its title.
 
 ## Usage presentation correction (2026-09-13)
 Retain the existing Usage bottom-sheet layout and ordering. Use a bold title, semibold

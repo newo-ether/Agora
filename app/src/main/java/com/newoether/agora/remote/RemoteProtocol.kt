@@ -14,7 +14,11 @@ internal data class RemoteSession(
     @kotlinx.serialization.Transient val acceptedTurnId: String? = null,
     val access: RemoteSessionAccess? = null,
     val parentId: String? = null, val agentName: String? = null,
+    @kotlinx.serialization.Transient val agents: List<RemoteChildAgent>? = null,
+    @kotlinx.serialization.Transient val returnTo: RemoteSession? = null,
 )
+@Serializable
+internal data class RemoteChildAgent(val id: String, val name: String)
 @Serializable
 internal data class RemoteSessionStatus(
     val id: String, val status: String? = null, val activeTurnId: String? = null,
@@ -65,6 +69,7 @@ internal data class RemoteConversationPage(
     val inputReceipts: List<RemoteInputReceipt> = emptyList(),
     @kotlinx.serialization.Transient val displayBytes: Long = 0,
     val access: RemoteSessionAccess? = null,
+    val agents: List<RemoteChildAgent>? = null,
 )
 /** Input confirmed by the native owner, independent of bounded presentation pages. */
 @Serializable

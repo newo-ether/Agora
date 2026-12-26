@@ -57,7 +57,13 @@ internal fun resolveMessagePayloadForRender(
 ): ChatMessage = when {
     messageStub.id == streamingMessage?.id -> streamingMessage
     messageStub.hasAuthoritativeRenderPayload() -> messageStub
-    else -> observedMessage ?: cachedMessage ?: messageStub
+    // A remote page can advance to compaction before the last tool payload refreshes.
+    // Keep the cached body, but let the new topology retire the previous spinner immediately.
+    else -> (observedMessage ?: cachedMessage ?: messageStub).let { payload ->
+        if (messageStub.displayPageId != null && payload.status != messageStub.status)
+            payload.copy(status = messageStub.status)
+        else payload
+    }
 }
 
 internal data class StreamingTailPresentation(
