@@ -65,6 +65,28 @@ class RemoteSourcePresentationTest {
         assertEquals(46.dp, mainPill.right - mainText.right)
     }
 
+    @Test fun harnessHasOneProductNameAndSelectsOnlyTheVisibleOwner() {
+        val old = RemoteAdapter("deepseek-harness", "deepseek", "cli", "connected")
+        val full = RemoteAdapter("deepseek-desktop", "deepseek", "desktop", "connected")
+        var sources by mutableStateOf(listOf(old, full, desktop))
+        var selected by mutableStateOf(desktop.id)
+        compose.setContent { MaterialTheme { RemoteAgentChipRow(sources, selected, { selected = it }) } }
+        compose.onNodeWithContentDescription("DeepSeek Harness, Online").assertExists()
+        compose.onAllNodesWithTag("remote-agent-status-dot", useUnmergedTree = true).assertCountEquals(2)
+        compose.onNodeWithTag("remote-agent-chip-deepseek-desktop").performClick().assertIsSelected()
+        assertEquals(full.id, selected)
+        compose.runOnIdle { sources = listOf(old, full.copy(state = "disconnected")) }
+        compose.onNodeWithTag("remote-agent-chip-deepseek-harness").assertExists()
+        // Discovery alone must never rebind a selected conversation.
+        assertEquals(full.id, selected)
+        compose.onNodeWithTag("remote-agent-chip-deepseek-harness").performClick().assertIsSelected()
+        compose.runOnIdle { sources = listOf(old, full) }
+        compose.onNodeWithTag("remote-agent-chip-deepseek-harness").assertIsSelected()
+        compose.runOnIdle { sources = listOf(full) }
+        compose.onNodeWithTag("remote-agent-chip-deepseek-desktop").assertExists()
+        compose.onNodeWithText("DeepSeek Harness").assertExists()
+    }
+
     @Test fun fourInstalledChipsExposeIndependentStatusesAndHideOnlyRemovedSources() {
         val cli = desktop.copy(id = "codex-cli", origin = "cli", state = "connecting")
         val claudeDesktop = claude.copy(id = "claude-desktop", origin = "desktop", state = "unavailable")

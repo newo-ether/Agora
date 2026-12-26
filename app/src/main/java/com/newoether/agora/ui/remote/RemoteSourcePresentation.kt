@@ -4,14 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.newoether.agora.R
 import com.newoether.agora.remote.RemoteAdapter
+import com.newoether.agora.remote.RemoteDeviceStatus
 
 @Composable
 internal fun remoteSourceName(source: RemoteAdapter): String = stringResource(when (source.id) {
     "agora-desktop" -> R.string.remote_source_agora
     "opencode" -> R.string.remote_source_opencode
-    "deepseek-harness" -> R.string.remote_source_deepseek
+    "deepseek-harness", "deepseek-desktop" -> R.string.remote_source_deepseek
     "opencode-desktop" -> R.string.remote_source_opencode_desktop
-    "deepseek-desktop" -> R.string.remote_source_deepseek_desktop
     "antigravity-desktop" -> R.string.remote_source_antigravity_desktop
     "antigravity-cli" -> R.string.remote_source_antigravity_cli
     "codex-cli" -> R.string.remote_source_codex_cli
@@ -30,3 +30,13 @@ internal fun remoteSourceIcon(source: RemoteAdapter): Int =
         "claude" -> R.drawable.provider_claude
         else -> R.drawable.provider_openai
     }
+
+/** Older gateways could advertise both interfaces. Keep their bindings separate behind one chip. */
+internal fun List<RemoteAdapter>.visibleRemoteSources(selectedId: String): List<RemoteAdapter> {
+    val harness = filter { it.id == "deepseek-harness" || it.id == "deepseek-desktop" }
+    if (harness.size < 2) return this
+    val visible = harness.minWith(compareBy<RemoteAdapter> {
+        it.status != RemoteDeviceStatus.CONNECTED
+    }.thenBy { it.id != selectedId }.thenBy { it.id != "deepseek-desktop" })
+    return filter { it !in harness || it.id == visible.id }
+}

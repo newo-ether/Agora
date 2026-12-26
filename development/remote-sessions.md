@@ -28,6 +28,9 @@ and revision.
 ## Live-only CLI connections
 
 Show desktop and CLI sources separately, including OpenCode and Antigravity.
+DeepSeek Harness has a single chip for both app and web sessions. For
+Antigravity, render each model once with the native effort options in the
+shared thinking panel. Keep the accepted next-turn selection while pending.
 Each has its own installation, status, selection, navigation and session
 bindings. All CLI sources connect only to online native sessions. An attached
 terminal waiting for input counts as online. Server availability, a desktop
@@ -120,8 +123,11 @@ adds at most four installed source descriptors and `/v1/adapters/{adapterId}/...
 Request `GET /v1/info?sourceCatalog=2` over the same encrypted connection. A host can
 return its original four descriptors alone, `sourceCatalog=1` for the seven initial
 identities, or `sourceCatalog=2` for up to eleven. The latter adds OpenCode Desktop,
-DeepSeek Harness Desktop and both Antigravity clients. The existing `opencode` and
-`deepseek-harness` IDs identify their live CLI sources. The ordered `sources` list
+DeepSeek Harness and both Antigravity clients. Current setup advertises at most
+ten entries. `opencode` identifies the live terminal. DeepSeek Harness uses
+`deepseek-desktop` for both native interfaces. A previous service can still
+advertise `deepseek-harness` with a restricted grant. Show a single available
+chip without ever transferring a binding between the two. The ordered `sources` list
 must contain the exact `adapters` projection in relative order. Extra sources
 require their advertised catalog version. Both source and session must grant a control. An explicit empty
 `controls` object disables compatibility defaults. Answering does not require native steering.
