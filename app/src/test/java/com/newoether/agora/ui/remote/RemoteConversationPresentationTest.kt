@@ -57,8 +57,9 @@ class RemoteConversationPresentationTest {
     private val capsuleMode = MutableStateFlow("grouped")
     private val feedback = mockk<AgoraHaptics>(relaxed = true)
 
-    private fun show() {
-        every { vm.state } answers { vmState.apply { value = state } }
+    private fun show(withNavigation: Boolean = false) {
+        vmState.value = state
+        every { vm.state } answers { vmState.apply { if (!withNavigation) value = state } }
         every { vm.animatedScrollRequest } returns MutableStateFlow<AnimatedScrollRequest?>(null)
         every { settings.blurEffectsEnabled } returns MutableStateFlow(false)
         every { settings.amoledEnabled } returns MutableStateFlow(false)
@@ -73,7 +74,8 @@ class RemoteConversationPresentationTest {
         compose.setContent {
             MaterialTheme {
                 androidx.compose.runtime.CompositionLocalProvider(LocalAgoraHaptics provides feedback) {
-                    RemoteConversation(state, vm, settings, true, {}, { _, _ -> })
+                    if (withNavigation) RemoteScreen(vm, settings, true, {}, { _, _ -> })
+                    else RemoteConversation(state, vm, settings, true, {}, { _, _ -> })
                 }
             }
         }
@@ -243,6 +245,24 @@ class RemoteConversationPresentationTest {
                 session = state.session!!.copy(access = RemoteSessionAccess("scope", "root", "a", RemoteCapabilities.legacy)))
         }
         compose.onNodeWithText(com.newoether.agora.data.inferModelAlias("actual-model")).assertExists()
+    }
+
+    @Test fun subagentCapsuleLeavesWithItsConversationWhenReturningToCatalog() {
+        val parent = RemoteSession("parent", "Root", "", 0, agents = listOf(
+            RemoteChildAgent("one", "Poincare"), RemoteChildAgent("two", "Socrates")))
+        state = state.copy(session = parent, draftSessionId = null, sessions = listOf(parent),
+            runtime = RemoteRuntime("idle"), hydrationEnabled = true)
+        show(withNavigation = true)
+        val tag = "subagents-capsule:" + state.sessionKey(parent.id)
+        val capsule = compose.onNodeWithTag(tag, useUnmergedTree = true)
+        val identity = capsule.assertIsDisplayed().fetchSemanticsNode().id
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { vmState.value = state.copy(session = null, runtime = null, hydrationEnabled = false) }
+        compose.mainClock.advanceTimeBy(48)
+        assertEquals(identity, capsule.fetchSemanticsNode().id)
+        compose.mainClock.advanceTimeBy(1000)
+        capsule.assertDoesNotExist()
+        compose.onNodeWithText("Root").assertIsDisplayed()
     }
 
     @Test fun childKeepsSiblingSelectionProgressAndLiveDisplayPreference() {

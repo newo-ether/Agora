@@ -24,6 +24,7 @@ internal fun RemoteConversationTools(
     state: RemoteState,
     vm: RemoteViewModel,
     modifier: Modifier,
+    active: Boolean,
     capsuleDisplayMode: String,
     onHeightChanged: (Float) -> Unit,
     onMessageInsetChanged: (Float) -> Unit,
@@ -36,8 +37,8 @@ internal fun RemoteConversationTools(
     val family = state.agentFamily(children)
     val ids = remember(children) { children.map { it.id } }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, owner, ids, state.verifiedSessionAccess) {
-        if (state.verifiedSessionAccess && ids.isNotEmpty()) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+    LaunchedEffect(active, lifecycle, owner, ids, state.verifiedSessionAccess) {
+        if (active && state.verifiedSessionAccess && ids.isNotEmpty()) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             vm.observeAgentStatuses(owner, ids)
         }
     }
@@ -64,7 +65,7 @@ internal fun RemoteConversationTools(
         }
         val busy = state.controlling || state.controlPending
         fun submit(answers: Map<Long, List<String>>) {
-            if (prompt == null || busy) return
+            if (!active || prompt == null || busy) return
             vm.answer(owner, prompt.reply(answers))
         }
         val deck = remember(prompt, requests) {
@@ -113,7 +114,7 @@ internal fun RemoteConversationTools(
                 subagentCapsuleDisplayMode = capsuleDisplayMode,
                 onSelect = { id ->
                     val now = vm.state.value
-                    if (now.accessOwner == owner && id != conversation) {
+                    if (active && now.accessOwner == owner && id != conversation) {
                         now.agentRows().firstOrNull { now.sessionKey(it.id) == id }?.let(vm::selectSession)
                     }
                 },

@@ -91,7 +91,7 @@ internal fun RemoteState.isAnsweringForHaptics(body: ChatMessage?): Boolean {
         body != null && body.id == tail.id && body.runId == tail.runId && body.isAnsweringForHaptics()
 }
 
-private val exitingHistory = Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
+private val exitingContent = Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
     }
@@ -245,8 +245,9 @@ internal fun RemoteConversation(
     }
     val animatedScrollRequest by vm.animatedScrollRequest.collectAsState()
     var barHeightPx by remember { mutableFloatStateOf(0f) }
+    // Keep the retained page's row and measured inset until the page finishes exiting.
     val toolsOwner = state.sessionKey(session.parentId ?: session.id).takeIf {
-        active && !state.isDraft && (state.verifiedSessionAccess || session.returnTo != null || session.agents != null)
+        !state.isDraft && (state.verifiedSessionAccess || session.returnTo != null || session.agents != null)
     }
     var toolsHeight by remember(toolsOwner) { mutableFloatStateOf(0f) }
     var toolsInset by remember(toolsOwner) { mutableFloatStateOf(0f) }
@@ -412,7 +413,7 @@ internal fun RemoteConversation(
                             current
                         }
                         val search = frame.interaction
-                        val historyModifier = if (state.isDraft) exitingHistory else Modifier
+                        val historyModifier = if (state.isDraft) exitingContent else Modifier
                         CompositionLocalProvider(com.newoether.agora.ui.chat.message.LocalToolImageLoader provides frame.loadToolImage,
                             LocalRemotePlayback provides playback,
                             com.newoether.agora.ui.chat.message.LocalRemoteFileLoader provides { file, dir, progress ->
@@ -517,7 +518,9 @@ internal fun RemoteConversation(
         if (toolsOwner != null) {
             val capsuleDisplayMode by settings.subagentCapsuleDisplayMode.collectAsState()
             RemoteConversationTools(
-                state, vm, Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight),
+                state, vm, Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight)
+                    .then(if (active) Modifier else exitingContent),
+                active = active,
                 capsuleDisplayMode = capsuleDisplayMode,
                 onHeightChanged = { toolsHeight = it },
                 onMessageInsetChanged = { toolsInset = it },

@@ -356,6 +356,8 @@ Only the foreground, uncovered conversation can request Chat's answering texture
 Its hydrated answer must match the live turn and current tail. Waiting for a reply,
 compact, tool activity, thinking, losing presentation or disabling feedback ends it.
 
+On return to the catalog, the outgoing conversation keeps its tools row and measured
+inset through the page exit. Stop agent observation and input as soon as the page loses focus.
 The drag collector follows both the selected conversation and its list. The list
 survives parent/child navigation while each conversation has its own gesture state.
 Automatic history paging must compare the authoritative first message ID with the measured
