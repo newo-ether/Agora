@@ -58,6 +58,17 @@ class FiloNativeClientLiveTest {
         }
         val want = System.getenv("FILO_TEST_NATIVE_TEXT").orEmpty()
         if (want.isNotEmpty()) assertTrue(page.messages.any { it.role == "assistant" && want in it.text })
+        System.getenv("FILO_TEST_NATIVE_CACHED_INPUT")?.let { expected ->
+            require(want.isNotBlank() && expected.toLong() > 0)
+            val message = page.messages.single { it.role == "assistant" && want in it.text }
+            val usage = requireNotNull(message.tokenUsage)
+            val cached = requireNotNull(usage.cachedInputTokenCount)
+            val input = requireNotNull(usage.inputTokenCount)
+            assertEquals(expected.toLong(), cached)
+            assertEquals(cached + requireNotNull(usage.uncachedInputTokenCount), input)
+            assertEquals(input + requireNotNull(usage.outputTokenCount), usage.totalTokenCount)
+            assertNotNull(usage.toUsage())
+        }
         page.nodes.firstOrNull { it.activity?.type == "tool" }?.let { node ->
             val tool = chat.toolPayload(row.id, node.id, node.revision)
             assertFalse(tool.toolName.isNullOrBlank())
@@ -92,7 +103,7 @@ class FiloNativeClientLiveTest {
             }
         }
         if (System.getenv("FILO_TEST_NATIVE_DECLINE") == "1") {
-            require(owner in listOf("claude-code", "claude-desktop") &&
+            require(owner in listOf("claude-code", "claude-desktop", "antigravity-desktop") &&
                 System.getenv("FILO_TEST_NATIVE_DISPOSABLE") == "1")
             val pending = withTimeout(55_000L) {
                 var current = page
@@ -108,6 +119,12 @@ class FiloNativeClientLiveTest {
                 assertEquals("commandExecution", request.approval)
                 require(description.lines().take(2) == listOf("Bash", "python3 -V"))
                 require("FILO_INTEROP_DECLINE" in pending.messages.last { it.role == "user" }.text)
+            } else if (owner == "antigravity-desktop") {
+                assertEquals("fileChange", request.approval)
+                val lines = description.lines()
+                require(lines.size == 2 && lines.first() == "read_file")
+                require(lines.last().substringAfterLast('/').substringAfterLast('\\') == "FILO_INTEROP_DECLINE.txt")
+                require("FILO_INTEROP_DECLINE.txt" in pending.messages.last { it.role == "user" }.text)
             } else {
                 assertEquals("fileChange", request.approval)
                 require("FILO_INTEROP_DECLINE" in description)
