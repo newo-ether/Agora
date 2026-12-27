@@ -42,6 +42,43 @@ class RemoteSourcePresentationTest {
     private val desktop = RemoteAdapter("codex-desktop", "codex", "desktop", "connected")
     private val claude = RemoteAdapter("claude-code", "claude", "cli", "disconnected")
 
+    @Test fun interruptedRemoteCompactCrossfadesInOnePillAndLeavesLocalStoppedAlone() {
+        var presentation by mutableStateOf(ContextCompactPillPresentation.IN_PROGRESS)
+        var main by mutableStateOf(false)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.testTag("compact-bounds")) {
+                    ContextCompactPill(presentation, showMenu = main, actionsEnabled = main)
+                }
+            }
+        }
+        val bounds = compose.onNodeWithTag("compact-bounds")
+        val old = compose.onNodeWithText("Compacting context…", useUnmergedTree = true)
+        val failed = compose.onNodeWithText("Compact failed", useUnmergedTree = true)
+        old.assertExists()
+        val before = bounds.getUnclippedBoundsInRoot().let { it.right - it.left }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { presentation = ContextCompactPillPresentation.STOPPED }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(112)
+        old.assertExists()
+        failed.assertExists()
+        val mid = bounds.getUnclippedBoundsInRoot().let { it.right - it.left }
+        compose.mainClock.advanceTimeBy(320)
+        old.assertDoesNotExist()
+        failed.assertHasNoClickAction()
+        val after = bounds.getUnclippedBoundsInRoot().let { it.right - it.left }
+        assertTrue(before > mid && mid > after)
+        compose.mainClock.autoAdvance = true
+        compose.runOnIdle { presentation = ContextCompactPillPresentation.ERROR }
+        failed.assertExists()
+        compose.onNodeWithText("Compact error").assertDoesNotExist()
+        compose.runOnIdle { main = true; presentation = ContextCompactPillPresentation.STOPPED }
+        compose.onNodeWithText("Compact stopped").assertExists()
+        failed.assertDoesNotExist()
+    }
+
     @Test fun readOnlyCompactKeepsLeadingIconAndCompactEndInsetWithoutMenuOrClick() {
         var main by mutableStateOf(false)
         compose.setContent {

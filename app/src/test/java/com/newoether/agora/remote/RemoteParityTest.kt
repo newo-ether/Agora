@@ -42,6 +42,25 @@ class RemoteParityTest {
         assertEquals(reopened.map { it.stub.id }, projectRemoteTopology(paged, null).map { it.stub.id })
     }
 
+    @Test fun unfinishedCompactSettlesInPlaceOnlyWhenTheOwnerConfirmsTheTurnHasEnded() {
+        val running = marker.copy(compaction = "running")
+        val history = listOf(marker.copy(id = "completed-first"), before, running)
+        val first = projected(history, active).messageGroups.map { it.stub }
+        for (runtime in listOf(RemoteRuntime("idle", completedTurnId = "turn"), RemoteRuntime("idle"),
+            RemoteRuntime("active", activeTurnId = "next", completedTurnId = "turn"))) {
+            val settled = projected(history, runtime).messageGroups.map { it.stub }
+            assertEquals(first.map { it.id }, settled.map { it.id })
+            assertEquals(MessageStatus.SUCCESS, settled.first().status)
+            assertEquals(MessageStatus.ERROR, settled.last().status)
+            assertNull(settled.remoteLiveMessage(runtime))
+        }
+        for (runtime in listOf(null, active, RemoteRuntime("unknown"), RemoteRuntime("idle", compacting = true))) {
+            val rows = projected(history, runtime).messageGroups.map { it.stub }
+            assertEquals(MessageStatus.THINKING, rows.last().status)
+            assertEquals(first.last().id, rows.last().id)
+        }
+    }
+
     @Test fun lateToolDuringNativeCompactionDoesNotCreateAPendingTwin() {
         val compact = marker.copy(compaction = "running")
         val late = before.copy(id = "late", activity = RemoteNodeActivity("tool", "completed"))

@@ -61,13 +61,26 @@ private fun RemoteMessageNode.isActivity(hasFinal: Boolean) =
 
 private const val PENDING_COMPACT = ModelConstants.COMPACT_MSG_PREFIX + "remote:pending:"
 
+// Older gateways can leave completed=false on a compact after the enclosing turn ends.
+// Disconnection and a missing runtime are not terminal evidence. DSH can compact while idle.
+private fun RemoteMessageNode.interrupted(runtime: RemoteRuntime?): Boolean {
+    if (runtime == null || runtime.compacting || runtime.activeTurnId == turnId) return false
+    return runtime.completedTurnId == turnId || runtime.activeTurnId == null && when (runtime.status) {
+        "idle", "failed", "stopped", "interrupted", "completed" -> true
+        else -> false
+    }
+}
+
 // Native markers are complete without a payload. Keep the same key as the status changes.
-private fun compactGroup(node: RemoteMessageNode?, turn: String, previous: ChatMessage?): RemoteMessageGroup {
+private fun compactGroup(
+    node: RemoteMessageNode?, turn: String, previous: ChatMessage?, runtime: RemoteRuntime?,
+): RemoteMessageGroup {
     val status = when (node?.compaction) {
         "completed" -> MessageStatus.SUCCESS
         "failed" -> MessageStatus.ERROR
         "stopped" -> MessageStatus.STOPPED
-        null, "running" -> MessageStatus.THINKING
+        "running" -> if (node.interrupted(runtime)) MessageStatus.ERROR else MessageStatus.THINKING
+        null -> MessageStatus.THINKING
         else -> error("Unknown compaction status")
     }
     val page = if (node == null) previous?.displayPageId else node.displayPageId
@@ -113,7 +126,7 @@ private fun projectTimeline(nodes: List<RemoteMessageNode>, runtime: RemoteRunti
     while (index < nodes.size) {
         val first = nodes[index++]
         if (first.compaction != null) {
-            add(compactGroup(first, first.turnId, lastOrNull()?.stub))
+            add(compactGroup(first, first.turnId, lastOrNull()?.stub, runtime))
             continue
         }
         val group = mutableListOf(first)
@@ -154,7 +167,7 @@ private fun projectTimeline(nodes: List<RemoteMessageNode>, runtime: RemoteRunti
     // Older gateways and native owners can expose progress before the indexed item arrives.
     if (runtime?.compacting == true) {
         if (none { it.stub.isActiveCompact(runtime.activeTurnId) }) {
-            add(compactGroup(null, runtime.activeTurnId.orEmpty(), last))
+            add(compactGroup(null, runtime.activeTurnId.orEmpty(), last, runtime))
         }
         return@buildList
     }

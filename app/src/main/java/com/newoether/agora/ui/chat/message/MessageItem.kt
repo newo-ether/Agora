@@ -556,8 +556,11 @@ internal fun ContextCompactPill(
     val motionPolicy = LocalAgoraMotionPolicy.current
     val pillShape = RoundedCornerShape(100.dp)
     val sideSlot = 32.dp
+    // Read-only Remote compacts share the native 240 ms failure transition.
+    // Keep the local, actionable compact's distinct stopped state and menu.
     val presentationTransition = updateTransition(
-        targetState = presentation,
+        targetState = if (!showMenu && presentation == ContextCompactPillPresentation.STOPPED)
+            ContextCompactPillPresentation.ERROR else presentation,
         label = "compactPillPresentation",
     )
     val containerColor by presentationTransition.animateColor(
@@ -664,7 +667,7 @@ internal fun ContextCompactPill(
                 Text(
                     when (renderedPresentation) {
                         ContextCompactPillPresentation.ERROR ->
-                            stringResource(R.string.context_compact_error)
+                            stringResource(if (showMenu) R.string.context_compact_error else R.string.context_compact_failed)
                         ContextCompactPillPresentation.STOPPED ->
                             stringResource(R.string.context_compact_stopped)
                         ContextCompactPillPresentation.IN_PROGRESS ->
