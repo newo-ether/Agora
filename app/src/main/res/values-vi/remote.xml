@@ -55,4 +55,6 @@
     <string name="remote_settings_pending_request">Chờ yêu cầu gốc tiếp theo xác nhận cài đặt</string>
     <string name="remote_settings_confirmed_request">Yêu cầu gốc đã xác nhận cài đặt</string>
     <string name="remote_settings_failed_request">Cài đặt không khớp · mô hình thực tế: %1$s · suy luận: %2$s</string>
+    <string name="remote_instance_user_apps">Ứng dụng người dùng</string>
+    <string name="remote_instance_dsh_service">dsh · LocalSystem</string>
 </resources>

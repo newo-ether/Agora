@@ -55,4 +55,6 @@
     <string name="remote_settings_pending_request">Settings pending the next native request</string>
     <string name="remote_settings_confirmed_request">Settings confirmed on a native request</string>
     <string name="remote_settings_failed_request">Settings differ · actual model: %1$s · effort: %2$s</string>
+    <string name="remote_instance_user_apps">User apps</string>
+    <string name="remote_instance_dsh_service">dsh · LocalSystem</string>
 </resources>

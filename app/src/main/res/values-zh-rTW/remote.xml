@@ -55,4 +55,6 @@
     <string name="remote_settings_pending_request">設定待下一輪原生請求確認</string>
     <string name="remote_settings_confirmed_request">設定已由原生請求確認</string>
     <string name="remote_settings_failed_request">設定不符 · 實際模型：%1$s · 思考深度：%2$s</string>
+    <string name="remote_instance_user_apps">使用者應用程式</string>
+    <string name="remote_instance_dsh_service">dsh · LocalSystem</string>
 </resources>

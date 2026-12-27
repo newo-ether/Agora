@@ -55,4 +55,6 @@
     <string name="remote_settings_pending_request">次のネイティブリクエストで設定を確認します</string>
     <string name="remote_settings_confirmed_request">ネイティブリクエストで設定を確認済み</string>
     <string name="remote_settings_failed_request">設定が不一致 · 実際のモデル：%1$s · 思考深度：%2$s</string>
+    <string name="remote_instance_user_apps">ユーザーアプリ</string>
+    <string name="remote_instance_dsh_service">dsh · LocalSystem</string>
 </resources>

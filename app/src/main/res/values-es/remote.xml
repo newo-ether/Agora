@@ -55,4 +55,6 @@
     <string name="remote_settings_pending_request">Ajustes pendientes de la próxima solicitud nativa</string>
     <string name="remote_settings_confirmed_request">Ajustes confirmados en una solicitud nativa</string>
     <string name="remote_settings_failed_request">Los ajustes difieren · modelo real: %1$s · razonamiento: %2$s</string>
+    <string name="remote_instance_user_apps">Aplicaciones del usuario</string>
+    <string name="remote_instance_dsh_service">dsh · LocalSystem</string>
 </resources>

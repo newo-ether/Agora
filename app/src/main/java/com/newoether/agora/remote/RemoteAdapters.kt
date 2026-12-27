@@ -11,6 +11,7 @@ internal enum class RemoteSource(val id: String, val family: String, val origin:
     OPENCODE("opencode", "opencode", "cli"),
     DEEPSEEK("deepseek-harness", "deepseek", "cli"),
     OPENCODE_DESKTOP("opencode-desktop", "opencode", "desktop", catalog = 2),
+    DEEPSEEK_SERVICE("deepseek-service", "deepseek", "service", catalog = 2),
     DEEPSEEK_DESKTOP("deepseek-desktop", "deepseek", "desktop", catalog = 2),
     ANTIGRAVITY_DESKTOP("antigravity-desktop", "antigravity", "desktop", catalog = 2),
     ANTIGRAVITY_CLI("antigravity-cli", "antigravity", "cli", catalog = 2);

@@ -21,6 +21,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -78,43 +79,63 @@ internal fun RemoteAgentChipRow(
     sources: List<RemoteAdapter>, selectedId: String, onSelect: (String) -> Unit,
     modifier: Modifier = Modifier, enabled: Boolean = true,
 ) {
+    val ordered = remember(sources, selectedId) {
+        sources.visibleRemoteSources(selectedId).sortedWith(compareBy<RemoteAdapter> { it.status != RemoteDeviceStatus.CONNECTED }
+            .thenBy { source -> if (source.legacy) 0 else
+                com.newoether.agora.remote.RemoteSource.find(source.id)?.ordinal ?: Int.MAX_VALUE })
+    }
+    val instances = remember(sources, selectedId) { sources.visibleRemoteInstances(selectedId) }
+    Column(modifier) {
+        SourceTabs(ordered, selectedId, onSelect, enabled, instance = false)
+        if (instances.isNotEmpty()) SourceTabs(instances, selectedId, onSelect, enabled, instance = true)
+    }
+}
+
+@Composable
+private fun SourceTabs(
+    sources: List<RemoteAdapter>, selectedId: String, onSelect: (String) -> Unit, enabled: Boolean, instance: Boolean,
+) {
     val scroll = rememberScrollState()
-    Row(modifier.chipEdgeFade(scroll).horizontalScroll(scroll).padding(bottom = 16.dp),
+    Row(Modifier.chipEdgeFade(scroll).horizontalScroll(scroll).padding(bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val orderedSources = remember(sources, selectedId) {
-            sources.visibleRemoteSources(selectedId).sortedWith(compareBy<RemoteAdapter> { it.status != RemoteDeviceStatus.CONNECTED }
-                .thenBy { source -> if (source.legacy) 0 else
-                    com.newoether.agora.remote.RemoteSource.find(source.id)?.ordinal ?: Int.MAX_VALUE })
-        }
-        orderedSources.forEach { source -> key(source.id) {
-            val selected = source.id == selectedId
-            val name = remoteSourceName(source)
-            val status = stringResource(remoteConnectionStatusLabel(source.status.toMcpConnectionStatus()))
-            // Selection cross-fades with the session list below it.
-            val container by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                tween(200), label = "remoteAgentChipContainer")
-            val content by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                tween(200), label = "remoteAgentChipContent")
-            Surface(
-                modifier = Modifier.clip(CircleShape).selectable(selected, enabled = enabled, role = Role.Tab,
-                    onClick = { if (!selected) onSelect(source.id) }).testTag("remote-agent-chip-${source.id}"),
-                shape = CircleShape,
-                color = container,
-                contentColor = content,
-            ) {
-                Row(Modifier.height(40.dp).padding(horizontal = 12.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "$name, $status" },
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(painterResource(remoteSourceIcon(source)), null, Modifier.size(18.dp))
-                    Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                    Crossfade(source.status.toMcpConnectionStatus(), animationSpec = tween(200), label = "remoteAgentStatus") { value ->
-                        Box(Modifier.clearAndSetSemantics { testTag = "remote-agent-status-dot" }) { RemoteStatusDot(value) }
-                    }
-                }
+        sources.forEach { source ->
+            key(if (instance) source.id else if (source.family == "deepseek") source.family else source.id) {
+                RemoteSourceChip(source, selectedId, onSelect, enabled, instance)
             }
-        } }
+        }
+    }
+}
+
+@Composable
+private fun RemoteSourceChip(
+    source: RemoteAdapter, selectedId: String, onSelect: (String) -> Unit, enabled: Boolean, instance: Boolean,
+) {
+    val selected = source.id == selectedId
+    val name = if (instance) stringResource(remoteInstanceNameRes(source.id)) else remoteSourceName(source)
+    val status = stringResource(remoteConnectionStatusLabel(source.status.toMcpConnectionStatus()))
+    // Selection cross-fades with the session list below it.
+    val container by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        tween(200), label = "remoteAgentChipContainer")
+    val content by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        tween(200), label = "remoteAgentChipContent")
+    Surface(
+        modifier = Modifier.clip(CircleShape).selectable(selected, enabled = enabled, role = Role.Tab,
+            onClick = { if (!selected) onSelect(source.id) }).testTag(if (instance) "remote-instance-${source.id}" else "remote-agent-chip-${source.id}"),
+        shape = CircleShape,
+        color = container,
+        contentColor = content,
+    ) {
+        Row(Modifier.height(if (instance) 36.dp else 40.dp).padding(horizontal = 12.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "$name, $status" },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!instance) Icon(painterResource(remoteSourceIcon(source)), null, Modifier.size(18.dp))
+            Text(name, style = if (instance) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, maxLines = 1)
+            Crossfade(source.status.toMcpConnectionStatus(), animationSpec = tween(200), label = "remoteAgentStatus") { value ->
+                Box(Modifier.clearAndSetSemantics { testTag = if (instance) "remote-instance-status-dot" else "remote-agent-status-dot" }) { RemoteStatusDot(value) }
+            }
+        }
     }
 }
 

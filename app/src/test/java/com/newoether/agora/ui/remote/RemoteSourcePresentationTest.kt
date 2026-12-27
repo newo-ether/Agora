@@ -87,6 +87,29 @@ class RemoteSourcePresentationTest {
         compose.onNodeWithText("DeepSeek Harness").assertExists()
     }
 
+    @Test fun userAppAndServiceStaySeparateUnderOneProductEvenWhenOneDisconnects() {
+        val app = RemoteAdapter("deepseek-desktop", "deepseek", "desktop", "connected")
+        val service = RemoteAdapter("deepseek-service", "deepseek", "service", "connected")
+        var selected by mutableStateOf(desktop.id)
+        var sources by mutableStateOf(listOf(service, app, desktop))
+        compose.setContent { MaterialTheme { RemoteAgentChipRow(sources, selected, { selected = it }) } }
+        compose.onNodeWithTag("remote-instance-deepseek-service").assertDoesNotExist()
+        compose.onNodeWithTag("remote-agent-chip-deepseek-desktop").performClick()
+        compose.onNodeWithText("DeepSeek Harness").assertExists()
+        compose.onNodeWithTag("remote-instance-deepseek-desktop").assertIsSelected()
+        compose.onNodeWithTag("remote-instance-deepseek-service").performClick().assertIsSelected()
+        assertEquals(service.id, selected)
+        compose.runOnIdle { sources = listOf(service.copy(state = "disconnected"), app, desktop) }
+        compose.onNodeWithTag("remote-agent-chip-deepseek-service").assertIsSelected()
+        compose.onNodeWithTag("remote-instance-deepseek-service").assertIsSelected()
+        compose.onNodeWithTag("remote-instance-deepseek-desktop").performClick().assertIsSelected()
+        assertEquals(app.id, selected)
+        compose.runOnIdle { sources = listOf(app, desktop) }
+        compose.onNodeWithTag("remote-instance-deepseek-desktop").assertDoesNotExist()
+        compose.runOnIdle { sources = listOf(service); selected = service.id }
+        compose.onNodeWithText("dsh · LocalSystem").assertExists()
+    }
+
     @Test fun fourInstalledChipsExposeIndependentStatusesAndHideOnlyRemovedSources() {
         val cli = desktop.copy(id = "codex-cli", origin = "cli", state = "connecting")
         val claudeDesktop = claude.copy(id = "claude-desktop", origin = "desktop", state = "unavailable")

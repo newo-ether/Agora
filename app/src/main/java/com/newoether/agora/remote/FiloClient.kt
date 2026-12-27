@@ -547,7 +547,10 @@ internal class FiloClient(
         suspendCancellableCoroutine { continuation ->
             val url = requireNotNull(endpoint.resolve(route(path))).newBuilder().apply {
                 cursor?.let { addQueryParameter("cursor", it) }
-                if (path == "v1/info") addQueryParameter("sourceCatalog", "2")
+                if (path == "v1/info") {
+                    addQueryParameter("sourceCatalog", "2")
+                    addQueryParameter("serviceInstances", "1")
+                }
                 if (includeActivity) addQueryParameter("includeActivity", "true")
                 statusIds?.let { addQueryParameter("ids", it) }
                 query.forEach { (key, value) -> addQueryParameter(key, value) }
