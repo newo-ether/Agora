@@ -40,8 +40,6 @@
     <string name="remote_source_codex_desktop">Codex Desktop</string>
     <string name="remote_source_agora">Agora Desktop</string>
     <string name="remote_source_opencode">OpenCode CLI</string>
-    <string name="remote_source_opencode_admin">OpenCode CLI · مسؤول</string>
-    <string name="remote_admin_status">مسؤول · %1$s</string>
     <string name="remote_source_opencode_desktop">OpenCode Desktop</string>
     <string name="remote_source_deepseek">DeepSeek Harness</string>
     <string name="remote_source_antigravity_desktop">Antigravity Desktop</string>

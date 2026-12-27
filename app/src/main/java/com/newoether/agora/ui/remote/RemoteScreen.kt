@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import com.newoether.agora.remote.RemoteSession
+import com.newoether.agora.remote.catalogSessions
+import com.newoether.agora.remote.forCatalogRow
 import com.newoether.agora.remote.notificationTarget
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -197,7 +199,9 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                     ) { listState = rememberSettingsLazyListState() }
                 }
                 val visibleRows = remember { mutableStateMapOf<String, Boolean>() }
-                val roots = remember(displayed.sessions) { displayed.sessions.catalogRoots() }
+                val roots = remember(displayed.sessions, displayed.otherTerminals, displayed.selectedAdapter, displayed.devices) {
+                    displayed.catalogSessions().catalogRoots()
+                }
                 // Remember the previous catalog size so a cold tab can sketch the same number of skeleton rows.
                 var lastSessionRowCount by remember(displayed.deviceId) { mutableStateOf(0) }
                 SideEffect { if (roots.isNotEmpty()) lastSessionRowCount = roots.size }
@@ -231,29 +235,18 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                         }
                     },
                     floatingActionButton = {
-                        Box(Modifier.fillMaxWidth().padding(end = 24.dp, bottom = 8.dp), contentAlignment = Alignment.BottomEnd) {
-                            val icon = @Composable {
-                                Icon(Icons.Rounded.Add, stringResource(R.string.new_chat), Modifier.size(32.dp))
-                            }
-                            if (displayed.canCreate) {
-                                FloatingActionButton(
-                                    modifier = Modifier.size(64.dp), shape = CircleShape, content = icon,
-                                    onClick = {
-                                        if (current && active && !displayed.controlling) {
-                                            forward = true
-                                            vm.newSession()
-                                        }
-                                    },
-                                )
-                            } else {
-                                FilledIconButton(
-                                    onClick = {}, enabled = false, modifier = Modifier.size(64.dp),
-                                    shape = CircleShape, content = icon,
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    ),
-                                )
-                            }
+                        if (displayed.canCreate) Box(
+                            Modifier.fillMaxWidth().padding(end = 24.dp, bottom = 8.dp), contentAlignment = Alignment.BottomEnd,
+                        ) {
+                            FloatingActionButton(
+                                modifier = Modifier.size(64.dp), shape = CircleShape,
+                                onClick = {
+                                    if (current && active && !displayed.controlling) {
+                                        forward = true
+                                        vm.newSession()
+                                    }
+                                },
+                            ) { Icon(Icons.Rounded.Add, stringResource(R.string.new_chat), Modifier.size(32.dp)) }
                         }
                     },
                 ) {
@@ -297,12 +290,13 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                         },
                                     )
                                 }
-                                shown.sessions.forEach { session ->
+                                for (session in shown.sessions) {
+                                    val listing = displayed.forCatalogRow(session) ?: continue
                                     add {
-                                        key(displayed.confirmationPath, session.id) {
+                                        key(displayed.confirmationPath, session.terminalRoute, session.id) {
                                             var action by remember { mutableStateOf<String?>(null) }
                                             val actionsEnabled = current && active && !displayed.controlling
-                                            val capabilities = displayed.capabilitiesFor(session)
+                                            val capabilities = listing.capabilitiesFor(session)
                                             val archived = session.status == "archived"
                                             val directory = session.displayDirectory().takeIf { it.isNotBlank() }
                                             var showMenu by remember(archived, capabilities.rename, capabilities.archive) {
@@ -329,12 +323,12 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                 trailingContent = {
                                                     // Fixed-height action area: rows keep one height with or without a menu button.
                                                     Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                        if (displayed.sessionStatuses[displayed.sessionKey(session.id)]?.requestId != null)
+                                                        if (listing.sessionStatuses[listing.sessionKey(session.id)]?.requestId != null)
                                                             Text("?", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                                                         else RemoteSessionIndicator(resolveDrawerConversationIndicator(
-                                                            isGenerating = displayed.sessionStatuses[displayed.sessionKey(session.id)]?.status == "active",
+                                                            isGenerating = listing.sessionStatuses[listing.sessionKey(session.id)]?.status == "active",
                                                             isSelected = false,
-                                                            hasUnreadGeneration = displayed.hasUnreadGeneration(session.id),
+                                                            hasUnreadGeneration = listing.hasUnreadGeneration(session.id),
                                                         ))
                                                         Box {
                                                             IconButton(onClick = { showMenu = true }, enabled = current && active) {
@@ -379,7 +373,11 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                             if (action == "rename") ChatRenameDialog(
                                                 initialName = session.title,
                                                 initialDisplayName = session.displayTitle(stringResource(R.string.new_chat)),
-                                                onSave = { vm.renameSession(session.id, it); action = null },
+                                                onSave = {
+                                                    if (session.terminalRoute != null) vm.renameTerminal(session, it)
+                                                    else vm.renameSession(session.id, it)
+                                                    action = null
+                                                },
                                                 onDismiss = { action = null },
                                             )
                                             if (action == "archive") ChatDeleteConfirmDialog(

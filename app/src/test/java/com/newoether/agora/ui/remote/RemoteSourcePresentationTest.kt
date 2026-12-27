@@ -159,6 +159,24 @@ class RemoteSourcePresentationTest {
         compose.onNodeWithText("DSH App").assertIsDisplayed()
     }
 
+    @Test fun openCodeHasOneCliTabAndKeepsDesktopIndependent() {
+        val ordinary = RemoteAdapter("opencode", "opencode", "cli", "disconnected")
+        val elevated = RemoteAdapter("opencode-admin", "opencode", "cli", "connected")
+        val desktop = RemoteAdapter("opencode-desktop", "opencode", "desktop", "connected")
+        var selected by mutableStateOf(desktop.id)
+        var sources by mutableStateOf(listOf(ordinary, elevated, desktop))
+        compose.setContent { MaterialTheme { RemoteAgentChipRow(sources, selected, { selected = it }) } }
+        compose.onNodeWithText("OpenCode CLI").assertExists()
+        compose.onNodeWithTag("remote-agent-chip-opencode-admin").performClick().assertIsSelected()
+        assertEquals(elevated.id, selected)
+        compose.onNodeWithText("OpenCode Desktop").assertExists()
+        compose.runOnIdle { sources = listOf(ordinary.copy(state = "connected"), elevated, desktop) }
+        compose.onNodeWithText("OpenCode CLI").assertExists()
+        compose.onNodeWithTag("remote-agent-chip-opencode-admin").assertIsSelected()
+        compose.onNodeWithTag("remote-agent-chip-opencode").assertDoesNotExist()
+        compose.onNodeWithTag("remote-instance-opencode-admin").assertDoesNotExist()
+    }
+
     @Test fun fourInstalledChipsExposeIndependentStatusesAndHideOnlyRemovedSources() {
         val cli = desktop.copy(id = "codex-cli", origin = "cli", state = "connecting")
         val claudeDesktop = claude.copy(id = "claude-desktop", origin = "desktop", state = "unavailable")

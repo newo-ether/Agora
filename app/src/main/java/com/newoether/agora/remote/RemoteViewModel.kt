@@ -219,7 +219,7 @@ internal class RemoteViewModel(
         invalidateReads()
         catalogs.cancel()
         mutableState.value = state.value.copy(deviceId = id, addingDevice = false, editedDeviceId = null,
-            sessions = emptyList(), sessionCursor = null,
+            sessions = emptyList(), sessionCursor = null, otherTerminals = null,
             session = null, nodes = emptyList(), messageGroups = emptyList(), historyCursor = null, queued = emptyList(), failure = null,
             runtime = null, lastKnownModel = null, models = emptyList(), modelsLoading = false, cachedModelsOnly = false, composerFocusOwner = null,
             draftSessionId = null, draftSettings = RemoteSettings())
@@ -239,7 +239,12 @@ internal class RemoteViewModel(
         val old = previous.firstOrNull { it.id == current.id }
         val multi = snapshot.devices.firstOrNull { it.id == id }?.multiAdapter == true
         val scopeChanged = multi && old != null && old.nativeScopeId != current.nativeScopeId
-        if (scopeChanged || wasMulti != multi) {
+        val terminalChange = snapshot.session == null && current.isOpenCodeTerminal &&
+            previous.filter { it.isOpenCodeTerminal }.map { it.id } != snapshot.terminalSources.map { it.id }
+        if (terminalChange && snapshot.terminalSources.none { it.id == current.id }) {
+            snapshot.terminalSources.firstOrNull()?.let { selectAdapter(it.id); return }
+        }
+        if (scopeChanged || wasMulti != multi || terminalChange) {
             if (multi && id !in snapshot.adapterSelections) mutableState.value = snapshot.copy(
                 adapterSelections = snapshot.adapterSelections + (id to current.id))
             selectDevice(id)
@@ -254,6 +259,7 @@ internal class RemoteViewModel(
         selectDevice(device)
     }
     fun selectSession(session: RemoteSession?) {
+        if (session?.terminalRoute != null) mutableState.value = state.value.forCatalogRow(session) ?: return
         resetPresentation()
         selectionEpoch++
         mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
@@ -360,6 +366,11 @@ internal class RemoteViewModel(
         if (refreshInfo) deviceDirectory.refreshAdapters(id)
         val generation = epoch
         val session = state.value.session
+        if (session == null && state.value.terminalSources.size > 1) {
+            mutableState.value = state.value.copy(loading = !preserveRuntime)
+            startSessionStatusReads()
+            return
+        }
         val capabilities = state.value.capabilities
         if (!capabilities.history) {
             mutableState.value = state.value.copy(loading = false, sessions = emptyList(), failure = null)
@@ -561,7 +572,7 @@ internal class RemoteViewModel(
     suspend fun observeAgentStatuses(owner: String, ids: List<String>) =
         watchRemoteAgentStatuses(mutableState, owner, ids, ::clientFor)
     fun observeSessions(deviceId: String, ids: List<String>) {
-        if (state.value.deviceId != deviceId || state.value.session != null) return
+        if (state.value.deviceId != deviceId || state.value.session != null || state.value.terminalSources.size > 1) return
         val allowed = state.value.sessions.map { it.id }.toSet()
         val next = ids.distinct().filter { it in allowed }.take(12)
         if (next == visibleSessions && statusPolling?.isActive == true) return
@@ -574,6 +585,16 @@ internal class RemoteViewModel(
         if (!visible || snapshot.session != null || snapshot.addingDevice) return
         val address = snapshot.deviceId ?: return
         if (snapshot.devices.firstOrNull { it.id == address }?.status != RemoteDeviceStatus.CONNECTED) return
+        if (snapshot.terminalSources.size > 1) {
+            val base = clients[address] ?: return
+            val selected = selectionEpoch
+            statusPolling = viewModelScope.launch {
+                watchTerminalSections(base, mutableState,
+                    { isActive && visible && selected == selectionEpoch && clients[address] === base },
+                    { trace("session_status_failed", it, notify = false) })
+            }
+            return
+        }
         if (!snapshot.canRead) return
         val client = clientFor(snapshot) ?: return
         deviceDirectory.observeDesktop(address)
@@ -581,27 +602,9 @@ internal class RemoteViewModel(
         if (ids.isEmpty()) return
         val selected = selectionEpoch
         statusPolling = viewModelScope.launch {
-            while (isActive && visible && selected == selectionEpoch) {
-                // The list already supplied exact status. Refresh that same page only after the interval.
-                delay(3000)
-                try {
-                    val cursors = state.value.sessions.filter { it.id in ids }.map { it.listCursor }.distinct()
-                    for (cursor in cursors) {
-                        val page = client.sessions(cursor)
-                        if (selected != selectionEpoch || !sameConnection(address, client) || !visible) return@launch
-                        mutableState.value = state.value.copy(
-                            sessions = state.value.sessions.replaceCatalogPage(cursor, page),
-                            sessionStatuses = state.value.mergeListedSessionStatuses(address, page),
-                        )
-                    }
-                } catch (cancelled: CancellationException) { throw cancelled }
-                catch (error: Exception) {
-                    if (selected != selectionEpoch) return@launch
-                    trace("session_status_failed", error)
-                    // A failed read does not erase the last confirmed presentation.
-                    if (error is FiloHttpException && error.status in setOf(401, 403, 404, 501)) return@launch
-                }
-            }
+            watchVisibleSessionPages(address, ids, client, mutableState,
+                { isActive && visible && selected == selectionEpoch && sameConnection(address, client) },
+                { trace("session_status_failed", it) })
         }
     }
     fun newSession() {
@@ -659,6 +662,11 @@ internal class RemoteViewModel(
         if (!snapshot.canStop || snapshot.runtime?.isRunning != true || settingsMutation.hasConflict(snapshot)) return
         val turn = snapshot.runtime.activeTurnId ?: return
         controls.run(stoppingTurnId = turn) { client -> client.stop(session.id, turn) }
+    }
+    fun renameTerminal(row: RemoteSession, name: String) {
+        if (row.terminalRoute == null || state.value.session != null || state.value.controlling) return
+        mutableState.value = state.value.forCatalogRow(row) ?: return
+        renameSession(row.id, name)
     }
     fun renameSession(id: String, name: String) {
         val snapshot = state.value

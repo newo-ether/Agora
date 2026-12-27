@@ -82,3 +82,30 @@ internal fun reconcileRemoteSessionStatus(
             old.completedTurnId != item.completedTurnId ||
             old?.hasUnreadTurn == true && old.completedTurnId == item.completedTurnId))
 }
+
+internal suspend fun watchVisibleSessionPages(
+    address: String, ids: List<String>, client: FiloClient, state: MutableStateFlow<RemoteState>,
+    active: () -> Boolean, onFailure: (Exception) -> Unit,
+) {
+    while (active()) {
+        // The list already supplied exact status. Refresh that same page only after the interval.
+        delay(3000)
+        try {
+            val cursors = state.value.sessions.filter { it.id in ids }.map { it.listCursor }.distinct()
+            for (cursor in cursors) {
+                val page = client.sessions(cursor)
+                if (!active()) return
+                state.value = state.value.copy(
+                    sessions = state.value.sessions.replaceCatalogPage(cursor, page),
+                    sessionStatuses = state.value.mergeListedSessionStatuses(address, page),
+                )
+            }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) {
+            if (!active()) return
+            onFailure(error)
+            // A failed read does not erase the last confirmed presentation.
+            if (error is FiloHttpException && error.status in setOf(401, 403, 404, 501)) return
+        }
+    }
+}

@@ -51,6 +51,7 @@ internal data class RemoteState(
     val stoppingOwner: String? = null, val stoppingTurnId: String? = null, val stoppingTurnEnded: Boolean = false,
     val stoppingAccessKey: String? = null,
     val pendingControls: Map<String, String?> = emptyMap(),
+    val otherTerminals: TerminalSection? = null,
 ) {
     val error: Boolean get() = failure != null
     val selectedAdapter: RemoteAdapter get() {

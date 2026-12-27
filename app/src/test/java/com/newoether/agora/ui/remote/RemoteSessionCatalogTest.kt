@@ -69,7 +69,7 @@ class RemoteSessionCatalogTest {
         verify(exactly = 0) { vm.archiveSession(any()) }
     }
 
-    @Test fun creationStaysVisibleAndDisabledUntilTheSourceAndItsModelCatalogAreReady() {
+    @Test fun catalogHidesCreationUntilTheSourceAndItsModelCatalogAreReady() {
         val source = com.newoether.agora.remote.RemoteAdapter("claude-desktop", "claude", "desktop", "connected",
             nativeScopeId = "desktop-scope", capabilities = com.newoether.agora.remote.RemoteCapabilities(
                 history = true, live = true, idleSend = true, activeSend = "native-steer", stop = true))
@@ -77,11 +77,10 @@ class RemoteSessionCatalogTest {
             devices = state.value.devices.map { it.copy(multiAdapter = true, adapters = listOf(source)) },
             adapterSelections = mapOf("device" to source.id))
         showScreen()
-        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsDisplayed().assertIsNotEnabled()
-        compose.onNodeWithContentDescription(text(R.string.new_chat)).performTouchInput { click() }
+        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertDoesNotExist()
         val session = RemoteSession("native", "Existing Desktop Conversation", "/native", 1)
         compose.runOnIdle { state.value = state.value.copy(sessions = listOf(session)) }
-        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertDoesNotExist()
         compose.onNodeWithText(session.title).performClick()
         verify(exactly = 1) { vm.selectSession(session) }
         verify(exactly = 0) { vm.newSession() }
@@ -93,16 +92,16 @@ class RemoteSessionCatalogTest {
                     status = com.newoether.agora.remote.RemoteDeviceStatus.CONNECTED) },
                 adapterSelections = mapOf("device" to supported.id))
         }
-        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertDoesNotExist()
         compose.runOnIdle { state.value = state.value.copy(
             models = listOf(com.newoether.agora.remote.RemoteModel("available", "Available")), cachedModelsOnly = true) }
-        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertDoesNotExist()
         compose.runOnIdle { state.value = state.value.copy(cachedModelsOnly = false) }
         compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsDisplayed().assertIsEnabled().performClick()
         verify(exactly = 1) { vm.newSession() }
     }
 
-    @Test fun bothCliSourcesDisableCreationEvenWhenAnOlderServiceAdvertisesIt() {
+    @Test fun cliSourcesHideCreationEvenWhenAnOlderServiceAdvertisesIt() {
         val sources = listOf(
             com.newoether.agora.remote.RemoteAdapter("codex-cli", "codex", "cli", "connected"),
             com.newoether.agora.remote.RemoteAdapter("claude-code", "claude", "cli", "connected"),
@@ -113,10 +112,10 @@ class RemoteSessionCatalogTest {
         showScreen()
         for (source in sources) {
             compose.runOnIdle { state.value = state.value.copy(adapterSelections = mapOf("device" to source.id), sessions = emptyList()) }
-            compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsDisplayed().assertIsNotEnabled()
+            compose.onNodeWithContentDescription(text(R.string.new_chat)).assertDoesNotExist()
             val session = RemoteSession("native-${source.id}", "Existing ${source.id}", "/native", 1)
             compose.runOnIdle { state.value = state.value.copy(sessions = listOf(session)) }
-            compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsDisplayed().assertIsNotEnabled()
+            compose.onNodeWithContentDescription(text(R.string.new_chat)).assertDoesNotExist()
             compose.onNodeWithText(session.title).performClick()
             verify(exactly = 1) { vm.selectSession(session) }
         }

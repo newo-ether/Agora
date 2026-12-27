@@ -125,8 +125,9 @@ return its original four descriptors alone, `sourceCatalog=1` for the seven init
 identities, or `sourceCatalog=2` for the expanded selection. A current installation
 advertises up to twelve distinct integrations. `opencode` identifies a regular
 live terminal. Windows can additionally enable `opencode-admin` for a selected
-account's elevated live terminals, including SSH. Give that source an explicit
-administrator label and its own access bindings, notifications and selection.
+account's elevated live terminals, including SSH. Show one OpenCode CLI tab
+and one chronological list. Each row retains its own source, scope, binding
+and notification identity. Keep the explicit elevation choice in setup.
 Preserve native prompts. Never infer an administrator grant from an ordinary
 terminal, a saved session or the native server. Keep new chat and filesystem
 transfers unavailable on this route. DeepSeek Harness uses
@@ -601,9 +602,9 @@ row is already off-page. Navigation and repeated reconciliation cannot duplicate
 
 ## New Chat, models and settings
 
-Keep the New Chat plus visible in its normal position in both the Sessions catalog
-and the conversation header. Disable and gray it when creation is unavailable,
-including CLI and sources without a usable model catalog. A current draft keeps
+Show the Sessions catalog floating plus only while creation is available.
+In the conversation header keep the plus visible in its normal position.
+Gray it when a source cannot create, including CLI or an unavailable model catalog. A current draft keeps
 its normal plus. Repeated taps there or during an in-flight control are no-ops
 that leave text, attachments, selection and focus untouched.
 
