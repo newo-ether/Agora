@@ -1,6 +1,11 @@
 <resources>
     <string name="remote_cancel_turn">Runde abbrechen</string>
     <string name="remote_permission">Berechtigungen</string>
+    <string name="remote_read_only">Nur lesen</string>
+    <string name="remote_workspace_write">Im Arbeitsbereich schreiben</string>
+    <string name="remote_full_access">Vollzugriff</string>
+    <string name="remote_auto_review">Automatische Prüfung (experimentell)</string>
+    <string name="remote_auto_review_warning">%1$s kann Anfragen automatisch genehmigen, auch für Aktionen außerhalb des Arbeitsbereichs. Experimentelle automatische Prüfung aktivieren?</string>
     <string name="remote_ask">Nachfragen</string>
     <string name="remote_guardian">Für mich genehmigen</string>
     <string name="remote_full">Vollzugriff</string>

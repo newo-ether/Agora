@@ -1,6 +1,11 @@
 <resources>
     <string name="remote_cancel_turn">Cancelar turno</string>
     <string name="remote_permission">Permisos</string>
+    <string name="remote_read_only">Solo lectura</string>
+    <string name="remote_workspace_write">Escritura en el espacio de trabajo</string>
+    <string name="remote_full_access">Acceso completo</string>
+    <string name="remote_auto_review">Revisión automática (experimental)</string>
+    <string name="remote_auto_review_warning">%1$s puede aprobar solicitudes automáticamente, incluso para acciones fuera del espacio de trabajo. ¿Activar la revisión automática experimental?</string>
     <string name="remote_ask">Preguntar</string>
     <string name="remote_guardian">Aprobar por mí</string>
     <string name="remote_full">Acceso completo</string>

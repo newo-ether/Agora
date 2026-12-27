@@ -1,6 +1,11 @@
 <resources>
     <string name="remote_cancel_turn">إلغاء الدور</string>
     <string name="remote_permission">الأذونات</string>
+    <string name="remote_read_only">للقراءة فقط</string>
+    <string name="remote_workspace_write">الكتابة في مساحة العمل</string>
+    <string name="remote_full_access">وصول كامل</string>
+    <string name="remote_auto_review">المراجعة التلقائية (تجريبية)</string>
+    <string name="remote_auto_review_warning">يمكن لـ %1$s الموافقة على الطلبات تلقائيًا، بما في ذلك الإجراءات خارج مساحة العمل. هل تريد تفعيل المراجعة التلقائية التجريبية؟</string>
     <string name="remote_ask">طلب الموافقة</string>
     <string name="remote_guardian">الموافقة نيابة عني</string>
     <string name="remote_full">وصول كامل</string>

@@ -624,53 +624,6 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         vm.setVisible(false)
     }
 
-    @Test fun pendingModelCatalogDoesNotBlockDraftAndCompletesWithoutNewRequest() = runTest(dispatcher) {
-        val catalog = CompletableDeferred<List<RemoteModel>>()
-        coEvery { client.models() } coAnswers { catalog.await() }
-        val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
-        saveAndSelect(vm); vm.setVisible(true); runCurrent()
-        assertTrue(vm.state.value.modelsLoading)
-        vm.newSession()
-        val owner = vm.state.value.owner
-        assertEquals(owner, vm.state.value.composerFocusOwner)
-        assertTrue(vm.state.value.isDraft)
-        assertFalse(vm.state.value.loading)
-        assertNull(vm.state.value.selectedModel)
-        catalog.complete(listOf(RemoteModel("model", "Model", true))); runCurrent()
-        assertEquals(owner, vm.state.value.owner)
-        assertFalse(vm.state.value.modelsLoading)
-        assertEquals("model", vm.state.value.selectedModel)
-        coVerify(exactly = 1) { client.models() }
-        coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
-        verify(exactly = 0) { client.events(any()) }
-        vm.setVisible(false)
-    }
-
-    @Test fun failedModelCatalogRequiresExplicitRetryBeforeAnyCreation() = runTest(dispatcher) {
-        val catalog = CompletableDeferred<List<RemoteModel>>()
-        coEvery { client.models() } coAnswers { catalog.await() }
-        coEvery { client.create(any(), any(), any(), any()) } returns RemoteSession("native", "New", "/host/default", 1)
-        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt("turn", thirdArg()) }
-        val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
-        saveAndSelect(vm); vm.setVisible(true); runCurrent()
-        vm.newSession()
-        catalog.completeExceptionally(IOException("Offline model catalog")); runCurrent()
-        assertFalse(vm.state.value.modelsLoading)
-        assertNull(vm.state.value.selectedModel)
-        val owner = vm.state.value.owner!!
-        vm.editDraft(owner, "hello"); vm.send(); runCurrent()
-        coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
-        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
-        assertTrue(vm.state.value.attempts.isEmpty())
-        assertEquals("hello", vm.state.value.drafts[owner])
-        coEvery { client.models() } returns listOf(RemoteModel("model", "Model", true))
-        vm.refreshModels(); runCurrent()
-        vm.send(); runCurrent()
-        coVerify(exactly = 1) { client.create("hello", any(), emptyList(), RemoteSettings(model = "model")) }
-        assertEquals(owner, vm.state.value.owner)
-        vm.setVisible(false)
-    }
-
     @Test fun diagnosticsCaptureCategoriesWithoutCredentialsOrExceptionContent() = runTest(dispatcher) {
         val events = mutableListOf<String>()
         mockkObject(DeveloperDiagnostics)

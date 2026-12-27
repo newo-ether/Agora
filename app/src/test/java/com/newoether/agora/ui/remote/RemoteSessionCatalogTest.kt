@@ -86,11 +86,17 @@ class RemoteSessionCatalogTest {
         verify(exactly = 0) { vm.newSession() }
         compose.runOnIdle {
             val supported = source.copy(id = "codex-desktop", family = "codex", origin = "desktop",
-                capabilities = source.capabilities.copy(create = true))
+                capabilities = source.capabilities.copy(create = true, models = true, settings = listOf("model")))
             state.value = state.value.copy(
-                devices = state.value.devices.map { it.copy(adapters = listOf(supported)) },
+                devices = state.value.devices.map { it.copy(adapters = listOf(supported),
+                    status = com.newoether.agora.remote.RemoteDeviceStatus.CONNECTED) },
                 adapterSelections = mapOf("device" to supported.id))
         }
+        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertDoesNotExist()
+        compose.runOnIdle { state.value = state.value.copy(
+            models = listOf(com.newoether.agora.remote.RemoteModel("available", "Available")), cachedModelsOnly = true) }
+        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertDoesNotExist()
+        compose.runOnIdle { state.value = state.value.copy(cachedModelsOnly = false) }
         compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsDisplayed()
     }
 

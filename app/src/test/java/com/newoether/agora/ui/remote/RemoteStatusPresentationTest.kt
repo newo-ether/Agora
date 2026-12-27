@@ -93,14 +93,16 @@ class RemoteStatusPresentationTest {
         assertEquals(R.string.remote_empty_retry_hint, unavailable.remoteEmptyConversationHint())
     }
 
-    @Test fun creatableDisconnectedSourceKeepsDraftWelcomeWithoutClaimingOnline() {
+    @Test fun disconnectedDraftWithoutModelControlOffersReconnectInsteadOfCreation() {
         val desktop = com.newoether.agora.remote.RemoteAdapter("codex-desktop", "codex", "desktop", "disconnected",
             capabilities = com.newoether.agora.remote.RemoteCapabilities(create = true, history = true))
         val draft = state().copy(draftSessionId = session.id,
             devices = listOf(state().devices.last().copy(multiAdapter = true, adapters = listOf(desktop))))
         assertEquals(McpConnectionStatus.IDLE, draft.remoteConnectionStatus())
-        assertEquals(R.string.remote_new_chat_hint, draft.remoteEmptyConversationHint())
-        assertFalse(draft.canRetryEmptyConnection())
+        assertEquals(R.string.remote_source_unavailable, draft.remoteEmptyConversationHint())
+        assertTrue(draft.canRetryEmptyConnection())
+        assertFalse(draft.canCreate)
+        assertFalse(draft.canSend)
         assertEquals(R.string.remote_source_unavailable, draft.copy(draftSessionId = null).remoteEmptyConversationHint())
     }
 

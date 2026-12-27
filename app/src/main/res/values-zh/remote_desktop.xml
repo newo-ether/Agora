@@ -1,6 +1,11 @@
 <resources>
     <string name="remote_cancel_turn">取消本轮</string>
     <string name="remote_permission">权限</string>
+    <string name="remote_read_only">仅可查看</string>
+    <string name="remote_workspace_write">工作区内修改</string>
+    <string name="remote_full_access">完全权限</string>
+    <string name="remote_auto_review">自动审查（实验）</string>
+    <string name="remote_auto_review_warning">%1$s 可以自动批准请求，包括工作区外的操作。要开启实验性的自动审查吗？</string>
     <string name="remote_ask">询问</string>
     <string name="remote_guardian">帮我审批</string>
     <string name="remote_full">完整访问权限</string>

@@ -16,14 +16,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.remote.RemotePermission
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RemotePermissionSheet(current: String?, sourceName: String, dismiss: () -> Unit, apply: (String) -> Unit) {
-    var confirm by remember { mutableStateOf(false) }
+internal fun RemotePermissionSheet(
+    current: String?, sourceName: String, choices: List<RemotePermission>, dismiss: () -> Unit, apply: (String) -> Unit,
+) {
+    var confirm by remember(current, choices) { mutableStateOf<RemotePermission?>(null) }
     val sheet = rememberModalBottomSheetState()
     val scope = rememberCoroutineScope()
     val spatial = LocalAgoraMotionPolicy.current.allowSpatialTransitions
@@ -31,7 +34,7 @@ internal fun RemotePermissionSheet(current: String?, sourceName: String, dismiss
     fun choose(mode: String) {
         if (closing) return
         closing = true
-        confirm = false
+        confirm = null
         if (mode != current) apply(mode)
         scope.launch {
             try {
@@ -60,11 +63,8 @@ internal fun RemotePermissionSheet(current: String?, sourceName: String, dismiss
             )
             Spacer(Modifier.height(16.dp))
             Column(Modifier.selectableGroup()) {
-                for ((key, label) in listOf(
-                    "ask" to R.string.remote_ask,
-                    "guardian" to R.string.remote_guardian,
-                    "full" to R.string.remote_full,
-                )) {
+                for (option in choices) {
+                    val key = option.wire
                     Row(
                         modifier = Modifier.fillMaxWidth().clip(CircleShape)
                             .selectable(
@@ -74,36 +74,50 @@ internal fun RemotePermissionSheet(current: String?, sourceName: String, dismiss
                                 interactionSource = null,
                                 indication = ripple(bounded = true),
                             ) {
-                                if (key == "full" && current != key) confirm = true else choose(key)
+                                if (option.warning != null && current != key) confirm = option else choose(key)
                             }
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = current == key, onClick = null)
                         Spacer(Modifier.width(16.dp))
-                        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(option.label), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
             Spacer(Modifier.height(24.dp))
         }
     }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text(stringResource(R.string.remote_full), fontWeight = FontWeight.Bold) },
-        text = { Text(stringResource(R.string.remote_full_warning, sourceName)) },
-        confirmButton = { TextButton(onClick = { choose("full") }) { Text(stringResource(R.string.remote_full)) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } },
-    )
+    confirm?.let { option ->
+        val label = stringResource(option.label)
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(label, fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(requireNotNull(option.warning), sourceName)) },
+            confirmButton = { TextButton(onClick = { choose(option.wire) }) { Text(label) } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+}
+
+private val RemotePermission.warning: Int? get() = when (this) {
+    RemotePermission.FULL, RemotePermission.FULL_ACCESS -> R.string.remote_full_warning
+    RemotePermission.AUTO_REVIEW -> R.string.remote_auto_review_warning
+    else -> null
+}
+
+private val RemotePermission.label: Int get() = when (this) {
+    RemotePermission.ASK -> R.string.remote_ask
+    RemotePermission.GUARDIAN -> R.string.remote_guardian
+    RemotePermission.FULL -> R.string.remote_full
+    RemotePermission.READ_ONLY -> R.string.remote_read_only
+    RemotePermission.WORKSPACE_WRITE -> R.string.remote_workspace_write
+    RemotePermission.FULL_ACCESS -> R.string.remote_full_access
+    RemotePermission.AUTO_REVIEW -> R.string.remote_auto_review
 }
 
 @Composable
-internal fun permissionLabel(mode: String, pending: Boolean): String {
-    val label = stringResource(when (mode) {
-        "full" -> R.string.remote_full
-        "guardian" -> R.string.remote_guardian
-        "ask" -> R.string.remote_ask
-        else -> return ""
-    })
+internal fun permissionLabel(mode: RemotePermission, pending: Boolean): String {
+    val label = stringResource(mode.label)
     return if (pending) "◷  $label" else label
 }

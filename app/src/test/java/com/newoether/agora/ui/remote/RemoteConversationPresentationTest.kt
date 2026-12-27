@@ -258,7 +258,23 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         compose.onNodeWithText(text(R.string.remote_permission)).assertIsNotEnabled()
     }
 
+    @Test fun draftHasLoadingRetryAndSelectableModelsWithoutANativeDefault() {
+        state = state.copy(modelsLoading = true)
+        show()
+        compose.onNodeWithText(text(R.string.loading_label)).assertIsNotEnabled()
+        compose.runOnIdle { state = state.copy(modelsLoading = false) }
+        compose.onNodeWithText(text(R.string.remote_model_unavailable)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.retry)).assertIsEnabled().performClick()
+        verify(exactly = 1) { vm.refreshModels() }
+        compose.runOnIdle { state = state.copy(models = listOf(RemoteModel("a", "First"), RemoteModel("b", "Second"))) }
+        compose.onNodeWithText(text(R.string.select_model)).assertIsEnabled().performClick()
+        compose.onNodeWithText("Second").performClick()
+        verify(exactly = 1) { vm.setModel("b") }
+        verify(exactly = 0) { vm.send() }
+    }
+
     @Test fun loadingAndUnavailableModelTriggersCannotOpenAMenuOrRefresh() {
+        state = state.copy(draftSessionId = null, hydrationEnabled = true, runtime = RemoteRuntime("idle"))
         state = state.copy(modelsLoading = true)
         show()
         compose.onNodeWithText(text(R.string.loading_label)).assertIsNotEnabled()
@@ -267,7 +283,8 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         compose.onNodeWithText(text(R.string.remote_model_unavailable)).assertIsNotEnabled()
             .performTouchInput { click() }
         compose.runOnIdle {
-            state = state.copy(models = listOf(RemoteModel("model", "Model", true)), modelsLoading = true)
+            state = state.copy(runtime = RemoteRuntime("idle", model = "model"),
+                models = listOf(RemoteModel("model", "Model", true)), modelsLoading = true)
         }
         compose.onNodeWithText("Model").assertIsNotEnabled()
         compose.runOnIdle { state = state.copy(modelsLoading = false, loading = true) }
@@ -462,7 +479,8 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
     }
     @Test fun unknownDeliveryUsesTheNextSendDirectlyWithoutAnAcknowledgmentAction() {
         val owner = requireNotNull(state.owner)
-        state = state.copy(attempts = mapOf(owner to RemoteAttempt("previous", "Unsent draft", RemoteDelivery.UNKNOWN)))
+        state = state.copy(models = listOf(RemoteModel("available", "Available")),
+            attempts = mapOf(owner to RemoteAttempt("previous", "Unsent draft", RemoteDelivery.UNKNOWN)))
         show()
         compose.onNode(hasSetTextAction()).assertTextContains("Unsent draft")
             .performTextReplacement("Edited retry")
@@ -478,6 +496,7 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
     }
 
     @Test fun draftStaysEditableThroughFailureAndSafeRetryWithoutASecondSubmissionPath() {
+        state = state.copy(models = listOf(RemoteModel("available", "Available")))
         show()
         compose.onNodeWithTag("remote-welcome-headline").assertTextEquals("Codex Desktop").assertIsDisplayed()
         compose.onNodeWithTag("remote-welcome-device").assertTextEquals("Computer")
@@ -562,6 +581,7 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
     }
 
     @Test fun plusCrossfadesTheOriginalHistoryIntoOneNewDraftWithoutReplacingTheComposer() {
+        state = state.copy(models = listOf(RemoteModel("model", "Model", true)))
         val draft = state.copy(drafts = emptyMap(), composerFocusOwner = state.owner)
         val message = ChatMessage(id = "old", text = "Original history", participant = Participant.USER)
         state = state.copy(session = RemoteSession("history", "", "", 0), draftSessionId = null,

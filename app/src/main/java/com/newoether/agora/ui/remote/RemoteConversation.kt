@@ -114,10 +114,12 @@ internal fun RemoteConversation(
     }
     val generationVisible = tail != null
     var showPermissions by remember(state.accessOwner) { mutableStateOf(false) }
+    val permissionChoices = state.permissionChoices
     val selectedPermission = state.selectedPermission
-    if (showPermissions && session.parentId.isNullOrBlank() && session.returnTo == null) {
+    LaunchedEffect(state.canEditPermission) { if (!state.canEditPermission) showPermissions = false }
+    if (showPermissions && state.canEditPermission) {
         val target = state.accessOwner
-        RemotePermissionSheet(selectedPermission, remoteSourceName(state.selectedAdapter), { showPermissions = false }) {
+        RemotePermissionSheet(selectedPermission, remoteSourceName(state.selectedAdapter), permissionChoices, { showPermissions = false }) {
             if (vm.state.value.accessOwner == target && vm.state.value.canEditPermission) {
                 haptics.selection()
                 vm.desktopControl(it)
@@ -357,7 +359,7 @@ internal fun RemoteConversation(
                 onSearchNext = { if (interaction.nextSearchMatch()) haptics.selection() },
                 onSearchDismiss = { interaction.dismissSearch(); focusManager.clearFocus() },
                 onNavigateBack = onBack, onOpenDrawer = onBack, onSystemPromptClick = {}, onNewChat = vm::newSession,
-                newChatEnabled = active && state.canCreate && !state.controlling,
+                newChatEnabled = active && !state.controlling, showNewChat = !state.isDraft && state.canCreate,
                 navigationEnabled = active && !switching && messages.isNotEmpty(),
                 onNavigationClick = { navigation.indexOpen = true },
                 moreMenuContent = { dismiss ->
@@ -531,8 +533,10 @@ internal fun RemoteConversation(
                         ComposerControlGroup(voice = voice) {
                             // Keep native model text visible even when switching is unavailable.
                             RemoteAttachmentPicker(owner, active, state.capabilities.uploads && !submitting, vm)
-                            val modelChoice = active && state.canChooseModel && state.selectedModel != null &&
-                                state.models.isNotEmpty() && !state.modelsLoading && !state.loading &&
+                            val retryModels = state.isDraft && state.models.isEmpty()
+                            val modelChoice = active && state.canChooseModel &&
+                                (state.isDraft || state.selectedModel != null && state.models.isNotEmpty()) &&
+                                !state.modelsLoading && !state.loading &&
                                 !submitting && !stopping && !state.controlling
                             val resolvingModel = state.loading || state.modelsLoading ||
                                 (!state.isDraft && state.canRead && !state.hydrationEnabled && !state.error && state.runtime == null)
@@ -540,13 +544,19 @@ internal fun RemoteConversation(
                                 displayText = (state.models.takeIf { state.capabilities.models }
                                     ?.firstOrNull { it.id == state.selectedModel }?.displayName(state.selectedAdapter.family)
                                     ?: state.selectedModel?.let(::inferModelAlias)) ?: stringResource(
-                                        if (resolvingModel) R.string.loading_label
-                                        else R.string.remote_model_unavailable),
-                                isModelValid = state.selectedModel != null, expanded = activeMenu == "model" && modelChoice,
+                                        when {
+                                            resolvingModel -> R.string.loading_label
+                                            retryModels -> R.string.retry
+                                            state.isDraft -> R.string.select_model
+                                            else -> R.string.remote_model_unavailable
+                                        }),
+                                isModelValid = state.selectedModel != null || modelChoice,
+                                expanded = activeMenu == "model" && modelChoice,
                                 enabled = modelChoice,
                                 onClick = {
                                     val now = System.currentTimeMillis()
-                                    if (activeMenu == "model") activeMenu = null
+                                    if (retryModels) vm.refreshModels()
+                                    else if (activeMenu == "model") activeMenu = null
                                     else if (now - lastModelDismissTime > 200) {
                                         activeMenu = "model"
                                         if (state.capabilities.models) vm.refreshModels()
@@ -643,7 +653,7 @@ internal fun RemoteConversation(
                                     } else {
                                         RemoteChoiceMenu(state, vm, active, activeMenuState, panels)
                                     }
-                                    if (state.controls.permission) {
+                                    if (permissionChoices.isNotEmpty()) {
                                         AgoraDropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -651,7 +661,7 @@ internal fun RemoteConversation(
                                                     Spacer(Modifier.width(12.dp))
                                                     Column {
                                                         Text(stringResource(R.string.remote_permission))
-                                                        selectedPermission?.let {
+                                                        permissionChoices.firstOrNull { it.wire == selectedPermission }?.let {
                                                             Text(
                                                                 permissionLabel(it, state.runtime?.pendingPermission != null),
                                                                 style = MaterialTheme.typography.labelSmall,

@@ -34,10 +34,6 @@ internal class RemoteSubmission(
         if ((text.isBlank() && attachments.isEmpty()) || previous?.delivery in
             setOf(RemoteDelivery.SUBMITTING, RemoteDelivery.ACCEPTED) ||
             previous?.delivery == RemoteDelivery.UNKNOWN && previous.accessKey != snapshot.attemptAccessKey) return
-        if (snapshot.isDraft && snapshot.capabilities.models && snapshot.settingsModel == null) {
-            report("models_failed", FiloInputException(), true)
-            return
-        }
         if (attachments.isNotEmpty() && !snapshot.capabilities.uploads) return
         if (attachments.any { it.importState != com.newoether.agora.model.AttachmentImportState.READY }) {
             report("send_failed", RemoteAttachmentException("Finish or remove pending attachments before sending"), true)
@@ -59,16 +55,18 @@ internal class RemoteSubmission(
                 val sendReceipt: RemoteSendReceipt?
                 val startsTurn = snapshot.selectedAdapter.id == "codex-desktop" && (snapshot.isDraft || snapshot.capabilities.idleSend && snapshot.runtime?.isRunning != true)
                 if (snapshot.isDraft) {
-                    val settings = snapshot.settingsModel?.let {
-                        RemoteSettings(it.id, snapshot.selectedEffort, snapshot.selectedServiceTier,
-                            updateServiceTier = it.serviceTiers != null,
+                    val settings = requireNotNull(snapshot.settingsModel).let {
+                        val fields = snapshot.capabilities.settings
+                        RemoteSettings(it.id, snapshot.selectedEffort?.takeIf { "effort" in fields },
+                            snapshot.selectedServiceTier?.takeIf { "serviceTier" in fields },
+                            updateServiceTier = "serviceTier" in fields && it.serviceTiers != null,
                             composer = snapshot.draftSettings.composer?.takeIf { patch ->
                                 patch.expectedModel == it.id && snapshot.nativeComposer != null
                             })
                     }
-                    val permission = snapshot.draftPermission?.takeIf { it.first == owner }?.second
+                    val permission = snapshot.chosenDraftPermission
                     val created = client.create(text, attempt.clientId, uploads.map { it.id },
-                        if (permission == null) settings else (settings ?: RemoteSettings()).copy(draftPermission = permission))
+                        if (permission == null) settings else settings.copy(draftPermission = permission))
                     if (!sameSource(snapshot, client)) return@launch
                     if (!snapshot.selectedAdapter.legacy) {
                         val access = requireNotNull(created.access)

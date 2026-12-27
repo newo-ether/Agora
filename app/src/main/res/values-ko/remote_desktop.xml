@@ -1,6 +1,11 @@
 <resources>
     <string name="remote_cancel_turn">턴 취소</string>
     <string name="remote_permission">권한</string>
+    <string name="remote_read_only">읽기 전용</string>
+    <string name="remote_workspace_write">작업 공간 내 쓰기</string>
+    <string name="remote_full_access">전체 액세스</string>
+    <string name="remote_auto_review">자동 검토(실험용)</string>
+    <string name="remote_auto_review_warning">%1$s에서 작업 공간 외부의 작업을 비롯한 요청을 자동으로 승인할 수 있습니다. 실험용 자동 검토를 사용하시겠어요?</string>
     <string name="remote_ask">물어보기</string>
     <string name="remote_guardian">대신 승인</string>
     <string name="remote_full">전체 액세스</string>

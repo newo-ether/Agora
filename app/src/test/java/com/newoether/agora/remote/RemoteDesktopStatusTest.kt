@@ -709,7 +709,7 @@ internal class RemoteDesktopStatusTest : RemoteViewModelFixture() {
         every { replacement.address } returns address
         coEvery { replacement.connect() } returns RemoteDeviceStatus.ERROR
         coEvery { replacement.sessions(any()) } returns RemoteSessionPage(emptyList(), null)
-        coEvery { replacement.models() } returns emptyList()
+        coEvery { replacement.models() } returns listOf(RemoteModel("available", "Available", true))
         val vm = openCatalog(replacement)
         vm.selectSession(session)
         runCurrent()

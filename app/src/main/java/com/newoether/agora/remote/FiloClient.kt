@@ -505,6 +505,10 @@ internal class FiloClient(
     private fun validateCapabilities(capabilities: RemoteCapabilities) {
         require(capabilities.activeSend in setOf("unsupported", "native-steer"))
         require(capabilities.historyMode in setOf("complete", "bounded"))
+        capabilities.permissionCatalog?.let { catalog ->
+            require(catalog.modes.size <= 32 && catalog.modes.all { it.isNotBlank() && it.length <= 64 })
+            require(catalog.default == null || catalog.default in catalog.modes)
+        }
         require(capabilities.settings.size <= 3 && capabilities.settings.distinct().size == capabilities.settings.size &&
             capabilities.settings.all { it in setOf("model", "effort", "serviceTier") })
     }

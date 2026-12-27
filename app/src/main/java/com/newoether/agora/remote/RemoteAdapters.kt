@@ -49,6 +49,7 @@ internal data class RemoteCapabilities(
     val lazyMessages: Boolean = false, val historyMode: String = "bounded",
     val codexControls: Boolean = false,
     val controls: RemoteControls? = null,
+    val permissionCatalog: RemotePermissionCatalog? = null,
 ) {
     // Only original sources have compatibility grants from before explicit controls.
     fun controlsFor(id: String): RemoteControls {
@@ -63,6 +64,7 @@ internal data class RemoteCapabilities(
             controls == null && other.controls == null -> null
             else -> controls?.intersect(other.controls ?: RemoteControls()) ?: RemoteControls()
         },
+        permissionCatalog = permissionCatalog?.intersect(other.permissionCatalog) ?: other.permissionCatalog,
         codexControls = codexControls && other.codexControls,
         create = create && other.create, history = history && other.history, live = live && other.live,
         idleSend = idleSend && other.idleSend,

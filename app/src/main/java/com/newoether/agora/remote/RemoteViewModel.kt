@@ -92,9 +92,9 @@ internal class RemoteViewModel(
     private var statusPolling: Job? = null
     private var visibleSessions: List<String> = emptyList()
     private val sessionCaches = SessionCatalogCaches()
-    private var modelLoading: Job? = null
-    private var modelEpoch = 0L
-    private val modelCatalogs = RemoteModelCatalogCache(modelCatalogStore, viewModelScope)
+    private val catalogs = RemoteModelLoader(viewModelScope, mutableState, modelCatalogStore, ::sameSource) { error, notify ->
+        trace("models_failed", error, notify)
+    }
     private val createdAt = System.nanoTime()
     private val diagnosticContext = DiagnosticRequestContext(
         requestId = UUID.randomUUID().toString(), provider = "Filo", model = "Codex", requestKind = "remote",
@@ -111,7 +111,7 @@ internal class RemoteViewModel(
         updateDevice = ::updateDevice,
         sourcesChanged = ::sourcesChanged,
         report = { stage, error -> trace(stage, error) },
-        onDeviceRemoved = modelCatalogs::forgetDevice,
+        onDeviceRemoved = catalogs::forgetDevice,
     )
     private val clients get() = deviceDirectory.clients
     private val scopedClients = mutableMapOf<Pair<FiloClient, RemoteAccessPath>, FiloClient>()
@@ -217,12 +217,11 @@ internal class RemoteViewModel(
         selectionEpoch++
         mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
         invalidateReads()
-        modelEpoch++
-        modelLoading?.cancel()
+        catalogs.cancel()
         mutableState.value = state.value.copy(deviceId = id, addingDevice = false, editedDeviceId = null,
             sessions = emptyList(), sessionCursor = null,
             session = null, nodes = emptyList(), messageGroups = emptyList(), historyCursor = null, queued = emptyList(), failure = null,
-            runtime = null, lastKnownModel = null, models = emptyList(), modelsLoading = false, composerFocusOwner = null,
+            runtime = null, lastKnownModel = null, models = emptyList(), modelsLoading = false, cachedModelsOnly = false, composerFocusOwner = null,
             draftSessionId = null, draftSettings = RemoteSettings())
         val current = state.value
         val selectedSource = current.selectedAdapter
@@ -259,8 +258,7 @@ internal class RemoteViewModel(
         selectionEpoch++
         mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
         invalidateReads()
-        modelEpoch++
-        modelLoading?.cancel()
+        catalogs.cancel()
         mutableState.value = state.value.copy(modelsLoading = false)
         mutableState.value = state.value.copy(session = session, nodes = emptyList(), messageGroups = emptyList(), historyCursor = null, queued = emptyList(), failure = null, runtime = null, lastKnownModel = null, composerFocusOwner = null,
             draftSessionId = null, draftSettings = RemoteSettings())
@@ -290,8 +288,7 @@ internal class RemoteViewModel(
         if (value) refresh() else {
             resetPresentation()
             invalidateReads()
-            modelEpoch++
-            modelLoading?.cancel()
+            catalogs.cancel()
             mutableState.value = state.value.copy(modelsLoading = false)
         }
     }
@@ -316,36 +313,9 @@ internal class RemoteViewModel(
         if (!state.value.capabilities.models) return
         val client = clientFor(state.value) ?: return
         if (!visible || state.value.devices.firstOrNull { it.id == id }?.status != RemoteDeviceStatus.CONNECTED) return
-        loadModels(id, client, notifyFailure = true)
+        catalogs.load(id, client, notifyFailure = true)
     }
-    private fun loadModels(id: String, client: FiloClient, notifyFailure: Boolean = false) {
-        if (!state.value.capabilities.models) return
-        if (modelLoading?.isActive == true) return
-        val cacheKey = remoteModelCatalogKey(id, state.value.selectedAdapter)
-        val cached = modelCatalogs.cached(cacheKey)
-        val modelGeneration = ++modelEpoch
-        // Stale-while-revalidate: a cached catalog is published synchronously so the model menu opens
-        // at once and revalidates silently behind the already-open list; only a cold catalog blocks.
-        mutableState.value = if (cached != null) state.value.copy(models = cached)
-        else state.value.copy(modelsLoading = true)
-        modelLoading = viewModelScope.launch {
-            try {
-                val models = client.models()
-                if (modelGeneration == modelEpoch && sameConnection(id, client) && state.value.deviceId == id) {
-                    mutableState.value = state.value.copy(models = models)
-                    modelCatalogs.record(cacheKey, models)
-                }
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) {
-                if (modelGeneration == modelEpoch && sameConnection(id, client) && state.value.deviceId == id) {
-                    trace("models_failed", error, notify = notifyFailure)
-                }
-            }
-            finally {
-                if (modelGeneration == modelEpoch) mutableState.value = state.value.copy(modelsLoading = false)
-            }
-        }
-    }
+
     fun refresh() = refresh(preserveRuntime = false, refreshInfo = false)
 
     /**
@@ -364,7 +334,16 @@ internal class RemoteViewModel(
     }
     private fun refresh(preserveRuntime: Boolean, refreshInfo: Boolean) {
         if (!visible || state.value.restoring || state.value.addingDevice) return
-        if (state.value.isDraft) return deviceDirectory.observeDesktop(state.value.deviceId)
+        if (state.value.isDraft) {
+            val draft = state.value
+            val id = draft.deviceId ?: return
+            deviceDirectory.observeDesktop(id)
+            if ((!draft.selectedAdapter.legacy || draft.models.isEmpty()) &&
+                draft.devices.any { it.id == id && it.status == RemoteDeviceStatus.CONNECTED }) {
+                clientFor(draft)?.let { catalogs.load(id, it) }
+            }
+            return
+        }
         invalidateReads(preserveRuntime)
         val id = state.value.deviceId
         if (id == null) {
@@ -386,7 +365,7 @@ internal class RemoteViewModel(
             mutableState.value = state.value.copy(loading = false, sessions = emptyList(), failure = null)
             return
         }
-        if (!preserveRuntime || state.value.models.isEmpty()) loadModels(id, client)
+        if (!preserveRuntime || state.value.models.isEmpty()) catalogs.load(id, client)
         mutableState.value = state.value.copy(loading = !preserveRuntime)
         polling = viewModelScope.launch {
             var consecutiveFailures = 0

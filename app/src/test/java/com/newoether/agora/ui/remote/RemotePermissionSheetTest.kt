@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.newoether.agora.remote.RemotePermission
+import com.newoether.agora.remote.RemotePermissionCatalog
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -20,11 +22,28 @@ class RemotePermissionSheetTest {
 
     @Test fun fullAccessWarningNamesTheActualClient() {
         compose.setContent {
-            MaterialTheme { RemotePermissionSheet("ask", "Antigravity Desktop", {}, { fail("premature grant") }) }
+            MaterialTheme { RemotePermissionSheet("ask", "DeepSeek Harness", RemotePermission.choices("deepseek", null), {}, { fail("premature grant") }) }
         }
         compose.onNodeWithText("Full access").performClick()
-        compose.onNodeWithText("Antigravity Desktop can edit files", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("DeepSeek Harness can edit files", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Codex", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun harnessOnlyOffersNativeChoicesAndRechecksBeforeConfirmingAutoReview() {
+        var choices by mutableStateOf(RemotePermission.choices("deepseek",
+            RemotePermissionCatalog(listOf("read-only", "ask", "auto", "guardian"))))
+        compose.setContent {
+            MaterialTheme { RemotePermissionSheet("ask", "DeepSeek Harness", choices, {}, { fail("premature grant") }) }
+        }
+        compose.onNodeWithText("Read Only").assertIsDisplayed()
+        compose.onNodeWithText("Workspace Write").assertIsSelected()
+        compose.onNodeWithText("Approve for me").assertDoesNotExist()
+        compose.onNodeWithText("Full access").assertDoesNotExist()
+        compose.onNodeWithText("Auto review (EXP)").performClick()
+        compose.onNodeWithText("DeepSeek Harness can approve", substring = true).assertIsDisplayed()
+        compose.runOnIdle { choices = choices - RemotePermission.AUTO_REVIEW }
+        compose.onNodeWithText("Auto review (EXP)").assertDoesNotExist()
+        compose.onNodeWithText("DeepSeek Harness can approve", substring = true).assertDoesNotExist()
     }
 
     @Test fun selectionAppliesBeforeDismissAndSheetSlidesAway() {
@@ -32,7 +51,7 @@ class RemotePermissionSheetTest {
         var visible by mutableStateOf(true)
         compose.setContent {
             MaterialTheme {
-                if (visible) RemotePermissionSheet(mode, "OpenCode CLI", { visible = false }, { mode = it })
+                if (visible) RemotePermissionSheet(mode, "Codex CLI", RemotePermission.choices("codex", null), { visible = false }, { mode = it })
             }
         }
         val option = compose.onNodeWithText("Approve for me")

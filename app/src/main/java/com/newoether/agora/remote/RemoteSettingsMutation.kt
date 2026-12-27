@@ -116,7 +116,7 @@ internal class RemoteSettingsMutation(
 
     fun setPermission(mode: String) {
         val snapshot = mutableState.value
-        if (!snapshot.canEditPermission || mode !in setOf("ask", "guardian", "full") ||
+        if (!snapshot.canEditPermission || !snapshot.permits(mode) ||
             mode == snapshot.selectedPermission) return
         if (snapshot.isDraft) {
             mutableState.value = snapshot.copy(draftPermission = (snapshot.owner ?: return) to mode)

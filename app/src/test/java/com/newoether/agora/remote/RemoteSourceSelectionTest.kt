@@ -57,6 +57,45 @@ internal class RemoteSourceSelectionTest : RemoteViewModelFixture() {
         return vm
     }
 
+    @Test fun serviceDraftRevalidatesItsOwnModelsAndSendsNativeSettingsOnlyAfterSelection() = runTest(dispatcher) {
+        val source = RemoteAdapter("deepseek-service", "deepseek", "service", "connected",
+            nativeScopeId = "service", capabilities = RemoteCapabilities(
+                create = true, models = true, history = true, idleSend = true, settings = listOf("model", "effort"),
+                controls = RemoteControls(permission = true),
+                permissionCatalog = RemotePermissionCatalog(listOf("ask", "read-only"), "ask")))
+        advertised = listOf(desktop, source)
+        val server = scoped(source)
+        val first = RemoteModel("one", "One")
+        val second = RemoteModel("two", "Two", reasoningEfforts = listOf("low", "high"), defaultReasoningEffort = "low")
+        coEvery { server.models() } returns listOf(first, second)
+        coEvery { server.create(any(), any(), any(), any()) } returns row(source)
+        val vm = open()
+        vm.selectAdapter(source.id)
+        runCurrent()
+        vm.newSession()
+        runCurrent()
+        coVerify(exactly = 2) { server.models() }
+        val owner = requireNotNull(vm.state.value.owner)
+        vm.editDraft(owner, "from draft")
+        assertNull(vm.state.value.selectedModel)
+        assertTrue(vm.state.value.canChooseModel)
+        vm.desktopControl("guardian")
+        assertNull(vm.state.value.chosenDraftPermission)
+        vm.send()
+        runCurrent()
+        coVerify(exactly = 0) { server.create(any(), any(), any(), any()) }
+        vm.setModel("two")
+        vm.setThinkingLevel("high")
+        vm.desktopControl("read-only")
+        assertTrue(vm.state.value.canSend)
+        vm.send()
+        runCurrent()
+        coVerify(exactly = 1) { server.create("from draft", any(), emptyList(),
+            RemoteSettings(model = "two", effort = "high", draftPermission = "read-only")) }
+        coVerify(exactly = 0) { server.desktopControl(any(), any()) }
+        vm.setVisible(false)
+    }
+
     @Test fun fourInstalledSourcesSurviveFailedObservationWithoutSwitchingOrNativeLaunch() = runTest(dispatcher) {
         advertised = listOf(desktop, cli.copy(state = "connecting", capabilities = RemoteCapabilities(history = true)),
             claude, claudeDesktop)

@@ -1,6 +1,11 @@
 <resources>
     <string name="remote_cancel_turn">Отменить ход</string>
     <string name="remote_permission">Разрешения</string>
+    <string name="remote_read_only">Только чтение</string>
+    <string name="remote_workspace_write">Запись в рабочей области</string>
+    <string name="remote_full_access">Полный доступ</string>
+    <string name="remote_auto_review">Автопроверка (экспериментальная)</string>
+    <string name="remote_auto_review_warning">%1$s может автоматически одобрять запросы, включая действия за пределами рабочей области. Включить экспериментальную автопроверку?</string>
     <string name="remote_ask">Спрашивать</string>
     <string name="remote_guardian">Одобрять за меня</string>
     <string name="remote_full">Полный доступ</string>

@@ -1,6 +1,11 @@
 <resources>
     <string name="remote_cancel_turn">ターンをキャンセル</string>
     <string name="remote_permission">権限</string>
+    <string name="remote_read_only">読み取り専用</string>
+    <string name="remote_workspace_write">ワークスペース内での書き込み</string>
+    <string name="remote_full_access">フルアクセス</string>
+    <string name="remote_auto_review">自動審査（試験運用）</string>
+    <string name="remote_auto_review_warning">%1$s はワークスペース外の操作を含むリクエストを自動で承認できます。試験運用中の自動審査を有効にしますか？</string>
     <string name="remote_ask">確認する</string>
     <string name="remote_guardian">代理で承認</string>
     <string name="remote_full">フルアクセス</string>

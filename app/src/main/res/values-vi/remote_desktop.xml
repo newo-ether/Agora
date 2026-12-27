@@ -1,6 +1,11 @@
 <resources>
     <string name="remote_cancel_turn">Hủy lượt</string>
     <string name="remote_permission">Quyền</string>
+    <string name="remote_read_only">Chỉ đọc</string>
+    <string name="remote_workspace_write">Ghi trong không gian làm việc</string>
+    <string name="remote_full_access">Toàn quyền truy cập</string>
+    <string name="remote_auto_review">Tự động xét duyệt (thử nghiệm)</string>
+    <string name="remote_auto_review_warning">%1$s có thể tự động phê duyệt yêu cầu, kể cả các thao tác ngoài không gian làm việc. Bật tính năng tự động xét duyệt thử nghiệm?</string>
     <string name="remote_ask">Hỏi trước</string>
     <string name="remote_guardian">Phê duyệt giúp tôi</string>
     <string name="remote_full">Toàn quyền truy cập</string>

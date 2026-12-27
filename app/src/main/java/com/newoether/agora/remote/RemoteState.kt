@@ -38,6 +38,7 @@ internal data class RemoteState(
     val editedDeviceId: String? = null,
     val runtime: RemoteRuntime? = null, val lastKnownModel: String? = null,
     val models: List<RemoteModel> = emptyList(),
+    val cachedModelsOnly: Boolean = false,
     val controlling: Boolean = false, val composerFocusOwner: String? = null,
     val draftPermission: Pair<String, String>? = null,
     val draftSessionId: String? = null, val draftSettings: RemoteSettings = RemoteSettings(),
@@ -128,7 +129,8 @@ internal data class RemoteState(
         it.state == "pending" && acceptsNextTurnSettings
     }?.requested
     val selectedModel: String? get() = if (isDraft) {
-        draftSettings.model ?: models.firstOrNull { it.isDefault }?.id
+        if (draftSettings.model != null) draftSettings.model.takeIf { id -> models.any { it.id == id } }
+        else models.singleOrNull { it.isDefault }?.id ?: models.singleOrNull()?.id
     } else nextTurnSettings?.model?.takeIf { "model" in capabilities.settings } ?: runtime?.model ?: lastKnownModel
     val settingsModel: RemoteModel? get() = models.firstOrNull { it.id == selectedModel }
     val effortChoices: List<String> get() = when {
@@ -144,7 +146,12 @@ internal data class RemoteState(
         if (selectedAdapter.legacy) it else "${owner}/@settings/$it"
     }
     internal val settingsProjection: RemoteSettings? get() = if (isDraft) null else optimisticSettings[settingsKey]
-    val selectedPermission: String? get() = if (isDraft) draftPermission?.takeIf { it.first == owner }?.second
+    val permissionChoices: List<RemotePermission> get() = if (controls.permission)
+        RemotePermission.choices(selectedAdapter.family, capabilities.permissionCatalog) else emptyList()
+    fun permits(mode: String) = permissionChoices.any { it.wire == mode }
+    val chosenDraftPermission: String? get() = draftPermission?.takeIf { isDraft && it.first == owner }?.second
+    val selectedPermission: String? get() = if (isDraft)
+        (chosenDraftPermission ?: capabilities.permissionCatalog?.default)?.takeIf(::permits)
         else settingsProjection?.permission ?: runtime?.pendingPermission ?: runtime?.permission
     val controls: RemoteControls get() = capabilities.controlsFor(selectedAdapter.id)
     val canQueueBehindSettings: Boolean get() = !selectedAdapter.legacy &&
@@ -173,19 +180,28 @@ internal data class RemoteState(
     val canChooseModel: Boolean get() = capabilities.models && "model" in capabilities.settings &&
         canControlSettings && (!settingsPending || canQueueBehindSettings)
     // Codex multi-agent v2 rejects direct thread/settings/update for child threads.
-    val canEditPermission: Boolean get() = controls.permission &&
+    val canEditPermission: Boolean get() = permissionChoices.isNotEmpty() &&
         session?.parentId.isNullOrBlank() && session?.returnTo == null && verifiedSessionAccess && canControlSettings
     val canEditSettings: Boolean get() = canControlSettings && (settingsModel != null || effortChoices.isNotEmpty())
     val historyBounded: Boolean get() = !selectedAdapter.legacy && capabilities.historyMode == "bounded"
     val canRead: Boolean get() = selectedAdapter.capabilities.history
-    val canCreate: Boolean get() = selectedAdapter.capabilities.create &&
-        (selectedAdapter.origin == "desktop" || selectedAdapter.id == RemoteSource.DEEPSEEK_SERVICE.id)
+    // Creation belongs to the selected source. A cached list can render existing chats,
+    // but only a live catalog with a writable model can open a new composer.
+    val canCreate: Boolean get() {
+        val adapter = selectedAdapter
+        val grant = adapter.capabilities
+        return grant.create && grant.models && "model" in grant.settings &&
+            (adapter.origin == "desktop" || adapter.id == RemoteSource.DEEPSEEK_SERVICE.id) &&
+            (adapter.legacy || adapter.status == RemoteDeviceStatus.CONNECTED && adapter.nativeScopeId.isNotBlank()) &&
+            devices.any { it.id == deviceId && it.status == RemoteDeviceStatus.CONNECTED } &&
+            !cachedModelsOnly && models.isNotEmpty()
+    }
     val canAnswer: Boolean get() = verifiedSessionAccess && runtime?.isRunning == true &&
         capabilities.activeSend == "native-steer"
     val canReplyToPrompt: Boolean get() = controls.answer && verifiedSessionAccess && capabilities.live && runtime?.hasAnswerTarget() == true
     val canCompact: Boolean get() = controls.compact && verifiedSessionAccess && !isDraft && runtime?.isRunning != true && capabilities.idleSend && canSend
     val canSend: Boolean get() = when {
-        isDraft -> canCreate
+        isDraft -> canCreate && settingsModel != null && (chosenDraftPermission?.let(::permits) != false)
         // A compact turn can advertise native-steer right up to the next binding.
         // Keep the editable draft local until Desktop publishes the next usable grant.
         controls.compact && (runtime?.compacting == true || loading && runtime == null) -> false
