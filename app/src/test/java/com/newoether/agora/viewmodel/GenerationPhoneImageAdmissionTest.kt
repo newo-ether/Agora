@@ -22,6 +22,26 @@ import org.junit.Test
 
 class GenerationPhoneImageAdmissionTest {
     @Test
+    fun defaultAdmitsTheThreeLatestPhoneImagesAndHonorsAnExplicitLimitOfOne() = runTest {
+        val fixture = RequestBuilderFixture(Constants.PROVIDER_OPENAI, false)
+        val settings = MutableStateFlow(PhoneUseSettings())
+        every { fixture.settings.phoneUse } returns settings
+        val images = (1..5).map { image("default-$it") }
+        val history = listOf(user("prompt")) + round("history", listOf(call("capture", images)))
+        val admitted = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
+        assertEquals(3, admitted.config.phoneMaxScreenshots)
+        assertEquals(3, admitted.automaticCompact.mainPhoneMaxScreenshots)
+        assertEquals(3, admitted.automaticCompact.generationConfig.phoneMaxScreenshots)
+        assertEquals(images.takeLast(3).map { it.path }.toSet(),
+            visibleImages(providerConfigFor(admitted).resolveRequest(history).messages))
+
+        settings.value = settings.value.copy(maxScreenshots = 1)
+        val next = fixture.builder.captureAdmissionSnapshot("conversation", "next-run", fixture.modelId)
+        assertEquals(setOf(images.last().path), visibleImages(providerConfigFor(next).resolveRequest(history).messages))
+        assertEquals(images, history[1].toolCall!!.resultImages)
+    }
+
+    @Test
     fun admissionFreezesNondefaultLimitForResolverAndCompactWhileNextRunReadsNewSetting() = runTest {
         val fixture = RequestBuilderFixture(Constants.PROVIDER_OPENAI, false)
         val settings = MutableStateFlow(PhoneUseSettings(maxScreenshots = 2))

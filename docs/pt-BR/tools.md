@@ -17,7 +17,7 @@ Dependendo das configurações, construção e suporte ao provedor, as ferrament
 
 ## Uso do telefone { #phone-use }
 
-Em Configurações → Ferramentas → Uso do telefone, **Máximo de capturas de tela** o padrão é 5. O controle deslizante oferece 1 a 16 imagens, com **Sem limite** à direita de 16. Um limite numérico envia apenas as imagens mais recentes das ferramentas de telefone integradas; ilimitado remove esse limite de contagem. As mudanças se aplicam às novas gerações. Nenhuma das opções exclui capturas de tela da conversa ou afeta os anexos do usuário, imagens geradas ou imagens de outras ferramentas.
+Em Configurações → Ferramentas → Uso do telefone, **Máximo de capturas de tela** o padrão é 3. O controle deslizante oferece 1 a 16 imagens, com **Sem limite** à direita de 16. Um limite numérico envia apenas as imagens mais recentes das ferramentas de telefone integradas; ilimitado remove esse limite de contagem. As mudanças se aplicam às novas gerações. Nenhuma das opções exclui capturas de tela da conversa ou afeta os anexos do usuário, imagens geradas ou imagens de outras ferramentas.
 
 ## Pergunte ao usuário { #ask-user }
 

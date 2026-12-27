@@ -17,7 +17,7 @@ Abhängig von Einstellungen, Build und Anbieterunterstützung umfassen die Tools
 
 ## Telefonverwendung { #phone-use }
 
-Unter Einstellungen → Extras → Telefonverwendung wird **Maximale Screenshots** standardmäßig auf 5 gesetzt. Der Slider bietet 1 bis 16 Bilder, mit **Unbegrenzt** rechts von 16. Eine numerische Grenze sendet nur die neuesten Bilder von integrierten Telefontools. Unbegrenzt entfernt diese Zählgrenze. Änderungen gelten für neue Generationen. Keine der Optionen löscht Screenshots aus der Konversation oder wirkt sich auf Benutzeranhänge, generierte Bilder oder Bilder von anderen Tools aus.
+Unter Einstellungen → Extras → Telefonverwendung wird **Maximale Screenshots** standardmäßig auf 3 gesetzt. Der Slider bietet 1 bis 16 Bilder, mit **Unbegrenzt** rechts von 16. Eine numerische Grenze sendet nur die neuesten Bilder von integrierten Telefontools. Unbegrenzt entfernt diese Zählgrenze. Änderungen gelten für neue Generationen. Keine der Optionen löscht Screenshots aus der Konversation oder wirkt sich auf Benutzeranhänge, generierte Bilder oder Bilder von anderen Tools aus.
 
 ## Fragen Sie Benutzer { #ask-user }
 

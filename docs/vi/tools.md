@@ -17,7 +17,7 @@ Tùy thuộc vào cài đặt, xây dựng và hỗ trợ nhà cung cấp, các 
 
 ## Sử dụng điện thoại { #phone-use }
 
-Trong Cài đặt → Công cụ → Sử dụng điện thoại, **Số ảnh chụp màn hình tối đa** mặc định là 5. Thanh trượt cung cấp 1 đến 16 hình ảnh, với **Không giới hạn** ở bên phải 16. Giới hạn số chỉ gửi những hình ảnh gần đây nhất từ các công cụ điện thoại tích hợp sẵn; Không giới hạn loại bỏ giới hạn số lượng đó. Thay đổi áp dụng cho thế hệ mới. Không tùy chọn nào xóa ảnh chụp màn hình khỏi cuộc trò chuyện hoặc ảnh hưởng đến tệp đính kèm của người dùng, hình ảnh được tạo hoặc hình ảnh từ các công cụ khác.
+Trong Cài đặt → Công cụ → Sử dụng điện thoại, **Số ảnh chụp màn hình tối đa** mặc định là 3. Thanh trượt cung cấp 1 đến 16 hình ảnh, với **Không giới hạn** ở bên phải 16. Giới hạn số chỉ gửi những hình ảnh gần đây nhất từ các công cụ điện thoại tích hợp sẵn; Không giới hạn loại bỏ giới hạn số lượng đó. Thay đổi áp dụng cho thế hệ mới. Không tùy chọn nào xóa ảnh chụp màn hình khỏi cuộc trò chuyện hoặc ảnh hưởng đến tệp đính kèm của người dùng, hình ảnh được tạo hoặc hình ảnh từ các công cụ khác.
 
 ## Hỏi người dùng { #ask-user }
 

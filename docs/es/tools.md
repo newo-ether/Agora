@@ -17,7 +17,7 @@ Dependiendo de la configuración, la compilación y el soporte del proveedor, la
 
 ## Uso del teléfono { #phone-use }
 
-En Configuración → Herramientas → Uso del teléfono, **Máximo de capturas** El valor predeterminado es 5. El control deslizante ofrece de 1 a 16 imágenes, con **Sin límite** a la derecha de 16. Un límite numérico envía solo las imágenes más recientes de las herramientas de teléfono integradas; Ilimitado elimina ese límite de conteo. Los cambios se aplican a las nuevas generaciones. Ninguna opción elimina capturas de pantalla de la conversación o afecta a los archivos adjuntos de usuario, imágenes generadas o imágenes de otras herramientas.
+En Configuración → Herramientas → Uso del teléfono, **Máximo de capturas** El valor predeterminado es 3. El control deslizante ofrece de 1 a 16 imágenes, con **Sin límite** a la derecha de 16. Un límite numérico envía solo las imágenes más recientes de las herramientas de teléfono integradas; Ilimitado elimina ese límite de conteo. Los cambios se aplican a las nuevas generaciones. Ninguna opción elimina capturas de pantalla de la conversación o afecta a los archivos adjuntos de usuario, imágenes generadas o imágenes de otras herramientas.
 
 ## Preguntar al usuario { #ask-user }
 

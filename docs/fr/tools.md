@@ -17,7 +17,7 @@ Selon les paramètres, la création et la prise en charge du fournisseur, les ou
 
 ## Utilisation du téléphone { #phone-use }
 
-Dans Paramètres → Outils → Utilisation du téléphone, **Nombre maximal de captures** par défaut à 5. Le curseur offre 1 à 16 images, avec **Sans limite** à droite de 16. Une limite numérique n'envoie que les images les plus récentes à partir d'outils téléphoniques intégrés ; Un nombre illimité supprime cette limite de nombre. Les modifications s'appliquent aux nouvelles générations. Aucune des deux options ne supprime les captures d'écran de la conversation ou affecte les pièces jointes des utilisateurs, les images générées ou les images d'autres outils.
+Dans Paramètres → Outils → Utilisation du téléphone, **Nombre maximal de captures** par défaut à 3. Le curseur offre 1 à 16 images, avec **Sans limite** à droite de 16. Une limite numérique n'envoie que les images les plus récentes à partir d'outils téléphoniques intégrés ; Un nombre illimité supprime cette limite de nombre. Les modifications s'appliquent aux nouvelles générations. Aucune des deux options ne supprime les captures d'écran de la conversation ou affecte les pièces jointes des utilisateurs, les images générées ou les images d'autres outils.
 
 ## Ask User { #ask-user }
 
