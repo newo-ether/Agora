@@ -294,10 +294,9 @@ class ShellClient(
     private val apiKey: String,
     cachedPublicKey: String = ""
 ) {
-    private var serverPublicKey: java.security.PublicKey? = null
+    private var serverPublicKey: org.bouncycastle.crypto.params.X25519PublicKeyParameters? = null
     private var securityVerified = false
     private var currentAesKey: ByteArray? = null
-    private var currentKeyPair: java.security.KeyPair? = null
     var lastError: String? = null
         private set
 
@@ -375,9 +374,8 @@ class ShellClient(
 
         // Generate ephemeral key pair and derive AES key
         val ephemeralKP = ShellCrypto.generateEphemeralKeyPair()
-        val aesKey = ShellCrypto.deriveAesKey(ephemeralKP.private, pubKey)
+        val aesKey = ShellCrypto.deriveAesKey(ephemeralKP.privateKey, pubKey)
         currentAesKey = aesKey
-        currentKeyPair = ephemeralKP
 
         // Encrypt body
         val encryptedBody = ShellCrypto.encrypt(aesKey, jsonBody.toByteArray(Charsets.UTF_8))

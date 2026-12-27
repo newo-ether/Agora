@@ -1,16 +1,14 @@
 package com.newoether.agora.util
 
 import android.util.Base64
-import java.security.KeyFactory
-import java.security.KeyPairGenerator
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.security.spec.X509EncodedKeySpec
 import javax.crypto.Cipher
-import javax.crypto.KeyAgreement
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
+import org.bouncycastle.crypto.params.X25519PublicKeyParameters
 
 object ShellCrypto {
     private const val GCM_NONCE_SIZE = 12
@@ -22,49 +20,47 @@ object ShellCrypto {
 
     // --- Key Generation (X25519) ---
 
-    fun generateEphemeralKeyPair(): java.security.KeyPair {
-        val generator = KeyPairGenerator.getInstance("X25519")
-        return generator.generateKeyPair()
+    // The platform XDH API starts at API 33. Use the same lightweight implementation as
+    // PeerIdentity on all supported releases. Conch sends raw keys, never an SPKI envelope.
+    class EphemeralKeyPair internal constructor(val privateKey: X25519PrivateKeyParameters) {
+        val public = privateKey.generatePublicKey()
     }
 
-    fun encodePublicKey(publicKey: java.security.PublicKey): String {
-        // X25519 SPKI encoding deterministically ends with the 32-byte raw key
-        val encoded = publicKey.encoded
-        val rawKey = encoded.copyOfRange(encoded.size - 32, encoded.size)
-        return Base64.encodeToString(rawKey, B64_URL_FLAGS)
-    }
+    fun generateEphemeralKeyPair(): EphemeralKeyPair =
+        EphemeralKeyPair(X25519PrivateKeyParameters(secureRandom))
 
-    private val X25519_SPKI_PREFIX: ByteArray by lazy {
-        val kp = KeyPairGenerator.getInstance("X25519").generateKeyPair()
-        val encoded = kp.public.encoded
-        encoded.copyOfRange(0, encoded.size - 32)
-    }
+    fun encodePublicKey(publicKey: X25519PublicKeyParameters): String =
+        Base64.encodeToString(publicKey.encoded, B64_URL_FLAGS)
 
-    fun decodePublicKey(base64urlKey: String): java.security.PublicKey {
+    fun decodePublicKey(base64urlKey: String): X25519PublicKeyParameters {
         val rawKey = Base64.decode(base64urlKey, Base64.URL_SAFE or Base64.NO_WRAP)
-        if (rawKey.size != 32) {
-            throw IllegalArgumentException("invalid X25519 public key length: ${rawKey.size}")
+        require(rawKey.size == X25519PublicKeyParameters.KEY_SIZE) {
+            "invalid X25519 public key length: ${rawKey.size}"
         }
-        val spki = X25519_SPKI_PREFIX + rawKey
-        val keySpec = X509EncodedKeySpec(spki)
-        return KeyFactory.getInstance("XDH").generatePublic(keySpec)
+        return X25519PublicKeyParameters(rawKey, 0)
     }
 
     // --- ECDH + HKDF ---
 
     fun deriveAesKey(
-        ourPrivateKey: java.security.PrivateKey,
-        theirPublicKey: java.security.PublicKey
+        ourPrivateKey: X25519PrivateKeyParameters,
+        theirPublicKey: X25519PublicKeyParameters,
     ): ByteArray {
-        val keyAgreement = KeyAgreement.getInstance("X25519")
-        keyAgreement.init(ourPrivateKey)
-        keyAgreement.doPhase(theirPublicKey, true)
-        val sharedSecret = keyAgreement.generateSecret()
-        // RFC 5869: raw Diffie-Hellman output needs Extract before Expand.
-        val extract = Mac.getInstance("HmacSHA256")
-        extract.init(SecretKeySpec(ByteArray(32), "HmacSHA256"))
-        val pseudorandomKey = extract.doFinal(sharedSecret)
-        return hkdfExpand(pseudorandomKey, HKDF_INFO.toByteArray(Charsets.UTF_8), 32)
+        val sharedSecret = ByteArray(X25519PrivateKeyParameters.SECRET_SIZE)
+        try {
+            ourPrivateKey.generateSecret(theirPublicKey, sharedSecret, 0)
+            // RFC 5869: raw Diffie-Hellman output needs Extract before Expand.
+            val extract = Mac.getInstance("HmacSHA256")
+            extract.init(SecretKeySpec(ByteArray(32), "HmacSHA256"))
+            val pseudorandomKey = extract.doFinal(sharedSecret)
+            return try {
+                hkdfExpand(pseudorandomKey, HKDF_INFO.toByteArray(Charsets.UTF_8), 32)
+            } finally {
+                pseudorandomKey.fill(0)
+            }
+        } finally {
+            sharedSecret.fill(0)
+        }
     }
 
     private fun hkdfExpand(prk: ByteArray, info: ByteArray, length: Int): ByteArray {

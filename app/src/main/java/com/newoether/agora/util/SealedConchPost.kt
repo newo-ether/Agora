@@ -1,14 +1,14 @@
 package com.newoether.agora.util
 
-import java.security.PublicKey
+import org.bouncycastle.crypto.params.X25519PublicKeyParameters
 import java.util.Base64
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** Never log or reuse this request. A peer receives only one ephemeral response key. */
-internal class SealedConchPost(path: String, payload: String, pubKey: PublicKey, apiKey: String) {
+internal class SealedConchPost(path: String, payload: String, pubKey: X25519PublicKeyParameters, apiKey: String) {
     private val ephemeralKP = ShellCrypto.generateEphemeralKeyPair()
-    val aesKey = ShellCrypto.deriveAesKey(ephemeralKP.private, pubKey)
+    val aesKey = ShellCrypto.deriveAesKey(ephemeralKP.privateKey, pubKey)
     val encryptedBody = ShellCrypto.encrypt(aesKey, payload.toByteArray(Charsets.UTF_8))
     private val bodyBytes = encryptedBody.toByteArray(Charsets.UTF_8)
     private val bodySha256 = ShellCrypto.sha256Hex(bodyBytes)

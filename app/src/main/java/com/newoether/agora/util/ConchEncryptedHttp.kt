@@ -42,7 +42,7 @@ internal class ConchEncryptedHttp(private val token: String) : Interceptor {
         serverReadKey = serverKey
         val pair = ShellCrypto.generateEphemeralKeyPair()
         val public = ShellCrypto.encodePublicKey(pair.public)
-        val key = ShellCrypto.deriveAesKey(pair.private, ShellCrypto.decodePublicKey(serverKey))
+        val key = ShellCrypto.deriveAesKey(pair.privateKey, ShellCrypto.decodePublicKey(serverKey))
         val requestBody = Buffer()
         var bytes = 0L
         val limited = object : ForwardingSink(requestBody) {

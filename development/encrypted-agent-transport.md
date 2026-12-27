@@ -33,6 +33,12 @@ read bounds and legitimate key rotation. A source fix, a passed focused test and
 installed fleet update are distinct statuses. Do not declare the old mobile parser
 safe merely because a server can emit authenticated framing metadata.
 
+Android Conch and Filo use the bundled Bouncy Castle lightweight X25519 implementation
+for reading the peer key and creating a fresh key pair per request on API 26 and up.
+Keep raw 32-byte public keys, the signed challenge, the existing v2 key derivation and
+the authenticated transport unchanged. Do not require a system X25519 alias, generate
+a throwaway pair to infer an encoding, register a global provider or fall back to plaintext.
+
 ## Agora Conch retries
 
 Conch handshake GETs and read-only file/job requests silently use Agora's shared three-retry budget with five-second spacing.
