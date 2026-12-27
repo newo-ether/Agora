@@ -9,6 +9,7 @@ internal fun bodyPage(
         java.security.MessageDigest.getInstance("SHA-256").digest(message.toString().toByteArray())
             .joinToString("") { "%02x".format(it) }, message.text.length,
         groupId = message.groupId, nativeId = message.nativeId, actions = message.actions, modelName = message.modelName,
+        generationStatus = message.generationStatus, retry = message.retry,
         textOffset = message.textOffset, textContinues = message.textContinues, error = message.error,
         activity = message.activity?.let { RemoteNodeActivity(it.type, it.state, it.durationMs) })
 })

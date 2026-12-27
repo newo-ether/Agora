@@ -31,6 +31,7 @@ internal class RemoteMessageHydration(
     private val failed: (Exception) -> Unit,
     private val image: (suspend (String, RemotePayloadRequest) -> com.newoether.agora.model.ToolImageAttachment)? = null,
     private val maxRecordBytes: Long = 8L * 1024 * 1024,
+    private val formatRetry: (RemoteRetry) -> String? = { null },
     projectionDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) {
     private val cacheLock = Any()
@@ -59,7 +60,9 @@ internal class RemoteMessageHydration(
         }
     }
     private fun weight(message: RemoteMessage) = 256L + 2L * (message.text.length.toLong() +
-        (message.activity?.arguments?.length ?: 0) + (message.activity?.result?.length ?: 0)) +
+        (message.activity?.arguments?.length ?: 0) + (message.activity?.result?.length ?: 0) +
+        (message.activity?.resultText?.length ?: 0) + (message.activity?.structuredResult?.length ?: 0) +
+        (message.activity?.displayName?.length ?: 0) + (message.activity?.target?.length ?: 0)) +
         message.attachmentNames.sumOf { 32L + 2L * it.length } +
             32L * message.streamingTextDeltas.size + message.imageLinks.sumOf { 32L + 2L * it.length } +
         message.inlineImages.entries.sumOf { (link, image) -> 256L + 2L * (link.length + (image.attachment?.path?.length ?: 0)) }
@@ -134,12 +137,13 @@ internal class RemoteMessageHydration(
         }
     }
 
-    private suspend fun project(group: RemoteMessageGroup, messages: List<RemoteMessage>): ChatMessage {
+    private suspend fun project(owner: String, group: RemoteMessageGroup, messages: List<RemoteMessage>): ChatMessage {
         val message = projector.project {
             val details = group.nodes.zip(messages).filter { it.second.activity?.deferred == true }.associate { it.first.id to it.first.revision }
             val imageKeys = group.nodes.filter { it.activity?.hasImage == true }.associate { it.id to it.revision }
             val display = group.displayMessages(messages)
-            val projected = projectRemoteMessages(display).firstOrNull()
+            val adapter = state.value.takeIf { it.payloadOwner == owner }?.selectedAdapter ?: throw CancellationException()
+            val projected = projectRemoteMessages(display, adapterId = adapter.id, formatRetry = formatRetry).firstOrNull()
                 ?.copy(id = group.stub.id, parentId = group.stub.parentId, status = group.stub.status,
                     displayPageId = group.stub.displayPageId) ?: group.stub
             val files = display.flatMapIndexed { offset, item ->
@@ -153,7 +157,8 @@ internal class RemoteMessageHydration(
                 }
             }
             projected.copy(remoteFiles = files, segments = projected.segments?.map { segment ->
-                if (segment.toolState == com.newoether.agora.model.ToolExecutionStates.BACKGROUND_RUNNING) segment
+                if (segment.remoteToolSource == "filo" &&
+                    segment.toolState == com.newoether.agora.model.ToolExecutionStates.BACKGROUND_RUNNING) segment
                 else segment.copy(toolImageRequestKey = imageKeys[segment.toolCallId], remoteDetailRevision = details[segment.toolCallId])
             })
         }
@@ -200,7 +205,7 @@ internal class RemoteMessageHydration(
             if (group.timeline.none { it.id in ids }) continue
             if (!firstStream && cachedMessage(owner, group) != null) continue
             val body = cachedRecords(owner, group) ?: continue
-            val message = project(group, body)
+            val message = project(owner, group, body)
             currentCoroutineContext().ensureActive()
             remember(owner, group, message)
         }
@@ -251,7 +256,7 @@ internal class RemoteMessageHydration(
                 suspend fun publish() {
                     currentCoroutineContext().ensureActive()
                     if (target(owner, id)?.group?.revision != group.revision) throw CancellationException()
-                    val projected = project(group, fresh)
+                    val projected = project(owner, group, fresh)
                     currentCoroutineContext().ensureActive()
                     if (target(owner, id)?.group?.revision != group.revision) throw CancellationException()
                     rememberRecords(owner, RemoteConversationPage(fresh.toList(), null, emptyList(), nodes = group.nodes),
@@ -318,7 +323,7 @@ internal class RemoteMessageHydration(
             val group = target(owner, id)?.group ?: continue
             val existing = cachedMessage(owner, group)
             if (existing != null) { add(existing); continue }
-            val message = project(group, loadRecords(owner, group))
+            val message = project(owner, group, loadRecords(owner, group))
             currentCoroutineContext().ensureActive()
             remember(owner, group, message)
             add(message)

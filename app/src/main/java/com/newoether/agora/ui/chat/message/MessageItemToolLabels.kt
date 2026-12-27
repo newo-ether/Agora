@@ -51,7 +51,7 @@ internal fun shellExecutionSummary(presentation: ToolPresentation): String =
     currentResources().shellExecutionSummary(presentation)
 
 internal fun Resources.toolDisplayName(segment: MessageSegment): String {
-    val toolName = if (segment.remoteToolSource == null) {
+    val toolName = if (segment.usesNativeToolPresentation) {
         com.newoether.agora.tool.BuiltInToolNames.canonical(segment.toolName.orEmpty())
     } else if (segment.isImageGenerationSegment()) "image_generate" else segment.toolName.orEmpty()
     val kind = ToolPresentationResolver.kindForToolName(toolName)
@@ -189,7 +189,7 @@ private fun Resources.toolBaseDisplayName(
 
 internal fun Resources.toolSummary(segment: MessageSegment): String {
     val resolved = ToolPresentationResolver.resolve(segment)
-    if (segment.remoteToolSource != null && resolved.kind == ToolKind.SHELL_EXECUTE &&
+    if (!segment.usesNativeToolPresentation && resolved.kind == ToolKind.SHELL_EXECUTE &&
         resolved.exitCode != null && resolved.state == ToolPresentationState.FAILED) {
         return getString(R.string.tool_shell_returned_code, resolved.exitCode)
     }

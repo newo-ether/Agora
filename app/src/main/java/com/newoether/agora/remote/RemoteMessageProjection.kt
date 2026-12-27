@@ -3,7 +3,6 @@ package com.newoether.agora.remote
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.Participant
-import com.newoether.agora.model.ToolExecutionStates
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.MessageSource
 import kotlinx.serialization.SerializationException
@@ -23,8 +22,21 @@ internal fun RemoteSession.displayDirectory(): String = when {
     else -> cwd
 }
 
+internal fun String?.toTerminalStatus(error: Boolean = false): MessageStatus? = when {
+    this == "stopped" -> MessageStatus.STOPPED
+    this == "failed" || error -> MessageStatus.ERROR
+    else -> null
+}
+
+internal fun MessageStatus.isRemoteTerminalFailure() = this == MessageStatus.ERROR || this == MessageStatus.STOPPED
+
 /** Native records stay in the Remote cache; only presentation groups adjacent assistant records. */
-internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: RemoteRuntime? = null): List<ChatMessage> = buildList {
+internal fun projectRemoteMessages(
+    messages: List<RemoteMessage>,
+    runtime: RemoteRuntime? = null,
+    adapterId: String? = null,
+    formatRetry: (RemoteRetry) -> String? = { null },
+): List<ChatMessage> = buildList {
     var index = 0
     while (index < messages.size) {
         val first = messages[index++]
@@ -57,21 +69,15 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
                     inlineImages[link] = current.inlineImages[link] ?: com.newoether.agora.model.MarkdownImage()
                 }
                 val activity = current.activity
-                val segment = if (current.error) MessageSegment(type = "error", content = current.displayText()) else when (activity?.type) {
+                val segment = if (current.error) MessageSegment(type = "error", content = current.displayText(), errorCode = current.errorCode) else when (activity?.type) {
                     null -> MessageSegment(type = if (hasFinal && current.phase == "commentary") "thought" else "answer", content = current.displayText(),
                         streamingTextDeltas = current.streamingTextDeltas)
                     "thought" -> MessageSegment(type = "thought", content = current.displayText(), durationMs = activity.durationMs)
                     "tool" -> MessageSegment(
-                        type = "tool", toolName = activity.toolName, toolArgs = activity.arguments,
-                        remoteToolSource = "filo",
-                        toolCallId = current.id,
-                        // Older Filo records omit state on atomic native imageView items.
-                        toolState = activity.state ?: ToolExecutionStates.SUCCEEDED.takeIf { !activity.imagePath.isNullOrBlank() },
-                        durationMs = activity.durationMs,
-                        toolImages = activity.images,
-                        toolResult = activity.result.takeUnless { activity.state == ToolExecutionStates.RUNNING },
-                        toolProgress = activity.result.takeIf { activity.state == ToolExecutionStates.RUNNING },
-                    )
+                        type = "tool", toolName = activity.toolName,
+                        remoteToolSource = if (adapterId == RemoteSource.AGORA.id) adapterId else "filo",
+                        toolCallId = current.id, durationMs = activity.durationMs, toolImages = activity.images,
+                    ).withRemoteToolContent(activity)
                     else -> error("Unsupported Remote activity")
                 }
                 val nativeId = current.nativeId ?: current.id
@@ -100,7 +106,10 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
                 index++
             }
         } else null
-        if (segments != null && segments.isEmpty()) continue
+        val last = messages[index - 1].takeIf { first.role == "assistant" }
+        val terminal = last?.generationStatus.toTerminalStatus(segments?.any { it.type == "error" } == true || last?.error == true)
+        val retry = last?.retry?.takeIf { terminal == null && it.attempt > 0 && (it.maximum == -1 || it.maximum > 0) }
+        if (segments != null && segments.isEmpty() && terminal == null && retry == null) continue
         val usage = reported?.toUsage()
         val reply = if (first.role == "user") codexQuestionReply(userText) else null
         add(ChatMessage(
@@ -126,7 +135,8 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
             timestamp = first.timestamp ?: 0L, modelName = nativeLabel, modelNameIsLabel = true, runId = first.turnId,
             tokenUsage = usage, tokenCount = usage?.totalTokenCount ?: 0,
             segments = segments, markdownImages = inlineImages,
-            status = if (segments?.any { it.type == "error" } == true) MessageStatus.ERROR else MessageStatus.SUCCESS,
+            status = terminal ?: MessageStatus.SUCCESS,
+            retryText = retry?.let(formatRetry),
         ))
     }
     val turn = runtime?.activeTurnId?.takeIf { active ->
@@ -135,7 +145,7 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
     if (turn != null) {
         val tail = lastOrNull()
         // A persisted terminal failure must not become a generating card from stale runtime.
-        if (tail?.runId == turn && tail.status == MessageStatus.ERROR) return@buildList
+        if (tail?.runId == turn && tail.status.isRemoteTerminalFailure()) return@buildList
         if (tail?.participant == Participant.MODEL && tail.runId == turn) {
             val status = when (tail.segments?.lastOrNull()?.type) {
                 "thought" -> MessageStatus.THINKING

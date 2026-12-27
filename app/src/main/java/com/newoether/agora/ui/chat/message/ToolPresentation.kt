@@ -12,6 +12,10 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
+/** Only Agora's own remote session carries the same built-in tool schema as local chat. */
+internal val MessageSegment.usesNativeToolPresentation: Boolean
+    get() = remoteToolSource == null || remoteToolSource == com.newoether.agora.remote.RemoteSource.AGORA.id
+
 internal enum class ToolKind {
     MEMORY_LIST,
     MEMORY_READ,
@@ -164,10 +168,10 @@ internal object ToolPresentationResolver {
     }
 
     private fun compute(segment: MessageSegment): ToolPresentation {
-        val toolName = if (segment.remoteToolSource == null) {
+        val toolName = if (segment.usesNativeToolPresentation) {
             com.newoether.agora.tool.BuiltInToolNames.canonical(segment.toolName.orEmpty())
         } else if (segment.isImageGenerationSegment()) "image_generate" else segment.toolName.orEmpty()
-        val remoteShell = if (segment.remoteToolSource != null && isRemoteShellTool(toolName)) {
+        val remoteShell = if (!segment.usesNativeToolPresentation && isRemoteShellTool(toolName)) {
             mapRemoteToolDetail(segment.remoteToolSource, toolName, segment.toolArgs,
                 segment.toolResult ?: segment.toolProgress, segment.toolState)
         } else null
@@ -202,7 +206,7 @@ internal object ToolPresentationResolver {
         // A timed-out job is its own terminal state, not a failure. The `timed_out` flag alone only
         // counts when no lifecycle state was reported: shell_job_wait's wait expiry also sets it,
         // but that payload carries state "running" and must stay BACKGROUND_RUNNING.
-        val timedOut = jobState == "timed_out" ||
+        val timedOut = segment.toolState == "timed_out" || jobState == "timed_out" ||
             (jobState == null && (resultObject.boolean("timed_out") == true ||
                 resultEnvelope.boolean("timed_out") == true))
         val background = resultEnvelope.boolean("background") == true ||

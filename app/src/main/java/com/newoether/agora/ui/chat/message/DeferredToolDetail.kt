@@ -35,7 +35,7 @@ internal fun ToolDetailContent(segment: MessageSegment, onMediaClick: (List<Stri
 @Composable
 private fun PresentedToolDetail(segment: MessageSegment, onMediaClick: (List<String>, Int) -> Unit) {
     val html = remember(segment.toolName, segment.toolResult) {
-        if (segment.remoteToolSource != "filo" || segment.toolName?.contains("visualiz", true) != true) null
+        if (segment.remoteToolSource == null || segment.toolName?.contains("visualiz", true) != true) null
         else visualizationHtml(segment.toolResult.orEmpty())
     }
     if (html == null) ResolvedToolDetailContent(segment, onMediaClick)

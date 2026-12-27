@@ -21,6 +21,8 @@ internal data class RemoteMessageNode(
     val compaction: String? = null,
     val actions: RemoteMessageActions? = null,
     val modelName: String? = null,
+    val generationStatus: String? = null,
+    val retry: RemoteRetry? = null,
     @kotlinx.serialization.Transient val displayPageId: String? = null,
     @kotlinx.serialization.Transient val displayGroupId: String? = null,
     @kotlinx.serialization.Transient val pageCursor: String? = null,
@@ -50,7 +52,9 @@ internal data class RemoteMessageGroup(val stub: ChatMessage, val timeline: List
     }
 }
 
-internal fun RemoteMessageNode.visibleInTimeline() = hasContent ?: (textLength > 0 || activity?.type == "tool")
+internal fun RemoteMessageNode.visibleInTimeline() =
+    generationStatus.toTerminalStatus() != null || retry != null || error ||
+        (hasContent ?: (textLength > 0 || activity?.type == "tool"))
 
 private fun RemoteMessageNode.isActivity(hasFinal: Boolean) =
     !error && (activity != null || (hasFinal && !keepCommentary && phase == "commentary"))
@@ -143,7 +147,7 @@ private fun projectTimeline(nodes: List<RemoteMessageNode>, runtime: RemoteRunti
             displayPageId = first.displayPageId,
             startsWithActivity = start?.isActivity(hasFinal) == true,
             endsWithActivity = end?.isActivity(hasFinal) == true,
-            status = if (group.any { it.error }) MessageStatus.ERROR else MessageStatus.SUCCESS), group))
+            status = group.last().generationStatus.toTerminalStatus(group.any { it.error }) ?: MessageStatus.SUCCESS), group))
     }
     val last = lastOrNull()?.stub
     if (last?.isContextCompact() == true && last.runId == runtime?.activeTurnId) return@buildList
@@ -158,7 +162,7 @@ private fun projectTimeline(nodes: List<RemoteMessageNode>, runtime: RemoteRunti
         (runtime.activeTurnHasUserMessage || nodes.any { it.turnId == runtime.activeTurnId })) {
         val tail = lastOrNull()
         // Preserve the native failure through hydration and stale active snapshots.
-        if (tail?.stub?.runId == runtime.activeTurnId && tail.stub.status == MessageStatus.ERROR) return@buildList
+        if (tail?.stub?.runId == runtime.activeTurnId && tail.stub.status.isRemoteTerminalFailure()) return@buildList
         if (tail?.stub?.participant == Participant.MODEL && tail.stub.runId == runtime.activeTurnId) {
             val status = when (tail.timeline.lastOrNull()?.activity?.type) {
                 "thought" -> MessageStatus.THINKING

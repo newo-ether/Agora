@@ -28,6 +28,7 @@ internal class RemoteViewModel(
     private val attachmentStore: RemoteAttachmentStore? = null,
     modelCatalogStore: RemoteModelCatalogStore? = null,
     notifications: RemoteTurnNotifications? = null,
+    formatRetry: (RemoteRetry) -> String? = { null },
     createClient: (String, String) -> FiloClient = { address, token -> FiloClient(address, token) },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(RemoteState())
@@ -56,7 +57,7 @@ internal class RemoteViewModel(
             request.imageIndex.toString())) {
             client.image(snapshot.session!!.id, request, store::persistStream)
         }
-    }, projectionDispatcher = projectionDispatcher)
+    }, projectionDispatcher = projectionDispatcher, formatRetry = formatRetry)
     private val historyMutation = kotlinx.coroutines.sync.Mutex()
     private fun payloadOwner(owner: String): String = state.value.takeIf { it.owner == owner }?.payloadOwner
         ?: throw CancellationException()
@@ -71,9 +72,7 @@ internal class RemoteViewModel(
         require(snapshot.payloadOwner == owner && snapshot.nodes.any { it.id == id && it.revision == revision })
         val activity = requireNotNull(clientFor(snapshot)).toolPayload(snapshot.session!!.id, id, revision)
         if (state.value.payloadOwner != owner) throw CancellationException()
-        return segment.copy(toolArgs = activity.arguments, remoteDetailRevision = null,
-            toolResult = activity.result.takeUnless { activity.state == "running" },
-            toolProgress = activity.result.takeIf { activity.state == "running" })
+        return segment.withRemoteToolContent(activity).copy(remoteDetailRevision = null)
     }
     suspend fun loadToolImage(payloadOwner: String, id: String, revision: String) =
         hydration.loadToolImage(payloadOwner, id, revision)

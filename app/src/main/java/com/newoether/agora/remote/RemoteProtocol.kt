@@ -47,8 +47,13 @@ internal data class RemoteMessage(
     val actions: RemoteMessageActions? = null,
     val modelName: String? = null,
     val tokenUsage: RemoteTokenUsage? = null,
+    val generationStatus: String? = null,
+    val errorCode: String? = null,
+    val retry: RemoteRetry? = null,
     @kotlinx.serialization.Transient val displayResult: Boolean = false,
 )
+@Serializable
+internal data class RemoteRetry(val attempt: Int, val maximum: Int)
 @Serializable
 internal data class RemoteArtifact(val name: String, val mime: String, val inlineLink: String? = null)
 @Serializable
@@ -57,6 +62,12 @@ internal data class RemoteActivity(
     val result: String? = null, val state: String? = null, val durationMs: Long? = null,
     val imagePath: String? = null,
     val deferred: Boolean = false,
+    val displayName: String? = null,
+    val target: String? = null,
+    val displayState: String? = null,
+    val progressFraction: Float? = null,
+    val resultText: String? = null,
+    val structuredResult: String? = null,
     @kotlinx.serialization.Transient
     val images: List<com.newoether.agora.model.ToolImageAttachment> = emptyList(),
 )

@@ -79,7 +79,7 @@ internal data class ToolDetailSearchResult(
 )
 
 internal fun Resources.toolDetailPresentation(segment: MessageSegment): ToolDetailPresentation {
-    if (segment.remoteToolSource != null) return remoteToolDetailPresentation(segment)
+    if (!segment.usesNativeToolPresentation) return remoteToolDetailPresentation(segment)
     val presentation = ToolPresentationResolver.resolve(segment)
     val body = toolDetailBody(presentation)
     val codeSource = codeArgumentSource(presentation)

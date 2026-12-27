@@ -83,6 +83,11 @@ internal fun RemoteOverlay(
             com.newoether.agora.tool.ToolImageStore(context, imageDirectory, prepareForModel = false),
             com.newoether.agora.remote.RemoteImageCache(imageDirectory),
             notifications = com.newoether.agora.remote.RemoteTurnNotifications(context),
+            formatRetry = { retry ->
+                if (retry.maximum == com.newoether.agora.api.GenerationRetries.UNLIMITED)
+                    context.getString(R.string.gen_retry_unbounded_attempt, retry.attempt)
+                else context.getString(R.string.generation_retry_attempt, retry.attempt, retry.maximum)
+            },
             attachmentStore = com.newoether.agora.remote.RemoteAttachmentStore(context),
             modelCatalogStore = com.newoether.agora.remote.RemoteModelCatalogStore(
                 File(context.noBackupFilesDir, "remote-model-catalogs.json")))

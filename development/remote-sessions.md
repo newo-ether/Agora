@@ -847,6 +847,18 @@ Refresh details by ID and revision. During a page handoff retain the last matchi
 content. A new tool at an old index must never retarget an open sheet. Large tool
 previews fetch the exact revision when the shared detail sheet expands.
 
+For Agora Desktop use the local built-in tool resolver, summary and detail sheet on
+both the preview and the fully loaded result. Pass display text and structured JSON
+separately from the text sent to the model. Keep the source and revision on the
+remote segment. Never interpret a tool as a local action or open a remote file path
+on the phone. Other adapters retain their own schemas.
+
+An interrupted or failed generation belongs to the last part of the reply, even
+when it has no answer text or ends with a successful tool. Use the shared chat
+status and error presentation, preserve partial answers, and localize retry
+counters on the phone. Completion wins over stale runtime activity. Compaction
+has its own lifecycle and must not emit an extra stopped reply.
+
 Message Info uses the originating model display label without applying local aliases
 or appending another provider. Use only reported per-message token counts and actual
 generation intervals on the hydrated body. A metadata stub is never a replacement
