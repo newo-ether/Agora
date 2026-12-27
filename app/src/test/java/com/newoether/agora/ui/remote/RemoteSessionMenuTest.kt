@@ -61,6 +61,24 @@ class RemoteSessionMenuTest {
         )
     }
 
+    @Test fun rowsWithoutAPathCenterTheTitleAndDropTheSubtitleSpace() {
+        state.value = state.value.copy(sessions = listOf(
+            session.copy(id = "empty", title = "Empty", cwd = ""),
+            session.copy(id = "space", title = "Spaces", cwd = "   "),
+            session,
+        ))
+        showScreen()
+        val rows = compose.onAllNodesWithTag("remote-session-row").fetchSemanticsNodes()
+        val title = compose.onNodeWithText("Empty", useUnmergedTree = true).fetchSemanticsNode()
+        val heights = rows.map { it.size.height }
+        org.junit.Assert.assertEquals(heights[0], heights[1])
+        org.junit.Assert.assertTrue(heights.toString(), heights[2] > heights[0])
+        org.junit.Assert.assertEquals(rows.first().boundsInRoot.center.y, title.boundsInRoot.center.y, 1f)
+        compose.onNodeWithText("   ", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText(session.cwd, useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithContentDescription(text(R.string.more)).assertCountEquals(3)
+    }
+
     @Test fun cliWithoutManagementGrantShowsOnlyDetailsAndStillOpensHistory() {
         selectCli(RemoteCapabilities(history = true))
         showScreen()

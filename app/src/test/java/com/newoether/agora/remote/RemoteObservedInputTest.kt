@@ -108,6 +108,70 @@ class RemoteObservedInputTest {
         }
     }
 
+    @Test fun sendMotionWaitsForTheProjectedUserAcrossEverySourceAndNeverReplays() = runTest {
+        val old = RemoteMessageNode("previous", "old", null, "assistant", 1, "r1", 1)
+        for (source in RemoteSource.entries) {
+            val base = initial()
+            val adapter = base.selectedAdapter.copy(id = source.id, family = source.family, origin = source.origin)
+            val state = MutableStateFlow(base.copy(
+                devices = listOf(base.devices.single().copy(adapters = listOf(adapter))),
+                adapterSelections = mapOf("device" to adapter.id), nodes = listOf(old),
+                messageGroups = projectRemoteTopology(listOf(old), null)))
+            val client = mockk<FiloClient>()
+            val queued = source.family == "claude"
+            coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers {
+                if (queued) RemoteSendReceipt(clientId = thirdArg(), kind = "submitted_observed", state = "submitted")
+                else RemoteSendReceipt("new", thirdArg(), messageId = "native")
+            }
+            val scroll = ScrollRequestCoordinator()
+            val submission = RemoteSubmission(backgroundScope, state, { client }, { _, _ -> true }, { 1 },
+                { true }, {}, null, scroll, { _, _, _ -> null }, {}, { false })
+            val owner = state.value.owner!!
+            submission.send()
+            runCurrent()
+            val attempt = state.value.attempts.getValue(owner)
+            assertEquals(source.id, RemoteDelivery.DELIVERED, attempt.delivery)
+            assertNull(source.id, scroll.request.value)
+            state.value = state.value.copy(drafts = mapOf(owner to "later"))
+            val observed = RemoteInputReceipt(attempt.clientId, "new", "native", "submitted_observed", "observed")
+            if (queued) submission.confirm(owner, attempt, listOf(observed))
+            assertNull(source.id, scroll.request.value)
+            val nodes = listOf(old, RemoteMessageNode("packet", "new", null, "user", 2, "r2", 9,
+                nativeId = "native", displayGroupId = "rendered"))
+            state.value = state.value.copy(nodes = nodes, messageGroups = projectRemoteTopology(nodes, null))
+            submission.confirm(owner, attempt)
+            val request = requireNotNull(scroll.request.value) { source.id }
+            assertEquals("rendered", request.targetMessageId)
+            assertEquals(owner, request.conversationId)
+            assertEquals("later", state.value.drafts[owner])
+            scroll.complete(request.id)
+            submission.confirm(owner, attempt, listOf(observed))
+            assertNull(source.id, scroll.request.value)
+        }
+    }
+
+    @Test fun navigationCancelsDelayedSendMotionEvenWhenReturningToSameOwner() = runTest {
+        val state = MutableStateFlow(initial())
+        val client = mockk<FiloClient>()
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers {
+            RemoteSendReceipt(clientId = thirdArg(), kind = "submitted_observed", state = "submitted")
+        }
+        val scroll = ScrollRequestCoordinator()
+        var selection = 1L
+        val submission = RemoteSubmission(backgroundScope, state, { client }, { _, _ -> true }, { selection },
+            { true }, {}, null, scroll, { _, _, _ -> null }, {}, { false })
+        val owner = state.value.owner!!
+        submission.send()
+        runCurrent()
+        val attempt = state.value.attempts.getValue(owner)
+        selection += 2
+        val nodes = listOf(RemoteMessageNode("absorbed", "turn", attempt.clientId, "user", 2, "r2", 9))
+        state.value = state.value.copy(nodes = nodes, messageGroups = projectRemoteTopology(nodes, null))
+        submission.confirm(owner, attempt)
+        assertNull(scroll.request.value)
+        assertEquals(RemoteDelivery.DELIVERED, state.value.attempts.getValue(owner).delivery)
+    }
+
     @Test fun submittedSettlesAsDeliveredAndClearsOnlyTheUnchangedDraft() = runTest {
         for (editDraft in listOf(false, true)) {
             val state = MutableStateFlow(initial())

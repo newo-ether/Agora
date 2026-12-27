@@ -265,6 +265,7 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                             val actionsEnabled = current && active && !displayed.controlling
                                             val capabilities = displayed.capabilitiesFor(session)
                                             val archived = session.status == "archived"
+                                            val directory = session.displayDirectory().takeIf { it.isNotBlank() }
                                             var showMenu by remember(archived, capabilities.rename, capabilities.archive) {
                                                 mutableStateOf(false)
                                             }
@@ -282,8 +283,9 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                     forward = true; focus.clearFocus(); vm.selectSession(session)
                                                 },
                                                 headlineContent = { Text(session.displayTitle(stringResource(R.string.new_chat)), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                                supportingContent = { Text(session.displayDirectory(),
-                                                    maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                                supportingContent = if (directory == null) null else {
+                                                    { Text(directory, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                                },
                                                 leadingContent = { Icon(Icons.Rounded.ChatBubbleOutline, null) },
                                                 trailingContent = {
                                                     // Fixed-height action area: rows keep one height with or without a menu button.

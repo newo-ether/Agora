@@ -339,6 +339,10 @@ source/native scope. Outgoing transitions cannot overwrite the current page's re
 Local drawer rows already use the eager ViewModel snapshot and retained drawer composition;
 no second local cache or scroll owner is introduced.
 
+Across sources, a missing or whitespace-only working directory omits the entire
+supporting slot. Center the title against the icon and More action using the standard
+single-line SettingsItem padding. Keep the two-line title limit and real paths intact.
+
 Every Codex Desktop session has a More menu. Info uses the shared Message Info dialog style and
 shows only the selectable display title and nonblank working directory, including for read-only
 sessions. Use the same Windows path display as the session row and omit the session ID.
@@ -558,7 +562,9 @@ unrelated receipt or an off-page text match cannot acknowledge a send. Native
 `completedTurnId` survives executor retirement in runtime and catalog statuses.
 `notLoaded` alone cannot settle a turn or clear a pending Stop. Client-ID confirmation clears only unchanged
 submitted text, after the original Busy acknowledgement, and emits one original animated
-scroll. Navigation and repeated reconciliation cannot duplicate it.
+scroll. Queue admission alone never targets a previous answer. Wait for the matching
+projected user row, or a bounded page ending in that confirmed turn when the user
+row is already off-page. Navigation and repeated reconciliation cannot duplicate it.
 
 ## New Chat, models and settings
 
