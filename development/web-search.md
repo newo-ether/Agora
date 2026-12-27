@@ -11,16 +11,15 @@ Agora has two distinct capabilities:
 
 - Generic Web Search is a tool executed by `WebSearchToolProvider` using the provider selected on
   the Web Search settings page. Its DeepSeek provider uses DeepSeek's standalone Search API with
-  its own configured search key and works regardless of the selected chat model.
+  its own key by default and works regardless of the selected chat model.
 - Native provider-hosted search uses the selected model provider's transport.
   OpenAI, ChatGPT Account and compatible Responses endpoints use `web_search`.
   DeepSeek and DeepSeek Account use `deepseek_web_search`. Gemini uses Google Search grounding.
 
 Native provider-hosted search is not a generic Web Search provider. It must not gain a second
 standalone provider row, credential, base URL, request adapter, or compatibility path.
-The native DeepSeek server tool and the generic DeepSeek Search API provider remain separate
-capabilities: native search stays scoped to DeepSeek transports, while generic search never
-executes the server tool or reuses DeepSeek model credentials.
+Native DeepSeek server tools and the generic DeepSeek Search API remain separate.
+The generic tool calls the standalone endpoint even when the user opts in to sharing a key.
 
 ### DeepSeek Chat Completions
 
@@ -55,9 +54,11 @@ DeepSeek uses the standalone Search API (`POST https://api.deepseek.com/v1/tools
 the Web Search `Authorization: Bearer` key, sends `query` and the clamped `count`, and maps
 `results` in order up to the configured count. `summary` supplies the model-facing `description`
 (or `snippet` when summary is absent); `snippet` remains available for display. A missing key
-fails through the provider-specific `no_api_key` path. Generic DeepSeek search must never reuse
-DeepSeek or DeepSeek Account model-provider credentials, tokens, base URLs, or service-tier
-settings.
+fails through the provider-specific `no_api_key` path. The DeepSeek row can opt in to
+using the active DeepSeek API key from Provider settings, or its sole key when there is
+no active ID. Resolve this at request admission. Never use DeepSeek Account credentials,
+an unrelated provider, another base URL or a service tier. Preserve the dedicated key
+when reuse is on. A missing or ambiguous selection must not silently switch credentials.
 
 OpenAI must not appear in the generic provider set, provider dialog, API-key settings surface,
 localized provider resources, or `WebSearchToolProvider` transport/normalization branches.

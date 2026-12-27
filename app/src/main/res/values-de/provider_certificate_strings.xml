@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="provider_user_ca">Nutzerzertifikate zulassen</string>
-    <string name="provider_user_ca_desc">Nur bei diesem Anbieter dürfen in Android selbst installierte Zertifizierungsstellen %1$s bestätigen. Ein vertrauenswürdiger Proxy kann deine Anfragen lesen.</string>
-    <string name="provider_user_ca_requires_https">Gib eine HTTPS-Adresse ohne Anmeldedaten ein, um diese Option zu aktivieren.</string>
+    <string name="provider_user_ca_desc">Bei HTTPS-Anfragen an alle Modellanbieter den unter Android vom Nutzer installierten Zertifizierungsstellen vertrauen. Ein vertrauenswürdiger Proxy kann Anfragen lesen.</string>
 </resources>

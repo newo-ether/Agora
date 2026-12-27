@@ -46,6 +46,8 @@ internal val OPENAI_RESPONSES_API_ENABLED = booleanPreferencesKey("openai_respon
 internal val REPLAY_REASONING_IN_HISTORY = booleanPreferencesKey("replay_reasoning_in_history")
 internal val ANTHROPIC_CACHE_ENABLED = booleanPreferencesKey("anthropic_cache_enabled")
 internal val ANTHROPIC_CACHE_TTL = stringPreferencesKey("anthropic_cache_ttl")
+internal val TRUST_USER_CERTIFICATES = booleanPreferencesKey("trust_user_certificates")
+// Legacy per-service approvals are ignored. Never expand individual grants automatically.
 internal val PROVIDER_USER_CA_HOSTS = stringPreferencesKey("provider_user_ca_hosts")
 internal val PROVIDER_BASE_URLS = stringPreferencesKey("provider_base_urls")
 internal val CUSTOM_ENDPOINT_RESOLUTIONS_JSON = stringPreferencesKey("custom_endpoint_resolutions_json")

@@ -9,7 +9,7 @@ import com.newoether.agora.model.ModelConstants as Constants
 class GroqProvider : BaseOpenAiProvider() {
     override val name: String = Constants.PROVIDER_GROQ
     override val thinkingProviderFamily = ThinkingProviderFamily.GROQ
-    override val defaultBaseUrl: String = "https://api.groq.com/openai/v1"
+    override val defaultBaseUrl: String = com.newoether.agora.api.ModelServiceUrls.GROQ
 
     /**
      * Groq's `reasoning_effort` accepts low/medium/high, plus none/default on the models documented

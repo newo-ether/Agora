@@ -24,4 +24,6 @@
     <string name="gen_retry_timeout">網路逾時</string>
     <string name="gen_retry_interrupted">回應中斷或無法解析</string>
     <string name="gen_retry_upstream">服務供應商的其他暫時性錯誤</string>
+    <string name="gen_retry_unlimited">不限</string>
+    <string name="gen_retry_unbounded_attempt">重試 %1$d/∞</string>
 </resources>

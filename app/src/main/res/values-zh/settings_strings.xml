@@ -183,8 +183,8 @@
     <string name="default_thinking">默认思考</string>
     <string name="gen_thinking_enabled">思考</string>
     <string name="gen_thinking_enabled_desc">启用模型思考/推理能力</string>
-    <string name="replay_reasoning_in_history">历史中回放思考</string>
-    <string name="replay_reasoning_in_history_desc">每条助手消息都发送 reasoning_content；要求该字段的模型可接受空值</string>
+    <string name="replay_reasoning_in_history">回传历史推理内容</string>
+    <string name="replay_reasoning_in_history_desc">仅在接口要求 reasoning_content 时开启。发送历史回复时会附上已保存的推理内容，未保存时传空字符串。</string>
     <string name="attachments_group_title">附件</string>
     <string name="attachment_sandbox_link">沙箱文件链接</string>
     <string name="attachment_sandbox_link_desc">可用时将文件以沙箱链接附着，不可用时自动改为内嵌内容；关闭则始终内嵌</string>
@@ -629,4 +629,5 @@
     <string name="delivery_embed_video">模型只会看到抽取的画面，不含音频，预计占用 %1$d 个 token。</string>
     <string name="delivery_vision">当前模型需要视觉支持。请添加视觉组件或切换模型。</string>
     <string name="delivery_failed">修改失败，请重试或重新添加原件。</string>
+    <string name="generation_api_compatibility">API 兼容性</string>
 </resources>

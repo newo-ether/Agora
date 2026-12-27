@@ -49,8 +49,8 @@ private fun GenerationContext.narrowPermissions(restrictions: List<GenerationCon
         sandboxSharedStorageEnabled = allowed { it.sandboxSharedStorageEnabled },
         imageTranscriptionEnabled = allowed { it.imageTranscriptionEnabled },
         // Filter the chosen capabilities, never borrow another input's connection or credentials.
-        shellDevices = shellDevices.filter { chosen ->
-            restrictions.all { ctx -> ctx.shellDevices.any { chosen.sameServer(it) } }
+        shellDevices = enabledShellDevices.filter { chosen ->
+            restrictions.all { ctx -> ctx.enabledShellDevices.any { chosen.sameServer(it) } }
         },
         // Web provider/keys, image/transcription models and execution policy remain chosen-owned.
     )

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="provider_user_ca">Доверять пользовательским сертификатам</string>
-    <string name="provider_user_ca_desc">Только для этого поставщика разрешить проверку %1$s с помощью центров сертификации, добавленных пользователем в Android. Доверенный прокси может читать ваши запросы.</string>
-    <string name="provider_user_ca_requires_https">Для включения укажите HTTPS-адрес без имени пользователя и пароля.</string>
+    <string name="provider_user_ca_desc">Доверять центрам сертификации, установленным пользователем Android, при HTTPS-запросах ко всем поставщикам моделей. Доверенный прокси может читать запросы.</string>
 </resources>

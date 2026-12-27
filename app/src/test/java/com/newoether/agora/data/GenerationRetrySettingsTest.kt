@@ -30,6 +30,19 @@ class GenerationRetrySettingsTest {
     }
 
     @Test
+    fun unlimitedRoundTripsSeparatelyFromDisabledAndMalformedValues() = runTest {
+        withImageQualityTestSettings { manager, _ ->
+            manager.editGenerationRetries { it.copy(count = GenerationRetries.UNLIMITED) }
+            val saved = manager.generationRetries.first().toSettingsJson()
+            manager.editGenerationRetries { it.copy(count = 0) }
+            manager.restoreGenerationRetries(saved)
+            assertEquals(GenerationRetries.UNLIMITED, manager.generationRetries.first().count)
+            manager.restoreGenerationRetries(Json.parseToJsonElement("""{"count":-2}"""))
+            assertEquals(GenerationRetries.DEFAULT_COUNT, manager.generationRetries.first().count)
+        }
+    }
+
+    @Test
     fun boundedValuesAndUnknownConditionsAreSafe() = runTest {
         withImageQualityTestSettings { manager, _ ->
             manager.restoreGenerationRetries(Json.parseToJsonElement(

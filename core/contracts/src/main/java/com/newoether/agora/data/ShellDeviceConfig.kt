@@ -26,5 +26,7 @@ data class ShellDeviceConfig(
     val sshKeyPassphrase: String = "",
     // Pinned SSH host key (base64 of the server public-key blob). Blank = not yet
     // pinned (trust-on-first-use); once set, connections must match or are rejected.
-    val sshHostKey: String = ""
+    val sshHostKey: String = "",
+    // Older devices were always available when Shell was on.
+    val enabled: Boolean = true,
 )

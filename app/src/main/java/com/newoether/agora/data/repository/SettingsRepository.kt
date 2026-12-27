@@ -42,6 +42,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import com.newoether.agora.data.generationRetries
 import com.newoether.agora.data.providerCertificates
+import com.newoether.agora.data.resolvedWebSearchKeys
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -163,7 +164,7 @@ class SettingsRepository(
     val appLanguage: StateFlow<String> = publication.hot(settingsManager.appLanguage, "system")
     val webSearchEnabled: StateFlow<Boolean> = publication.hot(settingsManager.webSearchEnabled, false)
     val webSearchProvider: StateFlow<String> = publication.hot(settingsManager.webSearchProvider, "exa")
-    val webSearchApiKeys: StateFlow<Map<String, String>> = publication.hot(settingsManager.webSearchApiKeys, emptyMap())
+    val webSearchApiKeys: StateFlow<Map<String, String>> = publication.hot(settingsManager.resolvedWebSearchKeys, emptyMap())
     val webSearchNumResults: StateFlow<Int> = publication.hot(settingsManager.webSearchNumResults, 5)
     val webSearchBaseUrl: StateFlow<String> = publication.hot(settingsManager.webSearchBaseUrl, "")
     val imageQuality = publication.hot(settingsManager.imageQuality.settings, com.newoether.agora.data.ImageQualitySettings())
@@ -500,6 +501,8 @@ class SettingsRepository(
     fun removeImageTranscriptionModel(model: String) = scope.launch { settingsManager.saveImageTranscriptionEnabledModels(imageTranscriptionEnabledModels.value - model) }
 
     // Shell devices
+    fun setShellDeviceEnabled(deviceId: String, enabled: Boolean, onResult: (Boolean) -> Unit) =
+        persistShellDeviceEnabled(deviceId, enabled, onResult)
     fun removeShellDevice(deviceId: String) = scope.launch { settingsManager.shellDeviceStore.remove(deviceId) }
     fun removeMcpServer(serverId: String) =
         scope.launch { settingsManager.saveMcpServers(mcpServers.value.filter { it.id != serverId }) }

@@ -24,4 +24,6 @@
     <string name="gen_retry_timeout">انتهت مهلة الشبكة</string>
     <string name="gen_retry_interrupted">انقطع الرد أو تعذرت قراءته</string>
     <string name="gen_retry_upstream">أخطاء مؤقتة أخرى لدى المزوّد</string>
+    <string name="gen_retry_unlimited">غير محدود</string>
+    <string name="gen_retry_unbounded_attempt">إعادة المحاولة %1$d/∞</string>
 </resources>

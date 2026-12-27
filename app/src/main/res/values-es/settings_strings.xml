@@ -170,8 +170,8 @@
     <string name="default_thinking">Razonamiento predeterminado</string>
     <string name="gen_thinking_enabled">Razonamiento</string>
     <string name="gen_thinking_enabled_desc">Activa la capacidad de razonamiento del modelo</string>
-    <string name="replay_reasoning_in_history">Repetir razonamiento en el historial</string>
-    <string name="replay_reasoning_in_history_desc">Enviar reasoning_content en cada mensaje del asistente; los modelos que exigen el campo aceptan un valor vacío</string>
+    <string name="replay_reasoning_in_history">Enviar el razonamiento anterior</string>
+    <string name="replay_reasoning_in_history_desc">Actívalo solo si la API exige reasoning_content. Adjunta a cada respuesta anterior el razonamiento guardado o una cadena vacía.</string>
     <string name="attachments_group_title">Archivos adjuntos</string>
     <string name="attachment_sandbox_link">Enlaces de archivos al sandbox</string>
     <string name="attachment_sandbox_link_desc">Adjunta archivos como enlaces del sandbox cuando esté disponible; si no, incrusta su contenido; desactivado: incrustar siempre</string>
@@ -612,4 +612,5 @@
     <string name="delivery_embed_video">El modelo ve fotogramas sin audio (unos %1$d tokens).</string>
     <string name="delivery_vision">Añade un proyector visual o cambia de modelo.</string>
     <string name="delivery_failed">Error al cambiar. Inténtalo de nuevo o vuelve a añadir el original.</string>
+    <string name="generation_api_compatibility">Compatibilidad con la API</string>
 </resources>

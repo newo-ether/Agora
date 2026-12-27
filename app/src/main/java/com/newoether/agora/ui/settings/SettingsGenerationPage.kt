@@ -102,32 +102,6 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 showHeader = false,
                                 animateSections = true
                             )
-                        },
-                        {
-                            SettingsItem(
-                                headlineContent = {
-                                    Text(stringResource(R.string.replay_reasoning_in_history))
-                                },
-                                supportingContent = {
-                                    Text(stringResource(R.string.replay_reasoning_in_history_desc))
-                                },
-                                leadingContent = {
-                                    Icon(
-                                        painterResource(id = R.drawable.neurology_24),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                },
-                                trailingContent = {
-                                    Switch(
-                                        checked = replayReasoningInHistory,
-                                        onCheckedChange = { viewModel.settings.setReplayReasoningInHistory(it) }
-                                    )
-                                },
-                                modifier = Modifier.clickable {
-                                    viewModel.settings.setReplayReasoningInHistory(!replayReasoningInHistory)
-                                }
-                            )
                         }
                     )
                 )
@@ -263,6 +237,38 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     onModeChange = { viewModel.settings.updateImageQuality(mode = it) },
                     onMaxLongEdgeChange = { viewModel.settings.updateImageQuality(customMaxLongEdge = it) },
                     onJpegQualityChange = { viewModel.settings.updateImageQuality(customJpegQuality = it) },
+                )
+
+                SettingsGroup(
+                    title = stringResource(R.string.generation_api_compatibility),
+                    items = listOf(
+                        {
+                            SettingsItem(
+                                headlineContent = {
+                                    Text(stringResource(R.string.replay_reasoning_in_history))
+                                },
+                                supportingContent = {
+                                    Text(stringResource(R.string.replay_reasoning_in_history_desc))
+                                },
+                                leadingContent = {
+                                    Icon(
+                                        painterResource(id = R.drawable.neurology_24),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                },
+                                trailingContent = {
+                                    Switch(
+                                        checked = replayReasoningInHistory,
+                                        onCheckedChange = { viewModel.settings.setReplayReasoningInHistory(it) }
+                                    )
+                                },
+                                modifier = Modifier.clickable {
+                                    viewModel.settings.setReplayReasoningInHistory(!replayReasoningInHistory)
+                                }
+                            )
+                        }
+                    )
                 )
             }
 

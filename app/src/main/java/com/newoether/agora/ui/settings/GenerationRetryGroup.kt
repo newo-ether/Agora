@@ -11,23 +11,15 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.api.GenerationRetries
 import com.newoether.agora.api.RetryCondition
-import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
-import com.newoether.agora.ui.components.sheetOptionClickable
-import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet
-
-private val counts = (0..GenerationRetries.MAX_COUNT).toList()
 
 @Composable
 internal fun GenerationRetryGroup(
@@ -41,11 +33,17 @@ internal fun GenerationRetryGroup(
             {
                 SettingsPresetSlider(
                     persistedValue = options.count,
-                    presets = counts,
+                    presets = GenerationRetries.countPresets,
                     icon = Icons.Rounded.Refresh,
                     title = stringResource(R.string.gen_retry_count),
                     description = stringResource(R.string.gen_retry_count_desc),
-                    label = { if (it == 0) stringResource(R.string.gen_retry_off) else it.toString() },
+                    label = {
+                        when (it) {
+                            0 -> stringResource(R.string.gen_retry_off)
+                            GenerationRetries.UNLIMITED -> stringResource(R.string.gen_retry_unlimited)
+                            else -> it.toString()
+                        }
+                    },
                     onValueChange = { count -> onChange { it.copy(count = count) } },
                 )
             },
@@ -87,7 +85,7 @@ internal fun GenerationRetryGroup(
         ),
     )
     if (showConditions) {
-        RetryConditionSheet(
+        RetryConditionDialog(
             selected = options.conditions,
             onChange = { change -> onChange { it.copy(conditions = change(it.conditions)) } },
             onDismiss = { showConditions = false },
@@ -95,65 +93,54 @@ internal fun GenerationRetryGroup(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RetryConditionSheet(
+private fun RetryConditionDialog(
     selected: Set<RetryCondition>,
     onChange: ((Set<RetryCondition>) -> Set<RetryCondition>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    MotionAwareModalBottomSheet(
+    val all = selected.size == RetryCondition.entries.size
+    AlertDialog(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        DialogWindowEdgeToEdge()
-        val all = selected.size == RetryCondition.entries.size
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.gen_retry_conditions),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
+        title = { Text(stringResource(R.string.gen_retry_conditions)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                RetryCondition.entries.forEach { condition ->
+                    val checked = condition in selected
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .toggleable(value = checked, role = Role.Checkbox) {
+                                onChange { current ->
+                                    if (condition in current) current - condition else current + condition
+                                }
+                            }
+                            .heightIn(min = 48.dp)
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        condition.httpCode?.let { code ->
+                            Text(code.toString(), modifier = Modifier.widthIn(min = 32.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold)
+                        }
+                        Text(stringResource(condition.label()), Modifier.weight(1f))
+                        Checkbox(checked, onCheckedChange = null)
+                    }
+                    if (condition == RetryCondition.OVERLOADED) {
+                        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    }
+                }
+            }
+        },
+        dismissButton = {
             TextButton(onClick = { onChange { if (all) emptySet() else RetryCondition.all } }) {
                 Text(stringResource(if (all) R.string.deselect_all else R.string.select_all))
             }
-        }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            RetryCondition.entries.forEach { condition ->
-                val checked = condition in selected
-                SettingsItem(
-                    headlineContent = { Text(stringResource(condition.label())) },
-                    leadingContent = condition.httpCode?.let { code ->
-                        @Composable {
-                            Text(
-                                code.toString(), modifier = Modifier.widthIn(min = 36.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    },
-                    trailingContent = { Checkbox(checked, onCheckedChange = null) },
-                    startPadding = SETTINGS_ITEM_SHEET_PADDING,
-                    endPadding = SETTINGS_ITEM_SHEET_PADDING,
-                    modifier = Modifier
-                        .sheetOptionClickable(role = Role.Checkbox) {
-                            onChange { current -> if (condition in current) current - condition else current + condition }
-                        }
-                        .semantics { toggleableState = ToggleableState(checked) },
-                )
-                if (condition == RetryCondition.OVERLOADED) {
-                    HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+    )
 }
 
 private fun RetryCondition.label() = when (this) {

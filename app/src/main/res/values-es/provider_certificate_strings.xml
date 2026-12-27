@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="provider_user_ca">Confiar en certificados de usuario</string>
-    <string name="provider_user_ca_desc">Solo para este proveedor, permite que las CA que instalaste en Android verifiquen %1$s. Un proxy de confianza puede leer tus solicitudes.</string>
-    <string name="provider_user_ca_requires_https">Introduce una dirección HTTPS sin credenciales para activar esta opción.</string>
+    <string name="provider_user_ca_desc">Confiar en las CA instaladas por el usuario en Android para las solicitudes HTTPS a todos los proveedores de modelos. Un proxy de confianza puede leer las solicitudes.</string>
 </resources>

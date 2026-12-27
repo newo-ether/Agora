@@ -24,4 +24,6 @@
     <string name="gen_retry_timeout">Network Timeout</string>
     <string name="gen_retry_interrupted">Interrupted or Unreadable Response</string>
     <string name="gen_retry_upstream">Other Temporary Provider Errors</string>
+    <string name="gen_retry_unlimited">Unlimited</string>
+    <string name="gen_retry_unbounded_attempt">Retrying %1$d/∞</string>
 </resources>

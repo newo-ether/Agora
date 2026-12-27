@@ -23,3 +23,16 @@ internal fun SettingsRepository.persistShellDevice(
     // Consumer failures must not be reclassified as storage errors or delivered twice.
     onResult(saved)
 }
+
+internal fun SettingsRepository.persistShellDeviceEnabled(
+    id: String, enabled: Boolean, onResult: (Boolean) -> Unit,
+) = scope.launch {
+    val saved = try {
+        settingsManager.shellDeviceStore.setEnabled(id, enabled)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
+    }
+    onResult(saved)
+}

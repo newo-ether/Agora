@@ -25,6 +25,17 @@ class GenerationRetryPlanTest {
     }
 
     @Test
+    fun unlimitedNeverOverflowsOrRelaxesHardFailures() {
+        val plan = GenerationRetryPlan(GenerationRetries(GenerationRetries.UNLIMITED))
+        assertTrue(plan.canAttemptAfter(Int.MAX_VALUE))
+        assertEquals(Int.MAX_VALUE, plan.nextAttempt(Int.MAX_VALUE))
+        assertEquals(30_000L, plan.delayMillis(Int.MAX_VALUE))
+        assertEquals(60_000L, plan.delayMillis(11, "60"))
+        assertFalse(plan.allowsHttp(401, "timeout", setOf(401)))
+        assertFalse(GenerationRetryPlan(GenerationRetries(0)).canAttemptAfter(1))
+    }
+
+    @Test
     fun selectingAllNeverOverridesHardFailuresAndSelectingNoneNeverReplays() {
         val all = GenerationRetryPlan(GenerationRetries())
         val none = GenerationRetryPlan(GenerationRetries(conditions = emptySet()))

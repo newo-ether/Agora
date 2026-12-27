@@ -170,8 +170,8 @@
     <string name="default_thinking">Standard-Nachdenken</string>
     <string name="gen_thinking_enabled">Nachdenken</string>
     <string name="gen_thinking_enabled_desc">Nachdenk-/Reasoning-Fähigkeit des Modells aktivieren</string>
-    <string name="replay_reasoning_in_history">Reasoning im Verlauf wiederholen</string>
-    <string name="replay_reasoning_in_history_desc">reasoning_content bei jeder Assistenten-Nachricht senden; Modelle, die das Feld verlangen, akzeptieren einen leeren Wert</string>
+    <string name="replay_reasoning_in_history">Frühere Gedankengänge senden</string>
+    <string name="replay_reasoning_in_history_desc">Nur aktivieren, wenn die API reasoning_content verlangt. Sendet zu früheren Antworten die gespeicherten Gedankengänge oder eine leere Zeichenfolge.</string>
     <string name="attachments_group_title">Anhänge</string>
     <string name="attachment_sandbox_link">Sandbox-Dateilinks</string>
     <string name="attachment_sandbox_link_desc">Dateien als Sandbox-Links anhängen, wenn verfügbar, sonst Inhalt einbetten; aus: immer einbetten</string>
@@ -612,4 +612,5 @@
     <string name="delivery_embed_video">Das Modell sieht einzelne Bilder ohne Ton (ca. %1$d Tokens).</string>
     <string name="delivery_vision">Vision-Projektor hinzufügen oder Modell wechseln.</string>
     <string name="delivery_failed">Änderung fehlgeschlagen. Erneut versuchen oder Original neu hinzufügen.</string>
+    <string name="generation_api_compatibility">API-Kompatibilität</string>
 </resources>

@@ -24,4 +24,6 @@
     <string name="gen_retry_timeout">Истекло время ожидания сети</string>
     <string name="gen_retry_interrupted">Ответ прерван или не читается</string>
     <string name="gen_retry_upstream">Другие временные ошибки поставщика</string>
+    <string name="gen_retry_unlimited">Без ограничений</string>
+    <string name="gen_retry_unbounded_attempt">Повтор %1$d/∞</string>
 </resources>

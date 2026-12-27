@@ -17,7 +17,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 private fun retryOptions(count: Int?, cooldown: Int?, conditions: Set<String>?) = GenerationRetries(
-    count = count?.takeIf { it in 0..GenerationRetries.MAX_COUNT } ?: GenerationRetries.DEFAULT_COUNT,
+    count = count?.takeIf { it in GenerationRetries.countPresets } ?: GenerationRetries.DEFAULT_COUNT,
     cooldownSeconds = cooldown?.takeIf { it in GenerationRetries.cooldownPresets } ?: 0,
     conditions = if (conditions == null) RetryCondition.all
         else RetryCondition.entries.filterTo(mutableSetOf()) { it.id in conditions },
@@ -30,7 +30,7 @@ private fun Preferences.retries() = retryOptions(
 internal val SettingsManager.generationRetries
     get() = context.dataStore.data.map { it.retries() }.distinctUntilChanged()
 
-/** Apply each gesture to the latest committed set, including rapid selections in the sheet. */
+/** Apply each gesture to the latest committed set, including rapid selections in the dialog. */
 internal suspend fun SettingsManager.editGenerationRetries(change: (GenerationRetries) -> GenerationRetries) {
     context.dataStore.edit { prefs ->
         val options = change(prefs.retries())

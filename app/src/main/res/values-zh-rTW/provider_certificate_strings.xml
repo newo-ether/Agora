@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="provider_user_ca">信任使用者憑證</string>
-    <string name="provider_user_ca_desc">僅允許此服務供應商使用 Android 使用者安裝的 CA 驗證 %1$s。受信任的代理伺服器可讀取請求內容。</string>
-    <string name="provider_user_ca_requires_https">請先輸入不含使用者名稱和密碼的 HTTPS 位址。</string>
+    <string name="provider_user_ca_desc">允許所有模型服務商的 HTTPS 請求信任 Android 使用者安裝的 CA 憑證。受信任的代理伺服器可讀取請求內容。</string>
 </resources>

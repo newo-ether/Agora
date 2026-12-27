@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="provider_user_ca">ユーザー証明書を信頼</string>
-    <string name="provider_user_ca_desc">このプロバイダーに限り、Android にユーザーが追加した CA で %1$s を検証します。信頼したプロキシはリクエストを読み取れます。</string>
-    <string name="provider_user_ca_requires_https">ユーザー名とパスワードを含まない HTTPS アドレスを入力してください。</string>
+    <string name="provider_user_ca_desc">すべてのモデルプロバイダーへの HTTPS 通信で、Android にユーザーがインストールした CA 証明書を信頼します。信頼されたプロキシはリクエストを読み取れます。</string>
 </resources>

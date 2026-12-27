@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
@@ -54,6 +56,7 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     var deleteTarget by remember { mutableStateOf<ShellDeviceConfig?>(null) }
     var showSandboxMgmt by remember { mutableStateOf(false) }
     var sandboxEntryCount by remember { mutableIntStateOf(0) }
+    val saveFailure = stringResource(R.string.img_save_failed)
     val pageActive = LocalSettingsScrollRetentionActive.current
     val latestPageActive by rememberUpdatedState(pageActive)
     fun ownsDeviceList() = latestPageActive && editorRoute == null && !showSandboxMgmt
@@ -171,6 +174,13 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                     ShellDeviceRow(
                                                         device = device,
                                                         active = ownsDeviceList(),
+                                                        onEnabledChange = { value ->
+                                                            if (ownsDeviceList()) {
+                                                                viewModel.settings.setShellDeviceEnabled(device.id, value) {
+                                                                    if (!it) viewModel.emitSnackbar(saveFailure)
+                                                                }
+                                                            }
+                                                        },
                                                         onEdit = {
                                                             if (ownsDeviceList()) editorRoute = ShellDeviceEditorRoute(device, isNew = false)
                                                         },
@@ -230,6 +240,7 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 private fun ShellDeviceRow(
     device: ShellDeviceConfig,
     active: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -269,31 +280,40 @@ private fun ShellDeviceRow(
         }) else null,
         leadingContent = { Icon(Icons.Rounded.Devices, null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = {
-            Box(Modifier.testTag("shell-device-menu-anchor:${device.id}")) {
-                IconButton(
-                    onClick = { if (active) menuExpanded = true },
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(
+                    checked = device.enabled,
                     enabled = active,
-                    modifier = Modifier.testTag("shell-device-menu:${device.id}"),
-                ) {
-                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.options), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                AgoraDropdownMenu(
-                    expanded = active && menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                    modifier = Modifier.testTag("shell-device-dropdown:${device.id}"),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    tonalElevation = 16.dp,
-                ) {
-                    AgoraDropdownMenuItem(
-                        text = { Text(stringResource(R.string.edit)) },
-                        leadingIcon = { Icon(Icons.Rounded.Edit, null) },
-                        onClick = { if (active) { menuExpanded = false; onEdit() } },
-                    )
-                    AgoraDropdownMenuItem(
-                        text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                        onClick = { if (active) { menuExpanded = false; onDelete() } },
-                    )
+                    onCheckedChange = onEnabledChange,
+                    modifier = Modifier.testTag("shell-device-enabled:${device.id}")
+                        .semantics { contentDescription = device.name },
+                )
+                Box(Modifier.testTag("shell-device-menu-anchor:${device.id}")) {
+                    IconButton(
+                        onClick = { if (active) menuExpanded = true },
+                        enabled = active,
+                        modifier = Modifier.testTag("shell-device-menu:${device.id}"),
+                    ) {
+                        Icon(Icons.Rounded.MoreVert, stringResource(R.string.options), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    AgoraDropdownMenu(
+                        expanded = active && menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        modifier = Modifier.testTag("shell-device-dropdown:${device.id}"),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        tonalElevation = 16.dp,
+                    ) {
+                        AgoraDropdownMenuItem(
+                            text = { Text(stringResource(R.string.edit)) },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                            onClick = { if (active) { menuExpanded = false; onEdit() } },
+                        )
+                        AgoraDropdownMenuItem(
+                            text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                            onClick = { if (active) { menuExpanded = false; onDelete() } },
+                        )
+                    }
                 }
             }
         },

@@ -11,7 +11,11 @@ internal class GenerationRetryPlan(
     private val automaticDelay: (Int) -> Long = ProviderRetryPolicy::delayMillis,
 ) {
     val limit = preferences.count
-    val maxAttempts = limit + 1
+    val maxAttempts = if (limit == GenerationRetries.UNLIMITED) null else limit + 1
+
+    fun canAttemptAfter(attempt: Int) = maxAttempts == null || attempt < maxAttempts
+
+    fun nextAttempt(attempt: Int) = if (attempt == Int.MAX_VALUE) attempt else attempt + 1
 
     fun delayMillis(attempt: Int, retryAfter: String? = null): Long {
         val fixed = preferences.cooldownSeconds

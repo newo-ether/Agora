@@ -13,7 +13,19 @@ import com.newoether.agora.util.Constants
  *   defaults cannot come from provider classes and are owned here instead.
  */
 object ProviderDefaults {
-    const val OPENAI_BASE_URL = "https://api.openai.com/v1"
+    const val OPENAI_BASE_URL = ModelServiceUrls.OPENAI
+
+    fun modelBaseUrl(name: String): String? = when (name) {
+        Constants.PROVIDER_ANTHROPIC -> ModelServiceUrls.ANTHROPIC
+        Constants.PROVIDER_GOOGLE -> ModelServiceUrls.GOOGLE
+        Constants.PROVIDER_OPENAI -> ModelServiceUrls.OPENAI
+        Constants.PROVIDER_OPEN_ROUTER -> ModelServiceUrls.OPEN_ROUTER
+        Constants.PROVIDER_OPENCODE_GO -> ModelServiceUrls.OPENCODE_GO
+        Constants.PROVIDER_GROQ -> ModelServiceUrls.GROQ
+        Constants.PROVIDER_QWEN -> ModelServiceUrls.QWEN
+        Constants.PROVIDER_DEEPSEEK -> ModelServiceUrls.DEEPSEEK
+        else -> null
+    }
 
     /** Providers whose embedding APIs follow the OpenAI compatibility contract. */
     fun isOpenAiCompatibleEmbedding(name: String): Boolean =
@@ -26,7 +38,7 @@ object ProviderDefaults {
     fun embeddingBaseUrl(provider: String): String = when (provider.lowercase()) {
         "openai" -> OPENAI_BASE_URL
         "mistral" -> "https://api.mistral.ai/v1"
-        "open router", "openrouter" -> "https://openrouter.ai/api/v1"
+        "open router", "openrouter" -> ModelServiceUrls.OPEN_ROUTER
         "voyage ai", "voyage" -> "https://api.voyageai.com/v1"
         "siliconflow" -> "https://api.siliconflow.cn/v1"
         "ollama" -> "http://localhost:11434/v1"

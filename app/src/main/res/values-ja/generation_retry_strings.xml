@@ -24,4 +24,6 @@
     <string name="gen_retry_timeout">ネットワークタイムアウト</string>
     <string name="gen_retry_interrupted">応答の中断または読み取り失敗</string>
     <string name="gen_retry_upstream">プロバイダー側のその他の一時的なエラー</string>
+    <string name="gen_retry_unlimited">無制限</string>
+    <string name="gen_retry_unbounded_attempt">再試行 %1$d/∞</string>
 </resources>

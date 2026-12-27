@@ -16,7 +16,7 @@ import com.newoether.agora.model.ModelConstants as Constants
 open class DeepSeekProvider : BaseOpenAiProvider() {
     override val name: String = Constants.PROVIDER_DEEPSEEK
     override val thinkingProviderFamily = ThinkingProviderFamily.DEEPSEEK
-    override val defaultBaseUrl: String = "https://api.deepseek.com"
+    override val defaultBaseUrl: String = com.newoether.agora.api.ModelServiceUrls.DEEPSEEK
 
     /**
      * DeepSeek controls thinking through `thinking.type` and `reasoning_effort`. Neither used to

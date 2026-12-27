@@ -507,6 +507,8 @@ consumer can render the shared error bar.
 Agora-owned network requests share `NetworkRetryPolicy`. Generation → Automatic Retries controls
 network Provider replays. Capture one immutable policy at Run admission (also for Compact and image
 transcription), or when starting a title request. Count means extra attempts, 0–10, default 5.
+An explicit Unlimited selection (-1) removes the numerical limit for selected transient failures.
+Use a saturating counter, show ∞, and honor cancellation, cooldown and non-replayable errors on every attempt.
 Zero or an empty selection disables transient replays. The selector filters the safe failures below
 by individual HTTP status, connection, timeout, interrupted response or transient upstream error.
 A known HTTP status takes precedence over fallback wording. Parameter compatibility retries retain their existing total attempt bound. A one-shot account

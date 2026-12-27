@@ -170,8 +170,8 @@
     <string name="default_thinking">التفكير الافتراضي</string>
     <string name="gen_thinking_enabled">التفكير</string>
     <string name="gen_thinking_enabled_desc">تفعيل قدرة النموذج على التفكير/الاستدلال</string>
-    <string name="replay_reasoning_in_history">إعادة التفكير في السجل</string>
-    <string name="replay_reasoning_in_history_desc">إرسال reasoning_content مع كل رسالة مساعد؛ النماذج التي تتطلب الحقل تقبل قيمة فارغة</string>
+    <string name="replay_reasoning_in_history">إرسال الاستدلال السابق</string>
+    <string name="replay_reasoning_in_history_desc">فعّل هذا الخيار فقط إذا تطلبت الواجهة reasoning_content. يُرسل الاستدلال المحفوظ مع كل رد سابق، أو سلسلة فارغة إن لم يُحفظ شيء.</string>
     <string name="attachments_group_title">المرفقات</string>
     <string name="attachment_sandbox_link">روابط ملفات وضع الحماية</string>
     <string name="attachment_sandbox_link_desc">أرفق الملفات كروابط وضع الحماية عند توفره، وإلا فضمّن محتواها؛ عند الإيقاف: ضمّن دائمًا</string>
@@ -612,4 +612,5 @@
     <string name="delivery_embed_video">يرى النموذج لقطات ثابتة بدون صوت (حوالي %1$d رمزًا).</string>
     <string name="delivery_vision">أضف جهاز عرض بصريًا أو غيّر النموذج.</string>
     <string name="delivery_failed">تعذر التغيير. حاول مجددًا أو أعد إضافة الملف.</string>
+    <string name="generation_api_compatibility">توافق واجهة API</string>
 </resources>

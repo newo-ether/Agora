@@ -57,9 +57,10 @@ class GenerationRetryGroupTest {
     }
 
     @Test
-    fun conditionSheetTogglesTheWholeRowAndSupportsEmptyAndAll() {
+    fun conditionDialogTogglesTheWholeRowAndSupportsEmptyAndAll() {
         show()
         compose.onNodeWithText("Retry Conditions").performClick()
+        compose.onNode(isDialog()).assertExists()
         compose.onNodeWithText("502").performScrollTo().assertIsOn().performClick().assertIsOff()
         compose.onNodeWithText("503").assertIsOn()
         compose.runOnIdle { assertEquals(RetryCondition.all - RetryCondition.BAD_GATEWAY, options.conditions) }
@@ -67,6 +68,15 @@ class GenerationRetryGroupTest {
         compose.onNodeWithText("Deselect All").performClick()
         compose.runOnIdle { assertTrue(options.conditions.isEmpty()) }
         compose.onNodeWithText("Network Timeout").performScrollTo().performClick().assertIsOn()
-        compose.runOnIdle { assertEquals(setOf(RetryCondition.TIMEOUT), options.conditions) }
+        compose.onNodeWithText("OK").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Retry Limit").performSemanticsAction(SemanticsActions.SetProgress) {
+            assertTrue(it(11f))
+        }
+        compose.onNodeWithText("Unlimited").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(setOf(RetryCondition.TIMEOUT), options.conditions)
+            assertEquals(GenerationRetries.UNLIMITED, options.count)
+        }
     }
 }

@@ -221,7 +221,7 @@ private fun ChatMessage.isAnthropicToolRoundCompatible(
 
 class AnthropicProvider(
     override val name: String = Constants.PROVIDER_ANTHROPIC,
-    override val defaultBaseUrl: String = "https://api.anthropic.com/v1",
+    override val defaultBaseUrl: String = com.newoether.agora.api.ModelServiceUrls.ANTHROPIC,
 ) : LlmProvider {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
 
@@ -372,13 +372,13 @@ class AnthropicProvider(
             headers["x-api-key"] = config.apiKey
             headers["anthropic-version"] = "2023-06-01"
             val retries = GenerationRetryPlan(config.retries)
-            val maxAttempts = retries.maxAttempts
+            val maxAttempts = retries.maxAttempts?.toString() ?: "∞"
             val retryableCodes = setOf(429, 502, 503, 504)
             var attempt = 0
             var done = false
 
-            while (attempt < maxAttempts && !done) {
-                attempt++
+            while (retries.canAttemptAfter(attempt) && !done) {
+                attempt = retries.nextAttempt(attempt)
                 val base64Files = Base64FileRegistry()
                 val requestBody = buildRequestBody(
                     config.resolveRequest(messages),
@@ -418,7 +418,7 @@ class AnthropicProvider(
                     throw e
                 } catch (e: Exception) {
                     val retryable = e.asRetryableTransportError()
-                    if (retryable != null && attempt < maxAttempts && retries.allowsOpening(e)) {
+                    if (retryable != null && retries.canAttemptAfter(attempt) && retries.allowsOpening(e)) {
                         DebugLog.w(
                             "AgoraAPI",
                             "[$name] Transport failure opening the stream on attempt " +
@@ -522,7 +522,7 @@ class AnthropicProvider(
                         "attempt=$attempt/$maxAttempts"
                     )
 
-                    if (attempt < maxAttempts && retries.allows(termination)) {
+                    if (retries.canAttemptAfter(attempt) && retries.allows(termination)) {
                         // Consumers roll back only this attempt before the retry begins.
                         DebugLog.w("AgoraAPI",
                             "[$name] Incomplete stream on attempt $attempt/$maxAttempts, retrying")
@@ -554,7 +554,7 @@ class AnthropicProvider(
                             handle.code,
                             errorRaw,
                             retryableCodes,
-                        ) && attempt < maxAttempts
+                        ) && retries.canAttemptAfter(attempt)
                     ) {
                         val retryDelayMs = retries.delayMillis(attempt, handle.retryAfter)
                         DebugLog.w("AgoraAPI", "[$name] Transient error ${handle.code} on attempt $attempt/$maxAttempts, retrying in ${retryDelayMs}ms...")

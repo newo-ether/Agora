@@ -48,7 +48,8 @@ internal suspend fun executeShellFileTransfer(
             rawOverwrite.content !in setOf("true", "false"))) {
         return jsonError("file_transfer", "overwrite must be a boolean")
     }
-    fun device(name: String): ShellDeviceConfig? = ctx.shellDevices.singleOrNull { it.name.equals(name, true) }
+    val devices = ctx.enabledShellDevices
+    fun device(name: String): ShellDeviceConfig? = devices.singleOrNull { it.name.equals(name, true) }
     fun endpoint(name: String): FileTransferEndpoint {
         if (name.equals("Local Sandbox", true)) {
             check(ctx.sandboxEnabled && sandbox != null) { "Local Sandbox is disabled or unavailable" }
@@ -63,6 +64,11 @@ internal suspend fun executeShellFileTransfer(
         val destination = endpoint(destinationName)
         if (!confirm(device(destinationName), "copy $sourceName:$sourcePath to $destinationName:$destinationPath")) {
             return jsonError("file_transfer", "denied_by_user: the user declined this file transfer")
+        }
+        // Both credentials must still be authorized after the destination prompt.
+        val current = ctx.enabledShellDevices
+        check(listOfNotNull(device(sourceName), device(destinationName)).all { it in current }) {
+            "Shell device was disabled or changed"
         }
         transferShellFile(source, sourcePath, destination, destinationPath, boolArg(args, "overwrite"), onProgress)
     } catch (cancelled: CancellationException) {

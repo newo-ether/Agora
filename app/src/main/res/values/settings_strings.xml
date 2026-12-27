@@ -183,8 +183,8 @@
     <string name="default_thinking">Default Thinking</string>
     <string name="gen_thinking_enabled">Thinking</string>
     <string name="gen_thinking_enabled_desc">Enable model thinking/reasoning capability</string>
-    <string name="replay_reasoning_in_history">Replay Reasoning in History</string>
-    <string name="replay_reasoning_in_history_desc">Send reasoning_content on every assistant message; models that require the field accept an empty value</string>
+    <string name="replay_reasoning_in_history">Send Reasoning History</string>
+    <string name="replay_reasoning_in_history_desc">Enable only if the API requires reasoning_content. Sends saved reasoning with past replies or an empty string when none was saved.</string>
     <string name="attachments_group_title">Attachments</string>
     <string name="attachment_sandbox_link">Sandbox file links</string>
     <string name="attachment_sandbox_link_desc">Attach files as Local Sandbox links when available, otherwise embed their content; off: always embed</string>
@@ -629,4 +629,5 @@
     <string name="delivery_embed_video">The model sees still frames without audio (about %1$d tokens).</string>
     <string name="delivery_vision">This model needs vision support. Add a vision projector or switch models.</string>
     <string name="delivery_failed">Change failed. Try again or add the original again.</string>
+    <string name="generation_api_compatibility">API Compatibility</string>
 </resources>

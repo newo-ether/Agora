@@ -1,0 +1,50 @@
+package com.newoether.agora.data
+
+import com.newoether.agora.util.Constants
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+class WebSearchKeySettingsTest {
+    private val provider = Constants.PROVIDER_DEEPSEEK
+    private val first = ApiKeyEntry("first", "work", "one", provider)
+    private val second = ApiKeyEntry("second", "personal", "two", provider)
+    private val separate = mapOf("deepseek" to "manual", "brave" to "other")
+
+    @Test fun followsActiveProviderKeyWithoutOverwritingCustomSearchSecret() = runTest {
+        withImageQualityTestSettings { settings, context ->
+            settings.saveWebSearchApiKeys(separate)
+            settings.saveApiKeys(listOf(first))
+            assertEquals(separate, settings.resolvedWebSearchKeys.first())
+            settings.saveUseDeepSeekSearchKey(true)
+            assertEquals(separate + ("deepseek" to "one"), SettingsManager(context).resolvedWebSearchKeys.first())
+            settings.saveApiKeys(listOf(first, second))
+            settings.setActiveApiKeyId(provider, second.id)
+            assertEquals("two", settings.resolvedWebSearchKeys.first()["deepseek"])
+            settings.setActiveApiKeyId(provider, first.id)
+            assertEquals("one", settings.resolvedWebSearchKeys.first()["deepseek"])
+            settings.saveWebSearchProvider("brave")
+            assertEquals(separate, settings.webSearchApiKeys.first())
+            settings.saveUseDeepSeekSearchKey(false)
+            assertEquals(separate, settings.resolvedWebSearchKeys.first())
+        }
+    }
+
+    @Test fun staleWrongProviderEmptyAndAmbiguousKeysCannotFallThroughToManualSecrets() = runTest {
+        withImageQualityTestSettings { settings, _ ->
+            settings.saveWebSearchApiKeys(separate)
+            settings.saveUseDeepSeekSearchKey(true)
+            for (keys in listOf(emptyList(), listOf(first, second), listOf(first.copy(key = " ")),
+                listOf(first.copy(provider = Constants.PROVIDER_DEEPSEEK_ACCOUNT)))) {
+                settings.saveApiKeys(keys)
+                assertEquals(separate - "deepseek", settings.resolvedWebSearchKeys.first())
+            }
+            settings.saveApiKeys(listOf(first, second.copy(provider = Constants.PROVIDER_OPENAI)))
+            settings.setActiveApiKeyId(provider, second.id)
+            assertEquals(separate - "deepseek", settings.resolvedWebSearchKeys.first())
+            settings.saveApiKeys(listOf(first))
+            assertEquals(separate - "deepseek", settings.resolvedWebSearchKeys.first())
+        }
+    }
+}

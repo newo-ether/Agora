@@ -102,7 +102,7 @@ object NetworkRetryPolicy {
         retryAfter: String? = null,
         nowMillis: Long = System.currentTimeMillis(),
     ): Long {
-        require(retryNumber in 1..GenerationRetries.MAX_COUNT)
+        require(retryNumber > 0)
         val base = if (retryNumber <= MAX_RETRIES) RETRY_DELAY_MILLIS else PROVIDER_LONG_DELAY_MILLIS
         return maxOf(base, retryAfterMillis(retryAfter, nowMillis) ?: 0L)
     }

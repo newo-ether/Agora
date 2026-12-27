@@ -326,7 +326,7 @@ internal class ShellMarkdownMedia(
                 ?: throw IOException("Unsupported image type")
             return file.inputStream().use { imageStore.persistStream(it, mime, "markdown") }
         }
-        val device = devices().firstOrNull { it.name.equals(target.server, ignoreCase = true) }
+        val device = devices().firstOrNull { it.enabled && it.name.equals(target.server, ignoreCase = true) }
             ?: throw IOException("Unknown shell device")
         if (device.type == "ssh") throw IOException("SSH devices do not serve images")
         val endpoint = FileTransferEndpoint(
@@ -494,7 +494,7 @@ internal class ShellMarkdownMedia(
         if (target.server.equals(LOCAL_SANDBOX_SERVER, ignoreCase = true)) {
             return@withContext copySandboxFile(target.path, onTransfer, maxBytes)
         }
-        val device = devices().firstOrNull { it.name.equals(target.server, ignoreCase = true) }
+        val device = devices().firstOrNull { it.enabled && it.name.equals(target.server, ignoreCase = true) }
             ?: throw IOException("Unknown shell device")
         if (device.type == "ssh") throw IOException("SSH devices do not serve files")
         val endpoint = FileTransferEndpoint(

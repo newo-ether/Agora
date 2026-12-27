@@ -199,7 +199,7 @@ internal suspend fun extractConchVideoPoster(
     devices: List<ShellDeviceConfig>,
     target: ShellMediaLink,
 ): Bitmap? {
-    val device = devices.firstOrNull { it.name.equals(target.server, ignoreCase = true) } ?: return null
+    val device = devices.firstOrNull { it.enabled && it.name.equals(target.server, ignoreCase = true) } ?: return null
     if (device.type == "ssh") return null
     return try {
         val endpoint = FileTransferEndpoint(

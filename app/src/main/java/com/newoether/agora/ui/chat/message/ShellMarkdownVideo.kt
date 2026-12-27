@@ -263,7 +263,7 @@ internal class ShellMarkdownVideo(
         if (target.server.equals(LOCAL_SANDBOX_SERVER, ignoreCase = true)) {
             return@withContext copySandboxMedia(target)
         }
-        val device = devices().firstOrNull { it.name.equals(target.server, ignoreCase = true) }
+        val device = devices().firstOrNull { it.enabled && it.name.equals(target.server, ignoreCase = true) }
             ?: throw IOException("Unknown shell device")
         if (device.type == "ssh") throw IOException("SSH devices do not serve videos")
         val endpoint = FileTransferEndpoint(

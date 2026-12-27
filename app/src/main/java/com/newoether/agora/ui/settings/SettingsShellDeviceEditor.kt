@@ -247,7 +247,7 @@ internal fun SettingsShellDeviceEditor(
                                     if (ownsEditor() && !saving && draft.type != type) {
                                         update(ShellDeviceConfig(
                                             id = draft.id, name = draft.name,
-                                            description = draft.description, type = type, sshUser = "",
+                                            description = draft.description, type = type, sshUser = "", enabled = draft.enabled,
                                         ))
                                         portInput = "22"
                                     }

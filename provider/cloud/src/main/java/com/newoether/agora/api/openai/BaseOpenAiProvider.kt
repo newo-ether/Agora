@@ -196,12 +196,12 @@ abstract class BaseOpenAiProvider : LlmProvider {
             var reauthorized = false
 
             val retries = GenerationRetryPlan(config.retries, ::retryDelayMillis)
-            val maxAttempts = retries.maxAttempts
+            val maxAttempts = retries.maxAttempts?.toString() ?: "∞"
             var attempt = 0
             var finished = false
 
-            while (attempt < maxAttempts && !finished) {
-                attempt++
+            while (retries.canAttemptAfter(attempt) && !finished) {
+                attempt = retries.nextAttempt(attempt)
                 var endpointIndex = 0
                 var retryScheduled = false
 
@@ -248,7 +248,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                         throw e
                     } catch (e: Exception) {
                         val retryable = e.asRetryableTransportError()
-                        if (retryable != null && attempt < maxAttempts && retries.allowsOpening(e)) {
+                        if (retryable != null && retries.canAttemptAfter(attempt) && retries.allowsOpening(e)) {
                             val retryDelayMs = retries.delayMillis(attempt)
                             DebugLog.w(
                                 "AgoraAPI",
@@ -279,7 +279,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                                 "[$name] stream_end ${termination.describe()} " +
                                     "attempt=$attempt/$maxAttempts",
                             )
-                            if (attempt < maxAttempts && retries.allows(termination)) {
+                            if (retries.canAttemptAfter(attempt) && retries.allows(termination)) {
                                 // Consumers roll back only this attempt before the retry begins.
                                 DebugLog.w(
                                     "AgoraAPI",
@@ -311,7 +311,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                                 retryScheduled = true
                                 continue
                             }
-                            if (attempt < maxAttempts && (caching.retryWithoutOptions(handle.code, errorRaw) ||
+                            if (retries.canAttemptAfter(attempt) && (caching.retryWithoutOptions(handle.code, errorRaw) ||
                                     recovery.recoveredByDropping(handle.code, errorRaw, name))
                             ) {
                                 retryScheduled = true
@@ -343,7 +343,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                                     handle.code,
                                     errorRaw,
                                     retryableStatusCodes,
-                                ) && attempt < maxAttempts
+                                ) && retries.canAttemptAfter(attempt)
                             ) {
                                 val retryDelayMs = retries.delayMillis(attempt, handle.retryAfter)
                                 DebugLog.w("AgoraAPI", "[$name] Transient error ${handle.code} on attempt $attempt/$maxAttempts, retrying in ${retryDelayMs}ms...")

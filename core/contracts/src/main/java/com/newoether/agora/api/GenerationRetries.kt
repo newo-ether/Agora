@@ -28,13 +28,15 @@ data class GenerationRetries(
     val conditions: Set<RetryCondition> = RetryCondition.all,
 ) {
     init {
-        require(count in 0..MAX_COUNT)
+        require(count in countPresets)
         require(cooldownSeconds in cooldownPresets)
     }
 
     companion object {
         const val DEFAULT_COUNT = 5
         const val MAX_COUNT = 10
+        const val UNLIMITED = -1
+        val countPresets = (0..MAX_COUNT).toList() + UNLIMITED
         val cooldownPresets = listOf(0, 1, 2, 3, 5, 10, 15, 30, 60, 120)
     }
 }

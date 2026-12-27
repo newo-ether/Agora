@@ -9,7 +9,7 @@ import com.newoether.agora.model.ModelConstants as Constants
 class QwenProvider : BaseOpenAiProvider() {
     override val name: String = Constants.PROVIDER_QWEN
     override val thinkingProviderFamily = ThinkingProviderFamily.QWEN
-    override val defaultBaseUrl: String = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+    override val defaultBaseUrl: String = com.newoether.agora.api.ModelServiceUrls.QWEN
 
     /**
      * DashScope's compatible mode has two documented thinking shapes, and the model's capability

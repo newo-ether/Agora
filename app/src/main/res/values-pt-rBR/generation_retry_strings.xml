@@ -24,4 +24,6 @@
     <string name="gen_retry_timeout">Tempo de rede esgotado</string>
     <string name="gen_retry_interrupted">Resposta interrompida ou ilegível</string>
     <string name="gen_retry_upstream">Outros erros temporários do provedor</string>
+    <string name="gen_retry_unlimited">Sem limite</string>
+    <string name="gen_retry_unbounded_attempt">Tentativa %1$d/∞</string>
 </resources>

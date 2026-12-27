@@ -754,7 +754,7 @@ fun ChatApp(
                         onCollapse = { isExpanded = false },
                         onExpand = { isExpanded = true },
                         showWebSearch = conversationControls.webSearchAvailable,
-                        showShell = shellDevices.isNotEmpty() && conversationControls.shellAvailable,
+                        showShell = shellDevices.any { it.enabled } && conversationControls.shellAvailable,
                         onPdfPagesClick = { pages, idx -> onPdfPagesClick?.invoke(pages, idx) },
                         onPdfPreviewSelect = { pages, idx -> onPdfPreviewSelect?.invoke(pages, idx) },
                         pdfViewerSelection = pdfViewerSelection,

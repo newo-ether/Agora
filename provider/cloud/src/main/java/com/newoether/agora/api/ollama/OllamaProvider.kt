@@ -246,13 +246,12 @@ class OllamaProvider : LlmProvider {
                 headers["Authorization"] = "Bearer ${config.apiKey}"
             }
             val retries = GenerationRetryPlan(config.retries)
-            val maxAttempts = retries.maxAttempts
             val retryableCodes = setOf(401, 429, 502, 503, 504)
             var attempt = 0
             var completed = false
 
-            while (attempt < maxAttempts && !completed) {
-                attempt++
+            while (retries.canAttemptAfter(attempt) && !completed) {
+                attempt = retries.nextAttempt(attempt)
                 val base64Files = Base64FileRegistry()
                 val requestBody = buildRequestBody(
                     config.resolveRequest(messages),
@@ -288,7 +287,7 @@ class OllamaProvider : LlmProvider {
                     throw e
                 } catch (e: Exception) {
                     val retryable = e.asRetryableTransportError()
-                    if (retryable != null && attempt < maxAttempts && retries.allowsOpening(e)) {
+                    if (retryable != null && retries.canAttemptAfter(attempt) && retries.allowsOpening(e)) {
                         emit(StreamEvent.Retrying(attempt, retries.limit, error = retryable))
                         delay(retries.delayMillis(attempt))
                         continue
@@ -441,7 +440,7 @@ class OllamaProvider : LlmProvider {
                             timedOut = timedOut,
                         )
                         DebugLog.d("AgoraSSE", "[Ollama] ${termination.describe()}")
-                        if (attempt < maxAttempts && retries.allows(termination)) {
+                        if (retries.canAttemptAfter(attempt) && retries.allows(termination)) {
                             emit(
                                 StreamEvent.Retrying(
                                     attempt,
@@ -469,7 +468,7 @@ class OllamaProvider : LlmProvider {
                                 handle.code,
                                 errorRaw,
                                 retryableCodes,
-                            ) && attempt < maxAttempts
+                            ) && retries.canAttemptAfter(attempt)
                         ) {
                             emit(StreamEvent.Retrying(
                                 attempt, retries.limit,

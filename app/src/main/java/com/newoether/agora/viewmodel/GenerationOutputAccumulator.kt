@@ -246,7 +246,9 @@ internal class GenerationOutputAccumulator(
                     generationErrorMessage = previousError
                     generationErrorCode = previousCode
                 }
-                retryText = context.getString(R.string.generation_retry_attempt, event.attempt, event.maxAttempts)
+                retryText = if (event.maxAttempts == com.newoether.agora.api.GenerationRetries.UNLIMITED) {
+                    context.getString(R.string.gen_retry_unbounded_attempt, event.attempt)
+                } else context.getString(R.string.generation_retry_attempt, event.attempt, event.maxAttempts)
                 publishRetrySnapshot()
             }
             is StreamEvent.Error -> {

@@ -32,7 +32,9 @@ internal class SettingsShellDeviceStore(
             val devices = decodeEncryptedShellDevices(preferences, json)
             val exists = devices.any { it.id == device.id }
             if (exists == creating || !isShellDeviceNameAvailable(device, devices)) return@edit
-            val normalized = device.copy(name = device.name.trim())
+            // A stale editor cannot undo a more recent change on the list.
+            val normalized = device.copy(name = device.name.trim(),
+                enabled = devices.singleOrNull { it.id == device.id }?.enabled ?: device.enabled)
             val updated = if (creating) devices + normalized else devices.map {
                 if (it.id == device.id) normalized else it
             }
@@ -42,6 +44,21 @@ internal class SettingsShellDeviceStore(
                 return@edit
             }
             preferences[SHELL_DEVICES_JSON] = encrypted
+            saved = true
+        }
+        return saved
+    }
+
+    suspend fun setEnabled(deviceId: String, enabled: Boolean): Boolean {
+        var saved = false
+        store.edit { preferences ->
+            val devices = decodeEncryptedShellDevices(preferences, json)
+            val device = devices.singleOrNull { it.id == deviceId } ?: return@edit
+            if (device.enabled != enabled) {
+                preferences[SHELL_DEVICES_JSON] = encryptShellDevices(
+                    devices.map { if (it === device) it.copy(enabled = enabled) else it }, json,
+                )
+            }
             saved = true
         }
         return saved

@@ -8,7 +8,7 @@ import com.newoether.agora.model.ModelConstants as Constants
 class OpenAiProvider : BaseOpenAiProvider() {
     override val name: String = Constants.PROVIDER_OPENAI
     override val thinkingProviderFamily = ThinkingProviderFamily.OPENAI
-    override val defaultBaseUrl: String = "https://api.openai.com/v1"
+    override val defaultBaseUrl: String = com.newoether.agora.api.ModelServiceUrls.OPENAI
 
     /**
      * Chat Completions `reasoning_effort` accepts none/minimal/low/medium/high/xhigh/max. "none" is

@@ -16,7 +16,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.Label
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
@@ -52,7 +51,6 @@ import com.newoether.agora.data.CustomEndpointProtocol
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.ProviderEditorCommitResult
 import com.newoether.agora.data.ProviderEditorDraft
-import com.newoether.agora.data.providerHttpsHost
 import com.newoether.agora.data.anthropicCacheTtlForProvider
 import com.newoether.agora.data.isAnthropicProtocolProvider
 import com.newoether.agora.data.isPromptCacheSettingEnabledForProvider
@@ -98,7 +96,6 @@ internal fun ProviderRemoteEditor(
     val apiKeys by viewModel.settings.apiKeys.collectAsState()
     val activeApiKeyIds by viewModel.settings.activeApiKeyIds.collectAsState()
     val providerBaseUrls by viewModel.settings.providerBaseUrls.collectAsState()
-    val approvals by viewModel.settings.providerCertificates.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val openAiResponsesApiEnabled by viewModel.settings.openAiResponsesApiEnabled.collectAsState()
     val anthropicCacheEnabled by viewModel.settings.anthropicCacheEnabled.collectAsState()
@@ -139,7 +136,6 @@ internal fun ProviderRemoteEditor(
             ).takeIf { it in CACHE_TTLS } ?: "1h",
             apiKeys = apiKeys.filter { it.provider == providerName },
             activeKeyId = activeApiKeyIds[providerName],
-            userCaHost = approvals[providerName]?.host?.takeIf { it == providerHttpsHost(storedUrl) },
         )
     }
     var start by remember(providerName) { mutableStateOf(stored) }
@@ -168,9 +164,8 @@ internal fun ProviderRemoteEditor(
     val saveFailed = stringResource(R.string.provider_save_failed)
     fun save() {
         if (saving) return
-        // Pin an approved default to the exact URL the user saw, even if a later release changes it.
         val url = draft.baseUrl.trim()
-            .takeUnless { draft.userCaHost == null && !creating && isBuiltIn && storedUrl.isBlank() && it == defaultUrl }
+            .takeUnless { !creating && isBuiltIn && storedUrl.isBlank() && it == defaultUrl }
             .orEmpty()
         saving = true
         scope.launch {
@@ -257,16 +252,13 @@ internal fun ProviderRemoteEditor(
                             McpLabeledField(
                                 label = stringResource(R.string.provider_base_url),
                                 value = draft.baseUrl,
-                                onValueChange = { draft = draft.withBaseUrl(it); urlError = false },
+                                onValueChange = { draft = draft.copy(baseUrl = it); urlError = false },
                                 isError = urlError,
                                 supportingText = if (urlError) stringResource(R.string.custom_provider_url_error) else null,
                                 keyboardType = KeyboardType.Uri,
                                 placeholder = providerInstance?.baseUrlPlaceholder,
                             )
                         }
-                    }
-                    add {
-                        ProviderUserCaRow(draft, enabled = !saving) { draft = it }
                     }
                     draft.protocol?.let { protocol ->
                         add {
@@ -397,34 +389,6 @@ internal fun ProviderRemoteEditor(
             dismissButton = { TextButton(onClick = { showDeleteKeyConfirm = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-}
-
-@Composable
-internal fun ProviderUserCaRow(
-    draft: ProviderEditorDraft,
-    enabled: Boolean,
-    onChange: (ProviderEditorDraft) -> Unit,
-) {
-    val host = providerHttpsHost(draft.baseUrl)
-    val checked = host != null && host == draft.userCaHost
-    val editable = enabled && host != null
-    SettingsItem(
-        modifier = Modifier.toggleable(
-            value = checked,
-            enabled = editable,
-            role = Role.Switch,
-            onValueChange = { onChange(draft.copy(userCaHost = if (it) host else null)) },
-        ),
-        headlineContent = { Text(stringResource(R.string.provider_user_ca)) },
-        supportingContent = {
-            Text(if (host == null) stringResource(R.string.provider_user_ca_requires_https)
-                else stringResource(R.string.provider_user_ca_desc, host))
-        },
-        leadingContent = {
-            Icon(Icons.Rounded.VerifiedUser, null, tint = MaterialTheme.colorScheme.primary)
-        },
-        trailingContent = { Switch(checked = checked, enabled = editable, onCheckedChange = null) },
-    )
 }
 
 /** Built-in removal confirmation used by the Provider list long-press menu. */

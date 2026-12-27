@@ -166,15 +166,9 @@ internal class SettingsModelPreferenceStore(
         try { json.decodeFromString<Map<String, String>>(jsonStr) } catch (e: Exception) { emptyMap() }
     }
 
-    val apiKeys: Flow<List<ApiKeyEntry>> = dataStore.data.map { pref ->
-        val jsonStr = com.newoether.agora.util.SecretCrypto.decrypt(pref[API_KEYS_JSON] ?: "[]")
-        try { json.decodeFromString<List<ApiKeyEntry>>(jsonStr) } catch (e: Exception) { emptyList() }
-    }
+    val apiKeys: Flow<List<ApiKeyEntry>> = dataStore.data.map { it.modelApiKeys(json) }
 
-    val activeApiKeyIds: Flow<Map<String, String>> = dataStore.data.map { pref ->
-        val jsonStr = pref[ACTIVE_API_KEY_IDS_JSON] ?: "{}"
-        try { json.decodeFromString<Map<String, String>>(jsonStr) } catch (e: Exception) { emptyMap() }
-    }
+    val activeApiKeyIds: Flow<Map<String, String>> = dataStore.data.map { it.modelActiveKeyIds(json) }
 
     val localChatModels: Flow<List<LocalChatModelConfig>> = dataStore.data.map { pref ->
         val jsonStr = pref[LOCAL_CHAT_MODELS_JSON] ?: "[]"
@@ -203,7 +197,7 @@ internal class SettingsModelPreferenceStore(
     val lastModelsFetchFingerprint: Flow<String> = dataStore.data.map { it[LAST_MODELS_FETCH_FINGERPRINT] ?: "" }
 
     suspend fun saveProviderBaseUrl(provider: String, url: String) {
-        // Blank removes the override. Check consent in the same edit as this URL mutation.
+        // Blank removes the override.
         dataStore.edit { prefs ->
             val current = prefs[PROVIDER_BASE_URLS] ?: "{}"
             val map = runCatching { json.decodeFromString<MutableMap<String, String>>(current) }
@@ -214,7 +208,6 @@ internal class SettingsModelPreferenceStore(
                 map[provider] = url
             }
             prefs[PROVIDER_BASE_URLS] = json.encodeToString(map)
-            prefs.retainCurrentCertificates()
         }
     }
 
@@ -228,7 +221,6 @@ internal class SettingsModelPreferenceStore(
             } else {
                 prefs[PROVIDER_BASE_URLS] = json.encodeToString(normalized)
             }
-            prefs.retainCurrentCertificates()
         }
     }
 
@@ -578,7 +570,6 @@ internal class SettingsModelPreferenceStore(
             val providersChanged = normalization.providers != decoded
             if (providersChanged) {
                 prefs[CUSTOM_PROVIDERS_JSON] = json.encodeToString(normalization.providers)
-                prefs.retainCurrentCertificates()
             }
 
             fun remap(modelId: String): String = modelId.remapProviderReference(migrationMap)
@@ -731,7 +722,6 @@ internal class SettingsModelPreferenceStore(
         )
         dataStore.edit {
             it[CUSTOM_PROVIDERS_JSON] = json.encodeToString(normalized.providers)
-            it.retainCurrentCertificates()
         }
     }
 

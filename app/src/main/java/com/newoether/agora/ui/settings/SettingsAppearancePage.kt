@@ -500,13 +500,6 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             )
                         }
                         add {
-                            CodeBlockFontSizeSlider(
-                                value = codeBlockFontSizeSp,
-                                readCurrent = viewModel.settings.fontScales::currentCodeBlockFontSizeSp,
-                                onValueChange = viewModel.settings.fontScales::setCodeBlockFontSizeSp,
-                            )
-                        }
-                        add {
                             var expanded by remember { mutableStateOf(false) }
                             val selectedLabel = when (normalizedToolCallDisplayMode) {
                                 ToolCallDisplayModes.GROUPED_TIMELINE -> stringResource(R.string.tool_call_display_mode_grouped_timeline)
@@ -696,6 +689,13 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     items = buildList {
                         add { UiFontSizeSlider(viewModel.settings) }
                         add { ChatFontSizeSlider(viewModel.settings) }
+                        add {
+                            CodeBlockFontSizeSlider(
+                                value = codeBlockFontSizeSp,
+                                readCurrent = viewModel.settings.fontScales::currentCodeBlockFontSizeSp,
+                                onValueChange = viewModel.settings.fontScales::setCodeBlockFontSizeSp,
+                            )
+                        }
                         add {
                             var expanded by remember { mutableStateOf(false) }
                             val selectedLabel = when (fontPreference) {

@@ -30,7 +30,7 @@ import kotlinx.serialization.json.put
 internal fun shellServerNames(ctx: GenerationContext, standardOnly: Boolean = false): List<String> =
     buildList {
         if (ctx.sandboxEnabled) add("Local Sandbox")
-        addAll(ctx.shellDevices.filter { !standardOnly || it.type != "ssh" }.map { it.name })
+        addAll(ctx.enabledShellDevices.filter { !standardOnly || it.type != "ssh" }.map { it.name })
     }
 
 internal fun resolveShellServerName(
@@ -54,7 +54,7 @@ internal fun openShellBackend(
         // Availability discovery must not wait for a running command's rootfs mutation lock.
         return sandbox?.takeIf { it.isAvailableSync() }?.let(::SandboxBackend)
     }
-    val device = ctx.shellDevices.singleOrNull { it.name == resolved } ?: return null
+    val device = ctx.enabledShellDevices.singleOrNull { it.name == resolved } ?: return null
     return if (device.type == "ssh") SshBackend(device) else ConchBackend(device)
 }
 

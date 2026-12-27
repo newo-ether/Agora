@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="provider_user_ca">الوثوق بشهادات المستخدم</string>
-    <string name="provider_user_ca_desc">السماح لجهات إصدار الشهادات التي ثبّتها المستخدم على Android بالتحقق من %1$s لهذا المزوّد فقط. يمكن للخادم الوكيل الموثوق قراءة طلباتك.</string>
-    <string name="provider_user_ca_requires_https">أدخل عنوان HTTPS من دون بيانات تسجيل الدخول لتفعيل هذا الخيار.</string>
+    <string name="provider_user_ca_desc">الوثوق بشهادات CA التي ثبّتها المستخدم على Android لطلبات HTTPS إلى جميع موفري النماذج. يستطيع الوكيل الموثوق قراءة طلباتك.</string>
 </resources>

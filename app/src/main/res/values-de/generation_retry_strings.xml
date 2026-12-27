@@ -24,4 +24,6 @@
     <string name="gen_retry_timeout">Netzwerk-Zeitüberschreitung</string>
     <string name="gen_retry_interrupted">Unterbrochene oder unlesbare Antwort</string>
     <string name="gen_retry_upstream">Andere vorübergehende Anbieterfehler</string>
+    <string name="gen_retry_unlimited">Unbegrenzt</string>
+    <string name="gen_retry_unbounded_attempt">Wiederholung %1$d/∞</string>
 </resources>

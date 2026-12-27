@@ -74,5 +74,15 @@ data class GenerationContext(
     val transcriptionAnthropicCacheTtl: String = "1h",
     /** Wall-clock budget for a single tool execution; downgrades a blocking tool from a
      *  permanent generation hang to a recoverable tool error (#49). */
-    val toolTimeoutMs: Long = GenerationDefaults.TOOL_EXECUTION_TIMEOUT_MS
-)
+    val toolTimeoutMs: Long = GenerationDefaults.TOOL_EXECUTION_TIMEOUT_MS,
+    /** Recheck the settings after approval as well as at dispatch, including for queued runs. */
+    val currentShellDevices: (() -> List<com.newoether.agora.data.ShellDeviceConfig>)? = null,
+) {
+    val enabledShellDevices: List<com.newoether.agora.data.ShellDeviceConfig>
+        get() {
+            val current = currentShellDevices?.invoke()
+            return shellDevices.filter { device ->
+                device.enabled && (current == null || current.singleOrNull { it.id == device.id } == device)
+            }
+        }
+}

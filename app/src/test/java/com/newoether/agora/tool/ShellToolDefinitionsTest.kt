@@ -66,6 +66,38 @@ class ShellToolDefinitionsTest {
         }
     }
 
+    @Test fun disabledAndRevokedDevicesAreHiddenAndCannotBeReachedByOldCalls() = kotlinx.coroutines.test.runTest {
+        val disabled = ssh.copy(enabled = false)
+        var latest = listOf(conch, disabled)
+        val ctx = context(false, conch, disabled).copy(currentShellDevices = { latest })
+        val provider = ShellToolProvider()
+        val args = """{"server":"Workstation","command":"echo test","timeout_ms":1000}"""
+        assertShellList(definitions(ctx), listOf(conch.name), listOf(conch.name), listOf(ssh.name))
+        assertFalse(provider.execute("shell_list", "{}", ctx).contains(ssh.name))
+        assertNull(openShellBackend(ssh.name, ctx, null))
+        var confirmations = 0
+        provider.confirm = { _, _, _, _, _ ->
+            confirmations++
+            latest = listOf(conch.copy(enabled = false), disabled)
+            true
+        }
+        assertTrue(provider.execute("shell_exec", args, ctx).contains("denied"))
+        assertEquals(1, confirmations)
+        assertTrue(definitions(ctx).isEmpty())
+        assertTrue(provider.minimalDefinitions(ctx).isEmpty())
+        assertFalse(provider.execute("shell_list", "{}", ctx).contains(conch.name))
+        assertNull(openShellBackend("", ctx, null))
+        assertNull(openShellBackend(conch.name.lowercase(), ctx, null, standardOnly = true))
+        assertTrue(provider.execute("shell_exec", args, ctx).contains("error"))
+        val transfer = """{"source_server":"Workstation","source_path":"a","destination_server":"Workstation","destination_path":"b"}"""
+        assertTrue(provider.execute("file_transfer", transfer, ctx).contains("Unknown"))
+        assertEquals(1, confirmations)
+        latest = listOf(conch.copy(id = "substitution"))
+        assertTrue(definitions(ctx).isEmpty())
+        latest = listOf(conch)
+        assertEquals(listOf(conch.name), shellServerNames(ctx))
+    }
+
     @Test fun localOnlyExposesTheCompleteStandardToolSetWithOptionalServer() {
         val defs = definitions(context(true))
         assertEquals(allTools, defs.keys)

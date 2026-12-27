@@ -135,7 +135,7 @@ internal class WebUiMarkdownVideos(
             } ?: return null
             return WebUiMarkdownVideoSource.Local(file, mimeType)
         }
-        val device = devices().firstOrNull { it.name.equals(shell.server, ignoreCase = true) } ?: return null
+        val device = devices().firstOrNull { it.enabled && it.name.equals(shell.server, ignoreCase = true) } ?: return null
         if (device.type.equals("ssh", ignoreCase = true)) return null
         return withContext(Dispatchers.IO) {
             try {

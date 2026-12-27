@@ -64,13 +64,15 @@ does not establish completion of the full audit or model-side effectiveness.
 
 ## Android Provider certificate trust
 
-Only a Provider whose owner explicitly saved user CA consent can use the active Android CA store,
-and only on its exact configured HTTPS hostname. Keep platform chain and hostname validation,
-isolate connections from the default client, and do not follow redirects with expanded trust.
-Model listing, generation (including titles, Compact and image transcription) and image generation
-use the relevant Provider’s grant. Recheck the grant when opening each request. Never infer trust
-from a URL alone. Other Providers sharing a host, authentication, arbitrary downloads, WebUI, web
-tools, embeddings configured separately, Remote and peer connections keep their existing trust.
+The global Trust User Certificates switch starts off. When enabled, a configurable
+model Provider can use the active Android CA store for its exact configured HTTPS host
+or the built-in HTTPS default in the absence of an override. Keep platform chain and
+hostname verification, an isolated connection pool and redirect rejection. Model listing,
+generation (including titles, Compact and image transcription) and image generation
+use the relevant Provider’s grant. Recheck the host and live setting for each new request.
+Reject non-HTTPS URLs, URL credentials and subdomain or redirect expansion. Authentication,
+arbitrary downloads, WebUI, search tools, independently configured embeddings, Remote
+and peer connections retain their existing trust.
 
 ## Provider controls and output
 

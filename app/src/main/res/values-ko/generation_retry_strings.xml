@@ -24,4 +24,6 @@
     <string name="gen_retry_timeout">네트워크 시간 초과</string>
     <string name="gen_retry_interrupted">응답 중단 또는 읽기 실패</string>
     <string name="gen_retry_upstream">기타 일시적인 제공업체 오류</string>
+    <string name="gen_retry_unlimited">무제한</string>
+    <string name="gen_retry_unbounded_attempt">재시도 %1$d/∞</string>
 </resources>

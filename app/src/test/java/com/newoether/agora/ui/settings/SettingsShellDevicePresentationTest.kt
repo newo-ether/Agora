@@ -100,6 +100,18 @@ class SettingsShellDevicePresentationTest {
     private fun menu(label: Int) = compose.onNode(hasText(strings.getValue(label)) and hasClickAction())
 
     @Test
+    fun listSwitchChangesOnlyItsDeviceAndDoesNotOpenAMenu() {
+        every { settings.setShellDeviceEnabled(any(), any(), any()) } returns Job().apply { complete() }
+        showList(listOf(host, host.copy(id = "other", type = "ssh", name = "Other", enabled = false)))
+        compose.onNodeWithTag("shell-device-enabled:host").assertIsOn().performClick()
+        compose.onNodeWithTag("shell-device-enabled:other").assertIsOff().performClick()
+        verify(exactly = 1) { settings.setShellDeviceEnabled("host", false, any()) }
+        verify(exactly = 1) { settings.setShellDeviceEnabled("other", true, any()) }
+        menu(R.string.edit).assertDoesNotExist()
+        editorName().assertDoesNotExist()
+    }
+
+    @Test
     fun wholeCardOpensEditDeleteMenuAndEditActionDoesNotOpenTheEditorUntilSelected() {
         showList()
         row().performScrollTo().performClick()

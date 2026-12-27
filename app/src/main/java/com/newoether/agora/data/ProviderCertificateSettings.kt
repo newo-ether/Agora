@@ -1,13 +1,14 @@
 package com.newoether.agora.data
 
-import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.edit
+import com.newoether.agora.api.ProviderDefaults
 import androidx.datastore.preferences.core.Preferences
 import com.newoether.agora.api.ProviderUserCa
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.util.Constants
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.encodeToString
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -20,11 +21,6 @@ internal fun providerHttpsHost(url: String): String? =
 private val json = Json { ignoreUnknownKeys = true }
 
 internal data class ProviderCertificateApproval(val owner: String, val host: String)
-
-private fun Preferences.approvals(): Map<String, String> =
-    this[PROVIDER_USER_CA_HOSTS]?.let { raw ->
-        runCatching { json.decodeFromString<Map<String, String>>(raw) }.getOrNull()
-    }.orEmpty()
 
 private fun Preferences.owners(): Map<String, String> = runCatching {
     val custom = json.decodeFromString<List<CustomProviderConfig>>(this[CUSTOM_PROVIDERS_JSON] ?: "[]")
@@ -42,17 +38,17 @@ private fun Map<String, String>.owner(name: String): String? = when (name) {
 }
 
 private fun Preferences.effectiveApprovals(): Map<String, ProviderCertificateApproval> {
-    val saved = approvals()
-    if (saved.isEmpty()) return emptyMap()
+    if (this[TRUST_USER_CERTIFICATES] != true) return emptyMap()
     val owners = owners()
     val urls = runCatching {
         json.decodeFromString<Map<String, String>>(this[PROVIDER_BASE_URLS] ?: "{}")
     }.getOrElse { return emptyMap() }
     return buildMap {
-        urls.forEach { (name, url) ->
-            val id = owners.owner(name) ?: return@forEach
-            val host = saved[id] ?: return@forEach
-            if (host == providerHttpsHost(url)) put(name, ProviderCertificateApproval(id, host))
+        for (name in BUILT_IN_REMOTE_PROVIDERS + owners.keys) {
+            val id = owners.owner(name) ?: continue
+            val url = urls[name]?.takeIf { it.isNotBlank() } ?: ProviderDefaults.modelBaseUrl(name) ?: continue
+            val host = providerHttpsHost(url) ?: continue
+            put(name, ProviderCertificateApproval(id, host))
         }
     }
 }
@@ -66,21 +62,17 @@ internal fun SettingsRepository.userCaFor(name: String): ProviderUserCa? {
     return ProviderUserCa(grant.host) { certificates.value[name] == grant }
 }
 
-private fun MutablePreferences.writeApprovals(values: Map<String, String>) {
-    if (values.isEmpty()) remove(PROVIDER_USER_CA_HOSTS)
-    else this[PROVIDER_USER_CA_HOSTS] = json.encodeToString(values)
+internal val SettingsManager.trustUserCertificates
+    get() = context.dataStore.data.map { it[TRUST_USER_CERTIFICATES] == true }.distinctUntilChanged()
+
+internal suspend fun SettingsManager.saveTrustUserCertificates(enabled: Boolean) {
+    context.dataStore.edit {
+        it.remove(PROVIDER_USER_CA_HOSTS)
+        it[TRUST_USER_CERTIFICATES] = enabled
+    }
 }
 
-/** Called inside the same transaction as the editor or Provider removal. */
-internal fun MutablePreferences.setProviderCertificate(name: String, approvedHost: String?) {
-    val owner = owners().owner(name) ?: return
-    val updated = approvals().toMutableMap()
-    if (approvedHost == null) updated.remove(owner) else updated[owner] = approvedHost
-    writeApprovals(updated)
-}
+internal val SettingsRepository.trustUserCertificates get() = settingsManager.trustUserCertificates
 
-/** Non-editor URL changes and portable imports can revoke grants, never create them. */
-internal fun MutablePreferences.retainCurrentCertificates() {
-    if (this[PROVIDER_USER_CA_HOSTS] == null) return
-    writeApprovals(effectiveApprovals().values.associate { it.owner to it.host })
-}
+internal fun SettingsRepository.setTrustUserCertificates(enabled: Boolean) =
+    scope.launch { settingsManager.saveTrustUserCertificates(enabled) }

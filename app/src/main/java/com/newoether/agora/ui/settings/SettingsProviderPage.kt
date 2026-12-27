@@ -3,6 +3,9 @@ package com.newoether.agora.ui.settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.ApiKeyEntry
+import com.newoether.agora.data.trustUserCertificates
+import com.newoether.agora.data.setTrustUserCertificates
 import com.newoether.agora.data.BUILT_IN_REMOTE_PROVIDERS
 import com.newoether.agora.data.CustomProviderNamePolicy
 import com.newoether.agora.ui.components.AgoraDropdownMenu
@@ -187,6 +192,9 @@ private fun ProviderListPage(
     val providerBaseUrls by viewModel.settings.providerBaseUrls.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val localChatModels by viewModel.settings.localChatModels.collectAsState()
+    val trustCertificates by remember(viewModel.settings) {
+        viewModel.settings.trustUserCertificates
+    }.collectAsState(false)
 
     var renameTarget by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<String?>(null) }
@@ -301,6 +309,9 @@ private fun ProviderListPage(
                     modifier = Modifier.clickable { onOpen(Constants.PROVIDER_LOCAL) },
                 )
             })
+            SettingsGroup(title = stringResource(R.string.advanced_settings), items = listOf {
+                ProviderUserCaRow(trustCertificates) { viewModel.settings.setTrustUserCertificates(it) }
+            })
         }
     }
 
@@ -365,4 +376,15 @@ private fun ProviderListPage(
             onConfirm = { viewModel.settings.removeBuiltInProvider(target); removeTarget = null },
         )
     }
+}
+
+@Composable
+internal fun ProviderUserCaRow(checked: Boolean, onChange: (Boolean) -> Unit) {
+    SettingsItem(
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        headlineContent = { Text(stringResource(R.string.provider_user_ca)) },
+        supportingContent = { Text(stringResource(R.string.provider_user_ca_desc)) },
+        leadingContent = { Icon(Icons.Rounded.VerifiedUser, null, tint = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+    )
 }

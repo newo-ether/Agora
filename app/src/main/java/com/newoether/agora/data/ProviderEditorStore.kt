@@ -24,13 +24,7 @@ data class ProviderEditorDraft(
     val cacheTtl: String,
     val apiKeys: List<ApiKeyEntry>,
     val activeKeyId: String?,
-    val userCaHost: String? = null,
-) {
-    fun withBaseUrl(url: String) = copy(
-        baseUrl = url,
-        userCaHost = userCaHost?.takeIf { it == providerHttpsHost(url) },
-    )
-}
+)
 
 enum class ProviderEditorCommitResult { SAVED, NAME_CONFLICT, URL_REQUIRED, MISSING, FAILED }
 
@@ -180,7 +174,6 @@ internal class ProviderEditorStore(
             providerList.renameInPlace(this, originalName, newName)
         }
 
-        setProviderCertificate(newName, draft.userCaHost?.takeIf { it == providerHttpsHost(url) })
         val ownKeys = draft.apiKeys.map { it.copy(provider = newName) }
         val keys = allKeys.filter { it.provider != originalName && it.provider != newName } + ownKeys
         this[API_KEYS_JSON] = SecretCrypto.encrypt(json.encodeToString(keys))

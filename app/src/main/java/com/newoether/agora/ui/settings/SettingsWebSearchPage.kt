@@ -11,6 +11,13 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.VpnKey
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import com.newoether.agora.data.WebSearchKeyEditor
+import com.newoether.agora.data.webSearchKeyEditor
+import com.newoether.agora.data.setUseDeepSeekSearchKey
+import com.newoether.agora.util.Constants
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,12 +43,12 @@ import com.newoether.agora.ui.components.secretVisualTransformation
 fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val webSearchEnabled by viewModel.settings.webSearchEnabled.collectAsState()
     val webSearchProvider by viewModel.settings.webSearchProvider.collectAsState()
-    val webSearchApiKeys by viewModel.settings.webSearchApiKeys.collectAsState()
+    val keys by remember(viewModel.settings) { viewModel.settings.webSearchKeyEditor }.collectAsState(WebSearchKeyEditor())
     val webSearchNumResults by viewModel.settings.webSearchNumResults.collectAsState()
     val webSearchBaseUrl by viewModel.settings.webSearchBaseUrl.collectAsState()
     var showProviderDialog by remember { mutableStateOf(false) }
-    var apiKeyText by remember(webSearchProvider) { mutableStateOf(webSearchApiKeys[webSearchProvider] ?: "") }
-    LaunchedEffect(webSearchProvider) { apiKeyText = webSearchApiKeys[webSearchProvider] ?: "" }
+    var editedKey by remember(webSearchProvider) { mutableStateOf<String?>(null) }
+    val apiKeyText = editedKey ?: keys.separate[webSearchProvider].orEmpty()
     val resultCountGate = remember {
         PersistedSliderFeedbackGate(
             initialPersisted = webSearchNumResults,
@@ -95,7 +102,15 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             )
                         }
 
-                        if (webSearchProvider != "searxng" && webSearchProvider != "duckduckgo") {
+                        if (webSearchProvider == "deepseek") {
+                            add {
+                                DeepSeekSearchKeyRow(keys.useDeepSeek, keys.hasDeepSeek) {
+                                    viewModel.settings.setUseDeepSeekSearchKey(it)
+                                }
+                            }
+                        }
+                        if (webSearchProvider != "searxng" && webSearchProvider != "duckduckgo" &&
+                            !(webSearchProvider == "deepseek" && keys.useDeepSeek)) {
                             add {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)
@@ -124,7 +139,7 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                             Box(modifier = Modifier.noOpBringIntoView().padding(top = 8.dp)) {
                                                 OutlinedTextField(
                                                     value = apiKeyText,
-                                                    onValueChange = { apiKeyText = it; viewModel.settings.setWebSearchApiKey(webSearchProvider, it) },
+                                                    onValueChange = { editedKey = it; viewModel.settings.setWebSearchApiKey(webSearchProvider, it) },
                                                     placeholder = {
                                                         Text(
                                                             stringResource(
@@ -326,4 +341,18 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             confirmButton = { TextButton(onClick = { showProviderDialog = false }) { Text(stringResource(R.string.provider_cancel)) } }
         )
     }
+}
+
+@Composable
+internal fun DeepSeekSearchKeyRow(checked: Boolean, available: Boolean, onChange: (Boolean) -> Unit) {
+    val enabled = available || checked
+    SettingsItem(
+        headlineContent = { Text(stringResource(R.string.embedding_use_saved_key, Constants.PROVIDER_DEEPSEEK)) },
+        supportingContent = {
+            Text(stringResource(if (available) R.string.speech_use_saved_key_desc else R.string.no_api_key_configured))
+        },
+        leadingContent = { Icon(Icons.Rounded.VpnKey, null, tint = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Switch(checked = checked, enabled = enabled, onCheckedChange = null) },
+        modifier = Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+    )
 }

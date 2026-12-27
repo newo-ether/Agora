@@ -89,6 +89,23 @@ class ShellDeviceNameTest {
         }
     }
 
+    @Test
+    fun oldDevicesStayEnabledAndToggleSurvivesStaleEditingWithoutChangingSecrets() = runTest {
+        val device = json.decodeFromString<ShellDeviceConfig>("""{"id":"lab","name":"Lab","apiKey":"test"}""")
+        assertTrue(device.enabled)
+        withStore { store, devices ->
+            assertTrue(devices.add(device))
+            assertTrue(devices.setEnabled(device.id, false))
+            val edited = device.copy(description = "edited")
+            assertTrue(devices.update(edited))
+            assertEquals(listOf(edited.copy(enabled = false)), decodeEncryptedShellDevices(store.data.first(), json))
+            assertTrue(devices.setEnabled(device.id, true))
+            assertEquals(listOf(edited), decodeEncryptedShellDevices(store.data.first(), json))
+            devices.remove(device.id)
+            assertFalse(devices.setEnabled(device.id, true))
+        }
+    }
+
     private suspend fun withStore(block: suspend (DataStore<Preferences>, SettingsShellDeviceStore) -> Unit) {
         mockkObject(SecretCrypto)
         every { SecretCrypto.encrypt(any()) } answers { firstArg<String>() }

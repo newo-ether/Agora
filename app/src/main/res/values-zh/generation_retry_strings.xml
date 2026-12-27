@@ -24,4 +24,6 @@
     <string name="gen_retry_timeout">网络超时</string>
     <string name="gen_retry_interrupted">响应中断或无法解析</string>
     <string name="gen_retry_upstream">服务商的其他临时错误</string>
+    <string name="gen_retry_unlimited">不限</string>
+    <string name="gen_retry_unbounded_attempt">重试 %1$d/∞</string>
 </resources>

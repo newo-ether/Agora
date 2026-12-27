@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="provider_user_ca">Tin cậy chứng chỉ người dùng</string>
-    <string name="provider_user_ca_desc">Chỉ cho phép các CA do người dùng cài trên Android xác minh %1$s cho nhà cung cấp này. Proxy đáng tin cậy có thể đọc yêu cầu của bạn.</string>
-    <string name="provider_user_ca_requires_https">Nhập địa chỉ HTTPS không chứa thông tin đăng nhập để bật tùy chọn này.</string>
+    <string name="provider_user_ca_desc">Tin cậy các CA do người dùng cài đặt trên Android khi gửi yêu cầu HTTPS đến mọi nhà cung cấp mô hình. Proxy đáng tin cậy có thể đọc yêu cầu của bạn.</string>
 </resources>

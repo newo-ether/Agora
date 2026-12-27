@@ -624,7 +624,10 @@ class GenerationRequestBuilder(
             mcpToolsEnabled = settings.mcpToolsEnabled.value,
             shellEnabled = effectiveSettings.shellEnabled ?: settings.shellEnabled.value,
             disabledToolGroups = effectiveSettings.disabledToolGroups.orEmpty(),
-            shellDevices = settings.shellDevices.value,
+            shellDevices = settings.shellDevices.value.filter { it.enabled },
+            currentShellDevices = {
+                if (settings.shellEnabled.value) settings.shellDevices.value else emptyList()
+            },
             sandboxEnabled = settings.sandboxEnabled.value,
             sandboxSharedStorageEnabled = settings.sandboxSharedStorageEnabled.value,
             // Keyed on THIS generation's model, not the UI's currently-selected one — a queued

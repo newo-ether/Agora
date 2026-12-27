@@ -239,7 +239,7 @@ internal fun geminiStreamTermination(
 
 class GeminiProvider(
     override val name: String = Constants.PROVIDER_GOOGLE,
-    override val defaultBaseUrl: String = "https://generativelanguage.googleapis.com/v1beta",
+    override val defaultBaseUrl: String = com.newoether.agora.api.ModelServiceUrls.GOOGLE,
 ) : LlmProvider {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
 
@@ -452,13 +452,12 @@ class GeminiProvider(
                 "x-goog-api-key" to config.apiKey
             )
             val retries = GenerationRetryPlan(config.retries)
-            val maxAttempts = retries.maxAttempts
             val retryableCodes = setOf(429, 500, 502, 503, 504)
             var attempt = 0
             var done = false
 
-            while (attempt < maxAttempts && !done) {
-                attempt++
+            while (retries.canAttemptAfter(attempt) && !done) {
+                attempt = retries.nextAttempt(attempt)
                 val base64Files = Base64FileRegistry()
                 val requestBody = buildRequestBody(
                     config.resolveRequest(messages),
@@ -493,7 +492,7 @@ class GeminiProvider(
                     throw e
                 } catch (e: Exception) {
                     val retryable = e.asRetryableTransportError()
-                    if (retryable != null && attempt < maxAttempts && retries.allowsOpening(e)) {
+                    if (retryable != null && retries.canAttemptAfter(attempt) && retries.allowsOpening(e)) {
                         emit(StreamEvent.Retrying(attempt, retries.limit, error = retryable))
                         delay(retries.delayMillis(attempt))
                         continue
@@ -704,7 +703,7 @@ class GeminiProvider(
                             timedOut,
                             toolCallInFlight || pendingCodeExecutions.isNotEmpty(),
                         )
-                        val shouldRetry = attempt < maxAttempts && retries.allows(termination)
+                        val shouldRetry = retries.canAttemptAfter(attempt) && retries.allows(termination)
                         if (!shouldRetry) {
                             latestGroundingMetadata
                                 ?.toGeminiCitations(answerText.toString())
@@ -738,7 +737,7 @@ class GeminiProvider(
                             errorRaw,
                             retryableCodes,
                         )
-                        if (retryable && attempt < maxAttempts) {
+                        if (retryable && retries.canAttemptAfter(attempt)) {
                             emit(StreamEvent.Retrying(
                                 attempt, retries.limit,
                                 error = providerHttpError(handle.code, errorRaw),

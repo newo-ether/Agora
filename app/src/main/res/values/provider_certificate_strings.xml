@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="provider_user_ca">Trust User Certificates</string>
-    <string name="provider_user_ca_desc">Allow Android user-installed CAs to verify %1$s for this provider only. A trusted proxy can read your requests.</string>
-    <string name="provider_user_ca_requires_https">Enter an HTTPS address without credentials to enable this option.</string>
+    <string name="provider_user_ca_desc">Trust Android user-installed CAs for HTTPS requests to all configured model providers. A trusted proxy can read your requests.</string>
 </resources>

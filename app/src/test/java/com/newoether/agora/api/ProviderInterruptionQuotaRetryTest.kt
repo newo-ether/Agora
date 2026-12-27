@@ -581,6 +581,7 @@ class ProviderInterruptionQuotaRetryTest {
         errorBody: String = "",
         openingFailure: Throwable? = null,
         recoverHttp: Boolean = false,
+        failuresBeforeSuccess: Int = 1,
         config: ProviderConfig = case.config,
         messages: List<ChatMessage> = listOf(ChatMessage(id = "user", text = "hello", participant = Participant.USER)),
         throughConsumer: Boolean = false,
@@ -590,7 +591,7 @@ class ProviderInterruptionQuotaRetryTest {
         val opens = AtomicInteger()
         val readIndex = AtomicInteger()
         val handle = mockk<HttpClient.StreamHandle>(relaxed = true)
-        every { handle.code } answers { if (recoverHttp && opens.get() > 1) 200 else status }
+        every { handle.code } answers { if (recoverHttp && opens.get() > failuresBeforeSuccess) 200 else status }
         every { handle.errorBody } returns errorBody
         every { handle.readLine() } answers {
             reads.getOrNull(readIndex.getAndIncrement()).let { read ->
@@ -727,6 +728,19 @@ class ProviderInterruptionQuotaRetryTest {
             val interrupted = collect(case, config = selected, reads = case.partial + EOFException())
             assertEquals(case.name, 1, interrupted.second)
             assertTrue(case.name, interrupted.first.last() is StreamEvent.Error)
+        }
+    }
+
+    @Test
+    fun unlimitedSurvivesMoreThanTenErrorsButStillRejectsPermanentFailures() {
+        cases().forEach { case ->
+            val config = case.config.copy(retries = GenerationRetries(GenerationRetries.UNLIMITED))
+            val (events, opens) = collect(case, status = 502, recoverHttp = true,
+                failuresBeforeSuccess = 12, config = config, reads = case.success)
+            assertEquals(case.name, 13, opens)
+            assertEquals(case.name, (1..12).toList(), events.filterIsInstance<StreamEvent.Retrying>().map { it.attempt })
+            assertTrue(case.name, events.none { it is StreamEvent.Error })
+            assertEquals(case.name, 1, collect(case, status = 403, config = config).second)
         }
     }
 

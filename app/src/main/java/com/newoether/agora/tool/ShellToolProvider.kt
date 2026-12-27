@@ -94,7 +94,9 @@ class ShellToolProvider(
         description: String = "",
     ): Boolean {
         val target = device?.name?.ifBlank { "${device.type} server" } ?: "Local Sandbox"
-        return confirm?.invoke(target, summary, ctx.conversationId, detail, description) ?: true
+        if (device != null && device !in ctx.enabledShellDevices) return false
+        if (confirm?.invoke(target, summary, ctx.conversationId, detail, description) == false) return false
+        return device == null || device in ctx.enabledShellDevices
     }
 
     // ── Helpers ────────────────────────────────────────────
@@ -212,7 +214,7 @@ class ShellToolProvider(
                     put("type", "local")
                 })
             }
-            ctx.shellDevices.forEach { d ->
+            ctx.enabledShellDevices.forEach { d ->
                 add(buildJsonObject {
                     put("name", d.name.ifBlank { "Untitled" })
                     put("description", d.description)
