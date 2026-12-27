@@ -310,6 +310,7 @@ class WebUiConversationMenuTest {
             executionCoordinator = ConversationExecutionCoordinator(),
             hydration = mockk(relaxed = true),
             customProviders = MutableStateFlow<List<CustomProviderConfig>>(emptyList()),
+            contextWindowForModel = { null },
             display = MutableStateFlow(
                 WebDisplayContext(
                     resources = mockk(relaxed = true),

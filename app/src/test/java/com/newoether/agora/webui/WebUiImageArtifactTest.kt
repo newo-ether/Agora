@@ -352,7 +352,7 @@ class WebUiImageArtifactTest {
             clients = com.newoether.agora.viewmodel.ChatClients(), conversations = conversations,
             registry = mockk { every { getOrCreate(any()) } returns state },
             executionCoordinator = com.newoether.agora.automation.ConversationExecutionCoordinator(),
-            settings = settings, transfers = mockk(relaxed = true), attachmentProcessor = processor,
+            settings = settings, contextWindowForModel = { null }, transfers = mockk(relaxed = true), attachmentProcessor = processor,
             scope = scope, uploadDirectory = root, compactFailureMessage = { it.reason.name },
             allowLocalSandbox = { true }, sandboxHomeDir = { home },
         )

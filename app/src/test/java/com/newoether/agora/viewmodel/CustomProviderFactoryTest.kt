@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.api.DiscoveredModel
 import com.newoether.agora.api.anthropic.AnthropicProvider
 import com.newoether.agora.api.gemini.GeminiProvider
 import com.newoether.agora.api.openai.CustomOpenAiProvider
@@ -145,12 +146,22 @@ class CustomProviderFactoryTest {
         val config = CustomProviderConfig(name = "Relay X", id = id)
 
         assertEquals(
-            listOf("$id:gemini-3.1-pro"),
-            prefixFetchedModels("Relay X", config, listOf("models/gemini-3.1-pro")),
+            listOf(
+                PrefixedDiscoveredModel("$id:gemini-3.1-pro", 1_048_576),
+            ),
+            prefixDiscoveredModels(
+                "Relay X",
+                config,
+                listOf(DiscoveredModel("models/gemini-3.1-pro", 1_048_576)),
+            ),
         )
         assertEquals(
-            listOf("OpenAI:gpt-5"),
-            prefixFetchedModels("OpenAI", null, listOf("gpt-5")),
+            listOf(PrefixedDiscoveredModel("OpenAI:gpt-5", null)),
+            prefixDiscoveredModels(
+                "OpenAI",
+                null,
+                listOf(DiscoveredModel("gpt-5")),
+            ),
         )
     }
 }

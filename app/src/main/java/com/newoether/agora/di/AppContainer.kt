@@ -571,6 +571,7 @@ class AppContainer(
                     registry = conversationStateRegistry,
                     executionCoordinator = conversationExecutionCoordinator,
                     settings = settingsRepository,
+                    contextWindowForModel = { providerRegistry.contextWindowForModel(it) },
                     transfers = conversationSettingsTransfers,
                     attachmentProcessor = com.newoether.agora.viewmodel.AttachmentImportProcessor(application),
                     scope = scope,
@@ -592,6 +593,7 @@ class AppContainer(
             generation = chatRuntime.messageGeneration,
             askUser = askUserController,
             shellConfirmation = shellConfirmationController,
+            contextWindowForModel = { providerRegistry.contextWindowForModel(it) },
             contextAccounting = com.newoether.agora.webui.WebUiContextAccounting(
                 conversations = conversationRepository,
                 appContext = appContext,

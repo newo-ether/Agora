@@ -461,7 +461,8 @@ progress per model. Stop pauses that model locally and cancels its work chain.
 Stored vectors, pending work and the global auto-cache setting survive. Manual
 Cache resumes missing entries. Re-cache requests a rebuild.
 
-DataStore holds user settings, provider/model configuration, API-key references, appearance,
+DataStore holds user settings, provider/model configuration, per-model native context windows
+discovered during provider sync, API-key references, appearance,
 generation defaults, tool toggles, backup settings, and per-conversation overrides. `SecretCrypto`
 normally wraps secrets with an Android Keystore AES-256-GCM key, but legacy plaintext is accepted
 and encryption failure deliberately falls back to plaintext to avoid data loss; security/privacy

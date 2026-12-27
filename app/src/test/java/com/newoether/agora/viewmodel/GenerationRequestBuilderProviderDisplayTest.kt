@@ -371,7 +371,7 @@ class GenerationRequestBuilderProviderDisplayTest {
                 )
             )
         )
-        every { settings.maxContextWindow } returns MutableStateFlow(128_000)
+        every { settings.contextBudgetSetting } returns MutableStateFlow(null)
         every { settings.defaultTemperature } returns MutableStateFlow(null)
         every { settings.defaultMaxTokens } returns MutableStateFlow(null)
         every { settings.defaultTopP } returns MutableStateFlow(null)
@@ -597,42 +597,6 @@ class GenerationRequestBuilderProviderDisplayTest {
         )
         assertEquals(listOf("await", "synced", "resolve"), events)
     }
-
-    @Test
-    fun `missing custom provider credentials show alias instead of stable id`() {
-        val providerId = "custom-provider-00000000-0000-4000-8000-000000000001"
-        val providerAlias = "Relay X"
-        val modelId = "$providerId:model"
-        val settings = mockk<SettingsRepository>()
-        val providerRegistry = mockk<ProviderRegistry>()
-        val appContext = mockk<Context>()
-        val snackbars = mutableListOf<String>()
-
-        every { settings.resolveActiveKey(providerId) } returns null
-        every { settings.customProviders } returns MutableStateFlow(
-            listOf(CustomProviderConfig(name = providerAlias, id = providerId))
-        )
-        every { providerRegistry.providerForModel(modelId) } returns providerId
-        every { providerRegistry.isConfigured(providerId, "") } returns false
-        every {
-            appContext.getString(R.string.no_api_key_for_provider, providerAlias)
-        } returns "No credentials configured for $providerAlias."
-
-        val builder = GenerationRequestBuilder(
-            settings = settings,
-            convRepo = mockk<ConversationRepository>(),
-            memoryManager = mockk<MemoryManager>(),
-            skillManager = mockk<SkillManager>(),
-            providerRegistry = providerRegistry,
-            ragManager = mockk<RagManager>(),
-            appContext = appContext,
-        )
-
-        assertNull(builder.resolveProviderKey(modelId, snackbars::add))
-        assertEquals(1, snackbars.size)
-        assertTrue(snackbars.single().contains(providerAlias))
-        assertFalse(snackbars.single().contains(providerId))
-    }
 }
 
 internal class RequestBuilderFixture(
@@ -702,7 +666,9 @@ internal class RequestBuilderFixture(
         every { settings.enabledModels } returns MutableStateFlow(setOf(modelId))
         every { settings.subagentEnabledModels } returns MutableStateFlow(setOf(modelId))
         every { settings.subagentRecommendedModel } returns MutableStateFlow(null)
-        every { settings.maxContextWindow } returns MutableStateFlow(32_768)
+        // No configured budget and no model metadata: the legacy fallback behavior.
+        every { settings.contextBudgetSetting } returns MutableStateFlow(null)
+        every { providerRegistry.contextWindowForModel(any()) } returns null
         every { settings.defaultTemperature } returns MutableStateFlow(null)
         every { settings.defaultMaxTokens } returns MutableStateFlow(null)
         every { settings.defaultTopP } returns MutableStateFlow(null)

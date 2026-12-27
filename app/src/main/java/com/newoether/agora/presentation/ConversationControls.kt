@@ -49,7 +49,10 @@ internal fun ConversationSettings.withGenerationParameters(draft: ConversationSe
 )
 
 internal fun validGenerationParameters(draft: ConversationSettings): Boolean =
-    (draft.contextWindow == null || draft.contextWindow in ContextBudget.MIN_TOKENS..ContextBudget.MAX_TOKENS) &&
+    // The context budget has no fixed upper bound: the selected model's native window is the
+    // effective ceiling (ContextBudget.effectiveTokens), so a stored preference above it stays
+    // valid and is re-clamped whenever a different (smaller) model is selected.
+    (draft.contextWindow == null || draft.contextWindow >= ContextBudget.MIN_TOKENS) &&
     (draft.maxTokens == null || draft.maxTokens > 0) &&
     listOf(draft.temperature to 0f..2f, draft.topP to 0f..1f,
         draft.frequencyPenalty to -2f..2f, draft.presencePenalty to -2f..2f).all { (value, range) ->
@@ -65,6 +68,8 @@ internal fun resolveEffectiveConversationControls(
     openAiResponsesApiEnabled: Boolean,
     customProviders: List<CustomProviderConfig>,
     selectedModel: String = "",
+    /** Selected model's native window from provider metadata; null stays unknown. */
+    nativeContextWindow: Int? = null,
 ): EffectiveConversationControls {
     val isEmbeddedLocalModel = selectedProviderName == Constants.PROVIDER_LOCAL
     val thinking = conversationOverride?.thinkingEnabled ?: requireNotNull(global.thinkingEnabled)
@@ -105,7 +110,13 @@ internal fun resolveEffectiveConversationControls(
         showLowContextMode = isEmbeddedLocalModel,
         lowContextModeEnabled = isEmbeddedLocalModel &&
             (conversationOverride?.lowContextModeEnabled ?: requireNotNull(global.lowContextModeEnabled)),
-        contextWindow = ContextBudget.normalize(conversationOverride?.contextWindow ?: requireNotNull(global.contextWindow)),
+        // The effective budget follows the selected model: an unset budget adopts the native
+        // window, an explicit user cap is clamped to it, and unknown metadata keeps the legacy
+        // default/ceiling behavior.
+        contextWindow = ContextBudget.effectiveTokens(
+            userBudget = conversationOverride?.contextWindow ?: global.contextWindow,
+            nativeWindow = nativeContextWindow,
+        ),
         disabledToolGroups = conversationOverride?.disabledToolGroups.orEmpty(),
     )
 }

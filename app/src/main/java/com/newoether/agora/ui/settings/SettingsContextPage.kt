@@ -33,6 +33,11 @@ import com.newoether.agora.viewmodel.ChatViewModel
 @Composable
 fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val window by viewModel.settings.maxContextWindow.collectAsState()
+    val contextBudgetSetting by viewModel.settings.contextBudgetSetting.collectAsState()
+    val selectedModel by viewModel.settings.selectedModel.collectAsState()
+    // Subscriptions only: recomposition must follow every source contextWindowForModel reads.
+    viewModel.settings.modelContextWindows.collectAsState().value
+    viewModel.settings.localChatModels.collectAsState().value
     val visualize by viewModel.settings.visualizeContextRollout.collectAsState()
     val compact by viewModel.settings.contextCompactEnabled.collectAsState()
     val thresholdPercent by
@@ -59,19 +64,28 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 title = stringResource(R.string.context_window_default),
                 items = listOf(
                     {
-                        val presets = ContextBudget.PRESETS
+                        // The slider follows the selected chat model: its exact native maximum
+                        // becomes a selectable preset and nothing above it is offered. The
+                        // displayed value is the effective budget (an unset preference follows
+                        // the model); the first drag makes the budget explicit.
+                        val nativeContextWindow = viewModel.contextWindowForModel(selectedModel)
+                        val presets = ContextBudget.presetsFor(nativeContextWindow)
                         fun nearestIndex(value: Int): Int = presets.indices.minByOrNull {
                             kotlin.math.abs(presets[it] - value)
-                        } ?: 3
+                        } ?: presets.lastIndex
+                        val effective = ContextBudget.effectiveTokens(
+                            userBudget = window.takeIf { contextBudgetSetting != null },
+                            nativeWindow = nativeContextWindow,
+                        )
                         val sliderGate = remember {
                             PersistedSliderFeedbackGate(
-                                initialPersisted = window,
+                                initialPersisted = effective,
                                 toDisplay = { value ->
                                 nearestIndex(value).toFloat()
                                 },
                             )
                         }
-                        LaunchedEffect(window) { sliderGate.reconcile(window) }
+                        LaunchedEffect(effective) { sliderGate.reconcile(effective) }
                         val draftIndex = sliderGate.displayed
                         val draft = presets[draftIndex.toInt().coerceIn(0, presets.lastIndex)]
                         ContextSliderItem(
@@ -81,14 +95,14 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             displayValue = ContextBudget.compactLabel(draft),
                             sliderValue = draftIndex,
                             valueRange = 0f..presets.lastIndex.toFloat(),
-                            steps = presets.size - 2,
+                            steps = (presets.size - 2).coerceAtLeast(0),
                             onValueChange = sliderGate::updateFromGesture,
                             onValueChangeFinished = {
-                                if (draft != window) {
+                                if (draft != effective) {
                                     sliderGate.expectPersisted(draft, draftIndex)
                                     viewModel.settings.setMaxContextWindow(draft)
                                 } else {
-                                    sliderGate.settleWithoutWrite(window, draftIndex)
+                                    sliderGate.settleWithoutWrite(effective, draftIndex)
                                 }
                             },
                         )

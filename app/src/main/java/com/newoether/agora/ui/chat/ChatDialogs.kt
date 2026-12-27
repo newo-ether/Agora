@@ -3,6 +3,7 @@ package com.newoether.agora.ui.chat
 import com.newoether.agora.presentation.conversationSettingsOwnerId
 import com.newoether.agora.presentation.validGenerationParameters
 import com.newoether.agora.presentation.withGenerationParameters
+import com.newoether.agora.model.ContextBudget
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -300,13 +301,19 @@ internal fun ChatSystemPromptDialog(
 @Composable
 internal fun ChatAdvancedSettingsDialog(
     viewModel: ChatViewModel,
+    selectedModel: String,
     onDismiss: () -> Unit
 ) {
     val currentConversationId by viewModel.currentConversationId.collectAsState()
     val isNewChatMode by viewModel.isNewChatMode.collectAsState()
     val conversationSettings by viewModel.settings.conversationSettings.collectAsState()
     val pendingConversationSettings by viewModel.pendingConversationSettings.collectAsState()
-    val maxContextWindow by viewModel.settings.maxContextWindow.collectAsState()
+    // Raw stored budget (null = automatic). The two flow subscriptions below exist only so
+    // recomposition follows every source contextWindowForModel reads for its current values.
+    val contextBudgetSetting by viewModel.settings.contextBudgetSetting.collectAsState()
+    viewModel.settings.modelContextWindows.collectAsState().value
+    viewModel.settings.localChatModels.collectAsState().value
+    val nativeContextWindow = viewModel.contextWindowForModel(selectedModel)
     val defaultTemperature by viewModel.settings.defaultTemperature.collectAsState()
     val defaultMaxTokens by viewModel.settings.defaultMaxTokens.collectAsState()
     val defaultTopP by viewModel.settings.defaultTopP.collectAsState()
@@ -320,7 +327,12 @@ internal fun ChatAdvancedSettingsDialog(
         currentId?.let(conversationSettings::get) ?: ConversationSettings()
     }
     val defaults = ConversationSettings(
-        contextWindow = maxContextWindow,
+        // The dialog's default row shows what an unset override actually uses: the effective
+        // budget for this conversation's model (automatic follows the model's native window).
+        contextWindow = ContextBudget.effectiveTokens(
+            userBudget = viewModel.settings.maxContextWindow.value.takeIf { contextBudgetSetting != null },
+            nativeWindow = nativeContextWindow,
+        ),
         temperature = defaultTemperature,
         maxTokens = defaultMaxTokens,
         topP = defaultTopP,
@@ -330,6 +342,7 @@ internal fun ChatAdvancedSettingsDialog(
     AdvancedSettingsDialog(
         overrides = overrides,
         globalDefaults = defaults,
+        nativeContextWindow = nativeContextWindow,
         onSave = { settings ->
             if (validGenerationParameters(settings)) {
                 viewModel.updateConversationSettings(currentId) { it.withGenerationParameters(settings) }

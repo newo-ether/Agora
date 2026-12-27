@@ -412,7 +412,7 @@ class WebUiMessagePresentationTest {
         val accounting = WebUiContextAccounting(repository, io.mockk.mockk(), { io.mockk.mockk() }, { it },
             kotlinx.coroutines.flow.MutableStateFlow(90), kotlinx.coroutines.flow.MutableStateFlow(true))
         val owner = WebUiSync(repository, registry, com.newoether.agora.automation.ConversationExecutionCoordinator(),
-            hydration, providers, kotlinx.coroutines.flow.flowOf(display()), { session },
+            hydration, providers, { null }, kotlinx.coroutines.flow.flowOf(display()), { session },
             io.mockk.mockk(), io.mockk.mockk(), io.mockk.mockk(), com.newoether.agora.viewmodel.AskUserController(),
             com.newoether.agora.viewmodel.ShellConfirmationController(kotlinx.coroutines.flow.MutableStateFlow(true), {}),
             accounting, { emptyList() }, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
@@ -481,7 +481,7 @@ class WebUiMessagePresentationTest {
         val accounting = WebUiContextAccounting(repository, io.mockk.mockk(), { io.mockk.mockk() }, { it },
             kotlinx.coroutines.flow.MutableStateFlow(90), kotlinx.coroutines.flow.MutableStateFlow(true))
         val owner = WebUiSync(repository, registry, com.newoether.agora.automation.ConversationExecutionCoordinator(),
-            hydration, providers, kotlinx.coroutines.flow.flowOf(display()), { session },
+            hydration, providers, { null }, kotlinx.coroutines.flow.flowOf(display()), { session },
             io.mockk.mockk(), io.mockk.mockk(), io.mockk.mockk(), com.newoether.agora.viewmodel.AskUserController(),
             com.newoether.agora.viewmodel.ShellConfirmationController(kotlinx.coroutines.flow.MutableStateFlow(true), {}),
             accounting, { emptyList() }, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
