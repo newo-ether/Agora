@@ -41,9 +41,6 @@ class TextFileViewerMarkdownTest {
                 TextFileViewer(content = content, fileName = "attachment.md", onClose = {})
             }
         }
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithText(indented, useUnmergedTree = true).fetchSemanticsNodes().size == 1
-        }
 
         val baselineProse = layout(prose).size
         val baselineCode = blocks.associateWith { layout(it).size }
@@ -66,6 +63,10 @@ class TextFileViewerMarkdownTest {
     }
 
     private fun layout(text: String): TextLayoutResult {
+        // Markdown can rebuild its asynchronous content after either typography change.
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().size == 1
+        }
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(text, useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
