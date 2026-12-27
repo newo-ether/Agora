@@ -511,10 +511,10 @@ Desktop snapshot; only authenticated native `connected` establishes Online. It r
 usage there. The composer context
 indicator retains native telemetry; unknown context shows an empty circular indicator
 without a dash or fabricated numeric usage.
-Remote context shows only one Used category in the theme's primary color. Reserved, System Prompt,
-Tools, Messages and Free breakdown rows are absent: native telemetry supplies no classification.
-Do not infer categories or reserves from ordinary-chat defaults. Ordinary ChatApp context breakdown
-and compaction-reserve behavior remain unchanged.
+Use the original ChatApp breakdown and Compact reserve calculation for a complete,
+consistent native context sample (budget, total, system, tools, messages and Compact policy).
+For aggregate-only telemetry show only Used in the theme's primary color. Never infer
+categories or reserves from ordinary-chat defaults.
 
 The chat loading cover is the original content-area ChatApp block before the composer:
 48dp/5dp circle, 200ms opacity. Center it in ChatApp's same measured top-bar/bottom-bar available
@@ -637,14 +637,28 @@ Remote always retains the attachment plus, model selector and original bottom-ba
 button, including while loading or using a read-only source. Thinking remains visible and
 is independently disabled when its capability, model options or runtime admission is unavailable.
 Service Tier is hidden when the selected source does not advertise `serviceTier` settings,
-including both Claude sources. An advertised tier row stays visible but disabled while its
-model options or current session grant are unavailable. The model-selector trigger is disabled
+including both Claude sources. A per-model empty tier list or absent native tier
+capability for Agora Desktop hides the row. Label known tiers using the ordinary
+localized names (including Fast) while retaining native IDs on the wire.
+For source-wide controls an advertised tier row stays visible but disabled while
+model options or the current session grant are unavailable. The model-selector trigger is disabled
 when model switching is unsupported, its catalog or conversation is loading, no usable model
 options are available, or its label is Model Unavailable. Preserve a known native model label
 without granting a menu. Revoking admission also closes an already-open model menu.
 The composer shows no read-only or snapshot notice line.
 The same capability fence applies to an already-open sheet if capabilities change.
-Remote Thinking and Service Tier use plain rows in the original details dropdown. Those rows
+With a verified composer grant and model-matched native descriptor, reuse the
+ordinary three-dot menu, Thinking and Service Tier switches and panels, model
+tools, linked Web Search and Shell controls, session tool catalog, Compact and
+advanced editor. Load the tool catalog on demand for that model and session.
+Respect locked and unsupported controls, native tool availability, per-chat
+switches and defaults, and the six idle-only advanced overrides. Draft changes
+travel with first Send. Never change phone settings or global desktop defaults.
+Use the ordinary Remote settings queue, exact native readback and failure rollback.
+Revocation or switching owner/model closes the editor.
+
+For sources without that descriptor, Thinking and Service Tier use plain rows in
+the original details dropdown. Those rows
 open the original bottom sheets and slider panels; neither the dropdown nor panel exposes a
 toggle. Remote sheets omit the panels' top header/description item and its spacing.
 Native None, when supported, and default tier remain selectable on their sliders.

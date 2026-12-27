@@ -70,6 +70,7 @@ import com.newoether.agora.phone.PhoneUseIcon
 import com.newoether.agora.ui.components.SmoothBottomSheet
 import com.newoether.agora.ui.components.smoothSheetBottomPadding
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
+import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 import com.newoether.agora.viewmodel.SessionToolCatalog
 import com.newoether.agora.viewmodel.SessionToolEntry
 import com.newoether.agora.viewmodel.SessionToolGroupTools
@@ -88,17 +89,21 @@ private val TEXT_START = ROW_INNER_PADDING + ICON_SIZE + ICON_GAP
  * the composer menu, so both places always agree. Groups this request cannot carry sit dimmed
  * below the rest with the reason in place of a switch.
  *
- * The caller opens the sheet only once [catalog] is read, or with [failed] set, which replaces the
- * list with an error line. There is no loading state.
+ * Remote can open before the catalog arrives and supply a live selection. Keep expansion and
+ * scroll state on a rejected edit, just restore the switches from the confirmed selection.
  */
 @Composable
 internal fun SessionToolsDialog(
     catalog: SessionToolCatalog?,
     failed: Boolean,
     onDismiss: () -> Unit,
+    loading: Boolean = false,
+    controlledEnabled: Set<SessionToolGroup>? = null,
+    editable: Boolean = true,
     onToggle: (group: SessionToolGroup, enabled: Set<SessionToolGroup>) -> Unit,
 ) {
-    var enabled by remember(catalog) { mutableStateOf(catalog?.enabledGroups.orEmpty()) }
+    var localEnabled by remember(catalog) { mutableStateOf(catalog?.enabledGroups.orEmpty()) }
+    val enabled = controlledEnabled ?: localEnabled
     var expandedGroups by remember(catalog) { mutableStateOf(emptySet<SessionToolGroup>()) }
     var expandedTools by remember(catalog) { mutableStateOf(emptySet<String>()) }
     val groups = catalog?.groups.orEmpty()
@@ -141,6 +146,7 @@ internal fun SessionToolsDialog(
         },
     ) {
         when {
+            loading -> SheetMessage { MotionAwareCircularProgressIndicator() }
             failed || catalog == null ->
                 SheetMessage { Text(stringResource(R.string.session_tools_failed)) }
             else -> LazyColumn(
@@ -153,11 +159,13 @@ internal fun SessionToolsDialog(
                     GroupRow(
                         groupTools = groupTools,
                         enabled = group in enabled,
+                        editable = editable,
                         expanded = group in expandedGroups,
                         isToolExpanded = { name -> name in expandedTools },
                         onToggle = { on ->
-                            enabled = if (on) enabled + group else enabled - group
-                            onToggle(group, enabled)
+                            val next = if (on) enabled + group else enabled - group
+                            if (controlledEnabled == null) localEnabled = next
+                            onToggle(group, next)
                         },
                         onExpand = {
                             expandedGroups = if (group in expandedGroups) expandedGroups - group
@@ -203,6 +211,7 @@ private fun SheetMessage(content: @Composable () -> Unit) {
 private fun GroupRow(
     groupTools: SessionToolGroupTools,
     enabled: Boolean,
+    editable: Boolean,
     expanded: Boolean,
     isToolExpanded: (String) -> Boolean,
     onToggle: (Boolean) -> Unit,
@@ -233,7 +242,7 @@ private fun GroupRow(
                 Spacer(Modifier.width(ICON_GAP))
                 GroupText(groupTools, Modifier.weight(1f))
                 Spacer(Modifier.width(12.dp))
-                Switch(checked = enabled, onCheckedChange = onToggle)
+                Switch(checked = enabled, onCheckedChange = onToggle, enabled = editable)
                 Spacer(Modifier.width(16.dp))
                 Icon(
                     imageVector = Icons.Rounded.ExpandMore,

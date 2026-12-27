@@ -34,6 +34,103 @@ import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+internal fun ComposerModelSheets(
+    showThinkingSheet: Boolean,
+    onDismissThinkingSheet: () -> Unit,
+    thinkingEnabled: Boolean,
+    thinkingLevel: String,
+    thinkingCapability: ModelThinkingCapability,
+    thinkingBudgetEnabled: Boolean,
+    thinkingBudgetTokens: Int,
+    onThinkingToggle: (Boolean) -> Unit,
+    onThinkingLevelChange: (String) -> Unit,
+    onThinkingBudgetEnabledChange: (Boolean) -> Unit,
+    onThinkingBudgetTokensChange: (Int) -> Unit,
+    showOpenAiServiceTierSheet: Boolean,
+    openAiServiceTierAvailable: Boolean,
+    onDismissOpenAiServiceTierSheet: () -> Unit,
+    openAiServiceTierEnabled: Boolean,
+    openAiServiceTier: String,
+    availableServiceTiers: List<String>,
+    onOpenAiServiceTierToggle: (Boolean) -> Unit,
+    onOpenAiServiceTierChange: (String) -> Unit,
+    thinkingControlsEnabled: Boolean = true,
+    tierControlsEnabled: Boolean = true,
+    settingsRevision: Long = 0,
+    budgetRequired: Boolean = false,
+) {
+    if (showThinkingSheet) {
+        ModalBottomSheet(
+            onDismissRequest = onDismissThinkingSheet,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            DialogWindowEdgeToEdge()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+            ) {
+                ThinkingControlPanel(
+                    enabled = thinkingEnabled,
+                    level = thinkingLevel,
+                    budgetEnabled = thinkingBudgetEnabled,
+                    budgetTokens = thinkingBudgetTokens,
+                    onEnabledChange = onThinkingToggle,
+                    onLevelChange = onThinkingLevelChange,
+                    onBudgetEnabledChange = onThinkingBudgetEnabledChange,
+                    onBudgetTokensChange = onThinkingBudgetTokensChange,
+                    // Keep the Budget entry discoverable while the shared model capability owns
+                    // which controls can change the effective request.
+                    availableEfforts = thinkingCapability.supportedEfforts,
+                    allowDisable = thinkingCapability.canDisableThinking,
+                    budgetControlsEnabled = thinkingCapability.supportsThinkingBudget,
+                    animateSections = true,
+                    controlsEnabled = thinkingControlsEnabled,
+                    settingsRevision = settingsRevision,
+                    budgetRequired = budgetRequired,
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+
+    if (showOpenAiServiceTierSheet && openAiServiceTierAvailable) {
+        ModalBottomSheet(
+            onDismissRequest = onDismissOpenAiServiceTierSheet,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            DialogWindowEdgeToEdge()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+            ) {
+                OpenAiServiceTierControlPanel(
+                    enabled = openAiServiceTierEnabled,
+                    tier = openAiServiceTier,
+                    onEnabledChange = onOpenAiServiceTierToggle,
+                    onTierChange = onOpenAiServiceTierChange,
+                    availableTiers = availableServiceTiers,
+                    controlsEnabled = tierControlsEnabled,
+                    settingsRevision = settingsRevision,
+                    tierLabels = mapOf(
+                        OpenAiServiceTiers.AUTO to stringResource(R.string.openai_service_tier_auto),
+                        OpenAiServiceTiers.DEFAULT to stringResource(R.string.openai_service_tier_default),
+                        OpenAiServiceTiers.FLEX to stringResource(R.string.openai_service_tier_flex),
+                        OpenAiServiceTiers.FAST to stringResource(R.string.openai_service_tier_fast),
+                        OpenAiServiceTiers.ULTRAFAST to stringResource(R.string.openai_service_tier_ultrafast),
+                    ),
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 internal fun ChatBottomBarOverlayHost(
     showThinkingSheet: Boolean,
     onDismissThinkingSheet: () -> Unit,
@@ -70,69 +167,27 @@ internal fun ChatBottomBarOverlayHost(
     /** Set false when the caller mounts [ChatAttachmentOverlayHost] directly outside the bar. */
     includeAttachmentOverlays: Boolean = true,
 ) {
-    if (showThinkingSheet) {
-        ModalBottomSheet(
-            onDismissRequest = onDismissThinkingSheet,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            DialogWindowEdgeToEdge()
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-            ) {
-                ThinkingControlPanel(
-                    enabled = thinkingEnabled,
-                    level = thinkingLevel,
-                    budgetEnabled = thinkingBudgetEnabled,
-                    budgetTokens = thinkingBudgetTokens,
-                    onEnabledChange = onThinkingToggle,
-                    onLevelChange = onThinkingLevelChange,
-                    onBudgetEnabledChange = onThinkingBudgetEnabledChange,
-                    onBudgetTokensChange = onThinkingBudgetTokensChange,
-                    // Keep the Budget entry discoverable while the shared model capability owns
-                    // which controls can change the effective request.
-                    availableEfforts = thinkingCapability.supportedEfforts,
-                    allowDisable = thinkingCapability.canDisableThinking,
-                    budgetControlsEnabled = thinkingCapability.supportsThinkingBudget,
-                    animateSections = true,
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-        }
-    }
-
-    if (showOpenAiServiceTierSheet && openAiServiceTierAvailable) {
-        ModalBottomSheet(
-            onDismissRequest = onDismissOpenAiServiceTierSheet,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            DialogWindowEdgeToEdge()
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-            ) {
-                OpenAiServiceTierControlPanel(
-                    enabled = openAiServiceTierEnabled,
-                    tier = openAiServiceTier,
-                    onEnabledChange = onOpenAiServiceTierToggle,
-                    onTierChange = onOpenAiServiceTierChange,
-                    availableTiers = availableServiceTiers,
-                    tierLabels = mapOf(
-                        OpenAiServiceTiers.AUTO to stringResource(R.string.openai_service_tier_auto),
-                        OpenAiServiceTiers.DEFAULT to stringResource(R.string.openai_service_tier_default),
-                        OpenAiServiceTiers.FLEX to stringResource(R.string.openai_service_tier_flex),
-                        OpenAiServiceTiers.FAST to stringResource(R.string.openai_service_tier_fast),
-                        OpenAiServiceTiers.ULTRAFAST to stringResource(R.string.openai_service_tier_ultrafast),
-                    ),
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-        }
-    }
+    ComposerModelSheets(
+        showThinkingSheet = showThinkingSheet,
+        onDismissThinkingSheet = onDismissThinkingSheet,
+        thinkingEnabled = thinkingEnabled,
+        thinkingLevel = thinkingLevel,
+        thinkingCapability = thinkingCapability,
+        thinkingBudgetEnabled = thinkingBudgetEnabled,
+        thinkingBudgetTokens = thinkingBudgetTokens,
+        onThinkingToggle = onThinkingToggle,
+        onThinkingLevelChange = onThinkingLevelChange,
+        onThinkingBudgetEnabledChange = onThinkingBudgetEnabledChange,
+        onThinkingBudgetTokensChange = onThinkingBudgetTokensChange,
+        showOpenAiServiceTierSheet = showOpenAiServiceTierSheet,
+        openAiServiceTierAvailable = openAiServiceTierAvailable,
+        onDismissOpenAiServiceTierSheet = onDismissOpenAiServiceTierSheet,
+        openAiServiceTierEnabled = openAiServiceTierEnabled,
+        openAiServiceTier = openAiServiceTier,
+        availableServiceTiers = availableServiceTiers,
+        onOpenAiServiceTierToggle = onOpenAiServiceTierToggle,
+        onOpenAiServiceTierChange = onOpenAiServiceTierChange,
+    )
 
     if (includeAttachmentOverlays) {
         ChatAttachmentOverlayHost(

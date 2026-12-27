@@ -143,7 +143,7 @@ internal data class RemoteState(
     val settingsKey: String? get() = accessOwner?.let {
         if (selectedAdapter.legacy) it else "${owner}/@settings/$it"
     }
-    private val settingsProjection: RemoteSettings? get() = if (isDraft) null else optimisticSettings[settingsKey]
+    internal val settingsProjection: RemoteSettings? get() = if (isDraft) null else optimisticSettings[settingsKey]
     val selectedPermission: String? get() = if (isDraft) draftPermission?.takeIf { it.first == owner }?.second
         else settingsProjection?.permission ?: runtime?.pendingPermission ?: runtime?.permission
     val controls: RemoteControls get() = capabilities.controlsFor(selectedAdapter.id)
@@ -160,7 +160,7 @@ internal data class RemoteState(
             settingsProjection?.updateServiceTier == true -> settingsProjection?.serviceTier
             else -> runtime?.serviceTier
         }
-        return tier.takeUnless { it == "default" }
+        return tier.takeUnless { it == "default" && nativeComposer?.tier == null }
     }
     val serviceTierKnown: Boolean get() = isDraft || settingsProjection?.updateServiceTier == true ||
         runtime?.serviceTierKnown == true || runtime?.serviceTier != null

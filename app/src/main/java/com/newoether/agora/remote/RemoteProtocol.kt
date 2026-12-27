@@ -2,6 +2,8 @@ package com.newoether.agora.remote
 
 import com.newoether.agora.data.inferModelAlias
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -91,6 +93,7 @@ internal data class RemoteRuntime(
     val plan: List<com.newoether.agora.model.ConversationTodoItem> = emptyList(),
     val goal: RemoteGoal? = null,
     val compacting: Boolean = false, val permission: String? = null, val pendingPermission: String? = null,
+    val contextBreakdown: RemoteContextBreakdown? = null, val composer: RemoteComposer? = null,
 ) { val isRunning: Boolean get() = status == "active" || status == "running" }
 @Serializable
 internal data class RemoteGoal(val objective: String, val status: String)
@@ -99,6 +102,7 @@ internal data class RemoteModel(
     val id: String, val name: String, val isDefault: Boolean = false,
     val reasoningEfforts: List<String>? = null, val defaultReasoningEffort: String? = null,
     val serviceTiers: List<RemoteServiceTier>? = null, val defaultServiceTier: String? = null,
+    val composer: RemoteComposer? = null,
 ) {
     fun displayName(family: String): String = name.takeIf(String::isNotBlank)?.let {
         if (family == "codex") it.replace('-', ' ') else it
@@ -133,12 +137,15 @@ internal data class RemoteSettings(
     val serviceTier: String? = null, val updateServiceTier: Boolean = false,
     @kotlinx.serialization.Transient val draftPermission: String? = null,
     @kotlinx.serialization.Transient val permission: String? = null,
+    val composer: RemoteComposerPatch? = null,
 ) {
     fun merge(patch: RemoteSettings) = RemoteSettings(patch.model ?: model, patch.effort ?: effort,
         if (patch.updateServiceTier) patch.serviceTier else serviceTier, updateServiceTier || patch.updateServiceTier,
-        permission = patch.permission ?: permission)
+        permission = patch.permission ?: permission,
+        composer = patch.composer?.let { composer?.merge(it) ?: it } ?: composer)
     fun body(): String = buildJsonObject {
         model?.let { put("model", it) }; effort?.let { put("effort", it) }
+        composer?.let { put("composer", Json.encodeToJsonElement(it)) }
         if (updateServiceTier) put("serviceTier", serviceTier?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: JsonNull)
     }.toString()
 }

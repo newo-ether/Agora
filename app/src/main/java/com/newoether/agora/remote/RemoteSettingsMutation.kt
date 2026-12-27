@@ -67,6 +67,22 @@ internal class RemoteSettingsMutation(
         it.canonical == snapshot.owner && it.id != snapshot.settingsKey && (it.active != null || it.pending != null)
     }
 
+    fun updateComposer(owner: String, settings: RemoteSettings) {
+        if (mutableState.value.composerSettingAllowed(owner, settings)) change(settings)
+    }
+
+    suspend fun composerTools(owner: String, model: String): RemoteComposerTools {
+        val before = mutableState.value
+        val selection = selectionEpoch()
+        check(owner == before.accessOwner && model == before.selectedModel && before.composer != null)
+        val client = checkNotNull(clientForState(before))
+        val result = client.composerTools(before.session?.id?.takeUnless { before.isDraft }, model)
+        val current = mutableState.value
+        check(selection == selectionEpoch() && sameSource(before, client) && current.accessOwner == owner &&
+            current.selectedModel == model && current.composer != null)
+        return result
+    }
+
     fun setThinkingEnabled(enabled: Boolean) {
         val snapshot = mutableState.value
         if (enabled == (snapshot.selectedEffort != null && snapshot.selectedEffort != "none")) return
@@ -174,7 +190,8 @@ internal class RemoteSettingsMutation(
                 // Permission uses a different endpoint. Preserve the other fields on failure.
                 val mode = next.settings.permission
                 val patch = if (mode == null) next else next.copy(settings = RemoteSettings(permission = mode))
-                owner.pending = if (mode != null && (next.settings.effort != null || next.settings.updateServiceTier))
+                owner.pending = if (mode != null && (next.settings.effort != null || next.settings.updateServiceTier ||
+                        next.settings.composer != null))
                     next.copy(settings = next.settings.copy(permission = null)) else null
                 owner.active = patch
                 publish(owner)
@@ -276,8 +293,10 @@ internal class RemoteSettingsMutation(
         return (settings.model == null || settings.model == runtime.model) &&
             (settings.permission == null || settings.permission == (runtime.pendingPermission ?: runtime.permission)) &&
             (settings.effort == null || settings.effort == runtime.effort) &&
+            (settings.composer == null || settings.composer.confirmedBy(runtime)) &&
             (!settings.updateServiceTier ||
                 (runtime.serviceTierKnown || runtime.serviceTier != null) &&
-                settings.serviceTier.takeUnless { it == "default" } == runtime.serviceTier.takeUnless { it == "default" })
+                if (runtime.composer?.tier != null) settings.serviceTier == runtime.serviceTier
+                else settings.serviceTier.takeUnless { it == "default" } == runtime.serviceTier.takeUnless { it == "default" })
     }
 }

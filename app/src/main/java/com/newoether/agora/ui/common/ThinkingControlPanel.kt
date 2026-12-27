@@ -73,8 +73,9 @@ fun ThinkingControlPanel(
     budgetControlsEnabled: Boolean = true,
     settingsRevision: Long = 0,
     knownSelection: Boolean = true,
+    budgetRequired: Boolean = false,
 ) {
-    val toggleOnly = availableEfforts?.isEmpty() == true && !budgetControlsEnabled
+    val showEffort = availableEfforts?.isEmpty() != true
     val normalizedEffort = if (availableEfforts == null) ThinkingLevels.normalize(level) else level
     // A caller that knows the selected model passes that model's accepted efforts. Without one
     // (the global default page) every documented level is offered; no provider-name range exists.
@@ -141,10 +142,10 @@ fun ThinkingControlPanel(
                     Switch(checked = enabled, onCheckedChange = onEnabledChange, enabled = controlsEnabled && (allowDisable || !enabled))
                 }
             }
-            if (!toggleOnly) Spacer(modifier = Modifier.height(32.dp))
+            if (showEffort) Spacer(modifier = Modifier.height(32.dp))
         }
 
-        if (!toggleOnly) Row(
+        if (showEffort) Row(
             modifier = Modifier.fillMaxWidth().alpha(if (sliderEnabled) 1f else 0.38f),
             verticalAlignment = Alignment.Top
         ) {
@@ -267,7 +268,7 @@ fun ThinkingControlPanel(
                     Spacer(modifier = Modifier.width(16.dp))
                     Switch(
                         checked = budgetEnabled,
-                        onCheckedChange = if (budgetEditable) { { checked ->
+                        onCheckedChange = if (budgetEditable && !budgetRequired) { { checked ->
                             if (checked) {
                                 onEnabledChange(true)
                                 if (budgetTokens < 1) {
@@ -276,7 +277,7 @@ fun ThinkingControlPanel(
                             }
                             onBudgetEnabledChange(checked)
                         } } else { { } },
-                        enabled = budgetEditable
+                        enabled = budgetEditable && !budgetRequired
                     )
                 }
 

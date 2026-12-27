@@ -32,12 +32,13 @@ import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 internal fun ThinkingMenuItem(
     thinking: ResolvedThinking,
     onToggle: (Boolean) -> Unit,
+    controlsEnabled: Boolean = true,
+    hasPanel: Boolean = thinking.capability.supportsEffort,
     onOpenSheet: () -> Unit,
 ) {
-    val hasEfforts = thinking.capability.supportsEffort
     val canToggle = thinking.capability.canDisableThinking || !thinking.enabled
     AgoraDropdownMenuItem(
-        enabled = hasEfforts || canToggle,
+        enabled = controlsEnabled && (hasPanel || canToggle),
         text = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.neurology_24), null, Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp))
@@ -60,17 +61,17 @@ internal fun ThinkingMenuItem(
             Switch(
                 checked = thinking.enabled,
                 onCheckedChange = onToggle,
-                enabled = canToggle,
+                enabled = controlsEnabled && canToggle,
                 modifier = Modifier.scale(0.7f),
             )
         },
         onClick = {
-            if (hasEfforts) onOpenSheet() else onToggle(!thinking.enabled)
+            if (hasPanel) onOpenSheet() else onToggle(!thinking.enabled)
         },
     )
 }
 
-/** Ordinary chat's existing rows; visibility and sheet state remain owned by ChatBottomBar. */
+/** Shared menu. Each chat supplies the controls and values available to its current model. */
 @Composable
 internal fun ComposerToolsMenuContent(
     activeMenuState: MutableState<String?>,
@@ -109,6 +110,10 @@ internal fun ComposerToolsMenuContent(
     onCompactClick: () -> Unit,
     onAdvancedClick: () -> Unit,
     onToolsClick: () -> Unit,
+    thinkingControlsEnabled: Boolean = true,
+    showThinkingPanel: Boolean = thinking.capability.supportsEffort,
+    toolsEnabled: Boolean = true,
+    advancedEnabled: Boolean = true,
 ) {
     var activeMenu by activeMenuState
     var showThinkingSheet by showThinkingSheetState
@@ -136,7 +141,7 @@ internal fun ComposerToolsMenuContent(
             onClick = { onLowContextModeToggle(!lowContextModeEnabled) },
         )
     }
-    ThinkingMenuItem(thinking, onThinkingToggle) {
+    ThinkingMenuItem(thinking, onThinkingToggle, thinkingControlsEnabled, showThinkingPanel) {
         activeMenu = null
         showThinkingSheet = true
     }
@@ -290,6 +295,7 @@ internal fun ComposerToolsMenuContent(
                 Text(stringResource(R.string.tools))
             }
         },
+        enabled = toolsEnabled,
         onClick = { activeMenu = null; onToolsClick() }
     )
     AgoraDropdownMenuItem(
@@ -312,6 +318,7 @@ internal fun ComposerToolsMenuContent(
             }
         },
         // Unlike the toggle rows, this opens a dialog — collapse the menu first.
+        enabled = advancedEnabled,
         onClick = { activeMenu = null; onAdvancedClick() }
     )
 }

@@ -17,13 +17,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -50,8 +48,6 @@ import com.newoether.agora.remote.*
 import com.newoether.agora.ui.chat.*
 import com.newoether.agora.ui.chat.bottombar.*
 import com.newoether.agora.ui.common.LocalAgoraHaptics
-import com.newoether.agora.ui.common.thinkingControlShortLabel
-import com.newoether.agora.ui.common.openAiServiceTierShortLabel
 import com.newoether.agora.ui.components.AnimatedBlobBackground
 import com.newoether.agora.ui.components.clearFocusOnTap
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
@@ -128,39 +124,23 @@ internal fun RemoteConversation(
             }
         }
     }
-    var activeMenu by remember(owner) { mutableStateOf<String?>(null) }
+    val activeMenuState = remember(owner) { mutableStateOf<String?>(null) }
+    var activeMenu by activeMenuState
     var lastModelDismissTime by remember(owner) { mutableLongStateOf(0L) }
     var lastContextDismissTime by remember(owner) { mutableLongStateOf(0L) }
     var lastToolsDismissTime by remember(owner) { mutableLongStateOf(0L) }
-    var showThinkingSheet by remember(owner) { mutableStateOf(false) }
-    var showOpenAiServiceTierSheet by remember(owner) { mutableStateOf(false) }
-    val uncovered = active && chatWindow.isWindowFocused && activeMenu == null &&
-        !showPermissions && !showThinkingSheet && !showOpenAiServiceTierSheet
+    val editor = state.composer?.let { RemoteComposerEditor(state, it, vm, haptics) }
+    val panels = remember(state.accessOwner, state.selectedModel, editor != null) { RemoteComposerPanels() }
+    val uncovered = active && chatWindow.isWindowFocused && activeMenu == null && !showPermissions && !panels.visible
     val visibleHaptics by rememberUpdatedState(haptics.takeIf { uncovered })
-    val effortChoices = state.effortChoices
-    val tierChoices = state.settingsModel?.serviceTiers.orEmpty()
-    val ultraFastLabel = stringResource(R.string.openai_service_tier_ultrafast)
-    val tierLabels = tierChoices.associate { it.id to if (it.id == "ultrafast") ultraFastLabel else it.name }
-    val settingsEnabled = active && state.canEditSettings
-    val thinkingControlEnabled = settingsEnabled && "effort" in state.capabilities.settings && effortChoices.isNotEmpty()
-    val tierSupported = "serviceTier" in state.selectedAdapter.capabilities.settings
-    val tierControlEnabled = settingsEnabled && tierSupported && "serviceTier" in state.capabilities.settings && state.settingsModel?.serviceTiers != null
-    val thinkingEnabled = state.selectedEffort != null && state.selectedEffort != "none"
-    val thinkingLevel = state.selectedEffort.orEmpty()
-    val openAiServiceTierEnabled = state.selectedServiceTier != null
-    val openAiServiceTier = state.selectedServiceTier.orEmpty()
-    val serviceTierKnown = state.serviceTierKnown
-    LaunchedEffect(tierSupported) {
-        if (!tierSupported) showOpenAiServiceTierSheet = false
-    }
+    val breakdown = state.runtime?.breakdown()
     LaunchedEffect(state.canChooseModel) {
         if (!state.canChooseModel && activeMenu == "model") activeMenu = null
     }
     LaunchedEffect(active) {
         if (!active) {
             activeMenu = null
-            showThinkingSheet = false
-            showOpenAiServiceTierSheet = false
+            panels.close()
             // Release the snackbar anchor the moment the page stops being current. Waiting for
             // dispose would keep the composer-height padding through the whole exit transition,
             // because GuardedAnimatedContent keeps outgoing pages composed until it finishes.
@@ -590,7 +570,11 @@ internal fun RemoteConversation(
                             )
                             ComposerContextIndicator(
                                 estimatedTokens = state.runtime?.contextTokens, tokenBudget = state.runtime?.contextWindow,
-                                showBreakdown = false,
+                                systemPromptTokens = breakdown?.systemTokens ?: 0,
+                                toolTokens = breakdown?.toolTokens ?: 0,
+                                compactEnabled = breakdown?.compactEnabled ?: true,
+                                compactThresholdPercent = breakdown?.compactThresholdPercent ?: 90,
+                                showBreakdown = breakdown != null,
                                 expanded = activeMenu == "context",
                                 onClick = {
                                     val now = System.currentTimeMillis()
@@ -634,67 +618,10 @@ internal fun RemoteConversation(
                                     },
                                     matchAnchorWidth = false,
                                 ) {
-                                    AgoraDropdownMenuItem(
-                                        text = {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(androidx.compose.ui.res.painterResource(id = com.newoether.agora.R.drawable.neurology_24), null, modifier = Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp))
-                                                Spacer(modifier = Modifier.width(12.dp))
-                                                Column {
-                                                    Text(stringResource(R.string.thinking))
-                                                    Text(
-                                                        text = if (state.selectedEffort == null) "" else thinkingControlShortLabel(
-                                                            thinkingEnabled,
-                                                            thinkingLevel,
-                                                            normalizeLevel = false,
-                                                        ),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        onClick = { activeMenu = null; showThinkingSheet = true },
-                                        enabled = thinkingControlEnabled,
-                                    )
-                                    if (tierSupported) AgoraDropdownMenuItem(
-                                        text = {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(
-                                                    Icons.Rounded.Speed,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp),
-                                                )
-                                                Spacer(modifier = Modifier.width(12.dp))
-                                                Column {
-                                                    Text(stringResource(R.string.openai_service_tier_title))
-                                                    Text(
-                                                        text = if (!serviceTierKnown) "" else openAiServiceTierShortLabel(
-                                                            openAiServiceTierEnabled,
-                                                            openAiServiceTier,
-                                                            nativeLabel = tierLabels[openAiServiceTier]
-                                                                ?: openAiServiceTier,
-                                                        ),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        enabled = tierControlEnabled,
-                                        onClick = { activeMenu = null; showOpenAiServiceTierSheet = true },
-                                    )
-                                    if (state.controls.compact) {
-                                        AgoraDropdownMenuItem(
-                                            text = {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(Icons.Rounded.Compress, null, Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp))
-                                                    Spacer(Modifier.width(12.dp))
-                                                    Text(stringResource(R.string.context_compact))
-                                                }
-                                            },
-                                            enabled = state.canCompact && !state.controlling,
-                                            onClick = { activeMenu = null; vm.desktopControl(null) },
-                                        )
+                                    if (editor != null) {
+                                        RemoteComposerMenu(editor, active, activeMenuState, panels)
+                                    } else {
+                                        RemoteChoiceMenu(state, vm, active, activeMenuState, panels)
                                     }
                                     if (state.controls.permission) {
                                         AgoraDropdownMenuItem(
@@ -744,34 +671,9 @@ internal fun RemoteConversation(
             }
         }
     }
-    if (showThinkingSheet) {
-        com.newoether.agora.ui.motion.MotionAwareModalBottomSheet(
-            onDismissRequest = { showThinkingSheet = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            com.newoether.agora.ui.components.DialogWindowEdgeToEdge()
-            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp)) {
-                RemoteThinkingControl(state, thinkingControlEnabled) {
-                    haptics.selection()
-                    vm.setThinkingLevel(it)
-                }
-                Spacer(Modifier.height(24.dp))
-            }
-        }
-    }
-    if (showOpenAiServiceTierSheet) {
-        com.newoether.agora.ui.motion.MotionAwareModalBottomSheet(
-            onDismissRequest = { showOpenAiServiceTierSheet = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            com.newoether.agora.ui.components.DialogWindowEdgeToEdge()
-            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp)) {
-                RemoteServiceTierControl(state, tierControlEnabled, tierLabels) {
-                    haptics.selection()
-                    vm.setServiceTier(it)
-                }
-                Spacer(Modifier.height(24.dp))
-            }
-        }
+    if (editor != null) {
+        key(panels) { RemoteComposerDialogs(editor, active, panels) }
+    } else {
+        RemoteChoiceSheets(state, vm, active, panels)
     }
 }

@@ -520,10 +520,14 @@ internal class RemoteViewModel(
             val settingsKey = admitted.settingsKey ?: owner
             val acceptsSettings = confirmedSettings || settingsMutation.acceptsSnapshot(settingsVersion, settingsKey)
             val previousRuntime = settingsMutation.confirmedRuntime(settingsKey) ?: state.value.runtime
+            // A native estimate belongs to the exact model and tool switches that produced it.
+            val context = previousRuntime?.takeIf { it.composer != null } ?: page.runtime
             val nativeRuntime = if (acceptsSettings) page.runtime else page.runtime?.copy(
                 model = previousRuntime?.model ?: state.value.lastKnownModel,
                 effort = previousRuntime?.effort, serviceTier = previousRuntime?.serviceTier,
-                serviceTierKnown = previousRuntime?.serviceTierKnown == true,
+                serviceTierKnown = previousRuntime?.serviceTierKnown == true, composer = previousRuntime?.composer,
+                contextTokens = context?.contextTokens, contextWindow = context?.contextWindow,
+                contextBreakdown = context?.contextBreakdown,
                 permission = previousRuntime?.permission, pendingPermission = previousRuntime?.pendingPermission,
             )
             if (acceptsSettings && !confirmedSettings) settingsMutation.observeRuntime(admitted, nativeRuntime)
@@ -641,10 +645,7 @@ internal class RemoteViewModel(
         val session = snapshot.session ?: return
         val available = snapshot.models.firstOrNull { it.id == model } ?: return
         if (!snapshot.canChooseModel || model == snapshot.selectedModel) return
-        val settings = RemoteSettings(available.id,
-            effort = if (available.reasoningEfforts != null) snapshot.settingsForModel(available).effort else null,
-            serviceTier = snapshot.selectedServiceTier?.takeIf { tier -> available.serviceTiers.orEmpty().any { it.id == tier } },
-            updateServiceTier = available.serviceTiers != null)
+        val settings = snapshot.selectModelSettings(available)
         if (snapshot.isDraft) {
             mutableState.value = snapshot.copy(draftSettings = settings)
         } else {
@@ -657,6 +658,8 @@ internal class RemoteViewModel(
             }
         }
     }
+    fun updateComposer(owner: String, change: RemoteSettings) = settingsMutation.updateComposer(owner, change)
+    suspend fun composerTools(owner: String, model: String) = settingsMutation.composerTools(owner, model)
     fun setThinkingEnabled(enabled: Boolean) = settingsMutation.setThinkingEnabled(enabled)
     fun setThinkingLevel(effort: String) = settingsMutation.setThinkingLevel(effort)
     fun setServiceTierEnabled(enabled: Boolean) = settingsMutation.setServiceTierEnabled(enabled)

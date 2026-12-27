@@ -61,7 +61,10 @@ internal class RemoteSubmission(
                 if (snapshot.isDraft) {
                     val settings = snapshot.settingsModel?.let {
                         RemoteSettings(it.id, snapshot.selectedEffort, snapshot.selectedServiceTier,
-                            updateServiceTier = it.serviceTiers != null)
+                            updateServiceTier = it.serviceTiers != null,
+                            composer = snapshot.draftSettings.composer?.takeIf { patch ->
+                                patch.expectedModel == it.id && snapshot.nativeComposer != null
+                            })
                     }
                     val permission = snapshot.draftPermission?.takeIf { it.first == owner }?.second
                     val created = client.create(text, attempt.clientId, uploads.map { it.id },

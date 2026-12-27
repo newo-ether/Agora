@@ -416,23 +416,40 @@ internal class FiloClient(
             }
     }
 
-    // Only the three next-turn keys leave the device; a malformed body never reaches native.
+    // Only explicitly supported controls leave the device. A draft must also select a model.
     private fun RemoteSettings.jsonSettings(): JsonObject {
         val source = (json.parseToJsonElement(body()) as? JsonObject) ?: JsonObject(emptyMap())
         val settings = buildJsonObject {
             source["model"]?.let { put("model", it) }
             source["effort"]?.let { put("effort", it) }
             source["serviceTier"]?.let { put("serviceTier", it) }
+            source["composer"]?.let {
+                require(accessPath != null && composer?.expectedModel == model)
+                put("composer", it)
+            }
         }
         require((settings["model"] as? JsonPrimitive)?.contentOrNull?.isNotBlank() == true) { "Settings need a model" }
         return JsonObject(settings)
     }
     suspend fun models(): List<RemoteModel> = json.decodeFromString<RemoteModels>(request("v1/models")).models
+    suspend fun composerTools(id: String?, model: String): RemoteComposerTools {
+        require(accessPath != null && model.isNotBlank() && (id == null || accessPath.binding != null))
+        val query = buildMap {
+            put("model", model)
+            if (id != null) {
+                require(id.isNotBlank() && id.length <= 512 && id.none { it.isISOControl() })
+                put("sessionId", id)
+            }
+        }
+        return json.decodeFromString<RemoteComposerTools>(request("v1/composer-tools", query = query))
+            .also { require(it.model == model && it.groups.distinctBy { group -> group.id }.size == it.groups.size) }
+    }
     suspend fun usage(): RemoteUsage = json.decodeFromString(request("v1/usage"))
     suspend fun setModel(id: String, model: String) {
         request("v1/sessions/${sessionId(id)}/model", body = json.encodeToString(mapOf("model" to model)))
     }
     suspend fun updateSettings(id: String, settings: RemoteSettings) {
+        if (settings.composer != null) require(accessPath?.binding != null)
         request("v1/sessions/${sessionId(id)}/settings", body = settings.body())
     }
     suspend fun desktopControl(id: String, mode: String?) {
@@ -516,6 +533,7 @@ internal class FiloClient(
         path: String, cursor: String? = null, body: String? = null, includeActivity: Boolean = false,
         includeMetadata: Boolean = false, payloadQuery: String? = null, statusIds: String? = null,
         uploadBody: okhttp3.RequestBody? = null, method: String? = null,
+        query: Map<String, String> = emptyMap(),
     ): String =
         suspendCancellableCoroutine { continuation ->
             val url = requireNotNull(endpoint.resolve(route(path))).newBuilder().apply {
@@ -523,6 +541,7 @@ internal class FiloClient(
                 if (path == "v1/info") addQueryParameter("sourceCatalog", "2")
                 if (includeActivity) addQueryParameter("includeActivity", "true")
                 statusIds?.let { addQueryParameter("ids", it) }
+                query.forEach { (key, value) -> addQueryParameter(key, value) }
                 payloadQuery?.let { addQueryParameter("messages", it) }
                 if (includeMetadata && accessPath != null) addQueryParameter("toolDetails", "lazy")
                 if (includeMetadata) addQueryParameter("includeMetadata", "true")
