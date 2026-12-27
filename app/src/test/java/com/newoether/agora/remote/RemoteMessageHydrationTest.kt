@@ -1,5 +1,8 @@
 package com.newoether.agora.remote
 
+import com.newoether.agora.ui.chat.message.infoModelLabel
+import com.newoether.agora.ui.chat.message.tokenUsagePresentation
+import com.newoether.agora.ui.chat.resolveMessagePayloadForRender
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -39,6 +42,45 @@ class RemoteMessageHydrationTest {
         RemoteConversationPage(messages, null, emptyList(), nodes = nodes)
     private fun snapshot() = RemoteState(deviceId = "device", session = RemoteSession("session", "Task", "", 1),
         hydrationEnabled = true, messageGroups = projectRemoteTopology(listOf(node), RemoteRuntime("idle")))
+
+    @Test fun messageInfoSurvivesLazyCacheAndUsesTheOwnersLabelAndOnlyTheFinalReport() = runTest {
+        val state = MutableStateFlow(snapshot())
+        val owner = state.value.owner!!
+        val report = kotlinx.serialization.json.Json.decodeFromString<RemoteMessage>(
+            """{"id":"answer","turnId":"turn","clientId":null,"role":"assistant","text":"body","timestamp":1,
+                "groupId":"group","modelName":"GPT 6.3 Astra (Relay)","tokenUsage":{"totalTokenCount":300,
+                "inputTokenCount":200,"cachedInputTokenCount":0,"outputTokenCount":100,"generationDurationMs":2000}}""")
+        val first = report.copy(id = "thought", activity = RemoteActivity(type = "thought"), text = "idea")
+        val nodes = listOf(node.copy(id = "thought", activity = RemoteNodeActivity("thought")), node)
+        val groups = projectRemoteTopology(nodes, null)
+        state.value = state.value.copy(messageGroups = groups)
+        val hydration = RemoteMessageHydration(state, { _, _ -> error("Unexpected network") }, { throw it })
+        hydration.accept(owner, page(listOf(first, report), nodes), groups, live = false)
+        val stub = groups.single().stub
+        val cached = hydration.cachedMessage(owner, groups.single())!!
+        val message = resolveMessagePayloadForRender(stub, null, null, cached)
+        assertEquals("body", message.text)
+        assertEquals(report.modelName, message.infoModelLabel(mapOf(report.modelName!! to "wrong"), emptyList(), true))
+        val ui = tokenUsagePresentation(message.tokenUsage)
+        assertEquals(300, message.tokenCount)
+        assertEquals(200, ui.input)
+        assertEquals(0, ui.cachedInput)
+        assertEquals(100, ui.output)
+        assertEquals(50.0, ui.generationTokensPerSecond!!, 0.001)
+        assertEquals(message.tokenUsage, hydration.loadMessages(owner, listOf(stub.id)).single().tokenUsage)
+        val old = projectRemoteMessages(listOf(report.copy(tokenUsage = null, modelName = "GPT 6.3 Astra"))).single()
+        assertNull(old.tokenUsage)
+        assertEquals("GPT 6.3 Astra", old.infoModelLabel(emptyMap(), emptyList(), true))
+    }
+
+    @Test fun invalidOrMissingUsageDoesNotTurnIntoZeroCounters() {
+        assertNull(RemoteTokenUsage(generationDurationMs = 900).toUsage())
+        assertNull(RemoteTokenUsage(outputTokenCount = -3, inputTokenCount = Long.MAX_VALUE).toUsage())
+        val ui = tokenUsagePresentation(RemoteTokenUsage(totalTokenCount = 300, inputTokenCount = 200).toUsage())
+        assertNull(ui.cachedInput)
+        assertNull(ui.generationTokensPerSecond)
+        assertEquals(100, ui.output)
+    }
 
     @Test fun preparationPreservesReferenceLinksAndBothMathSettingsWhileStreamingStaysIncremental() = runTest {
         val state = MutableStateFlow(snapshot())

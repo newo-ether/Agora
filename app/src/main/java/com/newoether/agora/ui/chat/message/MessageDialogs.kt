@@ -29,7 +29,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Read-only message metadata (timestamp + resolved model name) shown from the overflow menu. */
+internal fun ChatMessage.infoModelLabel(
+    aliases: Map<String, String>,
+    providers: List<CustomProviderConfig>,
+    showProviderName: Boolean,
+): String? = modelName?.takeIf { it.isNotBlank() }?.let {
+    if (modelNameIsLabel) it else modelDisplayName(it, aliases, providers, showProviderName)
+}
+
+/** Read-only message metadata shown from the overflow menu. */
 @Composable
 internal fun MessageInfoDialog(
     message: ChatMessage,
@@ -41,10 +49,8 @@ internal fun MessageInfoDialog(
     val sdf = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
     val dateString = if (message.timestamp == 0L) stringResource(R.string.unknown)
         else sdf.format(Date(message.timestamp))
-    val modelName = message.modelName
-    val modelDisplay = if (modelName != null) {
-        modelDisplayName(modelName, modelAliases, customProviders, showProviderName)
-    } else stringResource(R.string.unknown)
+    val modelDisplay = message.infoModelLabel(modelAliases, customProviders, showProviderName)
+        ?: stringResource(R.string.unknown)
     val tokenUsage = tokenUsagePresentation(message.tokenUsage)
     val inputTokens = when {
         tokenUsage.input == null -> "—"

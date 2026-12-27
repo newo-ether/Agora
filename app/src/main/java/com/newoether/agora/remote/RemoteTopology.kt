@@ -120,7 +120,7 @@ internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: Remo
                 it.displayPageId == first.displayPageId
             }?.id, text = "",
             participant = if (first.role == "user") Participant.USER else Participant.MODEL,
-            timestamp = first.timestamp ?: 0L, modelName = first.modelName ?: "Codex", runId = first.turnId,
+            timestamp = first.timestamp ?: 0L, modelName = first.modelName, modelNameIsLabel = true, runId = first.turnId,
             displayPageId = first.displayPageId,
             startsWithActivity = start?.isActivity(hasFinal) == true,
             endsWithActivity = end?.isActivity(hasFinal) == true,
@@ -146,7 +146,7 @@ internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: Remo
                 "tool" -> MessageStatus.TOOL_CALLING
                 else -> MessageStatus.SENDING
             }
-            set(lastIndex, tail.copy(stub = tail.stub.copy(status = status, modelName = runtime.model ?: "Codex")))
+            set(lastIndex, tail.copy(stub = tail.stub.copy(status = status, modelName = tail.stub.modelName ?: runtime.model)))
         } else add(RemoteMessageGroup(ChatMessage(id = "remote-active-${runtime.activeTurnId}",
             parentId = tail?.stub?.id, text = "", participant = Participant.MODEL,
             timestamp = tail?.stub?.timestamp ?: 0, modelName = runtime.model ?: "Codex",

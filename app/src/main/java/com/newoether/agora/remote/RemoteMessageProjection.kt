@@ -41,12 +41,18 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
                 it.role == "user" && (it.nativeId ?: it.id) == nativeId
             } == true) userText += messages[index++].displayText()
         }
+        var nativeLabel = first.modelName
+        var reported: RemoteTokenUsage? = null
         val segments = if (first.role == "assistant") buildList<MessageSegment> {
             var current = first
             val hasFinal = messages.asSequence().drop(index - 1)
                 .takeWhile { it.role == "assistant" && it.turnId == first.turnId }.any { it.phase == "final_answer" }
             var previousNativeId: String? = null
             while (true) {
+                // Use the native owner's terminal report. Repeated wire fragments
+                // describe the same message and must not be summed.
+                current.tokenUsage?.let { reported = it }
+                current.modelName?.let { nativeLabel = it }
                 current.imageLinks.forEach { link ->
                     inlineImages[link] = current.inlineImages[link] ?: com.newoether.agora.model.MarkdownImage()
                 }
@@ -94,6 +100,7 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
             }
         } else null
         if (segments != null && segments.isEmpty()) continue
+        val usage = reported?.toUsage()
         val reply = if (first.role == "user") codexQuestionReply(userText) else null
         add(ChatMessage(
             id = first.groupId ?: first.nativeId ?: first.id, parentId = lastOrNull()?.id,
@@ -115,7 +122,8 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
             source = reply,
             text = if (segments == null) reply?.askUserReadableText() ?: userText else answerText.toString(),
             participant = if (first.role == "user") Participant.USER else Participant.MODEL,
-            timestamp = first.timestamp ?: 0L, modelName = first.modelName ?: "Codex", runId = first.turnId,
+            timestamp = first.timestamp ?: 0L, modelName = nativeLabel, modelNameIsLabel = true, runId = first.turnId,
+            tokenUsage = usage, tokenCount = usage?.totalTokenCount ?: 0,
             segments = segments, markdownImages = inlineImages,
             status = if (segments?.any { it.type == "error" } == true) MessageStatus.ERROR else MessageStatus.SUCCESS,
         ))
@@ -133,7 +141,7 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
                 "tool" -> MessageStatus.TOOL_CALLING
                 else -> MessageStatus.SENDING
             }
-            set(lastIndex, tail.copy(status = status, modelName = runtime.model ?: "Codex"))
+            set(lastIndex, tail.copy(status = status, modelName = tail.modelName ?: runtime.model))
         } else {
             // Display-only empty assistant uses the existing initial-generation indicator.
             // Its authority is the real native active turn, not an inferred local request.

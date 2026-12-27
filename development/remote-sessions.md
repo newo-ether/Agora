@@ -835,6 +835,12 @@ thought relinquishes it. Inline image transfers share the same message and
 link key while the tail grows. Large tool previews fetch the exact revision
 when the shared detail sheet expands.
 
+Message Info uses the originating model display label without applying local aliases
+or appending another provider. Use only reported per-message token counts and actual
+generation intervals on the hydrated body. A metadata stub is never a replacement
+for that body. Do not sum repeated parts or substitute context usage, tool elapsed
+time or another session's current model. Leave unavailable values unknown.
+
 Keep each native compaction item in the shared message list as a standalone
 Compact turn keyed by item ID. A single turn may compact more than once. Preserve
 its position across completion, history reload and pagination. A progress-only

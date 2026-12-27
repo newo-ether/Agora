@@ -230,6 +230,8 @@ data class ChatMessage(
     val compactPlan: String? = null,
     /** Provider projection only. Read through the current Plan permissions before rendering. */
     val planSnapshotJson: String? = null,
+    /** The remote owner already applied its aliases and provider visibility to modelName. */
+    val modelNameIsLabel: Boolean = false,
 
 )
 
