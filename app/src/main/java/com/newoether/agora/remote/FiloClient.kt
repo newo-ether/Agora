@@ -437,6 +437,19 @@ internal class FiloClient(
         return JsonObject(settings)
     }
     suspend fun models(): List<RemoteModel> = json.decodeFromString<RemoteModels>(request("v1/models")).models
+    suspend fun composerPreview(id: String?, settings: RemoteSettings): RemoteComposerPreview {
+        val model = requireNotNull(settings.model)
+        require(accessPath != null && (id == null || accessPath.binding != null && id.isNotBlank()))
+        val body = buildJsonObject {
+            if (id != null) {
+                put("sessionId", JsonPrimitive(id))
+                put("accessBinding", JsonPrimitive(requireNotNull(accessPath.binding)))
+            }
+            put("settings", settings.jsonSettings())
+        }
+        return json.decodeFromString<RemoteComposerPreview>(request("v1/composer-preview", body = body.toString()))
+            .validated(model, id == null)
+    }
     suspend fun composerTools(id: String?, model: String): RemoteComposerTools {
         require(accessPath != null && model.isNotBlank() && (id == null || accessPath.binding != null))
         val query = buildMap {
@@ -476,7 +489,7 @@ internal class FiloClient(
         return json.decodeFromString<RemoteMessageActionReceipt>(
             request("v1/sessions/${sessionId(id)}/message-action", body = body)
         ).also {
-            require(it.accepted && (action == "fork") == !it.sessionId.isNullOrBlank() && it.sessionId != id &&
+            require(it.accepted && (action == "fork" || action == "forkConversation") == !it.sessionId.isNullOrBlank() && it.sessionId != id &&
                 (action == "regenerate" || action == "edit") == !it.turnId.isNullOrBlank())
             it.targetMessageId?.let { target ->
                 require((action == "next" || action == "previous") && target.isNotBlank() &&
@@ -567,7 +580,7 @@ internal class FiloClient(
                 .apply {
                     val sessionMutation = path.startsWith("v1/sessions/") && body != null
                     val scopeMutation = accessPath != null && body != null &&
-                        (path == "v1/sessions" || path == "v1/uploads")
+                        (path == "v1/sessions" || path == "v1/uploads" || path == "v1/composer-preview")
                     val boundBody = if (sessionMutation && accessPath != null) {
                         val binding = accessPath.binding ?: throw FiloInputException()
                         JsonObject(json.parseToJsonElement(body!!).jsonObject +

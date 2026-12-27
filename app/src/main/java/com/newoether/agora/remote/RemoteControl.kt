@@ -43,6 +43,29 @@ internal class RemoteControl(
         }
     }
 
+    fun renameCurrent(owner: String, name: String, cache: (RemoteState) -> Unit): Boolean {
+        val before = mutableState.value
+        val session = before.session ?: return false
+        if (name.isBlank() || name.length > 4096 || owner != before.accessOwner || !before.canRenameCurrent) return false
+        val selection = selectionEpoch()
+        return run(before) { client ->
+            fun current() = selection == selectionEpoch() && sameSource(before, client) &&
+                mutableState.value.accessOwner == owner
+            if (!current() || mutableState.value.session?.title != session.title) return@run
+            val updated = client.rename(session.id, name)
+            if (!current() || updated.id != session.id) return@run
+            val latest = mutableState.value
+            val open = latest.session ?: return@run
+            // A catalog receipt can lack grants. Keep the live binding, agents and timeline.
+            val renamed = latest.afterManagement(session, updated).copy(
+                session = open.copy(title = updated.title, updatedAt = updated.updatedAt),
+                runtime = latest.runtime?.copy(title = updated.title),
+            )
+            mutableState.value = renamed
+            cache(renamed)
+        }
+    }
+
     fun compact(refresh: () -> Unit) {
         val snapshot = mutableState.value
         val session = snapshot.session ?: return

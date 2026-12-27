@@ -71,15 +71,30 @@ internal class RemoteSettingsMutation(
         if (mutableState.value.composerSettingAllowed(owner, settings)) change(settings)
     }
 
-    suspend fun composerTools(owner: String, model: String): RemoteComposerTools {
+    suspend fun composerTools(owner: String, model: String) =
+        readComposer(owner, model) { client, state ->
+            client.composerTools(state.session?.id?.takeUnless { state.isDraft }, model)
+        }
+
+    suspend fun composerPreview(owner: String, model: String) =
+        readComposer(owner, model, matchOverrides = true) { client, state ->
+            check(state.composer?.systemPromptId != null)
+            val settings = if (state.isDraft) state.draftSettings.copy(model = model) else RemoteSettings(model)
+            client.composerPreview(state.session?.id?.takeUnless { state.isDraft }, settings)
+        }
+
+    private suspend fun <T> readComposer(
+        owner: String, model: String, matchOverrides: Boolean = false, read: suspend (FiloClient, RemoteState) -> T,
+    ): T {
         val before = mutableState.value
         val selection = selectionEpoch()
         check(owner == before.accessOwner && model == before.selectedModel && before.composer != null)
         val client = checkNotNull(clientForState(before))
-        val result = client.composerTools(before.session?.id?.takeUnless { before.isDraft }, model)
+        val result = read(client, before)
         val current = mutableState.value
         check(selection == selectionEpoch() && sameSource(before, client) && current.accessOwner == owner &&
-            current.selectedModel == model && current.composer != null)
+            current.selectedModel == model && current.composer != null && current.isDraft == before.isDraft &&
+            (!matchOverrides || !current.isDraft || current.draftSettings == before.draftSettings))
         return result
     }
 

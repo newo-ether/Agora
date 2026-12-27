@@ -23,6 +23,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,8 +58,7 @@ internal fun ChatRenameDialog(
     onSave: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var name by remember(initialName, initialDisplayName) { mutableStateOf(initialDisplayName) }
-    var edited by remember(initialName, initialDisplayName) { mutableStateOf(false) }
+    val name = remember(initialName, initialDisplayName) { TextFieldState(initialDisplayName) }
     AlertDialog(
         modifier = Modifier.clearFocusOnTap(),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -65,18 +66,17 @@ internal fun ChatRenameDialog(
         title = { Text(stringResource(R.string.rename_chat), fontWeight = FontWeight.Bold) },
         text = {
             OutlinedTextField(
-                value = name,
-                onValueChange = {
-                    name = it
-                    edited = true
-                },
-                singleLine = true,
+                state = name,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             )
         },
         confirmButton = {
-            TextButton(onClick = { onSave(if (edited) name else initialName) }) {
+            TextButton(onClick = {
+                val title = name.text.toString()
+                onSave(if (title == initialDisplayName) initialName else title)
+            }) {
                 Text(stringResource(R.string.save))
             }
         },

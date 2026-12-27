@@ -20,12 +20,14 @@ internal data class RemoteMessageActions(
     val delete: Boolean = false,
     val branchIndex: Int = 0,
     val branchCount: Int = 1,
+    val forkConversation: Boolean = false,
 ) {
     fun allows(action: String, text: String? = null): Boolean = when (action) {
         "edit" -> edit && !text.isNullOrBlank()
         "regenerate" -> regenerate
         "delete" -> delete
         "fork" -> fork
+        "forkConversation" -> forkConversation
         "next" -> branchIndex + 1 < branchCount
         "previous" -> branchIndex > 0
         else -> false

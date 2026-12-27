@@ -16,7 +16,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
-    private val caps = RemoteCapabilities(history = true, live = true, idleSend = true,
+    private val caps = RemoteCapabilities(history = true, live = true, idleSend = true, rename = true,
         controls = RemoteControls(messageActions = true))
     private val source = RemoteAdapter("agora-desktop", "agora", "desktop", "connected",
         nativeScopeId = "scope", capabilities = caps)
@@ -65,6 +65,88 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
 
     private val userGrant = RemoteMessageActions("user", "rev", edit = true)
     private val user = RemoteMessage("user", "turn", null, "user", "question", 1L, actions = userGrant)
+
+    @Test fun renameRequiresTheLiveOwnerAndPreservesTheSelectedChatGrantAndTimeline() = runTest(dispatcher) {
+        val vm = open()
+        try {
+            val current = vm.state.value
+            val owner = current.accessOwner!!
+            val reply = CompletableDeferred<Unit>()
+            coEvery { client.rename(chat.id, "Revised") } coAnswers {
+                reply.await()
+                chat.copy(title = "Revised", access = null)
+            }
+            assertFalse(vm.renameCurrent(owner + "expired", "Revised"))
+            assertFalse(vm.renameCurrent(owner, "   "))
+            assertTrue(vm.renameCurrent(owner, "Revised"))
+            runCurrent()
+            assertFalse(vm.renameCurrent(owner, "Again"))
+            reply.complete(Unit)
+            runCurrent()
+            val after = vm.state.value
+            assertEquals("Revised", after.session?.title)
+            assertEquals("Revised", after.sessions.single().title)
+            assertEquals("Revised", after.runtime?.title)
+            assertEquals(current.session?.access, after.session?.access)
+            assertEquals(current.messageGroups, after.messageGroups)
+            coVerify(exactly = 1) { client.rename(chat.id, any()) }
+        } finally { vm.setVisible(false) }
+    }
+
+    @Test fun shareKeepsTheDisplayedOrderAndRejectsReplacedMessagesOrBindings() = runTest(dispatcher) {
+        val vm = open(listOf(user, row))
+        try {
+            val state = vm.state.value
+            val items = state.messageGroups
+            val target = RemoteShareSelection(state, items.reversed().mapTo(linkedSetOf()) { it.stub.id })
+            assertTrue(target.matches(state))
+            assertFalse(target.matches(state.copy(messageGroups = items.reversed())))
+            assertFalse(target.matches(state.copy(session = chat.copy(access = chat.access!!.copy(binding = "new")))))
+            val last = items.last()
+            val changed = last.copy(timeline = last.timeline.map { it.copy(revision = "different") })
+            assertFalse(target.matches(state.copy(messageGroups = items.dropLast(1) + changed)))
+            val text = target.text(vm)
+            assertTrue(text.endsWith("## User\n\nquestion\n\n## Assistant\n\nanswer"))
+            val partial = RemoteShareSelection(state, setOf(last.stub.id)).text(vm)
+            assertFalse(partial.contains("question"))
+            assertTrue(partial.endsWith("## Assistant\n\nanswer"))
+            vm.selectSession(null)
+            assertFalse(target.matches(vm.state.value))
+        } finally { vm.setVisible(false) }
+    }
+
+    @Test fun sharingVisibleAnswersSkipsInternalThinkingAndToolPayloads() = runTest(dispatcher) {
+        val thought = row.copy(id = "thought", text = "private thought", nativeId = "thought",
+            actions = null, activity = RemoteActivity("thought"))
+        val tool = row.copy(id = "tool", text = "", nativeId = "tool", actions = null,
+            activity = RemoteActivity("tool", "shell", arguments = "private command", result = "private output"))
+        val vm = open(listOf(user, thought, tool, row))
+        try {
+            val state = vm.state.value
+            val text = RemoteShareSelection(state, state.messageGroups.mapTo(linkedSetOf()) { it.stub.id }).text(vm)
+            assertTrue(text.endsWith("## User\n\nquestion\n\n## Assistant\n\nanswer"))
+            assertFalse(text.contains("private"))
+        } finally { vm.setVisible(false) }
+    }
+
+    @Test fun wholePathForkOnlyUsesFreshTailGrantAndNavigatesToTheNewOwner() = runTest(dispatcher) {
+        val tail = grant.copy(forkConversation = true)
+        val vm = open(listOf(row.copy(actions = tail)))
+        try {
+            val current = vm.state.value
+            val owner = current.accessOwner!!
+            val anchor = current.messageGroups.last().stub.id
+            val other = chat.copy(id = "new-chat", access = chat.access!!.copy(canonicalSessionRef = "new", binding = "next"))
+            coEvery { client.sessions(any()) } returns RemoteSessionPage(listOf(other, chat), null)
+            coEvery { client.messageAction(chat.id, tail, "forkConversation", null) } returns
+                RemoteMessageActionReceipt(true, sessionId = other.id)
+            assertFalse(vm.messageAction(owner, anchor, grant, "forkConversation"))
+            assertTrue(vm.messageAction(owner, anchor, tail, "forkConversation"))
+            runCurrent()
+            assertEquals(other.id, vm.state.value.session?.id)
+            coVerify(exactly = 1) { client.messageAction(chat.id, tail, "forkConversation", null) }
+        } finally { vm.setVisible(false) }
+    }
 
     @Test fun editAndRegenerateFadeBeforeDispatchAndCommitOnlyTheAcceptedTurn() = runTest(dispatcher) {
         for (edit in listOf(false, true)) {

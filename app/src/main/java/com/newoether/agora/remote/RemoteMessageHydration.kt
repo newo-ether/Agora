@@ -217,15 +217,22 @@ internal class RemoteMessageHydration(
         var cursor = group.nodes.lastOrNull()?.pageCursor
         val visited = mutableSetOf<String?>()
         val found = mutableMapOf<String, RemoteMessage>()
-        val wanted = group.nodes.mapTo(HashSet()) { it.id }
+        val wanted = group.nodes.associate { it.id to it.revision }
         do {
             currentCoroutineContext().ensureActive()
             if (state.value.payloadOwner != owner || !state.value.hydrationEnabled) throw CancellationException()
             require(visited.add(cursor)) { "Filo history cursor did not advance" }
             val page = read(owner, cursor)
             currentCoroutineContext().ensureActive()
+            // Native history can change before its new topology reaches the phone. Never
+            // present or share a replacement body under an earlier selection's revision.
+            val revisions = page.nodes.associate { it.id to it.revision }
+            for (message in page.messages) {
+                val revision = wanted[message.id] ?: continue
+                require(revisions[message.id] == revision) { "Filo message changed; reload history" }
+                found[message.id] = message
+            }
             rememberRecords(owner, page, live = false)
-            page.messages.filter { it.id in wanted }.forEach { found[it.id] = it }
             cursor = page.nextCursor
         } while (found.size != wanted.size && cursor != null)
         require(found.size == wanted.size) { "Filo page changed; reload history" }

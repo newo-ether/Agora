@@ -646,6 +646,7 @@ internal class RemoteViewModel(
         }
     }
     fun updateComposer(owner: String, change: RemoteSettings) = settingsMutation.updateComposer(owner, change)
+    suspend fun composerPreview(owner: String, model: String) = settingsMutation.composerPreview(owner, model)
     suspend fun composerTools(owner: String, model: String) = settingsMutation.composerTools(owner, model)
     fun setThinkingEnabled(enabled: Boolean) = settingsMutation.setThinkingEnabled(enabled)
     fun setThinkingLevel(effort: String) = settingsMutation.setThinkingLevel(effort)
@@ -662,6 +663,9 @@ internal class RemoteViewModel(
         if (!snapshot.canStop || snapshot.runtime?.isRunning != true || settingsMutation.hasConflict(snapshot)) return
         val turn = snapshot.runtime.activeTurnId ?: return
         controls.run(stoppingTurnId = turn) { client -> client.stop(session.id, turn) }
+    }
+    fun renameCurrent(owner: String, name: String) = controls.renameCurrent(owner, name) {
+        sessionCaches.put(it.deviceId, it.selectedAdapter.id, it.sessions, it.sessionCursor)
     }
     fun renameTerminal(row: RemoteSession, name: String) {
         if (row.terminalRoute == null || state.value.session != null || state.value.controlling) return

@@ -339,76 +339,16 @@ private fun Map<String?, String>.encodeSelections(): String =
     Json.encodeToString(mapKeys { (key, _) -> key ?: "null" })
 
 internal fun formatShareText(title: String, messages: List<MessageEntity>): String {
-    val blocks = mutableListOf<String>()
-    title.trim().takeIf { it.isNotBlank() }?.let { blocks += "# $it" }
-
-    messages.forEach { message ->
-        if (message.isSynthetic()) {
-            return@forEach
-        }
-        when (message.participant) {
-            Participant.USER -> {
-                val body = buildString {
-                    append(message.text.trim())
-                    attachmentSummary(message)?.let { summary ->
-                        if (isNotEmpty()) append("\n\n")
-                        append(summary)
-                    }
-                }.trim()
-                if (body.isNotBlank()) blocks += "## User\n\n$body"
-            }
-            Participant.MODEL -> {
-                val segments = message.toolCallJson
-                    ?.let { raw -> runCatching { Json.decodeFromString<List<MessageSegment>>(raw) }.getOrNull() }
-                    .orEmpty()
-                if (segments.isNotEmpty()) {
-                    var includedAnswer = false
-                    segments.forEach { segment ->
-                        when (segment.type) {
-                            "thought", "tool" -> Unit
-                            "answer" -> segment.content.trim().takeIf { it.isNotBlank() }?.let {
-                                includedAnswer = true
-                                blocks += "## Assistant\n\n$it"
-                            }
-                            "transcription" -> segment.content.trim().takeIf { it.isNotBlank() }?.let {
-                                blocks += "## Transcription\n\n$it"
-                            }
-                        }
-                    }
-                    if (!includedAnswer) {
-                        message.text.trim().takeIf { it.isNotBlank() }?.let {
-                            blocks += "## Assistant\n\n$it"
-                        }
-                    }
-                } else {
-                    message.text.trim().takeIf { it.isNotBlank() }?.let {
-                        blocks += "## Assistant\n\n$it"
-                    }
-                }
-            }
-            Participant.ERROR -> message.text.trim().takeIf { it.isNotBlank() }?.let {
-                blocks += "## Error\n\n$it"
-            }
-        }
+    val document = ConversationShareDocument(title)
+    for (message in messages) {
+        if (message.isSynthetic()) continue
+        val attachments = message.attachmentMeta?.takeIf { message.participant == Participant.USER }
+            ?.let { raw -> runCatching { Json.decodeFromString<AttachmentMeta>(raw) }.getOrNull() }
+        val segments = message.toolCallJson?.takeIf { message.participant == Participant.MODEL }
+            ?.let { raw -> runCatching { Json.decodeFromString<List<MessageSegment>>(raw) }.getOrNull() }
+        document.append(message.participant, message.text, segments, attachments, message.images.size)
     }
-    return blocks.joinToString("\n\n")
-}
-
-private fun attachmentSummary(message: MessageEntity): String? {
-    val names = message.attachmentMeta
-        ?.let { raw -> runCatching { Json.decodeFromString<AttachmentMeta>(raw) }.getOrNull() }
-        ?.items
-        ?.mapNotNull { it.fileName?.takeIf(String::isNotBlank) }
-        .orEmpty()
-    val imageCount = message.images.size
-    if (names.isEmpty() && imageCount == 0) return null
-    return buildString {
-        if (names.isNotEmpty()) append("Attachments: ${names.joinToString(", ")}")
-        if (imageCount > 0) {
-            if (isNotEmpty()) append("\n")
-            append("Images: $imageCount")
-        }
-    }
+    return document.render()
 }
 
 /**

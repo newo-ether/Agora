@@ -49,6 +49,7 @@ internal data class RemoteComposer(
     val disabledGroups: List<String> = emptyList(),
     val parameters: RemoteGenerationParameters? = null,
     val defaults: RemoteGenerationParameters? = null,
+    val systemPromptId: String? = null,
 )
 
 @Serializable
@@ -59,11 +60,13 @@ internal data class RemoteComposerPatch(
     val nativeSearch: Boolean? = null, val webSearch: Boolean? = null, val shell: Boolean? = null,
     val groups: Map<String, Boolean> = emptyMap(),
     val parameters: RemoteGenerationParameters? = null,
+    val systemPromptId: String? = null,
 ) {
     fun merge(next: RemoteComposerPatch) = if (expectedModel != next.expectedModel) next else RemoteComposerPatch(
         expectedModel, next.budgetEnabled ?: budgetEnabled, next.budgetTokens ?: budgetTokens,
         next.codeExecution ?: codeExecution, next.googleSearch ?: googleSearch, next.nativeSearch ?: nativeSearch,
         next.webSearch ?: webSearch, next.shell ?: shell, groups + next.groups, next.parameters ?: parameters,
+        next.systemPromptId ?: systemPromptId,
     )
 
     fun project(base: RemoteComposer): RemoteComposer = base.copy(
@@ -71,6 +74,7 @@ internal data class RemoteComposerPatch(
         codeExecution = codeExecution ?: base.codeExecution, googleSearch = googleSearch ?: base.googleSearch,
         nativeSearch = nativeSearch ?: base.nativeSearch, webSearch = webSearch ?: base.webSearch,
         shell = shell ?: base.shell, parameters = parameters ?: base.parameters,
+        systemPromptId = systemPromptId ?: base.systemPromptId,
         disabledGroups = if (groups.isEmpty()) base.disabledGroups else
             (base.disabledGroups - groups.keys + groups.filterValues { !it }.keys).distinct(),
     )
@@ -123,7 +127,8 @@ internal fun RemoteState.composerSettingAllowed(owner: String, change: RemoteSet
     if (change.effort != null && ("effort" !in capabilities.settings || change.effort !in effortChoices)) return false
     if (change.updateServiceTier && ("serviceTier" !in capabilities.settings || current.tier == null ||
             change.serviceTier != null && settingsModel?.serviceTiers.orEmpty().none { it.id == change.serviceTier })) return false
-    return (patch.parameters == null || canEditAdvanced) &&
+    return (patch.systemPromptId == null || canEditSystemPrompt && patch.systemPromptId.validPromptSelection()) &&
+        (patch.parameters == null || canEditAdvanced) &&
         (patch.budgetEnabled == null || current.budgetEnabled != null && !current.requiredBudget) &&
         (patch.budgetTokens == null || current.budgetTokens != null) &&
         (patch.codeExecution == null || current.codeExecution != null) &&
@@ -147,6 +152,7 @@ internal fun RemoteState.selectModelSettings(model: RemoteModel): RemoteSettings
             },
             webSearch = previous.webSearch.takeIf { controls.webSearch != null },
             shell = previous.shell.takeIf { controls.shell != null },
+            systemPromptId = previous.systemPromptId.takeIf { controls.systemPromptId != null },
         ).takeUnless { it == RemoteComposerPatch(model.id) }
     }
     return RemoteSettings(model.id,

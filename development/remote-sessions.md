@@ -528,7 +528,17 @@ Render pending sends in ComposerStatusColumn keyed to the current owner and
 ordered input IDs, with attachment counts when supplied. Queue changes must not
 move the text field or carry an outgoing stack into a different chat.
 
-Top More contains Search only, with original highlights and navigation. Absent/ID titles
+Top More shares ChatApp's menu and order. Every source retains Search with the original
+highlights and navigation. A verified native owner may additionally expose its saved
+System Prompts, a selected-path fork, Share and Rename. Do not offer permanent deletion
+of a conversation. Per-message controls continue to use their own grants. The path fork
+uses the current tail's separate grant and revision, never a per-message fork. Recheck
+the active owner before submission. Share uses the local selection overlay and document
+formatter on explicitly selected, loaded groups, in display order. Hydrate in bounded
+batches. Reject changed row revisions, reordered selections and owner changes. Exclude
+native prompts, compact markers, thought and tool bodies. No automatic sharing.
+
+Absent/ID titles
 display New Chat. Remote title subtitle uses the shared Devices status dot beside Online, Offline or Connecting
 from the selected device's actual Codex Desktop state. Gateway Connecting/Offline overrides a stale
 Desktop snapshot; only authenticated native `connected` establishes Online. It replaces context
@@ -687,6 +697,16 @@ switches and defaults, and the six idle-only advanced overrides. Draft changes
 travel with first Send. Never change phone settings or global desktop defaults.
 Use the ordinary Remote settings queue, exact native readback and failure rollback.
 Revocation or switching owner/model closes the editor.
+
+For a native owner offering systemPromptId, request composer-preview using the active
+native scope and selected model. A new chat uses the same draft overrides as the first
+send. Price its system and tool context on the desktop without persisting a blank
+conversation or sending draft text, images or credentials. Use that measurement only
+while its owner, model and overrides match. An existing chat also requires its current
+session binding and reads prompt choices only. Keep its live context sample authoritative.
+Offer the desktop default and saved prompt titles in the shared picker. The phone sends
+only the selected ID or an empty string to inherit. Leave missing fields unchanged. Do not
+fetch prompt bodies, alter global prompts or infer capabilities from a source name.
 
 For sources without that descriptor, Thinking and Service Tier use plain rows in
 the original details dropdown. Those rows

@@ -22,6 +22,38 @@ class FiloClientTest {
     private val token = "a".repeat(64)
     private val id = "00000000-0000-0000-0000-000000000001"
 
+    @Test fun nativePreviewCarriesTheSelectedScopeAndOnlyBindsAnExistingChat() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val requests = java.util.concurrent.LinkedBlockingQueue<Triple<String, String?, String>>()
+        server.createContext("/") { exchange ->
+            requests.add(Triple(exchange.requestURI.path, exchange.requestHeaders.getFirst("X-Filo-Access-Binding"),
+                exchange.requestBody.reader().readText()))
+            val bytes = """{"model":"relay:one","prompts":[{"id":"p","title":"Coding"}]}""".toByteArray()
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val root = applicationFixtureClient("http://127.0.0.1:${server.address.port}/", token)
+            val path = RemoteAccessPath("agora-desktop", null, "scope")
+            val draft = root.scoped(path)
+            val settings = RemoteSettings(model = "relay:one")
+            val result = draft.composerPreview(null, settings.copy(composer = RemoteComposerPatch("relay:one", systemPromptId = "p")))
+            assertEquals("Coding", result.prompts.single().title)
+            val newChat = requests.remove()
+            assertEquals("/v1/adapters/agora-desktop/composer-preview", newChat.first)
+            assertNull(newChat.second)
+            assertEquals(Json.parseToJsonElement("""{"nativeScopeId":"scope","settings":{
+                "model":"relay:one","composer":{"expectedModel":"relay:one","systemPromptId":"p"}}}"""),
+                Json.parseToJsonElement(newChat.third))
+            root.scoped(path.copy(binding = "binding")).composerPreview(id, settings)
+            val existing = requests.remove()
+            assertEquals("binding", existing.second)
+            assertEquals(Json.parseToJsonElement("""{"nativeScopeId":"scope","sessionId":"$id","accessBinding":"binding","settings":{"model":"relay:one"}}"""),
+                Json.parseToJsonElement(existing.third))
+        } finally { server.stop(0) }
+    }
+
     @Test fun archiveUsesAuthenticatedNativeReceiptAndRejectsLegacyDeleteSuccess() = runBlocking {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val requests = mutableListOf<String>()

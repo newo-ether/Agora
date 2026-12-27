@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.*
@@ -135,10 +134,12 @@ internal fun RemoteConversation(
     val panels = remember(state.accessOwner, state.selectedModel, editor != null) { RemoteComposerPanels() }
     val uncovered = active && chatWindow.isWindowFocused && activeMenu == null && !showPermissions && !panels.visible
     val visibleHaptics by rememberUpdatedState(haptics.takeIf { uncovered })
-    val contextAvailable = state.runtime?.let {
+    val draftEstimate = editor?.let { remoteComposerPreview(it, active, panels) }
+    val usage = if (state.isDraft) draftEstimate else state.runtime
+    val contextAvailable = usage?.let {
         it.contextTokens != null && it.contextTokens >= 0 && it.contextWindow != null && it.contextWindow > 0
     } == true
-    val breakdown = state.runtime?.breakdown()
+    val breakdown = usage?.breakdown()
     LaunchedEffect(contextAvailable) {
         if (!contextAvailable && activeMenu == "context") activeMenu = null
     }
@@ -216,7 +217,8 @@ internal fun RemoteConversation(
     }
     var toolsHeight by remember(toolsOwner) { mutableFloatStateOf(0f) }
     var toolsInset by remember(toolsOwner) { mutableFloatStateOf(0f) }
-    val messageInset = with(density) { toolsInset.toDp() }
+    val selectionSpace = if (interaction.shareSelectionActive) 68.dp else 0.dp
+    val messageInset = selectionSpace + with(density) { toolsInset.toDp() }
     val barHeight = with(density) { barHeightPx.toDp() }
     // Publish the snackbar anchor to the app root with the same effect chat uses, so the
     // snackbar floats above the chat bottom bar instead of covering it. Leaving the page
@@ -254,7 +256,7 @@ internal fun RemoteConversation(
         loadedMessagesConversationId = owner.takeIf { initiallyPositioned },
         isNewChatMode = newChatEntry && messages.isEmpty(),
         isSwitching = switching,
-        shareSelectionActive = false,
+        shareSelectionActive = interaction.shareSelectionActive,
         isNearAbsoluteBottom = scroll.isNearAbsoluteBottom,
         absoluteBottomScrollPhase = scroll.absoluteBottomScrollPhase,
         listState = scroll.listState,
@@ -263,9 +265,9 @@ internal fun RemoteConversation(
         imeBottomAnchorActive = scroll.imeBottomAnchorState.active,
     )
     scroll.BindLayoutObservation(owner, owner, ime, density)
-    scroll.BindImeEffects(owner, messageState, density, barHeight, 0.dp, ime)
+    scroll.BindImeEffects(owner, messageState, density, barHeight, selectionSpace, ime)
     scroll.BindRequestEffects(owner, state.isDraft, generationVisible, stopping, switching, interaction.searchActive,
-        false, replacement, animatedScrollRequest, messageState, density, motion, barHeight, 0.dp,
+        interaction.shareSelectionActive, replacement, animatedScrollRequest, messageState, density, motion, barHeight, selectionSpace,
         onRegenerationScrollFinished = replacements::acknowledgeScroll,
         onRegenerationTransitionFinished = replacements::complete,
         onAnimatedScrollFinished = vm::completeAnimatedScroll)
@@ -288,7 +290,7 @@ internal fun RemoteConversation(
     SideEffect { if (initialLeadingSpace == null && renderMessages.value.isNotEmpty()) initialLeadingSpace = leadingSpace }
     val follow = streamingTailAvailability(
         generationActive = generationVisible,
-        blocked = stopping || switching || interaction.searchActive || !motion.allowProgrammaticScrollMotion,
+        blocked = stopping || switching || interaction.searchActive || interaction.shareSelectionActive || !motion.allowProgrammaticScrollMotion,
         programmaticHandoff = scroll.imeBottomAnchorState.active ||
             scroll.absoluteBottomScrollPhase.isActive || animatedScrollRequest?.conversationId == owner || replacement != null,
     )
@@ -335,6 +337,10 @@ internal fun RemoteConversation(
             }
         }
     }
+    val pageMenu = remoteConversationMenu(
+        state, vm, active && !switching, interaction,
+        onPrompt = { panels.prompt = true }, clearFocus = { focusManager.clearFocus() },
+    )
     val historyProgress = remember(owner) { androidx.compose.animation.core.MutableTransitionState(false) }
     SideEffect {
         historyProgress.targetState = active && !switching && !interaction.searchActive &&
@@ -353,8 +359,8 @@ internal fun RemoteConversation(
             ChatTopBar(
                 isNewChatMode = false, conversations = emptyList(),
                 currentConversationId = session.id, currentConversationTitle = session.displayTitle(stringResource(R.string.new_chat)),
-                totalTokens = state.runtime?.contextTokens ?: 0,
-                contextTokenBudget = state.runtime?.contextWindow ?: 0,
+                totalTokens = usage?.contextTokens ?: 0,
+                contextTokenBudget = usage?.contextWindow ?: 0,
                 contextAvailable = contextAvailable,
                 subtitle = stringResource(remoteConnectionStatusLabel(connectionStatus)),
                 subtitleLeading = { RemoteStatusDot(connectionStatus) },
@@ -364,21 +370,15 @@ internal fun RemoteConversation(
                 onSearchPrevious = { if (interaction.previousSearchMatch()) haptics.selection() },
                 onSearchNext = { if (interaction.nextSearchMatch()) haptics.selection() },
                 onSearchDismiss = { interaction.dismissSearch(); focusManager.clearFocus() },
-                onNavigateBack = onBack, onOpenDrawer = onBack, onSystemPromptClick = {},
+                onNavigateBack = onBack, onOpenDrawer = onBack, onSystemPromptClick = { panels.prompt = true },
                 onNewChat = {
                     if (active && !state.controlling && !state.isDraft && state.canCreate) vm.newSession()
                 },
                 newChatEnabled = state.isDraft || state.canCreate,
-                navigationEnabled = active && !switching && messages.isNotEmpty(),
+                navigationEnabled = active && !switching && !interaction.shareSelectionActive && messages.isNotEmpty(),
                 onNavigationClick = { navigation.indexOpen = true },
-                moreMenuContent = { dismiss ->
-                    AgoraDropdownMenuItem(
-                        text = { Text(stringResource(R.string.conversation_search)) },
-                        leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                        enabled = active && !switching,
-                        onClick = { dismiss(); interaction.activateSearch() },
-                    )
-                },
+                moreMenuKey = state.accessOwner,
+                moreMenuContent = pageMenu,
             )
         }) { _ ->
             Box(Modifier.fillMaxSize()) {
@@ -424,6 +424,12 @@ internal fun RemoteConversation(
                                 onSearchMatchDistance = search::recordSearchMatchDistance,
                                 onSearchTurnsChanged = search::recordSearchTurns,
                                 navigation = frame.navigation,
+                                selectionMode = search.shareSelectionActive,
+                                selectedMessageIds = search.selectedShareMessageIds,
+                                onToggleMessageSelection = { id ->
+                                    haptics.selection()
+                                    search.toggleShareMessage(id)
+                                },
                                 streamingAutoFollowEnabled = !state.isDraft && follow.enabled && stickToBottom && !navigation.seeking,
                                 streamingAutoFollowPaused = follow.paused,
                                 streamingTailWithinAttachThreshold = frame.scroll.isWithinAbsoluteBottomAttachThreshold,
@@ -470,7 +476,7 @@ internal fun RemoteConversation(
                     }
                 }
                 MessageNavigator(
-                    navigation, scroll, showRail, !active || switching || interaction.searchActive,
+                    navigation, scroll, showRail, !active || switching || interaction.searchActive || interaction.shareSelectionActive,
                     barHeight + with(density) { toolsHeight.toDp() }, observe,
                     // Classify interrupted replies from admitted nodes without fetching remote history.
                     terminalAnswerIds = if (navigation.indexOpen) remember(state.messageGroups) {
@@ -488,6 +494,7 @@ internal fun RemoteConversation(
                     scroll.requestAbsoluteBottomScroll()
                 }
 
+                RemoteShareOverlay(state, vm, active && !switching, interaction, barHeight)
                 ChatSwitchingOverlay(
                     isSwitching = showCover,
                     isTransitioningToNewChat = false,
@@ -608,7 +615,7 @@ internal fun RemoteConversation(
                                 },
                             )
                             if (contextAvailable) ComposerContextIndicator(
-                                estimatedTokens = state.runtime?.contextTokens, tokenBudget = state.runtime?.contextWindow,
+                                estimatedTokens = usage?.contextTokens, tokenBudget = usage?.contextWindow,
                                 systemPromptTokens = breakdown?.systemTokens ?: 0,
                                 toolTokens = breakdown?.toolTokens ?: 0,
                                 compactEnabled = breakdown?.compactEnabled ?: true,

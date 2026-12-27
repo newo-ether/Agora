@@ -77,18 +77,20 @@ internal fun rememberRemoteMessageActions(state: RemoteState, vm: RemoteViewMode
             },
             fork = { id -> grants[id]?.let { fork = PendingFork(id, it) } },
             share = { row ->
-                scope.launch {
-                    try {
-                        launchConversationShare(context, row.copyTextWithCitations(), context.getString(R.string.conversation_share))
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (e: Exception) {
-                        val error = context.getString(R.string.conversation_share_failed, e.javaClass.simpleName)
-                        Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
-                    }
-                }
+                scope.launch { shareRemoteText(context) { row.copyTextWithCitations() } }
             },
             delete = { id, done -> grants[id]?.let { vm.messageAction(owner, id, it, "delete", done = done) } ?: false },
         )
+    }
+}
+
+internal suspend fun shareRemoteText(context: android.content.Context, content: suspend () -> String) {
+    try {
+        launchConversationShare(context, content(), context.getString(R.string.conversation_share))
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (e: Exception) {
+        val error = context.getString(R.string.conversation_share_failed, e.javaClass.simpleName)
+        Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
     }
 }

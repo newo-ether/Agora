@@ -12,12 +12,14 @@ internal class RemoteComposerPanels {
     val tier = mutableStateOf(false)
     var tools by mutableStateOf(false)
     var advanced by mutableStateOf(false)
-    val visible get() = thinking.value || tier.value || tools || advanced
+    var prompt by mutableStateOf(false)
+    val visible get() = thinking.value || tier.value || tools || advanced || prompt
     fun close() {
         thinking.value = false
         tier.value = false
         tools = false
         advanced = false
+        prompt = false
     }
 }
 

@@ -27,7 +27,7 @@ internal class RemoteComposerTest : RemoteViewModelFixture() {
     private val values = RemoteComposer(
         canDisable = true, thinkingEnabled = true, level = "high", efforts = listOf("low", "high"),
         webSearch = true, shell = false, nativeSearch = false, searchProvider = "openai",
-        tier = "fast", parameters = reset, defaults = reset.copy(temperature = 1f),
+        tier = "fast", systemPromptId = "", parameters = reset, defaults = reset.copy(temperature = 1f),
     )
     private val model = RemoteModel("configured", "Configured", true, listOf("none", "low", "high"), "high",
         listOf(RemoteServiceTier("fast", "Fast"), RemoteServiceTier("default", "Default")), composer = values)
@@ -158,6 +158,51 @@ internal class RemoteComposerTest : RemoteViewModelFixture() {
             assertEquals(false, selected.composer?.nativeSearch)
             coVerify(exactly = 0) { client.updateSettings(any(), any()) }
         } finally { vm.setVisible(false) }
+    }
+
+    @Test fun draftPreviewTracksLocalEditsAndIgnoresLateInventoryAfterChangingThePrompt() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val preview = RemoteComposerPreview(model.id, listOf(RemoteSystemPrompt("p", "Review")), "p",
+            8192, 32, RemoteContextBreakdown(12, 20, 0, true, 80))
+        coEvery { client.composerPreview(null, any()) } coAnswers { gate.await(); preview }
+        val vm = open()
+        try {
+            vm.newSession()
+            runCurrent()
+            val owner = vm.state.value.accessOwner!!
+            val stale = async { runCatching { vm.composerPreview(owner, model.id) } }
+            runCurrent()
+            val edit = patch.copy(systemPromptId = "p")
+            vm.updateComposer(owner, RemoteSettings(composer = edit))
+            gate.complete(Unit)
+            assertTrue(stale.await().exceptionOrNull() is IllegalStateException)
+            assertEquals("p", vm.state.value.composer?.systemPromptId)
+            assertEquals(32, vm.composerPreview(owner, model.id).sample()?.contextTokens)
+            coVerify { client.composerPreview(null, RemoteSettings(model = model.id, composer = edit)) }
+            vm.setModel(other.id)
+            runCurrent()
+            assertEquals("p", vm.state.value.composer?.systemPromptId)
+            val reset = RemoteComposerPatch(other.id, systemPromptId = "")
+            vm.updateComposer(owner, RemoteSettings(composer = reset))
+            assertEquals("", vm.state.value.composer?.systemPromptId)
+            assertTrue(RemoteSettings(composer = reset).body().contains("\"systemPromptId\":\"\""))
+            coVerify(exactly = 0) { client.updateSettings(any(), any()) }
+        } finally { vm.setVisible(false) }
+    }
+
+    @Test fun previewRejectsDuplicatePromptsWrongOwnerModelOrInconsistentTotals() {
+        val prompt = RemoteSystemPrompt("id", "Review")
+        val preview = RemoteComposerPreview(model.id, listOf(prompt), null,
+            8192, 0, RemoteContextBreakdown(0, 0, 0, true, 80))
+        assertEquals(0, preview.validated(model.id, true).sample()?.contextTokens)
+        assertThrows(IllegalArgumentException::class.java) { preview.validated(model.id, false) }
+        assertThrows(IllegalArgumentException::class.java) { preview.validated(other.id, true) }
+        assertThrows(IllegalArgumentException::class.java) { preview.copy(contextTokens = 1).validated(model.id, true) }
+        assertThrows(IllegalArgumentException::class.java) {
+            preview.copy(prompts = listOf(prompt, prompt)).validated(model.id, true)
+        }
+        assertFalse(patch.copy(systemPromptId = "id").confirmedBy(runtime))
+        assertFalse(patch.copy(systemPromptId = "").confirmedBy(runtime.copy(composer = values.copy(systemPromptId = "id"))))
     }
 
     @Test fun resetMustTransmitAllNullableKeysAndNoGlobalSettings() {

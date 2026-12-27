@@ -23,7 +23,7 @@ internal class RemoteComposerMenuTest : RemoteConversationFixture() {
         tier = "fast", webSearch = true, shell = false,
         parameters = reset.copy(temperature = 0.5f), defaults = reset.copy(temperature = 0.9f),
     )
-    private val caps = RemoteCapabilities(history = true, live = true, models = true, idleSend = true,
+    private val caps = RemoteCapabilities(history = true, live = true, models = true, idleSend = true, create = true,
         settings = listOf("model", "effort", "serviceTier"), controls = RemoteControls(compact = true, composer = true))
     private val model = RemoteModel("relay:one", "One", true, listOf("none", "low", "high"), "high",
         listOf(RemoteServiceTier("default", "Default"), RemoteServiceTier("fast", "fast")), composer = controls)
@@ -52,6 +52,121 @@ internal class RemoteComposerMenuTest : RemoteConversationFixture() {
     private fun verifyChange(change: RemoteSettings) {
         val owner = key
         verify(exactly = 1) { vm.updateComposer(owner, change) }
+    }
+
+    private val lastGrant = RemoteMessageActions("answer", "rev", fork = true, forkConversation = true)
+    private fun setupPage() {
+        setupChat()
+        val available = caps.copy(rename = true, controls = caps.controls!!.copy(messageActions = true))
+        val chat = state.session!!
+        val row = com.newoether.agora.model.ChatMessage(
+            "answer", text = "Reply", participant = com.newoether.agora.model.Participant.MODEL,
+        )
+        val node = RemoteMessageNode("answer", "turn", null, "assistant", 45L, "revision", 5, actions = lastGrant)
+        state = state.copy(
+            devices = state.devices.map { it.copy(adapters = listOf(source.copy(capabilities = available))) },
+            session = chat.copy(title = "Example", access = chat.access!!.copy(capabilities = available)),
+            nodes = listOf(node), messageGroups = listOf(RemoteMessageGroup(row, listOf(node))), hydrationEnabled = true,
+        )
+        io.mockk.every { vm.observeMessage(any(), any()) } returns kotlinx.coroutines.flow.flowOf(row)
+        io.mockk.every { vm.cachedMessage(any(), any()) } returns row
+        show()
+        compose.onNodeWithContentDescription(text(R.string.options)).performClick()
+        item(R.string.delete).assertDoesNotExist()
+    }
+
+    @Test fun wholePathUsesTheTopMenuConfirmationAndNeverTheSingleMessageVariant() {
+        setupPage()
+        item(R.string.conversation_fork_menu).assertIsEnabled().performClick()
+        item(R.string.conversation_fork_confirm).assertIsDisplayed()
+        item(R.string.conversation_fork_action).performClick()
+        val owner = key
+        verify { vm.messageAction(owner, "answer", lastGrant, "forkConversation", null, any()) }
+    }
+
+    @Test fun shareOpensLocalSelectionWithExplicitConfirmation() {
+        setupPage()
+        item(R.string.conversation_share).assertIsEnabled().performClick()
+        val confirm = compose.onNodeWithContentDescription(text(R.string.conversation_share))
+        confirm.assertIsNotEnabled()
+        item(R.string.select_all).performClick()
+        confirm.assertIsEnabled()
+        compose.onNodeWithContentDescription(text(R.string.cancel)).performClick()
+        coVerify(exactly = 0) { vm.searchMessages(any(), any()) }
+    }
+
+    @Test fun savingAnUnchangedDisplayLabelDoesNotWriteThePlaceholderToTheHost() {
+        var saved: String? = null
+        compose.setContent {
+            androidx.compose.material3.MaterialTheme {
+                com.newoether.agora.ui.chat.ChatRenameDialog("", initialDisplayName = "New Chat",
+                    onSave = { saved = it }, onDismiss = {})
+            }
+        }
+        item(R.string.rename_chat).assertIsDisplayed()
+        item(R.string.save).performClick()
+        assertEquals("", saved)
+    }
+
+    @Test fun renameFromThisChatUsesTheOpenSessionOwner() {
+        setupPage()
+        item(R.string.rename).assertIsEnabled().performClick()
+        item(R.string.rename_chat).assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and hasText("Example")).performTextReplacement("Revised")
+        item(R.string.save).performClick()
+        val owner = key
+        verify { vm.renameCurrent(owner, "Revised") }
+    }
+
+    private fun setupPrompt(draft: Boolean) {
+        val available = controls.copy(systemPromptId = "")
+        setupChat(available, chosen = model.copy(composer = available))
+        if (!draft) state = state.copy(hydrationEnabled = true)
+        if (draft) state = state.copy(
+            session = RemoteSession("draft", "", "", 0), draftSessionId = "draft", runtime = null,
+        )
+        val data = RemoteComposerPreview(model.id, listOf(
+            RemoteSystemPrompt("p", "Desktop review"), RemoteSystemPrompt("q", "Desktop coding"),
+        ), "p")
+        val expected = key
+        coEvery { vm.composerPreview(expected, model.id) } returns if (!draft) data else data.copy(
+            contextWindow = 8192, contextTokens = 37, contextBreakdown = RemoteContextBreakdown(12, 25, 0, true, 80))
+    }
+
+    private fun promptMenu() {
+        compose.onNodeWithContentDescription(text(R.string.options)).performClick()
+        item(R.string.system_prompt).assertIsEnabled().performClick()
+    }
+
+    @Test fun newChatShowsActualHostEstimateBeforeSending() {
+        setupPrompt(draft = true)
+        show()
+        val anchor = compose.onNodeWithContentDescription(text(R.string.context_title))
+        anchor.assertIsDisplayed().performClick()
+        item(R.string.context_part_system).assertIsDisplayed()
+        item(R.string.context_part_tools).assertIsDisplayed()
+        item(R.string.context_part_messages).assertIsDisplayed()
+        coVerify(exactly = 1) { vm.composerPreview(any(), model.id) }
+    }
+
+    @Test fun promptPickerUsesHostCatalogAndSavesOnlyAStableId() {
+        setupPrompt(draft = true)
+        show()
+        promptMenu()
+        compose.onNodeWithText("Desktop coding").performClick()
+        item(R.string.save).performClick()
+        verifyChange(RemoteSettings(composer = patch.copy(systemPromptId = "q")))
+    }
+
+    @Test fun openingAnExistingChatOnlyRequestsTheCatalogWhenAskedAndCancelLeavesSettingsAlone() {
+        setupPrompt(draft = false)
+        show()
+        coVerify(exactly = 0) { vm.composerPreview(any(), any()) }
+        promptMenu()
+        compose.onNodeWithText("Desktop coding").performClick()
+        item(R.string.cancel).performClick()
+        verify(exactly = 0) { vm.updateComposer(any(), any()) }
+        coVerify(exactly = 1) { vm.composerPreview(any(), model.id) }
     }
 
     @Test fun desktopMenuShowsLocalControlsFastLabelAndTheNativeThinkingSlider() {

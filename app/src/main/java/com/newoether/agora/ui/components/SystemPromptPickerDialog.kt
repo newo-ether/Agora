@@ -70,58 +70,12 @@ internal fun SystemPromptPickerDialog(
         }
     }
 
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.system_prompt), fontWeight = FontWeight.Bold) },
-        text = {
-            LazyColumn {
-                item {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().optionClickable { selectedPromptId = null }.padding(8.dp)
-                    ) {
-                        RadioButton(
-                            selected = selectedPromptId == null,
-                            onClick = { selectedPromptId = null }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.global_default_format, globalDefaultTitle(systemPrompts, activeSystemPromptId)))
-                    }
-                }
-                items(systemPrompts, key = { it.id }) { prompt ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().optionClickable { selectedPromptId = prompt.id }.padding(8.dp)
-                    ) {
-                        RadioButton(
-                            selected = selectedPromptId == prompt.id,
-                            onClick = { selectedPromptId = prompt.id }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(prompt.title)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = { promptDraft = DefaultSystemPrompt.create().copy(title = "") }) {
-                    Text(stringResource(R.string.memory_create))
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(onClick = { onSave(selectedPromptId) }) {
-                    Text(stringResource(R.string.save))
-                }
-            }
-        },
+    SystemPromptSelectionDialog(
+        systemPrompts = remember(systemPrompts) { systemPrompts.map { SystemPromptOption(it.id, it.title) } },
+        defaultTitle = globalDefaultTitle(systemPrompts, activeSystemPromptId),
+        selectedPromptId = selectedPromptId, onSelect = { selectedPromptId = it },
+        onSave = { onSave(selectedPromptId) }, onDismiss = onDismiss,
+        onCreate = { promptDraft = DefaultSystemPrompt.create().copy(title = "") },
     )
 
     promptDraft?.let { draft ->
@@ -172,3 +126,71 @@ internal fun SystemPromptPickerDialog(
 @Composable
 internal fun globalDefaultTitle(prompts: List<SystemPromptEntry>, activeSystemPromptId: String?): String =
     prompts.find { it.id == activeSystemPromptId }?.title ?: stringResource(R.string.no_system_prompt)
+
+internal data class SystemPromptOption(val id: String, val title: String)
+
+/** Local editors may create prompts. Remote pickers receive only the host's titles and IDs. */
+@Composable
+internal fun SystemPromptSelectionDialog(
+    systemPrompts: List<SystemPromptOption>,
+    defaultTitle: String,
+    selectedPromptId: String?,
+    onSelect: (String?) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+    onCreate: (() -> Unit)? = null,
+) {
+    AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.system_prompt), fontWeight = FontWeight.Bold) },
+        text = {
+            LazyColumn {
+                item {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().optionClickable { onSelect(null) }.padding(8.dp)
+                    ) {
+                        RadioButton(
+                            selected = selectedPromptId == null,
+                            onClick = { onSelect(null) }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.global_default_format, defaultTitle))
+                    }
+                }
+                items(systemPrompts, key = { it.id }) { prompt ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().optionClickable { onSelect(prompt.id) }.padding(8.dp)
+                    ) {
+                        RadioButton(
+                            selected = selectedPromptId == prompt.id,
+                            onClick = { onSelect(prompt.id) }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(prompt.title)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onCreate != null) TextButton(onClick = onCreate) {
+                    Text(stringResource(R.string.memory_create))
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.cancel))
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                TextButton(onClick = onSave) {
+                    Text(stringResource(R.string.save))
+                }
+            }
+        },
+    )
+}

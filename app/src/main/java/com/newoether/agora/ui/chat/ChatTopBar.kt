@@ -233,11 +233,12 @@ internal fun ChatTopBar(
     peerDraft: com.newoether.agora.viewmodel.PeerNewChatScope? = null,
     peerDraftEditable: Boolean = true,
     existingSync: (@Composable () -> ExistingChatSync?)? = null,
+    moreMenuKey: String? = currentConversationId,
     moreMenuContent: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     voiceAudioControl: (@Composable () -> Unit)? = null,
 ) {
     var moreMenuOpen by remember(
-        if (moreMenuContent == null) currentConversationId else null,
+        moreMenuKey,
         moreMenuContent == null && isNewChatMode,
     ) { mutableStateOf(false) }
     var moreMenuConversationId by remember { mutableStateOf<String?>(null) }
@@ -655,53 +656,12 @@ internal fun ChatTopBar(
                                         }
                                     }
                                 }
-                                AgoraDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.conversation_search)) },
-                                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                                    enabled = conversationActionsEnabled,
-                                    onClick = {
-                                        moreMenuOpen = false
-                                        onSearchClick()
-                                    },
-                                )
-                                AgoraDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.system_prompt)) },
-                                    leadingIcon = {
-                                        Icon(Icons.Rounded.Psychology, contentDescription = null)
-                                    },
-                                    enabled = systemPromptEnabled,
-                                    onClick = {
-                                        moreMenuOpen = false
-                                        onSystemPromptClick()
-                                    },
-                                )
-                                AgoraDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.conversation_fork_menu)) },
-                                    leadingIcon = {
-                                        Icon(Icons.Rounded.CallSplit, contentDescription = null)
-                                    },
-                                    enabled = conversationActionsEnabled,
-                                    onClick = {
-                                        moreMenuOpen = false
-                                        onForkConversation()
-                                    },
-                                )
-                                AgoraDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.conversation_share)) },
-                                    leadingIcon = {
-                                        Icon(Icons.Rounded.Share, contentDescription = null)
-                                    },
-                                    enabled = conversationActionsEnabled,
-                                    onClick = {
-                                        moreMenuOpen = false
-                                        onShareConversation()
-                                    },
-                                )
-                                AgoraDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.rename)) },
-                                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
-                                    enabled = renameEnabled,
-                                    onClick = {
+                                ConversationMenuItems(
+                                    search = ChatMenuAction(conversationActionsEnabled) { moreMenuOpen = false; onSearchClick() },
+                                    prompt = ChatMenuAction(systemPromptEnabled) { moreMenuOpen = false; onSystemPromptClick() },
+                                    fork = ChatMenuAction(conversationActionsEnabled) { moreMenuOpen = false; onForkConversation() },
+                                    share = ChatMenuAction(conversationActionsEnabled) { moreMenuOpen = false; onShareConversation() },
+                                    rename = ChatMenuAction(renameEnabled) {
                                         if (latestMenuOpen && menuRequest != null && menuRequest === moreMenuRequest &&
                                             latestRenameEnabled && menuConversationId == latestConversationId
                                         ) {
@@ -769,4 +729,27 @@ private fun ChatTopBarCapsule(
             content = content,
         )
     }
+}
+
+internal class ChatMenuAction(val enabled: Boolean, val click: () -> Unit)
+
+@Composable
+internal fun ConversationMenuItems(
+    search: ChatMenuAction, prompt: ChatMenuAction?, fork: ChatMenuAction?,
+    share: ChatMenuAction?, rename: ChatMenuAction?,
+) {
+    @Composable
+    fun Item(action: ChatMenuAction?, label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+        if (action != null) AgoraDropdownMenuItem(
+            text = { Text(stringResource(label)) },
+            leadingIcon = { Icon(icon, null) },
+            enabled = action.enabled,
+            onClick = action.click,
+        )
+    }
+    Item(search, R.string.conversation_search, Icons.Rounded.Search)
+    Item(prompt, R.string.system_prompt, Icons.Rounded.Psychology)
+    Item(fork, R.string.conversation_fork_menu, Icons.Rounded.CallSplit)
+    Item(share, R.string.conversation_share, Icons.Rounded.Share)
+    Item(rename, R.string.rename, Icons.Rounded.Edit)
 }

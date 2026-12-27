@@ -43,6 +43,21 @@ class RemoteMessageHydrationTest {
     private fun snapshot() = RemoteState(deviceId = "device", session = RemoteSession("session", "Task", "", 1),
         hydrationEnabled = true, messageGroups = projectRemoteTopology(listOf(node), RemoteRuntime("idle")))
 
+    @Test fun theSameIdWithANewerNativeRevisionCannotReplaceSelectedContentDuringHydration() = runTest {
+        val state = MutableStateFlow(snapshot())
+        val owner = requireNotNull(state.value.payloadOwner)
+        val changed = node.copy(revision = "c".repeat(64))
+        val hydration = RemoteMessageHydration(state, { _, _ ->
+            page(listOf(native.copy(text = "edited elsewhere")), listOf(changed))
+        }, { throw it })
+        val group = state.value.messageGroups.single()
+        val attempt = runCatching { hydration.loadMessages(owner, listOf(group.stub.id)) }
+        assertTrue(attempt.exceptionOrNull() is IllegalArgumentException)
+        assertNull(hydration.cachedMessage(owner, group))
+        state.value = state.value.copy(messageGroups = projectRemoteTopology(listOf(changed), RemoteRuntime("idle")))
+        assertEquals("edited elsewhere", hydration.loadMessages(owner, listOf(group.stub.id)).single().text)
+    }
+
     @Test fun messageInfoSurvivesLazyCacheAndUsesTheOwnersLabelAndOnlyTheFinalReport() = runTest {
         val state = MutableStateFlow(snapshot())
         val owner = state.value.owner!!
