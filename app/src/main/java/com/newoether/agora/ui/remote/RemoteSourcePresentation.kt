@@ -53,8 +53,8 @@ internal fun List<RemoteAdapter>.visibleRemoteSources(selectedId: String): List<
 }
 
 internal fun List<RemoteAdapter>.visibleRemoteInstances(selectedId: String): List<RemoteAdapter> {
-    if (none { it.id == "deepseek-service" } || none { it.id == selectedId && it.family == "deepseek" }) return emptyList()
-    return harnessInstances(selectedId)
+    if (none { it.id == selectedId && it.family == "deepseek" }) return emptyList()
+    return harnessInstances(selectedId).takeIf { it.size > 1 }.orEmpty()
 }
 
 @StringRes

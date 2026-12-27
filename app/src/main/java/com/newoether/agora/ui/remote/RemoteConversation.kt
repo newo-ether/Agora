@@ -365,8 +365,10 @@ internal fun RemoteConversation(
                 onSearchNext = { if (interaction.nextSearchMatch()) haptics.selection() },
                 onSearchDismiss = { interaction.dismissSearch(); focusManager.clearFocus() },
                 onNavigateBack = onBack, onOpenDrawer = onBack, onSystemPromptClick = {},
-                onNewChat = { if (!state.isDraft) vm.newSession() },
-                newChatEnabled = active && !state.controlling, showNewChat = state.isDraft || state.canCreate,
+                onNewChat = {
+                    if (active && !state.controlling && !state.isDraft && state.canCreate) vm.newSession()
+                },
+                newChatEnabled = state.isDraft || state.canCreate,
                 navigationEnabled = active && !switching && messages.isNotEmpty(),
                 onNavigationClick = { navigation.indexOpen = true },
                 moreMenuContent = { dismiss ->

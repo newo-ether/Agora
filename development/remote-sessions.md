@@ -35,7 +35,7 @@ Each has its own installation, status, selection, navigation and session
 bindings. All CLI sources connect only to online native sessions. An attached
 terminal waiting for input counts as online. Server availability, a desktop
 window, cached history and a previously valid binding do not establish that a
-terminal still owns a session. Hide New Chat for every CLI, even against an
+terminal still owns a session. Disable New Chat for every CLI, even against an
 older server. On detach, stop admitting the row and its actions, discard stale
 results and require a fresh binding on reopen. Never silently fall back to a
 desktop route. Check terminal exit with the shared server still running and
@@ -93,7 +93,7 @@ pending; mismatches fail and expose actual values. Named effort choices come fro
 request API, not a per-model support guarantee. Claude Desktop uses the same Code
 Mod implementation but still needs embedded-engine runtime qualification; CLI probes do not
 qualify Desktop. CLI sources never expose remote creation; their source descriptors
-and scoped creation routes refuse it before native allocation. Agora also hides CLI New Chat
+and scoped creation routes refuse it before native allocation. Agora also disables CLI New Chat
 against an older service that still advertises creation. Existing CLI conversations, including
 previously Filo-created work, retain their independently admitted controls.
 Claude Desktop Code uses existing Mod-registered conversations and does not support creation;
@@ -127,7 +127,12 @@ DeepSeek Harness and both Antigravity clients. Current setup advertises at most
 ten entries. `opencode` identifies the live terminal. DeepSeek Harness uses
 `deepseek-desktop` for both native interfaces. A previous service can still
 advertise `deepseek-harness` with a restricted grant. Show a single available
-chip without ever transferring a binding between the two. The ordered `sources` list
+chip without ever transferring a binding between the two. When DeepSeek Harness
+is selected, count the distinct instances after collapsing legacy bindings for the
+same app. Render the second row (DSH App and DSH Service) only for two or more
+instances. A temporarily offline instance retains its tab and selected identity.
+
+The ordered `sources` list
 must contain the exact `adapters` projection in relative order. Extra sources
 require their advertised catalog version. Both source and session must grant a control. An explicit empty
 `controls` object disables compatibility defaults. Answering does not require native steering.
@@ -521,9 +526,10 @@ Top More contains Search only, with original highlights and navigation. Absent/I
 display New Chat. Remote title subtitle uses the shared Devices status dot beside Online, Offline or Connecting
 from the selected device's actual Codex Desktop state. Gateway Connecting/Offline overrides a stale
 Desktop snapshot; only authenticated native `connected` establishes Online. It replaces context
-usage there. The composer context
-indicator retains native telemetry; unknown context shows an empty circular indicator
-without a dash or fabricated numeric usage.
+usage there. Render the Remote composer context indicator and its menu only
+when the source supplies both a nonnegative token count and a positive window.
+Zero is a measured count. A known window alone leaves no ring, placeholder or
+touch target. Dismiss the menu on sample loss so it stays closed on recovery.
 Use the original ChatApp breakdown and Compact reserve calculation for a complete,
 consistent native context sample (budget, total, system, tools, messages and Compact policy).
 For aggregate-only telemetry show only Used in the theme's primary color. Never infer
@@ -589,6 +595,12 @@ projected user row, or a bounded page ending in that confirmed turn when the use
 row is already off-page. Navigation and repeated reconciliation cannot duplicate it.
 
 ## New Chat, models and settings
+
+Keep the New Chat plus visible in its normal position in both the Sessions catalog
+and the conversation header. Disable and gray it when creation is unavailable,
+including CLI and sources without a usable model catalog. A current draft keeps
+its normal plus. Repeated taps there or during an in-flight control are no-ops
+that leave text, attachments, selection and focus untouched.
 
 New Chat is local until Send: immediate original keyboard, no background creation or immediate
 request. Its visible Desktop-status observer follows the delayed info-read contract above.

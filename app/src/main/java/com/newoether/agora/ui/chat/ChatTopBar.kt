@@ -229,7 +229,6 @@ internal fun ChatTopBar(
     onNewChat: () -> Unit,
     trailingActions: (@Composable RowScope.() -> Unit)? = null,
     newChatEnabled: Boolean = true,
-    showNewChat: Boolean = true,
     newChatDescription: String? = null,
     peerDraft: com.newoether.agora.viewmodel.PeerNewChatScope? = null,
     peerDraftEditable: Boolean = true,
@@ -605,7 +604,7 @@ internal fun ChatTopBar(
                         ) { showVoiceSlot ->
                             if (showVoiceSlot) {
                                 voiceAudioControl?.invoke()
-                            } else if (showNewChat) {
+                            } else {
                                 IconButton(onClick = onNewChat, enabled = newChatEnabled, modifier = Modifier.size(chatTopBarButtonSize)) {
                                     Icon(Icons.Rounded.Add, contentDescription = newChatDescription ?: stringResource(R.string.new_chat), modifier = Modifier.size(30.dp))
                                 }

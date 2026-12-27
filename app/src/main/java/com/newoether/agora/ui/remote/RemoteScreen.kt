@@ -231,9 +231,28 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                         }
                     },
                     floatingActionButton = {
-                        if (displayed.canCreate) Box(Modifier.fillMaxWidth().padding(end = 24.dp, bottom = 8.dp), contentAlignment = Alignment.BottomEnd) {
-                            FloatingActionButton(modifier = Modifier.size(64.dp), shape = CircleShape, onClick = { if (current && active && !displayed.controlling) { forward = true; vm.newSession() } }) {
+                        Box(Modifier.fillMaxWidth().padding(end = 24.dp, bottom = 8.dp), contentAlignment = Alignment.BottomEnd) {
+                            val icon = @Composable {
                                 Icon(Icons.Rounded.Add, stringResource(R.string.new_chat), Modifier.size(32.dp))
+                            }
+                            if (displayed.canCreate) {
+                                FloatingActionButton(
+                                    modifier = Modifier.size(64.dp), shape = CircleShape, content = icon,
+                                    onClick = {
+                                        if (current && active && !displayed.controlling) {
+                                            forward = true
+                                            vm.newSession()
+                                        }
+                                    },
+                                )
+                            } else {
+                                FilledIconButton(
+                                    onClick = {}, enabled = false, modifier = Modifier.size(64.dp),
+                                    shape = CircleShape, content = icon,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    ),
+                                )
                             }
                         }
                     },

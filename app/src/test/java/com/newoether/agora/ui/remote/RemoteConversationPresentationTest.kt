@@ -138,6 +138,9 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
             models = listOf(RemoteModel("cached", "Cached model option")),
         )
         show()
+        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsDisplayed().assertIsNotEnabled()
+            .performTouchInput { click() }
+        verify(exactly = 0) { vm.newSession() }
         compose.onNodeWithText("Actual Native Model").assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithText("Cached model option").assertDoesNotExist()
         verify(exactly = 0) { vm.setModel(any()) }
@@ -595,7 +598,15 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         row.assertIsDisplayed()
         val composer = compose.onNode(hasSetTextAction()).fetchSemanticsNode().id
         compose.mainClock.autoAdvance = false
-        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsEnabled().performClick()
+        val plus = compose.onNodeWithContentDescription(text(R.string.new_chat))
+        val plusBounds = plus.assertIsDisplayed().getUnclippedBoundsInRoot()
+        compose.runOnIdle { state = state.copy(controlling = true) }
+        compose.mainClock.advanceTimeByFrame()
+        plus.assertIsEnabled().performClick()
+        verify(exactly = 0) { vm.newSession() }
+        compose.runOnIdle { state = state.copy(controlling = false) }
+        compose.mainClock.advanceTimeByFrame()
+        plus.assertIsEnabled().performClick()
         compose.runOnIdle {
             assertTrue(state.isDraft)
             Snapshot.sendApplyNotifications()
@@ -614,7 +625,8 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         // The draft owns the same plus slot even while its model catalog refreshes.
         compose.runOnIdle { state = state.copy(models = emptyList(), modelsLoading = true) }
         compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsDisplayed().assertIsEnabled().performClick()
+        assertEquals(plusBounds, plus.assertIsDisplayed().getUnclippedBoundsInRoot())
+        plus.assertIsEnabled().performClick()
         compose.mainClock.advanceTimeByFrame()
         verify(exactly = 1) { vm.newSession() }
         assertEquals(composer, compose.onNode(hasSetTextAction()).fetchSemanticsNode().id)

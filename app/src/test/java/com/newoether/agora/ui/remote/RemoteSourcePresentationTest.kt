@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -145,9 +146,17 @@ class RemoteSourcePresentationTest {
         assertEquals(app.id, selected)
         compose.runOnIdle { sources = listOf(app, desktop) }
         compose.onNodeWithTag("remote-instance-deepseek-desktop").assertDoesNotExist()
-        compose.runOnIdle { sources = listOf(service); selected = service.id }
-        compose.onNodeWithText("DSH Service").assertExists()
+        compose.runOnIdle { sources = listOf(app, app.copy(id = "deepseek-harness")) }
         compose.onNodeWithText("DSH App").assertDoesNotExist()
+        compose.runOnIdle { sources = listOf(service); selected = service.id }
+        compose.onNodeWithTag("remote-agent-chip-deepseek-service").assertIsSelected()
+        compose.onNodeWithText("DeepSeek Harness").assertIsDisplayed()
+        compose.onNodeWithTag("remote-instance-deepseek-service").assertDoesNotExist()
+        compose.onNodeWithText("DSH Service").assertDoesNotExist()
+        compose.onNodeWithText("DSH App").assertDoesNotExist()
+        compose.runOnIdle { sources = listOf(app, service) }
+        compose.onNodeWithTag("remote-instance-deepseek-service").assertIsSelected()
+        compose.onNodeWithText("DSH App").assertIsDisplayed()
     }
 
     @Test fun fourInstalledChipsExposeIndependentStatusesAndHideOnlyRemovedSources() {
