@@ -28,6 +28,8 @@ internal class RemoteConnectionStore(
     private val encrypt: (String) -> String = SecretCrypto::encrypt,
     private val decrypt: (String) -> String = SecretCrypto::decrypt,
 ) {
+    private val edits = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val revision: kotlinx.coroutines.flow.StateFlow<Long> get() = edits
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun load(): List<RemoteConnection> = withContext(Dispatchers.IO) {
@@ -46,6 +48,7 @@ internal class RemoteConnectionStore(
                     connection.name, connection.address, connection.token, it.viewedTurns + connection.viewedTurns,
                 ) else it }
             } else saved + connection)
+            edits.value++
         }
     }
 
@@ -60,7 +63,10 @@ internal class RemoteConnectionStore(
     }
 
     suspend fun remove(address: String): Unit = withContext(Dispatchers.IO) {
-        mutex.withLock { write(read().filterNot { it.address == address }) }
+        mutex.withLock {
+            write(read().filterNot { it.address == address })
+            edits.value++
+        }
     }
 
     private fun read(): List<RemoteConnection> = storageOperation {

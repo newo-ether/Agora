@@ -42,7 +42,12 @@ object AskUserNotifier {
     private const val MAX_OPTION_ACTIONS = 2
 
     /** Observes the process-wide question queue for the rest of this process. */
-    fun start(scope: CoroutineScope, context: Context, controller: AskUserController) {
+    fun start(
+        scope: CoroutineScope,
+        context: Context,
+        controller: AskUserController,
+        preferences: kotlinx.coroutines.flow.StateFlow<com.newoether.agora.data.NotificationOptions>,
+    ) {
         val appContext = context.applicationContext
         scope.launch {
             combine(
@@ -50,10 +55,11 @@ object AskUserNotifier {
                 AppForegroundTracker.foreground,
                 AppForegroundTracker.chatPresented,
                 AppForegroundTracker.presentedConversation,
-            ) { requests, foreground, chatPresented, presented ->
+                preferences,
+            ) { requests, foreground, chatPresented, presented, enabled ->
                 // A question of another conversation is not on screen even while the chat is.
                 requests.firstOrNull { request ->
-                    !AppForegroundTracker.isShownInChat(
+                    enabled[request.notificationCategory] && !AppForegroundTracker.isShownInChat(
                         request.conversationId, foreground, chatPresented, presented,
                     )
                 }

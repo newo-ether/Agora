@@ -14,6 +14,7 @@ import com.newoether.agora.util.DebugLog
 import com.newoether.agora.viewmodel.ShellConfirmationController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
@@ -37,7 +38,12 @@ object ShellConfirmationNotifier {
     private const val SUMMARY_MAX_CHARS =120
 
     /** Observes the process-wide confirmation queue for the rest of this process. */
-    fun start(scope: CoroutineScope, context: Context, controller: ShellConfirmationController) {
+    fun start(
+        scope: CoroutineScope,
+        context: Context,
+        controller: ShellConfirmationController,
+        preferences: kotlinx.coroutines.flow.StateFlow<com.newoether.agora.data.NotificationOptions>,
+    ) {
         val appContext = context.applicationContext
         scope.launch {
             combine(
@@ -45,16 +51,17 @@ object ShellConfirmationNotifier {
                 AppForegroundTracker.foreground,
                 AppForegroundTracker.chatPresented,
                 AppForegroundTracker.presentedConversation,
-            ) { pending, foreground, chatPresented, presented ->
+                preferences,
+            ) { pending, foreground, chatPresented, presented, enabled ->
                 // The interaction bar that answers a prompt lives in the chat screen, so being in
                 // the foreground on any other screen is as invisible as being backgrounded.
                 // A command of another conversation is not on screen even while the chat is.
                 pending?.takeIf {
-                    !AppForegroundTracker.isShownInChat(
+                    enabled[it.notificationCategory] && !AppForegroundTracker.isShownInChat(
                         it.conversationId, foreground, chatPresented, presented,
                     )
                 }
-            }.collect { pending ->
+            }.distinctUntilChanged().collect { pending ->
                 if (pending == null) {
                     cancel(appContext)
                 } else {

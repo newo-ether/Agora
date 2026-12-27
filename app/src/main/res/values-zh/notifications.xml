@@ -1,0 +1,17 @@
+<resources>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_notifications_desc">远程、本地聊天和任务</string>
+    <string name="alerts_types">通知类型</string>
+    <string name="alerts_remote">在后台监听已配对设备的审批、提问和回复</string>
+    <string name="alerts_local_chat">本地聊天</string>
+    <string name="alerts_local">接收本机聊天的审批、提问和回复通知</string>
+    <string name="alerts_task">接收定时任务和循环执行的通知</string>
+    <string name="alerts_status_note">关闭通知不会停止任务。Android 仍可能显示运行中的服务。可从静默通知中暂停 Remote 监听。</string>
+    <string name="alerts_system_blocked">Android 已关闭通知</string>
+    <string name="alerts_open_system">前往系统设置允许通知</string>
+    <string name="alerts_remote_monitor">Remote 监听</string>
+    <string name="alerts_remote_waiting">正在检查已配对设备上的审批和提问</string>
+    <string name="alerts_remote_problem">此远程会话已不可用</string>
+    <string name="alerts_remote_approval">等待你的审批</string>
+    <string name="alerts_remote_question">等待你的回答</string>
+</resources>

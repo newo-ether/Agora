@@ -1,0 +1,17 @@
+<resources>
+    <string name="settings_notifications">Benachrichtigungen</string>
+    <string name="settings_notifications_desc">Remote, lokale Chats und Aufgaben</string>
+    <string name="alerts_types">Benachrichtigen bei</string>
+    <string name="alerts_remote">Freigaben, Fragen und Antworten von gekoppelten Geräten, auch im Hintergrund</string>
+    <string name="alerts_local_chat">Lokale Chats</string>
+    <string name="alerts_local">Freigaben, Fragen und Antworten in Chats auf diesem Gerät</string>
+    <string name="alerts_task">Hinweise zu geplanten Aufgaben und Schleifen</string>
+    <string name="alerts_status_note">Auch ohne Benachrichtigungen laufen Aufgaben weiter. Android zeigt aktive Dienste eventuell weiterhin an. Die Remote-Überwachung lässt sich über die lautlose Benachrichtigung pausieren.</string>
+    <string name="alerts_system_blocked">Benachrichtigungen sind in Android deaktiviert</string>
+    <string name="alerts_open_system">Systemeinstellungen öffnen und Benachrichtigungen erlauben</string>
+    <string name="alerts_remote_monitor">Remote-Überwachung</string>
+    <string name="alerts_remote_waiting">Gekoppelte Geräte werden auf Freigaben und Fragen geprüft</string>
+    <string name="alerts_remote_problem">Diese Remote-Sitzung ist nicht mehr verfügbar</string>
+    <string name="alerts_remote_approval">Freigabe erforderlich</string>
+    <string name="alerts_remote_question">Antwort erforderlich</string>
+</resources>

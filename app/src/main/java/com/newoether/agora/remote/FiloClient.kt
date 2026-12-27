@@ -195,6 +195,11 @@ internal class FiloClient(
             ?: RemoteDeviceStatus.IDLE
     }
 
+    suspend fun interactions(): RemoteInteractionFeed = withContext(Dispatchers.Default) {
+        require(accessPath == null)
+        json.decodeFromString<RemoteInteractionFeed>(request("v1/interactions")).validated()
+    }
+
     suspend fun statuses(ids: List<String>): List<RemoteSessionStatus> {
         require(ids.size in 1..12 && ids.none { ',' in it })
         val response = request("v1/sessions/status", statusIds = ids.joinToString(","))

@@ -36,6 +36,12 @@ internal class SettingsFlowPublication(private val scope: CoroutineScope) {
         return state.state
     }
 
+    /**
+     * Suspends until every settings StateFlow has received its first on-disk DataStore value.
+     * Background workers must cross this barrier before reading `.value`; otherwise a cold-start
+     * alarm can briefly observe repository defaults (for example the sample model or empty custom
+     * providers) and permanently consume the scheduled occurrence with the wrong configuration.
+     */
     suspend fun awaitInitialLoad() {
         initialLoadSignals.toList().forEach { it.await() }
     }

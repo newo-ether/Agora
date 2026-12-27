@@ -92,6 +92,7 @@ class ChatRuntime(
             context = appContext,
             sandboxFactory = sandboxFactory,
             additionalToolProviders = additionalToolProviders(),
+            notificationOptions = { settings.notifications.options.value },
             customProviders = { settings.customProviders.value },
             generatingConversationIds = {
                 registry.activeConversationIds.value + executionCoordinator.activeAutomationConversationIds.value

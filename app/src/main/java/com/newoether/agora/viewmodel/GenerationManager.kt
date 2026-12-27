@@ -36,14 +36,6 @@ import kotlinx.coroutines.withContext
 /** Preserve-Context Compact refuses tool rounds without persisting them; bound the retries. */
 internal const val MAX_REFUSED_TOOL_ROUNDS = 4
 
-internal suspend fun acquireGenerationForegroundLease(
-    managedExternally: Boolean,
-    acquire: suspend () -> Boolean,
-): Boolean {
-    if (managedExternally) return false
-    return acquire()
-}
-
 class GenerationManager(
     private val app: Application,
     private val conversations: com.newoether.agora.data.repository.ConversationRepository,
@@ -53,6 +45,7 @@ class GenerationManager(
     private val sandboxFactory: com.newoether.agora.sandbox.SandboxManagerFactory? = null,
     additionalToolProviders: List<ToolProvider> = emptyList(),
     private val customProviders: () -> List<CustomProviderConfig> = { emptyList() },
+    private val notificationOptions: () -> com.newoether.agora.data.NotificationOptions = { com.newoether.agora.data.NotificationOptions() },
     generatingConversationIds: () -> Set<String> = { emptySet() },
 ) {
     var onMessagePersisted: ((messageId: String, text: String) -> Unit)? = null
@@ -110,7 +103,10 @@ class GenerationManager(
         conversationId: String,
         status: MessageStatus,
     ) {
+        val category = com.newoether.agora.service.NotificationOrigins.category(conversationId)
+        if (!notificationOptions()[category]) return
         AgoraForegroundService.showTerminalNotification(
+            category = category,
             context = app,
             responseText = replaceCustomProviderIdsForDisplay(text, customProviders()),
             conversationId = conversationId,

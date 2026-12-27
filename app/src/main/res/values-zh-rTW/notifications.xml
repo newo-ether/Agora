@@ -1,0 +1,17 @@
+<resources>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_notifications_desc">遠端、本機聊天和工作</string>
+    <string name="alerts_types">通知類型</string>
+    <string name="alerts_remote">在背景接收已配對裝置的核准請求、提問和回覆</string>
+    <string name="alerts_local_chat">本機聊天</string>
+    <string name="alerts_local">接收本機聊天的核准請求、提問和回覆</string>
+    <string name="alerts_task">接收排程工作和迴圈的通知</string>
+    <string name="alerts_status_note">關閉通知不會中止工作。Android 仍可能顯示執行中的服務。可透過靜音通知暫停 Remote 監聽。</string>
+    <string name="alerts_system_blocked">Android 已關閉通知</string>
+    <string name="alerts_open_system">前往系統設定允許通知</string>
+    <string name="alerts_remote_monitor">Remote 監聽</string>
+    <string name="alerts_remote_waiting">正在檢查已配對裝置的核准請求和提問</string>
+    <string name="alerts_remote_problem">此遠端對話已無法使用</string>
+    <string name="alerts_remote_approval">等待你的核准</string>
+    <string name="alerts_remote_question">等待你的回答</string>
+</resources>

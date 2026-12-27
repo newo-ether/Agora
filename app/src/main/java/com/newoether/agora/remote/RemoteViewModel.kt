@@ -149,6 +149,10 @@ internal class RemoteViewModel(
         { noticeChannel.trySend(it) }, settingsMutation::hasConflict,
     )
 
+    val notificationNavigator = RemoteNotificationNavigator(
+        state, clients::get, { selectionEpoch }, deviceDirectory::admitted,
+        ::selectDevice, ::selectAdapter, ::selectSession,
+    )
     init { trace("owner_created"); restoreConnections() }
     private fun trace(stage: String, error: Exception? = null, notify: Boolean = true): RemoteFailure? {
         val failure = error?.let(::classifyRemoteFailure)

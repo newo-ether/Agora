@@ -45,6 +45,7 @@ class AskUserController {
          */
         val setId: Long? = null,
         val runId: String? = null,
+        val notificationCategory: com.newoether.agora.data.NotificationCategory = com.newoether.agora.service.NotificationOrigins.category(conversationId),
     )
 
     /**

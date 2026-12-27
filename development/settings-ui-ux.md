@@ -75,6 +75,21 @@ layout, states, density, or interaction design has been approved.
   relay-owned caching, negotiate relay policy, add block-level breakpoints, or retry with altered
   cache parameters. Provider settings must reach every applicable request caller.
 
+## Notifications
+
+Settings > Notifications uses the common collapsing scaffold and grouped switch rows on
+both narrow and two-pane layouts. Remote, Local chats and Tasks default to on independently,
+including when upgrading from a settings file with missing keys. Change just the chosen key.
+Returning from Android notification settings refreshes the permission hint. System denial
+does not overwrite the three preferences.
+
+Remote covers paired-device approvals, questions and observed replies. Local chats covers
+manual turns. Tasks covers scheduled and loop turns, including prompts admitted during those
+runs. Preserve that category for delayed answers. Disabling a category removes its alerts
+without cancelling work or suppressing a required Android foreground-service status.
+The silent Remote monitor's Pause button disables Remote until the user enables it here.
+See [Remote monitoring](remote-sessions.md#background-interactions).
+
 ## Automatic retries
 
 - Generation includes an Automatic Retries group before Attachments. Its sliders save immediately. The count

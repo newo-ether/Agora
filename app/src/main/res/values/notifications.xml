@@ -1,0 +1,17 @@
+<resources>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_desc">Remote, local chats and tasks</string>
+    <string name="alerts_types">Notify me about</string>
+    <string name="alerts_remote">Approvals, questions and replies from paired devices, even in the background</string>
+    <string name="alerts_local_chat">Local chats</string>
+    <string name="alerts_local">Approvals, questions and responses in chats on this device</string>
+    <string name="alerts_task">Alerts from scheduled tasks and loops</string>
+    <string name="alerts_status_note">Turning off alerts does not stop a task. Android may still show a running service. You can pause Remote monitoring from its silent notification.</string>
+    <string name="alerts_system_blocked">Notifications are off in Android</string>
+    <string name="alerts_open_system">Open system settings to allow notifications</string>
+    <string name="alerts_remote_monitor">Remote monitoring</string>
+    <string name="alerts_remote_waiting">Checking paired devices for approvals and questions</string>
+    <string name="alerts_remote_problem">This remote session is no longer available</string>
+    <string name="alerts_remote_approval">Waiting for approval</string>
+    <string name="alerts_remote_question">Waiting for your answer</string>
+</resources>

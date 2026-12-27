@@ -92,6 +92,12 @@ class AppContainer(
 
     // ── Data Layer ────────────────────────────────────────────
 
+    internal val remoteConnections by lazy {
+        com.newoether.agora.remote.RemoteConnectionStore(
+            java.io.File(appContext.noBackupFilesDir, "remote-connections.json")
+        )
+    }
+
     val settingsManager: SettingsManager by lazy { SettingsManager(appContext) }
     val memoryManager: MemoryManager by lazy { MemoryManager(appContext) }
     val skillManager: SkillManager by lazy { SkillManager(appContext) }
@@ -135,6 +141,11 @@ class AppContainer(
         providerRegistry.ensureStarted()
         taskManager.start()
         automationScheduler.start()
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            settingsRepository.notifications.options.collect { options ->
+                com.newoether.agora.service.clearDisabledCompletions(appContext, options)
+            }
+        }
         processServicesStarted = true
         appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             if (peerSync.state.value.enabled) peerSync.resume()
@@ -177,7 +188,7 @@ class AppContainer(
         com.newoether.agora.viewmodel.AskUserController().also {
             // The interaction bar only exists inside the chat screen, so a question asked from
             // anywhere else needs the notification to stay answerable.
-            AskUserNotifier.start(appScope, appContext, it)
+            AskUserNotifier.start(appScope, appContext, it, settingsRepository.notifications.options)
             // Answers to non-blocking questions leave through the send queue. The controller is
             // process-wide, so its answers get exactly one process-wide collector; one per chat
             // screen delivered each answer once per live screen.
@@ -196,7 +207,7 @@ class AppContainer(
         ShellConfirmationController(settingsRepository).also {
             // Observe from the moment the queue exists: a background automation run must be able
             // to offer its decision on the notification shade without any Activity having started.
-            ShellConfirmationNotifier.start(appScope, appContext, it)
+            ShellConfirmationNotifier.start(appScope, appContext, it, settingsRepository.notifications.options)
         }
     }
 

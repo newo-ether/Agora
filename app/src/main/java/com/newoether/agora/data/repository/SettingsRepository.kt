@@ -64,12 +64,7 @@ class SettingsRepository(
     private val conversationSettingsState = ConversationSettingsState()
     private val conversationSettingsWriteMutex = Mutex()
 
-    /**
-     * Suspends until every settings StateFlow has received its first on-disk DataStore value.
-     * Background workers must cross this barrier before reading `.value`; otherwise a cold-start
-     * alarm can briefly observe repository defaults (for example the sample model or empty custom
-     * providers) and permanently consume the scheduled occurrence with the wrong configuration.
-     */
+    /** Workers must await publication before consulting settings on a cold start. */
     suspend fun awaitInitialLoad() {
         publication.awaitInitialLoad()
     }
@@ -237,6 +232,7 @@ class SettingsRepository(
     val fontScales = FontScaleSettings(settingsManager, scope, publication)
     val codeBlockFontSizeSp: StateFlow<Int> = codeBlockFontSizeSpFlow()
     val sidebarWidthDp: StateFlow<Int> = sidebarWidthDpFlow()
+    internal val notifications = NotificationSettings(settingsManager, scope, publication)
     val hapticsEnabled: StateFlow<Boolean> = publication.hot(settingsManager.hapticsEnabled, true)
     val detailedTokenUsage: StateFlow<Boolean> = publication.hot(settingsManager.detailedTokenUsage, false)
     val toolCallDisplayMode: StateFlow<String> = publication.hot(settingsManager.toolCallDisplayMode, ToolCallDisplayModes.DEFAULT)

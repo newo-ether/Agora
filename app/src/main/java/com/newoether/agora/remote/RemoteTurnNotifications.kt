@@ -2,26 +2,21 @@ package com.newoether.agora.remote
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.newoether.agora.MainActivity
 import com.newoether.agora.R
 import kotlinx.coroutines.*
 
-internal const val REMOTE_TARGET = "@filo/"
-internal fun RemoteState.notificationTarget(id: String) = REMOTE_TARGET + sessionKey(id)
-
-/** Monitor known live turns only. Never open an owner or download history to send a notification. */
-internal class RemoteTurnNotifications(private val context: Context) {
+/** Completion alerts for previously observed turns. The service owns all pending interactions. */
+internal class RemoteTurnNotifications(private val context: Context, private val enabled: () -> Boolean) {
     private val seen = linkedSetOf<String>()
 
     fun watch(scope: CoroutineScope, read: () -> RemoteState, visible: () -> Boolean,
         clientFor: (RemoteState) -> FiloClient?, update: (List<RemoteSessionStatus>) -> Unit) = scope.launch {
         while (isActive) {
             delay(4000)
+            if (!enabled()) continue
             val snapshot = read()
             if (snapshot.selectedAdapter.legacy || !snapshot.selectedAdapter.capabilities.live ||
                 snapshot.devices.none { it.id == snapshot.deviceId && it.status == RemoteDeviceStatus.CONNECTED }) continue
@@ -42,12 +37,9 @@ internal class RemoteTurnNotifications(private val context: Context) {
                     val prior = snapshot.sessionStatuses[key]
                     val target = snapshot.notificationTarget(row.id)
                     val showing = visible() && read().session?.id == row.id
-                    if (status.requestId != null && status.activeTurnId != null) {
-                        publish(target, "request/" + status.requestId, row, status.approval, showing)
-                    } else if (status.completedTurnId != null && status.completedTurnId == prior?.activeTurnId) {
-                        publish(target, "turn/" + status.completedTurnId, row, null, showing)
-                    } else if (status.status != null && prior?.requestId != null) {
-                        context.getSystemService(NotificationManager::class.java).cancel(target, 1)
+                    if (!showing && status.requestId == null && status.completedTurnId != null &&
+                        status.completedTurnId == prior?.activeTurnId) {
+                        publish(target, "turn/" + status.completedTurnId, row)
                     }
                 }
                 update(results)
@@ -56,29 +48,23 @@ internal class RemoteTurnNotifications(private val context: Context) {
         }
     }
 
-    private fun publish(target: String, event: String, row: RemoteSession, approval: Boolean?, visible: Boolean) {
+    private fun publish(target: String, event: String, row: RemoteSession) {
         val key = "$target/$event"
-        if (visible || key in seen) return
+        if (!enabled() || key in seen) return
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
-        val (channel, label) = when (approval) {
-            true -> "shell_confirmation" to R.string.shell_confirm_notification_channel
-            false -> "ask_user" to R.string.ask_user_notification_channel
-            null -> "agora_completed" to R.string.response_ready_channel_name
-        }
-        val title = context.getString(label)
-        manager.createNotificationChannel(NotificationChannel(channel, title, NotificationManager.IMPORTANCE_DEFAULT))
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(MainActivity.EXTRA_CONVERSATION_ID, target)
-        }
-        val pending = PendingIntent.getActivity(context, target.hashCode(), intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val notification = NotificationCompat.Builder(context, channel)
+        val title = context.getString(R.string.response_ready_channel_name)
+        manager.createNotificationChannel(NotificationChannel("agora_completed", title, NotificationManager.IMPORTANCE_HIGH))
+        val notification = NotificationCompat.Builder(context, "agora_completed")
             .setSmallIcon(R.drawable.ic_notification).setContentTitle(title)
-            .setContentText(row.displayTitle(context.getString(R.string.new_chat))).setContentIntent(pending)
+            .setContentText(row.displayTitle(context.getString(R.string.new_chat)))
+            .setContentIntent(remoteIntent(context, target))
+            .addExtras(android.os.Bundle().apply {
+                putString(com.newoether.agora.service.EXTRA_ALERT_CATEGORY,
+                    com.newoether.agora.data.NotificationCategory.REMOTE.name)
+            })
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setAutoCancel(true).build()
-        try { manager.notify(target, 1, notification) } catch (_: SecurityException) { return }
+        try { manager.notify(target, COMPLETED_ID, notification) } catch (_: SecurityException) { return }
         seen += key
         if (seen.size > 256) seen.remove(seen.first())
     }

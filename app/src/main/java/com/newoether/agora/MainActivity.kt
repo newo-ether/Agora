@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.newoether.agora.data.SettingsManager
 import com.newoether.agora.service.AgoraForegroundService
@@ -94,6 +95,14 @@ class MainActivity : ComponentActivity() {
 
         val settingsManager = SettingsManager(applicationContext)
         val agoraApplication = application as AgoraApplication
+        lifecycleScope.launch {
+            val container = agoraApplication.awaitContainer() ?: return@launch
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                com.newoether.agora.remote.RemoteMonitorBinding.observe(
+                    applicationContext, container.settingsRepository, container.remoteConnections,
+                )
+            }
+        }
         lifecycleScope.launch {
             if (language.needsReattach(applicationContext, settingsManager.appLanguage)) {
                 startupReady = true
@@ -290,6 +299,7 @@ fun MainNavigation(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {
+        com.newoether.agora.remote.RemoteMonitorBinding.permissionChanged()
         initialComposerFocusReady = true
     }
     LaunchedEffect(Unit) {

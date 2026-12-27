@@ -310,3 +310,11 @@ internal fun initialUserMessage(parent: ChatMessage?, prompt: String): ChatMessa
 internal const val COMPACT_TOOL_CALL_REJECTED =
     "Tool calls are disabled while the conversation is being compacted. " +
         "This call was not executed. Do not call tools; write the summary now."
+
+internal suspend fun acquireGenerationForegroundLease(
+    managedExternally: Boolean,
+    acquire: suspend () -> Boolean,
+): Boolean {
+    if (managedExternally) return false
+    return acquire()
+}

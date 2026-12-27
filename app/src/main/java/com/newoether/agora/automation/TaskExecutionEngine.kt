@@ -193,6 +193,7 @@ class TaskExecutionEngine(
         // A background run can ask the user too: the question surfaces in the chat screen's
         // interaction bar, or as a notification while that screen is not showing.
         additionalToolProviders = listOf(mcpToolProvider, AskUserToolProvider(askUser)) + additionalTools(),
+        notificationOptions = { settings.notifications.options.value },
         customProviders = { settings.customProviders.value },
         generatingConversationIds = {
             generationRegistry.activeConversationIds.value + executionCoordinator.activeAutomationConversationIds.value
@@ -257,17 +258,19 @@ class TaskExecutionEngine(
     ): Result = executionCoordinator.withGenerationAdmission(conversationId) {
         settings.awaitInitialLoad()
         automationWakeLockOwner.whileHeld(settings.automationWakeLockEnabled.value) {
-            runOnceLocked(
-                conversationId = conversationId,
-                userText = userText,
-                modelId = modelId,
-                systemPromptOverride = systemPromptOverride,
-                foregroundServiceManagedExternally = foregroundServiceManagedExternally,
-                precondition = precondition,
-                requestKind = requestKind,
-                source = source,
-                contextOverride = contextOverride,
-            )
+            com.newoether.agora.service.NotificationOrigins.during(conversationId, requestKind) {
+                runOnceLocked(
+                    conversationId = conversationId,
+                    userText = userText,
+                    modelId = modelId,
+                    systemPromptOverride = systemPromptOverride,
+                    foregroundServiceManagedExternally = foregroundServiceManagedExternally,
+                    precondition = precondition,
+                    requestKind = requestKind,
+                    source = source,
+                    contextOverride = contextOverride,
+                )
+            }
         }
     }
 

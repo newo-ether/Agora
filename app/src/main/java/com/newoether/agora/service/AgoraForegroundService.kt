@@ -284,6 +284,7 @@ class AgoraForegroundService : Service() {
             responseText: String,
             conversationId: String,
             isError: Boolean,
+            category: com.newoether.agora.data.NotificationCategory = com.newoether.agora.data.NotificationCategory.LOCAL,
         ) {
             createCompletionChannel(context)
             val manager = context.getSystemService(NotificationManager::class.java)
@@ -293,6 +294,7 @@ class AgoraForegroundService : Service() {
                 responseText
             }
             val notification = NotificationCompat.Builder(context, COMPLETION_CHANNEL_ID)
+                .addExtras(android.os.Bundle().apply { putString(EXTRA_ALERT_CATEGORY, category.name) })
                 .setContentTitle(
                     context.getString(if (isError) R.string.app_name else R.string.agora_responded)
                 )

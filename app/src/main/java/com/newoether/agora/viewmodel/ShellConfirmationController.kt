@@ -63,6 +63,7 @@ class ShellConfirmationController internal constructor(
         val phone: Boolean = false,
         val singleUse: Boolean = false,
         val cancelTurn: Boolean = false,
+        val notificationCategory: com.newoether.agora.data.NotificationCategory = com.newoether.agora.service.NotificationOrigins.category(conversationId),
     )
     val notificationSessionId: String = java.util.UUID.randomUUID().toString()
 

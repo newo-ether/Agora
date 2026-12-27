@@ -396,6 +396,7 @@ internal fun SettingsDestination(
         "datacontrol" -> SettingsDataControlPage(viewModel, onBack)
         "usage" -> SettingsUsagePage(viewModel, onBack)
         "appearance" -> SettingsAppearancePage(viewModel, onBack)
+        "notifications" -> SettingsNotificationsPage(viewModel, onBack)
         "developer" -> SettingsDeveloperPage(viewModel, onBack, onDisabled = onBack)
         "about" -> SettingsAboutPage(viewModel, onBack)
         else -> SettingsProviderPage(viewModel, onBack)

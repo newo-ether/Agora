@@ -892,9 +892,31 @@ the existing attachment cache and presentation. All sources offer session info.
 Claude Desktop archived rows use Unarchive and refresh the catalog grant after
 a confirmed receipt. Keep drafts on restore. All verified adapters may queue
 a single send behind settings on the original binding, turn and draft.
-Connected known active turns on all adapter sources can provide completion and interaction notifications while
-the Remote model is alive. Notification taps resolve only against the selected
-device and source. Only root sessions appear in the catalog, including during
+## Background interactions
+
+On foreground entry, pairing, or notification permission grant, monitor all paired devices
+when Remote notifications are enabled. Start the connected-device foreground service while
+resumed, after initial settings publication. Its silent status has a persistent Pause action.
+Keep polling after the user leaves Remote or backgrounds the app. Stop on disable, permission
+loss or last unpair. A force-stopped app resumes monitoring on the next eligible foreground entry.
+
+Read Filo's authenticated `GET /v1/interactions` without opening a Remote screen or attaching
+a writer. Fall back to bounded catalog and status reads for earlier gateways. Treat partial
+and offline reads as inconclusive. Only a fresh complete absence, removal or revoked access
+clears a pending request. Deferred questions can outlive an active turn. Keep independent
+events per device, source, account and session. Suppress alerts for the currently presented
+conversation and deduplicate replays including a service restart. Never show commands, question
+text, addresses, passwords or raw session identifiers in interaction notifications.
+
+Resolve notification taps against the saved device and a freshly verified source and native
+account. Discard stale navigation after a manual switch. Obtain normal session grants on
+open. A notification confers no control authority. Completion notices are separate and still
+follow previously observed active turns. Test with an isolated seeded gateway using
+`FiloInteractionLiveTest` for question, approval and clear, plus platform and settings tests.
+
+## Related conversations
+
+Only root sessions appear in the catalog, including during
 pagination and cache restoration. Show direct children in their parent's shared
 conversation tools row, honoring the main chat capsule display mode. Selecting
 a child opens its own session and Back returns to the immediate parent. Use

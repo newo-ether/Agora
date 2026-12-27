@@ -35,7 +35,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.newoether.agora.remote.RemoteConnectionStore
+import androidx.lifecycle.repeatOnLifecycle
+import com.newoether.agora.remote.PresentedRemote
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.io.File
 import com.newoether.agora.R
 import com.newoether.agora.SettingsOverlayHost
@@ -79,10 +82,12 @@ internal fun RemoteOverlay(
     val context = LocalContext.current.applicationContext
     val remote: RemoteViewModel = viewModel {
         val imageDirectory = File(context.cacheDir, "remote-images")
-        RemoteViewModel(RemoteConnectionStore(File(context.noBackupFilesDir, "remote-connections.json")),
+        RemoteViewModel((context as com.newoether.agora.AgoraApplication).requireContainer().remoteConnections,
             com.newoether.agora.tool.ToolImageStore(context, imageDirectory, prepareForModel = false),
             com.newoether.agora.remote.RemoteImageCache(imageDirectory),
-            notifications = com.newoether.agora.remote.RemoteTurnNotifications(context),
+            notifications = com.newoether.agora.remote.RemoteTurnNotifications(context) {
+                settings.notifications.options.value.remote
+            },
             formatRetry = { retry ->
                 if (retry.maximum == com.newoether.agora.api.GenerationRetries.UNLIMITED)
                     context.getString(R.string.gen_retry_unbounded_attempt, retry.attempt)
@@ -94,13 +99,10 @@ internal fun RemoteOverlay(
     }
     LaunchedEffect(target, visible) {
         if (target == null || !visible) return@LaunchedEffect
-        remote.state.collect { state ->
-            val selected = (listOfNotNull(state.session) + state.sessions).firstOrNull { state.notificationTarget(it.id) == target }
-            if (selected != null) {
-                if (state.session?.id != selected.id) remote.selectSession(selected)
-                consumeTarget()
-            }
+        if (!remote.notificationNavigator.open(target)) {
+            onMessage(context.getString(R.string.alerts_remote_problem), null, null)
         }
+        consumeTarget()
     }
     val messageHandler by rememberUpdatedState(onMessage)
     LaunchedEffect(remote, visible) {
@@ -114,6 +116,19 @@ internal fun RemoteOverlay(
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(remote, visible, hapticsActive, lifecycle) {
+        if (!visible || !hapticsActive) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val owner = Any()
+            try {
+                remote.state.map { snapshot ->
+                    snapshot.session?.takeIf { snapshot.runtime != null }?.let { snapshot.notificationTarget(it.id) }
+                }.distinctUntilChanged().collect { PresentedRemote.show(owner, it) }
+            } finally {
+                PresentedRemote.hide(owner)
+            }
+        }
+    }
     DisposableEffect(remote, visible, lifecycle) {
         fun update() = remote.setVisible(visible && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         val observer = LifecycleEventObserver { _, _ -> update() }
