@@ -116,6 +116,42 @@ class RemoteImageHydrationTest {
         } finally { file.delete() }
     }
 
+    @Test fun oneInlineImageInALongLiveGroupUsesOnlyItsOwnRecord() = runTest {
+        val link = "C:/final.png"
+        val toolCount = REMOTE_DISPLAY_LIMIT * 2
+        val tools = List(toolCount) { index ->
+            RemoteMessage("item$index", "turn", null, "assistant", "", 1,
+                activity = RemoteActivity("tool", "shell"), groupId = "group")
+        }
+        val answer = RemoteMessage("answer", "turn", null, "assistant", "![image]($link)", 2,
+            groupId = "group", imageLinks = listOf(link))
+        val runtime = RemoteRuntime("active", activeTurnId = "turn")
+        val page = bodyPage(tools + answer, null, emptyList(), runtime)
+        val nodes = page.nodes.dropLast(1) + page.nodes.last().copy(imageCount = 1)
+        val initial = admitRemoteNodes(emptyList(), nodes.take(1))
+        val live = projectRemoteTopology(admitRemoteNodes(initial, nodes), runtime).single()
+        val visits = java.util.concurrent.atomic.AtomicInteger()
+        val counted = object : AbstractList<RemoteMessageNode>() {
+            override val size get() = live.nodes.size
+            override fun get(index: Int): RemoteMessageNode {
+                visits.incrementAndGet()
+                return live.nodes[index]
+            }
+        }
+        val state = MutableStateFlow(snapshot().copy(runtime = runtime,
+            messageGroups = listOf(live.copy(nodes = counted))))
+        val attachment = ToolImageAttachment("/private/final.png", "image/png", 128, 128, 64)
+        val requests = mutableListOf<RemotePayloadRequest>()
+        val hydration = RemoteMessageHydration(state, { _, _ -> page }, { throw it },
+            { _, request -> requests += request; attachment })
+        val shown = hydration.observeMessage(state.value.owner!!, live.stub.id).filterNotNull()
+            .first { it.markdownImages[link]?.attachment == attachment }
+        assertEquals(live.stub.id, shown.id)
+        assertEquals(listOf(RemotePayloadRequest(answer.id, nodes.last().revision, 0, link)), requests)
+        // Allow multiple complete projections. Scanning the group for each row grows quadratically.
+        assertTrue("Visited ${visits.get()} nodes for ${nodes.size} rows", visits.get() < nodes.size * 64)
+    }
+
     @Test fun inlineSlotsExistBeforeDownloadAndEachImageSettlesWithoutWaitingForItsNeighbor() = runTest {
         val links = listOf("C:/first.png", "C:/second.png")
         val text = links.joinToString("\n") { "![image]($it)" }

@@ -34,7 +34,6 @@ internal data class RemotePayloadRequest(val id: String, val revision: String, v
 
 internal data class RemoteMessageGroup(val stub: ChatMessage, val nodes: List<RemoteMessageNode>) {
     val revision: List<String> get() = nodes.map { it.revision }
-    val requests: List<RemotePayloadRequest> get() = nodes.map { RemotePayloadRequest(it.id, it.revision) }
 }
 
 private fun RemoteMessageNode.visibleInTimeline() = hasContent ?: (textLength > 0 || activity?.type == "tool")

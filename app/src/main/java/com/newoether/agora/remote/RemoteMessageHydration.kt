@@ -258,29 +258,29 @@ internal class RemoteMessageHydration(
                     remember(owner, group, projected)
                     send(projected)
                 }
-                // Publish fixed pending slots before waiting for any authenticated image bytes.
-                if (fresh.any { it.imageLinks.isNotEmpty() }) publish()
-                for ((position, message) in fresh.toList().withIndex()) {
-                    var hydrated = message
-                    if (image != null) {
-                        val request = group.requests.first { it.id == message.id }
-                        suspend fun load(index: Int? = null) = try {
-                            image.invoke(owner, request.copy(imageIndex = index,
-                                displayLink = index?.let { message.imageLinks[it] }?.takeIf { message.role == "assistant" }))
+                // Publish pending slots once, before waiting for any authenticated image bytes.
+                publish()
+                if (image == null) return@collectLatest
+                for (position in fresh.indices) {
+                    val message = fresh[position]
+                    if (message.imageLinks.isEmpty()) continue
+                    // Both record loaders return the native node order, even across wire pages.
+                    val node = group.nodes[position]
+                    check(node.id == message.id)
+                    val inline = message.inlineImages.toMutableMap()
+                    for ((index, link) in message.imageLinks.withIndex()) {
+                        if (inline[link]?.attachment != null) continue
+                        val request = RemotePayloadRequest(node.id, node.revision, index,
+                            link.takeIf { message.role == "assistant" })
+                        val attachment = try {
+                            image(owner, request)
                         } catch (cancelled: CancellationException) { throw cancelled }
                         catch (error: Exception) { failed(error); null }
-                        val inline = message.inlineImages.toMutableMap()
-                        for ((index, link) in message.imageLinks.withIndex()) {
-                            val attachment = inline[link]?.attachment ?: load(index)
-                            inline[link] = MarkdownImage(attachment, failed = attachment == null)
-                            hydrated = hydrated.copy(inlineImages = inline.toMap())
-                            fresh[position] = hydrated
-                            publish()
-                        }
+                        inline[link] = MarkdownImage(attachment, failed = attachment == null)
+                        fresh[position] = message.copy(inlineImages = inline.toMap())
+                        publish()
                     }
-                    fresh[position] = hydrated
                 }
-                publish()
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { failed(error); if (cached == null) send(null) }
         }

@@ -255,7 +255,7 @@ class RemoteTopologyTest {
         val groups = projectRemoteTopology(listOf(user, first, part, tool), RemoteRuntime("idle"))
         assertEquals(listOf("u", "group-turn"), groups.map { it.stub.id })
         assertEquals(1, groups.last().nodes.count { it.activity?.type == "tool" })
-        assertEquals(3, groups.last().requests.size)
+        assertEquals(listOf(first.id, part.id, tool.id), groups.last().nodes.map { it.id })
     }
 
     @Test fun onlyTheNativeAcknowledgedActiveTailReceivesGenerationStatus() {
