@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -283,10 +284,14 @@ private fun ShellDeviceRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(
                     checked = device.enabled,
-                    enabled = active,
-                    onCheckedChange = onEnabledChange,
+                    // The outgoing destination is still visible during the slide. Remove input,
+                    // preserving the active palette until the entire page finishes leaving.
+                    onCheckedChange = if (active) onEnabledChange else null,
                     modifier = Modifier.testTag("shell-device-enabled:${device.id}")
-                        .semantics { contentDescription = device.name },
+                        .semantics {
+                            contentDescription = device.name
+                            if (!active) disabled()
+                        },
                 )
                 Box(Modifier.testTag("shell-device-menu-anchor:${device.id}")) {
                     IconButton(
@@ -319,7 +324,7 @@ private fun ShellDeviceRow(
         },
         modifier = Modifier
             .testTag("shell-device-row:${device.id}")
-            .clickable(enabled = active) { menuExpanded = true },
+            .clickable(enabled = active, onClickLabel = stringResource(R.string.edit), onClick = onEdit),
         endPadding = 6.dp,
     )
 }

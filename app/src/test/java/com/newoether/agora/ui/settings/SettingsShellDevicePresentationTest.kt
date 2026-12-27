@@ -112,25 +112,19 @@ class SettingsShellDevicePresentationTest {
     }
 
     @Test
-    fun wholeCardOpensEditDeleteMenuAndEditActionDoesNotOpenTheEditorUntilSelected() {
-        showList()
+    fun disabledDeviceCardEditsDirectlyAndDoesNotChangeTheSwitch() {
+        showList(listOf(host.copy(enabled = false)))
         row().performScrollTo().performClick()
-        menu(R.string.edit).assertIsDisplayed()
-        menu(R.string.delete).assertIsDisplayed()
-        menu(R.string.task_section_details).assertDoesNotExist()
-        val editBounds = menu(R.string.edit).fetchSemanticsNode().boundsInRoot
-        val deleteBounds = menu(R.string.delete).fetchSemanticsNode().boundsInRoot
-        assertTrue("Edit is the first menu action", editBounds.top < deleteBounds.top)
-        editorName().assertDoesNotExist()
-        menu(R.string.edit).performClick()
         compose.waitForIdle()
-        editorName().assertExists()
+        menu(R.string.edit).assertDoesNotExist()
+        editorName().assertTextEquals(host.name)
+        verify(exactly = 0) { settings.setShellDeviceEnabled(any(), any(), any()) }
         compose.onNodeWithContentDescription(strings.getValue(R.string.shell_remove_device)).assertDoesNotExist()
         menu(R.string.delete).assertDoesNotExist()
     }
 
     @Test
-    fun trailingMoreOpensTheSameMenuAndOnlyEditEntersTheEditor() {
+    fun trailingMoreStillOffersEditAndDelete() {
         showList()
         more().assertContentDescriptionEquals(strings.getValue(R.string.options))
         compose.onNodeWithContentDescription(strings.getValue(R.string.edit)).assertDoesNotExist()
@@ -139,6 +133,10 @@ class SettingsShellDevicePresentationTest {
         editorName().assertDoesNotExist()
         menu(R.string.edit).assertIsDisplayed()
         menu(R.string.delete).assertIsDisplayed()
+        menu(R.string.task_section_details).assertDoesNotExist()
+        val editBounds = menu(R.string.edit).fetchSemanticsNode().boundsInRoot
+        val deleteBounds = menu(R.string.delete).fetchSemanticsNode().boundsInRoot
+        assertTrue("Edit is the first menu action", editBounds.top < deleteBounds.top)
         menu(R.string.edit).performClick()
         compose.waitForIdle()
         editorName().assertExists()
@@ -148,15 +146,15 @@ class SettingsShellDevicePresentationTest {
 
     @Test
     fun ltrMoreKeepsItsFortyEightDpTargetAndSixDpEndPaddingWithAnAdjacentPopup() {
-        verifyMoreGeometryAndPopup(LayoutDirection.Ltr, openFromRow = false)
+        verifyMoreGeometryAndPopup(LayoutDirection.Ltr)
     }
 
     @Test
-    fun rtlWholeRowOpensThePopupBesideItsMirroredMoreAnchor() {
-        verifyMoreGeometryAndPopup(LayoutDirection.Rtl, openFromRow = true)
+    fun rtlMoreOpensThePopupBesideItsMirroredMoreAnchor() {
+        verifyMoreGeometryAndPopup(LayoutDirection.Rtl)
     }
 
-    private fun verifyMoreGeometryAndPopup(direction: LayoutDirection, openFromRow: Boolean) {
+    private fun verifyMoreGeometryAndPopup(direction: LayoutDirection) {
         showList(layoutDirection = direction)
         more().performScrollTo()
         val rowBounds = row().getUnclippedBoundsInRoot()
@@ -183,8 +181,7 @@ class SettingsShellDevicePresentationTest {
             "shell-device-menu-anchor:${host.id}", useUnmergedTree = true,
         ).screenBounds()
         val window = compose.onRoot().screenBounds()
-        if (openFromRow) row().performTouchInput { click() }
-        else more().performTouchInput { click() }
+        more().performTouchInput { click() }
         val popup = compose.onNodeWithTag("shell-device-dropdown:${host.id}")
         popup.assertIsDisplayed().assert(hasAnyAncestor(isPopup()))
         val screenPopup = popup.screenBounds()
@@ -201,6 +198,30 @@ class SettingsShellDevicePresentationTest {
         menu(R.string.delete).assertIsDisplayed()
         editorName().assertDoesNotExist()
         verify(exactly = 0) { settings.removeShellDevice(any()) }
+    }
+
+    @Test
+    fun exitingPageKeepsBothSwitchColorsAndRejectsAllDeviceInput() {
+        var active by mutableStateOf(true)
+        showList(listOf(host, host.copy(id = "off", name = "Offline", enabled = false)), { active })
+        val switches = listOf("host", "off").map {
+            compose.onNodeWithTag("shell-device-enabled:$it", useUnmergedTree = true)
+        }
+        switches.last().performScrollTo()
+        val frames = switches.map { draw(it.assertIsDisplayed()) }
+        assertFalse("On and off must render distinct pixels", frames[0].sameAs(frames[1]))
+        compose.runOnIdle { active = false }
+        compose.waitForIdle()
+        switches.forEachIndexed { index, node ->
+            assertTrue("Leaving the list must not gray the switch", frames[index].sameAs(draw(node)))
+            node.assertIsNotEnabled().performTouchInput { click() }
+        }
+        row().performTouchInput { click() }
+        editorName().assertDoesNotExist()
+        verify(exactly = 0) { settings.setShellDeviceEnabled(any(), any(), any()) }
+        compose.runOnIdle { active = true }
+        switches[0].assertIsEnabled().assertIsOn()
+        switches[1].assertIsEnabled().assertIsOff()
     }
 
     @Test
@@ -233,13 +254,13 @@ class SettingsShellDevicePresentationTest {
     @Test
     fun menuDeleteOnlyRemovesTheCapturedDeviceAfterExplicitConfirmation() {
         showList()
-        row().performScrollTo().performClick()
+        more().performScrollTo().performClick()
         menu(R.string.delete).performClick()
         compose.onNodeWithText(strings.getValue(R.string.shell_delete_confirm_title)).assertExists()
         verify(exactly = 0) { settings.removeShellDevice(any()) }
         menu(R.string.cancel).performClick()
         verify(exactly = 0) { settings.removeShellDevice(any()) }
-        row().performClick()
+        more().performClick()
         menu(R.string.delete).performClick()
         menu(R.string.delete).performClick()
         verify(exactly = 1) { settings.removeShellDevice(host.id) }
@@ -336,7 +357,8 @@ class SettingsShellDevicePresentationTest {
             row().performTouchInput { up() }
         }
         compose.runOnIdle { assertFalse(android.R.attr.state_pressed in ripple.state) }
-        menu(R.string.edit).assertExists()
+        menu(R.string.edit).assertDoesNotExist()
+        editorName().assertTextEquals(host.name)
     }
 
     @Test

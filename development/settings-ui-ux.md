@@ -603,8 +603,10 @@ ones. Saving a recommended embedding leaves selection and indexing to the user.
   from schema descriptions, shell_list, implicit target selection, shell and file tools, both
   transfer endpoints and media lookups. Recheck after approval and on queued turns.
 - Shell devices use the existing guarded Settings list/detail navigation. Each root card has a
-  bounded whole-card ripple. The row outside the switch and its right-side MoreVert IconButton open the same
-  shared Edit/Delete dropdown; only Edit opens the full-page editor. Edit uses the pencil icon.
+  bounded whole-card ripple. Tapping the device row opens the full-page editor directly, including
+  for disabled devices. The switch only changes availability. The trailing MoreVert button opens
+  the Edit/Delete dropdown. Edit uses the pencil icon and opens the same editor. During navigation,
+  keep switch colors until the row leaves the screen and reject input to the outgoing list.
   The menu anchors to the trailing IconButton's Box, not the whole card, matching MCP's 48 dp
   touch target and 6 dp end padding. No inline expansion or passive disclosure glyph is present.
   Delete captures the device and requires confirmation; device deletion appears only in this list
