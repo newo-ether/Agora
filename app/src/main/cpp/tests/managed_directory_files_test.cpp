@@ -34,6 +34,8 @@ int main() {
     const fs::path outside = base / "outside";
     put(outside / "precious");
     put(root / "owned/original");
+    // An app may only traverse the directories above its own, not read them.
+    fs::permissions(base, fs::perms(0311));
     fs::create_directory_symlink(outside, root / "owned/escape");
     fs::create_symlink(outside / "missing", root / "owned/dangling");
     assert(reclaim_directory_step(app.string(), "owned") == 1);
@@ -155,6 +157,13 @@ int main() {
     assert(reclaim_attachment_file(app.string(), "exact/input") < 0);
     assert(fs::exists(outside / "precious"));
     assert(reclaim_directory_step(app.string(), "../outside") == -EINVAL);
+
+    put(outside / "app/sandbox-home/attachments/linked/input");
+    fs::create_directory_symlink(outside, base / "link");
+    assert(reclaim_directory_step((base / "link/app").string(), "linked") == -ENOTDIR);
+    assert(reclaim_attachment_file((base / "link/app").string(), "linked/input") == -ENOTDIR);
+    assert(fs::exists(outside / "app/sandbox-home/attachments/linked/input"));
+    fs::permissions(base, fs::perms(0700));
     fs::remove_all(base);
     std::cout << "managed directory and exact file: no-follow links, moved originals, bounded resume, 100 directory and 100 exact parent races passed\n";
 }
