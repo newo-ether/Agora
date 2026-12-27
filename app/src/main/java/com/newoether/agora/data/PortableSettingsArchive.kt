@@ -196,6 +196,7 @@ internal object PortableSettingsArchive {
             put("customFontName", JsonPrimitive(sm.customFontName.first()))
         }
 
+        put("generationRetries", sm.generationRetries.first().toSettingsJson())
         putNullableFloat("defaultTemperature", sm.defaultTemperature.first())
         putNullableInt("defaultMaxTokens", sm.defaultMaxTokens.first())
         putNullableFloat("defaultTopP", sm.defaultTopP.first())
@@ -636,6 +637,7 @@ internal object PortableSettingsArchive {
             }
         }
 
+        sm.restoreGenerationRetries(obj["generationRetries"])
         if (obj.containsKey("defaultTemperature")) {
             sm.saveDefaultTemperature(obj.float("defaultTemperature"))
         }

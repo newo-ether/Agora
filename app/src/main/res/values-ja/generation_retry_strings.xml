@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_retry_title">自動再試行</string>
+    <string name="gen_retry_count">再試行回数</string>
+    <string name="gen_retry_count_desc">モデルへのリクエストに失敗した後、追加で試す回数です。0 で無効になります。</string>
+    <string name="gen_retry_off">オフ</string>
+    <string name="gen_retry_conditions">再試行の条件</string>
+    <string name="gen_retry_conditions_desc">再試行するエラーを選択します。</string>
+    <string name="gen_retry_none">再試行するにはエラーを 1 つ以上選択してください。</string>
+    <string name="gen_retry_selected">%1$d / %2$d</string>
+    <string name="gen_retry_wait">再試行の間隔</string>
+    <string name="gen_retry_wait_desc">自動では最初の 3 回は各 5 秒、その後は各 30 秒待ちます。サーバーの指定により長くなる場合があります。</string>
+    <string name="gen_retry_auto">自動</string>
+    <string name="gen_retry_seconds">%1$d 秒</string>
+    <string name="gen_retry_408">リクエストタイムアウト</string>
+    <string name="gen_retry_425">リクエストが早すぎます</string>
+    <string name="gen_retry_429">リクエストが多すぎます</string>
+    <string name="gen_retry_500">サーバー内部エラー</string>
+    <string name="gen_retry_502">不正なゲートウェイ</string>
+    <string name="gen_retry_503">サービス利用不可</string>
+    <string name="gen_retry_504">ゲートウェイタイムアウト</string>
+    <string name="gen_retry_529">サーバー過負荷</string>
+    <string name="gen_retry_connection">接続または DNS 解決の失敗</string>
+    <string name="gen_retry_timeout">ネットワークタイムアウト</string>
+    <string name="gen_retry_interrupted">応答の中断または読み取り失敗</string>
+    <string name="gen_retry_upstream">プロバイダー側のその他の一時的なエラー</string>
+</resources>

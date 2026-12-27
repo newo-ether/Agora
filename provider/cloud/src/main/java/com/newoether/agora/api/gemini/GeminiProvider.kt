@@ -12,6 +12,7 @@ import com.newoether.agora.api.util.resolvedThinking
 import com.newoether.agora.api.util.adaptToolRoundsForProvider
 import com.newoether.agora.api.util.RequestFormatException
 import com.newoether.agora.api.util.requireValidSerializedRequest
+import com.newoether.agora.api.util.GenerationRetryPlan
 import com.newoether.agora.api.util.ProviderRetryPolicy
 import com.newoether.agora.api.util.StreamTermination
 import com.newoether.agora.api.util.asRetryableResponseBodyReadError
@@ -450,7 +451,8 @@ class GeminiProvider(
                 "Content-Type" to "application/json",
                 "x-goog-api-key" to config.apiKey
             )
-            val maxAttempts = ProviderRetryPolicy.MAX_ATTEMPTS
+            val retries = GenerationRetryPlan(config.retries)
+            val maxAttempts = retries.maxAttempts
             val retryableCodes = setOf(429, 500, 502, 503, 504)
             var attempt = 0
             var done = false
@@ -490,9 +492,9 @@ class GeminiProvider(
                     throw e
                 } catch (e: Exception) {
                     val retryable = e.asRetryableTransportError()
-                    if (retryable != null && attempt < maxAttempts) {
-                        emit(StreamEvent.Retrying(attempt, ProviderRetryPolicy.MAX_RETRIES, error = retryable))
-                        delay(ProviderRetryPolicy.delayMillis(attempt))
+                    if (retryable != null && attempt < maxAttempts && retries.allowsOpening(e)) {
+                        emit(StreamEvent.Retrying(attempt, retries.limit, error = retryable))
+                        delay(retries.delayMillis(attempt))
                         continue
                     }
                     throw e
@@ -701,23 +703,24 @@ class GeminiProvider(
                             timedOut,
                             toolCallInFlight || pendingCodeExecutions.isNotEmpty(),
                         )
-                        if (!(termination.isRetryable && attempt < maxAttempts)) {
+                        val shouldRetry = attempt < maxAttempts && retries.allows(termination)
+                        if (!shouldRetry) {
                             latestGroundingMetadata
                                 ?.toGeminiCitations(answerText.toString())
                                 ?.forEach { citation -> emit(StreamEvent.CitationUpdate(citation)) }
                         }
                         DebugLog.d("AgoraSSE", "[$name] ${termination.describe()}")
-                        if (termination.isRetryable && attempt < maxAttempts) {
+                        if (shouldRetry) {
                             emit(
                                 StreamEvent.Retrying(
                                     attempt,
-                                    ProviderRetryPolicy.MAX_RETRIES,
+                                    retries.limit,
                                     resetCurrentAttempt = termination.producedContent ||
                                         ProviderRetryPolicy.requiresResponseReadRetry(termination.streamError),
                                     error = termination.toError(name),
                                 ),
                             )
-                            delay(ProviderRetryPolicy.delayMillis(attempt))
+                            delay(retries.delayMillis(attempt))
                         } else {
                             termination.toError(name)?.let { emit(StreamEvent.Error(it)) }
                             done = true
@@ -729,17 +732,17 @@ class GeminiProvider(
                             "AgoraAPI",
                             "[$name] HTTP ${handle.code} responseBytes=$responseBytes",
                         )
-                        val retryable = ProviderRetryPolicy.shouldRetryHttp(
+                        val retryable = retries.allowsHttp(
                             handle.code,
                             errorRaw,
                             retryableCodes,
                         )
                         if (retryable && attempt < maxAttempts) {
                             emit(StreamEvent.Retrying(
-                                attempt, ProviderRetryPolicy.MAX_RETRIES,
+                                attempt, retries.limit,
                                 error = providerHttpError(handle.code, errorRaw),
                             ))
-                            delay(ProviderRetryPolicy.delayMillis(attempt, handle.retryAfter))
+                            delay(retries.delayMillis(attempt, handle.retryAfter))
                         } else {
                             val genError = providerHttpError(handle.code, errorRaw)
                             emit(StreamEvent.Error(genError))

@@ -105,7 +105,10 @@ internal fun Throwable.asRetryableResponseBodyReadError(): GenerationError? = re
 private fun Throwable.retryableNetworkError(): GenerationError? {
     NetworkRetryPolicy.throwIfCancelled(this)
     // A deleted or changed attachment cannot heal by replaying the request; surface it at once.
-    if (NetworkRetryPolicy.causes(this).any { it is AttachmentUnavailableException }) return null
+    if (NetworkRetryPolicy.causes(this).any {
+            it is AttachmentUnavailableException || it is java.security.cert.CertificateException ||
+                it is javax.net.ssl.SSLPeerUnverifiedException
+        }) return null
     if (!NetworkRetryPolicy.isTransient(this)) {
         return NetworkRetryPolicy.causes(this).firstOrNull {
             ProviderRetryPolicy.isFailedToGenerateOutcome(it.message)

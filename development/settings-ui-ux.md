@@ -75,6 +75,17 @@ layout, states, density, or interaction design has been approved.
   relay-owned caching, negotiate relay policy, add block-level breakpoints, or retry with altered
   cache parameters. Provider settings must reach every applicable request caller.
 
+## Automatic retries
+
+- Generation includes an immediate-save Automatic Retries group before Attachments. The count
+  slider selects 0 (off) to 10 additional attempts. Keep the selected errors and cooldown while off.
+- Retry Conditions opens a multiple-choice sheet. Show HTTP codes with short localized meanings,
+  and separate network/response conditions. Show the selected count and offer select all and clear.
+  The cooldown slider offers Automatic (5 seconds for attempts 1–3, then 30 seconds) and fixed
+  second presets. Explain that server-requested longer waits still apply.
+- Match the interaction timeout slider feedback and row semantics. Retry settings are global
+  generation defaults, independent of the per-conversation parameter editor and Remote.
+
 ## Generation attachments
 
 - Above Image Quality, use one immediate-save dropdown row each for photos, videos, PDF and other files.

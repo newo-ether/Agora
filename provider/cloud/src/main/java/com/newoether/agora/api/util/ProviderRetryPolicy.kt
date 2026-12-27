@@ -4,7 +4,7 @@ import com.newoether.agora.api.GenerationError
 import com.newoether.agora.api.providerHttpError
 import com.newoether.agora.util.NetworkRetryPolicy
 
-/** One initial provider request plus five retries; the shared network budget is three. */
+/** Base eligibility and default schedule. GenerationRetryPlan applies the admitted user choices. */
 internal object ProviderRetryPolicy {
     const val MAX_RETRIES = NetworkRetryPolicy.PROVIDER_MAX_RETRIES
     const val MAX_ATTEMPTS = MAX_RETRIES + 1
@@ -48,7 +48,7 @@ internal object ProviderRetryPolicy {
         "resource_exhausted", "failed_to_generate", "408", "425", "429", "500", "502", "503", "504", "529",
     )
 
-    /** Delay before retry number [retryNumber], where valid retries are 1 through [MAX_RETRIES]. */
+    /** Automatic delay before the given one-based replay. */
     fun delayMillis(retryNumber: Int): Long = NetworkRetryPolicy.providerDelayMillis(retryNumber)
 
     fun delayMillis(retryNumber: Int, retryAfter: String?): Long =

@@ -19,6 +19,7 @@ import com.newoether.agora.api.util.StreamTermination
 import com.newoether.agora.api.util.asRetryableResponseBodyReadError
 import com.newoether.agora.api.util.asRetryableTransportError
 import com.newoether.agora.api.util.carriesModelOutput
+import com.newoether.agora.api.util.GenerationRetryPlan
 import com.newoether.agora.api.util.ProviderRetryPolicy
 import com.newoether.agora.model.ModelConstants as Constants
 import kotlinx.coroutines.delay
@@ -370,7 +371,8 @@ class AnthropicProvider(
             val headers = mutableMapOf("Content-Type" to "application/json")
             headers["x-api-key"] = config.apiKey
             headers["anthropic-version"] = "2023-06-01"
-            val maxAttempts = ProviderRetryPolicy.MAX_ATTEMPTS
+            val retries = GenerationRetryPlan(config.retries)
+            val maxAttempts = retries.maxAttempts
             val retryableCodes = setOf(429, 502, 503, 504)
             var attempt = 0
             var done = false
@@ -415,14 +417,14 @@ class AnthropicProvider(
                     throw e
                 } catch (e: Exception) {
                     val retryable = e.asRetryableTransportError()
-                    if (retryable != null && attempt < maxAttempts) {
+                    if (retryable != null && attempt < maxAttempts && retries.allowsOpening(e)) {
                         DebugLog.w(
                             "AgoraAPI",
                             "[$name] Transport failure opening the stream on attempt " +
                                 "$attempt/$maxAttempts (${e.javaClass.simpleName}), retrying",
                         )
-                        val retryDelayMs = ProviderRetryPolicy.delayMillis(attempt)
-                        emit(StreamEvent.Retrying(attempt, ProviderRetryPolicy.MAX_RETRIES, error = retryable))
+                        val retryDelayMs = retries.delayMillis(attempt)
+                        emit(StreamEvent.Retrying(attempt, retries.limit, error = retryable))
                         delay(retryDelayMs)
                         continue
                     }
@@ -519,15 +521,15 @@ class AnthropicProvider(
                         "attempt=$attempt/$maxAttempts"
                     )
 
-                    if (termination.isRetryable && attempt < maxAttempts) {
+                    if (attempt < maxAttempts && retries.allows(termination)) {
                         // Consumers roll back only this attempt before the retry begins.
                         DebugLog.w("AgoraAPI",
                             "[$name] Incomplete stream on attempt $attempt/$maxAttempts, retrying")
-                        val retryDelayMs = ProviderRetryPolicy.delayMillis(attempt)
+                        val retryDelayMs = retries.delayMillis(attempt)
                         emit(
                             StreamEvent.Retrying(
                                 attempt,
-                                ProviderRetryPolicy.MAX_RETRIES,
+                                retries.limit,
                                 resetCurrentAttempt = termination.producedContent ||
                                     ProviderRetryPolicy.requiresResponseReadRetry(termination.streamError),
                                 error = termination.toError(name),
@@ -547,16 +549,16 @@ class AnthropicProvider(
                     )
 
                     if (
-                        ProviderRetryPolicy.shouldRetryHttp(
+                        retries.allowsHttp(
                             handle.code,
                             errorRaw,
                             retryableCodes,
                         ) && attempt < maxAttempts
                     ) {
-                        val retryDelayMs = ProviderRetryPolicy.delayMillis(attempt, handle.retryAfter)
+                        val retryDelayMs = retries.delayMillis(attempt, handle.retryAfter)
                         DebugLog.w("AgoraAPI", "[$name] Transient error ${handle.code} on attempt $attempt/$maxAttempts, retrying in ${retryDelayMs}ms...")
                         emit(StreamEvent.Retrying(
-                            attempt, ProviderRetryPolicy.MAX_RETRIES,
+                            attempt, retries.limit,
                             error = providerHttpError(handle.code, errorRaw),
                         ))
                         delay(retryDelayMs)

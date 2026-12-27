@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.data.updateGenerationRetries
 import com.newoether.agora.util.Constants
 import com.newoether.agora.ui.common.OpenAiServiceTierControlPanel
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
@@ -249,6 +250,9 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         }
                     )
                 )
+
+                val retries by viewModel.settings.generationRetries.collectAsState()
+                GenerationRetryGroup(retries) { change -> viewModel.settings.updateGenerationRetries(change) }
 
                 AttachmentDefaultsGroup(
                     modes, sandboxEnabled, sandboxEnabled && available,

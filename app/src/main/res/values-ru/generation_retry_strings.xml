@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_retry_title">Автоматические повторы</string>
+    <string name="gen_retry_count">Число повторов</string>
+    <string name="gen_retry_count_desc">Дополнительные попытки при сбое запроса к модели. Укажите 0 для отключения.</string>
+    <string name="gen_retry_off">Выкл.</string>
+    <string name="gen_retry_conditions">Условия повтора</string>
+    <string name="gen_retry_conditions_desc">Выберите ошибки, при которых нужно повторять запрос.</string>
+    <string name="gen_retry_none">Для повтора выберите хотя бы одну ошибку.</string>
+    <string name="gen_retry_selected">%1$d / %2$d</string>
+    <string name="gen_retry_wait">Интервал повтора</string>
+    <string name="gen_retry_wait_desc">В авторежиме перед первыми тремя повторами пауза составляет 5 секунд, затем 30 секунд. Сервер может увеличить паузу.</string>
+    <string name="gen_retry_auto">Авто</string>
+    <string name="gen_retry_seconds">%1$d с</string>
+    <string name="gen_retry_408">Истекло время запроса</string>
+    <string name="gen_retry_425">Слишком ранний запрос</string>
+    <string name="gen_retry_429">Слишком много запросов</string>
+    <string name="gen_retry_500">Внутренняя ошибка сервера</string>
+    <string name="gen_retry_502">Ошибка шлюза</string>
+    <string name="gen_retry_503">Сервис недоступен</string>
+    <string name="gen_retry_504">Истекло время ожидания шлюза</string>
+    <string name="gen_retry_529">Сервер перегружен</string>
+    <string name="gen_retry_connection">Ошибка подключения или DNS</string>
+    <string name="gen_retry_timeout">Истекло время ожидания сети</string>
+    <string name="gen_retry_interrupted">Ответ прерван или не читается</string>
+    <string name="gen_retry_upstream">Другие временные ошибки поставщика</string>
+</resources>

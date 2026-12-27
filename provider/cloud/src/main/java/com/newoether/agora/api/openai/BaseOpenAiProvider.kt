@@ -6,7 +6,6 @@ import com.newoether.agora.util.CloudDebugLog as DebugLog
 import com.newoether.agora.api.util.Base64FileRegistry
 import com.newoether.agora.api.util.StreamingJsonRequest
 import com.newoether.agora.api.util.convertToOpenAiMessages
-import com.newoether.agora.api.util.prepareMessages
 import com.newoether.agora.api.util.RequestFormatException
 import com.newoether.agora.api.util.requireValidSerializedRequest
 import com.newoether.agora.api.util.StreamTermination
@@ -14,6 +13,7 @@ import com.newoether.agora.api.util.asRetryableResponseBodyReadError
 import com.newoether.agora.api.util.asRetryableTransportError
 import com.newoether.agora.api.util.carriesAnswerOutput
 import com.newoether.agora.api.util.carriesModelOutput
+import com.newoether.agora.api.util.GenerationRetryPlan
 import com.newoether.agora.api.util.ProviderRetryPolicy
 import com.newoether.agora.api.util.ProviderControlRecovery
 import com.newoether.agora.api.util.safeWireToolCallId
@@ -195,7 +195,8 @@ abstract class BaseOpenAiProvider : LlmProvider {
             for ((key, value) in getExtraHeaders(config)) headers[key] = value
             var reauthorized = false
 
-            val maxAttempts = ProviderRetryPolicy.MAX_ATTEMPTS
+            val retries = GenerationRetryPlan(config.retries, ::retryDelayMillis)
+            val maxAttempts = retries.maxAttempts
             var attempt = 0
             var finished = false
 
@@ -230,10 +231,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                             "model=${config.modelId} messages=${apiMessages.size} " +
                             "tools=${config.tools?.size ?: 0}",
                     )
-                    // Opening the request can fail before any response headers exist (connect
-                    // timeout, TLS failure, reset). Those escaped the retry loop entirely before,
-                    // so a single flaky connection became a hard failure. Nothing has streamed at
-                    // this point, so replaying is always safe.
+                    // Opening failures still pass both transport safety and the user’s retry filter.
                     val handle = try {
                         if (streamingRequest != null) {
                             HttpClient.streamPostBody(
@@ -249,15 +247,15 @@ abstract class BaseOpenAiProvider : LlmProvider {
                         throw e
                     } catch (e: Exception) {
                         val retryable = e.asRetryableTransportError()
-                        if (retryable != null && attempt < maxAttempts) {
-                            val retryDelayMs = retryDelayMillis(attempt)
+                        if (retryable != null && attempt < maxAttempts && retries.allowsOpening(e)) {
+                            val retryDelayMs = retries.delayMillis(attempt)
                             DebugLog.w(
                                 "AgoraAPI",
                                 "[$name] Transport failure opening stream on attempt " +
                                     "$attempt/$maxAttempts (${e.javaClass.simpleName}), " +
                                     "retrying in ${retryDelayMs}ms",
                             )
-                            emit(StreamEvent.Retrying(attempt, ProviderRetryPolicy.MAX_RETRIES, error = retryable))
+                            emit(StreamEvent.Retrying(attempt, retries.limit, error = retryable))
                             delay(retryDelayMs)
                             retryScheduled = true
                             continue
@@ -280,17 +278,17 @@ abstract class BaseOpenAiProvider : LlmProvider {
                                 "[$name] stream_end ${termination.describe()} " +
                                     "attempt=$attempt/$maxAttempts",
                             )
-                            if (termination.isRetryable && attempt < maxAttempts) {
+                            if (attempt < maxAttempts && retries.allows(termination)) {
                                 // Consumers roll back only this attempt before the retry begins.
                                 DebugLog.w(
                                     "AgoraAPI",
                                     "[$name] Incomplete stream on attempt $attempt/$maxAttempts, retrying",
                                 )
-                                val retryDelayMs = retryDelayMillis(attempt)
+                                val retryDelayMs = retries.delayMillis(attempt)
                                 emit(
                                     StreamEvent.Retrying(
                                         attempt,
-                                        ProviderRetryPolicy.MAX_RETRIES,
+                                        retries.limit,
                                         resetCurrentAttempt = termination.producedContent ||
                                             ProviderRetryPolicy.requiresResponseReadRetry(termination.streamError),
                                         error = termination.toError(name),
@@ -307,12 +305,14 @@ abstract class BaseOpenAiProvider : LlmProvider {
                             if (handle.code == 401 && !reauthorized && reauthorize(config)) {
                                 reauthorized = true
                                 headers += authHeaders(config)
+                                // A token refresh is not a replay of a transient failure.
+                                attempt--
                                 retryScheduled = true
                                 continue
                             }
-                            if ((caching.retryWithoutOptions(handle.code, errorRaw) ||
+                            if (attempt < maxAttempts && (caching.retryWithoutOptions(handle.code, errorRaw) ||
                                     recovery.recoveredByDropping(handle.code, errorRaw, name))
-                                && attempt < maxAttempts) {
+                            ) {
                                 retryScheduled = true
                                 continue
                             }
@@ -338,19 +338,16 @@ abstract class BaseOpenAiProvider : LlmProvider {
                             )
 
                             if (
-                                ProviderRetryPolicy.shouldRetryHttp(
+                                retries.allowsHttp(
                                     handle.code,
                                     errorRaw,
                                     retryableStatusCodes,
                                 ) && attempt < maxAttempts
                             ) {
-                                val retryDelayMs = maxOf(
-                                    retryDelayMillis(attempt),
-                                    com.newoether.agora.util.NetworkRetryPolicy.retryAfterMillis(handle.retryAfter) ?: 0L,
-                                )
+                                val retryDelayMs = retries.delayMillis(attempt, handle.retryAfter)
                                 DebugLog.w("AgoraAPI", "[$name] Transient error ${handle.code} on attempt $attempt/$maxAttempts, retrying in ${retryDelayMs}ms...")
                                 emit(StreamEvent.Retrying(
-                                    attempt, ProviderRetryPolicy.MAX_RETRIES,
+                                    attempt, retries.limit,
                                     error = buildGenerationError(handle.code, errorRaw, endpointUrls),
                                 ))
                                 delay(retryDelayMs)

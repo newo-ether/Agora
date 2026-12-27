@@ -380,7 +380,7 @@ class GenerationRequestBuilder(
             ),
             provider = providerInstances[compactProviderName],
             configured = providerRegistry.isConfigured(compactProviderName, compactKey),
-            generationConfig = compactGenerationConfig,
+            generationConfig = compactGenerationConfig.copy(retries = ordinaryConfig.retries),
             providerInstances = providerInstances,
             generationContext = compactGenerationContext.copy(
                 planAfterCompact = context.planAfterCompact,
@@ -556,6 +556,7 @@ class GenerationRequestBuilder(
             userPostpend = resolvedUserPostpend,
             lowContextModeEnabled = lowContextModeEnabled,
             replayReasoningInHistory = settings.replayReasoningInHistory.value,
+            retries = settings.generationRetries.value,
             temperature = effectiveSettings.temperature,
             maxTokens = effectiveSettings.maxTokens,
             topP = effectiveSettings.topP,

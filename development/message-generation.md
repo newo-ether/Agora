@@ -504,7 +504,13 @@ Provider completion with no answer, thought, follow-up, guidance, or other succe
 ordinary generation error. Terminal persistence must include a nonblank error value so every
 consumer can render the shared error bar.
 
-Agora-owned network requests share `NetworkRetryPolicy`. Providers retry up to five times after the initial attempt.
+Agora-owned network requests share `NetworkRetryPolicy`. Generation → Automatic Retries controls
+network Provider replays. Capture one immutable policy at Run admission (also for Compact and image
+transcription), or when starting a title request. Count means extra attempts, 0–10, default 5.
+Zero or an empty selection disables transient replays. The selector filters the safe failures below
+by individual HTTP status, connection, timeout, interrupted response or transient upstream error.
+A known HTTP status takes precedence over fallback wording. Parameter compatibility retries retain their existing total attempt bound. A one-shot account
+token refresh is independent of transient failure selection and cannot hide a terminal error.
 Classification inspects exception types and their cause chains, with message matching only as a
 fallback. EOF, premature stream termination, socket reset/abort/closed/broken pipe, timeouts,
 connect/DNS failures, interrupted TLS connections and transient HTTP/2 resets retry. HTTP
@@ -512,8 +518,8 @@ connect/DNS failures, interrupted TLS connections and transient HTTP/2 resets re
 errors, exhausted account quota/billing and cancellation never retry, even when their message
 contains a transport diagnostic. Temporary rate limits remain transient.
 
-Every network Provider uses its existing single retry loop and emits `Retrying(n, 5)` before each
-retry; only exhaustion publishes a final error. This includes ordinary chat, Subagents, Task, Loop,
+Every network Provider uses its existing single retry loop and emits `Retrying(n, configuredLimit)` before
+each replay. Exhaustion or a deselected failure publishes the terminal error. This includes ordinary chat, Subagents, Task, Loop,
 Compact, titles and image transcription. Transient failures retry both before and after current-pass
 Answer, Thought, Tool or hosted-tool output. Typed parse/read failures follow the same rule.
 Each replay explicitly resets only the failed request attempt: restore its complete pre-request
@@ -525,7 +531,8 @@ only their current request/image, preserving completed images. Actual model toke
 remain terminal unless an independent response-read failure occurred. Formatting-only output stays
 held by the existing normalizer and is discarded on retry.
 
-Provider retries wait 5, 5, 5, 30 and 30 seconds. Retry-After seconds or HTTP
+Automatic spacing waits 5 seconds for the first three replays and 30 seconds thereafter.
+A fixed preset replaces that spacing for all attempts. Retry-After seconds or HTTP
 dates are a minimum delay and are never shortened. Stop cancels requests and backoff. A retry stays
 on the same endpoint; known permanent HTTP failures do not trigger OpenAI endpoint fallback.
 Other Agora model-list, MCP, web/search, image-download and tool/control requests retry up to three

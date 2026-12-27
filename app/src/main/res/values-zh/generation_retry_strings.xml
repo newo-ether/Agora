@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_retry_title">自动重试</string>
+    <string name="gen_retry_count">重试次数</string>
+    <string name="gen_retry_count_desc">模型请求失败后额外尝试的次数，设为 0 即可关闭。</string>
+    <string name="gen_retry_off">关闭</string>
+    <string name="gen_retry_conditions">重试条件</string>
+    <string name="gen_retry_conditions_desc">选择哪些错误会触发重试。</string>
+    <string name="gen_retry_none">至少选择一种错误才能重试。</string>
+    <string name="gen_retry_selected">%1$d / %2$d</string>
+    <string name="gen_retry_wait">重试间隔</string>
+    <string name="gen_retry_wait_desc">自动模式下，前 3 次各等待 5 秒，之后各等待 30 秒。服务端可能要求等待更久。</string>
+    <string name="gen_retry_auto">自动</string>
+    <string name="gen_retry_seconds">%1$d 秒</string>
+    <string name="gen_retry_408">请求超时</string>
+    <string name="gen_retry_425">请求过早</string>
+    <string name="gen_retry_429">请求过于频繁</string>
+    <string name="gen_retry_500">服务器内部错误</string>
+    <string name="gen_retry_502">网关错误</string>
+    <string name="gen_retry_503">服务不可用</string>
+    <string name="gen_retry_504">网关超时</string>
+    <string name="gen_retry_529">服务器过载</string>
+    <string name="gen_retry_connection">连接或 DNS 解析失败</string>
+    <string name="gen_retry_timeout">网络超时</string>
+    <string name="gen_retry_interrupted">响应中断或无法解析</string>
+    <string name="gen_retry_upstream">服务商的其他临时错误</string>
+</resources>

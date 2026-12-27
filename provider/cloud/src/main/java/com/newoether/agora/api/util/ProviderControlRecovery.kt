@@ -42,7 +42,7 @@ internal class ProviderControlRecovery(private val modelId: String) {
      * Logs the reason; the caller retries the same request once.
      */
     fun recoveredByDropping(statusCode: Int, body: String, providerName: String): Boolean {
-        if (statusCode !in 400..499) return false
+        if (statusCode !in 400..499 || statusCode in com.newoether.agora.util.NetworkRetryPolicy.HTTP_CODES) return false
         if (!omitTools && !toolsRecoveryUsed && ProviderRetryPolicy.rejectsTools(statusCode, body)) {
             omitTools = true
             toolsRecoveryUsed = true

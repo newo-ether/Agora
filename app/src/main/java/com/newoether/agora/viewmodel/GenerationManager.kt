@@ -177,7 +177,7 @@ class GenerationManager(
         var parentId: String? = null
         var modelRunSequence = -1L
         var toolPath = emptyList<ChatMessage>()
-        val transcriptionManager = TranscriptionManager(providerInstances, conversations, context)
+        val transcriptionManager = TranscriptionManager(providerInstances, conversations, context, config.retries)
         val transcriptionExecution =
             GenerationTranscriptionStage(transcriptionManager).newExecution()
         val checkpoints = StreamingMessageCheckpoints(

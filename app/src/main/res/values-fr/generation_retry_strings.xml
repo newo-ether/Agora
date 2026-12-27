@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_retry_title">Nouvelles tentatives automatiques</string>
+    <string name="gen_retry_count">Nombre de tentatives</string>
+    <string name="gen_retry_count_desc">Tentatives supplémentaires en cas d’échec de la requête au modèle. Réglez sur 0 pour désactiver.</string>
+    <string name="gen_retry_off">Non</string>
+    <string name="gen_retry_conditions">Conditions de reprise</string>
+    <string name="gen_retry_conditions_desc">Choisissez les erreurs qui déclenchent une nouvelle tentative.</string>
+    <string name="gen_retry_none">Sélectionnez au moins une erreur pour réessayer.</string>
+    <string name="gen_retry_selected">%1$d / %2$d</string>
+    <string name="gen_retry_wait">Délai entre les tentatives</string>
+    <string name="gen_retry_wait_desc">En mode auto, le délai est de 5 secondes avant chacune des trois premières tentatives, puis de 30 secondes. Le serveur peut imposer un délai plus long.</string>
+    <string name="gen_retry_auto">Auto</string>
+    <string name="gen_retry_seconds">%1$d s</string>
+    <string name="gen_retry_408">Délai de la requête dépassé</string>
+    <string name="gen_retry_425">Requête prématurée</string>
+    <string name="gen_retry_429">Trop de requêtes</string>
+    <string name="gen_retry_500">Erreur interne du serveur</string>
+    <string name="gen_retry_502">Passerelle incorrecte</string>
+    <string name="gen_retry_503">Service indisponible</string>
+    <string name="gen_retry_504">Délai de la passerelle dépassé</string>
+    <string name="gen_retry_529">Serveur surchargé</string>
+    <string name="gen_retry_connection">Échec de connexion ou de résolution DNS</string>
+    <string name="gen_retry_timeout">Délai réseau dépassé</string>
+    <string name="gen_retry_interrupted">Réponse interrompue ou illisible</string>
+    <string name="gen_retry_upstream">Autres erreurs temporaires du fournisseur</string>
+</resources>

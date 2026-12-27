@@ -17,7 +17,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -36,7 +38,30 @@ internal fun InteractionTimeoutSlider(
 ) {
     val presets = ASK_USER_TIMEOUT_PRESETS
     val persistedValue = normalizeAskUserTimeoutMinutes(value)
-    val gate = remember {
+    SettingsPresetSlider(
+        persistedValue = persistedValue,
+        presets = presets,
+        icon = Icons.Outlined.Timer,
+        title = stringResource(R.string.ask_user_timeout),
+        description = stringResource(R.string.ask_user_timeout_desc),
+        label = { stringResource(R.string.ask_user_timeout_minutes, it) },
+        onValueChange = onValueChange,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun SettingsPresetSlider(
+    persistedValue: Int,
+    presets: List<Int>,
+    icon: ImageVector,
+    title: String,
+    description: String,
+    label: @Composable (Int) -> String,
+    onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val gate = remember(presets) {
         PersistedSliderFeedbackGate(
             initialPersisted = persistedValue,
             toDisplay = { presets.indexOf(it).toFloat() },
@@ -44,12 +69,12 @@ internal fun InteractionTimeoutSlider(
     }
     LaunchedEffect(persistedValue) { gate.reconcile(persistedValue) }
     val selectedIndex = gate.displayed.roundToInt().coerceIn(presets.indices)
-    val title = stringResource(R.string.ask_user_timeout)
 
+    val displayText = label(presets[selectedIndex])
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Icon(
-                Icons.Outlined.Timer,
+                icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 2.dp),
@@ -64,14 +89,14 @@ internal fun InteractionTimeoutSlider(
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = stringResource(R.string.ask_user_timeout_minutes, presets[selectedIndex]),
+                        text = displayText,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Text(
-                    text = stringResource(R.string.ask_user_timeout_desc),
+                    text = description,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
@@ -81,10 +106,10 @@ internal fun InteractionTimeoutSlider(
                     onValueChange = gate::updateFromGesture,
                     onValueChangeFinished = {
                         val index = gate.displayed.roundToInt().coerceIn(presets.indices)
-                        val minutes = presets[index]
-                        if (minutes != persistedValue) {
-                            gate.expectPersisted(minutes, index.toFloat())
-                            onValueChange(minutes)
+                        val next = presets[index]
+                        if (next != persistedValue) {
+                            gate.expectPersisted(next, index.toFloat())
+                            onValueChange(next)
                         } else {
                             gate.settleWithoutWrite(persistedValue, index.toFloat())
                         }
@@ -92,7 +117,10 @@ internal fun InteractionTimeoutSlider(
                     valueRange = 0f..presets.lastIndex.toFloat(),
                     steps = presets.size - 2,
                     modifier = modifier.fillMaxWidth().padding(top = 8.dp)
-                        .semantics { contentDescription = title },
+                        .semantics {
+                            contentDescription = title
+                            stateDescription = displayText
+                        },
                 )
             }
         }

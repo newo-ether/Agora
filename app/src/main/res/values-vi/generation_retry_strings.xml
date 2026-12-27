@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_retry_title">Tự động thử lại</string>
+    <string name="gen_retry_count">Số lần thử lại</string>
+    <string name="gen_retry_count_desc">Số lần thử thêm khi yêu cầu đến mô hình thất bại. Đặt bằng 0 để tắt.</string>
+    <string name="gen_retry_off">Tắt</string>
+    <string name="gen_retry_conditions">Điều kiện thử lại</string>
+    <string name="gen_retry_conditions_desc">Chọn các lỗi sẽ kích hoạt việc thử lại.</string>
+    <string name="gen_retry_none">Chọn ít nhất một lỗi để thử lại.</string>
+    <string name="gen_retry_selected">%1$d / %2$d</string>
+    <string name="gen_retry_wait">Thời gian chờ</string>
+    <string name="gen_retry_wait_desc">Chế độ tự động chờ 5 giây trước mỗi lần trong 3 lần thử lại đầu tiên, sau đó là 30 giây. Máy chủ có thể yêu cầu chờ lâu hơn.</string>
+    <string name="gen_retry_auto">Tự động</string>
+    <string name="gen_retry_seconds">%1$d giây</string>
+    <string name="gen_retry_408">Yêu cầu hết thời gian chờ</string>
+    <string name="gen_retry_425">Yêu cầu quá sớm</string>
+    <string name="gen_retry_429">Quá nhiều yêu cầu</string>
+    <string name="gen_retry_500">Lỗi máy chủ nội bộ</string>
+    <string name="gen_retry_502">Lỗi cổng kết nối</string>
+    <string name="gen_retry_503">Dịch vụ không khả dụng</string>
+    <string name="gen_retry_504">Cổng kết nối hết thời gian chờ</string>
+    <string name="gen_retry_529">Máy chủ quá tải</string>
+    <string name="gen_retry_connection">Lỗi kết nối hoặc phân giải DNS</string>
+    <string name="gen_retry_timeout">Mạng hết thời gian chờ</string>
+    <string name="gen_retry_interrupted">Phản hồi bị gián đoạn hoặc không đọc được</string>
+    <string name="gen_retry_upstream">Lỗi tạm thời khác từ nhà cung cấp</string>
+</resources>

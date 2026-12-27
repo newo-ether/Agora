@@ -220,7 +220,7 @@ The following JSON field names are the complete current portable allowlist.
 | Proxy | `proxyEnabled`, `proxyType`, `proxyHost`, `proxyPort`, `proxyUsername`, `proxyBypass` |
 | Appearance | `showDocumentationFab`, `themeMode`, `amoledEnabled`, `colorScheme`, `dynamicColor`, `blurEffectsEnabled`, `reduceMotion`, `stickToBottom`, `messageNavigation`, `parseInlineDollarMath`, `hapticsEnabled`, `detailedTokenUsage`, `toolCallDisplayMode`, `thinkingSegmentDisplayMode`, `autoExpandActiveGroup`, `autoWrapCodeBlocks`, `codeBlockFontSizeSp`, `schemeStyle` |
 | Custom font | `fontPreference`; `customFontName` only when `custom_font/font` is included. The device file path is never portable. |
-| Generation defaults | Nullable `defaultTemperature`, `defaultMaxTokens`, `defaultTopP`, `defaultFrequencyPenalty`, `defaultPresencePenalty` |
+| Generation defaults | `generationRetries` (additional `count`, `cooldownSeconds` where 0 means automatic, and selected `conditions` as stable strings), nullable `defaultTemperature`, `defaultMaxTokens`, `defaultTopP`, `defaultFrequencyPenalty`, `defaultPresencePenalty` |
 | Prompt selection | Nullable `activeSystemPromptId` |
 
 Nullable fields are deliberately emitted as JSON null when unset. Their presence distinguishes

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_retry_title">Automatische Wiederholungen</string>
+    <string name="gen_retry_count">Maximale Versuche</string>
+    <string name="gen_retry_count_desc">Zusätzliche Versuche nach einer fehlgeschlagenen Modellanfrage. Bei 0 ist die Funktion aus.</string>
+    <string name="gen_retry_off">Aus</string>
+    <string name="gen_retry_conditions">Bedingungen</string>
+    <string name="gen_retry_conditions_desc">Bei welchen Fehlern soll die Anfrage wiederholt werden?</string>
+    <string name="gen_retry_none">Wähle mindestens einen Fehler für Wiederholungen aus.</string>
+    <string name="gen_retry_selected">%1$d / %2$d</string>
+    <string name="gen_retry_wait">Wartezeit</string>
+    <string name="gen_retry_wait_desc">Automatisch wird vor den ersten drei Versuchen je 5 Sekunden gewartet, danach je 30 Sekunden. Der Server kann längere Wartezeiten vorgeben.</string>
+    <string name="gen_retry_auto">Auto</string>
+    <string name="gen_retry_seconds">%1$d s</string>
+    <string name="gen_retry_408">Zeitüberschreitung der Anfrage</string>
+    <string name="gen_retry_425">Anfrage zu früh</string>
+    <string name="gen_retry_429">Zu viele Anfragen</string>
+    <string name="gen_retry_500">Interner Serverfehler</string>
+    <string name="gen_retry_502">Ungültige Gateway-Antwort</string>
+    <string name="gen_retry_503">Dienst nicht verfügbar</string>
+    <string name="gen_retry_504">Gateway-Zeitüberschreitung</string>
+    <string name="gen_retry_529">Server überlastet</string>
+    <string name="gen_retry_connection">Verbindungs- oder DNS-Fehler</string>
+    <string name="gen_retry_timeout">Netzwerk-Zeitüberschreitung</string>
+    <string name="gen_retry_interrupted">Unterbrochene oder unlesbare Antwort</string>
+    <string name="gen_retry_upstream">Andere vorübergehende Anbieterfehler</string>
+</resources>

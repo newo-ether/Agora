@@ -1,5 +1,7 @@
 package com.newoether.agora.util
 
+import com.newoether.agora.api.GenerationRetries
+import com.newoether.agora.api.RetryCondition
 import java.io.EOFException
 import java.io.InterruptedIOException
 import java.net.ConnectException
@@ -20,13 +22,13 @@ import kotlinx.coroutines.currentCoroutineContext
 
 /** Shared budget and classification; request owners decide whether replay is safe. Non-LLM
  *  callers (Conch, MCP, web tools, downloads) retry three times, five seconds apart; LLM streams
- *  retry five times, the first three after five seconds and the last two after thirty. */
+ *  default to five retries, the first three after five seconds and the rest after thirty. */
 object NetworkRetryPolicy {
     const val MAX_RETRIES = 3
     const val MAX_ATTEMPTS = MAX_RETRIES + 1
 
-    /** LLM provider streams replay up to five times, on top of the shared three. */
-    const val PROVIDER_MAX_RETRIES = 5
+    /** Default LLM budget, independent of other network requests. */
+    const val PROVIDER_MAX_RETRIES = GenerationRetries.DEFAULT_COUNT
     const val PROVIDER_MAX_ATTEMPTS = PROVIDER_MAX_RETRIES + 1
 
     /** Fixed spacing between every non-LLM retry and the first three provider replays. */
@@ -34,7 +36,7 @@ object NetworkRetryPolicy {
 
     /** Provider replays four and five wait longer: a stalled generation needs time to recover. */
     const val PROVIDER_LONG_DELAY_MILLIS = 30_000L
-    val HTTP_CODES = setOf(408, 425, 429, 500, 502, 503, 504, 529)
+    val HTTP_CODES = RetryCondition.byHttpCode.keys
     private val messages = listOf(
         "unexpected end of stream", "unexpected end of file", "eofexception",
         "software caused connection abort", "socket is closed", "socket closed",
@@ -94,13 +96,13 @@ object NetworkRetryPolicy {
         return maxOf(RETRY_DELAY_MILLIS, retryAfterMillis(retryAfter, nowMillis) ?: 0L)
     }
 
-    /** Five seconds for the first three provider replays, thirty seconds for the last two. */
+    /** Five seconds for the first three provider replays, thirty seconds for later ones. */
     fun providerDelayMillis(
         retryNumber: Int,
         retryAfter: String? = null,
         nowMillis: Long = System.currentTimeMillis(),
     ): Long {
-        require(retryNumber in 1..PROVIDER_MAX_RETRIES)
+        require(retryNumber in 1..GenerationRetries.MAX_COUNT)
         val base = if (retryNumber <= MAX_RETRIES) RETRY_DELAY_MILLIS else PROVIDER_LONG_DELAY_MILLIS
         return maxOf(base, retryAfterMillis(retryAfter, nowMillis) ?: 0L)
     }

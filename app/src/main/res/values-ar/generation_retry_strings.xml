@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_retry_title">إعادة المحاولة تلقائيًا</string>
+    <string name="gen_retry_count">عدد المحاولات الإضافية</string>
+    <string name="gen_retry_count_desc">عدد المحاولات الإضافية عند فشل طلب النموذج. اضبطه على 0 لإيقاف إعادة المحاولة.</string>
+    <string name="gen_retry_off">إيقاف</string>
+    <string name="gen_retry_conditions">شروط إعادة المحاولة</string>
+    <string name="gen_retry_conditions_desc">اختر الأخطاء التي تستدعي إعادة المحاولة.</string>
+    <string name="gen_retry_none">اختر خطأ واحدًا على الأقل لتفعيل إعادة المحاولة.</string>
+    <string name="gen_retry_selected">%1$d / %2$d</string>
+    <string name="gen_retry_wait">مهلة إعادة المحاولة</string>
+    <string name="gen_retry_wait_desc">ينتظر الوضع التلقائي 5 ثوانٍ قبل كل من المحاولات الثلاث الأولى، ثم 30 ثانية. قد يطلب الخادم مهلة أطول.</string>
+    <string name="gen_retry_auto">تلقائي</string>
+    <string name="gen_retry_seconds">%1$d ث</string>
+    <string name="gen_retry_408">انتهت مهلة الطلب</string>
+    <string name="gen_retry_425">طلب مبكر جدًا</string>
+    <string name="gen_retry_429">طلبات كثيرة جدًا</string>
+    <string name="gen_retry_500">خطأ داخلي في الخادم</string>
+    <string name="gen_retry_502">خطأ في البوابة</string>
+    <string name="gen_retry_503">الخدمة غير متاحة</string>
+    <string name="gen_retry_504">انتهت مهلة البوابة</string>
+    <string name="gen_retry_529">الخادم محمّل فوق طاقته</string>
+    <string name="gen_retry_connection">فشل الاتصال أو تحليل اسم النطاق</string>
+    <string name="gen_retry_timeout">انتهت مهلة الشبكة</string>
+    <string name="gen_retry_interrupted">انقطع الرد أو تعذرت قراءته</string>
+    <string name="gen_retry_upstream">أخطاء مؤقتة أخرى لدى المزوّد</string>
+</resources>

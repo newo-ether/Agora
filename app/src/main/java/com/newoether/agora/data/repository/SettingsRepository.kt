@@ -40,6 +40,7 @@ import com.newoether.agora.util.Constants
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import com.newoether.agora.data.generationRetries
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -48,15 +49,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Repository wrapping DataStore-backed SettingsManager.
- *
- * Exposes every setting as a hot, eagerly-shared [StateFlow] (so the UI can
- * `collectAsState` and callers can read `.value` synchronously), plus the
- * setters and atomic batch mutations. This is the single shared owner of the
- * app settings surface; `ChatViewModel` and the settings pages both consume it
- * instead of re-exposing each setting individually.
- *
- * StateFlow initial values match the previous `ChatViewModel.stateIn` defaults.
+ * Shared settings owner for ChatViewModel and Settings. Eager state flows support both
+ * synchronous snapshots and Compose observation. Cold callers await initial publication.
  */
 class SettingsRepository(
     internal val settingsManager: SettingsManager,
@@ -220,6 +214,7 @@ class SettingsRepository(
     val sandboxSharedStorageEnabled: StateFlow<Boolean> =
         sharedStorageFlow()
     val sandboxMirror = sandboxMirrorFlow()
+    val generationRetries = publication.hot(settingsManager.generationRetries, com.newoether.agora.api.GenerationRetries())
     val defaultTemperature: StateFlow<Float?> = publication.hot(settingsManager.defaultTemperature, null)
     val defaultMaxTokens: StateFlow<Int?> = publication.hot(settingsManager.defaultMaxTokens, null)
     val defaultTopP: StateFlow<Float?> = publication.hot(settingsManager.defaultTopP, null)

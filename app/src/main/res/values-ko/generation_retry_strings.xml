@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_retry_title">자동 재시도</string>
+    <string name="gen_retry_count">재시도 횟수</string>
+    <string name="gen_retry_count_desc">모델 요청에 실패했을 때 추가로 시도할 횟수입니다. 0으로 설정하면 꺼집니다.</string>
+    <string name="gen_retry_off">끄기</string>
+    <string name="gen_retry_conditions">재시도 조건</string>
+    <string name="gen_retry_conditions_desc">재시도할 오류를 선택하세요.</string>
+    <string name="gen_retry_none">재시도하려면 오류를 하나 이상 선택하세요.</string>
+    <string name="gen_retry_selected">%1$d / %2$d</string>
+    <string name="gen_retry_wait">재시도 간격</string>
+    <string name="gen_retry_wait_desc">자동 모드에서는 처음 3회는 5초씩, 이후에는 30초씩 기다립니다. 서버 요청에 따라 더 오래 기다릴 수 있습니다.</string>
+    <string name="gen_retry_auto">자동</string>
+    <string name="gen_retry_seconds">%1$d초</string>
+    <string name="gen_retry_408">요청 시간 초과</string>
+    <string name="gen_retry_425">너무 이른 요청</string>
+    <string name="gen_retry_429">너무 많은 요청</string>
+    <string name="gen_retry_500">서버 내부 오류</string>
+    <string name="gen_retry_502">잘못된 게이트웨이</string>
+    <string name="gen_retry_503">서비스 이용 불가</string>
+    <string name="gen_retry_504">게이트웨이 시간 초과</string>
+    <string name="gen_retry_529">서버 과부하</string>
+    <string name="gen_retry_connection">연결 또는 DNS 조회 실패</string>
+    <string name="gen_retry_timeout">네트워크 시간 초과</string>
+    <string name="gen_retry_interrupted">응답 중단 또는 읽기 실패</string>
+    <string name="gen_retry_upstream">기타 일시적인 제공업체 오류</string>
+</resources>

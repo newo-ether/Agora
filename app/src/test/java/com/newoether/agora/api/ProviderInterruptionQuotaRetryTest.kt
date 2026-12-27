@@ -705,6 +705,31 @@ class ProviderInterruptionQuotaRetryTest {
         responsesApiEnabled = responses,
     )
 
+    @Test
+    fun selectedHttpCodesAndLimitsApplyAcrossEveryRemoteProtocol() {
+        cases().forEach { case ->
+            val options = GenerationRetries(2, conditions = setOf(RetryCondition.BAD_GATEWAY))
+            val selected = case.config.copy(retries = options)
+            val (events, opens) = collect(case, status = 502, config = selected)
+            assertEquals(case.name, 3, opens)
+            val retries = events.filterIsInstance<StreamEvent.Retrying>()
+            assertEquals(case.name, listOf(1, 2), retries.map { it.attempt })
+            assertTrue(case.name, retries.all { it.maxAttempts == 2 })
+            assertEquals(case.name, 1, events.filterIsInstance<StreamEvent.Error>().size)
+            for (disabled in listOf(options.copy(count = 0), options.copy(conditions = RetryCondition.all - RetryCondition.BAD_GATEWAY))) {
+                val failed = collect(case, status = 502, config = case.config.copy(retries = disabled),
+                    errorBody = "overloaded, connection reset, timeout")
+                assertEquals(case.name, 1, failed.second)
+                assertTrue(case.name, failed.first.single() is StreamEvent.Error)
+            }
+            assertEquals(case.name, 1, collect(case, config = selected, status = 503).second)
+            assertEquals(case.name, 1, collect(case, config = selected, openingFailure = EOFException()).second)
+            val interrupted = collect(case, config = selected, reads = case.partial + EOFException())
+            assertEquals(case.name, 1, interrupted.second)
+            assertTrue(case.name, interrupted.first.last() is StreamEvent.Error)
+        }
+    }
+
     private fun cases(): List<Case> = listOf(
         Case(
             "OpenAI Chat", CustomOpenAiProvider("Custom OpenAI", "https://example.invalid/v1"), config("gpt-test"),

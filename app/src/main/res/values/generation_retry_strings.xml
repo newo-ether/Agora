@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_retry_title">Automatic Retries</string>
+    <string name="gen_retry_count">Retry Limit</string>
+    <string name="gen_retry_count_desc">Extra attempts after a failed model request. Set to 0 to turn off.</string>
+    <string name="gen_retry_off">Off</string>
+    <string name="gen_retry_conditions">Retry Conditions</string>
+    <string name="gen_retry_conditions_desc">Choose which errors trigger a retry.</string>
+    <string name="gen_retry_none">Select at least one error to enable retries.</string>
+    <string name="gen_retry_selected">%1$d / %2$d</string>
+    <string name="gen_retry_wait">Retry Delay</string>
+    <string name="gen_retry_wait_desc">Auto waits 5 seconds for the first three retries, then 30 seconds. The server may request a longer wait.</string>
+    <string name="gen_retry_auto">Auto</string>
+    <string name="gen_retry_seconds">%1$d s</string>
+    <string name="gen_retry_408">Request Timeout</string>
+    <string name="gen_retry_425">Too Early</string>
+    <string name="gen_retry_429">Too Many Requests</string>
+    <string name="gen_retry_500">Internal Server Error</string>
+    <string name="gen_retry_502">Bad Gateway</string>
+    <string name="gen_retry_503">Service Unavailable</string>
+    <string name="gen_retry_504">Gateway Timeout</string>
+    <string name="gen_retry_529">Server Overloaded</string>
+    <string name="gen_retry_connection">Connection or DNS Failure</string>
+    <string name="gen_retry_timeout">Network Timeout</string>
+    <string name="gen_retry_interrupted">Interrupted or Unreadable Response</string>
+    <string name="gen_retry_upstream">Other Temporary Provider Errors</string>
+</resources>

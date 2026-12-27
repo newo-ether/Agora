@@ -246,6 +246,7 @@ class ConversationTitleGenerator(
         val provider = providers.getInstanceOrNull(providerName)
             ?: return Result.Failure("Provider not registered: $providerName")
         val config = ProviderConfig(
+            retries = settings.generationRetries.value,
             anthropicCacheEnabled = isAnthropicCacheEnabledForProvider(
                 providerName, settings.anthropicCacheEnabled.value, settings.customProviders.value,
             ),

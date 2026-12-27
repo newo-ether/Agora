@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_retry_title">Novas tentativas automáticas</string>
+    <string name="gen_retry_count">Limite de tentativas</string>
+    <string name="gen_retry_count_desc">Tentativas extras após falha na solicitação ao modelo. Use 0 para desativar.</string>
+    <string name="gen_retry_off">Desativado</string>
+    <string name="gen_retry_conditions">Quando tentar novamente</string>
+    <string name="gen_retry_conditions_desc">Escolha quais erros geram uma nova tentativa.</string>
+    <string name="gen_retry_none">Selecione pelo menos um erro para tentar novamente.</string>
+    <string name="gen_retry_selected">%1$d / %2$d</string>
+    <string name="gen_retry_wait">Intervalo entre tentativas</string>
+    <string name="gen_retry_wait_desc">No modo automático, a espera é de 5 segundos nas três primeiras tentativas e de 30 segundos nas demais. O servidor pode exigir mais tempo.</string>
+    <string name="gen_retry_auto">Auto</string>
+    <string name="gen_retry_seconds">%1$d s</string>
+    <string name="gen_retry_408">Tempo da solicitação esgotado</string>
+    <string name="gen_retry_425">Solicitação prematura</string>
+    <string name="gen_retry_429">Muitas solicitações</string>
+    <string name="gen_retry_500">Erro interno do servidor</string>
+    <string name="gen_retry_502">Gateway inválido</string>
+    <string name="gen_retry_503">Serviço indisponível</string>
+    <string name="gen_retry_504">Tempo do gateway esgotado</string>
+    <string name="gen_retry_529">Servidor sobrecarregado</string>
+    <string name="gen_retry_connection">Falha de conexão ou de DNS</string>
+    <string name="gen_retry_timeout">Tempo de rede esgotado</string>
+    <string name="gen_retry_interrupted">Resposta interrompida ou ilegível</string>
+    <string name="gen_retry_upstream">Outros erros temporários do provedor</string>
+</resources>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_retry_title">Reintentos automáticos</string>
+    <string name="gen_retry_count">Límite de reintentos</string>
+    <string name="gen_retry_count_desc">Intentos adicionales si falla una solicitud al modelo. Usa 0 para desactivarlos.</string>
+    <string name="gen_retry_off">No</string>
+    <string name="gen_retry_conditions">Cuándo reintentar</string>
+    <string name="gen_retry_conditions_desc">Elige los errores que activan un reintento.</string>
+    <string name="gen_retry_none">Selecciona al menos un error para reintentar.</string>
+    <string name="gen_retry_selected">%1$d / %2$d</string>
+    <string name="gen_retry_wait">Espera entre reintentos</string>
+    <string name="gen_retry_wait_desc">En automático se esperan 5 segundos antes de los tres primeros reintentos y 30 después. El servidor puede pedir más tiempo.</string>
+    <string name="gen_retry_auto">Auto</string>
+    <string name="gen_retry_seconds">%1$d s</string>
+    <string name="gen_retry_408">Tiempo de solicitud agotado</string>
+    <string name="gen_retry_425">Solicitud prematura</string>
+    <string name="gen_retry_429">Demasiadas solicitudes</string>
+    <string name="gen_retry_500">Error interno del servidor</string>
+    <string name="gen_retry_502">Puerta de enlace incorrecta</string>
+    <string name="gen_retry_503">Servicio no disponible</string>
+    <string name="gen_retry_504">Tiempo de espera de la puerta de enlace agotado</string>
+    <string name="gen_retry_529">Servidor sobrecargado</string>
+    <string name="gen_retry_connection">Error de conexión o DNS</string>
+    <string name="gen_retry_timeout">Tiempo de espera de red agotado</string>
+    <string name="gen_retry_interrupted">Respuesta interrumpida o ilegible</string>
+    <string name="gen_retry_upstream">Otros errores temporales del proveedor</string>
+</resources>
