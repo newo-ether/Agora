@@ -61,6 +61,29 @@ class RemoteParityTest {
         }
     }
 
+    @Test fun aStoppedManualCompactKeepsItsAnimationKeyWhenNativeHistoryDropsTheEmptyTurn() {
+        val earlier = before.copy(turnId = "earlier")
+        val rows = admitRemoteNodes(emptyList(), listOf(earlier))
+        val idle = RemoteRuntime("idle", completedTurnId = "turn")
+        for (items in listOf(listOf(earlier), listOf(earlier, marker.copy(compaction = "running")))) {
+            val live = projected(items, active)
+            val stopping = live.copy(stoppingOwner = live.owner, stoppingTurnId = "turn")
+            val result = stopping.projectRemoteSnapshot(rows, idle)
+            assertEquals(2, result.size)
+            assertEquals(live.messageGroups.last().stub.id, result.last().stub.id)
+            assertEquals(MessageStatus.ERROR, result.last().stub.status)
+            val reconnected = live.copy(messageGroups = result)
+            assertEquals(result, reconnected.projectRemoteSnapshot(rows, idle))
+            assertEquals(1, reconnected.projectRemoteSnapshot(rows, idle.copy(completedTurnId = "different")).size)
+            assertEquals(1, reconnected.projectRemoteSnapshot(listOf(earlier.copy(id = "branch")), idle).size)
+            assertEquals(1, live.projectRemoteSnapshot(rows, idle).size)
+            assertEquals(1, projected(listOf(earlier)).projectRemoteSnapshot(rows, idle).size)
+            val indexed = stopping.projectRemoteSnapshot(rows + marker, idle)
+            assertEquals(2, indexed.size)
+            assertEquals(MessageStatus.SUCCESS, indexed.last().stub.status)
+        }
+    }
+
     @Test fun lateToolDuringNativeCompactionDoesNotCreateAPendingTwin() {
         val compact = marker.copy(compaction = "running")
         val late = before.copy(id = "late", activity = RemoteNodeActivity("tool", "completed"))

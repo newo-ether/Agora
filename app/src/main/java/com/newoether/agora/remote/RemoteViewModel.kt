@@ -495,7 +495,7 @@ internal class RemoteViewModel(
             if (generation != epoch) return
             val nodes = window.applyTo(state.value.nodes, opening = state.value.nodes.isEmpty() && !state.value.hydrationEnabled)
             val runtime = page.runtime?.takeUnless { it.compacting && (!controlReady || !state.value.withPageAccess(page.access).verifiedSessionAccess) }
-            val groups = projectRemoteTopology(nodes, runtime)
+            val groups = state.value.projectRemoteSnapshot(nodes, runtime)
             for (chunk in window.pages.asReversed()) hydration.accept(payloadOwner(owner), chunk, groups, live = false)
             if (generation != epoch) return
             // History hydration can suspend. Publish the grant and its runtime together,
@@ -746,7 +746,7 @@ internal class RemoteViewModel(
         historyMutation.withLock {
             if (generation != epoch || state.value.historyCursor != cursor) return
             val nodes = admitRemoteNodes(state.value.nodes, page.nodes, older = true)
-            val groups = projectRemoteTopology(nodes, state.value.runtime)
+            val groups = state.value.projectRemoteSnapshot(nodes, state.value.runtime)
             hydration.accept(payload, page, groups, live = false)
             if (generation != epoch) return
             mutableState.value = state.value.copy(nodes = nodes, messageGroups = groups,

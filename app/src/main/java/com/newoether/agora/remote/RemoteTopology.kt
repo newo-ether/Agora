@@ -118,6 +118,24 @@ internal fun ScrollRequestCoordinator.followRemoteCompact(previous: RemoteState,
 internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: RemoteRuntime?): List<RemoteMessageGroup> =
     projectTimeline(displayRemoteRows(nodes), runtime)
 
+// Codex can index an interrupted manual compact as a turn with zero items. On
+// reconnect keep the failure the reader already saw, or settle their own stop.
+// Never infer a compact from an empty turn, or retain it on a different path.
+internal fun RemoteState.projectRemoteSnapshot(
+    rows: List<RemoteMessageNode>, latest: RemoteRuntime?,
+): List<RemoteMessageGroup> {
+    val groups = projectRemoteTopology(rows, latest)
+    val turn = latest?.completedTurnId?.takeIf { it.isNotBlank() } ?: return groups
+    if (latest.compacting || latest.activeTurnId != null || !verifiedSessionAccess || owner == null) return groups
+    val tail = messageGroups.lastOrNull()?.stub ?: return groups
+    if (!tail.isContextCompact() || tail.runId != turn || tail.status == MessageStatus.SUCCESS) return groups
+    if (tail.status == MessageStatus.THINKING && !(isStopping && stoppingTurnId == turn) &&
+        latest.status !in setOf("failed", "stopped", "interrupted")) return groups
+    if (groups.lastOrNull()?.stub?.id != messageGroups.getOrNull(messageGroups.lastIndex - 1)?.stub?.id ||
+        groups.any { it.stub.runId == turn && it.stub.isContextCompact() }) return groups
+    return groups + RemoteMessageGroup(tail.copy(status = MessageStatus.ERROR), emptyList())
+}
+
 private fun projectTimeline(nodes: List<RemoteMessageNode>, runtime: RemoteRuntime?): List<RemoteMessageGroup> = buildList {
     fun RemoteMessageNode.key() = if (finish != null && !launchOnly) resultKey() else id.nativeDisplayKey()
     val nativeIds = nodes.mapTo(HashSet(nodes.size)) { it.key() }
