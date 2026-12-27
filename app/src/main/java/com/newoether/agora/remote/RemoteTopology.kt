@@ -61,6 +61,18 @@ private fun compactGroup(node: RemoteMessageNode?, turn: String, previous: ChatM
     ), emptyList())
 }
 
+private fun ChatMessage.isActiveCompact(turnId: String?) =
+    isContextCompact() && status == MessageStatus.THINKING && (turnId == null || runId == turnId)
+
+// A late tool result can follow the native compact item without taking over its progress.
+internal fun List<ChatMessage>.remoteLiveMessage(runtime: RemoteRuntime?): ChatMessage? {
+    if (runtime?.compacting == true) return lastOrNull { it.isActiveCompact(runtime.activeTurnId) }
+    return lastOrNull()?.takeIf {
+        it.status == MessageStatus.SENDING || it.status == MessageStatus.THINKING ||
+            it.status == MessageStatus.TOOL_CALLING
+    }
+}
+
 internal fun ScrollRequestCoordinator.followRemoteCompact(previous: RemoteState, current: RemoteState) {
     val tail = current.messageGroups.lastOrNull()?.stub ?: return
     if (!tail.isContextCompact() || !current.hydrationEnabled || !current.verifiedSessionAccess ||
@@ -118,7 +130,9 @@ internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: Remo
     if (last?.isContextCompact() == true && last.runId == runtime?.activeTurnId) return@buildList
     // Older gateways and native owners can expose progress before the indexed item arrives.
     if (runtime?.compacting == true) {
-        add(compactGroup(null, runtime.activeTurnId.orEmpty(), last))
+        if (none { it.stub.isActiveCompact(runtime.activeTurnId) }) {
+            add(compactGroup(null, runtime.activeTurnId.orEmpty(), last))
+        }
         return@buildList
     }
     if (runtime?.isRunning == true && runtime.activeTurnId != null &&

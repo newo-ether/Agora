@@ -838,7 +838,10 @@ when the shared detail sheet expands.
 Keep each native compaction item in the shared message list as a standalone
 Compact turn keyed by item ID. A single turn may compact more than once. Preserve
 its position across completion, history reload and pagination. A progress-only
-gateway can show a temporary marker until the native record arrives. On first
+gateway can show a temporary marker until the native record arrives. A late
+tool result may follow an active compaction. Keep the tool in native order and
+leave progress with the running marker anywhere in the active turn. A completed
+marker or one from a different turn cannot stand in for new progress. On first
 appearance at the live tail, use the main chat attached-only bottom animation
 once. Opening, replay, completion and history prepends must not request it again.
 Use the shared read-only pill with trailing space, no menu or detail action, and keep

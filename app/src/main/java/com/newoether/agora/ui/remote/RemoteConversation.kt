@@ -109,8 +109,8 @@ internal fun RemoteConversation(
         onInitialFocusRequested = { vm.completeComposerFocus(owner) },
     )
     val messages = remember(state.messageGroups) { state.messageGroups.map { it.stub } }
-    val tail = messages.lastOrNull()?.takeIf {
-        it.status in setOf(MessageStatus.SENDING, MessageStatus.THINKING, MessageStatus.TOOL_CALLING)
+    val tail = remember(messages, state.runtime?.compacting, state.runtime?.activeTurnId) {
+        messages.remoteLiveMessage(state.runtime)
     }
     val generationVisible = tail != null
     var showPermissions by remember(state.accessOwner) { mutableStateOf(false) }
