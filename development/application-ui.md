@@ -1428,6 +1428,10 @@ selection remains session-local. Ordered model commands settle before the next b
 Queue rows mirror ComposerStatusColumn/QueuedMessageRow: chronological text, attachment count and
 exact-ID removal. An idle empty composer sends its remaining queue through the existing runtime
 drain; an empty composer during generation still stops. No separate queue execution path is added.
+On Android the main chat and Remote share the same ComposerStatusColumn and layout.
+The draft and attachment area keeps its 400ms size transitions. Measure the queue's
+animated height directly, outside those transitions, so changes to the queue alone
+leave the field and controls anchored during the entire transition.
 The existing browser Composer also owns the queue's presentation transition. Queue membership
 changes crossfade the complete chronological stack: 180ms linear entry and 140ms linear exit,
 with one bottom-anchored 220ms FastOutSlowIn height transition. Rows retain their 40px height,

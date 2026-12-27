@@ -17,6 +17,7 @@ internal class RemoteControl(
     private val report: (Exception) -> RemoteFailure?,
 ) {
     val replacements = BranchReplacementTransitionCoordinator()
+    val branches = RemoteBranchSwitch()
 
     private data class Stop(val path: String?, val turn: String, val selection: Long,
         val receipt: Boolean = false, val ended: Boolean = false)
@@ -69,7 +70,8 @@ internal class RemoteControl(
         val id = snapshot.session?.id ?: return false
         if (!snapshot.admitsMessageAction(owner, rowId, grant) || !grant.allows(action, text)) return false
         val selected = selectionEpoch()
-        if (replacements.request.value != null) return false
+        if (replacements.request.value != null || branches.request.value != null) return false
+        val branch = if (action == "next" || action == "previous") branches.begin(snapshot.owner ?: return false) else null
         val transition = if (action == "regenerate" || action == "edit") {
             replacements.beginRemoteReplacement(snapshot, rowId, edit = action == "edit") ?: return false
         } else null
@@ -85,14 +87,23 @@ internal class RemoteControl(
             }
             done(accepted && current)
             if (accepted && current) fork?.let(open) ?: refresh()
+            if (branch != null) {
+                if (accepted && current) scope.launch { branches.awaitSelection(mutableState, branch, owner, grant.messageId) }
+                else branches.finish(branch.id, false)
+            }
         }) { client ->
-            if (transition != null && (!replacements.awaitFade(transition.id) ||
-                    !replacements.isAnimating(transition.id) || selected != selectionEpoch() ||
-                    !sameSource(snapshot, client) || !mutableState.value.matchesMessageGrant(owner, rowId, grant))) {
+            val ready = when {
+                transition != null -> replacements.awaitFade(transition.id) && replacements.isAnimating(transition.id)
+                branch != null -> branches.awaitCover(branch.id)
+                else -> true
+            }
+            if (!ready || selected != selectionEpoch() || !sameSource(snapshot, client) ||
+                !mutableState.value.matchesMessageGrant(owner, rowId, grant)) {
                 throw CancellationException("Remote branch changed before dispatch")
             }
             val result = client.messageAction(id, grant, action, text)
             if (selected != selectionEpoch() || owner != mutableState.value.accessOwner) return@run
+            if (branch != null) branches.expect(branch.id, result.targetMessageId)
             turn = result.turnId
             result.sessionId?.let { created ->
                 fork = client.sessions().sessions.firstOrNull { it.id == created }
@@ -100,6 +111,7 @@ internal class RemoteControl(
             }
         }
         if (!started && transition != null) replacements.abort(transition.id)
+        if (!started && branch != null) branches.finish(branch.id, false)
         return started
     }
 

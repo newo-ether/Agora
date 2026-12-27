@@ -53,6 +53,11 @@ internal fun ChatComposerLayout(
     controls: @Composable RowScope.() -> Unit,
 ) {
     val allowSpatialTransitions = LocalAgoraMotionPolicy.current.allowSpatialTransitions
+    // Queue motion already owns its 220 ms height. Animating the combined height again
+    // makes the text field move through the controls while the outer tween catches up.
+    val inputSize = if (allowSpatialTransitions) {
+        Modifier.animateContentSize(animationSpec = tween(durationMillis = 400))
+    } else Modifier
     val composerOcclusionColor = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
     val composerOcclusionShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
     val chatDensity = currentChatFontDensity()
@@ -76,15 +81,6 @@ internal fun ChatComposerLayout(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = isExpanded)
-                    .then(
-                        if (allowSpatialTransitions) {
-                            Modifier.animateContentSize(
-                                animationSpec = tween(durationMillis = 400),
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
                     .clip(composerOcclusionShape)
                     .background(composerOcclusionColor)
                     .zIndex(1f),
@@ -107,10 +103,10 @@ internal fun ChatComposerLayout(
                         .verticalScroll(rememberScrollState()),
                 ) {
                     statusContent()
-                    attachmentContent()
+                    Column(modifier = Modifier.fillMaxWidth().then(inputSize)) { attachmentContent() }
                 }
 
-        Box(modifier = Modifier.fillMaxWidth().then(if (isExpanded) Modifier.weight(1f) else Modifier).noOpBringIntoView()) {
+        Box(modifier = Modifier.fillMaxWidth().then(if (isExpanded) Modifier.weight(1f) else Modifier).then(inputSize).noOpBringIntoView()) {
             WithChatFontSize {
                 TextField(
                     state = textFieldState,

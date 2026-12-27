@@ -639,7 +639,7 @@ internal class ChatScrollCoordinator internal constructor(
     internal suspend fun settleOpenedConversation(messages: State<List<ChatMessage>>): Boolean =
         settleCoveredTransition(messages, null, false, true)
 
-    private suspend fun settleCoveredTransition(
+    internal suspend fun settleCoveredTransition(
         messages: State<List<ChatMessage>>,
         targetMessageId: String?,
         scrollToTarget: Boolean,
@@ -727,28 +727,23 @@ internal class ChatScrollCoordinator internal constructor(
                 stability.reset()
                 continue
             }
-            val requestedTargetHeight = requestedTarget?.let { messageHeights[it.id] }
-            if (
-                requestedTarget != null &&
-                (requestedTargetHeight == null || requestedTargetHeight <= 0)
-            ) {
-                stability.reset()
-                continue
-            }
-
-            val positioned =
-                listState.firstVisibleItemIndex == targetIndex &&
-                    listState.firstVisibleItemScrollOffset <= 2
+            // An off-screen sibling is not measured until the lazy list first visits its turn.
+            // A short last turn can already be fully visible at the bottom clamp.
+            val layout = listState.layoutInfo
+            val targetInfo = layout.visibleItemsInfo.firstOrNull { it.index == targetIndex }
+            val positioned = (listState.firstVisibleItemIndex == targetIndex &&
+                listState.firstVisibleItemScrollOffset <= 2) ||
+                (!listState.canScrollForward && targetInfo != null && targetInfo.offset >= 0)
             if (!positioned) {
-                listState.scrollToItem(targetIndex, 0)
+                if (targetIndex < layout.totalItemsCount) listState.scrollToItem(targetIndex, 0)
                 stability.reset()
                 continue
             }
 
-            val targetInfo = listState.layoutInfo.visibleItemsInfo
-                .firstOrNull { it.index == targetIndex }
+            val requestedTargetHeight = requestedTarget?.let { messageHeights[it.id] }
             val measuredHeight = messageHeights[target.id]
-            if (targetInfo == null || measuredHeight == null || measuredHeight <= 0) {
+            if (targetInfo == null || measuredHeight == null || measuredHeight <= 0 ||
+                (requestedTarget != null && (requestedTargetHeight == null || requestedTargetHeight <= 0))) {
                 stability.reset()
                 continue
             }

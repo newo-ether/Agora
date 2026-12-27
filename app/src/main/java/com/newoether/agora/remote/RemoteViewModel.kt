@@ -143,6 +143,7 @@ internal class RemoteViewModel(
     private val controls = RemoteControl(viewModelScope, mutableState, ::clientFor, ::sameSource,
         settingsMutation::hasConflict, { selectionEpoch }, { trace("control_failed", it) })
     val regenerationTransitions get() = controls.replacements
+    val branchSwitches get() = controls.branches
     private val submission = RemoteSubmission(
         viewModelScope, mutableState, ::clientFor, ::sameSource, { selectionEpoch }, { visible }, ::refresh,
         attachmentStore, scrollRequests, { stage, error, notify -> trace(stage, error, notify) },
@@ -277,6 +278,7 @@ internal class RemoteViewModel(
     private fun resetPresentation() {
         scrollRequests.clear()
         regenerationTransitions.abortCurrent()
+        branchSwitches.abortCurrent()
     }
     fun setVisible(value: Boolean) {
         if (visible == value) return
@@ -501,7 +503,7 @@ internal class RemoteViewModel(
         val settingsVersion = settingsMutation.snapshotVersion()
         val owner = state.value.owner ?: return
         val window = liveHistoryWindow(state.value.nodes, cachePage(payloadOwner(owner), page, live = true),
-            state.value.withPageAccess(page.access).controls.messageActions) { cursor ->
+            state.value.withPageAccess(page.access).controls.messageActions, branchSwitches.loadingTarget(owner)) { cursor ->
             val raw = client.conversation(sessionId, cursor)
             if (generation != epoch) throw CancellationException()
             cachePage(payloadOwner(owner), raw, live = false)
@@ -509,7 +511,7 @@ internal class RemoteViewModel(
         if (generation != epoch) return
         historyMutation.withLock {
             if (generation != epoch) return
-            val nodes = window.applyTo(state.value.nodes)
+            val nodes = window.applyTo(state.value.nodes, opening = state.value.nodes.isEmpty() && !state.value.hydrationEnabled)
             val runtime = page.runtime?.takeUnless { it.compacting && (!controlReady || !state.value.withPageAccess(page.access).verifiedSessionAccess) }
             val groups = projectRemoteTopology(nodes, runtime)
             for (chunk in window.pages.asReversed()) hydration.accept(payloadOwner(owner), chunk, groups, live = false)

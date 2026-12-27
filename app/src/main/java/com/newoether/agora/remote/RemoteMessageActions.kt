@@ -33,7 +33,10 @@ internal data class RemoteMessageActions(
 }
 
 @Serializable
-internal data class RemoteMessageActionReceipt(val accepted: Boolean, val turnId: String? = null, val sessionId: String? = null)
+internal data class RemoteMessageActionReceipt(
+    val accepted: Boolean, val turnId: String? = null, val sessionId: String? = null,
+    val targetMessageId: String? = null,
+)
 
 internal fun RemoteMessageGroup.actionGrant(): RemoteMessageActions? {
     val last = nodes.lastOrNull() ?: return null

@@ -380,7 +380,10 @@ it contains only tool/thinking records. Never scan older packets for ordinary te
 boundary before publication. Older pages load only at the actual upward list edge; each
 upward gesture can publish a batch of up to eight scoped packets, stopping at about
 52 estimated lines, 512 records or 2 MiB of estimated decoded text. A single packet can
-cross an estimate. The display group still splits at 512 records. A short opening can
+cross an estimate. Split display groups at 512 records only on opening and older-page
+admission. Keep each loaded fragment anchored. Streaming, catch-up and the final idle
+snapshot extend the live tail in place even beyond 512 records, without moving earlier
+nodes. A new role, turn or compact marker still starts its normal group. A short opening can
 trigger one edge fill. Measure the collapsed layout under the switching cover, wait for
 that bounded fill and settle at the new bottom before revealing the list. Only an
 upward gesture may request further batches. Cap the user-text height estimate at the
@@ -504,6 +507,16 @@ the old suffix before native dispatch, scroll to the input in parallel for Regen
 and follow the new user row only on a confirmed edit. Revalidate the selected grant
 after the fade. Keep the old layout until the matching native turn replaces it.
 Cancellation, failed reads or rejection must release retained content without replay.
+For Previous and Next, use the ordinary switching cover. Wait until it is opaque,
+revalidate the native grant, then dispatch once. Keep the cover until the selected
+native anchor and its layout settle. An older owner without an anchor must still
+remove the outgoing path before reveal. Clear the request on navigation or error.
+An idle subagent with native message grants uses the same action row and guards
+as the main conversation. Scope all actions to the selected child.
+Render pending sends in ComposerStatusColumn keyed to the current owner and
+ordered input IDs, with attachment counts when supplied. Queue changes must not
+move the text field or carry an outgoing stack into a different chat.
+
 Top More contains Search only, with original highlights and navigation. Absent/ID titles
 display New Chat. Remote title subtitle uses the shared Devices status dot beside Online, Offline or Connecting
 from the selected device's actual Codex Desktop state. Gateway Connecting/Offline overrides a stale

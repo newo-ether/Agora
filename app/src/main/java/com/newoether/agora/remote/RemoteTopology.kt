@@ -152,6 +152,7 @@ internal fun admitRemotePage(
 
 internal fun admitRemoteNodes(
     previous: List<RemoteMessageNode>, incoming: List<RemoteMessageNode>, older: Boolean = false,
+    loadingHistory: Boolean = older || previous.isEmpty(),
 ): List<RemoteMessageNode> {
     if (incoming.isEmpty()) return previous
     val known = previous.associateBy { it.id }
@@ -163,13 +164,15 @@ internal fun admitRemoteNodes(
     }
     var preceding = previous.getOrNull(boundary - 1)
     var pageId = preceding?.displayPageId
-    var pageCount = previous.count { it.displayPageId == pageId }
+    // Split only while admitting history. Live packets extend the existing tail,
+    // including across a wire page or a final idle snapshot renewing row grants.
+    var pageCount = 0
     val fresh = incoming.distinctBy { it.id }.map { node ->
         val old = known[node.id]
         val admitted = if (old != null) node.copy(
             displayPageId = old.displayPageId, displayGroupId = old.displayGroupId, pageCursor = node.pageCursor,
         ) else {
-            if (pageId == null || pageCount >= REMOTE_DISPLAY_LIMIT) {
+            if (pageId == null || (loadingHistory && pageCount >= REMOTE_DISPLAY_LIMIT)) {
                 pageId = node.id; pageCount = 0; preceding = null
             }
             val sameGroup = preceding?.let {

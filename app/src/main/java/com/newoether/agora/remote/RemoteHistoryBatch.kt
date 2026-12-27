@@ -91,14 +91,17 @@ internal suspend fun FiloClient.changeArchive(session: RemoteSession, restore: B
 internal class RemoteHistoryWindow(
     val pages: List<RemoteConversationPage>,
     val replace: Boolean,
+    private val retainFrom: String? = null,
 ) {
-    fun applyTo(previous: List<RemoteMessageNode>): List<RemoteMessageNode> {
-        if (replace) {
-            val rows = combinedHistory(pages).nodes
-            val incoming = rows.mapTo(hashSetOf()) { it.id }
-            return admitRemoteNodes(previous.filter { it.id in incoming }, rows)
+    fun applyTo(previous: List<RemoteMessageNode>, opening: Boolean = previous.isEmpty()): List<RemoteMessageNode> {
+        val rows = pages.singleOrNull()?.nodes ?: combinedHistory(pages).nodes
+        if (!replace) {
+            // Apply the whole overlap at once. Dropping the suffix between packets loses its sealed keys.
+            val updates = if (retainFrom == null) rows else rows.dropWhile { it.id != retainFrom }
+            return admitRemoteNodes(previous, updates, loadingHistory = false)
         }
-        return pages.asReversed().fold(previous) { nodes, chunk -> admitRemoteNodes(nodes, chunk.nodes) }
+        val incoming = rows.mapTo(hashSetOf()) { it.id }
+        return admitRemoteNodes(previous.filter { it.id in incoming }, rows, loadingHistory = opening)
     }
 }
 
@@ -106,22 +109,45 @@ internal suspend fun liveHistoryWindow(
     previous: List<RemoteMessageNode>,
     latest: RemoteConversationPage,
     branches: Boolean,
+    selectedAnchor: String? = null,
     fetch: suspend (String) -> RemoteConversationPage,
 ): RemoteHistoryWindow {
     val pages = mutableListOf(latest)
     if (previous.isEmpty()) return RemoteHistoryWindow(pages, true)
     val old = previous.associateBy { it.id }
-    val replace = branches && (latest.nextCursor == null || latest.nodes.none { it.id in old } ||
+    var overlaps = latest.nodes.any { it.id in old }
+    val replace = branches && (selectedAnchor != null || latest.nextCursor == null || !overlaps ||
         latest.nodes.any { it.actions != null && it.actions != old[it.id]?.actions })
     var count = latest.nodes.size
     val cursors = mutableSetOf<String>()
-    while (if (replace) count < previous.size && pages.last().nodes.isNotEmpty() && pages.last().nodes.none { it.id == previous.first().id }
-        else pages.last().nodes.none { it.id in old }) {
-        val key = pages.last().nextCursor ?: break
+    fun RemoteConversationPage.hasAnchor() = selectedAnchor == null || nodes.any { (it.nativeId ?: it.id) == selectedAnchor }
+    var located = latest.hasAnchor()
+    val start = previous.first().id
+    while (true) {
+        val head = pages.last()
+        if (replace) {
+            // A selected sibling can precede a long chain of descendants. Once the path overlaps,
+            // renew grants up to the loaded anchor even if new rows filled the previous row count.
+            if (head.nodes.isEmpty()) break
+            if (head.nodes.any { it.id == start }) {
+                // A shifted physical packet may also contain unrequested history before the anchor.
+                // Preserve the existing cursor and any older rows loaded while the reads suspended.
+                if (pages.size > 1 && located) return RemoteHistoryWindow(pages, false, start)
+                break
+            }
+            // A single streaming turn can outgrow the entire loaded window between events.
+            // Follow that turn back across full wire packets until its overlap is visible.
+            val sameTurn = selectedAnchor == null && previous.last().turnId.isNotBlank() &&
+                head.nodes.first().turnId == previous.last().turnId
+            if (!overlaps && !sameTurn && located && count >= previous.size) break
+        } else if (overlaps) break
+        val key = head.nextCursor ?: break
         require(cursors.add(key)) { "Filo history cursor did not advance" }
         val older = fetch(key)
         pages += older
         count += older.nodes.size
+        overlaps = overlaps || older.nodes.any { it.id in old }
+        located = located || older.hasAnchor()
     }
     return RemoteHistoryWindow(pages, replace)
 }

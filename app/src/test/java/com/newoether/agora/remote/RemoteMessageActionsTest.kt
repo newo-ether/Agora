@@ -6,7 +6,7 @@ import io.mockk.every
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -28,7 +28,18 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
     private fun page(rows: List<RemoteMessage> = listOf(row), cursor: String? = null) =
         bodyPage(rows, cursor, emptyList(), RemoteRuntime("idle", model = "current")).copy(access = chat.access)
 
-    private suspend fun TestScope.open(rows: List<RemoteMessage> = listOf(row)): RemoteViewModel {
+    // Parsing can post back from a real worker. Suspending this test on that worker lets
+    // runTest fast-forward the branch timeout and spin the VM's periodic refresh instead.
+    private fun TestScope.pumpProjection(ready: () -> Boolean) {
+        repeat(200) {
+            runCurrent()
+            if (ready()) return
+            runBlocking(Dispatchers.Default) { delay(10) }
+        }
+        runCurrent()
+    }
+
+    private fun TestScope.open(rows: List<RemoteMessage> = listOf(row)): RemoteViewModel {
         every { client.adapters } returns listOf(source)
         every { client.scoped(any()) } returns client
         coEvery { client.sessions(any()) } returns RemoteSessionPage(listOf(chat), null)
@@ -43,13 +54,7 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
         vm.setVisible(true)
         runCurrent()
         vm.selectSession(chat)
-        runCurrent()
-        // The public Markdown parser may finish on its own dispatcher.
-        for (attempt in 1..200) {
-            if (!vm.state.value.loading || vm.state.value.messageGroups.isNotEmpty()) break
-            withContext(Dispatchers.Default) { delay(10) }
-            runCurrent()
-        }
+        pumpProjection { vm.state.value.messageGroups.isNotEmpty() || vm.state.value.error }
         if (vm.state.value.messageGroups.isEmpty()) {
             val snapshot = vm.state.value
             vm.setVisible(false)
@@ -94,13 +99,7 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
                 runCurrent()
                 assertTrue(transition.isAnimating(request.id))
                 incoming.complete(page(listOf(next, answer)))
-                runCurrent()
-                // Keep the VM's virtual timeout clock fixed while the Markdown worker finishes.
-                for (i in 0..100) {
-                    if (!transition.isAnimating(request.id)) break
-                    kotlinx.coroutines.runBlocking(Dispatchers.Default) { delay(10) }
-                    runCurrent()
-                }
+                pumpProjection { !transition.isAnimating(request.id) }
                 val committed = requireNotNull(transition.request.value)
                 assertEquals(com.newoether.agora.viewmodel.BranchReplacementTransitionStage.COMMITTED, committed.stage)
                 assertEquals(next.id, committed.targetUserMessageId)
@@ -153,11 +152,100 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
         runCurrent()
         assertFalse(vm.messageAction(owner, group.stub.id, grant, "next"))
         assertNull(result)
+        val branch = requireNotNull(vm.branchSwitches.request.value)
+        coVerify(exactly = 0) { client.messageAction(any(), any(), any(), any()) }
+        vm.branchSwitches.acknowledgeCover(branch.id)
+        runCurrent()
         complete.complete(Unit)
         runCurrent()
         assertEquals(true, result)
         coVerify(exactly = 1) { client.messageAction(any(), any(), any(), any()) }
         vm.setVisible(false)
+    }
+
+    @Test fun branchCoverWaitsForTheSelectedNativeAnchorAndTheUiSettlement() = runTest(dispatcher) {
+        val vm = open(listOf(user, row))
+        try {
+            val feed = kotlinx.coroutines.flow.MutableSharedFlow<RemoteConversationPage>(replay = 1)
+            feed.emit(page(listOf(user, row)))
+            every { client.events(any()) } returns feed
+            val branches = vm.branchSwitches
+            coEvery { client.messageAction(chat.id, grant, "next", null) } returns
+                RemoteMessageActionReceipt(true, targetMessageId = "sibling")
+            assertTrue(vm.messageAction(vm.state.value.accessOwner!!, "model", grant, "next"))
+            val request = requireNotNull(branches.request.value)
+            runCurrent()
+            branches.acknowledgeCover(request.id + 1)
+            runCurrent()
+            coVerify(exactly = 0) { client.messageAction(any(), any(), any(), any()) }
+            branches.acknowledgeCover(request.id)
+            runCurrent()
+            coVerify(exactly = 1) { client.messageAction(chat.id, grant, "next", null) }
+            assertEquals(false, branches.request.value?.readyForUi)
+            val noise = row.copy(id = "other", nativeId = "other", actions = null)
+            feed.emit(page(listOf(user, noise)))
+            runCurrent()
+            assertEquals(false, branches.request.value?.readyForUi)
+            val sibling = noise.copy(id = "sibling-segment", nativeId = "sibling")
+            feed.emit(page(listOf(user, sibling)))
+            pumpProjection { branches.request.value?.readyForUi == true }
+            assertEquals("sibling-segment", branches.request.value?.targetMessageId)
+            branches.finish(request.id - 1, true)
+            assertEquals(request.id, branches.request.value?.id)
+            branches.finish(request.id, true)
+            assertNull(branches.request.value)
+        } finally {
+            vm.setVisible(false)
+        }
+    }
+
+    @Test fun navigationDuringBranchFadeAndRejectedActionsReleaseOnlyTheirOwnCover() = runTest(dispatcher) {
+        for (leave in listOf(true, false)) {
+            val vm = open()
+            coEvery { client.messageAction(any(), any(), any(), any()) } throws FiloHttpException(409)
+            assertTrue(vm.messageAction(vm.state.value.accessOwner!!, "model", grant, "next"))
+            val active = requireNotNull(vm.branchSwitches.request.value)
+            runCurrent()
+            if (leave) vm.selectSession(null)
+            vm.branchSwitches.acknowledgeCover(active.id)
+            runCurrent()
+            coVerify(exactly = if (leave) 0 else 1) { client.messageAction(any(), any(), any(), any()) }
+            assertNull(vm.branchSwitches.request.value)
+            vm.setVisible(false)
+        }
+    }
+
+    @Test fun renewingActionsAfterAnAppendKeepsTheLoadedStartAcrossShiftedPackets() = runTest {
+        fun part(i: Int, fresh: Boolean) = row.copy(
+            id = "part$i", nativeId = "part$i",
+            actions = if (fresh) grant.copy(messageId = "part$i", revision = "idle") else null,
+        )
+        val old = admitRemotePage(emptyList(), page((0..1023).map { part(it, false) }, "loaded"))
+        val packets = mutableListOf<String>()
+        val window = liveHistoryWindow(old, page((513..1024).map { part(it, true) }, "middle"), true) {
+            packets += it
+            when (it) {
+                "middle" -> page((1..512).map { part(it, true) }, "start")
+                "start" -> page((-511..0).map { part(it, true) }, "unloaded")
+                else -> error("scanned history beyond the loaded window")
+            }
+        }
+        val live = window.applyTo(old)
+        assertEquals(listOf("middle", "start"), packets)
+        assertEquals((0..1024).map { "part$it" }, live.map { it.id })
+        assertEquals(old.map { it.displayGroupId }, live.dropLast(1).map { it.displayGroupId })
+        assertEquals(listOf(512, 513), projectRemoteTopology(live, null).map { it.nodes.size })
+        assertTrue(live.all { it.actions?.revision == "idle" })
+    }
+
+    @Test fun aLongSiblingLoadsBackToItsOwnAnchorBeyondThePreviousWindow() = runTest {
+        val previous = page().nodes
+        fun part(id: String) = row.copy(id = id, nativeId = id, actions = null)
+        val window = liveHistoryWindow(previous, page(listOf(part("last")), "ahead"), true, "sibling") {
+            assertEquals("ahead", it)
+            page(listOf(part("sibling")), "earlier")
+        }
+        assertEquals(listOf("sibling", "last"), window.applyTo(previous).map { it.id })
     }
 
     @Test fun forkDoesNotNavigateAfterTheOwnerHasChanged() = runTest(dispatcher) {

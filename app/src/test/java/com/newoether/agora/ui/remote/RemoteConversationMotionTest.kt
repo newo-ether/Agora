@@ -5,12 +5,18 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
+import com.newoether.agora.R
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.Participant
 import com.newoether.agora.remote.*
 import io.mockk.every
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -89,6 +95,133 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         change(state.copy(messageGroups = rows.take(12)), 240)
         assertEquals(null, replacements.request.value)
         compose.onNodeWithText("Message prompt-12", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test fun agoraQueueAnimatesFromTheComposerAndDoesNotCrossOwners() {
+        val source = RemoteSource.AGORA
+        val caps = RemoteCapabilities(history = true, live = true, idleSend = true)
+        val adapter = RemoteAdapter(source.id, source.family, source.origin, "connected",
+            nativeScopeId = "scope", capabilities = caps)
+        val parent = RemoteSession("root", "Task", "", 0,
+            access = RemoteSessionAccess("scope", "root", "binding", caps))
+        val first = RemoteQueuedMessage("one", "c1", "Queued first", attachmentCount = 3)
+        val second = RemoteQueuedMessage("two", "c2", "Queued second")
+        state = state.copy(devices = state.devices.map { it.copy(adapters = listOf(adapter), multiAdapter = true) },
+            adapterSelections = mapOf("device" to adapter.id), session = parent, draftSessionId = null,
+            hydrationEnabled = true, runtime = RemoteRuntime("active", activeTurnId = "working"),
+            messageGroups = history("question"))
+        show()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.mainClock.autoAdvance = false
+        fun fieldTop() = compose.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot.top
+        fun height(row: RemoteQueuedMessage) = compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(row.text)))
+            .fetchSemanticsNode().boundsInRoot.height
+        val top = fieldTop()
+        change(state.copy(queued = listOf(first)), 96)
+        assertTrue(height(first) in 1f..43f)
+        assertEquals(top, fieldTop(), 1f)
+        change(state, 320)
+        assertEquals(44f, height(first), 1f)
+        val row = compose.onNodeWithText(first.text)
+        val identity = row.fetchSemanticsNode().id
+        compose.onNodeWithText("3").assertIsDisplayed()
+        // A metadata correction with the same ID must not restart the transition.
+        change(state.copy(queued = listOf(first.copy(attachmentCount = 2))), 48)
+        assertEquals(identity, row.fetchSemanticsNode().id)
+        compose.onNodeWithText("2").assertIsDisplayed()
+        change(state.copy(queued = listOf(first, second)), 96)
+        assertTrue(height(second) in 45f..87f)
+        assertEquals(top, fieldTop(), 1f)
+        change(state, 320)
+        assertEquals(88f, height(second), 1f)
+        assertEquals(top, fieldTop(), 1f)
+        change(state.copy(queued = listOf(second)), 96)
+        assertTrue(height(second) in 45f..87f)
+        assertEquals(top, fieldTop(), 1f)
+        change(state, 320)
+        assertEquals(44f, height(second), 1f)
+        row.assertDoesNotExist()
+        change(state.copy(queued = emptyList()), 64)
+        assertTrue(height(second) in 1f..43f)
+        assertEquals(top, fieldTop(), 1f)
+        change(state, 320)
+        compose.onNodeWithText(second.text).assertDoesNotExist()
+        assertEquals(top, fieldTop(), 1f)
+        change(state.copy(queued = listOf(first)), 300)
+        change(state.copy(session = parent.copy(id = "child", parentId = parent.id, returnTo = parent,
+            access = RemoteSessionAccess("scope", "child", "other", caps)), queued = emptyList()), 32)
+        row.assertDoesNotExist()
+    }
+
+    @Test fun agoraChildShowsTerminalActionsAndSwitchesSiblingsUnderOneCover() {
+        val source = RemoteSource.AGORA
+        val caps = RemoteCapabilities(history = true, live = true, idleSend = true,
+            controls = RemoteControls(messageActions = true))
+        val adapter = RemoteAdapter(source.id, source.family, source.origin, "connected",
+            nativeScopeId = "scope", capabilities = caps)
+        val parent = RemoteSession("root", "Task", "", 0)
+        val child = RemoteSession("child", "Agent", "", 0, parentId = parent.id, returnTo = parent,
+            access = RemoteSessionAccess("scope", "canonical", "binding", caps))
+        val question = history("question")
+        fun answer(id: String, index: Int): RemoteMessageGroup {
+            val grant = RemoteMessageActions(id, "rev-$id", regenerate = true, fork = true,
+                delete = true, branchCount = 2, branchIndex = index)
+            val row = ChatMessage(id = id, text = "Reply $id", participant = Participant.MODEL,
+                parentId = "question", runId = id)
+            every { vm.observeMessage(any(), id) } returns flowOf(row)
+            every { vm.cachedMessage(any(), id) } returns row
+            return RemoteMessageGroup(row, listOf(RemoteMessageNode(id, id, null, "assistant", 2, "rev-$id",
+                row.text.length, nativeId = id, actions = grant)))
+        }
+        val old = answer("first", 0)
+        val sibling = answer("second", 1)
+        val descendants = (1..18).flatMap { history("descendant-$it") }
+        state = state.copy(devices = state.devices.map { it.copy(adapters = listOf(adapter), multiAdapter = true) },
+            adapterSelections = mapOf("device" to adapter.id), session = child, draftSessionId = null,
+            hydrationEnabled = true, runtime = RemoteRuntime("idle"), messageGroups = question + old, nodes = old.nodes)
+        val access = requireNotNull(state.accessOwner)
+        val actions = mutableListOf<String>()
+        every { vm.messageAction(access, "first", old.actionGrant()!!, any(), null, any()) } answers {
+            val action = arg<String>(3)
+            actions += action
+            if (action == "next") branches.begin(state.owner!!)
+            true
+        }
+        show()
+        compose.mainClock.advanceTimeBy(1000)
+        val fork = compose.onNodeWithContentDescription(text(R.string.conversation_fork_from_here))
+        fork.assertIsDisplayed().assertIsEnabled()
+        // The icon immediately before fork in the shared action bar is regenerate.
+        val buttons = fork.onParent().onChildren().filter(hasClickAction())
+        val forkIndex = buttons.fetchSemanticsNodes().indexOfFirst { it.id == fork.fetchSemanticsNode().id }
+        buttons[forkIndex - 1].performClick()
+        assertEquals(listOf("regenerate"), actions)
+        compose.mainClock.autoAdvance = false
+        val ring = SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
+        val cover = compose.onNode(ring)
+        cover.assertDoesNotExist()
+        compose.onNode(hasAnySibling(hasText("1 / 2")) and hasClickAction() and isEnabled()).performClick()
+        assertEquals(listOf("regenerate", "next"), actions)
+        val request = requireNotNull(branches.request.value)
+        change(state, 80)
+        val identity = cover.assertWidthIsEqualTo(48.dp).fetchSemanticsNode().id
+        runBlocking {
+            val opaque = async(start = CoroutineStart.UNDISPATCHED) { branches.awaitCover(request.id) }
+            assertEquals(false, opaque.isCompleted)
+            change(state, 240)
+            assertEquals(true, opaque.await())
+        }
+        assertEquals(identity, cover.fetchSemanticsNode().id)
+        val next = state.copy(messageGroups = question + sibling + descendants, nodes = sibling.nodes)
+        branches.expect(request.id, "second")
+        runBlocking { branches.awaitSelection(MutableStateFlow(next), request, access, "first") }
+        change(next, 64)
+        assertEquals(identity, cover.fetchSemanticsNode().id)
+        change(state, 820)
+        cover.assertDoesNotExist()
+        assertEquals(null, branches.request.value)
+        compose.onNodeWithText("2 / 2").assertIsDisplayed()
+        compose.onNodeWithText("Reply second", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun provisionalGrantAndRapidSiblingSwitchUseOneContinuousCover() {

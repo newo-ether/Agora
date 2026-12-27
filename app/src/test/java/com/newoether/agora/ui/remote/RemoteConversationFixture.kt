@@ -34,6 +34,7 @@ internal abstract class RemoteConversationFixture {
 
     protected val capsuleMode = MutableStateFlow("grouped")
     protected val scrolls = ScrollRequestCoordinator()
+    protected val branches = com.newoether.agora.remote.RemoteBranchSwitch()
     protected val replacements = com.newoether.agora.viewmodel.BranchReplacementTransitionCoordinator()
     protected val feedback = mockk<AgoraHaptics>(relaxed = true)
 
@@ -41,6 +42,7 @@ internal abstract class RemoteConversationFixture {
         vmState.value = state
         every { vm.state } answers { vmState.apply { if (!withNavigation) value = state } }
         every { vm.regenerationTransitions } returns replacements
+        every { vm.branchSwitches } returns branches
         every { vm.animatedScrollRequest } returns scrolls.request
         every { vm.completeAnimatedScroll(any()) } answers { scrolls.complete(firstArg()) }
         every { settings.blurEffectsEnabled } returns MutableStateFlow(false)

@@ -227,11 +227,15 @@ internal fun RemoteConversation(
     DisposableEffect(Unit) { onDispose { onSnackbarOffsetChanged(null) } }
     val topBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
     var initiallyPositioned by remember(owner) { mutableStateOf(state.isDraft) }
-    val switching = !initiallyPositioned
+    val branches = vm.branchSwitches
+    val selection by branches.request.collectAsState()
+    val branch = selection?.takeIf { it.conversationId == owner }
+    val switching = !initiallyPositioned || branch != null
     // One cover belongs to the mounted chat, even when the first page replaces a
     // provisional child identity with a canonical access grant during the fade.
     val cover = remember { MutableTransitionState(false) }
-    val showCover = switching && !state.error && !newChatEntry || messages.isEmpty() && state.loading
+    val showCover = branch != null || (!initiallyPositioned && !state.error && !newChatEntry) ||
+        (messages.isEmpty() && state.loading)
     val entering = switching && showCover && !(cover.currentState && cover.isIdle)
     AnsweringHapticEffect(
         active = uncovered && !switching && !stopping && state.isAnsweringForHaptics(streaming),
@@ -258,7 +262,20 @@ internal fun RemoteConversation(
         onRegenerationTransitionFinished = replacements::complete,
         onAnimatedScrollFinished = vm::completeAnimatedScroll)
     val renderMessages = rememberScrollIsolatedMessages(owner, messageState, scroll.listState,
-        bypassScrollIsolation = scroll.absoluteBottomScrollPhase.isActive || scroll.streamingTailController.isAutoFollowing)
+        bypassScrollIsolation = switching || scroll.absoluteBottomScrollPhase.isActive || scroll.streamingTailController.isAutoFollowing)
+    LaunchedEffect(owner, branch, entering) {
+        val request = branch ?: return@LaunchedEffect
+        if (entering) return@LaunchedEffect
+        branches.acknowledgeCover(request.id)
+        if (!request.readyForUi) return@LaunchedEffect
+        var settled = false
+        try {
+            settled = scroll.settleCoveredTransition(renderMessages, request.targetMessageId,
+                scrollToTarget = request.targetMessageId != null, scrollToAbsoluteBottom = false)
+        } finally {
+            branches.finish(request.id, settled)
+        }
+    }
     var initialLeadingSpace by remember(owner) { mutableStateOf<Int?>(null) }
     val leadingSpace = initialLeadingSpace ?: messageListPageLeadingSpacing(renderMessages.value.firstOrNull())
     SideEffect { if (initialLeadingSpace == null && renderMessages.value.isNotEmpty()) initialLeadingSpace = leadingSpace }
@@ -497,7 +514,11 @@ internal fun RemoteConversation(
                     onExpand = { expanded = true }, onCollapse = { expanded = false },
                     inputModifier = pasteModifier,
                     statusContent = {
-                        ComposerStatusColumn(state.queued, { it.id }) { QueuedMessageRow(text = it.text) }
+                        key(owner) {
+                            ComposerStatusColumn(state.queued, { it.id }) {
+                                QueuedMessageRow(text = it.text, attachmentCount = it.attachmentCount)
+                            }
+                        }
                     },
                     attachmentContent = {
                         if (attachments.isNotEmpty()) AttachmentPreviewRow(

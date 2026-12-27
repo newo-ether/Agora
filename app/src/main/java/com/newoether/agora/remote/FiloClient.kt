@@ -473,6 +473,10 @@ internal class FiloClient(
         ).also {
             require(it.accepted && (action == "fork") == !it.sessionId.isNullOrBlank() && it.sessionId != id &&
                 (action == "regenerate" || action == "edit") == !it.turnId.isNullOrBlank())
+            it.targetMessageId?.let { target ->
+                require((action == "next" || action == "previous") && target.isNotBlank() &&
+                    target.length <= 512 && target != grant.messageId)
+            }
         }
     }
 
