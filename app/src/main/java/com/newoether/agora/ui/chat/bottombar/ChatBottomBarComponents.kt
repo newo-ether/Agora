@@ -287,7 +287,10 @@ internal fun ComposerContextIndicator(
     onDismissRequest: () -> Unit,
 ) {
     val motionPolicy = LocalAgoraMotionPolicy.current
-    val available = estimatedTokens != null && tokenBudget != null
+    // Some native sessions report the last prompt occupancy without a model limit.
+    // Keep the count readable without drawing a percentage for an unknown window.
+    val hasWindow = tokenBudget != null && tokenBudget > 0
+    val available = estimatedTokens != null && estimatedTokens >= 0 && (hasWindow || !showBreakdown)
     val overCompactThreshold = showBreakdown && estimatedTokens != null && tokenBudget != null &&
         contextUsageExceedsCompactThreshold(estimatedTokens, tokenBudget, compactThresholdPercent)
     val contextProgressColor = if (overCompactThreshold) {
@@ -303,12 +306,12 @@ internal fun ComposerContextIndicator(
         label = "contextProgress",
     )
     val title = stringResource(R.string.context_title)
-    val usage = if (estimatedTokens != null && tokenBudget != null) stringResource(
+    val usage = if (estimatedTokens != null && available) stringResource(
         R.string.context_usage_messages,
         ContextBudget.compactLabel(estimatedTokens),
-        ContextBudget.compactLabel(tokenBudget),
+        tokenBudget?.takeIf { hasWindow }?.let { ContextBudget.compactLabel(it) } ?: "—",
     ) else stringResource(R.string.unknown)
-    val usagePercent = if (estimatedTokens != null && tokenBudget != null) {
+    val usagePercent = if (estimatedTokens != null && tokenBudget != null && hasWindow) {
         java.text.NumberFormat.getPercentInstance().format(contextUsagePercent(estimatedTokens, tokenBudget) / 100.0)
     } else {
         null
@@ -347,7 +350,7 @@ internal fun ComposerContextIndicator(
                         Text(text = usagePercent, style = MaterialTheme.typography.titleSmall)
                     }
                 }
-                ContextCompositionBar(
+                if (usagePercent != null) ContextCompositionBar(
                     systemPromptTokens = systemPromptTokens,
                     toolTokens = toolTokens,
                     messageTokens = (
