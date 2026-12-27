@@ -611,6 +611,14 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         row.assertDoesNotExist()
         compose.onNodeWithTag("remote-welcome-device").assertTextEquals("Computer")
         compose.onNode(hasSetTextAction()).assertIsFocused()
+        // The draft owns the same plus slot even while its model catalog refreshes.
+        compose.runOnIdle { state = state.copy(models = emptyList(), modelsLoading = true) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithContentDescription(text(R.string.new_chat)).assertIsDisplayed().assertIsEnabled().performClick()
+        compose.mainClock.advanceTimeByFrame()
+        verify(exactly = 1) { vm.newSession() }
+        assertEquals(composer, compose.onNode(hasSetTextAction()).fetchSemanticsNode().id)
+        compose.onNode(hasSetTextAction()).assertIsFocused()
         verify(exactly = 0) { vm.observeMessage("device/draft", "old") }
         verify(exactly = 0) { vm.send() }
     }

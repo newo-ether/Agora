@@ -358,8 +358,9 @@ internal fun RemoteConversation(
                 onSearchPrevious = { if (interaction.previousSearchMatch()) haptics.selection() },
                 onSearchNext = { if (interaction.nextSearchMatch()) haptics.selection() },
                 onSearchDismiss = { interaction.dismissSearch(); focusManager.clearFocus() },
-                onNavigateBack = onBack, onOpenDrawer = onBack, onSystemPromptClick = {}, onNewChat = vm::newSession,
-                newChatEnabled = active && !state.controlling, showNewChat = !state.isDraft && state.canCreate,
+                onNavigateBack = onBack, onOpenDrawer = onBack, onSystemPromptClick = {},
+                onNewChat = { if (!state.isDraft) vm.newSession() },
+                newChatEnabled = active && !state.controlling, showNewChat = state.isDraft || state.canCreate,
                 navigationEnabled = active && !switching && messages.isNotEmpty(),
                 onNavigationClick = { navigation.indexOpen = true },
                 moreMenuContent = { dismiss ->
