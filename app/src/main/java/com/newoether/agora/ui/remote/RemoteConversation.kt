@@ -356,7 +356,9 @@ internal fun RemoteConversation(
                 totalTokens = state.runtime?.contextTokens ?: 0,
                 contextTokenBudget = state.runtime?.contextWindow ?: 0,
                 contextAvailable = contextAvailable,
-                subtitle = stringResource(remoteConnectionStatusLabel(connectionStatus)),
+                subtitle = if (state.selectedAdapter.id == "opencode-admin")
+                    stringResource(R.string.remote_admin_status, stringResource(remoteConnectionStatusLabel(connectionStatus)))
+                else stringResource(remoteConnectionStatusLabel(connectionStatus)),
                 subtitleLeading = { RemoteStatusDot(connectionStatus) },
                 searchActive = interaction.searchActive, searchQuery = interaction.searchQuery,
                 searchMatchIndex = interaction.searchMatchIndex, searchMatchCount = interaction.searchMatches.size,

@@ -14,6 +14,7 @@ internal fun remoteSourceName(source: RemoteAdapter): String = stringResource(re
 internal fun remoteSourceNameRes(id: String): Int = when (id) {
     "agora-desktop" -> R.string.remote_source_agora
     "opencode" -> R.string.remote_source_opencode
+    "opencode-admin" -> R.string.remote_source_opencode_admin
     "deepseek-harness", "deepseek-desktop", "deepseek-service" -> R.string.remote_source_deepseek
     "opencode-desktop" -> R.string.remote_source_opencode_desktop
     "antigravity-desktop" -> R.string.remote_source_antigravity_desktop

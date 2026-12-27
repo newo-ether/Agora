@@ -71,6 +71,8 @@ class FiloAdapterDiscoveryTest {
         runBlocking {
             val all = RemoteSource.entries.map { RemoteAdapter(it.id, it.family, it.origin, "connected") }
             val original = all.take(4)
+            val openCode = all.filter { it.family == "opencode" && it.origin == "cli" }
+            assertEquals(setOf("opencode", "opencode-admin"), openCode.map { it.id }.toSet())
             fun info(sources: List<RemoteAdapter>, legacy: List<RemoteAdapter>, version: Int = 2) =
                 """{"protocolVersion":2,"extensions":{"multiAdapter":1,"sourceCatalog":$version},"adapters":${Json.encodeToString(legacy)},"sources":${Json.encodeToString(sources)}}"""
             val firstCatalog = all.filter { RemoteSource.find(it.id)?.catalog == 1 }

@@ -355,7 +355,7 @@ class FiloClientTest {
                 desktop = payload
                 assertEquals("Desktop payload: $payload", expected, client.connect())
             }
-            assertEquals(List(cases.size) { "GET /v1/info?sourceCatalog=2&serviceInstances=1" }, requests)
+            assertEquals(List(cases.size) { "GET /v1/info?sourceCatalog=2&serviceInstances=1&elevatedTerminals=1" }, requests)
         } finally { server.stop(0) }
     }
 

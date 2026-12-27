@@ -554,6 +554,7 @@ internal class FiloClient(
                 if (path == "v1/info") {
                     addQueryParameter("sourceCatalog", "2")
                     addQueryParameter("serviceInstances", "1")
+                    addQueryParameter("elevatedTerminals", "1")
                 }
                 if (includeActivity) addQueryParameter("includeActivity", "true")
                 statusIds?.let { addQueryParameter("ids", it) }

@@ -9,6 +9,7 @@ internal enum class RemoteSource(val id: String, val family: String, val origin:
     CLAUDE_DESKTOP("claude-desktop", "claude", "desktop", true),
     AGORA("agora-desktop", "agora", "desktop"),
     OPENCODE("opencode", "opencode", "cli"),
+    OPENCODE_ADMIN("opencode-admin", "opencode", "cli", catalog = 2),
     DEEPSEEK("deepseek-harness", "deepseek", "cli"),
     OPENCODE_DESKTOP("opencode-desktop", "opencode", "desktop", catalog = 2),
     DEEPSEEK_SERVICE("deepseek-service", "deepseek", "service", catalog = 2),

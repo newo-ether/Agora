@@ -120,11 +120,16 @@ stay bound to their original owner. No automatic POST retry or input replay is a
 Protocol 2 uses the shared authenticated encrypted channel and an explicit service address.
 Legacy `/v1/*` remains the fixed Codex Desktop projection. Negotiated `extensions.multiAdapter=1`
 adds at most four installed source descriptors and `/v1/adapters/{adapterId}/...` routes.
-Request `GET /v1/info?sourceCatalog=2` over the same encrypted connection. A host can
+Request `GET /v1/info?sourceCatalog=2&serviceInstances=1&elevatedTerminals=1` over the same encrypted connection. A host can
 return its original four descriptors alone, `sourceCatalog=1` for the seven initial
-identities, or `sourceCatalog=2` for up to eleven. The latter adds OpenCode Desktop,
-DeepSeek Harness and both Antigravity clients. Current setup advertises at most
-ten entries. `opencode` identifies the live terminal. DeepSeek Harness uses
+identities, or `sourceCatalog=2` for the expanded selection. A current installation
+advertises up to twelve distinct integrations. `opencode` identifies a regular
+live terminal. Windows can additionally enable `opencode-admin` for a selected
+account's elevated live terminals, including SSH. Give that source an explicit
+administrator label and its own access bindings, notifications and selection.
+Preserve native prompts. Never infer an administrator grant from an ordinary
+terminal, a saved session or the native server. Keep new chat and filesystem
+transfers unavailable on this route. DeepSeek Harness uses
 `deepseek-desktop` for both native interfaces. A previous service can still
 advertise `deepseek-harness` with a restricted grant. Show a single available
 chip without ever transferring a binding between the two. When DeepSeek Harness
