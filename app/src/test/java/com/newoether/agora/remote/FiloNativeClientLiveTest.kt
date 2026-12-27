@@ -92,7 +92,8 @@ class FiloNativeClientLiveTest {
             }
         }
         if (System.getenv("FILO_TEST_NATIVE_DECLINE") == "1") {
-            require(owner == "claude-code" && System.getenv("FILO_TEST_NATIVE_DISPOSABLE") == "1")
+            require(owner in listOf("claude-code", "claude-desktop") &&
+                System.getenv("FILO_TEST_NATIVE_DISPOSABLE") == "1")
             val pending = withTimeout(55_000L) {
                 var current = page
                 while (current.runtime?.question == null) {
@@ -102,8 +103,15 @@ class FiloNativeClientLiveTest {
                 current
             }
             val request = requireNotNull(pending.runtime?.question)
-            assertEquals("fileChange", request.approval)
-            require("FILO_INTEROP_DECLINE" in request.questions.single().question)
+            val description = request.questions.single().question
+            if (owner == "claude-desktop") {
+                assertEquals("commandExecution", request.approval)
+                require(description.lines().take(2) == listOf("Bash", "python3 -V"))
+                require("FILO_INTEROP_DECLINE" in pending.messages.last { it.role == "user" }.text)
+            } else {
+                assertEquals("fileChange", request.approval)
+                require("FILO_INTEROP_DECLINE" in description)
+            }
             assertTrue(pending.runtime!!.hasAnswerTarget())
             assertTrue(requireNotNull(pending.access).capabilities.controlsFor(owner).answer)
             assertEquals(request.id, client.statuses(listOf(row.id)).single().requestId)
