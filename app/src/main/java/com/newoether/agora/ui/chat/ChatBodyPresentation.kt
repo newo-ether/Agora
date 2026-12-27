@@ -185,9 +185,11 @@ internal fun ChatSwitchingOverlay(
     topBarHeight: Dp,
     bottomBarHeight: Dp,
     animateInitialAppearance: Boolean = false,
+    appearance: MutableTransitionState<Boolean> = remember {
+        MutableTransitionState(isSwitching && !isTransitioningToNewChat && !animateInitialAppearance)
+    },
 ) {
     val visible = isSwitching && !isTransitioningToNewChat
-    val appearance = remember { MutableTransitionState(visible && !animateInitialAppearance) }
     SideEffect { appearance.targetState = visible }
     AnimatedVisibility(
         visibleState = appearance,

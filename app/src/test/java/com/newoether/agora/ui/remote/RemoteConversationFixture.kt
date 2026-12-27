@@ -1,0 +1,61 @@
+package com.newoether.agora.ui.remote
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createComposeRule
+import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.model.ThinkingSegmentDisplayModes
+import com.newoether.agora.model.ToolCallDisplayModes
+import com.newoether.agora.remote.*
+import com.newoether.agora.ui.common.AgoraHaptics
+import com.newoether.agora.ui.common.LocalAgoraHaptics
+import com.newoether.agora.viewmodel.AnimatedScrollRequest
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Rule
+import org.robolectric.RuntimeEnvironment
+
+internal abstract class RemoteConversationFixture {
+    @get:Rule val compose = createComposeRule()
+    protected var state by mutableStateOf(RemoteState(
+        restoring = false, deviceId = "device",
+        devices = listOf(RemoteDevice("device", "Computer", "http://computer", RemoteDeviceStatus.CONNECTED,
+            desktopStatus = RemoteDeviceStatus.CONNECTED)),
+        session = RemoteSession("draft", "", "", 0), draftSessionId = "draft",
+        drafts = mapOf("device/draft" to "Unsent draft"),
+    ))
+    protected val vmState = MutableStateFlow(state)
+    protected val vm = mockk<RemoteViewModel>(relaxed = true)
+    protected val settings = mockk<SettingsRepository>(relaxed = true)
+    protected fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id)
+
+    protected val capsuleMode = MutableStateFlow("grouped")
+    protected val feedback = mockk<AgoraHaptics>(relaxed = true)
+
+    protected fun show(withNavigation: Boolean = false) {
+        vmState.value = state
+        every { vm.state } answers { vmState.apply { if (!withNavigation) value = state } }
+        every { vm.animatedScrollRequest } returns MutableStateFlow<AnimatedScrollRequest?>(null)
+        every { settings.blurEffectsEnabled } returns MutableStateFlow(false)
+        every { settings.amoledEnabled } returns MutableStateFlow(false)
+        every { settings.parseInlineDollarMath } returns MutableStateFlow(false)
+        every { settings.stickToBottom } returns MutableStateFlow(true)
+        every { settings.messageNavigation } returns MutableStateFlow(true)
+        every { settings.autoWrapCodeBlocks } returns MutableStateFlow(true)
+        every { settings.toolCallDisplayMode } returns MutableStateFlow(ToolCallDisplayModes.DEFAULT)
+        every { settings.thinkingSegmentDisplayMode } returns MutableStateFlow(ThinkingSegmentDisplayModes.DEFAULT)
+        every { settings.autoExpandActiveGroup } returns MutableStateFlow(true)
+        every { settings.subagentCapsuleDisplayMode } returns capsuleMode
+        compose.setContent {
+            MaterialTheme {
+                androidx.compose.runtime.CompositionLocalProvider(LocalAgoraHaptics provides feedback) {
+                    if (withNavigation) RemoteScreen(vm, settings, true, {}, { _, _ -> })
+                    else RemoteConversation(state, vm, settings, true, {}, { _, _ -> })
+                }
+            }
+        }
+    }
+}

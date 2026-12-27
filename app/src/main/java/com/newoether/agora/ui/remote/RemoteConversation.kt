@@ -7,6 +7,7 @@ import com.newoether.agora.ui.chat.message.rememberRemotePlayback
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,13 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -63,25 +61,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.AgoraExposedDropdownMenu
 
-// newSession clears the live message groups immediately. Keep the last displayed rows
-// and their original hydration bindings only for the lifetime of the outgoing list.
-private class RemoteHistoryFrame(
-    val owner: String,
-    val rows: List<ChatMessage>,
-    val messages: List<ChatMessage>,
-    val scroll: ChatScrollCoordinator,
-    val navigation: MessageNavigation,
-    val interaction: ConversationInteractionProjection,
-    val streaming: ChatMessage?,
-    val loading: Boolean,
-    val switching: Boolean,
-    val leadingSpace: Int,
-    val messageInset: Dp,
-    val observe: (String) -> Flow<ChatMessage?>,
-    val initialMessage: (String) -> ChatMessage?,
-    val loadToolImage: suspend (String, String) -> ToolImageAttachment,
-)
-
 internal fun RemoteState.isAnsweringForHaptics(body: ChatMessage?): Boolean {
     val live = runtime ?: return false
     val tail = messageGroups.lastOrNull()?.stub ?: return false
@@ -89,12 +68,6 @@ internal fun RemoteState.isAnsweringForHaptics(body: ChatMessage?): Boolean {
         !live.compacting && live.question == null && live.activeTurnId != null &&
         tail.runId == live.activeTurnId && tail.status == MessageStatus.SENDING &&
         body != null && body.id == tail.id && body.runId == tail.runId && body.isAnsweringForHaptics()
-}
-
-private val exitingContent = Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -272,6 +245,11 @@ internal fun RemoteConversation(
     val topBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
     var initiallyPositioned by remember(owner) { mutableStateOf(state.isDraft) }
     val switching = !initiallyPositioned
+    // One cover belongs to the mounted chat, even when the first page replaces a
+    // provisional child identity with a canonical access grant during the fade.
+    val cover = remember { MutableTransitionState(false) }
+    val showCover = switching && !state.error && !newChatEntry || messages.isEmpty() && state.loading
+    val entering = switching && showCover && !(cover.currentState && cover.isIdle)
     AnsweringHapticEffect(
         active = uncovered && !switching && !stopping && state.isAnsweringForHaptics(streaming),
         haptics = haptics,
@@ -312,8 +290,8 @@ internal fun RemoteConversation(
         }
     }
     val currentHistoryBoundary = rememberUpdatedState(atHistoryBoundary)
-    LaunchedEffect(owner, state.hydrationEnabled) {
-        if (state.hydrationEnabled && !initiallyPositioned) {
+    LaunchedEffect(owner, state.hydrationEnabled, entering) {
+        if (state.hydrationEnabled && !initiallyPositioned && !entering) {
             // Measure the actual collapsed rows under the switching cover. Only when
             // both ends fit, admit one bounded batch before revealing the conversation.
             var settled = scroll.settleOpenedConversation(messageState)
@@ -401,26 +379,21 @@ internal fun RemoteConversation(
                     label = "RemoteChatContent",
                 ) { (draft, _) ->
                     if (!draft) {
-                        var lastFrame by remember { mutableStateOf<RemoteHistoryFrame?>(null) }
-                        val frame = if (state.isDraft) {
-                            lastFrame ?: return@AnimatedContent
-                        } else {
-                            val current = RemoteHistoryFrame(
-                                owner, renderMessages.value, messages, scroll, navigation, interaction,
+                        val frame = rememberRemoteHistoryFrame(state.isDraft || entering) {
+                            RemoteHistoryFrame(
+                                owner, payloadOwner, renderMessages.value, messages, scroll, navigation, interaction,
                                 streaming, generationVisible, switching, leadingSpace, messageInset,
                                 observe, initialMessage, loadToolImage,
                             )
-                            SideEffect { lastFrame = current }
-                            current
-                        }
+                        } ?: return@AnimatedContent
                         val search = frame.interaction
-                        val historyModifier = if (state.isDraft) exitingContent else Modifier
+                        val historyModifier = if (state.isDraft || entering) exitingContent else Modifier
                         CompositionLocalProvider(com.newoether.agora.ui.chat.message.LocalToolImageLoader provides frame.loadToolImage,
                             LocalRemotePlayback provides playback,
                             com.newoether.agora.ui.chat.message.LocalRemoteFileLoader provides { file, dir, progress ->
-                                vm.files.load(payloadOwner, file, dir, progress)
+                                vm.files.load(frame.payloadOwner, file, dir, progress)
                             },
-                            com.newoether.agora.ui.chat.message.LocalToolDetailLoader provides { vm.loadToolDetail(payloadOwner, it) }) {
+                            com.newoether.agora.ui.chat.message.LocalToolDetailLoader provides { vm.loadToolDetail(frame.payloadOwner, it) }) {
                             MessageList(messages = StableMessageList(frame.rows), allMessages = StableMessageList(frame.messages),
                                 authoritativeMessages = StableMessageList(frame.messages), conversationId = frame.owner,
                                 state = frame.scroll.listState, overscrollEffect = historyOverscroll, onMediaClick = onMediaClick,
@@ -499,16 +472,13 @@ internal fun RemoteConversation(
                     scroll.requestAbsoluteBottomScroll()
                 }
 
-                key(owner) {
-                    ChatSwitchingOverlay(
-                        isSwitching = (switching && !state.error && !newChatEntry) ||
-                            (messages.isEmpty() && state.loading),
-                        isTransitioningToNewChat = false,
-                        topBarHeight = topBarHeight,
-                        bottomBarHeight = barHeight,
-                        animateInitialAppearance = true,
-                    )
-                }
+                ChatSwitchingOverlay(
+                    isSwitching = showCover,
+                    isTransitioningToNewChat = false,
+                    topBarHeight = topBarHeight,
+                    bottomBarHeight = barHeight,
+                    appearance = cover,
+                )
             }
         }
         MarkdownAudioOverlayHost(hidden = expanded, remotePlayer = playback.audio)

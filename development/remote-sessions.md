@@ -520,6 +520,10 @@ loaded-history recovery and ordinary settings changes do not restart it. The cov
 visible enter/loading/exit lifetime, as required by application-ui.md; a background alone is not
 enough. No Remote-wide cover, separate interception layer, or loading cover for ordinary settings
 changes/generation is allowed. Devices/Sessions retain their own behavior.
+Parent, child and sibling changes reuse one mounted cover across the initial access grant,
+including fast responses and superseding selections. Retain the old list with its own
+payload bindings during fade-in. Replace and settle the incoming list under full opacity.
+Only the latest selection can reveal it or confirm completion.
 
 The native active turn plus native user acknowledgement drives streaming presentation.
 Never create the assistant dot before input exists. Appended SSE snapshot text supplies
