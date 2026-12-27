@@ -5,6 +5,7 @@ import com.newoether.agora.model.ConversationCommand
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.RunEffect
+import com.newoether.agora.model.RunState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -12,6 +13,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -56,8 +58,7 @@ class ConversationGenerationStateTest {
         assertTrue(state.generating.value)
         assertTrue(state.isLoading.value)
         assertTrue(state.stopping.value)
-        active.unwind.complete(Unit)
-        active.job.join()
+        active.unwindBeforeFinalization()
         assertTrue(state.generating.value)
         assertTrue(state.stopping.value)
         assertEquals(
@@ -98,8 +99,7 @@ class ConversationGenerationStateTest {
         val state = active.state
 
         val stopped = state.stop()
-        active.unwind.complete(Unit)
-        active.job.join()
+        active.unwindBeforeFinalization()
 
         assertEquals(
             ConversationGenerationState.StopFinalizationOutcome.FAILED,
@@ -115,8 +115,7 @@ class ConversationGenerationStateTest {
         val active = activeStateWithStreamingMessage()
         val state = active.state
         val first = state.stop()
-        active.unwind.complete(Unit)
-        active.job.join()
+        active.unwindBeforeFinalization()
 
         assertEquals(
             ConversationGenerationState.StopFinalizationOutcome.FAILED,
@@ -386,7 +385,14 @@ class ConversationGenerationStateTest {
 
     @Test
     fun boundJobCompletionWithoutTerminalResultRemainsOccupiedForStopRecovery() = runBlocking {
-        val state = ConversationGenerationState("conversation", reclaimQueuedAttachments = {})
+        val coroutineSettled = CompletableDeferred<Unit>()
+        val state = ConversationGenerationState(
+            "conversation",
+            onRunStateChanged = { _, _, next ->
+                if (next is RunState.Active && next.coroutineSettled) coroutineSettled.complete(Unit)
+            },
+            reclaimQueuedAttachments = {},
+        )
         val token = state.acquireForSend()!!
         state.bindRun(token, "run")
         val released = CompletableDeferred<Unit>()
@@ -403,6 +409,7 @@ class ConversationGenerationStateTest {
 
         job.cancel()
         job.join()
+        withTimeout(5_000) { coroutineSettled.await() }
         assertFalse(released.isCompleted)
         assertTrue(state.generating.value)
 
@@ -461,8 +468,7 @@ class ConversationGenerationStateTest {
         state.onQueueDrainRequested = { settledCount += 1 }
 
         val stopped = state.stop()
-        active.unwind.complete(Unit)
-        active.job.join()
+        active.unwindBeforeFinalization()
         // Coroutine unwound first, so it must not have settled anything on its own.
         assertEquals(0, settledCount)
 
@@ -709,20 +715,31 @@ class ConversationGenerationStateTest {
         assertTrue(state.consumeQueueDrainPermission())
     }
 
-    private fun activeStateWithStreamingMessage(): ActiveGeneration {
-        val state = ConversationGenerationState("conversation", reclaimQueuedAttachments = {})
+    private suspend fun activeStateWithStreamingMessage(): ActiveGeneration {
+        val started = CompletableDeferred<Unit>()
+        val coroutineSettled = CompletableDeferred<Unit>()
+        val state = ConversationGenerationState(
+            "conversation",
+            onRunStateChanged = { _, _, next ->
+                if (next is RunState.Stopping && next.coroutineSettled) coroutineSettled.complete(Unit)
+            },
+            reclaimQueuedAttachments = {},
+        )
         val token = state.acquireForSend()!!
         state.bindRun(token, "run")
         val unwind = CompletableDeferred<Unit>()
         val job = checkNotNull(
             state.launchGenerationJob(token) {
                 try {
+                    started.complete(Unit)
                     awaitCancellation()
                 } finally {
                     withContext(NonCancellable) { unwind.await() }
                 }
             }
         )
+        // An unstarted, cancelled Job would skip the finally block and its unwind gate.
+        withTimeout(5_000) { started.await() }
         state.streamUpdate(
             token,
             ChatMessage(
@@ -732,13 +749,20 @@ class ConversationGenerationStateTest {
                 status = MessageStatus.SENDING,
             )
         )
-        return ActiveGeneration(state, token, job, unwind)
+        return ActiveGeneration(state, job, unwind, coroutineSettled)
     }
 
     private data class ActiveGeneration(
         val state: ConversationGenerationState,
-        val token: Long,
         val job: Job,
         val unwind: CompletableDeferred<Unit>,
-    )
+        val coroutineSettled: CompletableDeferred<Unit>,
+    ) {
+        // join() waits for the Job, but the completion hook submits a separate mailbox command.
+        suspend fun unwindBeforeFinalization() = withTimeout(5_000) {
+            unwind.complete(Unit)
+            job.join()
+            coroutineSettled.await()
+        }
+    }
 }
