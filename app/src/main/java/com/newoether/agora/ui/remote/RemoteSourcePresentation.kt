@@ -59,4 +59,4 @@ internal fun List<RemoteAdapter>.visibleRemoteInstances(selectedId: String): Lis
 
 @StringRes
 internal fun remoteInstanceNameRes(id: String) = if (id == "deepseek-service")
-    R.string.remote_instance_dsh_service else R.string.remote_instance_user_apps
+    R.string.remote_instance_dsh_service else R.string.remote_instance_dsh_app

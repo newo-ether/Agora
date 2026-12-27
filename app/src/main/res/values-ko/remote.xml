@@ -55,6 +55,6 @@
     <string name="remote_settings_pending_request">다음 네이티브 요청에서 설정 확인 대기 중</string>
     <string name="remote_settings_confirmed_request">네이티브 요청에서 설정 확인됨</string>
     <string name="remote_settings_failed_request">설정 불일치 · 실제 모델: %1$s · 사고 수준: %2$s</string>
-    <string name="remote_instance_user_apps">사용자 앱</string>
-    <string name="remote_instance_dsh_service">dsh · LocalSystem</string>
+    <string name="remote_instance_dsh_app">DSH App</string>
+    <string name="remote_instance_dsh_service">DSH Service</string>
 </resources>

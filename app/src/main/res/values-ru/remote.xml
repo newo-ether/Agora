@@ -55,6 +55,6 @@
     <string name="remote_settings_pending_request">Настройки ожидают следующего нативного запроса</string>
     <string name="remote_settings_confirmed_request">Настройки подтверждены нативным запросом</string>
     <string name="remote_settings_failed_request">Настройки отличаются · фактическая модель: %1$s · глубина: %2$s</string>
-    <string name="remote_instance_user_apps">Приложения пользователя</string>
-    <string name="remote_instance_dsh_service">dsh · LocalSystem</string>
+    <string name="remote_instance_dsh_app">DSH App</string>
+    <string name="remote_instance_dsh_service">DSH Service</string>
 </resources>

@@ -55,6 +55,6 @@
     <string name="remote_settings_pending_request">Einstellungen warten auf die nächste native Anfrage</string>
     <string name="remote_settings_confirmed_request">Einstellungen durch native Anfrage bestätigt</string>
     <string name="remote_settings_failed_request">Einstellungen weichen ab · tatsächliches Modell: %1$s · Denktiefe: %2$s</string>
-    <string name="remote_instance_user_apps">Benutzer-Apps</string>
-    <string name="remote_instance_dsh_service">dsh · LocalSystem</string>
+    <string name="remote_instance_dsh_app">DSH App</string>
+    <string name="remote_instance_dsh_service">DSH Service</string>
 </resources>

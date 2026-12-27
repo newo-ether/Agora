@@ -55,6 +55,6 @@
     <string name="remote_settings_pending_request">设置待下一轮原生请求确认</string>
     <string name="remote_settings_confirmed_request">设置已由原生请求确认</string>
     <string name="remote_settings_failed_request">设置不符 · 实际模型：%1$s · 思考深度：%2$s</string>
-    <string name="remote_instance_user_apps">用户应用</string>
-    <string name="remote_instance_dsh_service">dsh · LocalSystem</string>
+    <string name="remote_instance_dsh_app">DSH App</string>
+    <string name="remote_instance_dsh_service">DSH Service</string>
 </resources>

@@ -97,6 +97,8 @@ class RemoteSourcePresentationTest {
         compose.onNodeWithTag("remote-agent-chip-deepseek-desktop").performClick()
         compose.onNodeWithText("DeepSeek Harness").assertExists()
         compose.onNodeWithTag("remote-instance-deepseek-desktop").assertIsSelected()
+        compose.onNodeWithText("DSH App").assertExists()
+        compose.onNodeWithText("DSH Service").assertExists()
         compose.onNodeWithTag("remote-instance-deepseek-service").performClick().assertIsSelected()
         assertEquals(service.id, selected)
         compose.runOnIdle { sources = listOf(service.copy(state = "disconnected"), app, desktop) }
@@ -107,7 +109,8 @@ class RemoteSourcePresentationTest {
         compose.runOnIdle { sources = listOf(app, desktop) }
         compose.onNodeWithTag("remote-instance-deepseek-desktop").assertDoesNotExist()
         compose.runOnIdle { sources = listOf(service); selected = service.id }
-        compose.onNodeWithText("dsh · LocalSystem").assertExists()
+        compose.onNodeWithText("DSH Service").assertExists()
+        compose.onNodeWithText("DSH App").assertDoesNotExist()
     }
 
     @Test fun fourInstalledChipsExposeIndependentStatusesAndHideOnlyRemovedSources() {
