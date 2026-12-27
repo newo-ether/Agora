@@ -397,7 +397,6 @@
     <string name="web_search_kagi_desc">Premium-Such-API mit personalisierten Ergebnissen. Nutzungsabhängige Abrechnung.</string>
     <string name="web_search_kagi_key">Kagi-Search-API-Schlüssel</string>
     <string name="web_search_kagi_key_hint">API-Schlüssel von kagi.com/api/keys</string>
-    <string name="context_capacity_only">— / %1$s Tokens</string>
     <string name="context_title">Kontext</string>
     <string name="context_desc">Kontextverwaltung</string>
     <string name="context_compact">Kontextkomprimierung</string>

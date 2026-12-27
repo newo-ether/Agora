@@ -337,7 +337,6 @@
     <string name="delete_compact_message_title">刪除壓縮訊息？</string>
     <string name="delete_compact_message_confirm">只會刪除此壓縮訊息。</string>
     <string name="recompact">重新壓縮</string>
-    <string name="context_capacity_only">— / %1$s tokens</string>
     <string name="context_title">上下文</string>
     <string name="context_desc">上下文管理</string>
     <string name="context_compact">內容壓縮</string>

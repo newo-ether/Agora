@@ -135,7 +135,13 @@ internal fun RemoteConversation(
     val panels = remember(state.accessOwner, state.selectedModel, editor != null) { RemoteComposerPanels() }
     val uncovered = active && chatWindow.isWindowFocused && activeMenu == null && !showPermissions && !panels.visible
     val visibleHaptics by rememberUpdatedState(haptics.takeIf { uncovered })
+    val contextAvailable = state.runtime?.let {
+        it.contextTokens != null && it.contextTokens >= 0 && it.contextWindow != null && it.contextWindow > 0
+    } == true
     val breakdown = state.runtime?.breakdown()
+    LaunchedEffect(contextAvailable) {
+        if (!contextAvailable && activeMenu == "context") activeMenu = null
+    }
     LaunchedEffect(state.canChooseModel) {
         if (!state.canChooseModel && activeMenu == "model") activeMenu = null
     }
@@ -349,7 +355,7 @@ internal fun RemoteConversation(
                 currentConversationId = session.id, currentConversationTitle = session.displayTitle(stringResource(R.string.new_chat)),
                 totalTokens = state.runtime?.contextTokens ?: 0,
                 contextTokenBudget = state.runtime?.contextWindow ?: 0,
-                contextAvailable = state.runtime?.contextTokens != null && state.runtime?.contextWindow != null,
+                contextAvailable = contextAvailable,
                 subtitle = stringResource(remoteConnectionStatusLabel(connectionStatus)),
                 subtitleLeading = { RemoteStatusDot(connectionStatus) },
                 searchActive = interaction.searchActive, searchQuery = interaction.searchQuery,
@@ -599,7 +605,7 @@ internal fun RemoteConversation(
                                     }
                                 },
                             )
-                            ComposerContextIndicator(
+                            if (contextAvailable) ComposerContextIndicator(
                                 estimatedTokens = state.runtime?.contextTokens, tokenBudget = state.runtime?.contextWindow,
                                 systemPromptTokens = breakdown?.systemTokens ?: 0,
                                 toolTokens = breakdown?.toolTokens ?: 0,

@@ -120,42 +120,6 @@ class ContextCompositionBarTest {
         }
     }
 
-    @Test fun remoteUsageWithoutCapacityCanBeReadWithoutAPercentageOrBar() {
-        var open by mutableStateOf(false)
-        var capacity by mutableStateOf<Int?>(null)
-        compose.setContent {
-            MaterialTheme {
-                ComposerContextIndicator(5610, capacity, showBreakdown = false,
-                    expanded = open, onClick = { open = true }, onDismissRequest = { open = false })
-            }
-        }
-        val used = com.newoether.agora.model.ContextBudget.compactLabel(5610)
-        compose.onNodeWithContentDescription(resources.getString(R.string.context_title)).assertIsEnabled().performClick()
-        compose.onNodeWithText(resources.getString(R.string.context_usage_messages, used, "—")).assertIsDisplayed()
-        compose.onNodeWithText(resources.getString(R.string.context_part_used)).assertDoesNotExist()
-        compose.onNodeWithText("%", substring = true).assertDoesNotExist()
-        compose.runOnIdle { capacity = 100_000 }
-        compose.onNodeWithText(resources.getString(R.string.context_part_used)).assertIsDisplayed()
-    }
-
-    @Test fun interruptedRemoteRequestReportsOnlyTheWindowUntilUsageArrives() {
-        var open by mutableStateOf(false)
-        var count by mutableStateOf<Int?>(null)
-        compose.setContent {
-            MaterialTheme {
-                ComposerContextIndicator(count, 1_048_576, showBreakdown = false,
-                    expanded = open, onClick = { open = true }, onDismissRequest = { open = false })
-            }
-        }
-        compose.onNodeWithContentDescription(resources.getString(R.string.context_title)).assertIsEnabled().performClick()
-        compose.onNodeWithText(resources.getString(R.string.context_capacity_only, "1M")).assertIsDisplayed()
-        compose.onNodeWithText(resources.getString(R.string.context_part_used)).assertDoesNotExist()
-        compose.onNodeWithText("%", substring = true).assertDoesNotExist()
-        compose.runOnIdle { count = 0 }
-        compose.onNodeWithText(resources.getString(R.string.context_usage_messages, "0", "1M")).assertIsDisplayed()
-        compose.onNodeWithText(resources.getString(R.string.context_part_used)).assertIsDisplayed()
-    }
-
     @Test fun unknownTelemetryCannotOpenOrFabricateUsage() {
         compose.setContent {
             MaterialTheme {

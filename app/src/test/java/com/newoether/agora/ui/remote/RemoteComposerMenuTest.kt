@@ -118,6 +118,30 @@ internal class RemoteComposerMenuTest : RemoteConversationFixture() {
         item(R.string.context_part_system).assertDoesNotExist()
     }
 
+    @Test fun incompleteContextHasNoAnchorAndRestoringUsageNeverReopensADismissedPopup() {
+        setupChat()
+        val complete = requireNotNull(state.runtime).copy(contextBreakdown = null, contextWindow = 1_048_576)
+        state = state.copy(runtime = complete.copy(contextTokens = null))
+        show()
+        val anchor = compose.onNodeWithContentDescription(text(R.string.context_title))
+        anchor.assertDoesNotExist()
+        compose.onNodeWithText("— / 1M", substring = true).assertDoesNotExist()
+        for (sample in listOf(complete.copy(contextWindow = null), complete.copy(contextWindow = 0),
+                complete.copy(contextTokens = -1), null)) {
+            compose.runOnIdle { state = state.copy(runtime = sample) }
+            anchor.assertDoesNotExist()
+        }
+        compose.runOnIdle { state = state.copy(runtime = complete.copy(contextTokens = 0)) }
+        anchor.assertIsDisplayed().assertIsEnabled().performClick()
+        item(R.string.context_part_used).assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(runtime = complete.copy(contextTokens = null)) }
+        anchor.assertDoesNotExist()
+        item(R.string.context_part_used).assertDoesNotExist()
+        compose.runOnIdle { state = state.copy(runtime = complete) }
+        anchor.assertIsDisplayed()
+        item(R.string.context_part_used).assertDoesNotExist()
+    }
+
     @Test fun changingModelsDiscardsOpenAdvancedOverrides() {
         setupChat()
         show()
