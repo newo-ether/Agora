@@ -138,6 +138,24 @@ class ContextCompositionBarTest {
         compose.onNodeWithText(resources.getString(R.string.context_part_used)).assertIsDisplayed()
     }
 
+    @Test fun interruptedRemoteRequestReportsOnlyTheWindowUntilUsageArrives() {
+        var open by mutableStateOf(false)
+        var count by mutableStateOf<Int?>(null)
+        compose.setContent {
+            MaterialTheme {
+                ComposerContextIndicator(count, 1_048_576, showBreakdown = false,
+                    expanded = open, onClick = { open = true }, onDismissRequest = { open = false })
+            }
+        }
+        compose.onNodeWithContentDescription(resources.getString(R.string.context_title)).assertIsEnabled().performClick()
+        compose.onNodeWithText(resources.getString(R.string.context_capacity_only, "1M")).assertIsDisplayed()
+        compose.onNodeWithText(resources.getString(R.string.context_part_used)).assertDoesNotExist()
+        compose.onNodeWithText("%", substring = true).assertDoesNotExist()
+        compose.runOnIdle { count = 0 }
+        compose.onNodeWithText(resources.getString(R.string.context_usage_messages, "0", "1M")).assertIsDisplayed()
+        compose.onNodeWithText(resources.getString(R.string.context_part_used)).assertIsDisplayed()
+    }
+
     @Test fun unknownTelemetryCannotOpenOrFabricateUsage() {
         compose.setContent {
             MaterialTheme {

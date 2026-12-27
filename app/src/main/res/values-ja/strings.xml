@@ -397,6 +397,7 @@
     <string name="web_search_kagi_desc">パーソナライズされた結果を提供するプレミアム検索 API。従量課金。</string>
     <string name="web_search_kagi_key">Kagi Search API キー</string>
     <string name="web_search_kagi_key_hint">kagi.com/api/keys の API キー</string>
+    <string name="context_capacity_only">— / %1$s tokens</string>
     <string name="context_title">コンテキスト</string>
     <string name="context_desc">コンテキスト管理</string>
     <string name="context_compact">コンテキスト圧縮</string>

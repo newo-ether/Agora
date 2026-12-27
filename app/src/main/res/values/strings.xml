@@ -365,6 +365,7 @@
     <string name="crash_dismiss">Don\'t send</string>
     <string name="crash_privacy_note">If you send it, newoether.com receives the crash log, timestamped events, app and Android versions, and device model.</string>
     <string name="crash_submitted">Crash report sent. Thank you!</string>
+    <string name="context_capacity_only">— / %1$s tokens</string>
     <string name="context_title">Context</string>
     <string name="context_desc">Context management</string>
     <string name="context_compact">Context Compact</string>

@@ -320,6 +320,7 @@
     <string name="crash_dismiss">不发送</string>
     <string name="crash_privacy_note">确认后将向 newoether.com 发送崩溃日志、事件及时间、应用和 Android 版本、设备型号。</string>
     <string name="crash_submitted">崩溃报告已发送，谢谢！</string>
+    <string name="context_capacity_only">— / %1$s tokens</string>
     <string name="context_title">上下文</string>
     <string name="context_desc">上下文管理</string>
     <string name="context_compact">上下文压缩</string>
