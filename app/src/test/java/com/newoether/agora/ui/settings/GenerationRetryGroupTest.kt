@@ -63,10 +63,15 @@ class GenerationRetryGroupTest {
         compose.onNode(isDialog()).assertExists()
         compose.onNodeWithText("502").performScrollTo().assertIsOn().performClick().assertIsOff()
         compose.onNodeWithText("503").assertIsOn()
+        compose.runOnIdle { assertEquals(RetryCondition.all, options.conditions) }
+        compose.onNodeWithText("OK").performClick()
         compose.runOnIdle { assertEquals(RetryCondition.all - RetryCondition.BAD_GATEWAY, options.conditions) }
+        compose.onNodeWithText("Retry Conditions").performClick()
         compose.onNodeWithText("Select All").performClick()
         compose.onNodeWithText("Deselect All").performClick()
+        compose.onNodeWithText("OK").performClick()
         compose.runOnIdle { assertTrue(options.conditions.isEmpty()) }
+        compose.onNodeWithText("Retry Conditions").performClick()
         compose.onNodeWithText("Network Timeout").performScrollTo().performClick().assertIsOn()
         compose.onNodeWithText("OK").performClick()
         compose.onNode(isDialog()).assertDoesNotExist()

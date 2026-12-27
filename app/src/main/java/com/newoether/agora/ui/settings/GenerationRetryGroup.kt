@@ -3,6 +3,8 @@ package com.newoether.agora.ui.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Timer
@@ -11,10 +13,11 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
@@ -87,36 +90,39 @@ internal fun GenerationRetryGroup(
     if (showConditions) {
         RetryConditionDialog(
             selected = options.conditions,
-            onChange = { change -> onChange { it.copy(conditions = change(it.conditions)) } },
+            onConfirm = { conditions ->
+                onChange { it.copy(conditions = conditions) }
+                showConditions = false
+            },
             onDismiss = { showConditions = false },
         )
     }
 }
 
 @Composable
-private fun RetryConditionDialog(
+internal fun RetryConditionDialog(
     selected: Set<RetryCondition>,
-    onChange: ((Set<RetryCondition>) -> Set<RetryCondition>) -> Unit,
+    onConfirm: (Set<RetryCondition>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val all = selected.size == RetryCondition.entries.size
+    var draft by rememberSaveable { mutableStateOf(selected.toList()) }
+    val all = draft.size == RetryCondition.entries.size
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.gen_retry_conditions)) },
+        title = { Text(stringResource(R.string.gen_retry_conditions), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 RetryCondition.entries.forEach { condition ->
-                    val checked = condition in selected
+                    val checked = condition in draft
                     Row(
                         modifier = Modifier.fillMaxWidth()
-                            .toggleable(value = checked, role = Role.Checkbox) {
-                                onChange { current ->
-                                    if (condition in current) current - condition else current + condition
-                                }
+                            .clip(CircleShape)
+                            .toggleable(value = checked, role = Role.Checkbox) { enabled ->
+                                draft = if (enabled) draft + condition else draft - condition
                             }
                             .heightIn(min = 48.dp)
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         condition.httpCode?.let { code ->
@@ -134,12 +140,17 @@ private fun RetryConditionDialog(
                 }
             }
         },
-        dismissButton = {
-            TextButton(onClick = { onChange { if (all) emptySet() else RetryCondition.all } }) {
-                Text(stringResource(if (all) R.string.deselect_all else R.string.select_all))
+        confirmButton = {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                Box(Modifier.weight(1f)) {
+                    TextButton(onClick = { draft = if (all) emptyList() else RetryCondition.entries.toList() }) {
+                        Text(stringResource(if (all) R.string.deselect_all else R.string.select_all))
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { onConfirm(draft.toSet()) }) { Text(stringResource(R.string.ok)) }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
     )
 }
 

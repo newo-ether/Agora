@@ -77,10 +77,12 @@ layout, states, density, or interaction design has been approved.
 
 ## Automatic retries
 
-- Generation includes an immediate-save Automatic Retries group before Attachments. The count
+- Generation includes an Automatic Retries group before Attachments. Its sliders save immediately. The count
   slider selects 0 (off) to 10 additional attempts, then Unlimited at the right edge. Keep selected errors and cooldown while off.
 - Retry Conditions opens a scrollable multiple-choice dialog with persistent actions. Show HTTP codes with short localized meanings,
-  and separate network/response conditions. Show the selected count and offer select all and clear.
+  and separate network/response conditions. Use a bold title and clip each full-row ripple to a pill.
+  Stage selections locally. Put Select/Deselect All at the start and Cancel and OK at the end.
+  Only OK applies the selected conditions. Cancel, Back and outside taps discard changes.
   The cooldown slider offers Automatic (5 seconds for attempts 1–3, then 30 seconds) and fixed
   second presets. Explain that server-requested longer waits still apply.
 - Match the interaction timeout slider feedback and row semantics. Retry settings are global
