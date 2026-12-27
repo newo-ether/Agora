@@ -283,6 +283,7 @@ class TranscriptionManager(
             systemPrompt = BuiltInPrompts.IMAGE_TRANSCRIPTION_SYSTEM,
             thinkingEnabled = false,
             baseUrl = ctx.transcriptionBaseUrl,
+            userCa = ctx.transcriptionUserCa,
             anthropicCacheEnabled = ctx.transcriptionAnthropicCacheEnabled,
             anthropicCacheTtl = ctx.transcriptionAnthropicCacheTtl,
             sessionId = conversationId.takeIf {
@@ -399,6 +400,7 @@ class TranscriptionManager(
         startTime: Long,
         anthropicCacheEnabled: Boolean = true,
         anthropicCacheTtl: String = "1h",
+        userCa: com.newoether.agora.api.ProviderUserCa? = null,
         onProgress: suspend (ChatMessage) -> Unit
     ): Pair<List<MessageSegment>, String?> {
         if (generationJob?.isCancelled == true || !currentCoroutineContext().isActive) {
@@ -420,6 +422,7 @@ class TranscriptionManager(
             systemPrompt = BuiltInPrompts.IMAGE_TRANSCRIPTION_SYSTEM,
             thinkingEnabled = false,
             baseUrl = baseUrl,
+            userCa = userCa,
             anthropicCacheEnabled = anthropicCacheEnabled,
             anthropicCacheTtl = anthropicCacheTtl,
             sessionId = conversationId.takeIf {

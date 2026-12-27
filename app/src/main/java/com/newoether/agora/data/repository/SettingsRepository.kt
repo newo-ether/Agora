@@ -41,6 +41,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import com.newoether.agora.data.generationRetries
+import com.newoether.agora.data.providerCertificates
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -90,6 +91,7 @@ class SettingsRepository(
     /** Atomic creation from the full Provider editor; registry upkeep goes through its createEditor. */
     internal suspend fun createProviderFromEditor(draft: ProviderEditorDraft) =
         settingsManager.providerEditorStore.create(draft)
+    internal val providerCertificates = publication.hot(settingsManager.providerCertificates, emptyMap())
     val availableModels: StateFlow<Map<String, List<String>>> = publication.hot(settingsManager.availableModels, emptyMap())
     val customModels: StateFlow<Set<String>> = publication.hot(settingsManager.customModels, emptySet())
     val enabledModels: StateFlow<Set<String>> = publication.hot(settingsManager.enabledModels, emptySet())

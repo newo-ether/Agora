@@ -578,6 +578,11 @@ ones. Saving a recommended embedding leaves selection and indexing to the user.
 - Migration: when no list is stored, built-ins with a key (Ollama: a Base URL) and every custom are
   listed in catalog order; the derived list is persisted on start. Welcome onboarding adds the
   built-in it configures. `providerList` and `hiddenProviderModels` are portable settings.
+- A Provider with an editable Base URL may opt in to Android user-installed CA certificates
+  for its exact HTTPS hostname. Trust User Certificates belongs directly below Base URL, shows
+  the host and risk, and starts off. A non-HTTPS or invalid address disables it. A host or scheme
+  change clears the draft choice. Save commits consent with the URL, keys and Provider identity.
+  Discard leaves the saved choice unchanged. Fixed sign-in endpoints and Local have no such switch.
 - Remote Provider detail pages are explicit-save editors: Base URL, protocol, Responses API, cache
   switch and duration, API key add/edit/delete, the active key and the custom Provider Name field
   form one in-memory draft (never saveable state, because it holds keys). The top bar Save commits

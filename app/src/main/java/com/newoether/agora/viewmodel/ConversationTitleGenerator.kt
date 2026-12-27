@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.userCaFor
 import com.newoether.agora.api.HttpClient
 import com.newoether.agora.api.ProviderConfig
 import com.newoether.agora.api.StreamEvent
@@ -247,6 +248,7 @@ class ConversationTitleGenerator(
             ?: return Result.Failure("Provider not registered: $providerName")
         val config = ProviderConfig(
             retries = settings.generationRetries.value,
+            userCa = settings.userCaFor(providerName),
             anthropicCacheEnabled = isAnthropicCacheEnabledForProvider(
                 providerName, settings.anthropicCacheEnabled.value, settings.customProviders.value,
             ),

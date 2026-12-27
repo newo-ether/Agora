@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_user_ca">Faire confiance aux certificats utilisateur</string>
+    <string name="provider_user_ca_desc">Uniquement pour ce fournisseur, autoriser les autorités de certification installées par l’utilisateur sur Android à valider %1$s. Un proxy approuvé peut lire vos requêtes.</string>
+    <string name="provider_user_ca_requires_https">Saisissez une adresse HTTPS sans identifiants pour activer cette option.</string>
+</resources>

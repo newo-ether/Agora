@@ -398,8 +398,12 @@ object HttpClient {
         }
     }
 
-    fun streamPost(url: String, jsonBody: String, headers: Map<String, String> = emptyMap()): StreamHandle =
-        streamPost(url, jsonBody, headers, scope = boundStreamScope())
+    fun streamPost(
+        url: String,
+        jsonBody: String,
+        headers: Map<String, String> = emptyMap(),
+        userCa: ProviderUserCa? = null,
+    ): StreamHandle = streamPost(url, jsonBody, headers, scope = boundStreamScope(), userCa = userCa)
 
     /**
      * Open a streaming POST. If [scope] is non-null, the handle is registered there so a
@@ -419,6 +423,7 @@ object HttpClient {
         callClient: okhttp3.Call.Factory = providerCalls,
         maxLineBytes: Long? = null,
         maxErrorBytes: Long? = null,
+        userCa: ProviderUserCa? = null,
     ): StreamHandle = streamPostBody(
         url = url,
         body = jsonBody.toRequestBody(JSON),
@@ -428,6 +433,7 @@ object HttpClient {
         callClient = callClient,
         maxLineBytes = maxLineBytes,
         maxErrorBytes = maxErrorBytes,
+        userCa = userCa,
     )
 
     fun streamPostBody(
@@ -435,12 +441,14 @@ object HttpClient {
         body: RequestBody,
         headers: Map<String, String> = emptyMap(),
         diagnosticBody: String? = null,
+        userCa: ProviderUserCa? = null,
     ): StreamHandle = streamPostBody(
         url = url,
         body = body,
         headers = headers,
         diagnosticBody = diagnosticBody,
         scope = boundStreamScope(),
+        userCa = userCa,
     )
 
     fun streamPostBody(
@@ -452,6 +460,7 @@ object HttpClient {
         callClient: okhttp3.Call.Factory = providerCalls,
         maxLineBytes: Long? = null,
         maxErrorBytes: Long? = null,
+        userCa: ProviderUserCa? = null,
     ): StreamHandle {
         guardCleartextCredentials(url, headers)
         val trace = boundRequestTrace()
@@ -468,7 +477,12 @@ object HttpClient {
         val request = requestBuilder.build().newBuilder()
             .tag(RequestTrace::class.java, trace)
             .build()
-        val call = (if (callClient === providerCalls && request.isGoInference()) goCalls else callClient).newCall(request)
+        val factory = when {
+            callClient !== providerCalls -> callClient
+            request.isGoInference() -> goCalls.forProvider(request.url, userCa)
+            else -> providerCalls.forProvider(request.url, userCa)
+        }
+        val call = factory.newCall(request)
         val handle = StreamHandle(call, scope, trace, diagnosticContext, maxLineBytes, maxErrorBytes)
         // Register before execute(): Stop must be able to cancel DNS, connect, TLS, request upload,
         // and response-header wait rather than only an already-open response body.
@@ -532,13 +546,15 @@ object HttpClient {
         callTimeoutMillis: Long?,
         readTimeoutMillis: Long? = null,
         replaySafe: Boolean = true,
+        userCa: ProviderUserCa? = null,
         read: (okhttp3.Response) -> T,
     ): T {
         val callClient = readTimeoutMillis?.let { timeoutMillis ->
             require(timeoutMillis > 0L)
             client.newBuilder().readTimeout(timeoutMillis, TimeUnit.MILLISECONDS).build()
         } ?: client
-        return (if (request.isGoInference()) goCalls else callClient).executeWithNetworkRetry(
+        val transport = if (request.isGoInference()) goCalls else callClient
+        return transport.forProvider(request.url, userCa).executeWithNetworkRetry(
             request, replaySafe = replaySafe, callTimeoutMillis = callTimeoutMillis, read = read,
         )
     }
@@ -580,11 +596,12 @@ object HttpClient {
         readTimeoutMillis: Long? = null,
         replaySafe: Boolean = true,
         maxResponseBytes: Long? = null,
+        userCa: ProviderUserCa? = null,
     ): TextResponse {
         guardCleartextCredentials(url, headers)
         val requestBuilder = Request.Builder().url(url).post(body)
         headers.forEach { (key, value) -> requestBuilder.addHeader(key, value) }
-        return executeBuffered(requestBuilder.build(), callTimeoutMillis, readTimeoutMillis, replaySafe) { response ->
+        return executeBuffered(requestBuilder.build(), callTimeoutMillis, readTimeoutMillis, replaySafe, userCa) { response ->
             val responseBody = response.body
             val text = if (responseBody == null) "" else if (maxResponseBytes == null) responseBody.string() else {
                 val limit = if (response.isSuccessful) maxResponseBytes else minOf(maxResponseBytes, 64L * 1024L)
@@ -608,11 +625,12 @@ object HttpClient {
         url: String,
         headers: Map<String, String> = emptyMap(),
         callTimeoutMillis: Long? = null,
+        userCa: ProviderUserCa? = null,
     ): TextResponse {
         guardCleartextCredentials(url, headers)
         val requestBuilder = Request.Builder().url(url).get()
         headers.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
-        return executeBuffered(requestBuilder.build(), callTimeoutMillis) {
+        return executeBuffered(requestBuilder.build(), callTimeoutMillis, userCa = userCa) {
             TextResponse(
                 code = it.code,
                 body = it.body.string(),

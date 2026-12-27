@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_user_ca">信任用户证书</string>
+    <string name="provider_user_ca_desc">仅允许此服务商使用 Android 用户安装的 CA 验证 %1$s。受信任的代理可以读取请求内容。</string>
+    <string name="provider_user_ca_requires_https">请填写不含用户名和密码的 HTTPS 地址后再开启。</string>
+</resources>

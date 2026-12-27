@@ -459,7 +459,11 @@ class LocalProvider(
         return result
     }
 
-    override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> {
+    override suspend fun fetchModels(
+        apiKey: String,
+        baseUrl: String?,
+        userCa: com.newoether.agora.api.ProviderUserCa?,
+    ): List<String> {
         return settings.localChatModels.first().map { it.modelId }
     }
 

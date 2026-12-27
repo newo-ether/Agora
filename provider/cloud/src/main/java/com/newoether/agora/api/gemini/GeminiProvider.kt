@@ -484,9 +484,10 @@ class GeminiProvider(
                             streamingRequest.body,
                             headers,
                             streamingRequest.diagnosticJson,
+                            userCa = config.userCa,
                         )
                     } else {
-                        HttpClient.streamPost(finalUrlString, requestJson, headers)
+                        HttpClient.streamPost(finalUrlString, requestJson, headers, userCa = config.userCa)
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -771,25 +772,12 @@ class GeminiProvider(
         }
     }.flowOn(Dispatchers.IO)
 
-    override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> = kotlinx.coroutines.withContext(Dispatchers.IO) {
+    override suspend fun fetchModels(
+        apiKey: String,
+        baseUrl: String?,
+        userCa: com.newoether.agora.api.ProviderUserCa?,
+    ): List<String> = kotlinx.coroutines.withContext(Dispatchers.IO) {
         val effectiveBaseUrl = baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
-        val finalUrlString = if (effectiveBaseUrl.contains("/v1") || effectiveBaseUrl.contains("/v1beta")) {
-            "$effectiveBaseUrl/models"
-        } else {
-            "$effectiveBaseUrl/v1beta/models"
-        }
-
-        val responseText = HttpClient.fetchModelsResponse(
-            finalUrlString,
-            mapOf("x-goog-api-key" to apiKey),
-        ).requireModelFetchBody()
-        val models = decodeModelFetchResponse {
-            json.decodeFromString<ModelListResponse>(responseText)
-                .models
-                .filter { it.supportedGenerationMethods.contains("generateContent") }
-                .map { it.name.removePrefix("models/") }
-        }
-        if (models.isEmpty()) throw ModelFetchEmptyResultException()
-        models
+        json.fetchGeminiModels(effectiveBaseUrl, apiKey, userCa)
     }
 }

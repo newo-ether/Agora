@@ -119,6 +119,7 @@ internal class GenerationApiPathBuilder(
                     includeAssistantReasoning = includeAssistantReasoning,
                     replayReasoningInHistory = config.replayReasoningInHistory,
                     retries = config.retries,
+                    userCa = config.userCa,
                     systemPrompt = config.effectiveSystemPrompt,
                     maxContextWindow = providerTokenBudget,
                     codeExecutionEnabled = config.codeExecutionEnabled,

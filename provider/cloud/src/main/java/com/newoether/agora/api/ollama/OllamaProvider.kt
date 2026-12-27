@@ -279,9 +279,10 @@ class OllamaProvider : LlmProvider {
                             streamingRequest.body,
                             headers,
                             streamingRequest.diagnosticJson,
+                            userCa = config.userCa,
                         )
                     } else {
-                        HttpClient.streamPost(url, requestBodyJson, headers)
+                        HttpClient.streamPost(url, requestBodyJson, headers, userCa = config.userCa)
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -501,11 +502,15 @@ class OllamaProvider : LlmProvider {
         }
     }.flowOn(Dispatchers.IO)
 
-    override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> = kotlinx.coroutines.withContext(Dispatchers.IO) {
+    override suspend fun fetchModels(
+        apiKey: String,
+        baseUrl: String?,
+        userCa: com.newoether.agora.api.ProviderUserCa?,
+    ): List<String> = kotlinx.coroutines.withContext(Dispatchers.IO) {
         val effectiveBaseUrl = requireNotNull(baseUrl?.trimEnd('/')?.ifBlank { null }) {
             "Ollama base URL not configured"
         }
-        val responseText = HttpClient.fetchModelsResponse("$effectiveBaseUrl/api/tags")
+        val responseText = HttpClient.fetchModelsResponse("$effectiveBaseUrl/api/tags", userCa = userCa)
             .requireModelFetchBody()
         val models = decodeModelFetchResponse {
             json.decodeFromString<OllamaTagsResponse>(responseText)

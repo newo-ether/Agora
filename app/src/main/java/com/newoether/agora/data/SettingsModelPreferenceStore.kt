@@ -203,23 +203,15 @@ internal class SettingsModelPreferenceStore(
     val lastModelsFetchFingerprint: Flow<String> = dataStore.data.map { it[LAST_MODELS_FETCH_FINGERPRINT] ?: "" }
 
     suspend fun saveProviderBaseUrl(provider: String, url: String) {
-        // Blank = "use the provider's default base URL". Persisting "" would poison the map
-        // (callers that resolve an effective URL treat "" as a real override, not as absent),
-        // so a blank value removes the key entirely — "absent" is the canonical "default" state.
-        // rename/delete pass "" to clear an entry, which is exactly this semantics.
-        if (url.isBlank()) {
-            dataStore.edit { prefs ->
-                val current = prefs[PROVIDER_BASE_URLS] ?: return@edit
-                val map = try { json.decodeFromString<MutableMap<String, String>>(current) } catch (e: Exception) { return@edit }
-                if (map.remove(provider) != null) prefs[PROVIDER_BASE_URLS] = json.encodeToString(map)
-            }
-            return
-        }
+        // Blank removes the override. Check consent in the same edit as this URL mutation.
         dataStore.edit { prefs ->
             val current = prefs[PROVIDER_BASE_URLS] ?: "{}"
-            val map = try { json.decodeFromString<MutableMap<String, String>>(current) } catch (e: Exception) { mutableMapOf() }
-            map[provider] = url
-            prefs[PROVIDER_BASE_URLS] = json.encodeToString(map)
+            val map = runCatching { json.decodeFromString<MutableMap<String, String>>(current) }
+                .getOrElse { if (url.isBlank()) return@edit else mutableMapOf() }
+            if (url.isBlank()) map.remove(provider) else map[provider] = url
+            if (map.isEmpty()) prefs.remove(PROVIDER_BASE_URLS)
+            else prefs[PROVIDER_BASE_URLS] = json.encodeToString(map)
+            prefs.retainCurrentCertificates()
         }
     }
 
@@ -233,6 +225,7 @@ internal class SettingsModelPreferenceStore(
             } else {
                 prefs[PROVIDER_BASE_URLS] = json.encodeToString(normalized)
             }
+            prefs.retainCurrentCertificates()
         }
     }
 
@@ -582,6 +575,7 @@ internal class SettingsModelPreferenceStore(
             val providersChanged = normalization.providers != decoded
             if (providersChanged) {
                 prefs[CUSTOM_PROVIDERS_JSON] = json.encodeToString(normalization.providers)
+                prefs.retainCurrentCertificates()
             }
 
             fun remap(modelId: String): String = modelId.remapProviderReference(migrationMap)
@@ -734,6 +728,7 @@ internal class SettingsModelPreferenceStore(
         )
         dataStore.edit {
             it[CUSTOM_PROVIDERS_JSON] = json.encodeToString(normalized.providers)
+            it.retainCurrentCertificates()
         }
     }
 

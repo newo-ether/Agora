@@ -68,6 +68,7 @@ internal class GenerationTranscriptionStage(
                 request.startTime,
                 context.transcriptionAnthropicCacheEnabled,
                 context.transcriptionAnthropicCacheTtl,
+                context.transcriptionUserCa,
             ) { snapshot ->
                 latestSnapshot = snapshot
                 onSnapshot(snapshot, false)

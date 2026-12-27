@@ -409,9 +409,10 @@ class AnthropicProvider(
                             streamingRequest.body,
                             headers,
                             streamingRequest.diagnosticJson,
+                            userCa = config.userCa,
                         )
                     } else {
-                        HttpClient.streamPost(url, requestBodyJson, headers)
+                        HttpClient.streamPost(url, requestBodyJson, headers, userCa = config.userCa)
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -667,7 +668,11 @@ class AnthropicProvider(
         return AnthropicMessage(role = role, content = parts)
     }
 
-    override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> = kotlinx.coroutines.withContext(Dispatchers.IO) {
+    override suspend fun fetchModels(
+        apiKey: String,
+        baseUrl: String?,
+        userCa: com.newoether.agora.api.ProviderUserCa?,
+    ): List<String> = kotlinx.coroutines.withContext(Dispatchers.IO) {
         val effectiveBaseUrl = baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
         val headers = mapOf("x-api-key" to apiKey, "anthropic-version" to "2023-06-01")
         // /v1/models is paginated (default page ~20); follow has_more/last_id so accounts
@@ -680,7 +685,7 @@ class AnthropicProvider(
                 append(effectiveBaseUrl).append("/models?limit=100")
                 afterId?.let { append("&after_id=").append(java.net.URLEncoder.encode(it, "UTF-8")) }
             }
-            val responseText = HttpClient.fetchModelsResponse(url, headers)
+            val responseText = HttpClient.fetchModelsResponse(url, headers, userCa = userCa)
                 .requireModelFetchBody()
             val page = decodeModelFetchResponse {
                 json.decodeFromString<AnthropicModelsResponse>(responseText)

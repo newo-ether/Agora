@@ -31,6 +31,7 @@ internal fun clearPortableSettings(prefs: MutablePreferences) {
     prefs.remove(REPLAY_REASONING_IN_HISTORY)
     prefs.remove(ANTHROPIC_CACHE_ENABLED)
     prefs.remove(ANTHROPIC_CACHE_TTL)
+    prefs.remove(PROVIDER_USER_CA_HOSTS)
     prefs.remove(PROVIDER_BASE_URLS)
     prefs.remove(TITLE_GENERATION_ENABLED)
     prefs.remove(TITLE_GENERATION_MODEL)

@@ -1,4 +1,6 @@
 package com.newoether.agora.viewmodel
+
+import com.newoether.agora.data.userCaFor
 import com.newoether.agora.data.repository.renameConfiguredProviderModelReferences
 
 import com.newoether.agora.api.DebugProvider
@@ -409,7 +411,7 @@ class ProviderRegistry(
         for (candidate in candidates) {
             try {
                 val raw = withTimeout(Constants.MODEL_FETCH_TIMEOUT_MS) {
-                    provider.fetchModels(activeKey, candidate)
+                    provider.fetchModels(activeKey, candidate, settings.userCaFor(name))
                 }
                 if (raw.isEmpty()) throw ModelFetchEmptyResultException()
                 if (customConfig != null && candidate != null && baseUrl != null) {
@@ -444,7 +446,7 @@ class ProviderRegistry(
             ?.protocol
             ?.wireValue
             .orEmpty()
-        "$name|$keyId|$url|$protocol"
+        "$name|$keyId|$url|$protocol|${settings.providerCertificates.value[name]?.host.orEmpty()}"
     }.sorted().joinToString(",").hashCode().toString()
 
     /** Starts the process-wide provider lifecycle once, from UI post-list or headless demand. */

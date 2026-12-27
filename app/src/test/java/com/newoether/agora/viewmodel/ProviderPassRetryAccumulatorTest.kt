@@ -453,7 +453,11 @@ class ProviderPassRetryAccumulatorTest {
                     messages: List<ChatMessage>,
                     config: ProviderConfig,
                 ): Flow<StreamEvent> = flowOf(*events.toTypedArray())
-                override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> = emptyList()
+                override suspend fun fetchModels(
+                    apiKey: String,
+                    baseUrl: String?,
+                    userCa: com.newoether.agora.api.ProviderUserCa?,
+                ): List<String> = emptyList()
             }
             val answerStart = output.totalText.length
             output.beginProviderRequest()

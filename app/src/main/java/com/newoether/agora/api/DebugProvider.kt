@@ -87,7 +87,11 @@ class DebugProvider : LlmProvider {
         )
     }
 
-    override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> =
+    override suspend fun fetchModels(
+        apiKey: String,
+        baseUrl: String?,
+        userCa: com.newoether.agora.api.ProviderUserCa?,
+    ): List<String> =
         listOf(MODEL_ID)
 
     private suspend fun FlowCollector<StreamEvent>.emitStep(event: StreamEvent) {

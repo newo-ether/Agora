@@ -32,7 +32,11 @@ class DeepSeekAccountProvider(
 
     override suspend fun reauthorize(config: ProviderConfig): Boolean = tokenSource.onUnauthorized()
 
-    override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> = withContext(Dispatchers.IO) {
+    override suspend fun fetchModels(
+        apiKey: String,
+        baseUrl: String?,
+        userCa: com.newoether.agora.api.ProviderUserCa?,
+    ): List<String> = withContext(Dispatchers.IO) {
         val base = baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
         val body = HttpClient.fetchModelsResponse("$base/models", accountHeaders()).requireModelFetchBody()
         val ids = decodeModelFetchResponse {

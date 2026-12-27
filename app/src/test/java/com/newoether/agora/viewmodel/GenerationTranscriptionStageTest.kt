@@ -55,10 +55,11 @@ class GenerationTranscriptionStageTest {
                 10L,
                 false,
                 "5m",
+                null,
                 any(),
             )
         } coAnswers {
-            val progress = arg<suspend (ChatMessage) -> Unit>(14)
+            val progress = arg<suspend (ChatMessage) -> Unit>(15)
             progress(snapshot)
             listOf(transcriptionSegment) to null
         }
@@ -99,10 +100,11 @@ class GenerationTranscriptionStageTest {
                 10L,
                 false,
                 "5m",
+                null,
                 any(),
             )
         } coAnswers {
-            arg<suspend (ChatMessage) -> Unit>(14)(snapshot)
+            arg<suspend (ChatMessage) -> Unit>(15)(snapshot)
             throw expected
         }
         val execution = GenerationTranscriptionStage(manager).newExecution()

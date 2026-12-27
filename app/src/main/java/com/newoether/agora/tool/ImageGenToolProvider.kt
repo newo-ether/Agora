@@ -153,6 +153,7 @@ class ImageGenToolProvider(
                 readTimeoutMillis = Constants.IMAGE_GENERATION_TIMEOUT_MS,
                 replaySafe = false,
                 maxResponseBytes = ImageGenerationApi.MAX_RESPONSE_BYTES,
+                userCa = ctx.imageGenUserCa,
             )
             if (!response.isSuccessful) throw IOException("Image API HTTP ${response.code}: ${response.body.take(2000)}")
             for (payload in ImageGenerationApi.imagePayloads(response.body, ctx.imageGenProtocol)) {

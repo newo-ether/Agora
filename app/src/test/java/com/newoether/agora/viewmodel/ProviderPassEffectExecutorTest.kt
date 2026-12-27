@@ -119,7 +119,11 @@ class ProviderPassEffectExecutorTest {
             return events
         }
 
-        override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> = emptyList()
+        override suspend fun fetchModels(
+            apiKey: String,
+            baseUrl: String?,
+            userCa: com.newoether.agora.api.ProviderUserCa?,
+        ): List<String> = emptyList()
     }
 
     private companion object {

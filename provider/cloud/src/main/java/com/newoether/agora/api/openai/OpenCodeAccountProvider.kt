@@ -57,7 +57,11 @@ class OpenCodeAccountProvider internal constructor(
 
     override suspend fun reauthorize(config: ProviderConfig) = tokenSource.onUnauthorized()
 
-    override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> = withContext(Dispatchers.IO) {
+    override suspend fun fetchModels(
+        apiKey: String,
+        baseUrl: String?,
+        userCa: com.newoether.agora.api.ProviderUserCa?,
+    ): List<String> = withContext(Dispatchers.IO) {
         val session = UUID.randomUUID().toString()
         suspend fun fetch() = models("$defaultBaseUrl/models", accountHeaders(session))
         val first = fetch()

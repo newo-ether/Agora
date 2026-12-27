@@ -132,6 +132,7 @@ data class ProviderConfig(
     /** Resolves ordinary-generation prompt variables and rollout immediately before dispatch. */
     val requestResolver: ProviderRequestResolver? = null,
     val retries: GenerationRetries = GenerationRetries(),
+    val userCa: ProviderUserCa? = null,
 )
 
 @Serializable
@@ -194,5 +195,9 @@ interface LlmProvider {
         config: ProviderConfig
     ): Flow<StreamEvent>
 
-    suspend fun fetchModels(apiKey: String, baseUrl: String? = null): List<String>
+    suspend fun fetchModels(
+        apiKey: String,
+        baseUrl: String? = null,
+        userCa: ProviderUserCa? = null,
+    ): List<String>
 }

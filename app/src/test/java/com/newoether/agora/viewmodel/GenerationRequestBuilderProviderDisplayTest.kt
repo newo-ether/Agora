@@ -379,14 +379,7 @@ class GenerationRequestBuilderProviderDisplayTest {
         every { settings.defaultPresencePenalty } returns MutableStateFlow(null)
         every { settings.codeExecutionEnabled } returns MutableStateFlow(false)
         every { settings.googleSearchEnabled } returns MutableStateFlow(false)
-        every { settings.thinkingEnabled } returns MutableStateFlow(true)
-        every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
-        every { settings.replayReasoningInHistory } returns MutableStateFlow(false)
-        every { settings.thinkingLevel } returns MutableStateFlow("medium")
-        every { settings.thinkingBudgetEnabled } returns MutableStateFlow(false)
-        every { settings.thinkingBudgetTokens } returns MutableStateFlow(4096)
-        every { settings.openAiServiceTierEnabled } returns MutableStateFlow(false)
-        every { settings.openAiServiceTier } returns MutableStateFlow("auto")
+        mockGenerationPreferences(settings)
         every { settings.webSearchEnabled } returns MutableStateFlow(true)
         every { settings.phoneUse } returns MutableStateFlow(com.newoether.agora.phone.PhoneUseSettings())
         every { settings.shellEnabled } returns MutableStateFlow(true)
@@ -711,14 +704,7 @@ internal class RequestBuilderFixture(
         every { settings.defaultPresencePenalty } returns MutableStateFlow(null)
         every { settings.codeExecutionEnabled } returns MutableStateFlow(true)
         every { settings.googleSearchEnabled } returns MutableStateFlow(true)
-        every { settings.thinkingEnabled } returns MutableStateFlow(true)
-        every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
-        every { settings.replayReasoningInHistory } returns MutableStateFlow(false)
-        every { settings.thinkingLevel } returns MutableStateFlow("medium")
-        every { settings.thinkingBudgetEnabled } returns MutableStateFlow(false)
-        every { settings.thinkingBudgetTokens } returns MutableStateFlow(4096)
-        every { settings.openAiServiceTierEnabled } returns MutableStateFlow(false)
-        every { settings.openAiServiceTier } returns MutableStateFlow("auto")
+        mockGenerationPreferences(settings)
         every { settings.webSearchEnabled } returns MutableStateFlow(true)
         every { settings.phoneUse } returns MutableStateFlow(com.newoether.agora.phone.PhoneUseSettings())
         every { settings.shellEnabled } returns MutableStateFlow(true)
@@ -797,4 +783,16 @@ internal class RequestBuilderFixture(
             phoneReady = phoneReady,
         )
     }
+}
+
+private fun mockGenerationPreferences(settings: SettingsRepository) {
+    every { settings.thinkingEnabled } returns MutableStateFlow(true)
+    every { settings.providerCertificates } returns MutableStateFlow(emptyMap())
+    every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
+    every { settings.replayReasoningInHistory } returns MutableStateFlow(false)
+    every { settings.thinkingLevel } returns MutableStateFlow("medium")
+    every { settings.thinkingBudgetEnabled } returns MutableStateFlow(false)
+    every { settings.thinkingBudgetTokens } returns MutableStateFlow(4096)
+    every { settings.openAiServiceTierEnabled } returns MutableStateFlow(false)
+    every { settings.openAiServiceTier } returns MutableStateFlow("auto")
 }

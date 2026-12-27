@@ -203,6 +203,8 @@ equivalent to restoring a full archive containing the same graph.
 ## 3. Portable `settings.json` allowlist
 
 The following JSON field names are the complete current portable allowlist.
+Android user CA consent stays local to one device, Provider and HTTPS host. Never import or export
+it. Replacement resets consent, and merge cannot move it to a different host or Provider identity.
 
 | Group | Portable fields |
 | --- | --- |

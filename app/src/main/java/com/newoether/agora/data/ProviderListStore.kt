@@ -106,6 +106,7 @@ internal class ProviderListStore(
         dataStore.edit { prefs ->
             val list = prefs.resolvedProviderList(json)
             if (name !in list) return@edit
+            prefs.setProviderCertificate(name, null)
             prefs[PROVIDER_LIST_JSON] = json.encodeToString(list - name)
             prefs.parkEnabledModelsOfUnlistedBuiltIns(list - name, json)
         }

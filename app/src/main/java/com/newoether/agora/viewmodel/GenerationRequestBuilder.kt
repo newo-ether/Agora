@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.userCaFor
 import android.content.Context
 import com.newoether.agora.PHONE_USE_SUPPORTED
 import com.newoether.agora.R
@@ -557,6 +558,7 @@ class GenerationRequestBuilder(
             lowContextModeEnabled = lowContextModeEnabled,
             replayReasoningInHistory = settings.replayReasoningInHistory.value,
             retries = settings.generationRetries.value,
+            userCa = settings.userCaFor(providerName),
             temperature = effectiveSettings.temperature,
             maxTokens = effectiveSettings.maxTokens,
             topP = effectiveSettings.topP,
@@ -607,6 +609,7 @@ class GenerationRequestBuilder(
             imageGenApiKey = resolveImageGenApiKey(imageGenModel),
             imageGenBaseUrl = resolveImageGenBaseUrl(imageGenModel),
             imageGenProviderName = imageGenProvider,
+            imageGenUserCa = settings.userCaFor(imageGenProvider),
             imageGenProtocol = imageGenModel?.let {
                 settings.customProviders.value.firstOrNull { it.name == imageGenProvider || it.ownsIdentity(imageGenProvider) }?.protocol?.wireValue
                     ?: when (imageGenProvider) {
@@ -633,6 +636,7 @@ class GenerationRequestBuilder(
             imageTranscriptionBatchSize = settings.imageTranscriptionBatchSize.value,
             imageTranscriptionPrompt = settings.imageTranscriptionPrompt.value,
             transcriptionProviderName = transcriptionProviderName,
+            transcriptionUserCa = settings.userCaFor(transcriptionProviderName),
             transcriptionAnthropicCacheEnabled = isAnthropicCacheEnabledForProvider(
                 transcriptionProviderName, cacheEnabled, cacheProviders,
             ),

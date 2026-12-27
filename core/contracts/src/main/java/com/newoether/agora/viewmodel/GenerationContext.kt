@@ -48,6 +48,7 @@ data class GenerationContext(
     val imageGenBaseUrl: String = "",
     /** Display identity of the selected image provider, used for endpoint quirks. */
     val imageGenProviderName: String = "",
+    val imageGenUserCa: com.newoether.agora.api.ProviderUserCa? = null,
     /** Wire protocol of the selected image provider, captured at Run admission. */
     val imageGenProtocol: String = "openai",
     val imageGenModel: String = "gpt-image-1",
@@ -65,6 +66,7 @@ data class GenerationContext(
     val imageTranscriptionBatchSize: Int = 3,
     val imageTranscriptionPrompt: String = GenerationDefaults.IMAGE_TRANSCRIPTION_USER,
     val transcriptionProviderName: String = "",
+    val transcriptionUserCa: com.newoether.agora.api.ProviderUserCa? = null,
     val transcriptionModelId: String = "",
     val transcriptionApiKey: String = "",
     val transcriptionBaseUrl: String? = null,

@@ -55,7 +55,11 @@ class ChatGptProvider(
         config: ProviderConfig,
     ): OpenAiResponsesRequest = chatGptResponsesRequest(request)
 
-    override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> = withContext(Dispatchers.IO) {
+    override suspend fun fetchModels(
+        apiKey: String,
+        baseUrl: String?,
+        userCa: com.newoether.agora.api.ProviderUserCa?,
+    ): List<String> = withContext(Dispatchers.IO) {
         val token = tokenSource.accessToken() ?: throw IOException("Not signed in to ChatGPT")
         val base = baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
         val body = HttpClient.fetchModelsResponse("$base/models", mapOf("Authorization" to "Bearer $token"))
