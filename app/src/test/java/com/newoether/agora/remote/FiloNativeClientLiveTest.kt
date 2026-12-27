@@ -78,11 +78,15 @@ class FiloNativeClientLiveTest {
             assertNotEquals(cursor, more.nextCursor)
         }
         if (System.getenv("FILO_TEST_NATIVE_DOWNLOAD") == "1") {
-            val user = page.messages.first { it.role == "user" && it.artifacts.isNotEmpty() }
-            val csv = user.artifacts.single { it.name == "filo-probe.csv" }
-            val node = page.nodes.single { it.id == user.id }
-            val ref = com.newoether.agora.model.RemoteFileReference(user.id, node.revision,
-                user.artifacts.indexOf(csv), csv.name, csv.mime)
+            val role = System.getenv("FILO_TEST_NATIVE_DOWNLOAD_ROLE") ?: "user"
+            require(role == "user" || role == "assistant")
+            val message = page.messages.first { row ->
+                row.role == role && row.artifacts.any { it.name == "filo-probe.csv" }
+            }
+            val csv = message.artifacts.single { it.name == "filo-probe.csv" }
+            val node = page.nodes.single { it.id == message.id }
+            val ref = com.newoether.agora.model.RemoteFileReference(message.id, node.revision,
+                message.artifacts.indexOf(csv), csv.name, csv.mime)
             val dir = kotlin.io.path.createTempDirectory("filo-artifact").toFile()
             try {
                 var received = 0L
