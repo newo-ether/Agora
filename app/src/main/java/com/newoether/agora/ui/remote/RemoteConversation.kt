@@ -270,8 +270,7 @@ internal fun RemoteConversation(
         if (!request.readyForUi) return@LaunchedEffect
         var settled = false
         try {
-            settled = scroll.settleCoveredTransition(renderMessages, request.targetMessageId,
-                scrollToTarget = request.targetMessageId != null, scrollToAbsoluteBottom = false)
+            settled = scroll.settleSelectedBranch(renderMessages, request.targetMessageId)
         } finally {
             branches.finish(request.id, settled)
         }

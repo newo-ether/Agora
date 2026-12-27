@@ -639,7 +639,14 @@ internal class ChatScrollCoordinator internal constructor(
     internal suspend fun settleOpenedConversation(messages: State<List<ChatMessage>>): Boolean =
         settleCoveredTransition(messages, null, false, true)
 
-    internal suspend fun settleCoveredTransition(
+    internal suspend fun settleSelectedBranch(
+        messages: State<List<ChatMessage>>,
+        targetMessageId: String?,
+    ): Boolean = settleCoveredTransition(
+        messages, targetMessageId, scrollToTarget = targetMessageId != null, scrollToAbsoluteBottom = false,
+    )
+
+    private suspend fun settleCoveredTransition(
         messages: State<List<ChatMessage>>,
         targetMessageId: String?,
         scrollToTarget: Boolean,
