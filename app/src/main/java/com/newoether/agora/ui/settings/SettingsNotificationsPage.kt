@@ -9,7 +9,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -94,7 +94,7 @@ internal fun SettingsNotificationsContent(
                             NotificationCategory.LOCAL -> Triple(
                                 R.string.alerts_local_chat, R.string.alerts_local, Icons.Rounded.ChatBubbleOutline)
                             NotificationCategory.TASK -> Triple(
-                                R.string.tasks, R.string.alerts_task, Icons.Rounded.Schedule)
+                                R.string.tasks, R.string.alerts_task, Icons.Rounded.Repeat)
                         }
                         SettingsItem(
                             modifier = Modifier.toggleable(options[category], role = Role.Switch) {
@@ -107,11 +107,6 @@ internal fun SettingsNotificationsContent(
                         )
                     }
                 },
-            )
-            Text(
-                stringResource(R.string.alerts_status_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

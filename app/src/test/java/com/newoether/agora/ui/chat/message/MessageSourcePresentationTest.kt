@@ -3,6 +3,7 @@ package com.newoether.agora.ui.chat.message
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.QuestionAnswer
+import androidx.compose.material.icons.rounded.Repeat
 import com.newoether.agora.R
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageSource
@@ -20,6 +21,12 @@ class MessageSourcePresentationTest {
             MessageSource.AskUserItem("Note", "line one\nline two"),
         ),
     )
+
+    @Test
+    fun `task and loop markers match the Tasks entry`() {
+        assertEquals(Icons.Rounded.Repeat, messageSourceIcon(MessageSource.Kind.TASK))
+        assertEquals(Icons.Rounded.Repeat, messageSourceIcon(MessageSource.Kind.LOOP))
+    }
 
     @Test
     fun `subagent source shares the idle capsule icon without changing ask_user`() {

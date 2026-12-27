@@ -6,7 +6,6 @@
     <string name="alerts_local_chat">ローカルチャット</string>
     <string name="alerts_local">この端末のチャットの承認依頼、質問、返信</string>
     <string name="alerts_task">スケジュールされたタスクとループの通知</string>
-    <string name="alerts_status_note">通知をオフにしてもタスクは停止しません。実行中のサービスは Android に表示されることがあります。Remote の監視はサイレント通知から一時停止できます。</string>
     <string name="alerts_system_blocked">Android の通知がオフです</string>
     <string name="alerts_open_system">システム設定を開いて通知を許可</string>
     <string name="alerts_remote_monitor">Remote の監視</string>

@@ -6,7 +6,6 @@
     <string name="alerts_local_chat">Conversas locais</string>
     <string name="alerts_local">Aprovações, perguntas e respostas de conversas neste dispositivo</string>
     <string name="alerts_task">Alertas de tarefas agendadas e repetições</string>
-    <string name="alerts_status_note">Desativar alertas não interrompe tarefas. O Android pode continuar mostrando serviços ativos. Você pode pausar o monitoramento do Remote pela notificação silenciosa.</string>
     <string name="alerts_system_blocked">Notificações desativadas no Android</string>
     <string name="alerts_open_system">Abrir as configurações do sistema para permitir notificações</string>
     <string name="alerts_remote_monitor">Monitoramento do Remote</string>

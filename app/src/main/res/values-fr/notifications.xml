@@ -6,7 +6,6 @@
     <string name="alerts_local_chat">Discussions locales</string>
     <string name="alerts_local">Autorisations, questions et réponses des discussions sur cet appareil</string>
     <string name="alerts_task">Alertes des tâches planifiées et des boucles</string>
-    <string name="alerts_status_note">Couper les alertes laisse les tâches en cours. Android peut toujours afficher les services actifs. La notification silencieuse permet de suspendre la surveillance de Remote.</string>
     <string name="alerts_system_blocked">Notifications désactivées dans Android</string>
     <string name="alerts_open_system">Ouvrir les paramètres système pour autoriser les notifications</string>
     <string name="alerts_remote_monitor">Surveillance de Remote</string>

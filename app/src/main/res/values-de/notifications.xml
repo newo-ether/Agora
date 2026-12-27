@@ -6,7 +6,6 @@
     <string name="alerts_local_chat">Lokale Chats</string>
     <string name="alerts_local">Freigaben, Fragen und Antworten in Chats auf diesem Gerät</string>
     <string name="alerts_task">Hinweise zu geplanten Aufgaben und Schleifen</string>
-    <string name="alerts_status_note">Auch ohne Benachrichtigungen laufen Aufgaben weiter. Android zeigt aktive Dienste eventuell weiterhin an. Die Remote-Überwachung lässt sich über die lautlose Benachrichtigung pausieren.</string>
     <string name="alerts_system_blocked">Benachrichtigungen sind in Android deaktiviert</string>
     <string name="alerts_open_system">Systemeinstellungen öffnen und Benachrichtigungen erlauben</string>
     <string name="alerts_remote_monitor">Remote-Überwachung</string>

@@ -6,7 +6,6 @@
     <string name="alerts_local_chat">Локальные чаты</string>
     <string name="alerts_local">Запросы, вопросы и ответы в чатах на этом устройстве</string>
     <string name="alerts_task">Оповещения о задачах по расписанию и циклах</string>
-    <string name="alerts_status_note">При отключении уведомлений задачи продолжат работу. Android по-прежнему может отображать активные службы. Проверку Remote можно приостановить из тихого уведомления.</string>
     <string name="alerts_system_blocked">Уведомления отключены в Android</string>
     <string name="alerts_open_system">Открыть настройки системы и разрешить уведомления</string>
     <string name="alerts_remote_monitor">Проверка Remote</string>

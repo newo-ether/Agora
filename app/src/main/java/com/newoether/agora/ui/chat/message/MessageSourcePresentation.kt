@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.QuestionAnswer
 import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -101,8 +100,7 @@ internal fun subagentResultStatusLabel(status: String): Int? = when (status) {
 }
 
 internal fun messageSourceIcon(kind: MessageSource.Kind): ImageVector = when (kind) {
-    MessageSource.Kind.TASK -> Icons.Rounded.Schedule
-    MessageSource.Kind.LOOP -> Icons.Rounded.Repeat
+    MessageSource.Kind.TASK, MessageSource.Kind.LOOP -> Icons.Rounded.Repeat
     MessageSource.Kind.SUBAGENT -> Icons.Rounded.AccountTree
     MessageSource.Kind.ASK_USER -> Icons.Rounded.QuestionAnswer
 }

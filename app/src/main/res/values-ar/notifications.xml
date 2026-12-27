@@ -6,7 +6,6 @@
     <string name="alerts_local_chat">المحادثات المحلية</string>
     <string name="alerts_local">طلبات الموافقة والأسئلة والردود في محادثات هذا الجهاز</string>
     <string name="alerts_task">تنبيهات المهام المجدولة والحلقات</string>
-    <string name="alerts_status_note">يستمر تنفيذ المهام عند إيقاف التنبيهات. قد يظل Android يعرض الخدمات النشطة. يمكنك إيقاف مراقبة Remote مؤقتًا من الإشعار الصامت.</string>
     <string name="alerts_system_blocked">الإشعارات متوقفة في Android</string>
     <string name="alerts_open_system">افتح إعدادات النظام للسماح بالإشعارات</string>
     <string name="alerts_remote_monitor">مراقبة Remote</string>
