@@ -285,6 +285,7 @@ Revised 2026-11-22 (owner-approved): request ledger, statistics-card layout, in-
 
 - Motion & Feedback groups Reduce Motion and Haptic Feedback. Chat Display starts with Stick to
   Bottom, Message Scroll Buttons and Blur Effects. Reordering retains the existing preference keys.
+  Message Scroll Buttons default to off in both main chat and Remote. An explicit saved choice wins.
 
 - When no appearance preference has been persisted, the app uses the Forest color scheme with the
   Tonal Spot scheme style and keeps Dynamic Color disabled.

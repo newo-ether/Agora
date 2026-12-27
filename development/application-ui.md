@@ -2094,7 +2094,7 @@ acceptance remains manual.
 
 ## 40. Android message navigation
 
-Main chat and Remote share one navigator. Appearance → Chat Display → Message Scroll Buttons defaults to on.
+Main chat and Remote share one navigator. Appearance → Chat Display → Message Scroll Buttons defaults to off. An explicit preference survives upgrades.
 A touch drag reveals a vertical capsule. Slow or stopped scrolling starts a short grace period.
 The four buttons each have a 48 dp circular ripple. Use the existing top and bottom controls
 and seek controller. Previous and next skip everything except real user messages.

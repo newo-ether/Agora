@@ -233,7 +233,7 @@ class SettingsRepository(
     val blurEffectsEnabled: StateFlow<Boolean> = publication.hot(settingsManager.blurEffectsEnabled, true)
     val reduceMotion: StateFlow<Boolean> = publication.hot(settingsManager.reduceMotion, false)
     val stickToBottom: StateFlow<Boolean> = publication.hot(settingsManager.stickToBottom, true)
-    val messageNavigation: StateFlow<Boolean> = publication.hot(settingsManager.messageNavigation, true)
+    val messageNavigation: StateFlow<Boolean> = publication.hot(settingsManager.messageNavigation, false)
     val parseInlineDollarMath: StateFlow<Boolean> = publication.hot(settingsManager.parseInlineDollarMath, false)
     val autoWrapCodeBlocks: StateFlow<Boolean> = publication.hot(settingsManager.autoWrapCodeBlocks, true)
     val fontScales = FontScaleSettings(settingsManager, scope, publication)
