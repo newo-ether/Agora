@@ -499,6 +499,11 @@ scroll-direction latch, not only the lower-level availability predicate. Each co
 with the button hidden. Preserve the existing 32dp directional-travel rule, readiness, near-bottom,
 auto-follow and competing-scroll exclusions. Do not add a Remote-only latch or visibility rule.
 Unsupported message mutations are hidden; Copy, Select text and Info remain available.
+Native Regenerate and Edit use ChatApp's BranchReplacementTransitionCoordinator. Fade
+the old suffix before native dispatch, scroll to the input in parallel for Regenerate,
+and follow the new user row only on a confirmed edit. Revalidate the selected grant
+after the fade. Keep the old layout until the matching native turn replaces it.
+Cancellation, failed reads or rejection must release retained content without replay.
 Top More contains Search only, with original highlights and navigation. Absent/ID titles
 display New Chat. Remote title subtitle uses the shared Devices status dot beside Online, Offline or Connecting
 from the selected device's actual Codex Desktop state. Gateway Connecting/Offline overrides a stale

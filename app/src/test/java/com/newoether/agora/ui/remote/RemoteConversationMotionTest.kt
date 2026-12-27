@@ -32,6 +32,65 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         compose.waitForIdle()
     }
 
+    @Test fun claudeSendScrollsThroughAnIntermediatePositionWhenTheConfirmedInputAppears() {
+        val source = RemoteSource.CLAUDE_DESKTOP
+        val caps = RemoteCapabilities(history = true, live = true, idleSend = true)
+        val adapter = RemoteAdapter(source.id, source.family, source.origin, "connected",
+            nativeScopeId = "scope", capabilities = caps)
+        val session = RemoteSession("parent", "Task", "", 0,
+            access = RemoteSessionAccess("scope", "canonical", "binding", caps))
+        val old = (1..18).flatMap { history("prompt-$it") }
+        val sent = history("sent")
+        state = state.copy(devices = state.devices.map { it.copy(adapters = listOf(adapter), multiAdapter = true) },
+            adapterSelections = mapOf("device" to adapter.id), session = session, draftSessionId = null,
+            hydrationEnabled = true, messageGroups = old, runtime = RemoteRuntime("idle"))
+        show()
+        compose.mainClock.advanceTimeBy(1000)
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToIndex(6)
+        compose.mainClock.autoAdvance = false
+        val axis = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        val start = axis.value()
+        scrolls.requestAbsoluteBottomAfter(state.owner!!, "sent")
+        change(state.copy(messageGroups = old + sent), 96)
+        val mid = axis.value()
+        change(state, 1200)
+        org.junit.Assert.assertTrue("scroll $start -> $mid -> ${axis.value()}", start < mid && mid < axis.value())
+        assertEquals(null, scrolls.request.value)
+        compose.onNodeWithText("Message sent", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test fun regenerateFadesWhileScrollingToTheSelectedQuestionThenReleasesTheOldPath() {
+        val rows = (1..18).flatMap { history("prompt-$it") }
+        val question = rows[11].stub
+        val old = ChatMessage(id = "answer", participant = Participant.MODEL, text = "Old reply",
+            parentId = question.id)
+        every { vm.observeMessage(any(), old.id) } returns flowOf(old)
+        every { vm.cachedMessage(any(), old.id) } returns old
+        val visible = rows.take(12) + RemoteMessageGroup(old, emptyList()) + rows.drop(12)
+        state = state.copy(session = RemoteSession("parent", "Task", "", 0), draftSessionId = null,
+            hydrationEnabled = true, messageGroups = visible, runtime = RemoteRuntime("idle"))
+        show()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.mainClock.autoAdvance = false
+        val axis = compose.onNode(hasScrollToIndexAction()).fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+        val start = axis.value()
+        val request = requireNotNull(replacements.begin(state.owner!!, old.id, targetUserMessageId = question.id))
+        change(state, 96)
+        val mid = axis.value()
+        assertEquals(false, replacements.request.value?.fadeFinished)
+        change(state, 1000)
+        val settled = requireNotNull(replacements.request.value)
+        assertEquals(true, settled.fadeFinished)
+        assertEquals(true, settled.scrollSucceeded)
+        org.junit.Assert.assertTrue("scroll $start -> $mid -> ${axis.value()}", start > mid && mid > axis.value())
+        replacements.markCommitted(request.id)
+        change(state.copy(messageGroups = rows.take(12)), 240)
+        assertEquals(null, replacements.request.value)
+        compose.onNodeWithText("Message prompt-12", useUnmergedTree = true).assertIsDisplayed()
+    }
+
     @Test fun provisionalGrantAndRapidSiblingSwitchUseOneContinuousCover() {
         val ring = SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
         val caps = RemoteCapabilities(history = true, live = true)

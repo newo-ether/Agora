@@ -11,7 +11,7 @@ import com.newoether.agora.model.ToolCallDisplayModes
 import com.newoether.agora.remote.*
 import com.newoether.agora.ui.common.AgoraHaptics
 import com.newoether.agora.ui.common.LocalAgoraHaptics
-import com.newoether.agora.viewmodel.AnimatedScrollRequest
+import com.newoether.agora.viewmodel.ScrollRequestCoordinator
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,12 +33,16 @@ internal abstract class RemoteConversationFixture {
     protected fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id)
 
     protected val capsuleMode = MutableStateFlow("grouped")
+    protected val scrolls = ScrollRequestCoordinator()
+    protected val replacements = com.newoether.agora.viewmodel.BranchReplacementTransitionCoordinator()
     protected val feedback = mockk<AgoraHaptics>(relaxed = true)
 
     protected fun show(withNavigation: Boolean = false) {
         vmState.value = state
         every { vm.state } answers { vmState.apply { if (!withNavigation) value = state } }
-        every { vm.animatedScrollRequest } returns MutableStateFlow<AnimatedScrollRequest?>(null)
+        every { vm.regenerationTransitions } returns replacements
+        every { vm.animatedScrollRequest } returns scrolls.request
+        every { vm.completeAnimatedScroll(any()) } answers { scrolls.complete(firstArg()) }
         every { settings.blurEffectsEnabled } returns MutableStateFlow(false)
         every { settings.amoledEnabled } returns MutableStateFlow(false)
         every { settings.parseInlineDollarMath } returns MutableStateFlow(false)

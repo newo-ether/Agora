@@ -28,13 +28,13 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
     private fun page(rows: List<RemoteMessage> = listOf(row), cursor: String? = null) =
         bodyPage(rows, cursor, emptyList(), RemoteRuntime("idle", model = "current")).copy(access = chat.access)
 
-    private suspend fun TestScope.open(): RemoteViewModel {
+    private suspend fun TestScope.open(rows: List<RemoteMessage> = listOf(row)): RemoteViewModel {
         every { client.adapters } returns listOf(source)
         every { client.scoped(any()) } returns client
         coEvery { client.sessions(any()) } returns RemoteSessionPage(listOf(chat), null)
-        coEvery { client.conversation(any(), any()) } returns page()
+        coEvery { client.conversation(any(), any()) } returns page(rows)
         every { client.events(any()) } returns kotlinx.coroutines.flow.flow {
-            emit(page())
+            emit(page(rows))
             kotlinx.coroutines.awaitCancellation()
         }
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }
@@ -56,6 +56,80 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
             error("Unavailable groups, loading=${snapshot.loading}, error=${snapshot.failure}, access=${snapshot.verifiedSessionAccess}")
         }
         return vm
+    }
+
+    private val userGrant = RemoteMessageActions("user", "rev", edit = true)
+    private val user = RemoteMessage("user", "turn", null, "user", "question", 1L, actions = userGrant)
+
+    @Test fun editAndRegenerateFadeBeforeDispatchAndCommitOnlyTheAcceptedTurn() = runTest(dispatcher) {
+        for (edit in listOf(false, true)) {
+            val vm = open(listOf(user, row))
+            val current = vm.state.value
+            val transition = vm.regenerationTransitions
+            val action = if (edit) "edit" else "regenerate"
+            val target = if (edit) userGrant else grant
+            val text = if (edit) "updated" else null
+            val result = CompletableDeferred<RemoteMessageActionReceipt>()
+            coEvery { client.messageAction(chat.id, target, action, text) } coAnswers { result.await() }
+            val next = if (edit) user.copy(id = "edited", turnId = "new", text = "updated") else user
+            val answer = row.copy(id = "replacement", nativeId = "replacement", turnId = "new", actions = null)
+            assertTrue(vm.messageAction(current.accessOwner!!, target.messageId, target, action, text))
+            runCurrent()
+            val request = requireNotNull(transition.request.value)
+            assertEquals("model", request.oldMessageId)
+            assertEquals(if (edit) null else "user", request.targetUserMessageId)
+            assertEquals(if (edit) "user" else null, request.sourceUserMessageId)
+            coVerify(exactly = 0) { client.messageAction(chat.id, target, action, text) }
+            transition.acknowledgeFade(request.id)
+            runCurrent()
+            coVerify(exactly = 1) { client.messageAction(chat.id, target, action, text) }
+            val incoming = CompletableDeferred<RemoteConversationPage>()
+            every { client.events(any()) } returns kotlinx.coroutines.flow.flow {
+                emit(page(listOf(user, row)))
+                emit(incoming.await())
+                kotlinx.coroutines.awaitCancellation()
+            }
+            try {
+                result.complete(RemoteMessageActionReceipt(true, turnId = "new"))
+                runCurrent()
+                assertTrue(transition.isAnimating(request.id))
+                incoming.complete(page(listOf(next, answer)))
+                runCurrent()
+                // Keep the VM's virtual timeout clock fixed while the Markdown worker finishes.
+                for (i in 0..100) {
+                    if (!transition.isAnimating(request.id)) break
+                    kotlinx.coroutines.runBlocking(Dispatchers.Default) { delay(10) }
+                    runCurrent()
+                }
+                val committed = requireNotNull(transition.request.value)
+                assertEquals(com.newoether.agora.viewmodel.BranchReplacementTransitionStage.COMMITTED, committed.stage)
+                assertEquals(next.id, committed.targetUserMessageId)
+                assertEquals(listOf(next.id, "replacement"), vm.state.value.messageGroups.map { it.stub.id })
+            } finally {
+                vm.setVisible(false)
+            }
+            assertNull(transition.request.value)
+        }
+    }
+
+    @Test fun leavingDuringFadeNeverDispatchesAndRejectionRestoresTheAnswer() = runTest(dispatcher) {
+        for (navigate in listOf(true, false)) {
+            val vm = open(listOf(user, row))
+            val transition = vm.regenerationTransitions
+            coEvery { client.messageAction(any(), any(), any(), any()) } throws FiloHttpException(409)
+            var accepted: Boolean? = null
+            assertTrue(vm.messageAction(vm.state.value.accessOwner!!, "model", grant, "regenerate") { accepted = it })
+            val request = requireNotNull(transition.request.value)
+            runCurrent()
+            if (navigate) vm.selectSession(null)
+            transition.acknowledgeFade(request.id)
+            runCurrent()
+            coVerify(exactly = if (navigate) 0 else 1) { client.messageAction(chat.id, grant, "regenerate", null) }
+            assertEquals(false, accepted)
+            assertNull(transition.request.value)
+            if (!navigate) assertEquals("model", vm.state.value.messageGroups.last().stub.id)
+            vm.setVisible(false)
+        }
     }
 
     @Test fun exactOwnerAndGrantOnlyAndNoDoubleActivation() = runTest(dispatcher) {

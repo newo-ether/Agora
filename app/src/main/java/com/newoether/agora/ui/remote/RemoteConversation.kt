@@ -218,6 +218,9 @@ internal fun RemoteConversation(
         focusManager.clearFocus()
     }
     val animatedScrollRequest by vm.animatedScrollRequest.collectAsState()
+    val replacements = vm.regenerationTransitions
+    val transition by replacements.request.collectAsState()
+    val replacement = transition?.takeIf { it.conversationId == owner }
     var barHeightPx by remember { mutableFloatStateOf(0f) }
     // Keep the retained page's row and measured inset until the page finishes exiting.
     val toolsOwner = state.sessionKey(session.parentId ?: session.id).takeIf {
@@ -264,13 +267,16 @@ internal fun RemoteConversation(
         absoluteBottomScrollPhase = scroll.absoluteBottomScrollPhase,
         listState = scroll.listState,
         streamingTailController = scroll.streamingTailController,
-        regenerationScrollActive = animatedScrollRequest?.conversationId == owner,
+        regenerationScrollActive = animatedScrollRequest?.conversationId == owner || replacement?.scrollFinished == false,
         imeBottomAnchorActive = scroll.imeBottomAnchorState.active,
     )
     scroll.BindLayoutObservation(owner, owner, ime, density)
     scroll.BindImeEffects(owner, messageState, density, barHeight, 0.dp, ime)
-    scroll.BindRequestEffects(owner, false, generationVisible, false, switching, interaction.searchActive, false, null, animatedScrollRequest,
-        messageState, density, motion, barHeight, 0.dp, onAnimatedScrollFinished = vm::completeAnimatedScroll)
+    scroll.BindRequestEffects(owner, state.isDraft, generationVisible, stopping, switching, interaction.searchActive,
+        false, replacement, animatedScrollRequest, messageState, density, motion, barHeight, 0.dp,
+        onRegenerationScrollFinished = replacements::acknowledgeScroll,
+        onRegenerationTransitionFinished = replacements::complete,
+        onAnimatedScrollFinished = vm::completeAnimatedScroll)
     val renderMessages = rememberScrollIsolatedMessages(owner, messageState, scroll.listState,
         bypassScrollIsolation = scroll.absoluteBottomScrollPhase.isActive || scroll.streamingTailController.isAutoFollowing)
     var initialLeadingSpace by remember(owner) { mutableStateOf<Int?>(null) }
@@ -278,9 +284,9 @@ internal fun RemoteConversation(
     SideEffect { if (initialLeadingSpace == null && renderMessages.value.isNotEmpty()) initialLeadingSpace = leadingSpace }
     val follow = streamingTailAvailability(
         generationActive = generationVisible,
-        blocked = switching || interaction.searchActive || !motion.allowProgrammaticScrollMotion,
+        blocked = stopping || switching || interaction.searchActive || !motion.allowProgrammaticScrollMotion,
         programmaticHandoff = scroll.imeBottomAnchorState.active ||
-            scroll.absoluteBottomScrollPhase.isActive || animatedScrollRequest?.conversationId == owner,
+            scroll.absoluteBottomScrollPhase.isActive || animatedScrollRequest?.conversationId == owner || replacement != null,
     )
     val historyStartId = messages.firstOrNull()?.id
     val atHistoryBoundary by remember(scroll.listState, historyStartId) {
@@ -401,6 +407,9 @@ internal fun RemoteConversation(
                                 externalActions = actions?.takeIf { frame.owner == owner }, parseInlineDollarMath = inlineMath,
                                 autoWrapCodeBlocks = autoWrapCodeBlocks,
                                 isLoading = frame.loading, isSwitching = frame.switching, streamingMessage = frame.streaming,
+                                isStopping = stopping && frame.owner == owner,
+                                regenerationTransition = replacement?.takeIf { frame.owner == owner },
+                                onRegenerationFadeOutFinished = replacements::acknowledgeFade,
                                 isCompacting = frame.streaming?.isContextCompact() == true,
                                 searchQuery = if (search.searchActive) search.searchQuery else "",
                                 activeSearchMatch = search.searchMatches.getOrNull(search.searchMatchIndex),

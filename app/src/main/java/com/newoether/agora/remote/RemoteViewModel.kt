@@ -142,6 +142,7 @@ internal class RemoteViewModel(
     )
     private val controls = RemoteControl(viewModelScope, mutableState, ::clientFor, ::sameSource,
         settingsMutation::hasConflict, { selectionEpoch }, { trace("control_failed", it) })
+    val regenerationTransitions get() = controls.replacements
     private val submission = RemoteSubmission(
         viewModelScope, mutableState, ::clientFor, ::sameSource, { selectionEpoch }, { visible }, ::refresh,
         attachmentStore, scrollRequests, { stage, error, notify -> trace(stage, error, notify) },
@@ -208,7 +209,7 @@ internal class RemoteViewModel(
     }
     fun selectDevice(id: String?) {
         if (id != null && id !in clients) return
-        scrollRequests.clear()
+        resetPresentation()
         selectionEpoch++
         mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
         invalidateReads()
@@ -250,7 +251,7 @@ internal class RemoteViewModel(
         selectDevice(device)
     }
     fun selectSession(session: RemoteSession?) {
-        scrollRequests.clear()
+        resetPresentation()
         selectionEpoch++
         mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
         invalidateReads()
@@ -273,11 +274,16 @@ internal class RemoteViewModel(
             mutableState.value = snapshot.copy(sessionStatuses = merged)
         }
     }
+    private fun resetPresentation() {
+        scrollRequests.clear()
+        regenerationTransitions.abortCurrent()
+    }
     fun setVisible(value: Boolean) {
         if (visible == value) return
         visible = value
         trace(if (value) "visible" else "hidden")
         if (value) refresh() else {
+            resetPresentation()
             invalidateReads()
             modelEpoch++
             modelLoading?.cancel()
@@ -613,7 +619,7 @@ internal class RemoteViewModel(
     fun newSession() {
         val snapshot = state.value
         if (!snapshot.canCreate || snapshot.deviceId !in clients || snapshot.isDraft || snapshot.controlling) return
-        scrollRequests.clear()
+        resetPresentation()
         selectionEpoch++
         mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
         invalidateReads()

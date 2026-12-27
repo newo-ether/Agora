@@ -1,5 +1,12 @@
 package com.newoether.agora.remote
 
+import com.newoether.agora.model.MessageGenerationBoundaryResolver
+import com.newoether.agora.viewmodel.BranchReplacementTransitionCoordinator
+import com.newoether.agora.viewmodel.BranchReplacementTransitionRequest
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 
 /** The graph revision is only valid on the session and native owner that issued it. */
@@ -38,6 +45,58 @@ internal fun RemoteMessageGroup.actionGrant(): RemoteMessageActions? {
 }
 
 internal fun RemoteState.admitsMessageAction(owner: String, rowId: String, grant: RemoteMessageActions): Boolean =
+    !controlling && !controlPending && matchesMessageGrant(owner, rowId, grant)
+
+// During the fade, our own pending control is already held. Recheck every native precondition.
+internal fun RemoteState.matchesMessageGrant(owner: String, rowId: String, grant: RemoteMessageActions): Boolean =
     verifiedSessionAccess && !isDraft && accessOwner == owner && controls.messageActions && capabilities.live &&
-        runtime?.status in setOf("idle", "ready") && !controlling && !controlPending && !isStopping &&
+        runtime?.status in setOf("idle", "ready") && !isStopping &&
         messageGroups.singleOrNull { it.stub.id == rowId }?.actionGrant() == grant
+
+internal fun BranchReplacementTransitionCoordinator.beginRemoteReplacement(
+    snapshot: RemoteState, row: String, edit: Boolean,
+): BranchReplacementTransitionRequest? {
+    val owner = snapshot.owner ?: return null
+    val messages = snapshot.messageGroups.map { it.stub }
+    val boundary = MessageGenerationBoundaryResolver.containing(messages, row) ?: return null
+    if (edit) return begin(owner, oldMessageId = boundary.firstAssistant?.id, sourceUserMessageId = row)
+    val anchor = boundary.input?.id ?: boundary.firstAssistant?.parentId
+    return begin(owner, oldMessageId = row, targetUserMessageId = anchor)?.also {
+        // The first loaded page can start inside a generation. It still fades,
+        // but must never scroll to an unrelated row or fetch history to find one.
+        if (anchor == null) acknowledgeScroll(it.id, false)
+    }
+}
+
+/** The native turn may arrive before its HTTP receipt or on a later authenticated page. */
+internal suspend fun BranchReplacementTransitionCoordinator.awaitRemoteReplacement(
+    state: StateFlow<RemoteState>, transition: BranchReplacementTransitionRequest, turn: String,
+) {
+    val id = transition.id
+    val projection = withTimeoutOrNull(8_000L) {
+        combine(state, request) { snapshot, active ->
+            snapshot.takeIf { active?.id == id && it.owner == transition.conversationId && !it.error }
+        }.first { snapshot ->
+            if (snapshot == null) return@first true
+            val rows = snapshot.messageGroups
+            if (rows.any { it.stub.id == transition.oldMessageId || it.stub.id == transition.sourceUserMessageId }) {
+                return@first false
+            }
+            if (transition.sourceUserMessageId != null) snapshot.editedInput(turn) != null
+            else snapshot.runtime?.activeTurnId == turn || rows.any { it.stub.runId == turn }
+        }
+    }
+    // A failed or superseded read restores the current projection without replaying a write.
+    if (projection == null) {
+        abort(id)
+        return
+    }
+    val target = if (transition.sourceUserMessageId != null) projection.editedInput(turn)
+        else transition.targetUserMessageId?.takeIf { target -> projection.messageGroups.any { it.stub.id == target } }
+    if (target == null) acknowledgeScroll(id, false)
+    markCommitted(id, target)
+}
+
+private fun RemoteState.editedInput(turn: String) = messageGroups.firstOrNull {
+    it.stub.runId == turn && MessageGenerationBoundaryResolver.isRealUser(it.stub)
+}?.stub?.id
