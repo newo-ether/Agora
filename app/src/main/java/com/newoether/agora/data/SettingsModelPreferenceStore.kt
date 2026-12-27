@@ -208,9 +208,12 @@ internal class SettingsModelPreferenceStore(
             val current = prefs[PROVIDER_BASE_URLS] ?: "{}"
             val map = runCatching { json.decodeFromString<MutableMap<String, String>>(current) }
                 .getOrElse { if (url.isBlank()) return@edit else mutableMapOf() }
-            if (url.isBlank()) map.remove(provider) else map[provider] = url
-            if (map.isEmpty()) prefs.remove(PROVIDER_BASE_URLS)
-            else prefs[PROVIDER_BASE_URLS] = json.encodeToString(map)
+            if (url.isBlank()) {
+                if (map.remove(provider) == null) return@edit
+            } else {
+                map[provider] = url
+            }
+            prefs[PROVIDER_BASE_URLS] = json.encodeToString(map)
             prefs.retainCurrentCertificates()
         }
     }
