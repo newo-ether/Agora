@@ -103,38 +103,39 @@ internal fun MessageSegmentDetailHost(
     autoWrapCodeBlocks: Boolean = true,
     onMediaClick: (List<String>, Int) -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable ((String, List<Int>, Boolean) -> Unit) -> Unit,
+    content: @Composable ((ChatMessage, List<Int>, Boolean) -> Unit) -> Unit,
 ) {
-    var selectedMessageId by remember(conversationId) { mutableStateOf<String?>(null) }
-    var requestedSegmentIndices by remember(conversationId) {
-        mutableStateOf<List<Int>>(emptyList())
-    }
-    var showSegmentListFirst by remember(conversationId) { mutableStateOf(false) }
-
+    var selection by remember(conversationId) { mutableStateOf<SegmentDetailRequest?>(null) }
     Box(modifier = modifier) {
-        content { messageId, segmentIndices, listFirst ->
-            selectedMessageId = messageId
-            requestedSegmentIndices = segmentIndices
-            showSegmentListFirst = listFirst
+        content { message, indices, listFirst ->
+            selection = message.segmentDetailRequest(indices, listFirst)
         }
     }
 
-    val messageId = selectedMessageId ?: return
+    val request = selection ?: return
+    val messageId = request.opened.id
+    val showSegmentListFirst = request.listFirst
     val roomMessage by remember(messageId, observeMessage) {
         observeMessage(messageId)
     }.collectAsState(initial = null)
-    val authoritativeMessage = authoritativeMessages.firstOrNull { message ->
-        message.id == messageId
-    }
-    val message = resolveSegmentDetailMessage(
+    val latest = resolveSegmentDetailMessage(
         messageId = messageId,
         streamingMessage = streamingMessage,
-        authoritativeMessage = authoritativeMessage,
+        authoritativeMessage = authoritativeMessages.firstOrNull { it.id == messageId },
         roomMessage = roomMessage,
-    ) ?: return
-    val selectedIndices = segmentDetailIndicesForSnapshot(
+    )
+    val message = latest ?: request.opened.takeIf { request.pinned != null } ?: return
+    var lastPinned by remember(request) { mutableStateOf(request.pinned) }
+    val pinned = lastPinned?.let { previous ->
+        val resolved = remember(request, latest?.segments) {
+            if (latest == null) previous else resolvePinnedSegments(previous, latest.detailSegments())
+        }
+        SideEffect { lastPinned = resolved }
+        resolved
+    }
+    val selectedIndices = pinned?.indices?.toList() ?: segmentDetailIndicesForSnapshot(
         message = message,
-        requestedIndices = requestedSegmentIndices,
+        requestedIndices = request.indices,
         showSegmentListFirst = showSegmentListFirst,
     )
     val markdownRenderContext = rememberChatMarkdownAssets(
@@ -154,7 +155,8 @@ internal fun MessageSegmentDetailHost(
         onMediaClick = onMediaClick,
         handleBackInternally = showSegmentListFirst,
         showSegmentListFirst = showSegmentListFirst,
-        onDismiss = { selectedMessageId = null },
+        pinnedSegments = pinned,
+        onDismiss = { selection = null },
     )
 }
 
@@ -206,11 +208,10 @@ internal fun SegmentDetailSheet(
     detailFooter: (@Composable () -> Unit)? = null,
     handleBackInternally: Boolean = false,
     showSegmentListFirst: Boolean = false,
+    pinnedSegments: List<MessageSegment>? = null,
     onDismiss: () -> Unit
 ) {
-    val liveSegs = remember(message.segments) {
-        mergeAdjacentSegments(message.segments.orEmpty()).filter { it.type != "answer" }
-    }
+    val liveSegs = pinnedSegments ?: remember(message.segments) { message.detailSegments() }
     val selectedEntries = remember(
         liveSegs,
         selectedSegmentIndices,

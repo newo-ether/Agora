@@ -24,6 +24,11 @@ internal data class RemoteMessageNode(
     @kotlinx.serialization.Transient val displayPageId: String? = null,
     @kotlinx.serialization.Transient val displayGroupId: String? = null,
     @kotlinx.serialization.Transient val pageCursor: String? = null,
+    @kotlinx.serialization.Transient val codexShell: Boolean = false,
+    @kotlinx.serialization.Transient val background: Boolean = false,
+    @kotlinx.serialization.Transient val finish: RemoteShellFinish? = null,
+    @kotlinx.serialization.Transient val launchOnly: Boolean = false,
+    @kotlinx.serialization.Transient val keepCommentary: Boolean = false,
 )
 @Serializable
 internal data class RemoteNodeActivity(val type: String, val state: String? = null, val durationMs: Long? = null,
@@ -32,14 +37,23 @@ internal data class RemoteNodeActivity(val type: String, val state: String? = nu
 internal data class RemotePayloadRequest(val id: String, val revision: String, val imageIndex: Int? = null,
     @kotlinx.serialization.Transient val displayLink: String? = null)
 
-internal data class RemoteMessageGroup(val stub: ChatMessage, val nodes: List<RemoteMessageNode>) {
-    val revision: List<String> get() = nodes.map { it.revision }
+internal data class RemoteMessageGroup(val stub: ChatMessage, val timeline: List<RemoteMessageNode>) {
+    val nodes = if (timeline.any { it.launchOnly }) timeline.filterNot { it.launchOnly } else timeline
+    val revision: List<String> get() = timeline.map {
+        "${it.id.length}:${it.id}:" + when {
+            it.launchOnly -> "launch:${it.id}"
+            it.background -> "background:${it.revision}"
+            it.keepCommentary -> "visible:${it.revision}"
+            it.finish != null -> "result:${it.revision}"
+            else -> it.revision
+        }
+    }
 }
 
-private fun RemoteMessageNode.visibleInTimeline() = hasContent ?: (textLength > 0 || activity?.type == "tool")
+internal fun RemoteMessageNode.visibleInTimeline() = hasContent ?: (textLength > 0 || activity?.type == "tool")
 
 private fun RemoteMessageNode.isActivity(hasFinal: Boolean) =
-    !error && (activity != null || (hasFinal && phase == "commentary"))
+    !error && (activity != null || (hasFinal && !keepCommentary && phase == "commentary"))
 
 private const val PENDING_COMPACT = ModelConstants.COMPACT_MSG_PREFIX + "remote:pending:"
 
@@ -84,8 +98,12 @@ internal fun ScrollRequestCoordinator.followRemoteCompact(previous: RemoteState,
 }
 
 /** Admitted page structure stays resident. Payload loading never changes its IDs or positions. */
-internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: RemoteRuntime?): List<RemoteMessageGroup> = buildList {
-    val nativeIds = nodes.mapTo(HashSet(nodes.size)) { it.id }
+internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: RemoteRuntime?): List<RemoteMessageGroup> =
+    projectTimeline(displayRemoteRows(nodes), runtime)
+
+private fun projectTimeline(nodes: List<RemoteMessageNode>, runtime: RemoteRuntime?): List<RemoteMessageGroup> = buildList {
+    fun RemoteMessageNode.key() = if (finish != null && !launchOnly) resultKey() else id.nativeDisplayKey()
+    val nativeIds = nodes.mapTo(HashSet(nodes.size)) { it.key() }
     val projectedIds = HashSet<String>()
     var index = 0
     while (index < nodes.size) {
@@ -108,11 +126,12 @@ internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: Remo
         val end = group.lastOrNull { it.visibleInTimeline() }
         val hasFinal = (start?.phase == "commentary" || end?.phase == "commentary") &&
             group.any { it.phase == "final_answer" }
-        val preferredId = first.displayGroupId ?: first.groupId ?: first.nativeId ?: first.id
+        val preferredId = if (first.finish != null && !first.launchOnly) first.key()
+            else (first.displayGroupId ?: first.groupId ?: first.nativeId ?: first.id).nativeDisplayKey()
         // A live reorder can split a group and move its anchor to a later fragment.
         // Reserve every node's ID for its own fragment, even before we reach it.
-        val ownsAnchor = preferredId !in nativeIds || group.any { it.id == preferredId }
-        val key = if (ownsAnchor && projectedIds.add(preferredId)) preferredId else first.id.also { projectedIds.add(it) }
+        val ownsAnchor = preferredId !in nativeIds || group.any { it.key() == preferredId }
+        val key = if (ownsAnchor && projectedIds.add(preferredId)) preferredId else first.key().also { projectedIds.add(it) }
         // Keep native IDs disjoint from synthetic progress and compact rows.
         val id = if (key.startsWith(ModelConstants.COMPACT_MSG_PREFIX) || key.startsWith("remote-active-") ||
             key.startsWith("remote-node:")) "remote-node:$key" else key
@@ -141,7 +160,7 @@ internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: Remo
         // Preserve the native failure through hydration and stale active snapshots.
         if (tail?.stub?.runId == runtime.activeTurnId && tail.stub.status == MessageStatus.ERROR) return@buildList
         if (tail?.stub?.participant == Participant.MODEL && tail.stub.runId == runtime.activeTurnId) {
-            val status = when (tail.nodes.lastOrNull()?.activity?.type) {
+            val status = when (tail.timeline.lastOrNull()?.activity?.type) {
                 "thought" -> MessageStatus.THINKING
                 "tool" -> MessageStatus.TOOL_CALLING
                 else -> MessageStatus.SENDING

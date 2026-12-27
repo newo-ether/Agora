@@ -433,7 +433,7 @@ internal fun MessageList(
     }
     val renderMessage: @Composable (
         ChatMessage,
-        (String, List<Int>, Boolean) -> Unit,
+        (ChatMessage, List<Int>, Boolean) -> Unit,
     ) -> Unit = { messageStub, requestSegmentDetail ->
         val isStreamingOverlay = messageStub.id == streamingMessageId
         val cachedMessage = initialMessage(messageStub.id) ?: hydratedPayloads[messageStub.id]

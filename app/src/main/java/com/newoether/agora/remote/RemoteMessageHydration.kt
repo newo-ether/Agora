@@ -115,7 +115,7 @@ internal class RemoteMessageHydration(
     fun cachedMessage(owner: String, group: RemoteMessageGroup): ChatMessage? = synchronized(cacheLock) {
         // A synchronous Compose read must never cancel, evict, or rebind another screen.
         if (state.value.payloadOwner != owner) return@synchronized null
-        if (group.nodes.isEmpty()) return@synchronized group.stub
+        if (group.timeline.isEmpty()) return@synchronized group.stub
         if (cacheOwner != owner) return@synchronized null
         cache[group.stub.id]?.takeIf { revisions[group.stub.id] == group.revision }
             ?.copy(status = group.stub.status, parentId = group.stub.parentId, displayPageId = group.stub.displayPageId)
@@ -138,13 +138,13 @@ internal class RemoteMessageHydration(
         val message = projector.project {
             val details = group.nodes.zip(messages).filter { it.second.activity?.deferred == true }.associate { it.first.id to it.first.revision }
             val imageKeys = group.nodes.filter { it.activity?.hasImage == true }.associate { it.id to it.revision }
-            val display = messages.map { it.withInlineArtifacts().copy(groupId = group.stub.id) }
+            val display = group.displayMessages(messages)
             val projected = projectRemoteMessages(display).firstOrNull()
                 ?.copy(id = group.stub.id, parentId = group.stub.parentId, status = group.stub.status,
                     displayPageId = group.stub.displayPageId) ?: group.stub
             val files = display.flatMapIndexed { offset, item ->
                 item.artifacts.take(16).mapIndexed { index, file ->
-                    com.newoether.agora.model.RemoteFileReference(item.id, group.nodes[offset].revision, index,
+                    com.newoether.agora.model.RemoteFileReference(item.id, group.timeline[offset].revision, index,
                         file.name, file.mime, file.inlineLink?.takeIf { link ->
                             link.isNotBlank() && (file.mime.startsWith("video/") || file.mime.startsWith("audio/") ||
                                 file.mime == "text/html" && link.startsWith("filo-vis-")) &&
@@ -153,7 +153,8 @@ internal class RemoteMessageHydration(
                 }
             }
             projected.copy(remoteFiles = files, segments = projected.segments?.map { segment ->
-                segment.copy(toolImageRequestKey = imageKeys[segment.toolCallId], remoteDetailRevision = details[segment.toolCallId])
+                if (segment.toolState == com.newoether.agora.model.ToolExecutionStates.BACKGROUND_RUNNING) segment
+                else segment.copy(toolImageRequestKey = imageKeys[segment.toolCallId], remoteDetailRevision = details[segment.toolCallId])
             })
         }
         if (message.participant != Participant.MODEL ||
@@ -196,7 +197,7 @@ internal class RemoteMessageHydration(
         rememberRecords(owner, page, live)
         val ids = page.nodes.mapTo(HashSet()) { it.id }
         for (group in groups) {
-            if (group.nodes.none { it.id in ids }) continue
+            if (group.timeline.none { it.id in ids }) continue
             if (!firstStream && cachedMessage(owner, group) != null) continue
             val body = cachedRecords(owner, group) ?: continue
             val message = project(group, body)
@@ -230,7 +231,7 @@ internal class RemoteMessageHydration(
         state.map { target(owner, id) }.distinctUntilChanged().collectLatest { target ->
             if (target == null) { send(null); return@collectLatest }
             val group = target.group
-            if (group.nodes.isEmpty()) { send(group.stub); return@collectLatest }
+            if (group.timeline.isEmpty()) { send(group.stub); return@collectLatest }
             val cached = cachedMessage(owner, group)
             if (cached != null) send(cached)
             try {

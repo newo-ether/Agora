@@ -47,6 +47,7 @@ internal data class RemoteMessage(
     val actions: RemoteMessageActions? = null,
     val modelName: String? = null,
     val tokenUsage: RemoteTokenUsage? = null,
+    @kotlinx.serialization.Transient val displayResult: Boolean = false,
 )
 @Serializable
 internal data class RemoteArtifact(val name: String, val mime: String, val inlineLink: String? = null)

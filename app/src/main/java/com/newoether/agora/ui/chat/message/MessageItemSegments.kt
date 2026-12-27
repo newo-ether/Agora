@@ -126,19 +126,21 @@ internal fun segmentAppearanceKey(
     messageId: String,
     mergedIndex: Int,
     segment: MessageSegment,
-): String = "$messageId:segment:$mergedIndex:${segment.type}"
+): String = segment.remoteSegmentId?.let { "$messageId:segment:remote:$it:${segment.type}" }
+    ?: "$messageId:segment:$mergedIndex:${segment.type}"
 
 /**
  * Stable identity for one non-answer segment across compact, grouped, and timeline layouts.
  *
- * The detail index is append-only within a message. Keeping layout mode and payload fields out of
+ * Remote can insert activity before a visible slot. Keeping layout mode and payload fields out of
  * this key prevents a settings change or a streaming payload update from replaying the entrance.
  */
 internal fun detailSegmentAppearanceKey(
     messageId: String,
     detailIndex: Int,
     segment: MessageSegment,
-): String = "$messageId:detail-segment:$detailIndex:${segment.type}"
+): String = segment.remoteSegmentId?.let { "$messageId:detail-segment:remote:$it:${segment.type}" }
+    ?: "$messageId:detail-segment:$detailIndex:${segment.type}"
 
 internal fun compactSegmentBlockAppearanceKey(messageId: String): String =
     "$messageId:compact"
@@ -146,7 +148,9 @@ internal fun compactSegmentBlockAppearanceKey(messageId: String): String =
 internal fun groupedSegmentBlockAppearanceKey(
     messageId: String,
     firstDetailIndex: Int,
-): String = "$messageId:group:$firstDetailIndex"
+    firstSegment: MessageSegment? = null,
+): String = firstSegment?.remoteSegmentId?.let { "$messageId:group:remote:$it" }
+    ?: "$messageId:group:$firstDetailIndex"
 
 internal fun buildTimelineBlockKeys(
     messageId: String,

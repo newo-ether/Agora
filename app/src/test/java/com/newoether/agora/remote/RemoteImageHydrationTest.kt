@@ -139,7 +139,7 @@ class RemoteImageHydrationTest {
             }
         }
         val state = MutableStateFlow(snapshot().copy(runtime = runtime,
-            messageGroups = listOf(live.copy(nodes = counted))))
+            messageGroups = listOf(live.copy(timeline = counted))))
         val attachment = ToolImageAttachment("/private/final.png", "image/png", 128, 128, 64)
         val requests = mutableListOf<RemotePayloadRequest>()
         val hydration = RemoteMessageHydration(state, { _, _ -> page }, { throw it },

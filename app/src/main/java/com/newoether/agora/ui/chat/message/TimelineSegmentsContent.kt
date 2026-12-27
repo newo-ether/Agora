@@ -118,7 +118,7 @@ internal fun TimelineSegmentsContent(
                     val expansionKey = if (useInitialCompactIdentity) {
                         message.id
                     } else {
-                        groupedSegmentBlockAppearanceKey(message.id, firstDetailIndex)
+                        groupedSegmentBlockAppearanceKey(message.id, firstDetailIndex, block.segments.firstOrNull())
                     }
                     val cardAppearanceKey = if (useInitialCompactIdentity) {
                         "${compactSegmentBlockAppearanceKey(message.id)}:card"

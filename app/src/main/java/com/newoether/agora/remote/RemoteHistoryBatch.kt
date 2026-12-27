@@ -24,11 +24,15 @@ internal fun needsRemoteHistory(packets: List<RemoteConversationPage>): Boolean 
     return true
 }
 
-internal fun combinedHistory(packets: List<RemoteConversationPage>) = packets.first().copy(
-    nodes = packets.asReversed().flatMap { it.nodes }.distinctBy { it.id },
-    nextCursor = packets.last().nextCursor,
-    inputReceipts = packets.flatMap { it.inputReceipts },
-)
+internal fun combinedHistory(packets: List<RemoteConversationPage>): RemoteConversationPage {
+    // The newest page holds the current revision even if a command also occurs on an older page.
+    val records = linkedMapOf<String, RemoteMessageNode>()
+    for (packet in packets.asReversed()) for (row in packet.nodes) records[row.id] = row
+    return packets.first().copy(
+        nodes = records.values.toList(), nextCursor = packets.last().nextCursor,
+        inputReceipts = packets.flatMap { it.inputReceipts },
+    )
+}
 
 internal suspend fun loadHistoryBatch(cursor: String, batch: Boolean = true, fetch: suspend (String) -> RemoteConversationPage): RemoteConversationPage {
     val packets = mutableListOf<RemoteConversationPage>()
@@ -98,10 +102,11 @@ internal class RemoteHistoryWindow(
         if (!replace) {
             // Apply the whole overlap at once. Dropping the suffix between packets loses its sealed keys.
             val updates = if (retainFrom == null) rows else rows.dropWhile { it.id != retainFrom }
-            return admitRemoteNodes(previous, updates, loadingHistory = false)
+            return trackRemoteActivity(previous, mergeRemoteLiveRows(previous, updates), updates)
         }
         val incoming = rows.mapTo(hashSetOf()) { it.id }
-        return admitRemoteNodes(previous.filter { it.id in incoming }, rows, loadingHistory = opening)
+        val admitted = admitRemoteNodes(previous.filter { it.id in incoming }, rows, loadingHistory = opening)
+        return trackRemoteActivity(previous, admitted, rows)
     }
 }
 
@@ -115,7 +120,12 @@ internal suspend fun liveHistoryWindow(
     val pages = mutableListOf(latest)
     if (previous.isEmpty()) return RemoteHistoryWindow(pages, true)
     val old = previous.associateBy { it.id }
-    var overlaps = latest.nodes.any { it.id in old }
+    // A live command pinned before the physical page is not a continuous history overlap.
+    fun RemoteConversationPage.overlapsHistory() = nodes.any { node ->
+        val known = old[node.id] ?: return@any false
+        !known.background || known.id == previous.last().id
+    }
+    var overlaps = latest.overlapsHistory()
     val replace = branches && (selectedAnchor != null || latest.nextCursor == null || !overlaps ||
         latest.nodes.any { it.actions != null && it.actions != old[it.id]?.actions })
     var count = latest.nodes.size
@@ -146,7 +156,7 @@ internal suspend fun liveHistoryWindow(
         val older = fetch(key)
         pages += older
         count += older.nodes.size
-        overlaps = overlaps || older.nodes.any { it.id in old }
+        overlaps = overlaps || older.overlapsHistory()
         located = located || older.hasAnchor()
     }
     return RemoteHistoryWindow(pages, replace)

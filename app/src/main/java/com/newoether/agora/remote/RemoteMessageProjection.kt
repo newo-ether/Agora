@@ -87,9 +87,10 @@ internal fun projectRemoteMessages(messages: List<RemoteMessage>, runtime: Remot
                             streamingTextDeltas = previous.streamingTextDeltas + segment.streamingTextDeltas))
                     } else {
                         // Different native text records remain separate paragraphs.
+                        val row = segment.copy(remoteSegmentId = if (current.displayResult) "result:${current.id}" else "node:${current.id}")
                         add(if (segment.type != "tool" && previous?.type == segment.type) {
-                            segment.copy(content = "\n\n" + segment.content)
-                        } else segment)
+                            row.copy(content = "\n\n" + segment.content)
+                        } else row)
                     }
                     previousNativeId = nativeId
                 }

@@ -751,9 +751,7 @@ internal class RemoteViewModel(
     private suspend fun cachePage(owner: String, page: RemoteConversationPage, live: Boolean): RemoteConversationPage {
         require(page.nodes.map { it.id } == page.messages.map { it.id }) { "Filo page metadata is missing" }
         hydration.accept(owner, page, emptyList(), live)
-        // Retain only topology here; body retention stays in the bounded LRU.
-        return page.copy(messages = emptyList(), displayBytes = page.messages.sumOf { 2L * (it.text.length +
-            (it.activity?.arguments?.length ?: 0) + (it.activity?.result?.length ?: 0)) }, nodes = page.nodes.map { it.copy(pageCursor = page.pageCursor) })
+        return page.topologyOnly(codex = state.value.selectedAdapter.family == "codex")
     }
     private suspend fun prependPage(client: FiloClient, session: String, generation: Long, cursor: String) {
         val owner = state.value.owner ?: return

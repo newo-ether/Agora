@@ -78,7 +78,7 @@ class SegmentDetailFormulaScaleTest {
                         parseInlineDollarMath = false,
                         onMediaClick = { _, _ -> },
                     ) { openDetail ->
-                        Button(onClick = { openDetail(message.id, listOf(0), false) }) {
+                        Button(onClick = { openDetail(message, listOf(0), false) }) {
                             Text("Open thought")
                         }
                     }

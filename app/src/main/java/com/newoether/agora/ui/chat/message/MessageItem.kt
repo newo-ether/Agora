@@ -150,7 +150,7 @@ internal fun MessageItem(
     onMediaClick: (List<String>, Int) -> Unit = { _, _ -> },
     onFileContentClick: ((fileName: String, content: String) -> Unit)? = null,
     onPdfPagesClick: ((pages: List<String>, startIndex: Int) -> Unit)? = null,
-    onSegmentDetailRequest: (String, List<Int>, Boolean) -> Unit = { _, _, _ -> },
+    onSegmentDetailRequest: (ChatMessage, List<Int>, Boolean) -> Unit = { _, _, _ -> },
     onHeightChanged: (Int) -> Unit = {},
     navigationHighlight: Boolean = false,
     searchQuery: String = "",
@@ -468,7 +468,7 @@ internal fun MessageItem(
                         onShowInfo = { showInfoDialog = true },
                         onShowDelete = onShowDelete,
                         onSegmentSelected = { indices, showListFirst ->
-                            onSegmentDetailRequest(message.id, indices, showListFirst)
+                            onSegmentDetailRequest(message, indices, showListFirst)
                         },
                         onLayoutMutationStarted = onLayoutMutationStarted,
                         onLayoutMutationSettled = onLayoutMutationSettled,

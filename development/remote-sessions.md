@@ -828,12 +828,24 @@ round trip and owner-visible phone acceptance remain separate required evidence.
 
 ## Codex Desktop presentation and controls
 
-Keep native item order and project commentary into the collapsed trace only when
-a final answer is marked within that assistant group. A streaming answer owns
-the shared generation dot even with the action row hidden. A trailing tool or
-thought relinquishes it. Inline image transfers share the same message and
-link key while the tail grows. Large tool previews fetch the exact revision
-when the shared detail sheet expands.
+For cold history, collapse commentary when the assistant group has a marked final
+answer. Once commentary has appeared as text, keep that text in place when the final
+answer arrives. A streaming answer owns the shared generation dot even with the
+action row hidden. A trailing tool or thought relinquishes it. Inline image transfers
+share the same message and link key while the tail grows.
+
+A still-running Codex shell command can overlap later messages. A detached command
+at the head of a rolling page is an update to an existing ID. Continue paging until
+a continuous part of the prior window overlaps. Keep the launch in place, show
+Running in background when later items appear, then append the result after the
+already visible items in that turn. Preserve one native record and one payload grant.
+A cold reload can use the completed native record directly. Keep the existing
+group size boundary only while admitting history.
+
+An open tool or thought sheet owns the exact item IDs tapped, in the original order.
+Refresh details by ID and revision. During a page handoff retain the last matching
+content. A new tool at an old index must never retarget an open sheet. Large tool
+previews fetch the exact revision when the shared detail sheet expands.
 
 Message Info uses the originating model display label without applying local aliases
 or appending another provider. Use only reported per-message token counts and actual
