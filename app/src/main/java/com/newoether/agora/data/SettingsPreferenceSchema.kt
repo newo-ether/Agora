@@ -57,6 +57,8 @@ internal val TITLE_GENERATION_MODEL = stringPreferencesKey("title_generation_mod
 internal val TITLE_GENERATION_PROMPT = stringPreferencesKey("title_generation_prompt")
 internal val TITLE_GENERATION_NOTIFICATIONS_ENABLED =
     booleanPreferencesKey("title_generation_notifications_enabled")
+internal val RETRY_MAX_COUNT = intPreferencesKey("retry_max_count")
+internal val RETRY_DELAY_SECONDS = intPreferencesKey("retry_delay_seconds")
 internal val IMAGE_TRANSCRIPTION_ENABLED =
     booleanPreferencesKey("image_transcription_enabled")
 internal val IMAGE_TRANSCRIPTION_ENABLED_MODELS = stringSetPreferencesKey("image_transcription_enabled_models")

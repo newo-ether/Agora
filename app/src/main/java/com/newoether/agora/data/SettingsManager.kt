@@ -106,6 +106,8 @@ class SettingsManager(internal val context: Context) {
         pref[TITLE_GENERATION_PROMPT]?.takeIf { it.isNotBlank() } ?: BuiltInPrompts.TITLE_GENERATION_SYSTEM
     }
     val titleGenerationNotificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[TITLE_GENERATION_NOTIFICATIONS_ENABLED] ?: false }
+    val retryMaxCount: Flow<Int> = context.dataStore.data.map { it[RETRY_MAX_COUNT] ?: 5 }
+    val retryDelaySeconds: Flow<Int> = context.dataStore.data.map { it[RETRY_DELAY_SECONDS] ?: 5 }
     val imageTranscriptionEnabled: Flow<Boolean> = context.dataStore.data.map { it[IMAGE_TRANSCRIPTION_ENABLED] ?: false }
     val imageTranscriptionEnabledModels: Flow<Set<String>> = context.dataStore.data.map { it[IMAGE_TRANSCRIPTION_ENABLED_MODELS] ?: emptySet() }
     val imageTranscriptionModel: Flow<String?> = context.dataStore.data.map { it[IMAGE_TRANSCRIPTION_MODEL] }
@@ -377,6 +379,12 @@ class SettingsManager(internal val context: Context) {
     }
     suspend fun saveTitleGenerationNotificationsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[TITLE_GENERATION_NOTIFICATIONS_ENABLED] = enabled }
+    }
+    suspend fun saveRetryMaxCount(count: Int) {
+        context.dataStore.edit { it[RETRY_MAX_COUNT] = count.coerceIn(0, 20) }
+    }
+    suspend fun saveRetryDelaySeconds(seconds: Int) {
+        context.dataStore.edit { it[RETRY_DELAY_SECONDS] = seconds.coerceIn(1, 60) }
     }
     suspend fun saveAccessPastConversations(enabled: Boolean) {
         context.dataStore.edit { it[ACCESS_PAST_CONVERSATIONS] = enabled }

@@ -6,8 +6,8 @@ import com.newoether.agora.util.NetworkRetryPolicy
 
 /** Base eligibility and default schedule. GenerationRetryPlan applies the admitted user choices. */
 internal object ProviderRetryPolicy {
-    const val MAX_RETRIES = NetworkRetryPolicy.PROVIDER_MAX_RETRIES
-    const val MAX_ATTEMPTS = MAX_RETRIES + 1
+    val MAX_RETRIES: Int get() = NetworkRetryPolicy.PROVIDER_MAX_RETRIES
+    val MAX_ATTEMPTS: Int get() = NetworkRetryPolicy.PROVIDER_MAX_ATTEMPTS
 
     private val retryableUpstreamMessages = listOf(
         "failed to generate",

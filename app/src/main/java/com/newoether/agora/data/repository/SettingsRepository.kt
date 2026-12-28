@@ -136,6 +136,26 @@ class SettingsRepository(
     val titleGenerationPrompt: StateFlow<String> = publication.hot(settingsManager.titleGenerationPrompt, BuiltInPrompts.TITLE_GENERATION_SYSTEM)
     val titleGenerationNotificationsEnabled: StateFlow<Boolean> =
         publication.hot(settingsManager.titleGenerationNotificationsEnabled, false)
+    val retryMaxCount: StateFlow<Int> = publication.hot(settingsManager.retryMaxCount, 5)
+    val retryDelaySeconds: StateFlow<Int> = publication.hot(settingsManager.retryDelaySeconds, 5)
+    init {
+        scope.launch {
+            retryMaxCount.collect { count ->
+                com.newoether.agora.util.NetworkRetryPolicy.configureProviderRetry(
+                    maxRetries = count,
+                    longDelayMillis = retryDelaySeconds.value * 1000L,
+                )
+            }
+        }
+        scope.launch {
+            retryDelaySeconds.collect { seconds ->
+                com.newoether.agora.util.NetworkRetryPolicy.configureProviderRetry(
+                    maxRetries = retryMaxCount.value,
+                    longDelayMillis = seconds * 1000L,
+                )
+            }
+        }
+    }
     val imageTranscriptionEnabled: StateFlow<Boolean> =
         publication.hot(settingsManager.imageTranscriptionEnabled, false)
     val imageTranscriptionEnabledModels: StateFlow<Set<String>> = publication.hot(settingsManager.imageTranscriptionEnabledModels, emptySet())
@@ -575,6 +595,8 @@ class SettingsRepository(
     }
     fun setTitleGenerationEnabled(enabled: Boolean) = scope.launch { settingsManager.saveTitleGenerationEnabled(enabled) }
     fun setTitleGenerationNotificationsEnabled(enabled: Boolean) = scope.launch { settingsManager.saveTitleGenerationNotificationsEnabled(enabled) }
+    fun setRetryMaxCount(count: Int) = scope.launch { settingsManager.saveRetryMaxCount(count) }
+    fun setRetryDelaySeconds(seconds: Int) = scope.launch { settingsManager.saveRetryDelaySeconds(seconds) }
     fun setContextCompactEnabled(enabled: Boolean) = scope.launch { settingsManager.saveContextCompactEnabled(enabled) }
     fun setContextCompactModel(model: String?) = scope.launch { settingsManager.saveContextCompactModel(model) }
     fun setContextCompactPrompt(prompt: String) = scope.launch { settingsManager.saveContextCompactPrompt(prompt) }

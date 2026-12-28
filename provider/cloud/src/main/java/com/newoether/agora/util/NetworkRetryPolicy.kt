@@ -28,14 +28,23 @@ object NetworkRetryPolicy {
     const val MAX_ATTEMPTS = MAX_RETRIES + 1
 
     /** Default LLM budget, independent of other network requests. */
-    const val PROVIDER_MAX_RETRIES = GenerationRetries.DEFAULT_COUNT
-    const val PROVIDER_MAX_ATTEMPTS = PROVIDER_MAX_RETRIES + 1
+    var PROVIDER_MAX_RETRIES = GenerationRetries.DEFAULT_COUNT
+        private set
+    var PROVIDER_MAX_ATTEMPTS = PROVIDER_MAX_RETRIES + 1
+        private set
 
     /** Fixed spacing between every non-LLM retry and the first three provider replays. */
     const val RETRY_DELAY_MILLIS = 5_000L
 
     /** Provider replays four and five wait longer: a stalled generation needs time to recover. */
-    const val PROVIDER_LONG_DELAY_MILLIS = 30_000L
+    var PROVIDER_LONG_DELAY_MILLIS = 30_000L
+        private set
+
+    fun configureProviderRetry(maxRetries: Int, longDelayMillis: Long) {
+        PROVIDER_MAX_RETRIES = maxRetries.coerceIn(0, 20)
+        PROVIDER_MAX_ATTEMPTS = PROVIDER_MAX_RETRIES + 1
+        PROVIDER_LONG_DELAY_MILLIS = longDelayMillis.coerceAtLeast(1_000L)
+    }
     val HTTP_CODES = RetryCondition.byHttpCode.keys
     private val messages = listOf(
         "unexpected end of stream", "unexpected end of file", "eofexception",
