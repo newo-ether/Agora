@@ -1,0 +1,283 @@
+diff --git a/app/src/main/java/com/newoether/agora/data/PortableSettingsReset.kt b/app/src/main/java/com/newoether/agora/data/PortableSettingsReset.kt
+index bb1420c..042390c 100644
+--- a/app/src/main/java/com/newoether/agora/data/PortableSettingsReset.kt
++++ b/app/src/main/java/com/newoether/agora/data/PortableSettingsReset.kt
+@@ -35,6 +35,7 @@ internal fun clearPortableSettings(prefs: MutablePreferences) {
+     prefs.remove(TITLE_GENERATION_ENABLED)
+     prefs.remove(TITLE_GENERATION_MODEL)
+     prefs.remove(TITLE_GENERATION_PROMPT)
++    prefs.remove(TITLE_GENERATION_MESSAGE_COUNT)
+     prefs.remove(TITLE_GENERATION_NOTIFICATIONS_ENABLED)
+     prefs.remove(IMAGE_TRANSCRIPTION_ENABLED)
+     prefs.remove(IMAGE_TRANSCRIPTION_ENABLED_MODELS)
+diff --git a/app/src/main/java/com/newoether/agora/data/SettingsManager.kt b/app/src/main/java/com/newoether/agora/data/SettingsManager.kt
+index d71514c..e26327f 100644
+--- a/app/src/main/java/com/newoether/agora/data/SettingsManager.kt
++++ b/app/src/main/java/com/newoether/agora/data/SettingsManager.kt
+@@ -104,6 +104,9 @@ class SettingsManager(internal val context: Context) {
+     val titleGenerationPrompt: Flow<String> = context.dataStore.data.map { pref ->
+         pref[TITLE_GENERATION_PROMPT]?.takeIf { it.isNotBlank() } ?: BuiltInPrompts.TITLE_GENERATION_SYSTEM
+     }
++    val titleGenerationMessageCount: Flow<Int> = context.dataStore.data.map {
++        it[TITLE_GENERATION_MESSAGE_COUNT]?.coerceIn(1, 10) ?: 1
++    }
+     val titleGenerationNotificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[TITLE_GENERATION_NOTIFICATIONS_ENABLED] ?: false }
+     val imageTranscriptionEnabled: Flow<Boolean> = context.dataStore.data.map { it[IMAGE_TRANSCRIPTION_ENABLED] ?: false }
+     val imageTranscriptionEnabledModels: Flow<Set<String>> = context.dataStore.data.map { it[IMAGE_TRANSCRIPTION_ENABLED_MODELS] ?: emptySet() }
+@@ -591,6 +594,9 @@ class SettingsManager(internal val context: Context) {
+             else it[TITLE_GENERATION_PROMPT] = prompt
+         }
+     }
++    suspend fun saveTitleGenerationMessageCount(count: Int) {
++        context.dataStore.edit { it[TITLE_GENERATION_MESSAGE_COUNT] = count.coerceIn(1, 10) }
++    }
+     suspend fun saveImageTranscriptionEnabledModels(models: Set<String>) =
+         context.dataStore.edit { it[IMAGE_TRANSCRIPTION_ENABLED_MODELS] = models }
+     suspend fun saveReplayReasoningInHistory(enabled: Boolean) =
+diff --git a/app/src/main/java/com/newoether/agora/data/SettingsPreferenceSchema.kt b/app/src/main/java/com/newoether/agora/data/SettingsPreferenceSchema.kt
+index 10704d8..61b93f2 100644
+--- a/app/src/main/java/com/newoether/agora/data/SettingsPreferenceSchema.kt
++++ b/app/src/main/java/com/newoether/agora/data/SettingsPreferenceSchema.kt
+@@ -51,6 +51,7 @@ internal val CUSTOM_ENDPOINT_RESOLUTIONS_JSON = stringPreferencesKey("custom_end
+ internal val TITLE_GENERATION_ENABLED = booleanPreferencesKey("title_generation_enabled")
+ internal val TITLE_GENERATION_MODEL = stringPreferencesKey("title_generation_model")
+ internal val TITLE_GENERATION_PROMPT = stringPreferencesKey("title_generation_prompt")
++internal val TITLE_GENERATION_MESSAGE_COUNT = intPreferencesKey("title_generation_message_count")
+ internal val TITLE_GENERATION_NOTIFICATIONS_ENABLED =
+     booleanPreferencesKey("title_generation_notifications_enabled")
+ internal val IMAGE_TRANSCRIPTION_ENABLED =
+diff --git a/app/src/main/java/com/newoether/agora/data/repository/SettingsRepository.kt b/app/src/main/java/com/newoether/agora/data/repository/SettingsRepository.kt
+index 8e44488..15a8c5e 100644
+--- a/app/src/main/java/com/newoether/agora/data/repository/SettingsRepository.kt
++++ b/app/src/main/java/com/newoether/agora/data/repository/SettingsRepository.kt
+@@ -141,6 +141,7 @@ class SettingsRepository(
+     val titleGenerationEnabled: StateFlow<Boolean> = publication.hot(settingsManager.titleGenerationEnabled, true)
+     val titleGenerationModel: StateFlow<String?> = publication.hot(settingsManager.titleGenerationModel, null)
+     val titleGenerationPrompt: StateFlow<String> = publication.hot(settingsManager.titleGenerationPrompt, BuiltInPrompts.TITLE_GENERATION_SYSTEM)
++    val titleGenerationMessageCount: StateFlow<Int> = publication.hot(settingsManager.titleGenerationMessageCount, 1)
+     val titleGenerationNotificationsEnabled: StateFlow<Boolean> =
+         publication.hot(settingsManager.titleGenerationNotificationsEnabled, false)
+     val imageTranscriptionEnabled: StateFlow<Boolean> =
+@@ -603,6 +604,7 @@ class SettingsRepository(
+ 
+     fun setTitleGenerationModel(model: String?) = scope.launch { settingsManager.saveTitleGenerationModel(model) }
+     fun setTitleGenerationPrompt(prompt: String) = scope.launch { settingsManager.saveTitleGenerationPrompt(prompt) }
++    fun setTitleGenerationMessageCount(count: Int) = scope.launch { settingsManager.saveTitleGenerationMessageCount(count) }
+     fun setImageTranscriptionEnabled(enabled: Boolean) =
+         scope.launch { settingsManager.saveImageTranscriptionEnabled(enabled) }
+     fun setImageTranscriptionModel(model: String?) = scope.launch { settingsManager.saveImageTranscriptionModel(model) }
+diff --git a/app/src/main/java/com/newoether/agora/ui/settings/SettingsTitleGenPage.kt b/app/src/main/java/com/newoether/agora/ui/settings/SettingsTitleGenPage.kt
+index 8425971..b85a7fb 100644
+--- a/app/src/main/java/com/newoether/agora/ui/settings/SettingsTitleGenPage.kt
++++ b/app/src/main/java/com/newoether/agora/ui/settings/SettingsTitleGenPage.kt
+@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Edit
+ import androidx.compose.material.icons.rounded.Notifications
+ import androidx.compose.material3.*
+ import androidx.compose.runtime.*
++import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.res.stringResource
+@@ -23,6 +24,7 @@ import com.newoether.agora.data.modelAliasDisplayName
+ import com.newoether.agora.data.modelDisplayName
+ import com.newoether.agora.data.modelProviderNameShown
+ import com.newoether.agora.data.providerDisplayName
++import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
+ import com.newoether.agora.viewmodel.ChatViewModel
+ import com.newoether.agora.ui.components.optionClickable
+ 
+@@ -32,6 +34,7 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
+     val titleGenEnabled by viewModel.settings.titleGenerationEnabled.collectAsState()
+     val titleGenModel by viewModel.settings.titleGenerationModel.collectAsState()
+     val titleGenPrompt by viewModel.settings.titleGenerationPrompt.collectAsState()
++    val titleGenMessageCount by viewModel.settings.titleGenerationMessageCount.collectAsState()
+     val titleGenNotificationsEnabled by
+         viewModel.settings.titleGenerationNotificationsEnabled.collectAsState()
+     val modelAliases by viewModel.settings.modelAliases.collectAsState()
+@@ -40,6 +43,13 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
+     val customProviders by viewModel.settings.customProviders.collectAsState()
+     var showTitleModelDialog by remember { mutableStateOf(false) }
+     var showPromptDialog by remember { mutableStateOf(false) }
++    val messageCountGate = remember {
++        PersistedSliderFeedbackGate(
++            initialPersisted = titleGenMessageCount,
++            toDisplay = Int::toFloat,
++        )
++    }
++    LaunchedEffect(titleGenMessageCount) { messageCountGate.reconcile(titleGenMessageCount) }
+     val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+ 
+     CollapsingSettingsScaffold(
+@@ -76,6 +86,55 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
+                                     modifier = Modifier.clickable { showTitleModelDialog = true }
+                                 )
+                             }
++                            add {
++                                SettingsItem(
++                                    headlineContent = {
++                                        Row(verticalAlignment = Alignment.CenterVertically) {
++                                            Text(
++                                                text = stringResource(R.string.title_gen_message_count),
++                                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
++                                                color = MaterialTheme.colorScheme.onSurface,
++                                                modifier = Modifier.weight(1f)
++                                            )
++                                            Text(
++                                                text = messageCountGate.displayed.toInt().toString(),
++                                                style = MaterialTheme.typography.labelLarge,
++                                                color = MaterialTheme.colorScheme.primary,
++                                                fontWeight = FontWeight.Bold,
++                                                modifier = Modifier.padding(end = 8.dp)
++                                            )
++                                        }
++                                    },
++                                    supportingContent = {
++                                        Text(stringResource(R.string.title_gen_message_count_desc))
++                                    },
++                                    leadingContent = {
++                                        Icon(Icons.Rounded.Edit, null, tint = MaterialTheme.colorScheme.primary)
++                                    },
++                                )
++                                Slider(
++                                    value = messageCountGate.displayed,
++                                    onValueChange = messageCountGate::updateFromGesture,
++                                    onValueChangeFinished = {
++                                        val committed = messageCountGate.displayed.toInt()
++                                        if (committed == titleGenMessageCount) {
++                                            messageCountGate.settleWithoutWrite(
++                                                titleGenMessageCount,
++                                                committed.toFloat(),
++                                            )
++                                        } else {
++                                            messageCountGate.expectPersisted(
++                                                committed,
++                                                committed.toFloat(),
++                                            )
++                                            viewModel.settings.setTitleGenerationMessageCount(committed)
++                                        }
++                                    },
++                                    valueRange = 1f..10f,
++                                    steps = 8,
++                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
++                                )
++                            }
+                         }
+                         add {
+                             SettingsItem(
+diff --git a/app/src/main/java/com/newoether/agora/viewmodel/ConversationTitleGenerator.kt b/app/src/main/java/com/newoether/agora/viewmodel/ConversationTitleGenerator.kt
+index 014c82c..186de03 100644
+--- a/app/src/main/java/com/newoether/agora/viewmodel/ConversationTitleGenerator.kt
++++ b/app/src/main/java/com/newoether/agora/viewmodel/ConversationTitleGenerator.kt
+@@ -157,8 +157,11 @@ class ConversationTitleGenerator(
+         includeReply: Boolean,
+         onStarted: suspend () -> Unit,
+     ): Result {
++        settings.awaitInitialLoad()
++        val messageCount = settings.titleGenerationMessageCount.value.coerceIn(1, 10)
+         var sourceEntity: com.newoether.agora.data.local.MessageEntity? = null
+         var replyEntity: com.newoether.agora.data.local.MessageEntity? = null
++        val recentEntities = mutableListOf<com.newoether.agora.data.local.MessageEntity>()
+         var sourceModel: String? = null
+         // Freeze the selected path and its first user payload in one Room read.
+         // Settings, notifications and local-model admission must not delay this source capture.
+@@ -183,41 +186,59 @@ class ConversationTitleGenerator(
+                     .restoreBranchSelections(conversationId),
+             )
+             sourceModel = path.firstOrNull { it.participant == Participant.MODEL }?.modelName
+-            val firstUser = path.firstOrNull { it.participant == Participant.USER }
+-            if (firstUser != null) {
+-                sourceEntity = reader.getMessage(firstUser.id)?.takeIf { it.conversationId == conversationId }
+-                // A manual regenerate titles from the answering turn as well; the automatic title
+-                // fires as soon as a new chat is sent, where the prompt is all there is to read.
+-                // Only a finished reply counts: a streaming one would contribute whichever fragment
+-                // happened to arrive first.
+-                val reply = if (!includeReply) null else {
+-                    path.dropWhile { it.id != firstUser.id }.drop(1)
+-                        .firstOrNull {
+-                            it.participant == Participant.MODEL && it.status == MessageStatus.SUCCESS
+-                        }
++            if (messageCount <= 1) {
++                val firstUser = path.firstOrNull { it.participant == Participant.USER }
++                if (firstUser != null) {
++                    sourceEntity = reader.getMessage(firstUser.id)?.takeIf { it.conversationId == conversationId }
++                    // A manual regenerate titles from the answering turn as well; the automatic title
++                    // fires as soon as a new chat is sent, where the prompt is all there is to read.
++                    // Only a finished reply counts: a streaming one would contribute whichever fragment
++                    // happened to arrive first.
++                    val reply = if (!includeReply) null else {
++                        path.dropWhile { it.id != firstUser.id }.drop(1)
++                            .firstOrNull {
++                                it.participant == Participant.MODEL && it.status == MessageStatus.SUCCESS
++                            }
++                    }
++                    replyEntity = reply?.let { reader.getMessage(it.id) }
++                        ?.takeIf { it.conversationId == conversationId }
+                 }
+-                replyEntity = reply?.let { reader.getMessage(it.id) }
+-                    ?.takeIf { it.conversationId == conversationId }
++            } else {
++                path.takeLast(messageCount).forEach { msg ->
++                    reader.getMessage(msg.id)
++                        ?.takeIf { it.conversationId == conversationId }
++                        ?.let { recentEntities.add(it) }
++                }
+             }
+             target
+         } ?: return Result.Failure("Conversation not found")
+-        val promptText = sourceEntity?.let { entity ->
+-            projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
+-                .singleOrNull()?.let(::titleSourceText)
+-        }.orEmpty()
+-        val replyText = replyEntity?.let { entity ->
+-            projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
+-                .singleOrNull()?.let(::titleSourceText)
+-        }.orEmpty().excerptCodePoints(TITLE_SOURCE_REPLY_MAX_CODE_POINTS)
+-        // A missing reply leaves the prompt to title the conversation on its own.
+-        val summary = when {
+-            replyText.isBlank() -> promptText
+-            promptText.isBlank() -> "Assistant: $replyText"
+-            else -> "User: $promptText\n\nAssistant: $replyText"
++        val summary = if (messageCount <= 1) {
++            val promptText = sourceEntity?.let { entity ->
++                projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
++                    .singleOrNull()?.let(::titleSourceText)
++            }.orEmpty()
++            val replyText = replyEntity?.let { entity ->
++                projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
++                    .singleOrNull()?.let(::titleSourceText)
++            }.orEmpty().excerptCodePoints(TITLE_SOURCE_REPLY_MAX_CODE_POINTS)
++            // A missing reply leaves the prompt to title the conversation on its own.
++            when {
++                replyText.isBlank() -> promptText
++                promptText.isBlank() -> "Assistant: $replyText"
++                else -> "User: $promptText\n\nAssistant: $replyText"
++            }
++        } else {
++            recentEntities.mapNotNull { entity ->
++                val text = projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
++                    .singleOrNull()?.let(::titleSourceText).orEmpty()
++                if (text.isBlank()) null else {
++                    val label = if (entity.participant == Participant.USER) "User" else "Assistant"
++                    "$label: ${text.excerptCodePoints(TITLE_SOURCE_REPLY_MAX_CODE_POINTS)}"
++                }
++            }.joinToString("\n\n")
+         }
+         if (summary.isBlank()) return Result.Failure("Conversation has no usable text")
+ 
+-        settings.awaitInitialLoad()
+         providers.awaitInitialSync()
+         val configuredTitleModel = settings.titleGenerationModel.value
+         val prefixedModelId = configuredTitleModel?.takeIf { it.isNotBlank() }
+diff --git a/app/src/main/res/values/settings_strings.xml b/app/src/main/res/values/settings_strings.xml
+index 8fcac82..34409ba 100644
+--- a/app/src/main/res/values/settings_strings.xml
++++ b/app/src/main/res/values/settings_strings.xml
+@@ -380,6 +380,8 @@
+     <string name="title_gen_select_model">Select Title Model</string>
+     <string name="title_gen_prompt">Title Prompt</string>
+     <string name="title_gen_prompt_desc">System instruction used when generating conversation titles</string>
++    <string name="title_gen_message_count">Messages for Title</string>
++    <string name="title_gen_message_count_desc">Number of recent messages to use when generating a title (1–10)</string>
+ 
+     <!-- Settings - Image Transcription Page -->
+     <string name="transcription_model">Transcription Model</string>
