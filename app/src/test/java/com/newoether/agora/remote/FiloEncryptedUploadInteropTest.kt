@@ -10,6 +10,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
@@ -22,11 +23,17 @@ class FiloEncryptedUploadInteropTest {
         file.writeBytes(ByteArray(600_003) { it.toByte() })
         val client = FiloClient(url!!, "a".repeat(64))
         assertNotNull(client.connect())
+        // TestEncryptedAttachmentFixture checks the bytes received by Send, separately from Create.
+        val created = client.create("Prepare for upload", UUID.randomUUID().toString(),
+            settings = RemoteSettings(model = "fixture-model"))
+        assertTrue(created.id.isNotBlank())
         val uploaded = client.upload(SelectedAttachment(uri = file.toURI().toString(), type = "file",
             fileName = "original.bin", mimeType = "application/octet-stream", fileSize = file.length(), localPath = file.path))
         assertEquals(file.length(), uploaded.size)
         assertFalse(uploaded.path.isNullOrBlank())
-        val created = client.create("Read the attached file", "11111111-1111-4111-8111-111111111111", listOf(uploaded.id))
-        assertTrue(created.id.isNotBlank())
+        val clientId = UUID.randomUUID().toString()
+        val receipt = client.sendReceipt(created.id, "Read the attached file", clientId, listOf(uploaded.id))
+        assertEquals(clientId, receipt.clientId)
+        assertTrue(receipt.turnId.isNotBlank())
     }
 }
