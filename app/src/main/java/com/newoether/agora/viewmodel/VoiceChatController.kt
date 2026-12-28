@@ -137,7 +137,7 @@ class VoiceChatController internal constructor(
     private val sessionSeq = AtomicInteger(0)
     /** Owns the live engine so an exit still closes it after the ViewModel scope is cancelled. */
     private val engineSlot = VoiceEngineSlot<DuplexVoiceEngine>(DuplexVoiceEngine::release)
-    internal val audioCoordinator = VoiceAudioDeviceCoordinator(appContext, engineSlot, _uiState, scope)
+    internal val audioCoordinator = VoiceAudioDeviceCoordinator(appContext, _uiState, scope)
 
     /** Reply audio and filler audio share one VAD gate, so neither can clear the other's flag. */
     @Volatile private var replyAudioActive = false
@@ -235,60 +235,58 @@ class VoiceChatController internal constructor(
             liveVisionMode = LiveVisionMode.OFF,
             boundOwnerId = ownerId,
         )
-        audioCoordinator.begin()
+        val callAudio = audioCoordinator.begin(sttSettings.inputDevice)
 
-        val previousStart = startJob
         startJob?.cancel()
         startJob = scope.launch {
-            // A cancelled start may still be inside AudioRecord/ONNX init; serializing here keeps
-            // the next call from racing it for the microphone.
-            previousStart?.join()
             try {
-                if (sttConfig.type == SpeechEngineType.SYSTEM) {
-                    usingSystemStt.set(true)
-                    withContext(Dispatchers.Default) {
-                        // Brief readiness yield so CONNECTING spinner renders smoothly.
-                        delay(160L)
-                    }
-                    if (sessionSeq.get() != mySession) return@launch
-                    _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
-                    startSessionObservers(mySession)
-                    launchSystemSttLoop(mySession, sttConfig)
-                } else {
-                    usingSystemStt.set(false)
-                    if (sttConfig.type == SpeechEngineType.LOCAL) {
-                        speechInput.localEngine.requireReady(sttConfig)
-                    }
-                    // A previous hang-up may still be releasing the recorder; starting ahead of it
-                    // would fail with "microphone busy" and leave the new engine unowned.
-                    engineSlot.awaitTeardown()
-                    if (sessionSeq.get() != mySession) return@launch
-                    val engine = DuplexVoiceEngine(
-                        context = appContext,
-                        inputDevice = sttSettings.inputDevice,
-                        spectrumAnalyzer = micSpectrum,
-                        listener = createDuplexListener(mySession),
-                        endOfTurnDelay = callPreferences.settings.value.endOfTurnDelay,
-                        echoReference = ttsPipeline.playbackReference,
-                    )
-                    var live = false
-                    try {
-                        // AudioRecord and ONNX init cannot be interrupted, so a start cancelled mid-way
-                        // still has to finish and hand the engine over for release.
-                        withContext(NonCancellable + Dispatchers.IO) {
-                            engine.start()
+                engineSlot.startAfterTeardown {
+                    if (sessionSeq.get() != mySession) return@startAfterTeardown
+                    audioCoordinator.activate(callAudio)
+                    if (sttConfig.type == SpeechEngineType.SYSTEM) {
+                        usingSystemStt.set(true)
+                        withContext(Dispatchers.Default) {
+                            // Brief readiness yield so CONNECTING spinner renders smoothly.
+                            delay(160L)
                         }
-                        if (sessionSeq.get() != mySession) return@launch
-                        engineSlot.attach(engine)
-                        live = true
-                        applyLiveCallSettings(callPreferences.settings.value)
+                        if (sessionSeq.get() != mySession) return@startAfterTeardown
                         _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
                         startSessionObservers(mySession)
-                    } finally {
-                        if (!live) engineSlot.discard(engine)
+                        launchSystemSttLoop(mySession, sttConfig)
+                    } else {
+                        usingSystemStt.set(false)
+                        if (sttConfig.type == SpeechEngineType.LOCAL) {
+                            speechInput.localEngine.requireReady(sttConfig)
+                        }
+                        if (sessionSeq.get() != mySession) return@startAfterTeardown
+                        val engine = DuplexVoiceEngine(
+                            context = appContext,
+                            audioRouter = callAudio,
+                            spectrumAnalyzer = micSpectrum,
+                            listener = createDuplexListener(mySession),
+                            endOfTurnDelay = callPreferences.settings.value.endOfTurnDelay,
+                            echoReference = ttsPipeline.playbackReference,
+                        )
+                        var live = false
+                        try {
+                            // AudioRecord and ONNX init cannot be interrupted, so a start cancelled mid-way
+                            // still has to finish and hand the engine over for release.
+                            withContext(NonCancellable + Dispatchers.IO) {
+                                engine.start()
+                            }
+                            if (sessionSeq.get() != mySession) return@startAfterTeardown
+                            engine.setMuted(_uiState.value.isMuted)
+                            engineSlot.attach(engine)
+                            live = true
+                            applyLiveCallSettings(callPreferences.settings.value)
+                            _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
+                            startSessionObservers(mySession)
+                        } finally {
+                            if (!live) engineSlot.discard(engine)
+                        }
                     }
+                    DebugLog.voiceStage("session started stt=${sttConfig.type} tts=${ttsConfig.type}")
                 }
-                DebugLog.voiceStage("session started stt=${sttConfig.type} tts=${ttsConfig.type}")
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {

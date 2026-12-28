@@ -126,6 +126,7 @@
     <string name="voice_chat_not_ready">Configure both Speech to Text and Text to Speech first</string>
     <string name="voice_chat_start_failed">Failed to start voice chat: %1$s</string>
     <string name="voice_chat_camera_permission_denied">Camera permission is required for live camera</string>
+    <string name="voice_audio_wired_headset">Wired headset</string>
     <string name="voice_chat_audio_error">Voice chat audio error: %1$s</string>
     <string name="voice_chat_notification_title">Voice chat in progress</string>
     <string name="voice_call_settings_title">Voice Chat</string>

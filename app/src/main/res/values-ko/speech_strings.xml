@@ -126,6 +126,7 @@
     <string name="voice_chat_not_ready">먼저 음성 인식과 음성 합성을 모두 켜고 설정하세요</string>
     <string name="voice_chat_start_failed">음성 채팅을 시작하지 못했습니다: %1$s</string>
     <string name="voice_chat_camera_permission_denied">실시간 카메라에는 카메라 권한이 필요합니다</string>
+    <string name="voice_audio_wired_headset">유선 헤드셋</string>
     <string name="voice_chat_audio_error">음성 채팅 오디오 오류: %1$s</string>
     <string name="voice_chat_notification_title">음성 채팅 진행 중</string>
     <string name="voice_call_settings_title">음성 채팅</string>

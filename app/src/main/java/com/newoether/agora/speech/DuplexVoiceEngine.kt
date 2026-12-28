@@ -3,7 +3,6 @@ package com.newoether.agora.speech
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -11,13 +10,11 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
-import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
-import com.newoether.agora.data.SpeechInputDevices
 import com.newoether.agora.data.VoiceBargeInSensitivity
 import com.newoether.agora.data.VoiceEndOfTurnDelay
 import com.newoether.agora.util.DebugLog
@@ -39,7 +36,7 @@ internal interface DuplexVoiceListener {
 
 /**
  * Full-duplex voice communication capture engine:
- * - Configures `AudioManager.MODE_IN_COMMUNICATION`, speakerphone/headset routing, and audio focus.
+ * - Owns duplex audio focus and binds its recorder to the shared call route.
  * - Opens `AudioRecord(VOICE_COMMUNICATION)` with hardware `AcousticEchoCanceler` and `NoiseSuppressor`.
  * - Runs frame-level adaptive voice activity detection (energy above a tracked noise floor and
  *   above the modelled residual echo) + 320 ms/1.5 s pre-roll + Smart Turn v3.2 endpointing.
@@ -47,7 +44,7 @@ internal interface DuplexVoiceListener {
  */
 internal class DuplexVoiceEngine(
     context: Context,
-    private val inputDevice: String = SpeechInputDevices.AUTO,
+    private val audioRouter: VoiceCallAudioRouter,
     private val spectrumAnalyzer: VoiceSpectrumAnalyzer,
     private val listener: DuplexVoiceListener,
     endOfTurnDelay: VoiceEndOfTurnDelay = VoiceEndOfTurnDelay.BALANCED,
@@ -56,8 +53,6 @@ internal class DuplexVoiceEngine(
 ) {
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(AudioManager::class.java)
-    /** Per-call audio device routing for the in-call device switcher. */
-    private val audioRouter = VoiceCallAudioRouter(audioManager)
     private val stateMachineLock = Any()
     private val pendingTurn = AtomicReference<Pair<Int, SmartTurnResult>?>(null)
     private val stateMachine = StreamingVadStateMachine(
@@ -98,10 +93,6 @@ internal class DuplexVoiceEngine(
     private var vad: Vad? = null
     private var worker: Thread? = null
     private var focusRequest: AudioFocusRequest? = null
-    private var savedAudioMode: Int = AudioManager.MODE_NORMAL
-    private var savedSpeakerphoneOn: Boolean = false
-    private var audioConfigured = false
-    private val routeCleanup = AtomicReference<(() -> Unit)?>(null)
 
     fun setMuted(isMuted: Boolean) {
         val changed = muted.getAndSet(isMuted) != isMuted
@@ -113,18 +104,6 @@ internal class DuplexVoiceEngine(
             }
             listener.onSpectrum(spectrumAnalyzer.reset())
         }
-    }
-
-    /** Switches where call audio plays for the rest of this call. */
-    fun setOutputRoute(route: VoiceCallOutputRoute) {
-        audioRouter.outputRoute = route
-        if (audioConfigured) audioRouter.applyOutput()
-    }
-
-    /** Switches which microphone captures for the rest of this call. */
-    fun setInputRoute(route: VoiceCallInputRoute) {
-        audioRouter.inputRoute = route
-        audioRouter.applyInput(record)
     }
 
     /**
@@ -146,7 +125,7 @@ internal class DuplexVoiceEngine(
     }
 
     /**
-     * Initializes audio mode, hardware AEC/NS, Silero VAD, and Smart Turn v3.2 off the main thread.
+     * Initializes audio focus, hardware AEC/NS, Silero VAD, and Smart Turn v3.2 off the main thread.
      * Throws [SpeechRecognitionException] if the microphone cannot be acquired.
      */
     @SuppressLint("MissingPermission")
@@ -154,7 +133,7 @@ internal class DuplexVoiceEngine(
         if (stopped.get() || !running.compareAndSet(false, true)) return
         val myGen = sessionGen.incrementAndGet()
         try {
-            configureCommunicationAudio()
+            requestDuplexFocus()
             // Warm up Smart Turn v3.2 during the loading spinner so the first turn pause is snappy.
             smartTurn.warmUp()
             val createdVad = Vad(
@@ -181,7 +160,6 @@ internal class DuplexVoiceEngine(
             )
             if (minBuf <= 0) throw SpeechRecognitionException("Microphone is unavailable")
             val frameBytes = StreamingVadStateMachine.VAD_WINDOW_SAMPLES * 2
-            val preferredInput = selectPreferredInputDevice()
             val audio = AudioRecord(
                 MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                 SpeechAudioFormat.SAMPLE_RATE,
@@ -193,17 +171,18 @@ internal class DuplexVoiceEngine(
                 audio.release()
                 throw SpeechRecognitionException("Microphone is unavailable")
             }
-            preferredInput?.let { device ->
-                runCatching { audio.setPreferredDevice(device) }
+            // Register ownership before startRecording so a rejected or failed start is
+            // unwound by the same stop path as a live engine.
+            record = audio
+            if (!audioRouter.attach(audio)) {
+                stop()
+                return
             }
             attachHardwareEffects(audio.audioSessionId)
             audio.startRecording()
             if (audio.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                audio.release()
                 throw SpeechRecognitionException("Microphone is busy")
             }
-            record = audio
-            audioRouter.applyInput(audio)
             synchronized(stateMachineLock) {
                 stateMachine.reset()
                 vadDetector.reset()
@@ -221,7 +200,7 @@ internal class DuplexVoiceEngine(
         }
     }
 
-    /** Releases the microphone, effects, VAD, and audio routing. Safe to call repeatedly. */
+    /** Releases the microphone, effects, VAD, and audio focus. Safe to call repeatedly. */
     fun stop() {
         if (!stopped.compareAndSet(false, true)) return
         running.set(false)
@@ -229,6 +208,7 @@ internal class DuplexVoiceEngine(
         val r = record
         record = null
         if (r != null) {
+            audioRouter.detach(r)
             runCatching { r.stop() }
             runCatching { r.release() }
         }
@@ -241,7 +221,7 @@ internal class DuplexVoiceEngine(
         runCatching { ns?.release() }; ns = null
         runCatching { vad?.release() }; vad = null
         synchronized(stateMachineLock) { stateMachine.reset() }
-        restoreCommunicationAudio()
+        releaseDuplexFocus()
     }
 
     /**
@@ -405,8 +385,7 @@ internal class DuplexVoiceEngine(
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun configureCommunicationAudio() {
+    private fun requestDuplexFocus() {
         val am = audioManager ?: return
         val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(
@@ -417,75 +396,14 @@ internal class DuplexVoiceEngine(
             )
             .setWillPauseWhenDucked(false)
             .build()
-        am.requestAudioFocus(req)
-        focusRequest = req
-
-        savedAudioMode = am.mode
-        savedSpeakerphoneOn = am.isSpeakerphoneOn
-        audioConfigured = true
-        runCatching { am.mode = AudioManager.MODE_IN_COMMUNICATION }
-
-        // Route to headset/BT when connected; otherwise enable speakerphone so voice calls are
-        // comfortable hands-free rather than quiet earpiece audio.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val commDevices = am.availableCommunicationDevices
-            val headset = commDevices.firstOrNull {
-                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                    it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
-            }
-            val speaker = commDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-            val target = when (SpeechInputDevices.normalize(inputDevice)) {
-                SpeechInputDevices.BUILTIN -> speaker
-                SpeechInputDevices.HEADSET -> headset ?: speaker
-                else -> headset ?: speaker
-            }
-            if (target != null) {
-                runCatching { am.setCommunicationDevice(target) }
-                routeCleanup.set { runCatching { am.clearCommunicationDevice() } }
-            }
-        } else {
-            val hasHeadset = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
-                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
-            }
-            if (!hasHeadset || SpeechInputDevices.normalize(inputDevice) == SpeechInputDevices.BUILTIN) {
-                runCatching { am.isSpeakerphoneOn = true }
-            }
+        if (am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            focusRequest = req
         }
-        // A device switch made while the call was still connecting lands before the engine exists;
-        // re-apply it now that communication mode is active.
-        if (audioRouter.outputRoute != VoiceCallOutputRoute.AUTO) audioRouter.applyOutput()
     }
 
-    @Suppress("DEPRECATION")
-    private fun restoreCommunicationAudio() {
-        val am = audioManager ?: return
-        routeCleanup.getAndSet(null)?.invoke()
-        if (audioConfigured) {
-            audioConfigured = false
-            runCatching { am.isSpeakerphoneOn = savedSpeakerphoneOn }
-            runCatching { am.mode = savedAudioMode }
-        }
-        focusRequest?.let { runCatching { am.abandonAudioFocusRequest(it) } }
+    private fun releaseDuplexFocus() {
+        focusRequest?.let { runCatching { audioManager?.abandonAudioFocusRequest(it) } }
         focusRequest = null
-    }
-
-    private fun selectPreferredInputDevice(): AudioDeviceInfo? {
-        val am = audioManager ?: return null
-        val inputs = am.getDevices(AudioManager.GET_DEVICES_INPUTS)
-        return when (SpeechInputDevices.normalize(inputDevice)) {
-            SpeechInputDevices.BUILTIN -> inputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
-            SpeechInputDevices.HEADSET -> inputs.firstOrNull {
-                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                    it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
-            }
-            else -> null
-        }
     }
 
     companion object {

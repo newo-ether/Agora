@@ -14,8 +14,6 @@ import com.newoether.agora.model.SelectedAttachment
 import com.newoether.agora.model.toCitationRecord
 import com.newoether.agora.speech.CloudSpeechTranscriber
 import com.newoether.agora.speech.LiveVisionMode
-import com.newoether.agora.speech.VoiceCallInputRoute
-import com.newoether.agora.speech.VoiceCallOutputRoute
 import com.newoether.agora.speech.VoiceSpectrumAnalyzer
 import com.newoether.agora.speech.encodeWav
 import com.newoether.agora.util.DebugLog
@@ -62,14 +60,6 @@ data class VoiceChatUiState(
 
 /** Provides the ViewModel-scoped [VoiceChatController] to the composer and overlays. */
 val LocalVoiceChat = staticCompositionLocalOf<VoiceChatController?> { null }
-
-/** UI state for the in-call audio device switcher shown in the chat top bar. */
-internal data class VoiceAudioDeviceState(
-    val outputRoute: VoiceCallOutputRoute = VoiceCallOutputRoute.AUTO,
-    val inputRoute: VoiceCallInputRoute = VoiceCallInputRoute.AUTO,
-    val bluetoothConnected: Boolean = false,
-    val headsetConnected: Boolean = false,
-)
 
 internal fun synthesizeVoiceBarsFromLevel(level: Float): List<Float> {
     val clamped = level.coerceIn(0f, 1f)

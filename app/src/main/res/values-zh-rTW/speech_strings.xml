@@ -126,6 +126,7 @@
     <string name="voice_chat_not_ready">請先開啟並設定語音轉文字與文字轉語音</string>
     <string name="voice_chat_start_failed">無法啟動語音通話：%1$s</string>
     <string name="voice_chat_camera_permission_denied">即時相機需要相機權限</string>
+    <string name="voice_audio_wired_headset">有線耳機</string>
     <string name="voice_chat_audio_error">語音通話音訊錯誤：%1$s</string>
     <string name="voice_chat_notification_title">語音通話中</string>
     <string name="voice_call_settings_title">語音通話</string>

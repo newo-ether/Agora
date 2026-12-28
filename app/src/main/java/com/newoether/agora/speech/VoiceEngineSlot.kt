@@ -6,6 +6,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -21,8 +23,20 @@ internal class VoiceEngineSlot<T : Any>(
     private val teardownScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     private val lock = Any()
+    private val opening = Mutex()
     private var engine: T? = null
     private var teardown: Job? = null
+
+    /**
+     * A cancelled non-interruptible start can still be holding the microphone. Its finally
+     * block hands the engine to discard before the next call waits for that release.
+     */
+    suspend fun startAfterTeardown(start: suspend () -> Unit) {
+        opening.withLock {
+            awaitTeardown()
+            start()
+        }
+    }
 
     fun attach(value: T) {
         synchronized(lock) { engine = value }

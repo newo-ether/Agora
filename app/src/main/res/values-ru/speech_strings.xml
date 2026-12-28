@@ -126,6 +126,7 @@
     <string name="voice_chat_not_ready">Сначала включите и настройте распознавание и синтез речи</string>
     <string name="voice_chat_start_failed">Не удалось запустить голосовой чат: %1$s</string>
     <string name="voice_chat_camera_permission_denied">Для живой камеры требуется разрешение на доступ к камере</string>
+    <string name="voice_audio_wired_headset">Проводная гарнитура</string>
     <string name="voice_chat_audio_error">Ошибка звука в голосовом чате: %1$s</string>
     <string name="voice_chat_notification_title">Идёт голосовой чат</string>
     <string name="voice_call_settings_title">Голосовой чат</string>

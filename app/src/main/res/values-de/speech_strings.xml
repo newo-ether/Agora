@@ -126,6 +126,7 @@
     <string name="voice_chat_not_ready">Richte zuerst Sprache-zu-Text und Text-zu-Sprache ein</string>
     <string name="voice_chat_start_failed">Sprachchat konnte nicht gestartet werden: %1$s</string>
     <string name="voice_chat_camera_permission_denied">Für die Live-Kamera ist die Kameraberechtigung erforderlich</string>
+    <string name="voice_audio_wired_headset">Kabelgebundenes Headset</string>
     <string name="voice_chat_audio_error">Audiofehler im Sprachchat: %1$s</string>
     <string name="voice_chat_notification_title">Sprachchat läuft</string>
     <string name="voice_call_settings_title">Sprachchat</string>

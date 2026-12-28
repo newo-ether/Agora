@@ -1,9 +1,14 @@
 package com.newoether.agora.speech
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -83,6 +88,32 @@ class VoiceEngineSlotTest {
         }
 
         assertEquals(5, engines.sumOf { it.released })
+    }
+
+    @Test
+    fun nextStartWaitsForLateDiscardAndReleaseBeforeOpeningAnotherRecorder() = runBlocking {
+        val engine = FakeEngine()
+        val slot = VoiceEngineSlot<FakeEngine>(releaseEngine = { it.release() })
+        val gate = CompletableDeferred<Unit>()
+        val first = launch(start = CoroutineStart.UNDISPATCHED) {
+            slot.startAfterTeardown {
+                try {
+                    withContext(NonCancellable) { gate.await() }
+                } finally {
+                    slot.discard(engine)
+                }
+            }
+        }
+        first.cancel()
+        val next = launch(start = CoroutineStart.UNDISPATCHED) {
+            slot.startAfterTeardown { assertEquals(1, engine.released) }
+        }
+        assertTrue(next.isActive)
+        gate.complete(Unit)
+        first.join()
+        next.join()
+        assertTrue(first.isCancelled)
+        assertEquals(1, engine.released)
     }
 
     @Test

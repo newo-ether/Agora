@@ -126,6 +126,7 @@
     <string name="voice_chat_not_ready">Configura primero voz a texto y texto a voz</string>
     <string name="voice_chat_start_failed">No se pudo iniciar el chat de voz: %1$s</string>
     <string name="voice_chat_camera_permission_denied">Se requiere permiso de cámara para la cámara en directo</string>
+    <string name="voice_audio_wired_headset">Auriculares con cable</string>
     <string name="voice_chat_audio_error">Error de audio del chat de voz: %1$s</string>
     <string name="voice_chat_notification_title">Chat de voz en curso</string>
     <string name="voice_call_settings_title">Chat de voz</string>

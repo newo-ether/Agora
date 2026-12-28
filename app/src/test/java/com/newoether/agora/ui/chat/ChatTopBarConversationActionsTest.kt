@@ -33,7 +33,7 @@ import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.ConversationComposerSubmissionController
 import com.newoether.agora.viewmodel.VoiceAudioDeviceCoordinator
-import com.newoether.agora.viewmodel.VoiceAudioDeviceState
+import com.newoether.agora.speech.VoiceAudioDeviceState
 import com.newoether.agora.viewmodel.VoiceChatController
 import com.newoether.agora.viewmodel.NewChatSync
 import com.newoether.agora.viewmodel.PeerNewChatScope

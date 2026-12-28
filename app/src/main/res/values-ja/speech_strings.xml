@@ -126,6 +126,7 @@
     <string name="voice_chat_not_ready">音声入力と音声読み上げの両方を有効にして設定してください</string>
     <string name="voice_chat_start_failed">音声チャットを開始できませんでした: %1$s</string>
     <string name="voice_chat_camera_permission_denied">ライブカメラにはカメラの権限が必要です</string>
+    <string name="voice_audio_wired_headset">有線ヘッドセット</string>
     <string name="voice_chat_audio_error">音声チャットのオーディオエラー: %1$s</string>
     <string name="voice_chat_notification_title">音声チャット中</string>
     <string name="voice_call_settings_title">音声チャット</string>

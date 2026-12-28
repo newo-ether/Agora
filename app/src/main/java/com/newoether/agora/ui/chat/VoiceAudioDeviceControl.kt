@@ -25,13 +25,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.speech.VoiceAudioDeviceState
 import com.newoether.agora.speech.VoiceCallInputRoute
 import com.newoether.agora.speech.VoiceCallOutputRoute
 import com.newoether.agora.ui.chat.bottombar.CHAT_DROPDOWN_MENU_ICON_SIZE_DP
 import com.newoether.agora.ui.common.LocalAgoraHaptics
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
-import com.newoether.agora.viewmodel.VoiceAudioDeviceState
 
 /**
  * In-call audio device switcher in the chat top bar while Voice Chat is active: where the call
@@ -48,23 +48,12 @@ internal fun VoiceAudioDeviceControl(
     var expanded by remember { mutableStateOf(false) }
     val haptics = LocalAgoraHaptics.current
 
-    // AUTO follows the system: Bluetooth when connected, otherwise the loudspeaker.
-    val effectiveOutput = when {
-        state.outputRoute == VoiceCallOutputRoute.EARPIECE -> VoiceCallOutputRoute.EARPIECE
-        state.outputRoute == VoiceCallOutputRoute.SPEAKER -> VoiceCallOutputRoute.SPEAKER
-        state.outputRoute == VoiceCallOutputRoute.BLUETOOTH -> VoiceCallOutputRoute.BLUETOOTH
-        state.bluetoothConnected -> VoiceCallOutputRoute.BLUETOOTH
-        else -> VoiceCallOutputRoute.SPEAKER
-    }
-    val effectiveInput = when {
-        state.inputRoute == VoiceCallInputRoute.HEADSET_MIC -> VoiceCallInputRoute.HEADSET_MIC
-        state.inputRoute == VoiceCallInputRoute.PHONE_MIC -> VoiceCallInputRoute.PHONE_MIC
-        state.headsetConnected -> VoiceCallInputRoute.HEADSET_MIC
-        else -> VoiceCallInputRoute.PHONE_MIC
-    }
+    val effectiveOutput = state.outputRoute
+    val effectiveInput = state.inputRoute
     val buttonIcon = when (effectiveOutput) {
         VoiceCallOutputRoute.EARPIECE -> Icons.Rounded.PhoneInTalk
         VoiceCallOutputRoute.BLUETOOTH -> Icons.Rounded.Bluetooth
+        VoiceCallOutputRoute.WIRED_HEADSET -> Icons.Rounded.HeadsetMic
         else -> Icons.Rounded.SurroundSound
     }
 
@@ -90,7 +79,7 @@ internal fun VoiceAudioDeviceControl(
                 icon = Icons.Rounded.PhoneInTalk,
                 label = stringResource(R.string.voice_audio_earpiece),
                 selected = effectiveOutput == VoiceCallOutputRoute.EARPIECE,
-                enabled = true,
+                enabled = state.earpieceAvailable,
                 onClick = {
                     expanded = false
                     haptics.selection()
@@ -101,7 +90,7 @@ internal fun VoiceAudioDeviceControl(
                 icon = Icons.Rounded.SurroundSound,
                 label = stringResource(R.string.voice_audio_speaker),
                 selected = effectiveOutput == VoiceCallOutputRoute.SPEAKER,
-                enabled = true,
+                enabled = state.speakerAvailable,
                 onClick = {
                     expanded = false
                     haptics.selection()
@@ -119,6 +108,19 @@ internal fun VoiceAudioDeviceControl(
                     onOutputRoute(VoiceCallOutputRoute.BLUETOOTH)
                 },
             )
+            if (state.wiredConnected) {
+                AudioDeviceRow(
+                    icon = Icons.Rounded.HeadsetMic,
+                    label = stringResource(R.string.voice_audio_wired_headset),
+                    selected = effectiveOutput == VoiceCallOutputRoute.WIRED_HEADSET,
+                    enabled = true,
+                    onClick = {
+                        expanded = false
+                        haptics.selection()
+                        onOutputRoute(VoiceCallOutputRoute.WIRED_HEADSET)
+                    },
+                )
+            }
             AudioDeviceSectionHeader(stringResource(R.string.voice_audio_input))
             AudioDeviceRow(
                 icon = Icons.Rounded.Mic,

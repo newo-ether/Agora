@@ -126,6 +126,7 @@
     <string name="voice_chat_not_ready">Hãy bật và cấu hình cả chuyển giọng nói thành văn bản lẫn đọc văn bản trước</string>
     <string name="voice_chat_start_failed">Không thể bắt đầu trò chuyện thoại: %1$s</string>
     <string name="voice_chat_camera_permission_denied">Cần quyền truy cập camera để dùng camera trực tiếp</string>
+    <string name="voice_audio_wired_headset">Tai nghe có dây</string>
     <string name="voice_chat_audio_error">Lỗi âm thanh trò chuyện thoại: %1$s</string>
     <string name="voice_chat_notification_title">Đang trò chuyện thoại</string>
     <string name="voice_call_settings_title">Trò chuyện thoại</string>

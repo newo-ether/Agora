@@ -126,6 +126,7 @@
     <string name="voice_chat_not_ready">قم بتفعيل وإعداد تحويل الكلام إلى نص وتحويل النص إلى كلام أولاً</string>
     <string name="voice_chat_start_failed">فشل بدء المحادثة الصوتية: %1$s</string>
     <string name="voice_chat_camera_permission_denied">يلزم إذن الكاميرا لاستخدام الكاميرا المباشرة</string>
+    <string name="voice_audio_wired_headset">سماعة رأس سلكية</string>
     <string name="voice_chat_audio_error">خطأ صوتي في المحادثة الصوتية: %1$s</string>
     <string name="voice_chat_notification_title">المحادثة الصوتية جارية</string>
     <string name="voice_call_settings_title">المحادثة الصوتية</string>

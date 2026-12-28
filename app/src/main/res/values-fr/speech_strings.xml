@@ -126,6 +126,7 @@
     <string name="voice_chat_not_ready">Configurez d\'abord la reconnaissance vocale et la synthèse vocale</string>
     <string name="voice_chat_start_failed">Impossible de démarrer le chat vocal : %1$s</string>
     <string name="voice_chat_camera_permission_denied">L\'autorisation de caméra est requise pour la caméra en direct</string>
+    <string name="voice_audio_wired_headset">Casque filaire</string>
     <string name="voice_chat_audio_error">Erreur audio du chat vocal : %1$s</string>
     <string name="voice_chat_notification_title">Chat vocal en cours</string>
     <string name="voice_call_settings_title">Chat vocal</string>
