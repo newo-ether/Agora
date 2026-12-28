@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -23,6 +24,7 @@ import com.newoether.agora.data.modelAliasDisplayName
 import com.newoether.agora.data.modelDisplayName
 import com.newoether.agora.data.modelProviderNameShown
 import com.newoether.agora.data.providerDisplayName
+import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
 import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.ui.components.optionClickable
 
@@ -32,6 +34,7 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val titleGenEnabled by viewModel.settings.titleGenerationEnabled.collectAsState()
     val titleGenModel by viewModel.settings.titleGenerationModel.collectAsState()
     val titleGenPrompt by viewModel.settings.titleGenerationPrompt.collectAsState()
+    val titleGenMessageCount by viewModel.settings.titleGenerationMessageCount.collectAsState()
     val titleGenNotificationsEnabled by
         viewModel.settings.titleGenerationNotificationsEnabled.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
@@ -40,6 +43,13 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val customProviders by viewModel.settings.customProviders.collectAsState()
     var showTitleModelDialog by remember { mutableStateOf(false) }
     var showPromptDialog by remember { mutableStateOf(false) }
+    val messageCountGate = remember {
+        PersistedSliderFeedbackGate(
+            initialPersisted = titleGenMessageCount,
+            toDisplay = Int::toFloat,
+        )
+    }
+    LaunchedEffect(titleGenMessageCount) { messageCountGate.reconcile(titleGenMessageCount) }
     val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
 
     CollapsingSettingsScaffold(
@@ -74,6 +84,55 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                     },
                                     leadingContent = { Icon(Icons.Rounded.Layers, null, tint = MaterialTheme.colorScheme.primary) },
                                     modifier = Modifier.clickable { showTitleModelDialog = true }
+                                )
+                            }
+                            add {
+                                SettingsItem(
+                                    headlineContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = stringResource(R.string.title_gen_message_count),
+                                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = messageCountGate.displayed.toInt().toString(),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(end = 8.dp)
+                                            )
+                                        }
+                                    },
+                                    supportingContent = {
+                                        Text(stringResource(R.string.title_gen_message_count_desc))
+                                    },
+                                    leadingContent = {
+                                        Icon(Icons.Rounded.Edit, null, tint = MaterialTheme.colorScheme.primary)
+                                    },
+                                )
+                                Slider(
+                                    value = messageCountGate.displayed,
+                                    onValueChange = messageCountGate::updateFromGesture,
+                                    onValueChangeFinished = {
+                                        val committed = messageCountGate.displayed.toInt()
+                                        if (committed == titleGenMessageCount) {
+                                            messageCountGate.settleWithoutWrite(
+                                                titleGenMessageCount,
+                                                committed.toFloat(),
+                                            )
+                                        } else {
+                                            messageCountGate.expectPersisted(
+                                                committed,
+                                                committed.toFloat(),
+                                            )
+                                            viewModel.settings.setTitleGenerationMessageCount(committed)
+                                        }
+                                    },
+                                    valueRange = 1f..10f,
+                                    steps = 8,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                                 )
                             }
                         }

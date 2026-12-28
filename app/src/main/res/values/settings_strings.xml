@@ -384,6 +384,8 @@
     <string name="title_gen_select_model">Select Title Model</string>
     <string name="title_gen_prompt">Title Prompt</string>
     <string name="title_gen_prompt_desc">System instruction used when generating conversation titles</string>
+    <string name="title_gen_message_count">Messages for Title</string>
+    <string name="title_gen_message_count_desc">Number of recent messages to use when generating a title (1–10)</string>
 
     <!-- Settings - Image Transcription Page -->
     <string name="transcription_model">Transcription Model</string>

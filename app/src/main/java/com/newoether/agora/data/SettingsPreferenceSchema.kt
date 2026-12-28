@@ -55,6 +55,7 @@ internal val CUSTOM_ENDPOINT_RESOLUTIONS_JSON = stringPreferencesKey("custom_end
 internal val TITLE_GENERATION_ENABLED = booleanPreferencesKey("title_generation_enabled")
 internal val TITLE_GENERATION_MODEL = stringPreferencesKey("title_generation_model")
 internal val TITLE_GENERATION_PROMPT = stringPreferencesKey("title_generation_prompt")
+internal val TITLE_GENERATION_MESSAGE_COUNT = intPreferencesKey("title_generation_message_count")
 internal val TITLE_GENERATION_NOTIFICATIONS_ENABLED =
     booleanPreferencesKey("title_generation_notifications_enabled")
 internal val IMAGE_TRANSCRIPTION_ENABLED =

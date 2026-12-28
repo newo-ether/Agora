@@ -134,6 +134,7 @@ class SettingsRepository(
     val titleGenerationEnabled: StateFlow<Boolean> = publication.hot(settingsManager.titleGenerationEnabled, true)
     val titleGenerationModel: StateFlow<String?> = publication.hot(settingsManager.titleGenerationModel, null)
     val titleGenerationPrompt: StateFlow<String> = publication.hot(settingsManager.titleGenerationPrompt, BuiltInPrompts.TITLE_GENERATION_SYSTEM)
+    val titleGenerationMessageCount: StateFlow<Int> = publication.hot(settingsManager.titleGenerationMessageCount, 1)
     val titleGenerationNotificationsEnabled: StateFlow<Boolean> =
         publication.hot(settingsManager.titleGenerationNotificationsEnabled, false)
     val imageTranscriptionEnabled: StateFlow<Boolean> =
@@ -587,6 +588,7 @@ class SettingsRepository(
 
     fun setTitleGenerationModel(model: String?) = scope.launch { settingsManager.saveTitleGenerationModel(model) }
     fun setTitleGenerationPrompt(prompt: String) = scope.launch { settingsManager.saveTitleGenerationPrompt(prompt) }
+    fun setTitleGenerationMessageCount(count: Int) = scope.launch { settingsManager.saveTitleGenerationMessageCount(count) }
     fun setImageTranscriptionEnabled(enabled: Boolean) =
         scope.launch { settingsManager.saveImageTranscriptionEnabled(enabled) }
     fun setImageTranscriptionModel(model: String?) = scope.launch { settingsManager.saveImageTranscriptionModel(model) }

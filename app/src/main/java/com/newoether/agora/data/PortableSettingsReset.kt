@@ -38,6 +38,7 @@ internal fun clearPortableSettings(prefs: MutablePreferences) {
     prefs.remove(TITLE_GENERATION_ENABLED)
     prefs.remove(TITLE_GENERATION_MODEL)
     prefs.remove(TITLE_GENERATION_PROMPT)
+    prefs.remove(TITLE_GENERATION_MESSAGE_COUNT)
     prefs.remove(TITLE_GENERATION_NOTIFICATIONS_ENABLED)
     prefs.remove(IMAGE_TRANSCRIPTION_ENABLED)
     prefs.remove(IMAGE_TRANSCRIPTION_ENABLED_MODELS)

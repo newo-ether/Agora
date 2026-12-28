@@ -158,8 +158,11 @@ class ConversationTitleGenerator(
         includeReply: Boolean,
         onStarted: suspend () -> Unit,
     ): Result {
+        settings.awaitInitialLoad()
+        val messageCount = settings.titleGenerationMessageCount.value.coerceIn(1, 10)
         var sourceEntity: com.newoether.agora.data.local.MessageEntity? = null
         var replyEntity: com.newoether.agora.data.local.MessageEntity? = null
+        val recentEntities = mutableListOf<com.newoether.agora.data.local.MessageEntity>()
         var sourceModel: String? = null
         // Freeze the selected path and its first user payload in one Room read.
         // Settings, notifications and local-model admission must not delay this source capture.
@@ -184,41 +187,59 @@ class ConversationTitleGenerator(
                     .restoreBranchSelections(conversationId),
             )
             sourceModel = path.firstOrNull { it.participant == Participant.MODEL }?.modelName
-            val firstUser = path.firstOrNull { it.participant == Participant.USER }
-            if (firstUser != null) {
-                sourceEntity = reader.getMessage(firstUser.id)?.takeIf { it.conversationId == conversationId }
-                // A manual regenerate titles from the answering turn as well; the automatic title
-                // fires as soon as a new chat is sent, where the prompt is all there is to read.
-                // Only a finished reply counts: a streaming one would contribute whichever fragment
-                // happened to arrive first.
-                val reply = if (!includeReply) null else {
-                    path.dropWhile { it.id != firstUser.id }.drop(1)
-                        .firstOrNull {
-                            it.participant == Participant.MODEL && it.status == MessageStatus.SUCCESS
-                        }
+            if (messageCount <= 1) {
+                val firstUser = path.firstOrNull { it.participant == Participant.USER }
+                if (firstUser != null) {
+                    sourceEntity = reader.getMessage(firstUser.id)?.takeIf { it.conversationId == conversationId }
+                    // A manual regenerate titles from the answering turn as well; the automatic title
+                    // fires as soon as a new chat is sent, where the prompt is all there is to read.
+                    // Only a finished reply counts: a streaming one would contribute whichever fragment
+                    // happened to arrive first.
+                    val reply = if (!includeReply) null else {
+                        path.dropWhile { it.id != firstUser.id }.drop(1)
+                            .firstOrNull {
+                                it.participant == Participant.MODEL && it.status == MessageStatus.SUCCESS
+                            }
+                    }
+                    replyEntity = reply?.let { reader.getMessage(it.id) }
+                        ?.takeIf { it.conversationId == conversationId }
                 }
-                replyEntity = reply?.let { reader.getMessage(it.id) }
-                    ?.takeIf { it.conversationId == conversationId }
+            } else {
+                path.takeLast(messageCount).forEach { msg ->
+                    reader.getMessage(msg.id)
+                        ?.takeIf { it.conversationId == conversationId }
+                        ?.let { recentEntities.add(it) }
+                }
             }
             target
         } ?: return Result.Failure("Conversation not found")
-        val promptText = sourceEntity?.let { entity ->
-            projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
-                .singleOrNull()?.let(::titleSourceText)
-        }.orEmpty()
-        val replyText = replyEntity?.let { entity ->
-            projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
-                .singleOrNull()?.let(::titleSourceText)
-        }.orEmpty().excerptCodePoints(TITLE_SOURCE_REPLY_MAX_CODE_POINTS)
-        // A missing reply leaves the prompt to title the conversation on its own.
-        val summary = when {
-            replyText.isBlank() -> promptText
-            promptText.isBlank() -> "Assistant: $replyText"
-            else -> "User: $promptText\n\nAssistant: $replyText"
+        val summary = if (messageCount <= 1) {
+            val promptText = sourceEntity?.let { entity ->
+                projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
+                    .singleOrNull()?.let(::titleSourceText)
+            }.orEmpty()
+            val replyText = replyEntity?.let { entity ->
+                projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
+                    .singleOrNull()?.let(::titleSourceText)
+            }.orEmpty().excerptCodePoints(TITLE_SOURCE_REPLY_MAX_CODE_POINTS)
+            // A missing reply leaves the prompt to title the conversation on its own.
+            when {
+                replyText.isBlank() -> promptText
+                promptText.isBlank() -> "Assistant: $replyText"
+                else -> "User: $promptText\n\nAssistant: $replyText"
+            }
+        } else {
+            recentEntities.mapNotNull { entity ->
+                val text = projectProviderMessages(listOf(entity), includeStoredTranscriptions = true)
+                    .singleOrNull()?.let(::titleSourceText).orEmpty()
+                if (text.isBlank()) null else {
+                    val label = if (entity.participant == Participant.USER) "User" else "Assistant"
+                    "$label: ${text.excerptCodePoints(TITLE_SOURCE_REPLY_MAX_CODE_POINTS)}"
+                }
+            }.joinToString("\n\n")
         }
         if (summary.isBlank()) return Result.Failure("Conversation has no usable text")
 
-        settings.awaitInitialLoad()
         providers.awaitInitialSync()
         val configuredTitleModel = settings.titleGenerationModel.value
         val prefixedModelId = configuredTitleModel?.takeIf { it.isNotBlank() }

@@ -105,6 +105,9 @@ class SettingsManager(internal val context: Context) {
     val titleGenerationPrompt: Flow<String> = context.dataStore.data.map { pref ->
         pref[TITLE_GENERATION_PROMPT]?.takeIf { it.isNotBlank() } ?: BuiltInPrompts.TITLE_GENERATION_SYSTEM
     }
+    val titleGenerationMessageCount: Flow<Int> = context.dataStore.data.map {
+        it[TITLE_GENERATION_MESSAGE_COUNT]?.coerceIn(1, 10) ?: 1
+    }
     val titleGenerationNotificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[TITLE_GENERATION_NOTIFICATIONS_ENABLED] ?: false }
     val imageTranscriptionEnabled: Flow<Boolean> = context.dataStore.data.map { it[IMAGE_TRANSCRIPTION_ENABLED] ?: false }
     val imageTranscriptionEnabledModels: Flow<Set<String>> = context.dataStore.data.map { it[IMAGE_TRANSCRIPTION_ENABLED_MODELS] ?: emptySet() }
@@ -578,6 +581,9 @@ class SettingsManager(internal val context: Context) {
             if (prompt.isBlank()) it.remove(TITLE_GENERATION_PROMPT)
             else it[TITLE_GENERATION_PROMPT] = prompt
         }
+    }
+    suspend fun saveTitleGenerationMessageCount(count: Int) {
+        context.dataStore.edit { it[TITLE_GENERATION_MESSAGE_COUNT] = count.coerceIn(1, 10) }
     }
     suspend fun saveImageTranscriptionEnabledModels(models: Set<String>) =
         context.dataStore.edit { it[IMAGE_TRANSCRIPTION_ENABLED_MODELS] = models }
