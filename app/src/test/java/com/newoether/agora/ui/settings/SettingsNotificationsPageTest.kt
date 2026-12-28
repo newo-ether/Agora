@@ -21,6 +21,13 @@ import org.robolectric.annotation.Config
 class SettingsNotificationsPageTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun oneNotificationsEntryFollowsTitleGenerationInResponses() {
+        val group = baseSettingsGroups.single { section -> section.items.any { it.key == "notifications" } }
+        assertEquals(R.string.settings_group_responses, group.titleRes)
+        assertEquals(listOf("titlegen", "notifications"), group.items.takeLast(2).map { it.key })
+        assertEquals(1, group.items.count { it.key == "notifications" })
+    }
+
     @Test fun defaultsPermissionShortcutAndWholeRowSwitchesAreIndependent() {
         val app = RuntimeEnvironment.getApplication()
         val granted = mutableStateOf(false)

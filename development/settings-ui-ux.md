@@ -77,7 +77,7 @@ layout, states, density, or interaction design has been approved.
 
 ## Notifications
 
-Settings > Notifications uses the common collapsing scaffold and grouped switch rows on
+Notifications follows Title Generation in the Responses group. It uses the common collapsing scaffold and grouped switch rows on
 both narrow and two-pane layouts. Remote, Local chats and Tasks default to on independently,
 including when upgrading from a settings file with missing keys. Change just the chosen key.
 Returning from Android notification settings refreshes the permission hint. System denial

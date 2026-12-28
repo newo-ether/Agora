@@ -265,6 +265,7 @@ internal val baseSettingsGroups = listOf(
         SettingsCategory("generation", R.string.settings_generation, R.string.settings_generation_desc, Icons.Rounded.Tune),
         SettingsCategory("context", R.string.context_title, R.string.context_desc, Icons.Rounded.Memory),
         SettingsCategory("titlegen", R.string.settings_title_gen, R.string.settings_title_gen_desc, Icons.Rounded.Edit),
+        SettingsCategory("notifications", R.string.settings_notifications, R.string.settings_notifications_desc, Icons.Rounded.Notifications),
     )),
     SettingsGroupData(titleRes = R.string.settings_group_multimodal, items = listOf(
         SettingsCategory("transcription", R.string.settings_transcription, R.string.settings_transcription_desc, Icons.Rounded.ImageSearch),
@@ -302,7 +303,6 @@ internal val baseSettingsGroups = listOf(
     )),
     SettingsGroupData(titleRes = R.string.settings_group_appearance_language, items = listOf(
         SettingsCategory("appearance", R.string.settings_appearance, R.string.settings_appearance_desc, Icons.Rounded.Palette),
-        SettingsCategory("notifications", R.string.settings_notifications, R.string.settings_notifications_desc, Icons.Rounded.Notifications),
         SettingsCategory("language", R.string.language_title, R.string.language_desc, Icons.Rounded.Translate),
     )),
 )
