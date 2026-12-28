@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.chat.interaction
 
+import com.newoether.agora.ui.chat.message.ToolDetailBody
 import com.newoether.agora.viewmodel.AskUserController
 import com.newoether.agora.viewmodel.ShellConfirmationController
 
@@ -25,6 +26,8 @@ internal sealed interface UserInteraction {
 
     data class ShellCommand(
         val pending: ShellConfirmationController.PendingShellCommand,
+        val patch: ToolDetailBody.Edit? = null,
+        val additional: String = "",
     ) : UserInteraction {
         override val key: String get() = "shell:${pending.id}"
     }

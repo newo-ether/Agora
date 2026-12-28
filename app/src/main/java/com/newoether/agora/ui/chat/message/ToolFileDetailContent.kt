@@ -155,8 +155,10 @@ internal fun FileEditResult(body: ToolDetailBody.Edit) {
             }
         }
     }
-    Spacer(Modifier.height(8.dp))
-    ToolMutedContent(body.status)
+    if (body.status.isNotBlank()) {
+        Spacer(Modifier.height(8.dp))
+        ToolMutedContent(body.status)
+    }
 }
 
 @Composable

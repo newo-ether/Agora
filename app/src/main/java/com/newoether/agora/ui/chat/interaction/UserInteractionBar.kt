@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +66,9 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.ui.chat.message.ChatMarkdownCodeBlock
 import com.newoether.agora.ui.chat.message.FileEditHunks
+import com.newoether.agora.ui.chat.message.FileEditResult
+import com.newoether.agora.ui.chat.message.JsonOrPlainView
+import com.newoether.agora.ui.chat.message.localizedEdit
 import com.newoether.agora.ui.chat.message.TerminalOutput
 import com.newoether.agora.ui.chat.message.ToolMutedContent
 import com.newoether.agora.ui.chat.message.ToolPathHeader
@@ -73,7 +77,6 @@ import com.newoether.agora.ui.chat.message.toolDetailPath
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.viewmodel.AskUserController
 import com.newoether.agora.viewmodel.ShellActionDetail
-import com.newoether.agora.viewmodel.ShellConfirmationController
 import kotlinx.coroutines.flow.first
 
 private val ContentMaxWidth = 840.dp
@@ -86,7 +89,8 @@ private const val PageDurationMs = 350
 private sealed interface DeckPage {
     val key: String
 
-    data class Shell(val pending: ShellConfirmationController.PendingShellCommand) : DeckPage {
+    data class Shell(val request: UserInteraction.ShellCommand) : DeckPage {
+        val pending get() = request.pending
         override val key: String get() = "shell:${pending.id}"
         val kind: InteractionKind
             get() = if (pending.phone) InteractionKind.PhoneApproval else InteractionKind.Approval
@@ -256,7 +260,7 @@ internal fun InteractionDeck(
     questionTextFieldModifier: @Composable (AskUserController.Request) -> Modifier = { Modifier },
     prepareQuestionTextInput: suspend () -> Unit = {},
 ) {
-    val shell = interactions.firstNotNullOfOrNull { (it as? UserInteraction.ShellCommand)?.pending }
+    val shell = interactions.filterIsInstance<UserInteraction.ShellCommand>().firstOrNull()
     val questions = interactions.filterIsInstance<UserInteraction.Question>().flatMap { it.requests }
     val pages = listOfNotNull<DeckPage>(shell?.let(DeckPage::Shell)) +
         questions.map(DeckPage::Question)
@@ -309,7 +313,7 @@ internal fun InteractionDeck(
                             Icon(current.kind.icon, null, modifier = Modifier.size(18.dp), tint = tint)
                         },
                         title = stringResource(current.kind.titleRes),
-                        detail = current.pending.server,
+                        detail = current.request.header(),
                         position = position,
                     )
                     is DeckPage.Question -> CardHeader(
@@ -343,7 +347,7 @@ internal fun InteractionDeck(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         when (page) {
                             is DeckPage.Shell -> ShellBody(
-                                pending = page.pending,
+                                request = page.request,
                                 autoWrapCodeBlocks = autoWrapCodeBlocks,
                                 alwaysAllow = alwaysAllow[page.pending.id] == true,
                                 onAlwaysAllowChange = { if (active) alwaysAllow[page.pending.id] = it },
@@ -401,12 +405,24 @@ internal fun InteractionDeck(
 }
 
 @Composable
+private fun UserInteraction.ShellCommand.header(): String {
+    if (!pending.singleUse) return pending.server
+    val label = when {
+        pending.detail is ShellActionDetail.Write -> R.string.tool_file_write
+        pending.detail is ShellActionDetail.Edit || patch != null -> R.string.tool_file_edit
+        else -> return pending.server
+    }
+    return pending.server + " · " + stringResource(label)
+}
+
+@Composable
 private fun ShellBody(
-    pending: ShellConfirmationController.PendingShellCommand,
+    request: UserInteraction.ShellCommand,
     autoWrapCodeBlocks: Boolean,
     alwaysAllow: Boolean,
     onAlwaysAllowChange: (Boolean) -> Unit,
 ) {
+    val pending = request.pending
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -422,8 +438,10 @@ private fun ShellBody(
                 )
                 Spacer(Modifier.height(8.dp))
             }
-            when (val detail = pending.detail) {
-                is ShellActionDetail.Write -> ShellWriteDetail(detail)
+            if (request.patch != null) {
+                FileEditResult(request.patch.localizedEdit(LocalResources.current))
+            } else when (val detail = pending.detail) {
+                is ShellActionDetail.Write -> ShellWriteDetail(detail, showAll = pending.singleUse)
                 is ShellActionDetail.Edit -> ShellEditDetail(detail)
                 null -> if (pending.phone) Text(
                     text = pending.summary,
@@ -433,6 +451,10 @@ private fun ShellBody(
                     code = pending.summary,
                     autoWrap = autoWrapCodeBlocks,
                 )
+            }
+            if (request.additional.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                JsonOrPlainView(request.additional)
             }
         }
     }
@@ -459,11 +481,11 @@ private fun ShellBody(
 
 /** The whole text a write will place in the file, capped so the card stays responsive. */
 @Composable
-private fun ShellWriteDetail(detail: ShellActionDetail.Write) {
+private fun ShellWriteDetail(detail: ShellActionDetail.Write, showAll: Boolean) {
     Column {
         ToolPathHeader(toolDetailPath(detail.path))
         Spacer(Modifier.height(8.dp))
-        val preview = detail.content.take(WritePreviewMaxChars)
+        val preview = if (showAll) detail.content else detail.content.take(WritePreviewMaxChars)
         TerminalOutput(preview)
         if (preview.length < detail.content.length) {
             Spacer(Modifier.height(6.dp))

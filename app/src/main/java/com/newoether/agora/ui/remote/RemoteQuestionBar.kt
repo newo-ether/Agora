@@ -69,19 +69,12 @@ internal fun RemoteConversationTools(
             vm.answer(owner, prompt.reply(answers))
         }
         val sourceName = remoteSourceName(state.selectedAdapter)
-        val deck = remember(prompt, requests, sourceName) {
+        val deck = remember(owner, prompt, requests, sourceName, conversation) {
             when {
                 prompt == null || requests.isEmpty() -> emptyList()
                 prompt.approval == null -> listOf(UserInteraction.Question(requests))
-                prompt.approval in setOf("commandExecution", "fileChange") && prompt.questions.size == 1 -> listOf(UserInteraction.ShellCommand(
-                    com.newoether.agora.viewmodel.ShellConfirmationController.PendingShellCommand(
-                        id = 1L, server = prompt.questions.single().header.takeIf {
-                            it.isNotBlank() && it != prompt.approval
-                        } ?: sourceName, summary = approvalSummary(prompt.questions.single().question),
-                        deferred = kotlinx.coroutines.CompletableDeferred(), conversationId = conversation,
-                        singleUse = true, cancelTurn = prompt.cancelTurn,
-                    )
-                ))
+                prompt.approval in setOf("commandExecution", "fileChange") && prompt.questions.size == 1 ->
+                    listOf(prompt.approvalCard(sourceName, conversation))
                 else -> emptyList()
             }
         }
@@ -133,10 +126,3 @@ internal fun RemoteConversationTools(
         }
     }
 }
-
-private fun approvalSummary(raw: String): String = runCatching {
-    val body = org.json.JSONObject(raw)
-    body.remove("itemId")
-    val command = body.remove("command") as? String
-    listOfNotNull(command, body.takeIf { it.length() > 0 }?.toString(2)).joinToString("\n\n").ifBlank { raw }
-}.getOrDefault(raw)

@@ -124,13 +124,12 @@ Request `GET /v1/info?sourceCatalog=2&serviceInstances=1&elevatedTerminals=1` ov
 return its original four descriptors alone, `sourceCatalog=1` for the seven initial
 identities, or `sourceCatalog=2` for the expanded selection. A current installation
 advertises up to twelve distinct integrations. `opencode` identifies a regular
-live terminal. Windows can additionally enable `opencode-admin` for a selected
-account's elevated live terminals, including SSH. Show one OpenCode CLI tab
-and one chronological list. Each row retains its own source, scope, binding
-and notification identity. Keep the explicit elevation choice in setup.
-Preserve native prompts. Never infer an administrator grant from an ordinary
-terminal, a saved session or the native server. Keep new chat and filesystem
-transfers unavailable on this route. DeepSeek Harness uses
+live terminal. On Windows, selecting a CLI once covers that account's live terminals
+across console, SSH and other logins. The protected `opencode-admin` transport
+shares the OpenCode CLI tab and chronological list. Each row retains its
+source, scope, binding and notification identity. Preserve native prompts.
+Never infer an administrator grant from an ordinary terminal, a saved session
+or a server. Only advertise capabilities verified on the specific live route. DeepSeek Harness uses
 `deepseek-desktop` for both native interfaces. A previous service can still
 advertise `deepseek-harness` with a restricted grant. Show a single available
 chip without ever transferring a binding between the two. When DeepSeek Harness
@@ -161,9 +160,15 @@ Native mutations have a 210-second mobile read/whole-call budget, enclosing Filo
 180-second private request, 90-second executor readiness and 60-second protected
 creation budgets. Ordinary reads retain their shorter timeout. Cancellation still
 closes only the request; a timeout never grants permission to replay accepted input.
-Remote can answer a verified Codex Desktop command or file-change request once.
-The native owner retains its original approval surface. Session-wide grants and secret
-input stay on Desktop. Transcript editing and branching remain unsupported.
+Remote uses the main chat approval card for each verified one-time command or
+file change. A native file_write shows the Write path and body. file_edit and
+file_multi_edit use the same Edit diff and replace-all labels as local chat.
+Keep multi-file patches, moves, command flags, reasons and additional permissions
+visible. Only project the exact pending call, never a nearby tool or a list index.
+Keep the original question as the fallback for unknown or incomplete schemas.
+Replies use the original request, turn, session and access binding. The optional
+approvalTool preview grants no authority. The native client retains its prompt.
+Persistent grants and secret input stay on the native client.
 
 ## Canonical identity and source-qualified control
 

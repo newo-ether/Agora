@@ -4,6 +4,19 @@ import android.content.res.Resources
 import com.newoether.agora.R
 import com.newoether.agora.model.MessageSegment
 
+/** File operations use the same labels in approvals and completed tool results. */
+internal fun ToolDetailBody.Edit.localizedEdit(resources: Resources, state: String = "") =
+    copy(
+        replaceAllLabel = resources.getString(R.string.tool_edit_replace_all),
+        status = state,
+        files = files.map { file -> file.copy(operationLabel = resources.getString(when (file.operation) {
+            ToolDetailEditOperation.UPDATE -> R.string.tool_edit_operation_update
+            ToolDetailEditOperation.ADD -> R.string.tool_edit_operation_add
+            ToolDetailEditOperation.DELETE -> R.string.tool_edit_operation_delete
+            ToolDetailEditOperation.MOVE -> R.string.tool_edit_operation_move
+        })) },
+    )
+
 /** Localization and fallback stay at the shared presentation boundary, after pure format parsing. */
 internal fun Resources.remoteToolDetailPresentation(segment: MessageSegment): ToolDetailPresentation {
     val native = ToolPresentationResolver.resolve(segment)
@@ -13,16 +26,7 @@ internal fun Resources.remoteToolDetailPresentation(segment: MessageSegment): To
     val localized = when (body) {
         is ToolDetailBody.Active -> body.copy(text = toolSummary(native))
         is ToolDetailBody.FileContent -> body.copy(emptyText = getString(R.string.tool_read_file_empty_default))
-        is ToolDetailBody.Edit -> body.copy(
-            replaceAllLabel = getString(R.string.tool_edit_replace_all),
-            status = toolSummary(native),
-            files = body.files.map { file -> file.copy(operationLabel = getString(when (file.operation) {
-                ToolDetailEditOperation.UPDATE -> R.string.tool_edit_operation_update
-                ToolDetailEditOperation.ADD -> R.string.tool_edit_operation_add
-                ToolDetailEditOperation.DELETE -> R.string.tool_edit_operation_delete
-                ToolDetailEditOperation.MOVE -> R.string.tool_edit_operation_move
-            })) },
-        )
+        is ToolDetailBody.Edit -> body.localizedEdit(this, toolSummary(native))
         is ToolDetailBody.Shell -> body.copy(
             status = body.status.toIntOrNull()?.let { getString(R.string.tool_shell_detail_returned_code, it) }
                 ?: shellExecutionSummary(native),

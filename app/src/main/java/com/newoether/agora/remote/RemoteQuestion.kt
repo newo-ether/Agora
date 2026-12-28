@@ -1,6 +1,7 @@
 package com.newoether.agora.remote
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 internal data class RemoteQuestion(
@@ -10,7 +11,12 @@ internal data class RemoteQuestion(
     val approval: String? = null,
     val cancelTurn: Boolean = false,
     val async: Boolean = false,
+    val approvalTool: Tool? = null,
 ) {
+    /** Optional preview only. A reply carries the original request, turn and decision. */
+    @Serializable
+    data class Tool(val name: String, val arguments: JsonObject)
+
     fun decision(allow: Boolean) = when {
         allow -> "allow-once"
         cancelTurn -> "cancel-turn"
