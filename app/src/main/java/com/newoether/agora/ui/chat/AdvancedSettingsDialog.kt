@@ -57,7 +57,7 @@ fun AdvancedSettingsDialog(
                 AdvancedParamRow(
                     label = stringResource(R.string.context_window),
                     value = contextWindow?.let(ContextBudget::normalize),
-                    defaultVal = gDefaults.contextWindow?.let(ContextBudget::normalize),
+                    defaultVal = gDefaults.contextWindow,
                     presets = ContextBudget.PRESETS,
                     format = ContextBudget::compactLabel,
                     onChange = { contextWindow = it },

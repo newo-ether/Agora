@@ -300,13 +300,14 @@ internal fun ChatSystemPromptDialog(
 @Composable
 internal fun ChatAdvancedSettingsDialog(
     viewModel: ChatViewModel,
+    selectedModel: String,
     onDismiss: () -> Unit
 ) {
     val currentConversationId by viewModel.currentConversationId.collectAsState()
     val isNewChatMode by viewModel.isNewChatMode.collectAsState()
     val conversationSettings by viewModel.settings.conversationSettings.collectAsState()
     val pendingConversationSettings by viewModel.pendingConversationSettings.collectAsState()
-    val maxContextWindow by viewModel.settings.maxContextWindow.collectAsState()
+    val defaultContext = viewModel.settings.modelContextDefault(selectedModel)
     val defaultTemperature by viewModel.settings.defaultTemperature.collectAsState()
     val defaultMaxTokens by viewModel.settings.defaultMaxTokens.collectAsState()
     val defaultTopP by viewModel.settings.defaultTopP.collectAsState()
@@ -320,7 +321,7 @@ internal fun ChatAdvancedSettingsDialog(
         currentId?.let(conversationSettings::get) ?: ConversationSettings()
     }
     val defaults = ConversationSettings(
-        contextWindow = maxContextWindow,
+        contextWindow = defaultContext,
         temperature = defaultTemperature,
         maxTokens = defaultMaxTokens,
         topP = defaultTopP,

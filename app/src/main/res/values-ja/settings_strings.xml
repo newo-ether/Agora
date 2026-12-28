@@ -139,15 +139,19 @@
     <string name="models_delete_custom_text">カスタムモデルから %1$s を削除しますか？</string>
     <string name="models_edit_custom">カスタムモデルを編集</string>
     <string name="models_custom_details">カスタムモデルの詳細</string>
-    <string name="models_rename">モデルの名前を変更</string>
+    <string name="models_rename">モデルを編集</string>
     <string name="models_rename_current">現在の ID: %1$s</string>
+    <string name="model_context_auto">自動判定 · %1$,d トークン</string>
+    <string name="model_context_global">全体の既定値 · %1$,d トークン</string>
+    <string name="model_context_reset">空欄にすると %1$,d トークンを使用</string>
+    <string name="model_context_invalid">128 ～ 100,000,000 の整数を入力してください</string>
     <string name="models_alias_hint">エイリアス</string>
     <string name="models_select_default">デフォルトモデルを選択</string>
 
     <!-- Settings - Generation Page -->
     <string name="generation_title">生成</string>
     <string name="context_window">コンテキストウィンドウ</string>
-    <string name="context_window_desc">1 回の生成で利用できる最大コンテキスト</string>
+    <string name="context_window_desc">会話にもモデルにもコンテキストウィンドウの指定がない場合に使います</string>
     <string name="context_window_default">デフォルトのコンテキストウィンドウ</string>
     <string name="context_token_budget_value">推定 %1$s トークン</string>
     <string name="context_retain">直近 %1$d 件のメッセージを保持</string>

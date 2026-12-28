@@ -29,6 +29,13 @@ object ContextBudget {
         return migrated.coerceIn(MIN_TOKENS, MAX_TOKENS)
     }
 
+    /**
+     * The old message-count migration and the slider bounds apply to a stored user selection
+     * only. A model default is already in tokens and may lie outside those bounds.
+     */
+    fun forConversation(override: Int?, defaultTokens: Int): Int =
+        override?.takeIf { it > 0 }?.let(::normalize) ?: defaultTokens
+
     fun compactLabel(tokens: Int): String {
         // This formats both configured budgets and live occupancy. Live estimates can legally be
         // below 101 tokens, so applying legacy-setting migration here would turn an empty context

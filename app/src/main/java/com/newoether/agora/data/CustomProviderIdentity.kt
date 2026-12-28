@@ -311,7 +311,7 @@ fun modelApiDisplayName(
 )
 
 private val aliasSeparators = Regex("[-_\\s]+")
-private val omittedAliasVariantSuffix = Regex(":(?:batch|free)$", RegexOption.IGNORE_CASE)
+internal val omittedAliasVariantSuffix = Regex(":(?:batch|free)$", RegexOption.IGNORE_CASE)
 private val novaAliasPattern = Regex(
     "^nova-(\\d+(?:\\.\\d+)?)-(.+)-v\\d+(?::\\d+)?$",
     RegexOption.IGNORE_CASE,

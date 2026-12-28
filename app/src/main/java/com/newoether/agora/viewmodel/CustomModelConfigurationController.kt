@@ -1,10 +1,11 @@
 package com.newoether.agora.viewmodel
-import com.newoether.agora.data.repository.replaceConfiguredModelReferences
 
 import com.newoether.agora.data.CustomEndpointProtocol
-import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.ModelContextEdit
 import com.newoether.agora.data.ProviderEditorDraft
+import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.replaceConfiguredModelReferences
 import com.newoether.agora.model.ModelId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +54,7 @@ internal class CustomModelConfigurationController(
         modelId: String,
         alias: String,
         showProviderName: Boolean? = null,
+        contextEdit: ModelContextEdit? = null,
     ) {
         val normalizedProvider = settings.stableProviderReference(provider)
         val normalizedModelId = modelId.trim()
@@ -65,7 +67,7 @@ internal class CustomModelConfigurationController(
                 if (oldModelId !in customModels) return@withLock
                 if (newModelId != oldModelId && newModelId in customModels) return@withLock
 
-                settings.replaceCustomModel(oldModelId, newModelId, alias, showProviderName)
+                settings.replaceCustomModel(oldModelId, newModelId, alias, showProviderName, contextEdit)
                 conversations.replaceConfiguredModelReferences(oldModelId, newModelId)
                 onModelReferenceReplaced(oldModelId, newModelId)
             }

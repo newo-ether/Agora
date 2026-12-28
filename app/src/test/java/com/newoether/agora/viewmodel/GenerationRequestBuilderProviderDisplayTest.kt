@@ -697,6 +697,8 @@ internal class RequestBuilderFixture(
         every { settings.subagentEnabledModels } returns MutableStateFlow(setOf(modelId))
         every { settings.subagentRecommendedModel } returns MutableStateFlow(null)
         every { settings.maxContextWindow } returns MutableStateFlow(32_768)
+        every { settings.modelContextWindows } returns MutableStateFlow(emptyMap())
+        every { settings.localChatModels } returns MutableStateFlow(emptyList())
         every { settings.defaultTemperature } returns MutableStateFlow(null)
         every { settings.defaultMaxTokens } returns MutableStateFlow(null)
         every { settings.defaultTopP } returns MutableStateFlow(null)

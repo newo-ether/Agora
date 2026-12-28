@@ -152,15 +152,19 @@
     <string name="models_delete_custom_text">从自定义模型中删除 %1$s？</string>
     <string name="models_edit_custom">编辑自定义模型</string>
     <string name="models_custom_details">自定义模型详情</string>
-    <string name="models_rename">重命名模型</string>
+    <string name="models_rename">编辑模型</string>
     <string name="models_rename_current">当前 ID：%1$s</string>
+    <string name="model_context_auto">自动匹配 · %1$,d 个 token</string>
+    <string name="model_context_global">全局默认 · %1$,d 个 token</string>
+    <string name="model_context_reset">清空后自动使用 %1$,d 个 token</string>
+    <string name="model_context_invalid">请输入 128 到 100,000,000 之间的整数</string>
     <string name="models_alias_hint">别名</string>
     <string name="models_select_default">选择默认模型</string>
 
     <!-- Settings - Generation Page -->
     <string name="generation_title">生成</string>
     <string name="context_window">上下文窗口</string>
-    <string name="context_window_desc">单次生成可使用的最大上下文</string>
+    <string name="context_window_desc">对话和模型都未指定上下文窗口时使用此值</string>
     <string name="context_window_default">默认上下文窗口</string>
     <string name="context_retain">保留最近 %1$d 条消息</string>
     <string name="context_token_budget_value">约 %1$s tokens</string>

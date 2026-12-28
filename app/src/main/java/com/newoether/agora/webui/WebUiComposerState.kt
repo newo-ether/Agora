@@ -1,11 +1,12 @@
 package com.newoether.agora.webui
 
-import com.newoether.agora.data.repository.SettingsRepository
-import com.newoether.agora.presentation.resolveEffectiveConversationControls
 import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.SystemPromptEntry
+import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.defaultContextFor
 import com.newoether.agora.model.SelectedAttachment
 import com.newoether.agora.presentation.EffectiveConversationControls
+import com.newoether.agora.presentation.resolveEffectiveConversationControls
 import com.newoether.agora.viewmodel.CompactRequest
 import com.newoether.agora.viewmodel.ConversationComposerSubmissionSnapshot
 import com.newoether.agora.viewmodel.QueuedSend
@@ -48,7 +49,7 @@ internal fun webComposerControls(
 ): EffectiveConversationControls = resolveEffectiveConversationControls(
     id, if (id == null) newChatSettings else settings.conversationSettings.value[id],
     ConversationSettings(
-        contextWindow = settings.maxContextWindow.value, codeExecutionEnabled = settings.codeExecutionEnabled.value,
+        contextWindow = settings.defaultContextFor(model), codeExecutionEnabled = settings.codeExecutionEnabled.value,
         googleSearchEnabled = settings.googleSearchEnabled.value, thinkingEnabled = settings.thinkingEnabled.value,
         thinkingLevel = settings.thinkingLevel.value, thinkingBudgetEnabled = settings.thinkingBudgetEnabled.value,
         thinkingBudgetTokens = settings.thinkingBudgetTokens.value, webSearchEnabled = settings.webSearchEnabled.value,

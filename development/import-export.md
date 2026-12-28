@@ -210,7 +210,7 @@ credentials in an encrypted backup contain only the dedicated search keys.
 
 | Group | Portable fields |
 | --- | --- |
-| Model selection | `selectedModel`, `customModels`, `enabledModels`, `modelAliases`, `modelProviderNames` |
+| Model selection | `selectedModel`, `customModels`, `enabledModels`, `modelAliases`, `modelProviderNames`, `modelContextWindows` |
 | Context | `contextTokenBudget`, `visualizeContextRollout`, `contextCompactEnabled`, `contextCompactPreserveSystemPrompt`, `contextCompactModel`, `contextCompactPrompt`, `contextCompactRetainCount`, `contextCompactThresholdPercent` |
 | Provider and reasoning | `codeExecutionEnabled`, `googleSearchEnabled`, `thinkingEnabled`, `thinkingLevel`, `thinkingBudgetEnabled`, `thinkingBudgetTokens`, `openAiServiceTierEnabled`, `openAiServiceTier`, `openAiResponsesApiEnabled`, `anthropicCacheEnabled`, `anthropicCacheTtl`, `providerBaseUrls` |
 | Title generation | `titleGenerationEnabled`, `titleGenerationModel`, `titleGenerationPrompt`, `titleGenerationNotificationsEnabled` |
@@ -247,6 +247,12 @@ so older archives use Balanced and the default custom values. Explicit wrong JSO
 rejected before any reset or restore write. These settings contain no secrets or paths and never
 reprocess existing artifacts. Runtime/UI behavior is owned by `image-processing.md` and
 `settings-ui-ux.md`.
+
+`modelContextWindows` holds only explicit model-level token windows, keyed by complete model
+ID. Positive values in the supported range follow the same Provider identity remapping as
+aliases. MERGE preserves unmentioned entries. REPLACE starts with no model overrides even
+when importing an older archive. Conversation overrides are separate. The offline catalog
+and live [fallback values](model-context.md) are resolved on the receiving device.
 
 `modelProviderNames` maps complete model IDs to booleans independently of aliases. False explicitly
 hides the Provider suffix; absent model IDs default to true. Export preserves both values. Import

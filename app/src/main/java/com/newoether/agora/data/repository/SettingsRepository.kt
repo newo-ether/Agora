@@ -26,13 +26,13 @@ import com.newoether.agora.data.CustomProviderNamePolicy
 import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.data.LocalChatModelConfig
 import com.newoether.agora.data.PredefinedVariables
-import com.newoether.agora.data.providerNameShownByDefault
 import com.newoether.agora.data.PromptTemplateItem
 import com.newoether.agora.data.ProviderEditorDraft
 import com.newoether.agora.data.SettingsManager
 import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.data.McpServerConfig
 import com.newoether.agora.data.SystemPromptEntry
+import com.newoether.agora.data.ModelContextEdit
 import com.newoether.agora.model.ModelId
 import com.newoether.agora.model.OpenAiServiceTiers
 import com.newoether.agora.model.ToolCallDisplayModes
@@ -91,6 +91,7 @@ class SettingsRepository(
     val availableModels: StateFlow<Map<String, List<String>>> = publication.hot(settingsManager.availableModels, emptyMap())
     val customModels: StateFlow<Set<String>> = publication.hot(settingsManager.customModels, emptySet())
     val enabledModels: StateFlow<Set<String>> = publication.hot(settingsManager.enabledModels, emptySet())
+    val modelContextWindows = publication.hot(settingsManager.modelContextWindows, emptyMap())
     val modelAliases: StateFlow<Map<String, String>> = publication.hot(settingsManager.modelAliases, emptyMap())
     val modelProviderNames: StateFlow<Map<String, Boolean>> = publication.hot(settingsManager.modelProviderNames, emptyMap())
     val apiKeys: StateFlow<List<ApiKeyEntry>> = publication.hot(settingsManager.apiKeys, emptyList())
@@ -290,28 +291,15 @@ class SettingsRepository(
         }
     }
 
-    fun updateModelAlias(model: String, alias: String, showProviderName: Boolean? = null) {
-        scope.launch {
-            settingsManager.updateModelAlias(model, alias, showProviderName)
-        }
-    }
-
-    fun addCustomModel(provider: String, modelName: String, alias: String = "", showProviderName: Boolean? = null) {
-        val normalizedProvider = stableProviderReference(provider)
-        val normalizedName = modelName.trim()
-        if (normalizedProvider.isEmpty() || normalizedName.isEmpty()) return
-        val modelId = ModelId(normalizedProvider, normalizedName).prefixed
-        scope.launch {
-            settingsManager.addCustomModel(modelId, alias, showProviderName ?: providerNameShownByDefault(modelId))
-        }
-    }
-
     suspend fun replaceCustomModel(
         oldModelId: String,
         newModelId: String?,
         alias: String,
         showProviderName: Boolean? = null,
-    ) = settingsManager.replaceCustomModel(oldModelId, newModelId, alias, showProviderName)
+        contextEdit: ModelContextEdit? = null,
+    ) = settingsManager.modelPreferenceStore.replaceCustomModel(
+        oldModelId, newModelId, alias, showProviderName, contextEdit,
+    )
 
     // API keys. Provider detail pages save keys through ProviderEditorStore.
     /**
@@ -761,7 +749,7 @@ class SettingsRepository(
     suspend fun saveCustomModels(models: Set<String>) = settingsManager.saveCustomModels(models)
     suspend fun saveModelAliases(aliases: Map<String, String>) = settingsManager.saveModelAliases(aliases)
     suspend fun updateStoredModelAlias(modelId: String, alias: String) =
-        settingsManager.updateModelAlias(modelId, alias)
+        settingsManager.modelPreferenceStore.updateModelAlias(modelId, alias)
     suspend fun synchronizeLocalModelAliases(aliases: Map<String, String>) =
         settingsManager.synchronizeLocalModelAliases(aliases)
     suspend fun saveLastUpdateCheckTime(time: Long) = settingsManager.saveLastUpdateCheckTime(time)

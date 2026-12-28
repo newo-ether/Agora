@@ -33,6 +33,8 @@ internal fun webUiChatSessionSettings(): SettingsRepository = mockk<SettingsRepo
     every { sandboxEnabled } returns MutableStateFlow(false)
     every { localLowContextModeEnabled } returns MutableStateFlow(false)
     every { maxContextWindow } returns MutableStateFlow(32768)
+    every { modelContextWindows } returns MutableStateFlow(emptyMap())
+    every { localChatModels } returns MutableStateFlow(emptyList())
     every { defaultTemperature } returns MutableStateFlow(null)
     every { defaultMaxTokens } returns MutableStateFlow(null)
     every { defaultTopP } returns MutableStateFlow(null)

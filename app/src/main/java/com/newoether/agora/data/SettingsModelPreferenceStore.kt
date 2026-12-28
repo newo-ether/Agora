@@ -161,6 +161,12 @@ internal class SettingsModelPreferenceStore(
         }
     }
 
+    val modelContextWindows = dataStore.data.map { it.readModelContexts() }
+
+    suspend fun saveModelContextWindows(values: Map<String, Int>, replace: Boolean) {
+        dataStore.edit { it.writeModelContexts(values, replace) }
+    }
+
     val modelAliases: Flow<Map<String, String>> = dataStore.data.map { pref ->
         val jsonStr = pref[MODEL_ALIASES_JSON] ?: "{}"
         try { json.decodeFromString<Map<String, String>>(jsonStr) } catch (e: Exception) { emptyMap() }
@@ -285,7 +291,12 @@ internal class SettingsModelPreferenceStore(
         dataStore.edit { it[CUSTOM_MODELS] = models }
     }
 
-    suspend fun addCustomModel(modelId: String, alias: String, showProviderName: Boolean = providerNameShownByDefault(modelId)) {
+    suspend fun addCustomModel(
+        modelId: String,
+        alias: String,
+        showProviderName: Boolean = providerNameShownByDefault(modelId),
+        contextEdit: ModelContextEdit? = null,
+    ) {
         dataStore.edit { prefs ->
             prefs[CUSTOM_MODELS] = (prefs[CUSTOM_MODELS] ?: emptySet()) + modelId
             val enabledModels = (prefs[ENABLED_MODELS] ?: emptySet()) + modelId
@@ -308,6 +319,7 @@ internal class SettingsModelPreferenceStore(
             }
             prefs[MODEL_ALIASES_JSON] = json.encodeToString(aliases)
             prefs.setModelProviderName(modelId, showProviderName)
+            prefs.editModelContext(modelId, modelId, contextEdit)
         }
     }
 
@@ -316,6 +328,7 @@ internal class SettingsModelPreferenceStore(
         newModelId: String?,
         alias: String,
         showProviderName: Boolean? = null,
+        contextEdit: ModelContextEdit? = null,
     ) {
         if (oldModelId == newModelId) {
             dataStore.edit { prefs ->
@@ -328,6 +341,7 @@ internal class SettingsModelPreferenceStore(
                 }.replaceCustomModelAlias(oldModelId, newModelId, alias)
                 prefs[MODEL_ALIASES_JSON] = json.encodeToString(aliases)
                 if (showProviderName != null) prefs.setModelProviderName(oldModelId, showProviderName)
+                prefs.editModelContext(oldModelId, newModelId, contextEdit)
             }
             return
         }
@@ -356,6 +370,7 @@ internal class SettingsModelPreferenceStore(
             val visibility = json.decodeFromString<MutableMap<String, Boolean>>(
                 prefs[MODEL_PROVIDER_NAMES_JSON] ?: "{}",
             )
+            prefs.editModelContext(oldModelId, newModelId, contextEdit)
             val previousVisibility = visibility.remove(oldModelId) ?: true
             if (newModelId != null) visibility[newModelId] = showProviderName ?: previousVisibility
             prefs[MODEL_PROVIDER_NAMES_JSON] = json.encodeToString(visibility)
@@ -413,7 +428,12 @@ internal class SettingsModelPreferenceStore(
      * the complete alias map from a StateFlow snapshot: that snapshot can predate startup
      * identity migration and would restore legacy custom-provider keys after migration commits.
      */
-    suspend fun updateModelAlias(modelId: String, alias: String, showProviderName: Boolean? = null) {
+    suspend fun updateModelAlias(
+        modelId: String,
+        alias: String,
+        showProviderName: Boolean? = null,
+        contextEdit: ModelContextEdit? = null,
+    ) {
         dataStore.edit { prefs ->
             val aliases = prefs.mutableModelAliasesOrNull() ?: return@edit
             if (alias.isBlank()) {
@@ -423,6 +443,7 @@ internal class SettingsModelPreferenceStore(
             }
             prefs[MODEL_ALIASES_JSON] = json.encodeToString(aliases)
             if (showProviderName != null) prefs.setModelProviderName(modelId, showProviderName)
+            prefs.editModelContext(modelId, modelId, contextEdit)
         }
     }
 
@@ -473,6 +494,7 @@ internal class SettingsModelPreferenceStore(
             val visibility = json.decodeFromString<MutableMap<String, Boolean>>(
                 prefs[MODEL_PROVIDER_NAMES_JSON] ?: "{}",
             )
+            prefs.writeModelContexts(prefs.readModelContexts().filterKeys { !it.startsWith(prefix) }, replace = true)
             visibility.keys.removeAll { it.startsWith(prefix) }
             prefs[MODEL_PROVIDER_NAMES_JSON] = json.encodeToString(visibility)
         }
@@ -648,6 +670,12 @@ internal class SettingsModelPreferenceStore(
             val visibility = json.decodeFromString<Map<String, Boolean>>(
                 prefs[MODEL_PROVIDER_NAMES_JSON] ?: "{}",
             )
+            prefs.remapModelContexts(
+                migrationMap,
+                customModels + enabledModels + transcriptionModels + subagentModels +
+                    scalarModels + remappedCatalogs.orEmpty().values.flatten(),
+                normalization.providers.mapTo(linkedSetOf()) { it.providerId },
+            )
             val remappedVisibility = remapModelPreferenceKeys(visibility, migrationMap)
             prefs[MODEL_PROVIDER_NAMES_JSON] = json.encodeToString(
                 repairOrphanedCustomProviderPreferenceKeys(
@@ -737,52 +765,3 @@ internal class SettingsModelPreferenceStore(
         }
     }
 }
-
-/**
- * Renames a Provider's fetched catalog and every model reference that still spells the Provider by
- * name. A custom Provider's model IDs carry its stable ID, so those references stay untouched; only
- * "<providerName>:<model>" forms are remapped. Callers run this inside the same DataStore edit that
- * renames the Provider, so a rename can never strand the catalog or clear the model list.
- */
-internal fun MutablePreferences.renameProviderModelReferences(
-    json: Json,
-    oldName: String,
-    newName: String,
-) {
-    if (oldName == newName) return
-    val migration = mapOf(oldName to newName)
-    val remap: (String) -> String = { it.remapProviderReference(migration) }
-
-    runCatching {
-        json.decodeFromString<MutableMap<String, List<String>>>(this[AVAILABLE_MODELS_JSON] ?: "{}")
-    }.getOrNull()?.let { catalogs ->
-        catalogs.remove(oldName)?.let { catalogs[newName] = it }
-        this[AVAILABLE_MODELS_JSON] = json.encodeToString(catalogs)
-    }
-    listOf(CUSTOM_MODELS, ENABLED_MODELS, IMAGE_TRANSCRIPTION_ENABLED_MODELS, SUBAGENT_ENABLED_MODELS)
-        .forEach { key ->
-            this[key]?.let { models -> this[key] = models.mapTo(linkedSetOf(), remap) }
-        }
-    listOf(
-        SELECTED_MODEL,
-        TITLE_GENERATION_MODEL,
-        IMAGE_TRANSCRIPTION_MODEL,
-        IMAGE_GEN_MODEL,
-        CONTEXT_COMPACT_MODEL,
-        SUBAGENT_RECOMMENDED_MODEL,
-    ).forEach { key ->
-        this[key]?.let { modelId -> this[key] = remap(modelId) }
-    }
-    runCatching { json.decodeFromString<Map<String, String>>(this[MODEL_ALIASES_JSON] ?: "{}") }
-        .getOrNull()?.let { aliases ->
-            this[MODEL_ALIASES_JSON] = json.encodeToString(remapModelPreferenceKeys(aliases, migration))
-        }
-    runCatching { json.decodeFromString<Map<String, Boolean>>(this[MODEL_PROVIDER_NAMES_JSON] ?: "{}") }
-        .getOrNull()?.let { visibility ->
-            this[MODEL_PROVIDER_NAMES_JSON] =
-                json.encodeToString(remapModelPreferenceKeys(visibility, migration))
-        }
-    // The catalog belongs to a different Provider key now, so the old fetch result is not evidence.
-    remove(LAST_MODELS_FETCH_FINGERPRINT)
-}
-

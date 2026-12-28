@@ -359,11 +359,11 @@ internal class WebUiSync(
                                             },
                                             buildJsonObject {
                                                 put("overrides", json.encodeToJsonElement(com.newoether.agora.data.ConversationSettings.serializer(), it.generationParameters.copy(contextWindow = it.generationParameters.contextWindow?.let(com.newoether.agora.model.ContextBudget::normalize))))
-                                                put("defaults", json.encodeToJsonElement(com.newoether.agora.data.ConversationSettings.serializer(), it.generationDefaults.copy(contextWindow = it.generationDefaults.contextWindow?.let(com.newoether.agora.model.ContextBudget::normalize))))
+                                                put("defaults", json.encodeToJsonElement(com.newoether.agora.data.ConversationSettings.serializer(), it.generationDefaults))
                                                 put("contextPresets", JsonArray(com.newoether.agora.model.ContextBudget.PRESETS.map(::JsonPrimitive)))
                                                 put("contextLabels", JsonArray(com.newoether.agora.model.ContextBudget.PRESETS.map { value -> JsonPrimitive(com.newoether.agora.model.ContextBudget.compactLabel(value)) }))
                                                 put("contextOverrideLabel", it.generationParameters.contextWindow?.let { value -> com.newoether.agora.model.ContextBudget.compactLabel(com.newoether.agora.model.ContextBudget.normalize(value)) })
-                                                put("contextDefaultLabel", com.newoether.agora.model.ContextBudget.compactLabel(com.newoether.agora.model.ContextBudget.normalize(it.generationDefaults.contextWindow)))
+                                                put("contextDefaultLabel", com.newoether.agora.model.ContextBudget.compactLabel(it.generationDefaults.contextWindow ?: com.newoether.agora.model.ContextBudget.DEFAULT_TOKENS))
                                                 put("maxTokensPresets", JsonArray(com.newoether.agora.presentation.advancedMaxTokensPresets.map(::JsonPrimitive)))
                                             },
                                             it.compactDefaults?.let { request -> buildJsonObject {

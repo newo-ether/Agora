@@ -24,6 +24,7 @@ import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.local.NewChatPersistEntity
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.defaultContextFor
 import com.newoether.agora.model.ModelId
 import com.newoether.agora.model.ModelThinkingCapabilities
 import com.newoether.agora.model.ContextBudget
@@ -210,9 +211,9 @@ class GenerationRequestBuilder(
         overrides: ConversationSettings,
     ): ConversationSettings {
         return ConversationSettings(
-            contextWindow = ContextBudget.normalize(
-                overrides.contextWindow ?: settings.maxContextWindow.value
-            ),
+            // Keep absence until the request model is known. A separate compact model
+            // must not inherit a default resolved for the conversation model.
+            contextWindow = overrides.contextWindow,
             temperature = overrides.temperature ?: settings.defaultTemperature.value,
             maxTokens = overrides.maxTokens ?: settings.defaultMaxTokens.value,
             topP = overrides.topP ?: settings.defaultTopP.value,
@@ -530,8 +531,8 @@ class GenerationRequestBuilder(
             modelId = apiModelId,
             apiKey = activeKey,
             effectiveSystemPrompt = resolvedSystemPrompt,
-            maxContextWindow = ContextBudget.normalize(
-                effectiveSettings.contextWindow ?: settings.maxContextWindow.value
+            maxContextWindow = ContextBudget.forConversation(
+                effectiveSettings.contextWindow, settings.defaultContextFor(modelId),
             ),
             codeExecutionEnabled = if (lowContextModeEnabled) false
             else effectiveSettings.codeExecutionEnabled ?: settings.codeExecutionEnabled.value,

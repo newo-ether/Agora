@@ -139,15 +139,19 @@
     <string name="models_delete_custom_text">Xóa %1$s khỏi các mô hình tùy chỉnh?</string>
     <string name="models_edit_custom">Chỉnh sửa mô hình tùy chỉnh</string>
     <string name="models_custom_details">Chi tiết mô hình tùy chỉnh</string>
-    <string name="models_rename">Đổi tên mô hình</string>
+    <string name="models_rename">Chỉnh sửa mô hình</string>
     <string name="models_rename_current">ID hiện tại: %1$s</string>
+    <string name="model_context_auto">Tự động nhận diện · %1$,d token</string>
+    <string name="model_context_global">Mặc định chung · %1$,d token</string>
+    <string name="model_context_reset">Để trống để dùng %1$,d token</string>
+    <string name="model_context_invalid">Nhập từ 128 đến 100.000.000 token</string>
     <string name="models_alias_hint">Tên thay thế</string>
     <string name="models_select_default">Chọn mô hình mặc định</string>
 
     <!-- Settings - Generation Page -->
     <string name="generation_title">Tạo nội dung</string>
     <string name="context_window">Cửa sổ ngữ cảnh</string>
-    <string name="context_window_desc">Ngữ cảnh tối đa khả dụng cho một lần tạo</string>
+    <string name="context_window_desc">Dùng khi cả cuộc trò chuyện và mô hình đều chưa đặt cửa sổ ngữ cảnh</string>
     <string name="context_window_default">Cửa sổ ngữ cảnh mặc định</string>
     <string name="context_token_budget_value">Ước tính %1$s token</string>
     <string name="context_retain">Giữ lại %1$d tin nhắn gần đây</string>

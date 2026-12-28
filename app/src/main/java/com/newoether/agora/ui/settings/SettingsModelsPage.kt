@@ -10,6 +10,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.modelAliasDisplayName
+import com.newoether.agora.data.repository.addCustomModel
+import com.newoether.agora.data.repository.updateModelAlias
 import com.newoether.agora.data.modelApiDisplayName
 import com.newoether.agora.data.modelProviderNameShown
 import com.newoether.agora.data.providerDisplayName
@@ -71,6 +75,8 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val customModels by viewModel.settings.customModels.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
+    val modelContexts by viewModel.settings.modelContextWindows.collectAsState()
+    val globalContext by viewModel.settings.maxContextWindow.collectAsState()
     val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
     val selectedModel by viewModel.settings.selectedModel.collectAsState()
     val isSyncingModels by viewModel.isSyncingModels.collectAsState()
@@ -525,17 +531,20 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             normalizedProvider.isNotEmpty() &&
             normalizedModelId.isNotEmpty()
         ) {
-            ModelId(normalizedProvider, normalizedModelId).prefixed
+            ModelId(viewModel.settings.stableProviderReference(normalizedProvider), normalizedModelId).prefixed
         } else {
             ""
         }
+        // A fetched model can already have an override when it becomes a custom entry.
+        val savedContext = originalModelId?.let(modelContexts::get) ?: modelContexts[pendingModelId]
+        val contextDraft = rememberModelContextDraft(originalModelId, savedContext)
         // Until the owner touches the switch it follows the Provider picked in this dialog.
         val showProviderName = showProviderNameChoice
             ?: pendingModelId.takeIf(String::isNotEmpty)?.let(::providerNameShownByDefault)
             ?: false
         val modelAlreadyExists =
             pendingModelId in customModels && pendingModelId != originalModelId
-        val canSaveModel = pendingModelId.isNotEmpty() && !modelAlreadyExists
+        val canSaveModel = pendingModelId.isNotEmpty() && !modelAlreadyExists && contextDraft.valid
 
         AlertDialog(
             modifier = Modifier.clearFocusOnTap(),
@@ -557,7 +566,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 )
             },
             text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     CustomModelProviderPicker(
                         customModelProvider = customModelProvider,
                         customModelProviderMenuExpanded = customModelProviderMenuExpanded,
@@ -599,6 +608,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         )
                     }
                     ModelProviderNameSwitch(showProviderName) { showProviderNameChoice = it }
+                    ModelContextField(contextDraft, pendingModelId, globalContext)
                 }
             },
             confirmButton = {
@@ -641,6 +651,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                     modelName = normalizedModelId,
                                     alias = aliasToPersist,
                                     showProviderName = showProviderName,
+                                    contextEdit = contextDraft.edit,
                                 )
                             } else {
                                 viewModel.customModelConfiguration.updateModel(
@@ -649,6 +660,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                     modelId = normalizedModelId,
                                     alias = aliasToPersist,
                                     showProviderName = showProviderName,
+                                    contextEdit = contextDraft.edit,
                                 )
                             }
                             customModelProviderMenuExpanded = false
@@ -715,6 +727,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         val rawAlias = modelAliases[model].orEmpty()
         val displayAlias = modelAliasDisplayName(model, modelAliases, customProviders)
         val aliasState = rememberTextFieldState(displayAlias)
+        val contextDraft = rememberModelContextDraft(model, modelContexts[model])
         var showProviderName by remember(model) { mutableStateOf(modelProviderNameShown(model, modelProviderNames)) }
 
         AlertDialog(
@@ -724,7 +737,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             title = { Text(stringResource(R.string.models_rename), fontWeight = FontWeight.Bold) },
             text = {
                 val displayApiModelName = modelApiDisplayName(model, customProviders)
-                Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     Text(stringResource(R.string.models_rename_current, displayApiModelName), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(8.dp))
                     Box(modifier = Modifier.noOpBringIntoView()) {
@@ -737,10 +750,13 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         )
                     }
                     ModelProviderNameSwitch(showProviderName) { showProviderName = it }
+                    if (ModelId.parse(model).providerName != Constants.PROVIDER_LOCAL) {
+                        ModelContextField(contextDraft, model, globalContext)
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = contextDraft.valid, onClick = {
                     val editedAlias = aliasState.text.toString()
                     viewModel.settings.updateModelAlias(
                         model,
@@ -750,6 +766,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             editedAlias = editedAlias,
                         ),
                         showProviderName = showProviderName,
+                        contextEdit = contextDraft.edit,
                     )
                     showModelAliasDialog = null
                 }) { Text(stringResource(R.string.provider_save)) }

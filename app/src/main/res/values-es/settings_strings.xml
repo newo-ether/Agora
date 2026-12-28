@@ -139,15 +139,19 @@
     <string name="models_delete_custom_text">¿Quitar %1$s de los modelos personalizados?</string>
     <string name="models_edit_custom">Editar modelo personalizado</string>
     <string name="models_custom_details">Detalles del modelo personalizado</string>
-    <string name="models_rename">Renombrar modelo</string>
+    <string name="models_rename">Editar modelo</string>
     <string name="models_rename_current">ID actual: %1$s</string>
+    <string name="model_context_auto">Detección automática · %1$,d tokens</string>
+    <string name="model_context_global">Valor global · %1$,d tokens</string>
+    <string name="model_context_reset">Deja el campo vacío para usar %1$,d tokens</string>
+    <string name="model_context_invalid">Introduce entre 128 y 100.000.000 tokens</string>
     <string name="models_alias_hint">Alias</string>
     <string name="models_select_default">Seleccionar modelo predeterminado</string>
 
     <!-- Settings - Generation Page -->
     <string name="generation_title">Generación</string>
     <string name="context_window">Ventana de contexto</string>
-    <string name="context_window_desc">Contexto máximo disponible para una generación</string>
+    <string name="context_window_desc">Se usa cuando ni el chat ni el modelo definen una ventana de contexto</string>
     <string name="context_window_default">Ventana de contexto predeterminada</string>
     <string name="context_token_budget_value">Aproximadamente %1$s tokens</string>
     <string name="context_retain">Conservar %1$d mensajes recientes</string>

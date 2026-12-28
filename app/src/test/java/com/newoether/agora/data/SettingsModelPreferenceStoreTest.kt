@@ -137,6 +137,40 @@ class SettingsModelPreferenceStoreTest {
     }
 
     @Test
+    fun contextWindowFollowsStableModelIdentityAndExplicitClearRestoresAuto() = runTest {
+        val disk = InMemoryPreferencesDataStore()
+        val store = SettingsModelPreferenceStore(disk, testJson)
+        store.addCustomModel("Gateway:old", "Work", contextEdit = ModelContextEdit(100_001))
+        store.updateModelAlias("Direct:old", "", contextEdit = ModelContextEdit(90_005))
+        store.updateModelAlias("Gateway:old", "Same alias")
+        store.replaceCustomModel("Gateway:old", "Gateway:new", "Same alias")
+        val reloaded = SettingsModelPreferenceStore(disk, testJson)
+        assertEquals(
+            mapOf("Gateway:new" to 100_001, "Direct:old" to 90_005),
+            reloaded.modelContextWindows.first(),
+        )
+        reloaded.replaceCustomModel("Gateway:new", "Gateway:new", "", contextEdit = ModelContextEdit(null))
+        assertEquals(mapOf("Direct:old" to 90_005), store.modelContextWindows.first())
+        store.renameProviderModelReferences("Direct", "Renamed")
+        assertEquals(mapOf("Renamed:old" to 90_005), store.modelContextWindows.first())
+        store.removeModelAliasesForProvider("Renamed")
+        assertTrue(store.modelContextWindows.first().isEmpty())
+        store.updateModelAlias("Gateway:new", "", contextEdit = ModelContextEdit(256_000))
+        store.replaceCustomModel("Gateway:new", null, "")
+        assertTrue(store.modelContextWindows.first().isEmpty())
+    }
+
+    @Test
+    fun modelContextMergePreservesUnrelatedModelsAndRejectsInvalidValues() = runTest {
+        val store = SettingsModelPreferenceStore(InMemoryPreferencesDataStore(), testJson)
+        store.saveModelContextWindows(mapOf("OpenAI:a" to 5_000), replace = true)
+        store.saveModelContextWindows(mapOf("Relay:a" to 7_000, "bad" to -1), replace = false)
+        assertEquals(mapOf("OpenAI:a" to 5_000, "Relay:a" to 7_000), store.modelContextWindows.first())
+        store.saveModelContextWindows(mapOf("Relay:b" to 100_000), replace = true)
+        assertEquals(mapOf("Relay:b" to 100_000), store.modelContextWindows.first())
+    }
+
+    @Test
     fun malformedProviderPreferencesDoNotPartiallySaveAnAlias() = runTest {
         val dataStore = InMemoryPreferencesDataStore()
         val store = SettingsModelPreferenceStore(dataStore, testJson)

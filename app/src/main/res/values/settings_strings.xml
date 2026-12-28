@@ -152,15 +152,19 @@
     <string name="models_delete_custom_text">Remove %1$s from custom models?</string>
     <string name="models_edit_custom">Edit Custom Model</string>
     <string name="models_custom_details">Custom Model Details</string>
-    <string name="models_rename">Rename Model</string>
+    <string name="models_rename">Edit Model</string>
     <string name="models_rename_current">Current ID: %1$s</string>
+    <string name="model_context_auto">Matched model · %1$,d tokens</string>
+    <string name="model_context_global">Global default · %1$,d tokens</string>
+    <string name="model_context_reset">Clear to use %1$,d tokens</string>
+    <string name="model_context_invalid">Enter 128 to 100,000,000 tokens</string>
     <string name="models_alias_hint">Alias</string>
     <string name="models_select_default">Select Default Model</string>
 
     <!-- Settings - Generation Page -->
     <string name="generation_title">Generation</string>
     <string name="context_window">Context Window</string>
-    <string name="context_window_desc">Maximum context available to a generation</string>
+    <string name="context_window_desc">Used when neither the conversation nor the model specifies a window</string>
     <string name="context_window_default">Default Context Window</string>
     <string name="context_retain">Retain %1$d recent messages</string>
     <string name="context_token_budget_value">%1$s estimated tokens</string>

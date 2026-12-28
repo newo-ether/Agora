@@ -4,6 +4,7 @@ import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.ConversationSettingsTransferCoordinator
 import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.defaultContextFor
 import com.newoether.agora.data.repository.updateConversationModel
 import com.newoether.agora.data.modelDisplayName
 import com.newoether.agora.data.ConversationSettings
@@ -186,7 +187,7 @@ internal class WebUiChatSession(
         settings.thinkingEnabled, settings.thinkingLevel, settings.thinkingBudgetEnabled, settings.thinkingBudgetTokens,
         settings.openAiServiceTierEnabled, settings.openAiServiceTier, settings.openAiResponsesApiEnabled,
         settings.webSearchEnabled, settings.shellEnabled, settings.localLowContextModeEnabled, settings.maxContextWindow,
-        settings.customProviders, settings.sandboxEnabled,
+        settings.customProviders, settings.sandboxEnabled, settings.modelContextWindows, settings.localChatModels,
         settings.defaultTemperature, settings.defaultMaxTokens, settings.defaultTopP,
         settings.defaultFrequencyPenalty, settings.defaultPresencePenalty,
         settings.contextCompactModel, settings.contextCompactPrompt, settings.contextCompactRetainCount,
@@ -288,18 +289,19 @@ internal class WebUiChatSession(
                     if (retainedOwner != owner || owner != (selected.conversationId ?: NEW_CHAT_WORKSPACE_ID)) {
                         null
                     } else {
+                        val model = activeModel.value?.takeIf { it.first == selected.conversationId }?.second.orEmpty()
                         WebUiComposerState(
                             selected.conversationId, state.value, selected.browserSeq, draft.value.text,
                             editRevision.value, actionId.value,
                             activeModel.value?.let { it.first == selected.conversationId && it.second.isNotBlank() } == true,
                             runtime?.generating?.value == true, runtime?.stopping?.value == true,
-                            activeModel.value?.takeIf { it.first == selected.conversationId }?.second.orEmpty(),
+                            model,
                             modelLabels.value, runtime?.queuedSends?.value.orEmpty().sortedBy(QueuedSend::createdAt),
                             draft.value.attachments,
                             draft.value.pdfPreviewProgress,
                             effectiveControls(selected.conversationId),
                             (if (selected.conversationId == null) newChatSettings.value else settings.conversationSettings.value[selected.conversationId]) ?: ConversationSettings(),
-                            ConversationSettings(contextWindow = settings.maxContextWindow.value,
+                            ConversationSettings(contextWindow = settings.defaultContextFor(model),
                                 temperature = settings.defaultTemperature.value, maxTokens = settings.defaultMaxTokens.value,
                                 topP = settings.defaultTopP.value, frequencyPenalty = settings.defaultFrequencyPenalty.value,
                                 presencePenalty = settings.defaultPresencePenalty.value),

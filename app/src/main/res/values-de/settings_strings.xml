@@ -139,15 +139,19 @@
     <string name="models_delete_custom_text">%1$s aus den benutzerdefinierten Modellen entfernen?</string>
     <string name="models_edit_custom">Benutzerdefiniertes Modell bearbeiten</string>
     <string name="models_custom_details">Details zum benutzerdefinierten Modell</string>
-    <string name="models_rename">Modell umbenennen</string>
+    <string name="models_rename">Modell bearbeiten</string>
     <string name="models_rename_current">Aktuelle ID: %1$s</string>
+    <string name="model_context_auto">Automatisch erkannt · %1$,d Token</string>
+    <string name="model_context_global">Globaler Standard · %1$,d Token</string>
+    <string name="model_context_reset">Leer lassen für %1$,d Token</string>
+    <string name="model_context_invalid">128 bis 100.000.000 Token eingeben</string>
     <string name="models_alias_hint">Alias</string>
     <string name="models_select_default">Standardmodell auswählen</string>
 
     <!-- Settings - Generation Page -->
     <string name="generation_title">Generierung</string>
     <string name="context_window">Kontextfenster</string>
-    <string name="context_window_desc">Maximaler Kontext für eine Generierung</string>
+    <string name="context_window_desc">Gilt, wenn weder für den Chat noch für das Modell ein Kontextfenster festgelegt ist</string>
     <string name="context_window_default">Standard-Kontextfenster</string>
     <string name="context_token_budget_value">Etwa %1$s Tokens</string>
     <string name="context_retain">%1$d aktuelle Nachrichten behalten</string>

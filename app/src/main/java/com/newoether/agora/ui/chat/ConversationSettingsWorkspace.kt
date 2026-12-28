@@ -5,6 +5,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.CustomProviderConfig
+import com.newoether.agora.data.ModelContextDefaults
+import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.presentation.EffectiveConversationControls
 import com.newoether.agora.presentation.conversationSettingsOwnerId
 import com.newoether.agora.presentation.resolveEffectiveConversationControls
@@ -34,14 +36,14 @@ internal fun effectiveConversationControls(
     val openAiResponsesApiEnabled by viewModel.settings.openAiResponsesApiEnabled.collectAsState()
     val globalWebSearch by viewModel.settings.webSearchEnabled.collectAsState()
     val globalShell by viewModel.settings.shellEnabled.collectAsState()
-    val maxContextWindow by viewModel.settings.maxContextWindow.collectAsState()
+    val defaultContext = viewModel.settings.modelContextDefault(selectedModel)
     val selectedProviderName = viewModel.getProviderForModel(selectedModel)
     val globalTierEnabled by viewModel.settings.openAiServiceTierEnabled.collectAsState()
     val globalTier by viewModel.settings.openAiServiceTier.collectAsState()
     return resolveEffectiveConversationControls(
         settingsOwnerId, conversationOverride,
         ConversationSettings(
-            contextWindow = maxContextWindow, codeExecutionEnabled = globalCodeExecution,
+            contextWindow = defaultContext, codeExecutionEnabled = globalCodeExecution,
             googleSearchEnabled = globalGoogleSearch, thinkingEnabled = globalThinkingEnabled,
             thinkingLevel = globalThinkingLevel, thinkingBudgetEnabled = globalThinkingBudgetEnabled,
             thinkingBudgetTokens = globalThinkingBudgetTokens, webSearchEnabled = globalWebSearch,
@@ -50,4 +52,12 @@ internal fun effectiveConversationControls(
         ),
         selectedProviderName, openAiResponsesApiEnabled, customProviders, selectedModel,
     )
+}
+
+@Composable
+internal fun SettingsRepository.modelContextDefault(modelId: String): Int {
+    val global by maxContextWindow.collectAsState()
+    val overrides by modelContextWindows.collectAsState()
+    val local by localChatModels.collectAsState()
+    return ModelContextDefaults.resolve(modelId, overrides, global, local)
 }

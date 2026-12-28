@@ -63,7 +63,12 @@ class PortableSettingsArchiveTest {
             assertTrue(reopened.subagentToolsEnabled.first())
             assertTrue(reopened.accessSkills.first())
             assertTrue(reopened.mcpToolsEnabled.first())
+            val windows = mapOf("OpenAI:gpt-4o" to 100_001)
+            manager.modelPreferenceStore.saveModelContextWindows(windows, replace = true)
+            assertEquals(windows, reopened.modelContextWindows.first())
             val exported = PortableSettingsArchive.toJsonObject(manager, false)
+            val edits = JsonObject(mapOf("OpenAI:gpt-4o" to JsonPrimitive(100_001)))
+            assertEquals(edits, exported["modelContextWindows"])
             assertEquals(JsonPrimitive(false), exported["todoEnabled"])
             assertEquals(JsonPrimitive(true), exported["subagentToolsEnabled"])
             assertEquals(JsonPrimitive(true), exported["accessSkills"])
@@ -74,6 +79,7 @@ class PortableSettingsArchiveTest {
             })
             val empty = JsonObject(emptyMap())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, false, false, null) { it }
+            assertEquals(windows, manager.modelContextWindows.first())
             assertFalse(manager.todoEnabled.first())
             assertTrue(manager.subagentToolsEnabled.first())
             assertTrue(manager.accessSkills.first())
@@ -107,6 +113,11 @@ class PortableSettingsArchiveTest {
             assertEquals(conversationSettings, manager.conversationSettings.first())
             PortableSettingsArchive.restoreFromJsonObject(permissions, manager, true, false, null) { it }
             val restored = SettingsManager(context)
+            assertTrue(restored.modelContextWindows.first().isEmpty())
+            PortableSettingsArchive.restoreFromJsonObject(
+                JsonObject(mapOf("modelContextWindows" to edits)), manager, false, false, null,
+            ) { it }
+            assertEquals(windows, restored.modelContextWindows.first())
             assertFalse(restored.todoEnabled.first())
             assertTrue(restored.subagentToolsEnabled.first())
             assertTrue(restored.accessSkills.first())
@@ -292,15 +303,18 @@ class PortableSettingsArchiveTest {
         every { manager.customFontPath } returns flowOf("")
         every { manager.customFontName } returns flowOf("")
         every { manager.customProviders } returns flowOf(listOf(CustomProviderConfig("Relay", id = providerId)))
+        val models = mockk<SettingsModelPreferenceStore>(relaxed = true)
+        every { manager.modelPreferenceStore } returns models
         val writes = mutableListOf<Pair<Map<String, Boolean>, Boolean>>()
         coEvery { manager.saveModelProviderNames(any(), any()) } answers {
             writes += firstArg<Map<String, Boolean>>() to secondArg<Boolean>()
         }
         val archive = Json.parseToJsonElement(
-            """{"customProviders":[{"name":"Relay"}],"modelProviderNames":{"Relay:a":false,"OpenAI:b":true}}""",
+            """{"customProviders":[{"name":"Relay"}],"modelProviderNames":{"Relay:a":false,"OpenAI:b":true},"modelContextWindows":{"Relay:a":100001}}""",
         ) as kotlinx.serialization.json.JsonObject
         PortableSettingsArchive.restoreFromJsonObject(archive, manager, false, false, null) { it }
         assertEquals(listOf(mapOf("$providerId:a" to false, "OpenAI:b" to true) to false), writes)
+        coVerify(exactly = 1) { models.saveModelContextWindows(mapOf("$providerId:a" to 100_001), false) }
         PortableSettingsArchive.restoreFromJsonObject(archive, manager, true, false, null) { it }
         assertEquals(true, writes.last().second)
         assertEquals(false, writes.last().first.entries.single { it.key.endsWith(":a") }.value)

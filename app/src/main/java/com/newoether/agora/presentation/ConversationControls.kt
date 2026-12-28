@@ -105,7 +105,7 @@ internal fun resolveEffectiveConversationControls(
         showLowContextMode = isEmbeddedLocalModel,
         lowContextModeEnabled = isEmbeddedLocalModel &&
             (conversationOverride?.lowContextModeEnabled ?: requireNotNull(global.lowContextModeEnabled)),
-        contextWindow = ContextBudget.normalize(conversationOverride?.contextWindow ?: requireNotNull(global.contextWindow)),
+        contextWindow = ContextBudget.forConversation(conversationOverride?.contextWindow, requireNotNull(global.contextWindow)),
         disabledToolGroups = conversationOverride?.disabledToolGroups.orEmpty(),
     )
 }

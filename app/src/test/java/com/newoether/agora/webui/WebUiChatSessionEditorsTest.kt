@@ -65,6 +65,8 @@ class WebUiChatSessionEditorsTest {
         every { sandboxEnabled } returns MutableStateFlow(false)
         every { localLowContextModeEnabled } returns MutableStateFlow(false)
         every { maxContextWindow } returns MutableStateFlow(32768)
+        every { modelContextWindows } returns MutableStateFlow(emptyMap())
+        every { localChatModels } returns MutableStateFlow(emptyList())
         every { defaultTemperature } returns MutableStateFlow(0.6f)
         every { defaultMaxTokens } returns MutableStateFlow(null)
         every { defaultTopP } returns MutableStateFlow(null)
@@ -288,6 +290,26 @@ class WebUiChatSessionEditorsTest {
         coVerify(exactly = 0) { conversations.upsertConversation(any()) }
         coVerify(exactly = 0) { conversations.upsertNewChatPersist(any()) }
         verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
+    }
+
+    @Test fun composerUpdatesModelDefaultsWithoutReplacingExplicitChatChoices() = runBlocking {
+        val windows = MutableStateFlow(emptyMap<String, Int>())
+        every { settings.modelContextWindows } returns windows
+        session.start()
+        val initial = ready()
+        assertEquals(32_768, initial.generationDefaults.contextWindow)
+        assertEquals(32_768, initial.controls?.contextWindow)
+        windows.value = mapOf("OpenAI:test" to 123_456, "Other:test" to 10_000)
+        val updated = withTimeout(5_000) { session.composerState.first { it.controls?.contextWindow == 123_456 } }
+        assertEquals(123_456, updated.generationDefaults.contextWindow)
+        assertNull(updated.generationParameters.contextWindow)
+        shared.value = mapOf("a" to ConversationSettings(contextWindow = 524_288))
+        val chat = ready("a", 1)
+        assertEquals(123_456, chat.generationDefaults.contextWindow)
+        assertEquals(524_288, chat.controls?.contextWindow)
+        windows.value = emptyMap()
+        val fallback = withTimeout(5_000) { session.composerState.first { it.generationDefaults.contextWindow == 32_768 } }
+        assertEquals(524_288, fallback.controls?.contextWindow)
     }
 
     @Test fun advancedSaveUpdatesOnlySixFieldsAndResetLeavesCurrentToolsIntact() = runBlocking {

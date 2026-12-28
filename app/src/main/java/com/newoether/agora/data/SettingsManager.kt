@@ -49,6 +49,7 @@ class SettingsManager(internal val context: Context) {
     val availableModels: Flow<Map<String, List<String>>> = modelPreferenceStore.availableModels
     val customModels: Flow<Set<String>> = modelPreferenceStore.customModels
     val enabledModels: Flow<Set<String>> = modelPreferenceStore.enabledModels
+    val modelContextWindows = modelPreferenceStore.modelContextWindows
     val modelAliases: Flow<Map<String, String>> = modelPreferenceStore.modelAliases
     val modelProviderNames: Flow<Map<String, Boolean>> = modelPreferenceStore.modelProviderNames
     val apiKeys: Flow<List<ApiKeyEntry>> = modelPreferenceStore.apiKeys
@@ -300,24 +301,11 @@ class SettingsManager(internal val context: Context) {
     suspend fun saveCustomModels(models: Set<String>) =
         modelPreferenceStore.saveCustomModels(models)
 
-    suspend fun addCustomModel(modelId: String, alias: String, showProviderName: Boolean = providerNameShownByDefault(modelId)) =
-        modelPreferenceStore.addCustomModel(modelId, alias, showProviderName)
-
-    suspend fun replaceCustomModel(
-        oldModelId: String,
-        newModelId: String?,
-        alias: String,
-        showProviderName: Boolean? = null,
-    ) = modelPreferenceStore.replaceCustomModel(oldModelId, newModelId, alias, showProviderName)
-
     suspend fun saveEnabledModels(models: Set<String>) =
         modelPreferenceStore.saveEnabledModels(models)
 
     suspend fun saveModelAliases(aliases: Map<String, String>) =
         modelPreferenceStore.saveModelAliases(aliases)
-
-    suspend fun updateModelAlias(modelId: String, alias: String, showProviderName: Boolean? = null) =
-        modelPreferenceStore.updateModelAlias(modelId, alias, showProviderName)
 
     suspend fun saveModelProviderNames(values: Map<String, Boolean>, replace: Boolean = true) =
         modelPreferenceStore.saveModelProviderNames(values, replace)
