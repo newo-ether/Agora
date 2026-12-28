@@ -96,6 +96,57 @@ Only the three outer names are newly authorized by a Provider pass. Legacy indiv
 remain readable in history and native archives, but must not acquire hidden execution authority.
 Keep their stored names, arguments and results unchanged. No database migration is needed.
 
+## Image attachment arguments
+
+MCP tool arguments are JSON, so a user image reaches a server only as a string inside `arguments`.
+The model cannot copy pixels it received as a visual part, so Agora gives each image a stable text
+handle and substitutes the bytes at dispatch.
+
+`projectProviderMessages` appends `[Image attachment <name>: attachment_id=img_<12 chars>]` to the
+user turn for each ordinary image item: `USER` participant, type `image`, not Local Sandbox, not
+unavailable, with an absolute artifact path. The ID is derived from the completed artifact's file
+name, which is fixed when the artifact is published on first send. It is never a content digest and
+needs no stored field, migration or archive change. The label is API-only, independent of settings
+and runtime state, and present whether or not MCP is enabled. It is part of the shared projection,
+so dispatch, Context accounting and Compact agree. Title generation projects with
+`includeImageAttachmentIds = false`, so an image-only message still titles from its metadata.
+The image itself remains a visual part.
+PDF pages, video frames, tool images and legacy URI references get no ID.
+
+The label and the fixed `mcp_call_tool` description tell the model to pass the ID itself as the
+image value. Any argument string that is exactly `img_` plus 1 to 12 lowercase letters or digits is a
+candidate. It is replaced only if it resolves to an image (below); otherwise it is sent unchanged, so
+an unrelated look-alike string never fails a call. The explicit form `{"$agora_attachment":"<id>"}`,
+with optional `"encoding"` of `data_uri` (default) or `base64`, must resolve: an unknown ID, any other
+key, a non-string or blank ID, or another encoding rejects the call. Malformed markers are rejected
+before any lookup. Both forms default to a `data:` URL because it carries the MIME type and is what
+URL-style image parameters accept. Field testing found a server that took only an upload, https URL
+or data URL, and a model that pasted the bare ID instead of the marker object.
+
+`McpToolProvider` substitutes after outer validation and before `McpRegistry.execute`. The
+persisted tool call keeps the reference, so history, replay, Regenerate and cards never carry the
+bytes. Arguments without a candidate pass through unchanged and never read the conversation.
+
+Resolution is the ownership boundary and uses the exact authorized tool identity
+(`GenerationContext.toolEffectIdentity`). `findRunImageAttachments` anchors on the newest durable row
+of that Run in that conversation and loads its explicit ancestor path through
+`DurableSelectedContextLoader`, as dispatch does with `anchorMessageId`. It never follows the UI
+branch selection, which may change while a Run is active. One path load resolves every candidate of
+a call. The ID matches only that path's user image items: other conversations, other branches and
+messages before the latest successful Compact do not resolve, and an ID matching two distinct
+artifacts is ambiguous and does not resolve. The canonical file must lie inside app-private storage.
+Without a tool identity a marker is rejected and a bare string is sent unchanged. There are no URLs,
+tokens or expiry: bytes go inline to the selected server only.
+
+The bytes are the completed artifact that preview and Provider dispatch use (image-processing.md),
+read without resizing or re-encoding. Agora retains no original, so a server never receives
+pre-processing pixels. A call admits at most 10 distinct IDs and `ToolImageStore.MAX_IMAGE_BYTES`
+in total; each file must be nonempty and within that bound. The MIME type comes from magic bytes
+(PNG, JPEG, GIF, WebP), not the extension or recorded metadata. Any failure is an ordinary tool
+error that names the ID and dispatches nothing. The substitution is top-level functions in
+`McpAttachmentArguments.kt` and the lookup is one injected function (`McpImageAttachmentLookup`), so
+the `mcp` package stays independent of Room and adds no object to the tool pipeline.
+
 ## Network failures
 
 MCP connection establishment, initialization and catalog reads silently consume Agora's shared
@@ -125,7 +176,7 @@ name. Inspect a bounded prefix while streaming and resolve full arguments once a
 the resolved title/target with ordinary tool data so disconnected/deleted servers do not change old
 cards. Shared native/WebUI presentation owns localized directory and search action wording.
 
-Focused tests cover directory status/configuration freshness, zero-tool and duplicate-name servers,
+Focused tests cover attachment-marker substitution, ownership and bounds, directory status/configuration freshness, zero-tool and duplicate-name servers,
 secret omission, no network/mutation, ranking, pagination, nested schemas, escaped size bounds,
 invalid/unavailable scope versus empty matches, current dispatch, rich results and cancellation.
 Metadata/replay tests cover partial and reversed fields and large payloads. Production request tests

@@ -3,8 +3,11 @@ package com.newoether.agora.tool
 import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.api.ToolFunction
 import com.newoether.agora.api.ToolParameters
+import com.newoether.agora.mcp.MCP_ATTACHMENT_MARKER
+import com.newoether.agora.mcp.McpImageAttachmentLookup
 import com.newoether.agora.mcp.McpRegistry
 import com.newoether.agora.mcp.mcpToolIdForPresentation
+import com.newoether.agora.mcp.substituteMcpAttachments
 import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -18,6 +21,7 @@ import kotlinx.serialization.json.put
 
 class McpToolProvider(
     private val registry: McpRegistry,
+    private val attachments: McpImageAttachmentLookup? = null,
 ) : ToolProvider {
     companion object {
         const val LIST = "mcp_list_servers"
@@ -44,7 +48,9 @@ class McpToolProvider(
             ),
             definition(
                 CALL,
-                "Invoke an MCP tool discovered via mcp_search_tools. Availability is rechecked at dispatch; the server validates arguments.",
+                "Invoke an MCP tool discovered via mcp_search_tools. Availability is rechecked at dispatch; the server validates arguments. " +
+                    "To pass a user image, use its attachment_id as the image value; it is sent as a data: URL. " +
+                    "For raw base64 instead, use {\"$MCP_ATTACHMENT_MARKER\":\"<attachment_id>\",\"encoding\":\"base64\"}.",
                 """{"type":"object","properties":{"tool_id":{"type":"string","description":"Exact tool_id from mcp_search_tools."},"arguments":{"type":"object","description":"JSON object (not a JSON-encoded string) matching input_schema.","additionalProperties":true}},"required":["tool_id","arguments"],"additionalProperties":false}""",
             ),
         )
@@ -101,7 +107,7 @@ class McpToolProvider(
         ctx: GenerationContext,
     ): ToolExecutionResult {
         if (!ctx.mcpToolsEnabled) return error("MCP tools are disabled in Settings")
-        return route(name, arguments)
+        return route(name, arguments, ctx)
     }
 
     override fun executeEvents(
@@ -120,12 +126,13 @@ class McpToolProvider(
                 emit(ToolExecutionEvent.TargetResolved(descriptor.serverName, descriptor.remote.name))
             }
         }
-        emit(ToolExecutionEvent.Completed(route(name, arguments, root)))
+        emit(ToolExecutionEvent.Completed(route(name, arguments, ctx, root)))
     }
 
     private suspend fun route(
         name: String,
         arguments: String,
+        ctx: GenerationContext,
         root: JsonObject? = parseObject(arguments),
     ): ToolExecutionResult {
         if (root == null) return error("MCP tools require a complete JSON object")
@@ -155,7 +162,12 @@ class McpToolProvider(
                 if (root.keys != setOf("tool_id", "arguments") || id == null || inner == null) {
                     return error("mcp_call_tool requires an exact tool_id and an arguments JSON object")
                 }
-                registry.execute(id, inner.toString())
+                val resolved = try {
+                    substituteMcpAttachments(inner, { ctx.toolEffectIdentity }, attachments)
+                } catch (rejected: IllegalArgumentException) {
+                    return error(rejected.message ?: "Invalid attachment reference")
+                }
+                registry.execute(id, resolved.toString())
             }
             else -> error("Unknown MCP entry: $name")
         }

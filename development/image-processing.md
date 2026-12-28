@@ -48,6 +48,10 @@ rewriting the stored or received image. Filo's cross-server raw attachment uploa
 existing transfer checksum protocol; removing Agora's local image digests does not change that
 external protocol or general transport authentication.
 
+An MCP tool argument that references a user image attachment receives that attachment's completed
+artifact bytes, unchanged, as defined in [mcp-tools.md](mcp-tools.md). It is not a new processing
+path and does not authorize retaining originals.
+
 ## Durable reference reclamation
 
 `AttachmentOrphanSweeper` uses the derived Room attachment-reference index. Source transactions

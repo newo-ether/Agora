@@ -36,6 +36,8 @@ internal fun stripAggregatedToolSegments(toolCallJson: String?): String? {
 internal fun projectProviderMessages(
     entities: List<MessageEntity>,
     includeStoredTranscriptions: Boolean,
+    /** Image attachment ID labels exist for tool arguments; title text must not carry them. */
+    includeImageAttachmentIds: Boolean = true,
 ): List<ChatMessage> {
     val toolHistoryCompactor = ToolRoundHistoryCompactor()
     return entities.map { entity ->
@@ -91,11 +93,13 @@ internal fun projectProviderMessages(
                 else -> null
             }
         }?.joinToString("").orEmpty()
+        val imageReferences = if (!includeImageAttachmentIds) "" else userImageAttachments(entity, attachmentMeta)
+            .joinToString("") { (item, path) -> imageAttachmentReference(item, path) }
         val media = withoutStoredTranscriptionImages(entity.images, attachmentMeta, includeStoredTranscriptions)
         ChatMessage(
             id = entity.id,
             parentId = entity.parentId,
-            text = recovered.text + attachmentText,
+            text = recovered.text + attachmentText + imageReferences,
             images = media.images,
             thoughts = recovered.thoughts,
             thoughtTitle = entity.thoughtTitle,

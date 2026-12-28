@@ -26,6 +26,12 @@ Search is global by default; listing first is optional. Search supports keywords
 
 Directory reads, searches and calls use Agora's normal tool pipeline and their results remain in conversation history. Changing servers or their tool lists does not rewrite the three entry definitions or earlier results, preserving prompt-cache reuse eligibility. Adding the list entry changes that prefix once; actual hits still depend on the provider, model, system prompt, context window and cache lifetime.
 
+## Send Images to MCP Tools
+
+Every image you attach to a message is labeled for the model with a stable `attachment_id`. When an MCP tool expects image data, the model passes that ID as the value. Immediately before the call, Agora replaces it with the image as a `data:` URL. A tool that needs raw base64 instead gets it when the model writes `{"$agora_attachment": "<attachment_id>", "encoding": "base64"}`. A string that does not match an image in the conversation is sent unchanged. Later requests can refer to the same image without attaching it again.
+
+The server receives the prepared image that the model also sees, at the quality chosen in **Settings → Generation → Image Quality**, not the original file. Only ordinary image attachments in the context of the reply being generated, after the latest Compact, can be sent, up to 10 images and 20 MB per call. Local Sandbox attachments, PDF pages, and video frames are not sent this way. Conversation history keeps only the reference, never the image data.
+
 ## Edit or Remove a Server
 
 Tap a server to edit its transport, name, URL, custom headers, connection status, and enabled tools. Use the server's overflow menu to reconnect or delete it.
@@ -34,7 +40,7 @@ Deleting a server removes its configuration and makes its tools unavailable. Exi
 
 ## Security
 
-An MCP server can cause external side effects through its tools. Only connect servers you trust, review their tool list, and grant the narrowest credentials possible. Prefer HTTPS outside a trusted local network.
+An MCP server can cause external side effects through its tools. Only connect servers you trust, review their tool list, and grant the narrowest credentials possible. An image referenced in a tool call leaves the device and goes to that server. Prefer HTTPS outside a trusted local network.
 
 ## Troubleshooting
 
