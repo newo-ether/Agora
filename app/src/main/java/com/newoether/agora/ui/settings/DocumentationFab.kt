@@ -10,35 +10,30 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.newoether.agora.R
+import java.util.Locale
+
+internal fun documentationUrl(locale: Locale, docPath: String): String {
+    val prefix = when (val language = locale.language) {
+        "zh" -> if (locale.script == "Hant" ||
+            (locale.script.isEmpty() && locale.country in setOf("TW", "HK", "MO"))
+        ) "zh-Hant/" else "zh/"
+        "es", "fr", "de", "ru", "ja", "ko", "ar", "vi", "pl" -> "$language/"
+        "pt" -> "pt-BR/"
+        else -> ""
+    }
+    return "https://newo-ether.github.io/Agora/$prefix${docPath.removeSuffix(".md")}/"
+}
 
 @Composable
 fun DocumentationFab(docPath: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
-    val langTag = locale.toLanguageTag()
-    val baseUrl = "https://newo-ether.github.io/Agora/"
-    // Map the resolved locale to the docs URL prefix.
-    // "en" and anything unrecognised → root (English); each supported
-    // language maps to its own subdirectory under the docs site.
-    val langPrefix = when {
-        langTag == "zh-Hant"  -> "zh-Hant/"
-        langTag.startsWith("zh") -> "zh/"
-        else -> {
-            val lang = locale.language
-            when (lang) {
-                "es", "fr", "de", "ru", "ja", "ko", "ar" -> "$lang/"
-                "pt" -> "pt-BR/"
-                else -> ""  // en or unknown → root (English)
-            }
-        }
-    }
 
     AnimatedActionFab(
         label = stringResource(R.string.documentation),
         icon = Icons.AutoMirrored.Rounded.MenuBook,
         onClick = {
-            val page = docPath.removeSuffix(".md") + "/"
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("$baseUrl$langPrefix$page"))
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(documentationUrl(locale, docPath)))
             context.startActivity(intent)
         },
         modifier = modifier,
