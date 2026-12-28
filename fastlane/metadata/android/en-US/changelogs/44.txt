@@ -1,0 +1,6 @@
+* Pair with Filo by QR code and review Remote tools, approvals and files in chat.
+* Choose notifications for Remote, local chats and tasks.
+* Adjust retry rules and set context limits by model or conversation.
+* Customize chat text size and sidebar width, and use DeepSeek for web search.
+* Improve Device Sync conflict review, hands-free audio routing and Linux sandbox compatibility.
+* Add Polish and update German translations.
