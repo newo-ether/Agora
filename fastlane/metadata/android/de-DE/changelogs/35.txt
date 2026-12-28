@@ -1,0 +1,5 @@
+* Phone Use auf einem Shizuku-Hintergrunddisplay mit schwebender Karte, Vollbild, Größe, DPI und Vorlagen
+* Diktat im Eingabefeld und Offline-Erkennung mit herunterladbaren sherpa-onnx-Modellen. SenseVoice setzt Satzzeichen.
+* Anmeldung mit ChatGPT oder DeepSeek und Karten für Tarif und Guthaben
+* WebUI mit Werkzeugmenü, Schrift und Farben wie in Compose und festem Compact-Modell im Preserve-Modus
+* Dateilinks bleiben beim Scrollen nutzbar. Kein Absturz beim Wegwischen der HTML-Vorschau.

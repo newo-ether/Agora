@@ -1,0 +1,215 @@
+<resources>
+    <string name="tool_read_active_memory">Odczytaj aktywną pamięć</string>
+    <string name="tool_reading_active_memory">Odczytywanie aktywnej pamięci…</string>
+    <string name="tool_read_active_memory_success">Odczytano aktywną pamięć</string>
+    <string name="tool_read_active_memory_empty">Aktywna pamięć jest pusta</string>
+    <string name="tool_read_active_memory_failed">Nie udało się odczytać aktywnej pamięci</string>
+    <string name="tool_no_memories">Nie znaleziono zapisanych wpisów w pamięci</string>
+    <string name="tool_no_skills">Nie znaleziono umiejętności</string>
+    <string name="tool_no_shells">Nie znaleziono powłok</string>
+    <string name="tool_no_tasks">Nie znaleziono zadań</string>
+    <string name="tool_listed_memories_default">Przejrzano zapisane wpisy w pamięci</string>
+    <string name="tool_conversation_search_done_no_count">Przeszukano rozmowy</string>
+    <string name="tool_listed_conversations_default">Wylistowano rozmowy</string>
+    <string name="tool_listed_shells_default">Wylistowano powłoki</string>
+    <string name="tool_listed_shell_jobs_default">Wylistowano zadania powłoki</string>
+    <string name="tool_found_files_default">Znaleziono pliki</string>
+    <string name="tool_found_matches_default">Znaleziono dopasowania</string>
+
+    <string name="tool_listing_skills">Listowanie umiejętności…</string>
+    <string name="tool_reading_skill_subject">Odczytywanie: %1$s…</string>
+    <string name="tool_creating_skill_subject">Tworzenie: %1$s…</string>
+    <string name="tool_editing_skill_subject">Edytowanie: %1$s…</string>
+    <string name="tool_deleting_skill_subject">Usuwanie: %1$s…</string>
+    <string name="tool_listed_skills">Wylistowano umiejętności: %1$d</string>
+    <string name="tool_listed_skills_default">Wylistowano umiejętności</string>
+    <string name="tool_read_skill_done">Odczytano: %1$s</string>
+    <string name="tool_read_skill_done_default">Odczytano umiejętność</string>
+    <string name="tool_created_skill">Utworzono: %1$s</string>
+    <string name="tool_created_skill_default">Utworzono umiejętność</string>
+    <string name="tool_edited_skill">Edytowano: %1$s</string>
+    <string name="tool_edited_skill_default">Edytowano umiejętność</string>
+    <string name="tool_deleted_skill">Usunięto: %1$s</string>
+    <string name="tool_deleted_skill_default">Usunięto umiejętność</string>
+
+    <string name="tool_created_task_subject">Utworzono: %1$s</string>
+    <string name="tool_listed_task_count">Wylistowano zadania: %1$d</string>
+    <string name="tool_deleted_task_subject">Usunięto: %1$s</string>
+
+    <string name="tool_failed_to_read">Nie udało się odczytać: %1$s</string>
+    <string name="tool_read_failed_default">Nie udało się odczytać</string>
+    <string name="tool_failed_to_create">Nie udało się utworzyć: %1$s</string>
+    <string name="tool_create_failed_default">Nie udało się utworzyć</string>
+    <string name="tool_failed_to_update">Nie udało się zaktualizować: %1$s</string>
+    <string name="tool_update_failed_default">Nie udało się zaktualizować</string>
+    <string name="tool_failed_to_delete">Nie udało się usunąć: %1$s</string>
+    <string name="tool_delete_failed_default">Nie udało się usunąć</string>
+    <string name="tool_failed_to_write">Nie udało się zapisać: %1$s</string>
+    <string name="tool_write_failed_default">Nie udało się zapisać</string>
+    <string name="tool_failed_to_search">Nie udało się przeszukać: %1$s</string>
+    <string name="tool_failed_to_fetch">Nie udało się pobrać: %1$s</string>
+    <string name="tool_failed_to_find">Nie udało się znaleźć: %1$s</string>
+    <string name="tool_find_failed_default">Nie udało się znaleźć plików</string>
+    <string name="tool_failed_to_view">Nie udało się wyświetlić: %1$s</string>
+    <string name="tool_view_failed_default">Nie udało się wyświetlić obrazu</string>
+    <string name="tool_image_generation_failed">Nie udało się wygenerować obrazu</string>
+    <string name="tool_shell_failed_with_reason">Polecenie powłoki nie powiodło się: %1$s</string>
+    <string name="tool_shell_job_read_failed">Nie udało się odczytać zadania powłoki</string>
+    <string name="tool_shell_job_stop_failed">Nie udało się zatrzymać zadania powłoki</string>
+    <string name="tool_list_failed_default">Nie udało się wylistować elementów</string>
+    <string name="tool_loop_start_failed">Nie udało się uruchomić pętli</string>
+    <string name="tool_loop_stop_failed">Nie udało się zatrzymać pętli</string>
+    <string name="tool_reading_files_count">Odczytywanie plików: %1$d…</string>
+    <string name="tool_read_files_count">Odczytano pliki: %1$d</string>
+    <string name="tool_read_content_empty">Nie zwrócono zawartości pliku</string>
+    <string name="tool_read_conversation_empty">Nie zwrócono wiadomości z rozmowy</string>
+    <string name="tool_ask_user">Zapytaj użytkownika</string>
+    <string name="tool_waiting_for_answers">Oczekiwanie na odpowiedzi…</string>
+    <string name="tool_interrupted">Przerwano</string>
+    <string name="tool_renaming_file">Zmiana nazwy z %1$s na %2$s…</string>
+    <string name="tool_renamed_file">Zmieniono nazwę z %1$s na %2$s</string>
+    <string name="tool_renaming_file_default">Zmiana nazwy pliku…</string>
+    <string name="tool_renamed_file_default">Zmieniono nazwę pliku</string>
+    <string name="tool_describing_file">Aktualizowanie opisu pliku %1$s…</string>
+    <string name="tool_described_file">Zaktualizowano opis pliku %1$s</string>
+    <string name="tool_describing_file_default">Aktualizowanie opisu pliku…</string>
+    <string name="tool_described_file_default">Zaktualizowano opis pliku</string>
+    <plurals name="tool_questions_queued">
+        <item quantity="one">Dodano do kolejki %1$d pytanie</item>
+        <item quantity="few">Dodano do kolejki %1$d pytania</item>
+        <item quantity="many">Dodano do kolejki %1$d pytań</item>
+        <item quantity="other">Dodano do kolejki %1$d pytania</item>
+    </plurals>
+    <plurals name="tool_questions_answered">
+        <item quantity="one">Odpowiedziano na %1$d pytanie</item>
+        <item quantity="few">Odpowiedziano na %1$d pytania</item>
+        <item quantity="many">Odpowiedziano na %1$d pytań</item>
+        <item quantity="other">Odpowiedziano na %1$d pytania</item>
+    </plurals>
+    <plurals name="tool_questions_skipped">
+        <item quantity="one">Pominięto %1$d pytanie</item>
+        <item quantity="few">Pominięto %1$d pytania</item>
+        <item quantity="many">Pominięto %1$d pytań</item>
+        <item quantity="other">Pominięto %1$d pytania</item>
+    </plurals>
+    <plurals name="tool_questions_mixed">
+        <item quantity="one">Odpowiedziano na %1$d z %2$d pytania</item>
+        <item quantity="few">Odpowiedziano na %1$d z %2$d pytań</item>
+        <item quantity="many">Odpowiedziano na %1$d z %2$d pytań</item>
+        <item quantity="other">Odpowiedziano na %1$d z %2$d pytań</item>
+    </plurals>
+    <string name="tool_questions_asked">Zadano pytania</string>
+    <string name="tool_loop_already_stopped">Pętla jest już zatrzymana</string>
+    <string name="tool_ask_user_failed">Nie udało się zapytać użytkownika</string>
+    <plurals name="tool_lookup_count">
+        <item quantity="one">Przejrzano %1$d zapisany wpis w pamięci</item>
+        <item quantity="few">Przejrzano %1$d zapisane wpisy w pamięci</item>
+        <item quantity="many">Przejrzano %1$d zapisanych wpisów w pamięci</item>
+        <item quantity="other">Przejrzano %1$d zapisanego wpisu w pamięci</item>
+    </plurals>
+    <plurals name="tool_listed_skills">
+        <item quantity="one">Wylistowano %1$d umiejętność</item>
+        <item quantity="few">Wylistowano %1$d umiejętności</item>
+        <item quantity="many">Wylistowano %1$d umiejętności</item>
+        <item quantity="other">Wylistowano %1$d umiejętności</item>
+    </plurals>
+    <plurals name="tool_web_search_done">
+        <item quantity="one">Znaleziono %1$d wynik dla \"%2$s\"</item>
+        <item quantity="few">Znaleziono %1$d wyniki dla \"%2$s\"</item>
+        <item quantity="many">Znaleziono %1$d wyników dla \"%2$s\"</item>
+        <item quantity="other">Znaleziono %1$d wyniku dla \"%2$s\"</item>
+    </plurals>
+    <plurals name="tool_conversation_search_done_default">
+        <item quantity="one">Znaleziono %1$d rozmowę</item>
+        <item quantity="few">Znaleziono %1$d rozmowy</item>
+        <item quantity="many">Znaleziono %1$d rozmów</item>
+        <item quantity="other">Znaleziono %1$d rozmowy</item>
+    </plurals>
+    <plurals name="tool_conversation_search_done_for">
+        <item quantity="one">Znaleziono %1$d rozmowę dla \"%2$s\"</item>
+        <item quantity="few">Znaleziono %1$d rozmowy dla \"%2$s\"</item>
+        <item quantity="many">Znaleziono %1$d rozmów dla \"%2$s\"</item>
+        <item quantity="other">Znaleziono %1$d rozmowy dla \"%2$s\"</item>
+    </plurals>
+    <plurals name="tool_listed_conversations">
+        <item quantity="one">Wylistowano %1$d rozmowę</item>
+        <item quantity="few">Wylistowano %1$d rozmowy</item>
+        <item quantity="many">Wylistowano %1$d rozmów</item>
+        <item quantity="other">Wylistowano %1$d rozmowy</item>
+    </plurals>
+    <plurals name="tool_shell_list_count">
+        <item quantity="one">Wylistowano %1$d powłokę</item>
+        <item quantity="few">Wylistowano %1$d powłoki</item>
+        <item quantity="many">Wylistowano %1$d powłok</item>
+        <item quantity="other">Wylistowano %1$d powłoki</item>
+    </plurals>
+    <plurals name="tool_shell_job_count">
+        <item quantity="one">Wylistowano %1$d zadanie powłoki</item>
+        <item quantity="few">Wylistowano %1$d zadania powłoki</item>
+        <item quantity="many">Wylistowano %1$d zadań powłoki</item>
+        <item quantity="other">Wylistowano %1$d zadania powłoki</item>
+    </plurals>
+    <plurals name="tool_found_files">
+        <item quantity="one">Znaleziono %1$d plik</item>
+        <item quantity="few">Znaleziono %1$d pliki</item>
+        <item quantity="many">Znaleziono %1$d plików</item>
+        <item quantity="other">Znaleziono %1$d pliku</item>
+    </plurals>
+    <plurals name="tool_searched_file">
+        <item quantity="one">Znaleziono %1$d dopasowanie</item>
+        <item quantity="few">Znaleziono %1$d dopasowania</item>
+        <item quantity="many">Znaleziono %1$d dopasowań</item>
+        <item quantity="other">Znaleziono %1$d dopasowania</item>
+    </plurals>
+    <plurals name="tool_listed_task_count">
+        <item quantity="one">Wylistowano %1$d zadanie</item>
+        <item quantity="few">Wylistowano %1$d zadania</item>
+        <item quantity="many">Wylistowano %1$d zadań</item>
+        <item quantity="other">Wylistowano %1$d zadania</item>
+    </plurals>
+    <plurals name="tool_reading_files_count">
+        <item quantity="one">Odczytywanie %1$d pliku…</item>
+        <item quantity="few">Odczytywanie %1$d plików…</item>
+        <item quantity="many">Odczytywanie %1$d plików…</item>
+        <item quantity="other">Odczytywanie %1$d pliku…</item>
+    </plurals>
+    <plurals name="tool_read_files_count">
+        <item quantity="one">Odczytano %1$d plik</item>
+        <item quantity="few">Odczytano %1$d pliki</item>
+        <item quantity="many">Odczytano %1$d plików</item>
+        <item quantity="other">Odczytano %1$d pliku</item>
+    </plurals>
+    <plurals name="tool_web_search_result_count">
+        <item quantity="one">Znaleziono %1$d wynik</item>
+        <item quantity="few">Znaleziono %1$d wyniki</item>
+        <item quantity="many">Znaleziono %1$d wyników</item>
+        <item quantity="other">Znaleziono %1$d wyniku</item>
+    </plurals>
+    <string name="tool_json_empty_container">Brak zawartości</string>
+    <string name="tool_search_mcp_tools">Wyszukaj narzędzia MCP</string>
+    <string name="tool_searching_mcp_tools">Wyszukiwanie narzędzi MCP…</string>
+    <string name="tool_searching_mcp_tools_for">Wyszukiwanie narzędzi MCP dla %1$s…</string>
+    <string name="tool_searched_mcp_tools">Przeszukano narzędzia MCP</string>
+    <string name="tool_no_mcp_tools">Nie znaleziono pasujących narzędzi MCP</string>
+    <plurals name="tool_found_mcp_tools">
+        <item quantity="one">Znaleziono %1$d narzędzie MCP</item>
+        <item quantity="few">Znaleziono %1$d narzędzia MCP</item>
+        <item quantity="many">Znaleziono %1$d narzędzi MCP</item>
+        <item quantity="other">Znaleziono %1$d narzędzia MCP</item>
+    </plurals>
+    <string name="tool_list_mcp_servers">Wylistuj serwery MCP</string>
+    <string name="tool_listing_mcp_servers">Listowanie serwerów MCP…</string>
+    <string name="tool_listed_mcp_servers_default">Wylistowano serwery MCP</string>
+    <string name="tool_no_mcp_servers_returned">Nie zwrócono serwerów MCP</string>
+    <string name="tool_list_mcp_servers_failed">Nie udało się wylistować serwerów MCP</string>
+    <plurals name="tool_listed_mcp_servers">
+        <item quantity="one">Wylistowano %1$d serwer MCP</item>
+        <item quantity="few">Wylistowano %1$d serwery MCP</item>
+        <item quantity="many">Wylistowano %1$d serwerów MCP</item>
+        <item quantity="other">Wylistowano %1$d serwera MCP</item>
+    </plurals>
+    <string name="tool_edit_operation_update">Aktualizuj</string>
+    <string name="tool_edit_operation_add">Dodaj</string>
+    <string name="tool_edit_operation_delete">Usuń</string>
+    <string name="tool_edit_operation_move">Przenieś</string>
+</resources>

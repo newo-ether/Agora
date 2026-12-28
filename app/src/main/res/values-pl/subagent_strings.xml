@@ -1,0 +1,37 @@
+<resources>
+    <string name="message_source_subagent">Podagent</string>
+    <string name="subagent_running">Działa</string>
+    <string name="subagent_completed">Zakończony</string>
+    <string name="subagent_failed">Nie powiódł się</string>
+    <string name="subagent_stopped">Zatrzymany</string>
+    <string name="subagent_idle">Bezczynny</string>
+    <string name="subagents_model_list_title">Modele</string>
+    <string name="subagents_recommended_model_title">Zalecany model</string>
+    <string name="subagents_no_recommended_model">Bez preferencji</string>
+    <string name="subagents_no_models">Nie dodano modeli</string>
+    <string name="subagents_no_models_desc">Dodaj model, aby uruchamiać nowych podagentów</string>
+    <string name="subagents_add_models">Dodaj modele</string>
+    <string name="subagents_add_models_title">Dodaj modele podagentów</string>
+    <string name="subagents_limits_title">Limity</string>
+    <string name="subagents_max_total">Łączna liczba podagentów</string>
+    <string name="subagents_max_total_desc">Maksymalna liczba istniejących podagentów na rozmowę nadrzędną, wliczając zakończonych. Obniżenie tego limitu nie zatrzymuje ani nie usuwa istniejących podagentów.</string>
+    <string name="subagents_max_concurrent">Równoczesne podagenty</string>
+    <string name="subagents_max_concurrent_desc">Maksymalna liczba podagentów działających jednocześnie na rozmowę nadrzędną. Dodatkowa praca czeka; obniżenie tego limitu pozwala działającym podagentom dokończyć pracę.</string>
+    <string name="subagents_limit_value">%1$d</string>
+    <string name="subagents_capsule_display_title">Wyświetlanie kapsuły</string>
+    <string name="subagents_capsule_display_desc">Pokazuj podagentów osobno albo razem w jednej kapsule</string>
+    <string name="subagents_capsule_display_individual">Osobno</string>
+    <string name="subagents_capsule_display_grouped">W grupie</string>
+    <plurals name="subagents_running_count">
+        <item quantity="one">%d podagent w trakcie pracy</item>
+        <item quantity="few">%d podagenty w trakcie pracy</item>
+        <item quantity="many">%d podagentów w trakcie pracy</item>
+        <item quantity="other">%d podagenta w trakcie pracy</item>
+    </plurals>
+    <plurals name="subagents_count">
+        <item quantity="one">%d podagent</item>
+        <item quantity="few">%d podagenty</item>
+        <item quantity="many">%d podagentów</item>
+        <item quantity="other">%d podagenta</item>
+    </plurals>
+</resources>

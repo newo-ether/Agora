@@ -10,6 +10,7 @@ object DefaultSystemPrompt {
     private const val FRENCH_TITLE = "Par d\u00e9faut"
     private const val JAPANESE_TITLE = "\u30c7\u30d5\u30a9\u30eb\u30c8"
     private const val KOREAN_TITLE = "\uae30\ubcf8"
+    private const val POLISH_TITLE = "Domyślny"
     private const val PORTUGUESE_TITLE = "Padr\u00e3o"
     private const val RUSSIAN_TITLE = "\u041f\u043e \u0443\u043c\u043e\u043b\u0447\u0430\u043d\u0438\u044e"
     private const val SIMPLIFIED_CHINESE_TITLE = "\u9ed8\u8ba4"
@@ -25,6 +26,7 @@ object DefaultSystemPrompt {
         FRENCH_TITLE,
         JAPANESE_TITLE,
         KOREAN_TITLE,
+        POLISH_TITLE,
         PORTUGUESE_TITLE,
         RUSSIAN_TITLE,
         SIMPLIFIED_CHINESE_TITLE,
@@ -39,6 +41,7 @@ object DefaultSystemPrompt {
             "fr" -> FRENCH_TITLE
             "ja" -> JAPANESE_TITLE
             "ko" -> KOREAN_TITLE
+            "pl" -> POLISH_TITLE
             "pt" -> PORTUGUESE_TITLE
             "ru" -> RUSSIAN_TITLE
             "zh" -> if (locale.script.equals("Hant", ignoreCase = true) ||

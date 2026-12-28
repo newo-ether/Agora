@@ -13,7 +13,7 @@ class PhoneLocaleResourcesTest {
     @Test fun everyLocaleHasOneNonemptyTranslationForEveryPhoneString() {
         val root = resourceRoot()
         val directories = listOf("values", "values-ar", "values-de", "values-es", "values-fr", "values-ja",
-            "values-ko", "values-pt-rBR", "values-ru", "values-vi", "values-zh", "values-zh-rTW")
+            "values-ko", "values-pl", "values-pt-rBR", "values-ru", "values-vi", "values-zh", "values-zh-rTW")
         val parser = DocumentBuilderFactory.newInstance().newDocumentBuilder()
         val expected = parser.parse(File(root, "values/phone.xml")).getElementsByTagName("string")
             .let { nodes -> (0 until nodes.length).map { nodes.item(it).attributes.getNamedItem("name").nodeValue }.toSet() }

@@ -9,6 +9,6 @@ Features:
 * On-device llama.cpp inference and local embeddings
 * Optional Linux sandbox with PRoot for local commands, package installation and file operations. Pick individual attachments or enable shared storage and grant all-files access to work across folders.
 * Versioned .agora ZIP import/export, ChatGPT/Claude import, and automatic backups
-* Material 3 UI with configurable thinking/tool presentation, fonts, haptics, and 12 interface languages
+* Material 3 UI with configurable thinking/tool presentation, fonts, haptics, and 13 interface languages
 
 External providers and tools receive data only when you use their feature. After a crash, an anonymous diagnostic report is stored locally and sent only if you explicitly confirm on the next launch. See the in-app/user-manual privacy documentation for exact destinations and backup security.

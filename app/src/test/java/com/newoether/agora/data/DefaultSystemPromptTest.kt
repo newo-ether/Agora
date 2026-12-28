@@ -37,6 +37,15 @@ class DefaultSystemPromptTest {
     }
 
     @Test
+    fun polishTitleIsRecognizedOnlyForAnUnmodifiedDefault() {
+        val locale = Locale.forLanguageTag("pl-PL")
+        val previous = DefaultSystemPrompt.versionBeforeToolRenameForMigration(locale)
+        assertEquals("Domyślny", previous.title)
+        assertTrue(DefaultSystemPrompt.isUnmodifiedPreviousVersion(previous))
+        assertFalse(DefaultSystemPrompt.isUnmodifiedPreviousVersion(previous.copy(title = "Mój prompt")))
+    }
+
+    @Test
     fun create_includesActiveMemoryAndToolPolicy_omitsRuntimeContext() {
         val entry = DefaultSystemPrompt.create(Locale.ENGLISH)
         val systemPrompt = PredefinedVariables.compile(

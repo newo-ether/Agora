@@ -14,6 +14,7 @@ class VoiceChatLocaleStringsTest {
         "values-fr",
         "values-ja",
         "values-ko",
+        "values-pl",
         "values-pt-rBR",
         "values-ru",
         "values-vi",

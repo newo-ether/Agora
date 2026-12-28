@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_usage">Użycie</string>
+    <string name="remote_usage_remaining">Pozostało %1$d%%</string>
+    <string name="remote_usage_window">Okno %1$s</string>
+    <string name="remote_usage_resets">Resetuje się %1$s</string>
+</resources>

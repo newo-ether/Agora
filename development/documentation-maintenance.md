@@ -17,7 +17,7 @@ English (`docs/en`) and Simplified Chinese (`docs/zh`) are complete maintained b
 
 A stale translation is worse than a labeled fallback. When product behavior changes, update every maintained translation of that page in the same change or remove the obsolete override so fallback becomes authoritative.
 
-The MkDocs language set must match the app's explicit interface languages: en, ar, de, es, fr, ja, ko, pt-BR, ru, vi, zh, and zh-Hant.
+The MkDocs language set must match the app's explicit interface languages: en, ar, de, es, fr, ja, ko, pl, pt-BR, ru, vi, zh, and zh-Hant.
 
 ## Page-to-source map
 

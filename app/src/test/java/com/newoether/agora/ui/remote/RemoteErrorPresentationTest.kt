@@ -37,7 +37,7 @@ class RemoteErrorPresentationTest {
     @Test fun sharedNoticesUseTheSelectedNativeClientAcrossLocales() {
         val codes = listOf(null, "session_busy", "desktop_unavailable", "session_unavailable",
             "runtime_unavailable", "usage_unavailable", "settings_unavailable")
-        val locales = listOf("en", "ar", "de", "es", "fr", "ja", "ko", "pt-BR", "ru", "vi", "zh-CN", "zh-TW")
+        val locales = listOf("en", "ar", "de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "vi", "zh-CN", "zh-TW")
         for (tag in locales) {
             val localized = context(tag)
             for (source in com.newoether.agora.remote.RemoteSource.entries) {
@@ -99,6 +99,7 @@ class RemoteErrorPresentationTest {
             "fr" to "Impossible de confirmer que le message a été envoyé.",
             "ja" to "メッセージが送信されたことを確認できませんでした。",
             "ko" to "메시지가 전송되었는지 확인할 수 없습니다.",
+            "pl" to "Nie udało się potwierdzić wysłania wiadomości.",
             "pt-BR" to "Não foi possível confirmar que a mensagem foi enviada.",
             "ru" to "Не удалось подтвердить отправку сообщения.",
             "vi" to "Không thể xác nhận tin nhắn đã được gửi.",

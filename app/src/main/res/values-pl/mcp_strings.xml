@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mcp_title">MCP</string>
+    <string name="mcp_desc">Połącz zewnętrzne serwery narzędzi</string>
+    <string name="mcp_enable">Włącz narzędzia MCP</string>
+    <string name="mcp_enable_desc">Zezwól modelowi na korzystanie z narzędzi z zewnętrznych serwerów MCP</string>
+    <string name="mcp_servers">Serwery MCP</string>
+    <string name="mcp_no_servers">Brak serwerów MCP</string>
+    <string name="mcp_no_servers_desc">Dodaj endpoint Streamable HTTP lub SSE, aby udostępnić jego narzędzia w rozmowach.</string>
+    <string name="mcp_add_server">Dodaj serwer MCP</string>
+    <string name="mcp_edit_server">Edytuj serwer MCP</string>
+    <string name="mcp_delete_title">Usunąć serwer MCP?</string>
+    <string name="mcp_delete_message">Usunąć %1$s i usunąć jego narzędzia?</string>
+    <string name="mcp_connection">Połączenie</string>
+    <string name="mcp_transport">Transport</string>
+    <string name="mcp_transport_streamable_http">Streamable HTTP</string>
+    <string name="mcp_transport_sse">SSE</string>
+    <string name="mcp_name">Nazwa</string>
+    <string name="mcp_url">Adres URL serwera</string>
+    <string name="mcp_url_error">Wprowadź prawidłowy adres URL http:// lub https://</string>
+    <string name="mcp_headers">Niestandardowe nagłówki</string>
+    <string name="mcp_headers_desc">Dodaj tylko nagłówki wymagane przez serwer. Wartości są przechowywane w postaci zaszyfrowanej.</string>
+    <string name="mcp_no_headers">Brak niestandardowych nagłówków</string>
+    <string name="mcp_headers_error">Każdy wiersz musi mieć format Nazwa: Wartość</string>
+    <string name="mcp_header_name">Nazwa nagłówka</string>
+    <string name="mcp_header_value">Wartość nagłówka</string>
+    <string name="mcp_header_name_error">Użyj unikalnej, niezarezerwowanej nazwy nagłówka HTTP</string>
+    <string name="mcp_header_value_error">Wprowadź wartość bez znaków sterujących</string>
+    <string name="mcp_add_header">Dodaj nagłówek</string>
+    <string name="mcp_delete_header">Usuń nagłówek</string>
+    <string name="mcp_timeout">Limit czasu (sekundy)</string>
+    <string name="mcp_timeout_desc">5–300 sekund</string>
+    <string name="mcp_status">Status</string>
+    <string name="mcp_status_idle">Bezczynny</string>
+    <string name="mcp_status_connecting">Łączenie…</string>
+    <string name="mcp_status_connected">Połączono</string>
+    <string name="mcp_tools_enabled">Włączono narzędzi: %1$d</string>
+    <string name="mcp_status_error">Błąd połączenia</string>
+    <string name="mcp_refresh">Połącz ponownie</string>
+    <string name="mcp_tools_count">Narzędzia (%1$d)</string>
+    <string name="mcp_tool_no_description">Brak opisu</string>
+</resources>

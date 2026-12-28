@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_user_ca">Ufaj certyfikatom użytkownika</string>
+    <string name="provider_user_ca_desc">Przy żądaniach HTTPS do wszystkich skonfigurowanych dostawców modeli ufaj urzędom certyfikacji dodanym przez użytkownika w Androidzie. Zaufany serwer proxy może odczytywać Twoje żądania.</string>
+</resources>

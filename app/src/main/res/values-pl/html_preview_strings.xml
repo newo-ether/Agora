@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="html_preview_run">Uruchom</string>
+    <string name="html_preview_source">Źródło</string>
+    <string name="html_preview_preview">@string/template_preview</string>
+    <string name="html_preview_reload">Wczytaj ponownie</string>
+    <string name="html_preview_fullscreen">Pełny ekran</string>
+    <string name="html_preview_save">Zapisz HTML</string>
+    <string name="html_preview_share">Udostępnij HTML</string>
+    <string name="html_preview_failed">Podgląd niedostępny</string>
+    <string name="html_preview_loading">Ładowanie podglądu</string>
+    <string name="html_preview_insert">Dodaj wskazówki podglądu HTML</string>
+    <string name="html_preview_export_failed">Nie udało się wyeksportować HTML</string>
+</resources>

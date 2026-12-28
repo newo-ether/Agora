@@ -72,6 +72,24 @@ class ActivityLanguageTest {
     }
 
     @Test
+    fun polishColdStartPreservesTheAgentNameAndSelectsTheRightFileCount() = runBlocking {
+        ActivityLanguage.persist(context, "pl")
+        ActivityLanguage.resetForTest()
+        val launch = ActivityLanguage()
+        val localized = launch.attach(context)
+        assertEquals("pl", localized.resources.configuration.locales[0].language)
+        assertFalse(launch.needsReattach(context, flowOf("pl")))
+        val busy = localized.getString(R.string.remote_session_busy, "OpenCode")
+        assertTrue(busy.contains("OpenCode"))
+        assertFalse(busy.contains("Codex"))
+        fun files(n: Int) = localized.resources.getQuantityString(R.plurals.tool_read_files_count, n, n)
+        assertEquals("Odczytano 1 plik", files(1))
+        assertEquals("Odczytano 2 pliki", files(2))
+        assertEquals("Odczytano 12 plików", files(12))
+        assertEquals("Odczytano 22 pliki", files(22))
+    }
+
+    @Test
     fun settingsManagerSaveAndResetMirrorAppLanguageForColdStart() = runBlocking {
         val manager = SettingsManager(context)
         manager.saveAppLanguage("zh")

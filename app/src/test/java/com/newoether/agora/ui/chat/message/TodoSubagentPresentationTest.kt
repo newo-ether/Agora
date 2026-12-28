@@ -53,7 +53,7 @@ class TodoSubagentPresentationTest {
     @Test
     fun everySupportedLocaleHasItsOwnTitlesAndLifecycleSummaries() {
         val english = app.appLanguageResources("en")
-        for (language in listOf("ar", "de", "es", "fr", "ja", "ko", "pt-BR", "ru", "vi", "zh", "zh-Hant")) {
+        for (language in listOf("ar", "de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "vi", "zh", "zh-Hant")) {
             val resources = app.appLanguageResources(language)
             for (name in names) {
                 val call = MessageSegment(type = "tool", toolName = name, toolArgs = "{}")

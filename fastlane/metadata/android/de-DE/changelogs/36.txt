@@ -1,0 +1,5 @@
+* Sprich im Sprachchat, während Agora antwortet. Teile dein Live-Kamerabild und telefoniere im Hintergrund.
+* Beim Unterbrechen erkennt Agora besser, ob du sprichst oder ob Raumgeräusche oder die eigene Stimme zu hören sind.
+* Wähle die Verzögerung des Wartetons und die Sprache der Ansage.
+* Antworten lösen während eines Anrufs keine doppelten Benachrichtigungen mehr aus.
+* Beim Löschen einer Unterhaltung werden auch die Gespräche ihrer Unteragenten entfernt.

@@ -191,7 +191,7 @@ class PhoneActionStatusTest {
     @Test fun capsuleUsesCardNamesInEveryAppLocaleAndRetainsTypingStatus() {
         val names = listOf("shell_exec", "web_search", "memory_read", "openai_search",
             "google_search", "code_execution", "mcp_server_read_document_a1b2c3", "unknown_action") + PHONE_TOOL_NAMES
-        for (locale in listOf("en", "ar", "de", "es", "fr", "ja", "ko", "pt-BR", "ru", "vi", "zh", "zh-TW")) {
+        for (locale in listOf("en", "ar", "de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "vi", "zh", "zh-TW")) {
             val localized = app.appLanguageResources(locale)
             for (name in names) {
                 val segment = MessageSegment("tool", toolName = name, toolCallId = "call",

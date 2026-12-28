@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="generation_speed_with_label">Średnia szybkość generowania: %1$s</string>
+</resources>

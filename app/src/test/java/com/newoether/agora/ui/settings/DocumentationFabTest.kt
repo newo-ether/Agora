@@ -19,12 +19,29 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "en-w400dp-h900dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DocumentationFabTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun helpOpensTheCurrentPageInTheSelectedLanguage() {
+        val prefixes = mapOf(
+            "pl" to "pl/", "pl-PL" to "pl/", "de-DE" to "de/", "vi-VN" to "vi/",
+            "ar" to "ar/", "es" to "es/", "fr" to "fr/", "ko" to "ko/", "ru" to "ru/",
+            "ja" to "ja/", "pt-PT" to "pt-BR/", "pt-BR" to "pt-BR/", "zh-CN" to "zh/",
+            "zh-TW" to "zh-Hant/", "zh-Hant" to "zh-Hant/", "zh-Hant-HK" to "zh-Hant/",
+            "zh-Hans-HK" to "zh/", "en-US" to "", "nl" to "",
+        )
+        for ((tag, prefix) in prefixes) {
+            assertEquals(
+                tag, "https://newo-ether.github.io/Agora/${prefix}provider/",
+                documentationUrl(Locale.forLanguageTag(tag), "provider.md"),
+            )
+        }
+    }
 
     @Test fun documentationLabelFitsOnOneLineWhenThereIsRoom() {
         assertEquals(1, layoutAt150Percent(360).lineCount)

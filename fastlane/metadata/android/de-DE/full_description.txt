@@ -1,0 +1,14 @@
+Agora ist ein quelloffener Android-Client für Sprachmodelle. Du nutzt deine eigenen API-Schlüssel. Deine Unterhaltungen bleiben auf dem Gerät. Anfragen gehen direkt an den Anbieter oder Endpunkt, den du einrichtest.
+
+Funktionen
+* Neun Anbietertypen unterstützen OpenAI, Anthropic, Google Gemini, DeepSeek, Qwen/DashScope, OpenRouter, Groq, Ollama und lokale GGUF-Modelle. Eigene Endpunkte für die Schnittstellen von OpenAI, Google und Anthropic sind ebenfalls möglich.
+* Bearbeite Nachrichten, erzeuge Antworten erneut und erkunde alternative Gesprächsverläufe.
+* Lege ein Token-Budget fest und fasse Kontext mit Compact zusammen, ohne den bisherigen Verlauf zu löschen.
+* Nutze Websuche, Gedächtnis, die Suche in früheren Gesprächen (RAG), Bilderzeugung, MCP-Server, Aufgaben und Schleifen sowie den Fernzugriff auf Shell und Dateien.
+* Conch führt Aufträge auch nach einer Unterbrechung der Verbindung weiter aus. Ist ein API-Schlüssel eingerichtet, verschlüsselt Conch die Daten auf Anwendungsebene. Auch SSH-Geräte werden unterstützt.
+* Führe mit llama.cpp Modelle auf deinem Gerät aus und erstelle lokale Einbettungen.
+* Die optionale Linux-Sandbox mit PRoot kann lokal Befehle ausführen, Pakete installieren und Dateien bearbeiten. Wähle einzelne Anhänge aus oder aktiviere den gemeinsamen Speicher und gewähre Zugriff auf alle Dateien, um ordnerübergreifend zu arbeiten.
+* Importiere und exportiere versionierte ZIP-Archive im .agora-Format, übernimm Chats aus ChatGPT und Claude und richte automatische Sicherungen ein.
+* Passe in der Material-3-Oberfläche die Darstellung von Denkprozessen und Werkzeugen, die Schriften und das haptische Feedback an. Wähle aus 13 Sprachen.
+
+Externe Anbieter und Werkzeuge erhalten nur Daten, wenn du die jeweilige Funktion nutzt. Nach einem Absturz speichert Agora einen anonymen Diagnosebericht lokal. Er wird erst gesendet, wenn du beim nächsten Start ausdrücklich zustimmst. Die Datenschutzhinweise in der App und im Handbuch erläutern, wohin Daten gesendet werden und wie du deine Sicherungen schützt.

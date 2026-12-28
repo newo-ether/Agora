@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="image_quality_title">Jakość obrazów</string>
+    <string name="image_quality_mode">Tryb jakości</string>
+    <string name="image_quality_mode_desc">Nowe obrazy: do %1$d px, JPEG %2$d. Istniejące załączniki pozostaną bez zmian.</string>
+    <string name="image_quality_light">Lekki</string>
+    <string name="image_quality_balanced">Zrównoważony</string>
+    <string name="image_quality_high">Wysoki</string>
+    <string name="image_quality_custom">Niestandardowy</string>
+    <string name="image_quality_long_edge">Maksymalna długość dłuższego boku</string>
+    <string name="image_quality_long_edge_desc">Limit pikseli dla nowych obrazów, zrzutów ekranu, stron PDF i klatek wideo. Małe obrazy nie są powiększane.</string>
+    <string name="image_quality_jpeg">Jakość JPEG</string>
+    <string name="image_quality_jpeg_desc">Wyższe wartości zachowują więcej szczegółów. Obrazy z przezroczystością używają formatu PNG.</string>
+    <string name="image_quality_pixels">%1$d px</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_progress_reading">Odczytywanie…</string>
+    <string name="tool_progress_saving">Zapisywanie…</string>
+    <string name="tool_progress_updating">Aktualizowanie…</string>
+    <string name="tool_progress_removing">Usuwanie…</string>
+    <string name="tool_progress_searching">Wyszukiwanie…</string>
+    <string name="tool_progress_fetching">Pobieranie…</string>
+    <string name="tool_progress_executing">Wykonywanie…</string>
+    <string name="tool_progress_stopping">Zatrzymywanie…</string>
+    <string name="tool_progress_writing">Zapisywanie…</string>
+    <string name="tool_progress_editing">Edytowanie…</string>
+    <string name="tool_progress_finding">Szukanie…</string>
+    <string name="tool_progress_generating">Generowanie…</string>
+    <string name="tool_progress_creating">Tworzenie…</string>
+    <string name="tool_progress_deleting">Usuwanie…</string>
+    <string name="tool_progress_starting">Uruchamianie…</string>
+    <string name="tool_reading_conversation_subject">Odczytywanie rozmowy %1$s…</string>
+    <string name="tool_generating_image_subject">Generowanie obrazu: %1$s…</string>
+    <string name="tool_creating_task_subject">Tworzenie zadania: %1$s…</string>
+    <string name="tool_deleting_task_subject">Usuwanie zadania: %1$s…</string>
+    <string name="tool_background_job_running_default">Działa w tle</string>
+    <string name="tool_web_fetch_done_default">Pobrano stronę internetową</string>
+    <string name="tool_read_conversation_done_default">Odczytano rozmowę</string>
+    <string name="tool_shell_job_read_default">Odczytano zadanie powłoki</string>
+    <string name="tool_waiting_shell_job_default">Oczekiwanie na zadanie powłoki…</string>
+    <string name="tool_waited_shell_job_default">Zakończono oczekiwanie na zadanie powłoki</string>
+    <string name="tool_shell_job_stopped_default">Zatrzymano zadanie powłoki</string>
+    <string name="tool_read_file_done_default">Odczytano plik</string>
+    <string name="tool_read_file_truncated">Pokazano część zawartości · kontynuuj od bajtu %1$d</string>
+    <string name="tool_read_file_truncated_line">Pokazano część zawartości · kontynuuj od wiersza %1$d</string>
+    <string name="tool_edit_count">Edycji: %1$d</string>
+    <string name="tool_edit_replace_all">Zamień wszystkie</string>
+    <string name="tool_wrote_file_default">Zapisano plik</string>
+    <string name="tool_edited_file_default">Edytowano plik</string>
+    <string name="tool_read_file_empty_default">Odczytano plik · pusty</string>
+    <string name="tool_web_search_no_result_default">Nie znaleziono wyników w sieci</string>
+    <string name="tool_conversation_search_no_result_default">Nie znaleziono pasujących rozmów</string>
+    <string name="tool_conversation_search_done_default">Znaleziono rozmowy: %1$d</string>
+</resources>
