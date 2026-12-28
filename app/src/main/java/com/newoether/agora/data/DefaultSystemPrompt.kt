@@ -39,6 +39,7 @@ object DefaultSystemPrompt {
             "fr" -> FRENCH_TITLE
             "ja" -> JAPANESE_TITLE
             "ko" -> KOREAN_TITLE
+            "pl" -> "Domyślny"
             "pt" -> PORTUGUESE_TITLE
             "ru" -> RUSSIAN_TITLE
             "zh" -> if (locale.script.equals("Hant", ignoreCase = true) ||

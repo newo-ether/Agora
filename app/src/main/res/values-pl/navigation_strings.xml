@@ -1,0 +1,10 @@
+<resources>
+    <string name="message_navigation">Nawigacja po wiadomościach</string>
+    <string name="message_navigation_rail">Przyciski przewijania wiadomości</string>
+    <string name="message_navigation_rail_desc">Pokaż skróty po prawej stronie podczas przewijania czatu.</string>
+    <string name="previous_user_message">Poprzednia wiadomość użytkownika</string>
+    <string name="next_user_message">Następna wiadomość użytkownika</string>
+    <string name="navigation_user">Ty</string>
+    <string name="navigation_assistant">Asystent</string>
+    <string name="read_full_message">Odczytaj całą wiadomość</string>
+</resources>

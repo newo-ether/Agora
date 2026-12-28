@@ -317,5 +317,6 @@ private fun sampleForLanguage(primaryLang: String): String? = when (primaryLang)
     "ru" -> "Привет от Agora. Синтез речи готов плавно озвучивать ответы."
     "ar" -> "مرحبًا من Agora. صوت القراءة جاهز الآن لقراءة الردود بصوت واضح."
     "vi" -> "Xin chào từ Agora. Giọng đọc của bạn đã sẵn sàng đọc to các phản hồi."
+    "pl" -> "Cześć, tu Agora. Twój głos syntezy mowy jest gotowy, aby płynnie czytać odpowiedzi na głos."
     else -> null
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_view_image">Wyświetl obraz</string>
+    <string name="tool_viewing_image">Wyświetlanie obrazu %1$s…</string>
+    <string name="tool_progress_viewing">Wyświetlanie…</string>
+    <string name="tool_viewed_image">Wyświetlono obraz %1$s</string>
+    <string name="tool_viewed_image_default">Wyświetlono obraz</string>
+</resources>

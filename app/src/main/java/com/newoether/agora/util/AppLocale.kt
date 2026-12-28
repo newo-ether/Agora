@@ -18,6 +18,7 @@ internal fun appLocaleFor(code: String): Locale? = when (code) {
     "ko" -> Locale("ko")
     "ar" -> Locale("ar")
     "vi" -> Locale("vi")
+    "pl" -> Locale("pl")
     "zh-Hant" -> Locale.forLanguageTag("zh-Hant")
     else -> null
 }

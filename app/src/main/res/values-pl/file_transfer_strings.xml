@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_file_transfer">Prześlij plik</string>
+    <string name="tool_transferring_file">Przesyłanie %1$s…</string>
+    <string name="tool_transferring_file_default">Przesyłanie pliku…</string>
+    <string name="tool_transferred_file">Przesłano %1$s (%2$d bajtów)</string>
+    <string name="tool_transfer_unchanged">Bez zmian: %1$s</string>
+    <string name="tool_transfer_failed">Nie udało się przesłać pliku</string>
+    <string name="tool_transfer_unconfirmed">Nie udało się potwierdzić ukończenia przesyłania pliku</string>
+</resources>
