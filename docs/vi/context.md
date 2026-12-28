@@ -4,13 +4,13 @@ Cài đặt ngữ cảnh kiểm soát mức độ lịch sử hội thoại có 
 
 ## Cửa sổ ngữ cảnh { #context-window }
 
-**Cửa sổ ngữ cảnh mặc định** là một ngân sách mã thông báo, không phải là một số lượng tin nhắn. Các cài đặt trước có sẵn nằm trong khoảng từ **4K** đến **1M** mã thông báo; mặc định là **32K**.
+Giới hạn chung được tính bằng token. Các mức đặt sẵn từ **4K** đến **1M**, với giá trị ban đầu là **256K**.
 
 Ngân sách bao gồm yêu cầu hiển thị của nhà cung cấp: hướng dẫn hệ thống, định nghĩa công cụ được bật, văn bản đính kèm hoặc phiên âm hình ảnh được lưu trữ và nhánh hội thoại đã chọn. Agora ước tính những chi phí đó tại địa phương, sau đó giữ các thông điệp hoàn chỉnh mới nhất phù hợp. Một vòng gọi công cụ hoàn chỉnh không bao giờ được tách ra.
 
 Chỉ báo ngữ cảnh trong thanh dưới cùng hiển thị mức sử dụng ước tính. Ước tính có thể khác với kế toán mã thông báo cuối cùng của nhà cung cấp vì các định dạng mã thông báo và định dạng phía nhà cung cấp khác nhau.
 
-Một cuộc hội thoại có thể ghi đè cửa sổ ngữ cảnh mặc định từ cài đặt nâng cao của nó.
+Kích thước cửa sổ trong cài đặt nâng cao của cuộc trò chuyện được ưu tiên. Nếu chưa đặt, Agora dùng giá trị đã lưu khi chỉnh sửa mô hình. Xóa nội dung ô này để khôi phục tính năng tự nhận diện. Nếu không nhận diện được mô hình từ xa, Agora dùng giá trị chung hiện tại. Mô hình cục bộ dùng kích thước ngữ cảnh riêng đã cấu hình.
 
 ## Trực quan hóa việc triển khai ngữ cảnh { #visualize-context-roll-out }
 
@@ -20,8 +20,8 @@ Bật **Trực quan hóa ngữ cảnh bị loại bỏ** để làm mờ các th
 
 Bối cảnh Compact Tóm tắt ngữ cảnh cũ hơn thành viên nang Compact bền trong khi giữ nguyên văn các tin nhắn gần đây. tin nhắn gốc không bị xóa.
 
-- **Tự động thu gọn** Bắt đầu trước khi gửi sẽ làm tràn ngân sách hoạt động.
-- **Mô hình thu gọn** Chọn một mô hình hỗ trợ chuyên dụng. Để nó trên mô hình hiện tại để theo dõi cuộc trò chuyện.
+- **Tự động thu gọn** bắt đầu khi mức sử dụng ước tính đạt ngưỡng đã đặt (mặc định 90%).
+- Ở mục **Mô hình thu gọn**, chọn một mô hình đang bật để tạo bản tóm tắt. Khi bật giữ nguyên ngữ cảnh, Agora dùng mô hình của cuộc trò chuyện.
 - **Tin nhắn gần đây cần giữ lại** Lưu giữ nguyên văn 0–20 tin nhắn gần đây sau ranh giới Compact.
 - **Lời nhắc thu gọn** Kiểm soát các hướng dẫn tóm tắt.
 

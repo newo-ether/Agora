@@ -1,10 +1,10 @@
 # Nhập và xuất { #import-export }
 
-Mở **Cài đặt → Nhập và xuất** để di chuyển hoặc sao lưu dữ liệu Agora.
+Mở **Cài đặt → Kiểm soát dữ liệu** để chuyển hoặc sao lưu dữ liệu của Agora.
 
 ## Agora Lưu trữ { #agora-archives }
 
-Tệp `.agora` là một kho lưu trữ zip được tạo phiên bản (hiện có định dạng phiên bản 4). Tùy thuộc vào các danh mục đã chọn, nó có thể chứa:
+Tệp `.agora` là một kho lưu trữ zip được tạo phiên bản (hiện có định dạng phiên bản 6). Tùy thuộc vào các danh mục đã chọn, nó có thể chứa:
 
 - hội thoại, chạy, tin nhắn, nhiệm vụ, vòng lặp và dữ liệu đồ thị liên quan;
 - tệp đính kèm, phương tiện công cụ và phương tiện soạn thảo;

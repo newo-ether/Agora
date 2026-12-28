@@ -254,6 +254,46 @@ plugins:
             Sandbox: Sandbox
             Privacy & Security: Datenschutz und Sicherheit
             About: Über Agora
+        - locale: pl
+          name: Polski
+          build: true
+          nav_translations:
+            Home: Strona główna
+            Getting Started: Pierwsze kroki
+            Conversations: Rozmowy
+            API Providers: Dostawcy API
+            System Prompts: Prompty systemowe
+            Agentic Tools: Narzędzia agenta
+            Overview: Przegląd
+            Web Search: Wyszukiwanie w sieci
+            Remote Shell (Conch): Zdalna powłoka (Conch)
+            Knowledge Management: Zarządzanie wiedzą
+            Conversation Search: Wyszukiwanie rozmów
+            Embedding / RAG: Wektoryzacja i RAG
+            Memory & Cache: Pamięć i pamięć podręczna
+            Skills: Umiejętności
+            Local Models: Modele lokalne
+            PDF Import: Import plików PDF
+            Data Portability: Import i eksport
+            Network Proxy: Serwer proxy
+            FAQ: Częste pytania
+            Models: Modele
+            Manage Models: Zarządzanie modelami
+            Generation: Generowanie
+            Context: Kontekst
+            MCP: MCP
+            Automation: Automatyzacja
+            Parameters: Parametry generowania
+            Title Generation: Generowanie tytułów
+            Image Transcription: Transkrypcja obrazów
+            Image Generation: Generowanie obrazów
+            Appearance: Wygląd
+            Appearance & Language: Wygląd i język
+            Language: Język
+            Shell Setup: Konfiguracja powłoki
+            Sandbox: Piaskownica
+            Privacy & Security: Prywatność i bezpieczeństwo
+            About: O aplikacji Agora
         - locale: ru
           name: Русский
           build: true

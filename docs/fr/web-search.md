@@ -6,9 +6,13 @@ Si le fournisseur prend en charge son propre service de recherche, vous pouvez �
 
 ## Fournisseurs { #providers }
 
-Agora Prend en charge Brave, Kagi, Serper, Tavily, Exa, SearXNG et DuckDuckGo. La plupart nécessitent des informations d'identification ; SearXNG nécessite l'URL d'instance. DuckDuckGo et EXA fonctionnent sans clé API. Par défaut, Agora essaie d'extraire les résultats de DuckDuckGo. EXA propose un point de terminaison MCP public qui ne nécessite aucune clé.
+Agora Prend en charge Brave, Kagi, Serper, Tavily, Exa, DeepSeek, SearXNG et DuckDuckGo. La plupart nécessitent des informations d'identification ; SearXNG nécessite l'URL d'instance. DuckDuckGo et EXA fonctionnent sans clé API. Par défaut, Agora essaie d'extraire les résultats de DuckDuckGo. EXA propose un point de terminaison MCP public qui ne nécessite aucune clé.
 
 La recherche sur le Web est activée par défaut. Le nombre de résultats par défaut est de 5 et peut être défini de 1 à 10.
+
+## DeepSeek { #deepseek }
+
+La recherche indépendante de DeepSeek nécessite une [clé API](https://platform.deepseek.com/api_keys). Saisissez une clé de recherche ou activez **Utiliser la clé DeepSeek enregistrée** pour réutiliser la clé active du fournisseur DeepSeek. La clé de recherche reste enregistrée. Si la clé du fournisseur devient indisponible, désactivez cette option pour réutiliser la clé de recherche. La connexion à un compte DeepSeek ne remplace pas la clé API.
 
 ## Exa { #exa }
 

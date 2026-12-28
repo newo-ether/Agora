@@ -10,7 +10,7 @@ Cài đặt bí mật thường sử dụng phong bì AES-256-GCM được hỗ 
 
 ## Những ngôn ngữ giao diện nào có sẵn? { #which-interface-languages-are-available }
 
-Mặc định hệ thống cộng với tiếng Anh, tiếng Ả Rập, tiếng Đức, tiếng Tây Ban Nha, tiếng Pháp, tiếng Nhật, tiếng Hàn, tiếng Bồ Đào Nha Brazil, tiếng Nga, tiếng Việt, tiếng Trung giản thể và tiếng Trung truyền thống. Hướng dẫn sử dụng web có thể trở lại tiếng Anh khi không có bản dịch được duy trì.
+Bạn có thể dùng ngôn ngữ hệ thống hoặc chọn một ngôn ngữ khác trong **Cài đặt → Ngôn ngữ**. [Danh sách ngôn ngữ](language.md) có cả tiếng Ba Lan. Các trang chưa được dịch sẽ hiển thị bằng tiếng Anh.
 
 ## Tại sao một mô hình không xuất hiện? { #why-is-a-model-missing }
 
@@ -26,8 +26,8 @@ Chỉ khi thiết bị Conch có khóa API. Các yêu cầu Conch được xác 
 
 ## Có phải bản dựng nào cũng có môi trường cách ly Alpine không? { #are-local-models-available-in-every-build }
 
-Tính khả dụng của môi trường cách ly Alpine phụ thuộc vào phiên bản của ứng dụng. Phiên bản được phân phối qua F-Droid bao gồm các tính năng môi trường cách ly trong sách hướng dẫn này. Phiên bản Google Play không bao gồm chúng.
+Có. Cả phiên bản Google Play và F-Droid đều hỗ trợ mô hình cục bộ và [môi trường cách ly Linux](sandbox.md) tùy chọn. Chỉ phiên bản F-Droid cho phép gắn bộ nhớ dùng chung vào môi trường cách ly.
 
 ## Làm cách nào để sao lưu dữ liệu? { #how-do-i-back-up-data }
 
-Sử dụng **Cài đặt → Nhập và xuất**. Tệp `.agora` là một kho lưu trữ zip, với các danh mục có thể chọn và bí mật tùy chọn. Xem [Nhập và xuất](import-export.md).
+Sử dụng **Cài đặt → Kiểm soát dữ liệu**. Tệp `.agora` là một kho lưu trữ zip, với các danh mục có thể chọn và bí mật tùy chọn. Xem [Nhập và xuất](import-export.md).

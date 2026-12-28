@@ -2,7 +2,7 @@
 
 Abra **Configurações → Idioma** para escolher o idioma da interface do aplicativo.
 
-O Agora é compatível com o padrão Plus do sistema:
+Você pode usar o idioma do sistema ou escolher um dos idiomas abaixo.
 
 - inglês
 - árabe
@@ -11,6 +11,7 @@ O Agora é compatível com o padrão Plus do sistema:
 - francês
 - japonês
 - coreano
+- polonês
 - português (Brasil)
 - russo
 - vietnamita
@@ -21,4 +22,4 @@ Quando você muda o idioma, o Android carrega os recursos do aplicativo no idiom
 
 ## Traduções do manual { #manual-translations }
 
-O manual está disponível nos mesmos 12 idiomas do aplicativo. Quando falta a tradução de uma página, a versão em inglês é exibida.
+O manual está disponível nos mesmos idiomas do aplicativo. Quando falta a tradução de uma página, a versão em inglês é exibida.

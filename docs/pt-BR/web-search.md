@@ -6,9 +6,13 @@ Se o provedor suportar seu próprio serviço de pesquisa, você também poderá 
 
 ## Provedores { #providers }
 
-Agora Suporta Brave, Kagi, Serper, Tavily, Exa, SearXNG e DuckDuckGo. A maioria exige credenciais; SearXNG Requer o URL da instância. DuckDuckGo e Exa funcionam sem uma chave de API. Por padrão, o Agora tenta extrair os resultados do DuckDuckGo. O EXA oferece um terminal MCP público que não requer chave.
+Agora Suporta Brave, Kagi, Serper, Tavily, Exa, DeepSeek, SearXNG e DuckDuckGo. A maioria exige credenciais; SearXNG Requer o URL da instância. DuckDuckGo e Exa funcionam sem uma chave de API. Por padrão, o Agora tenta extrair os resultados do DuckDuckGo. O EXA oferece um terminal MCP público que não requer chave.
 
 A pesquisa na Web é ativada por padrão. A contagem de resultados padrão é 5 e pode ser definida de 1 a 10.
+
+## DeepSeek { #deepseek }
+
+A pesquisa independente do DeepSeek exige uma [chave de API](https://platform.deepseek.com/api_keys). Informe uma chave de pesquisa ou ative **Usar a chave salva de DeepSeek** para usar a chave ativa do provedor DeepSeek. A chave de pesquisa continua salva. Se a chave do provedor ficar indisponível, desative a opção para voltar a usar a chave de pesquisa. Entrar na conta do DeepSeek não substitui a chave de API.
 
 ## Exa { #exa }
 

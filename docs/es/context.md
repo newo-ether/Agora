@@ -4,13 +4,13 @@ La configuración de contexto controla cuánto historial de conversación está 
 
 ## Ventana de contexto { #context-window }
 
-**Ventana de contexto predeterminada** es un presupuesto de token, no un recuento de mensajes. Los presets disponibles varían de **4K** a **1M** tokens; El valor predeterminado es **32K**.
+El límite global se mide en tokens. Los valores predefinidos van de **4K** a **1M**. El valor inicial es **256K**.
 
 El presupuesto incluye la solicitud de proveedor-visible: instrucciones del sistema, definiciones de herramientas habilitadas, texto adjunto o transcripción de imágenes almacenadas y la rama de conversación seleccionada. Agora estima esos costos a nivel local, luego mantiene los mensajes completos más recientes que encajan. Una ronda de llamada a la herramienta completa nunca se divide.
 
 El indicador de contexto en la barra inferior de chat muestra el uso estimado. La estimación puede diferir de la contabilidad final de tokens del proveedor porque los tokenizadores y el formato del lado del proveedor varían.
 
-Una conversación puede anular la ventana de contexto predeterminada desde su configuración avanzada.
+La ventana que fijes en los ajustes avanzados de una conversación tiene prioridad. En caso contrario se usa el valor guardado en el editor del modelo. Borra el campo para volver a la detección automática. Si Agora no reconoce un modelo remoto, usa el valor global actual. Los modelos locales tienen su propio tamaño de contexto.
 
 ## Visualizar el despliegue de contexto { #visualize-context-roll-out }
 
@@ -20,8 +20,8 @@ Habilite **Visualizar el despliegue del contexto** para atenuar los mensajes que
 
 Contexto Compact Resume el contexto más antiguo en una cápsula duradera Compact mientras se mantienen los mensajes recientes textualmente. Los mensajes originales no se eliminan.
 
-- **Compactación automática** Comienza antes de que un envío desborde el presupuesto activo.
-- **Modelo de compactación** Elige un modelo habilitado dedicado. Déjalo en el modelo actual para seguir la conversación.
+- La **compactación automática** se inicia cuando el uso estimado alcanza el umbral configurado (90 % de forma predeterminada).
+- El **modelo de compactación** permite elegir un modelo habilitado para los resúmenes. Si se conserva el contexto, Agora utiliza el modelo de la conversación.
 - **Mensajes recientes que se conservarán** Conserva de 0 a 20 mensajes recientes textualmente después del límite Compact.
 - **Instrucción de compactación** Controla las instrucciones de resumen.
 

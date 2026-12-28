@@ -2,7 +2,7 @@
 
 Mở **Cài đặt → Ngôn ngữ** để chọn ngôn ngữ giao diện ứng dụng.
 
-Agora hỗ trợ hệ thống mặc định cộng:
+Bạn có thể dùng ngôn ngữ của hệ thống hoặc chọn một trong các ngôn ngữ sau.
 
 - Tiếng Anh
 - Tiếng Ả Rập
@@ -11,6 +11,7 @@ Agora hỗ trợ hệ thống mặc định cộng:
 - Tiếng Pháp
 - Tiếng Nhật
 - Tiếng Hàn
+- Tiếng Ba Lan
 - Tiếng Bồ Đào Nha (Brazil)
 - Tiếng Nga
 - Tiếng Việt
@@ -21,4 +22,4 @@ Khi bạn đổi ngôn ngữ, Android sẽ tải tài nguyên ứng dụng theo 
 
 ## Bản dịch tài liệu hướng dẫn { #manual-translations }
 
-Tài liệu hỗ trợ cùng 12 ngôn ngữ như ứng dụng. Nếu một trang chưa có bản dịch, trang đó sẽ hiển thị bằng tiếng Anh.
+Tài liệu hỗ trợ cùng các ngôn ngữ với ứng dụng. Nếu một trang chưa có bản dịch, trang đó sẽ hiển thị bằng tiếng Anh.

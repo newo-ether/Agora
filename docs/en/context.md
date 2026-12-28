@@ -4,13 +4,13 @@ Context settings control how much conversation history is available to each gene
 
 ## Context Window
 
-**Default Context Window** is a token budget, not a message count. Available presets range from **4K** to **1M** tokens; the default is **32K**.
+The global setting is a token budget. Presets range from **4K** to **1M** tokens and start at **256K** on a new installation.
 
 The budget includes the provider-visible request: system instructions, enabled tool definitions, attachment text or stored image transcription, and the selected conversation branch. Agora estimates those costs locally, then keeps the newest complete messages that fit. A complete tool-call round is never split.
 
 The context indicator in the chat bottom bar shows estimated usage. The estimate can differ from the provider's final token accounting because tokenizers and provider-side formatting vary.
 
-A conversation can override the default context window from its advanced settings.
+A window set in a conversation’s advanced settings takes priority. Otherwise, Agora uses the value saved in the model editor. Clear that field to restore automatic matching. If Agora does not recognize a remote model, it uses the current global setting. Local models use their configured context size.
 
 ## Visualize Context Roll-Out
 
@@ -20,8 +20,8 @@ Enable **Visualize Context Roll-Out** to dim messages that are outside the curre
 
 Context Compact summarizes older context into a durable Compact capsule while keeping recent messages verbatim. Original messages are not deleted.
 
-- **Automatic compact** starts before a send would overflow the active budget.
-- **Compact model** chooses a dedicated enabled model. Leave it on the current model to follow the conversation.
+- **Automatic compact** starts when estimated usage reaches the configured threshold (90% by default).
+- **Compact model** selects an enabled model for summaries. With **Preserve Context** on, Agora uses the conversation model.
 - **Recent messages to keep** preserves 0–20 recent messages verbatim after the Compact boundary.
 - **Compact prompt** controls the summary instructions.
 

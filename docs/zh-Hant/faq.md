@@ -10,7 +10,7 @@
 
 ## 支援哪些介面語言？ { #which-interface-languages-are-available }
 
-系統預設，以及英語、阿拉伯語、德語、西班牙語、法語、日語、韓語、巴西葡萄牙語、俄語、越南語、簡體中文和繁體中文。沒有維護翻譯時，網頁手冊會回退到英語。
+你可以沿用系統語言，也可以在**設定 → 語言**中選擇波蘭語等[支援的語言](language.md)。手冊中缺少譯文的頁面會顯示英文原文。
 
 ## 為什麼找不到模型？ { #why-is-a-model-missing }
 
@@ -26,8 +26,8 @@
 
 ## 所有版本都支援 Alpine 沙盒嗎？ { #are-local-models-available-in-every-build }
 
-F-Droid 版本提供本手冊介紹的本機沙盒功能。Google Play 版本不提供這項功能。
+支援。Google Play 和 F-Droid 版都支援本機模型，也都可以安裝 [Linux 沙盒](sandbox.md)。只有 F-Droid 版能將共用儲存空間掛載到沙盒中。
 
 ## 如何備份？ { #how-do-i-back-up-data }
 
-使用**設定 → 匯入與匯出**。`.agora` 是 ZIP 歸檔，可選擇類別並可選包含機密。詳見[匯入與匯出](import-export.md)。
+使用**設定 → 資料控制**。`.agora` 是 ZIP 歸檔，可選擇類別並可選包含機密。詳見[匯入與匯出](import-export.md)。
