@@ -24,6 +24,7 @@ import com.newoether.agora.speech.VoiceCallService
 import com.newoether.agora.api.util.tokens.FixedContextComposition
 import com.newoether.agora.tool.ToolProvider
 import com.newoether.agora.util.Constants
+import com.newoether.agora.util.GenerationWakeLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -158,6 +159,8 @@ class GenerationManager(
         requestTrace: com.newoether.agora.api.HttpClient.RequestTrace? = null,
     ): GenerationExecutionResult =
         com.newoether.agora.api.HttpClient.withStreamScope(streamScope, requestTrace) {
+        val wakeLock = GenerationWakeLock(context)
+        wakeLock.acquirePartial()
         // Bind every provider/tool stream opened by this generation to its coroutine-local
         // StreamScope. Parallel conversations therefore cannot overwrite one another's Stop
         // ownership, while child dispatcher hops inherit the same context element.
@@ -677,6 +680,7 @@ class GenerationManager(
                     "Error: ${e.localizedMessage?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName}"
             }
         } finally {
+            wakeLock.releaseAll()
             // Fence the asynchronous checkpoint lane before any terminal transaction. Without
             // this join, an older SENDING snapshot could finish after SUCCESS/STOPPED and revive
             // the exact UI state the terminal write just closed.
