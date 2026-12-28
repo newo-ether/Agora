@@ -10,7 +10,7 @@ Les paramètres secrets utilisent normalement une enveloppe AES-256-GCM soutenue
 
 ## Quelles langues d'interface sont disponibles ? { #which-interface-languages-are-available }
 
-Système par défaut plus anglais, arabe, allemand, espagnol, français, japonais, coréen, portugais brésilien, russe, vietnamien, chinois simplifié et chinois traditionnel. Le manuel Web peut revenir à l'anglais lorsqu'une traduction maintenue n'est pas disponible.
+Vous pouvez conserver la langue du système ou en choisir une autre dans **Paramètres → Langue**. La [liste des langues](language.md) comprend le polonais. Les pages sans traduction s’affichent en anglais.
 
 ## Pourquoi un modèle n’apparaît-il pas ? { #why-is-a-model-missing }
 
@@ -26,8 +26,8 @@ Uniquement lorsque le périphérique Conch a une clé API. Les requêtes Conch a
 
 ## Le bac à sable Alpine est-il disponible dans toutes les versions ? { #are-local-models-available-in-every-build }
 
-La disponibilité du bac à sable Alpine dépend de la version de l'application. La version distribuée via F-Droid inclut les fonctions du bac à sable de ce manuel. La version Google Play ne les inclut pas.
+Oui. Les versions de Google Play et de F-Droid prennent en charge les modèles locaux et le [bac à sable Linux](sandbox.md) facultatif. Seule la version de F-Droid permet de monter le stockage partagé dans le bac à sable.
 
 ## Comment sauvegarder des données ? { #how-do-i-back-up-data }
 
-Utilisez **Paramètres → Importation et exportation**. Le fichier `.agora` est une archive zip, avec des catégories sélectionnables et des secrets facultatifs. Voir [Importation et exportation](import-export.md).
+Utilisez **Paramètres → Contrôle des données**. Le fichier `.agora` est une archive zip, avec des catégories sélectionnables et des secrets facultatifs. Voir [Importation et exportation](import-export.md).

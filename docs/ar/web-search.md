@@ -6,9 +6,13 @@
 
 ## المزوّدون { #providers }
 
-يدعم Agora Brave و Kagi و Serper و Tavily و Exa و SearXNG و DuckDuckGo. تتطلب معظمها أوراق اعتماد ؛ يتطلب SearXNG عنوان URL للمثيل. يعمل DuckDuckGo و Exa بدون مفتاح API. بشكل افتراضي ، تحاول Agora استخراج النتائج من DuckDuckGo. تقدم Exa نقطة نهاية عامة لـ MCP لا تتطلب أي مفتاح.
+يدعم Agora Brave و Kagi و Serper و Tavily و Exa وDeepSeek وSearXNG و DuckDuckGo. تتطلب معظمها أوراق اعتماد ؛ يتطلب SearXNG عنوان URL للمثيل. يعمل DuckDuckGo و Exa بدون مفتاح API. بشكل افتراضي ، تحاول Agora استخراج النتائج من DuckDuckGo. تقدم Exa نقطة نهاية عامة لـ MCP لا تتطلب أي مفتاح.
 
 يتم تمكين البحث على الويب بشكل افتراضي. عدد النتائج الافتراضي هو 5 ويمكن تعيينه من 1 إلى 10.
+
+## DeepSeek { #deepseek }
+
+يتطلب البحث المستقل في DeepSeek [مفتاح API](https://platform.deepseek.com/api_keys). أدخل مفتاحًا خاصًا بالبحث أو فعّل **استخدام مفتاح DeepSeek المحفوظ** لاستخدام مفتاح مزوّد DeepSeek النشط. يبقى مفتاح البحث محفوظًا. إذا لم يعد مفتاح المزوّد متاحًا، عطّل الخيار للعودة إلى مفتاح البحث. لا يغني تسجيل الدخول إلى حساب DeepSeek عن مفتاح API.
 
 ## Exa { #exa }
 

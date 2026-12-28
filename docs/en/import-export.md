@@ -1,10 +1,10 @@
 # Import & Export
 
-Open **Settings → Import & Export** to move or back up Agora data.
+Open **Settings → Data Control** to transfer or back up Agora data.
 
 ## Agora Archives
 
-A `.agora` file is a versioned ZIP archive (currently format version 4). Depending on the selected categories it can contain:
+A `.agora` file is a versioned ZIP archive (currently format version 6). Depending on the selected categories it can contain:
 
 - conversations, runs, messages, Tasks, Loops, and related graph data;
 - attachments, tool media, and draft media;

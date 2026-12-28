@@ -2,7 +2,7 @@
 
 Open **Settings → Language** to choose the app interface language.
 
-Agora supports the system default plus:
+You can follow the system language or choose one of the following languages.
 
 - English
 - Arabic
@@ -11,6 +11,7 @@ Agora supports the system default plus:
 - French
 - Japanese
 - Korean
+- Polish
 - Brazilian Portuguese
 - Russian
 - Vietnamese
@@ -21,4 +22,4 @@ Changing the language updates Android-localized app resources. Some provider/mod
 
 ## Manual translations
 
-The manual is available in the same 12 languages as the app. If a page is missing a translation, the site displays the English version.
+The manual covers the same languages as the app. Pages without a translation open in English.

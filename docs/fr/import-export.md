@@ -1,10 +1,10 @@
 # Importation et exportation { #import-export }
 
-Ouvrez **Paramètres → Importation et exportation** pour déplacer ou sauvegarder des données Agora.
+Ouvrez **Paramètres → Contrôle des données** pour transférer ou sauvegarder vos données.
 
 ## Agora Archives { #agora-archives }
 
-Un fichier `.agora` est une archive zip versionnée (actuellement formater la version 4). Selon les catégories sélectionnées, il peut contenir :
+Un fichier `.agora` est une archive zip versionnée (actuellement format actuel, version 6). Selon les catégories sélectionnées, il peut contenir :
 
 - conversations, exécutions, messages, tâches, boucles et données de graphes associées ;
 - pièces jointes, médias d'outils et brouillon de médias ;

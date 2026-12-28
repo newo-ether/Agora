@@ -10,7 +10,7 @@ Secret settings normally use an AES-256-GCM envelope backed by the Android Keyst
 
 ## Which interface languages are available?
 
-System default plus English, Arabic, German, Spanish, French, Japanese, Korean, Brazilian Portuguese, Russian, Vietnamese, Simplified Chinese, and Traditional Chinese. The web manual may fall back to English when a maintained translation is unavailable.
+You can use the system language or choose a language in **Settings → Language**. The [language list](language.md) includes Polish. Pages without a translation open in English.
 
 ## Why is a model missing?
 
@@ -26,8 +26,8 @@ Only when the Conch device has an API key. Authenticated Conch requests use its 
 
 ## Is the Alpine sandbox available in every build? { #are-local-models-available-in-every-build }
 
-Yes. Both Google Play and F-Droid builds support local models and the optional [Linux sandbox](sandbox.md).
+Yes. Both Google Play and F-Droid builds support local models and the optional [Linux sandbox](sandbox.md). Only the F-Droid build lets you mount shared storage in the sandbox.
 
 ## How do I back up data?
 
-Use **Settings → Import & Export**. The `.agora` file is a ZIP archive, with selectable categories and optional secrets. See [Import & Export](import-export.md).
+Use **Settings → Data Control**. The `.agora` file is a ZIP archive, with selectable categories and optional secrets. See [Import & Export](import-export.md).

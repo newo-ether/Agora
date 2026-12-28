@@ -6,9 +6,13 @@ Nếu nhà cung cấp hỗ trợ dịch vụ tìm kiếm của riêng mình, b�
 
 ## Nhà cung cấp { #providers }
 
-Agora Hỗ trợ Brave, Kagi, Serper, Tavily, Exa, SearXNG, và DuckDuckGo. Hầu hết yêu cầu thông tin đăng nhập; SearXNG Yêu cầu URL cá thể. DuckDuckGo và EXA hoạt động mà không có khóa API. Theo mặc định, Agora cố gắng trích xuất kết quả từ DuckDuckGo. EXA cung cấp điểm cuối MCP công khai không yêu cầu khóa.
+Agora Hỗ trợ Brave, Kagi, Serper, Tavily, Exa, DeepSeek, SearXNG, và DuckDuckGo. Hầu hết yêu cầu thông tin đăng nhập; SearXNG Yêu cầu URL cá thể. DuckDuckGo và EXA hoạt động mà không có khóa API. Theo mặc định, Agora cố gắng trích xuất kết quả từ DuckDuckGo. EXA cung cấp điểm cuối MCP công khai không yêu cầu khóa.
 
 Tìm kiếm trên web được bật theo mặc định. Số kết quả mặc định là 5 và có thể được đặt từ 1–10.
+
+## DeepSeek { #deepseek }
+
+Dịch vụ tìm kiếm độc lập của DeepSeek cần [khóa API](https://platform.deepseek.com/api_keys). Nhập khóa riêng cho tìm kiếm hoặc bật **Dùng khóa DeepSeek đã lưu** để dùng khóa đang hoạt động của nhà cung cấp DeepSeek. Khóa riêng vẫn được lưu. Nếu khóa của nhà cung cấp không còn dùng được, hãy tắt tùy chọn này để dùng lại khóa riêng. Đăng nhập tài khoản DeepSeek không thay thế khóa API.
 
 ## Exa { #exa }
 

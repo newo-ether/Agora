@@ -10,7 +10,7 @@ Las configuraciones secretas normalmente usan un sobre AES-256-GCM respaldado po
 
 ## ¿Qué idiomas de interfaz están disponibles? { #which-interface-languages-are-available }
 
-Sistema predeterminado más inglés, árabe, alemán, español, francés, japonés, coreano, portugués brasileño, ruso, vietnamita, chino simplificado y chino tradicional. El manual web puede recurrir al inglés cuando una traducción mantenida no está disponible.
+Puedes usar el idioma del sistema o elegir otro en **Ajustes → Idioma**. La [lista de idiomas](language.md) incluye el polaco. Las páginas sin traducir se muestran en inglés.
 
 ## ¿Por qué no aparece un modelo? { #why-is-a-model-missing }
 
@@ -26,8 +26,8 @@ Solo cuando el dispositivo Conch tiene una clave API. Las solicitudes Conch aute
 
 ## ¿Todas las versiones incluyen el entorno aislado de Alpine? { #are-local-models-available-in-every-build }
 
-La disponibilidad de Alpine Sandbox depende de la versión de la aplicación. La versión distribuida a través de F-Droid incluye las características de Sandbox en este manual. La versión de Google Play no los incluye.
+Sí. Tanto la versión de Google Play como la de F-Droid admiten modelos locales y el [entorno aislado de Linux](sandbox.md) opcional. Solo la versión de F-Droid permite montar el almacenamiento compartido en este entorno.
 
 ## ¿Cómo hago una copia de seguridad de los datos? { #how-do-i-back-up-data }
 
-Usa **Ajustes → Importar y exportar**. El archivo `.agora` es un archivo zip, con categorías seleccionables y secretos opcionales. Consulte [Importar y exportar](import-export.md).
+Usa **Ajustes → Control de datos**. El archivo `.agora` es un archivo zip, con categorías seleccionables y secretos opcionales. Consulte [Importar y exportar](import-export.md).

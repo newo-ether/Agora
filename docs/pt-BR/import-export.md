@@ -1,10 +1,10 @@
 # Importar e exportar { #import-export }
 
-Abra **Configurações → Importar e exportar** para mover ou fazer backup dos dados do Agora.
+Abra **Configurações → Controle de dados** para transferir seus dados ou fazer uma cópia de segurança.
 
 ## Agora Arquivos { #agora-archives }
 
-Um arquivo `.agora` é um arquivo ZIP com versão (atualmente no formato versão 4). Dependendo das categorias selecionadas, ele pode conter:
+Um arquivo `.agora` é um arquivo ZIP com versão (atualmente no formato versão 6). Dependendo das categorias selecionadas, ele pode conter:
 
 - conversas, corridas, mensagens, tarefas, loops e dados de gráficos relacionados;
 - anexos, mídia de ferramentas e rascunho de mídia;

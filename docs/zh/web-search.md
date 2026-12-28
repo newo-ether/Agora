@@ -1,6 +1,6 @@
 # 网络搜索
 
-打开**设置 → 网络搜索**选择后端和结果数。
+打开**设置 → 网页搜索**选择后端和结果数。
 
 输入框菜单也会根据模型显示提供商托管的搜索。**OpenAI Search** 使用 Responses，支持 ChatGPT Account。**DeepSeek Search** 支持 DeepSeek 和 DeepSeek Account。**Google Search** 使用 Gemini 的搜索接地功能。带提供商标签的开关与通用的**网络搜索**工具分别控制。
 
@@ -10,7 +10,7 @@
 
 ## DeepSeek
 
-DeepSeek 使用其独立的搜索 API（`https://api.deepseek.com/v1/tools/search`），需要来自 [platform.deepseek.com](https://platform.deepseek.com/api_keys) 的 DeepSeek API 密钥。请在**设置 → 网络搜索**中填写该密钥；它与 DeepSeek 对话模型提供商凭据或 DeepSeek Account 登录相互独立。
+独立的 DeepSeek 搜索 API（`https://api.deepseek.com/v1/tools/search`）需要 [DeepSeek 平台](https://platform.deepseek.com/api_keys) 的密钥。可在**设置 → 网页搜索**中单独填写，也可开启**使用已保存的 DeepSeek 密钥**，复用 DeepSeek 提供商当前选中的密钥。开启后，单独填写的密钥会保留。若提供商密钥不可用，需关闭复用才能重新使用单独填写的密钥。仅登录 DeepSeek Account 无法代替 API 密钥。
 
 作为通用的网络搜索提供商，它适用于任意聊天模型。输入框菜单中的 **DeepSeek Search** 开关则是仅在 DeepSeek 模型上可用的提供商托管服务端工具。DeepSeek 按成功的搜索 API 请求计费；价格与查询运算符见 [DeepSeek 搜索与抓取指南](https://api-docs.deepseek.com/zh-cn/guides/search/)。
 

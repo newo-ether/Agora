@@ -4,13 +4,13 @@ As configurações de contexto controlam o quanto o histórico de conversas est�
 
 ## Janela de contexto { #context-window }
 
-**Janela de contexto padrão** é um orçamento simbólico, não uma contagem de mensagens. As predefinições disponíveis variam de **4K** a **1M** tokens; O padrão é **32K**.
+O limite global é medido em tokens. Os valores predefinidos vão de **4K** a **1M**. O valor inicial é **256K**.
 
 O orçamento inclui a solicitação do provedor: instruções do sistema, definições de ferramentas habilitadas, texto de anexo ou transcrição de imagem armazenada e o ramo de conversa selecionado. A Agora estima esses custos localmente e mantém as mensagens completas mais recentes que se encaixam. Uma rodada completa de chamadas de ferramentas nunca é dividida.
 
 O indicador de contexto na barra inferior do bate-papo mostra o uso estimado. A estimativa pode ser diferente da contabilidade final do provedor porque os tokenizadores e a formatação do lado do provedor variam.
 
-Uma conversa pode substituir a janela de contexto padrão de suas configurações avançadas.
+A janela definida nas configurações avançadas da conversa tem prioridade. Caso contrário, o Agora usa o valor salvo no editor do modelo. Limpe o campo para voltar à detecção automática. Se o modelo remoto não for reconhecido, vale a configuração global atual. Modelos locais usam o tamanho de contexto definido para eles.
 
 ## Visualize Roll-out de contexto { #visualize-context-roll-out }
 
@@ -20,8 +20,8 @@ Ative **Visualizar a expansão do contexto** para escurecer as mensagens que est
 
 Context Compact resume o contexto mais antigo em uma cápsula Compact durável, mantendo as mensagens recentes literalmente. As mensagens originais não são excluídas.
 
-- **Compactação automática** começa antes de um envio transbordar o orçamento ativo.
-- **Modelo de compactação** escolhe um modelo habilitado dedicado. Deixe-o no modelo atual para acompanhar a conversa.
+- A **compactação automática** começa quando o uso estimado atinge o limite configurado (90% por padrão).
+- Em **Modelo de compactação**, escolha um modelo ativo para criar resumos. Quando a preservação do contexto está ativada, o Agora usa o modelo da conversa.
 - **Mensagens recentes a manter** Conserva 0–20 mensagens recentes literalmente após o limite Compact.
 - **Prompt de compactação** Controla as instruções de resumo.
 

@@ -6,9 +6,13 @@
 
 ## 제공자 { #providers }
 
-Agora 용감한, 가기, 세르페르, 타빌리, Exa, SearXNG, DuckDuckGo를 지지한다. 대부분 자격 증명이 필요합니다. SearXNG에는 인스턴스 URL이 필요합니다. DuckDuckGo 및 Exa는 API 키 없이 작동합니다. 기본적으로 Agora는 DuckDuckGo에서 결과를 추출하려고 합니다. EXA는 키가 필요하지 않은 공용 MCP 엔드포인트를 제공합니다.
+Agora는 Brave, Kagi, Serper, Tavily, Exa, DeepSeek, SearXNG, DuckDuckGo를 지원합니다. 대부분 자격 증명이 필요합니다. SearXNG에는 인스턴스 URL이 필요합니다. DuckDuckGo 및 Exa는 API 키 없이 작동합니다. 기본적으로 Agora는 DuckDuckGo에서 결과를 추출하려고 합니다. EXA는 키가 필요하지 않은 공용 MCP 엔드포인트를 제공합니다.
 
 웹 검색은 기본적으로 활성화되어 있습니다. 기본 결과 카운트는 5이며 1-10에서 설정할 수 있습니다.
+
+## DeepSeek { #deepseek }
+
+DeepSeek 독립 검색에는 [API 키](https://platform.deepseek.com/api_keys)가 필요합니다. 검색 전용 키를 입력하거나 **저장된 DeepSeek 키 사용** 옵션을 켜서 DeepSeek 제공업체에서 활성화한 키를 사용하세요. 검색 전용 키는 그대로 저장됩니다. 제공업체 키를 사용할 수 없게 되면 옵션을 꺼서 검색 전용 키를 다시 사용할 수 있습니다. DeepSeek 계정 로그인만으로는 API 키를 대체할 수 없습니다.
 
 ## Exa { #exa }
 

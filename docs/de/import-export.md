@@ -1,36 +1,36 @@
 # Import und Export { #import-export }
 
-Öffnen Sie **Einstellungen → Import und Export**, um Agora-Daten zu verschieben oder zu sichern.
+Öffne **Einstellungen → Datenkontrolle**, um deine Daten zu übertragen oder zu sichern.
 
-## Agora Archive { #agora-archives }
+## Agora-Archive { #agora-archives }
 
-Eine `.agora`-Datei ist ein versioniertes ZIP-Archiv (derzeit Format 4). Abhängig von den ausgewählten Kategorien kann es enthalten:
+Eine `.agora`-Datei ist ein versioniertes ZIP-Archiv (derzeit Format 6). Du entscheidest, welche Daten das Archiv enthalten soll.
 
-- Konversationen, Läufe, Nachrichten, Aufgaben, Schleifen und zugehörige Graphdaten;
-- Anhänge, Werkzeugmedien und Entwurfsmedien;
-- aktives Gedächtnis, gespeicherte Erinnerungen und Fähigkeiten;
-- Systemaufforderungen;
-- Anwendungseinstellungen und eine importierte benutzerdefinierte Schriftart;
-- Provider-API-Schlüssel und andere Geheimnisse, nur wenn explizit ausgewählt.
+- Unterhaltungen, Ausführungen, Nachrichten, Aufgaben, Schleifen und ihre Verknüpfungen
+- Anhänge und Medien aus Werkzeugaufrufen und Entwürfen
+- Aktives Gedächtnis, gespeicherte Erinnerungen und Fähigkeiten
+- System-Prompts
+- App-Einstellungen und eine selbst importierte Schriftart
+- API-Schlüssel der Anbieter und andere Zugangsdaten, wenn du sie ausdrücklich auswählst
 
-!!! warning "Schützen Sie Archive, die Geheimnisse enthalten"
-    Enthaltene Geheimnisse werden unverschlüsselt im Archiv gespeichert. Speichern und übertragen Sie diese Datei so sorgfältig wie die ursprünglichen Anmeldeinformationen.
+!!! warning "Schütze Archive mit Zugangsdaten"
+    Zugangsdaten stehen unverschlüsselt im Archiv. Bewahre die Datei genauso sicher auf wie deine Zugangsdaten und schütze sie bei der Übertragung.
 
-Vor einem nativen Import lädt Agora eine Vorschau und listet die vorhandenen Kategorien auf. Wählen Sie **Zusammenführen**, **Ersetzen** oder **Überspringen** unabhängig für Gespräche, Speicher, Systemansagen, Einstellungen und API-Schlüssel. Eine Archivversion, die die installierte App nicht unterstützt, zeigt einen Fehler an und deaktiviert die Importbestätigung.
+Vor dem Import zeigt Agora die enthaltenen Kategorien in einer Vorschau. Für Unterhaltungen, Gedächtnis, System-Prompts, Einstellungen und API-Schlüssel kannst du jeweils **Zusammenführen**, **Ersetzen** oder **Überspringen** wählen. Unterstützt deine App die Archivversion nicht, erscheint eine Fehlermeldung und du kannst den Import nicht bestätigen.
 
-Native Vorschau-Laden, -Import und -Export Verwenden Sie Dialoge mit den Namen **Wird geladen…**, **Importieren…** und **Exportieren…**.
+Beim Öffnen der Vorschau, beim Import und beim Export zeigt Agora jeweils einen Fortschrittsdialog an.
 
-## ChatGPT und Claude Importe { #chatgpt-and-claude-imports }
+## Importe aus ChatGPT und Claude { #chatgpt-and-claude-imports }
 
-ChatGPT und Claude Export-ZIP-Dateien können direkt importiert werden. Vorschau des Exports und wählen Sie die zu importierenden Konversationen aus.
+Du kannst die ZIP-Dateien aus ChatGPT und Claude direkt importieren. Wähle in der Vorschau die gewünschten Unterhaltungen aus.
 
-- **Zusammenführen** Hält andere vorhandene Gespräche und importiert die ausgewählten Konversationen.
-- **Ersetzen** Löscht alle vorhandenen Konversationen und behält nur die ausgewählten importierten Konversationen bei. Agora zeigt eine zweite destruktive Bestätigung, bevor sie beginnt.
+- Mit **Zusammenführen** fügst du die ausgewählten Unterhaltungen hinzu und behältst die anderen vorhandenen Unterhaltungen.
+- Mit **Ersetzen** löschst du alle vorhandenen Unterhaltungen. Nur die ausgewählten importierten Unterhaltungen bleiben erhalten. Agora bittet dich vorher um eine zweite Bestätigung.
 
-Diese Importe verwenden einen nicht stornierbaren prozentualen, prozentualen linearen Fortschrittsdialog. Claude-Anhangsdatensätze können abhängig vom Quellexport Metadaten ohne die ursprünglichen Anhangsbytes enthalten.
+Ein Balken zeigt den Fortschritt in Prozent. Ein laufender Import lässt sich nicht abbrechen. Bei Anhängen aus Claude enthält der Export manchmal nur die Metadaten, ohne die eigentlichen Dateien.
 
 ## Automatische Sicherung { #automatic-backup }
 
-WorkManager kann regelmäßige Sicherungen mit einem ausgewählten Ziel, Zeitplan, Kategoriensatz und Aufbewahrungsrichtlinie erstellen. Android-Hintergrundplanung ist die beste Leistung; Batterierichtlinien und Speicherzugriff können das Timing beeinflussen.
+Für automatische Sicherungen wählst du Ziel, Zeitplan, Kategorien und Aufbewahrungsdauer. Android plant die Sicherungen mit WorkManager. Je nach Energiespareinstellungen und Speicherzugriff kann sich der Zeitpunkt verschieben.
 
 Siehe [Datenschutz und Sicherheit](privacy.md).

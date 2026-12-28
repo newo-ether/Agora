@@ -1,8 +1,8 @@
 # Sprache { #language }
 
-Öffnen Sie **Einstellungen → Sprache**, um die Sprache der App-Oberfläche auszuwählen.
+Öffne **Einstellungen → Sprache**, um die Sprache der App auszuwählen.
 
-Agora unterstützt die Systemstandard-Plus:
+Du kannst die Systemsprache übernehmen oder eine der folgenden Sprachen auswählen.
 
 - Englisch
 - Arabisch
@@ -11,14 +11,15 @@ Agora unterstützt die Systemstandard-Plus:
 - Französisch
 - Japanisch
 - Koreanisch
+- Polnisch
 - Portugiesisch (Brasilien)
 - Russisch
 - Vietnamesisch
 - Chinesisch (Vereinfacht)
 - Chinesisch (Traditionell)
 
-Wenn Sie die Sprache ändern, lädt Android die App-Ressourcen in der gewählten Sprache. Einige Anbieter- / Modellnamen und modellgenerierte Texte bleiben in ihrer Originalsprache.
+Wenn du die Sprache änderst, lädt Android die App-Texte in der gewählten Sprache. Namen von Anbietern und Modellen sowie bereits erzeugte Texte bleiben in der Originalsprache.
 
 ## Übersetzungen des Handbuchs { #manual-translations }
 
-Das Handbuch ist in denselben 12 Sprachen wie die App verfügbar. Fehlt eine Übersetzung, wird die englische Seite angezeigt.
+Das Handbuch ist in denselben Sprachen wie die App verfügbar. Fehlt eine Übersetzung, wird die englische Seite angezeigt.

@@ -2,7 +2,7 @@
 
 Abra **Ajustes → Idioma** para elegir el idioma de la interfaz de la aplicación.
 
-Agora admite el sistema predeterminado más:
+Puedes usar el idioma del sistema o elegir uno de los siguientes.
 
 - inglés
 - árabe
@@ -11,6 +11,7 @@ Agora admite el sistema predeterminado más:
 - francés
 - japonés
 - coreano
+- polaco
 - portugués (Brasil)
 - ruso
 - vietnamita
@@ -21,4 +22,4 @@ Al cambiar el idioma, Android carga los recursos de la aplicación en ese idioma
 
 ## Traducciones del manual { #manual-translations }
 
-El manual está disponible en los mismos 12 idiomas que la aplicación. Si falta la traducción de una página, se muestra la versión en inglés.
+El manual está disponible en los mismos idiomas que la aplicación. Si falta la traducción de una página, se muestra la versión en inglés.

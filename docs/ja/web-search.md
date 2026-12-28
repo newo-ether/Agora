@@ -6,9 +6,13 @@
 
 ## プロバイダー { #providers }
 
-Agoraブレイブ、カギ、セルパー、タヴィリー、Exa、SearXNG、DuckDuckGoをサポートします。ほとんどの場合、資格情報が必要です。 SearXNG インスタンス URL が必要です。DuckDuckGo と EXA は API キーなしで動作します。 デフォルトでは、Agora は DuckDuckGo から結果を抽出しようとします。 EXA は、キーを必要としないパブリック MCP エンドポイントを提供します。
+Agora は Brave、Kagi、Serper、Tavily、Exa、DeepSeek、SearXNG、DuckDuckGoをサポートします。ほとんどの場合、資格情報が必要です。 SearXNG インスタンス URL が必要です。DuckDuckGo と EXA は API キーなしで動作します。 デフォルトでは、Agora は DuckDuckGo から結果を抽出しようとします。 EXA は、キーを必要としないパブリック MCP エンドポイントを提供します。
 
 Web 検索はデフォルトで有効になっています。デフォルトの結果カウントは 5 で、1 ～ 10 の範囲で設定できます。
+
+## DeepSeek { #deepseek }
+
+DeepSeek の独立した検索には [API キー](https://platform.deepseek.com/api_keys) が必要です。検索用のキーを入力するか、**保存済みの DeepSeek キーを使用** をオンにしてプロバイダーの有効なキーを使います。検索用のキーは保存されたままです。プロバイダーのキーが利用できなくなった場合は、この設定をオフにすると検索用のキーに戻せます。DeepSeek Account にログインするだけでは API キーの代わりになりません。
 
 ## Exa { #exa }
 

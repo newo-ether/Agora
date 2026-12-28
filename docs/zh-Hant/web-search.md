@@ -6,9 +6,13 @@
 
 ## 搜尋服務商 { #providers }
 
-支援 Brave、Kagi、Serper、Tavily、Exa、SearXNG 與 DuckDuckGo。多數服務需要認證資訊；SearXNG 需要執行個體 URL。DuckDuckGo 與 Exa 不需要 API Key：DuckDuckGo 是預設的盡力而為抓取，Exa 走公開的 MCP 端點。
+支援 Brave、Kagi、Serper、Tavily、Exa、DeepSeek、SearXNG 與 DuckDuckGo。多數服務需要認證資訊；SearXNG 需要執行個體 URL。DuckDuckGo 與 Exa 不需要 API Key：DuckDuckGo 是預設的盡力而為抓取，Exa 走公開的 MCP 端點。
 
 網頁搜尋預設開啟，結果數預設 5，可設定 1–10。
+
+## DeepSeek { #deepseek }
+
+DeepSeek 獨立搜尋需要 [API 金鑰](https://platform.deepseek.com/api_keys)。你可以另行輸入搜尋金鑰，或開啟**使用已儲存的 DeepSeek 金鑰**，使用 DeepSeek 服務商目前選用的金鑰。原先的搜尋金鑰會保留。若服務商金鑰無法使用，請關閉此選項以切回搜尋金鑰。僅登入 DeepSeek Account 無法取代 API 金鑰。
 
 ## Exa { #exa }
 

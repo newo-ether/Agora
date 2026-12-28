@@ -12,7 +12,7 @@ Web search is enabled by default. The default result count is 5 and can be set f
 
 ## DeepSeek
 
-DeepSeek uses DeepSeek's standalone Search API (`https://api.deepseek.com/v1/tools/search`) and requires a DeepSeek API key from [platform.deepseek.com](https://platform.deepseek.com/api_keys). Enter that key under **Settings → Web Search**; it is separate from any DeepSeek model-provider credential or DeepSeek Account sign-in.
+The standalone DeepSeek Search API (`https://api.deepseek.com/v1/tools/search`) needs a key from [platform.deepseek.com](https://platform.deepseek.com/api_keys). Enter a separate key in **Settings → Web Search** or turn on **Use saved DeepSeek key** to use the active DeepSeek provider key. The separate key stays saved. If the provider key becomes unavailable, turn off reuse to use the separate key. Signing in to DeepSeek Account does not supply an API key.
 
 Because this is a generic Web Search provider, it works with any chat model. The composer's **DeepSeek Search** switch is a separate provider-hosted server tool available only on DeepSeek models. DeepSeek bills successful Search API requests; see [DeepSeek's Search & Fetch guide](https://api-docs.deepseek.com/guides/search/) for pricing and query operators.
 

@@ -1,40 +1,40 @@
 # Kontext { #context }
 
-Kontexteinstellungen steuern, wie viel Konversationsverlauf für jede Generation verfügbar ist und was Agora tut, wenn sich dieser Verlauf dem konfigurierten Token-Budget nähert.
+In den Kontexteinstellungen legst du fest, wie viel vom Gesprächsverlauf das Modell bei jeder Antwort sieht und was passiert, wenn das Token-Budget knapp wird.
 
 ## Kontextfenster { #context-window }
 
-**Standard-Kontextfenster** ist ein Token-Budget, keine Nachrichtenanzahl. Die verfügbaren Presets reichen von **4K** bis **1M** Token; Der Standardwert ist **32K**.
+Das globale Token-Budget reicht in voreingestellten Schritten von **4K** bis **1M**. Bei einer Neuinstallation sind **256K** voreingestellt.
 
-Das Budget enthält die vom Anbieter sichtbare Anfrage: Systemanweisungen, aktivierte Werkzeugdefinitionen, Anhangstext oder gespeicherte Bildtranskription und den ausgewählten Konversationszweig. Agora schätzt diese Kosten lokal und hält dann die neuesten vollständigen Nachrichten, die passen. Eine vollständige Tool-Call-Runde wird niemals aufgeteilt.
+Zum Budget zählt alles, was beim Anbieter ankommt. Dazu gehören Systemanweisungen, Definitionen der aktivierten Werkzeuge, Texte aus Anhängen, gespeicherte Bildbeschreibungen und der ausgewählte Gesprächszweig. Agora schätzt den Umfang lokal und nimmt so viele der neuesten vollständigen Nachrichten auf, wie ins Budget passen. Werkzeugaufrufe und die zugehörigen Ergebnisse bleiben zusammen.
 
-Die Kontextanzeige in der unteren Leiste des Chats zeigt die geschätzte Nutzung an. Die Schätzung kann von der endgültigen Token-Buchhaltung des Anbieters abweichen, da Tokenizer und anbieterseitige Formatierungen unterschiedlich sind.
+Die Kontextanzeige unten im Chat zeigt die geschätzte Auslastung an. Der Anbieter kann durch eine andere Formatierung oder Zählweise auf eine andere Anzahl von Tokens kommen.
 
-Eine Konversation kann das Standardkontextfenster aus den erweiterten Einstellungen überschreiben.
+Wenn du in den erweiterten Einstellungen der Unterhaltung ein Kontextfenster festlegst, hat dieser Wert Vorrang. Ansonsten gilt der Wert aus dem Modelleditor. Leere dort das Feld, um die automatische Erkennung wiederherzustellen. Erkennt Agora das Modell des Anbieters nicht, gilt der aktuelle globale Wert. Lokale Modelle verwenden ihre eigene Kontextgröße.
 
-## Visualisieren Sie den Kontext-Roll-out { #visualize-context-roll-out }
+## Nachrichten außerhalb des Kontextfensters { #visualize-context-roll-out }
 
-Aktivieren Sie **Kontext-Roll-out visualisieren**, um Nachrichten außerhalb des aktuellen Anbieters sichtbar zu dimmen. Die Nachrichten bleiben im Gespräch und können nach dem Wechseln oder der Erhöhung des Budgets wieder für das Modell sichtbar werden.
+Aktiviere **Kontext-Roll-out visualisieren**, damit Nachrichten außerhalb des aktuellen Kontextfensters blasser erscheinen. Diese Nachrichten bleiben in der Unterhaltung. Wenn du das Modell wechselst oder das Budget erhöhst, kann das Modell sie wieder sehen.
 
-## Kontext Compact { #context-compact }
+## Kontextkomprimierung { #context-compact }
 
-Kontext Compact fasst ältere Kontexte in einer dauerhaften Compact Kapsel zusammen, während die aktuellen Nachrichten wörtlich gehalten werden. Originalnachrichten werden nicht gelöscht.
+Agora speichert eine Zusammenfassung älterer Nachrichten. Die jüngsten Nachrichten bleiben im Wortlaut erhalten. Die Originalnachrichten werden dabei nicht gelöscht.
 
-- **Automatische Komprimierung** beginnt, bevor ein Senden das aktive Budget überschreitet.
-- **Komprimierungsmodell** Wählt ein dediziertes aktiviertes Modell. Lassen Sie es auf dem aktuellen Modell, um das Gespräch zu verfolgen.
-- **Zu behaltende letzte Nachrichten** Bewahrt 0–20 aktuelle Nachrichten wörtlich nach der Compact Grenze.
-- **Komprimierungsanweisung** Steuert die zusammenfassenden Anweisungen.
+- Die **automatische Komprimierung** startet, wenn die geschätzte Auslastung den eingestellten Schwellenwert erreicht (standardmäßig 90 %).
+- Als **Komprimierungsmodell** kannst du ein aktiviertes Modell für Zusammenfassungen auswählen. Ist **Kontext beibehalten** aktiviert, verwendet Agora das Modell der Unterhaltung.
+- Mit **Zu behaltende letzte Nachrichten** legst du fest, wie viele der jüngsten Nachrichten im Wortlaut erhalten bleiben (0–20).
+- Mit der **Komprimierungsanweisung** bestimmst du, wie das Modell die Zusammenfassung schreibt.
 
-Sie können auch die Kontextanzeige in der unteren Leiste des Chats öffnen und **Kontext komprimieren** auswählen. Wenn Sie Compact manuell ausführen, können Sie die normalen Antwortsteuerelemente verwenden. Wenn das Nachrichtenfeld leer ist, wird die Schaltfläche Stopp angezeigt. Sie können Text und Anhänge nach kompakten Fertigstellungen versenden.
+Tippe zum manuellen Start auf die Kontextanzeige unten im Chat und wähle **Kontext komprimieren**. Wie bei einer normalen Antwort siehst du bei leerem Eingabefeld die Stopp-Schaltfläche. Sendest du währenddessen Text oder Anhänge, kommen sie in die Warteschlange und werden nach der Komprimierung verarbeitet.
 
-## Compact-Kapseln { #compact-capsules }
+## Gespeicherte Zusammenfassungen { #compact-capsules }
 
-Tippen Sie auf eine Compact-Kapsel, um ihre Zusammenfassung zu lesen. Das Überlaufmenü kann die Kapsel neu verdichten oder löschen.
+Tippe auf die Komprimierungsnachricht, um die Zusammenfassung zu lesen. Im Menü kannst du sie neu erstellen oder löschen.
 
-Das Löschen einer Compact-Kapsel entfernt nur diese Zusammenfassungsgrenze und verbindet den umgebenden Zweig erneut. Es werden die ursprünglichen Gesprächsnachrichten nicht gelöscht.
+Wenn du die Zusammenfassung löschst, verbindet Agora die Teile des Gesprächszweigs wieder. Die ursprünglichen Nachrichten bleiben erhalten.
 
 !!! tip "Tipp"
-    Verwenden Sie ein kleineres Budget, um die Anforderungsgröße zu reduzieren, oder verwenden Sie Compact, wenn eine lange Unterhaltung einen wichtigen früheren Zustand beibehalten muss, ohne jede alte Nachricht wörtlich zu senden.
+    Mit einem kleineren Budget verringerst du den Umfang der Anfragen. Wenn in einer langen Unterhaltung wichtige frühe Informationen erhalten bleiben sollen, kannst du sie komprimieren.
 
 !!! note "Hinweis"
-    Compact ist eine generierte Zusammenfassung. Überprüfen Sie wichtige Fakten in der Kapsel, bevor Sie sich für die lange Arbeit darauf verlassen.
+    Das Modell erstellt die Zusammenfassung automatisch. Prüfe wichtige Fakten, bevor du dich darauf verlässt.

@@ -1,23 +1,27 @@
 # Websuche { #web-search }
 
-Öffnen Sie **Einstellungen → Websuche**, um ein Such-Back-End und Ergebnisanzahl auszuwählen.
+Unter **Einstellungen → Websuche** wählst du den Suchdienst und die Anzahl der Ergebnisse aus.
 
-Unterstützt der Provider einen eigenen Suchdienst, können Sie ihn auch über das Feld Message verwenden. **OpenAI-Suche** Verwendet Antworten, einschließlich ChatGPT Konto. **DeepSeek-Suche** steht für DeepSeek und DeepSeek Account zur Verfügung. **Google-Suche** Verwendet Gemini-Erdung. Jeder beschriftete Schalter steuert die Suche dieses Anbieters getrennt vom allgemeinen **Websuche**-Tool.
+Einige Anbieter bieten eine eigene Suche an, die du im Eingabefeld aktivieren kannst. **OpenAI-Suche** verwendet die Responses API und funktioniert auch mit einem ChatGPT-Konto. **DeepSeek-Suche** steht für DeepSeek und DeepSeek Account zur Verfügung. **Google-Suche** nutzt die Google-Suche von Gemini. Die Schalter wirken unabhängig voneinander und vom allgemeinen Werkzeug **Websuche**.
 
 ## Anbieter { #providers }
 
-Agora Unterstützt Brave, Kagi, Serper, Tavily, Exa, SearXNG und DuckDuckGo. Die meisten erfordern Anmeldeinformationen; SearXNG erfordert die Instanz-URL. DuckDuckGo und EXA arbeiten ohne API-Schlüssel. Standardmäßig versucht Agora, Ergebnisse von DuckDuckGo zu extrahieren. EXA bietet einen öffentlichen MCP-Endpunkt, der keinen Schlüssel erfordert.
+Agora unterstützt Brave, Kagi, Serper, Tavily, Exa, DeepSeek, SearXNG und DuckDuckGo. Die meisten Dienste benötigen Zugangsdaten. Für SearXNG gibst du die URL der Instanz an. DuckDuckGo und Exa funktionieren auch ohne API-Schlüssel. Standardmäßig liest Agora die Ergebnisse von DuckDuckGo aus, soweit sie verfügbar sind. Exa bietet einen öffentlichen MCP-Endpunkt ohne Schlüssel an.
 
-Die Websuche ist standardmäßig aktiviert. Die Standardergebnisanzahl ist 5 und kann von 1–10 eingestellt werden.
+Die Websuche ist standardmäßig aktiviert. Du kannst 1 bis 10 Ergebnisse auswählen. Voreingestellt sind 5.
+
+## DeepSeek { #deepseek }
+
+Die eigenständige DeepSeek-Suche benötigt einen [API-Schlüssel](https://platform.deepseek.com/api_keys). Gib einen eigenen Suchschlüssel ein oder aktiviere **Gespeicherten DeepSeek-Schlüssel verwenden**, um den aktiven Schlüssel des DeepSeek-Anbieters zu nutzen. Der eigene Suchschlüssel bleibt gespeichert. Ist der Anbieterschlüssel nicht verfügbar, schalte die Wiederverwendung aus, um den Suchschlüssel zu nutzen. Eine Anmeldung bei DeepSeek Account ersetzt den API-Schlüssel nicht.
 
 ## Exa { #exa }
 
 Exa ist eine neuronale Such-API, die Seiten-Highlights anstelle von einfachen Snippets zurückgibt. Die Abfrage wird sowohl als Suchtext als auch als Zielobjekt gesendet, und die Highlights jedes Ergebnisses werden zur Beschreibung, die das Modell sieht.
 
-- **Ohne Schlüssel.** Suchanfragen gehen zu Exa Public MCP Endpunkt (`https://mcp.exa.ai/mcp`) als `web_search_exa`-Werkzeugaufruf, der keine Anmeldeinformationen benötigt. Der Endpunkt antwortet als Ereignisstream, dessen Textblock `Title:`, `URL:`, `Published:`, `Author:` und `Highlights:` für jedes Ergebnis durch `---` getrennt auflistet.
-- **Mit Schlüssel.** Ein Schlüssel von [dashboard.exa.ai](https://dashboard.exa.ai) schaltet diesen Anbieter mit `x-api-key` auf den abgerechneten REST-Endpunkt (`https://api.exa.ai/search`) und fordert `highlights` Inhalte direkt als JSON an.
+- **Ohne Schlüssel** sendet Agora die Anfrage als Werkzeugaufruf `web_search_exa` an den öffentlichen MCP-Endpunkt von Exa (`https://mcp.exa.ai/mcp`). Der Endpunkt liefert einen Ereignisstrom. Im Textblock stehen für jedes Ergebnis `Title:`, `URL:`, `Published:`, `Author:` und `Highlights:`. Die Ergebnisse sind durch `---` getrennt.
+- **Mit Schlüssel** von [dashboard.exa.ai](https://dashboard.exa.ai) nutzt Agora den kostenpflichtigen REST-Endpunkt (`https://api.exa.ai/search`). Die Anfrage enthält den Schlüssel im Header `x-api-key` und fordert `highlights` direkt als JSON an.
 
-Beide Pfade begrenzen die Ergebnisse auf die konfigurierte Zählung lokal.
+In beiden Fällen begrenzt Agora die Anzahl der Ergebnisse lokal auf den eingestellten Wert.
 
 ## Datenfluss { #data-flow }
 

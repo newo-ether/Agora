@@ -2,7 +2,7 @@
 
 Ouvrez **Paramètres → Langue** pour choisir la langue de l'interface de l'application.
 
-Agora prend en charge le système par défaut Plus :
+Vous pouvez utiliser la langue du système ou choisir l’une des langues suivantes.
 
 - anglais
 - arabe
@@ -11,6 +11,7 @@ Agora prend en charge le système par défaut Plus :
 - français
 - japonais
 - coréen
+- polonais
 - portugais (Brésil)
 - russe
 - vietnamien
@@ -21,4 +22,4 @@ Lorsque vous changez de langue, Android charge les ressources de l’application
 
 ## Traductions du manuel { #manual-translations }
 
-Le manuel est disponible dans les 12 langues de l’application. Si une page n’est pas encore traduite, sa version anglaise s’affiche.
+Le manuel est disponible dans les mêmes langues que l’application. Si une page n’est pas encore traduite, sa version anglaise s’affiche.

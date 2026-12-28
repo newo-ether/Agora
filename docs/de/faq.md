@@ -2,32 +2,32 @@
 
 ## Leitet Agora Chat-Anfragen über einen eigenen Server weiter? { #does-agora-operate-a-chat-relay }
 
-Nein Konversationen werden lokal gespeichert und Chat-Anfragen gehen vom Gerät zum von Ihnen konfigurierten Anbieter oder Endpunkt. Agora führt weitere optionale Netzwerkzugriffe aus, etwa für Updateprüfungen, ausdrücklich übermittelte Bewertungen oder Absturzberichte, die Websuche, MCP, Embeddings, Bilddienste und die Remote-Shell. Siehe [Datenschutz und Sicherheit](privacy.md).
+Nein. Agora speichert Unterhaltungen lokal und sendet Chat-Anfragen direkt von deinem Gerät an den gewählten Anbieter oder Endpunkt. Weitere Verbindungen entstehen etwa durch die Updateprüfung, ausdrücklich übermittelte Bewertungen oder Absturzberichte, Websuche, MCP, Embeddings, Bilddienste und die Remote-Shell. Siehe [Datenschutz und Sicherheit](privacy.md).
 
 ## Wo werden API-Schlüssel gespeichert? { #where-are-api-keys-stored }
 
-Geheime Einstellungen verwenden normalerweise einen AES-256-GCM-Umschlag, der vom Android-Keystore unterstützt wird. Legacy-Werte werden als Klartext akzeptiert, und Verschlüsselungsfehler greifen absichtlich wieder in den Klartext zurück, anstatt den Wert zu verlieren. Wenn Sie Geheimnisse in ein Backup aufnehmen, sind sie auch in diesem Archiv unverschlüsselt. Schützen Sie das Gerät und die Datei entsprechend.
+Agora verschlüsselt Zugangsdaten normalerweise mit AES-256-GCM und verwendet dazu den Android Keystore. Die App kann ältere Werte im Klartext lesen. Schlägt die Verschlüsselung fehl, speichert sie den Wert im Klartext, damit er erhalten bleibt. Auch in Sicherungen liegen ausgewählte Zugangsdaten unverschlüsselt vor. Schütze deshalb dein Gerät und die Sicherungsdatei.
 
 ## Welche Schnittstellensprachen sind verfügbar? { #which-interface-languages-are-available }
 
-Systemstandard plus Englisch, Arabisch, Deutsch, Spanisch, Französisch, Japanisch, Koreanisch, brasilianisches Portugiesisch, Russisch, Vietnamesisch, vereinfachtes Chinesisch und traditionelles Chinesisch. Das Webhandbuch kann auf Englisch zurückgreifen, wenn eine gepflegte Übersetzung nicht verfügbar ist.
+Unter **Einstellungen → Sprache** kannst du die Systemsprache übernehmen oder eine [Sprache auswählen](language.md), darunter auch Polnisch. Fehlt eine Übersetzung im Handbuch, öffnet sich die englische Seite.
 
 ## Warum wird ein Modell nicht angezeigt? { #why-is-a-model-missing }
 
-Öffnen Sie **Einstellungen → Modelle**, synchronisieren Sie Anbieter und aktivieren Sie das Modell. Benutzerdefinierte Modelle können auch manuell hinzugefügt werden. Anmeldeinformationen und Basis-URLs müssen gültig sein.
+Öffne **Einstellungen → Modelle**, synchronisiere die Anbieter und aktiviere das Modell. Eigene Modelle kannst du auch manuell hinzufügen. Prüfe dabei die Zugangsdaten und die Basis-URL.
 
-## Wie wirkt sich Compact auf den Gesprächsverlauf aus? { #how-does-compact-affect-my-history }
+## Wie wirkt sich die Komprimierung auf den Verlauf aus? { #how-does-compact-affect-my-history }
 
-Compact markiert, bis wohin die Unterhaltung zusammengefasst wurde. Die ursprünglichen Nachrichten bleiben erhalten. Während der Erstellung landen neue Nachrichten wie bei jeder anderen Generierung in der Warteschlange. Wenn Sie die Kapsel löschen, wird die vorherige Grenze wiederhergestellt und der Gesprächsinhalt bleibt erhalten. Siehe [Kontext](context.md).
+Agora markiert, bis wohin die Unterhaltung zusammengefasst wurde. Die ursprünglichen Nachrichten bleiben erhalten. Während der Komprimierung kommen neue Nachrichten in die Warteschlange. Löschst du die Zusammenfassung, gilt wieder die vorherige Grenze. Siehe [Kontext](context.md).
 
 ## Nutzt Conch immer eine Ende-zu-Ende-Verschlüsselung? { #is-conch-always-end-to-end-encrypted }
 
-Nur wenn das Conch-Gerät einen API-Schlüssel hat. Authentifizierte Conch-Anforderungen verwenden den signierten Schlüsselaustausch und das verschlüsselte Anforderungsprotokoll. Ein leerer Schlüsselserver akzeptiert Plain JSON auf der Anwendungsebene und stützt sich nur auf HTTPS, wenn seine URL HTTPS verwendet. Siehe [Remote-Shell (Conch)](shell.md).
+Nur wenn du für das Conch-Gerät einen API-Schlüssel eingerichtet hast. Dann nutzt Conch einen signierten Schlüsselaustausch und verschlüsselt die Anfragen. Ohne API-Schlüssel überträgt Conch die Daten als unverschlüsseltes JSON. Dann schützt nur HTTPS die Übertragung, sofern du eine HTTPS-Adresse verwendest. Siehe [Remote-Shell (Conch)](shell.md).
 
 ## Ist die Alpine-Sandbox in allen Versionen verfügbar? { #are-local-models-available-in-every-build }
 
-Die Verfügbarkeit der Alpine Sandbox hängt von der Version der App ab. Die über F-Droid verteilte Version enthält die Sandbox-Funktionen in diesem Handbuch. Die Google Play-Version enthält sie nicht.
+Ja. Die Versionen von Google Play und F-Droid unterstützen lokale Modelle und die optionale [Linux-Sandbox](sandbox.md). Nur mit der F-Droid-Version kannst du den gemeinsam genutzten Speicher in die Sandbox einbinden.
 
 ## Wie sichere ich Daten? { #how-do-i-back-up-data }
 
-Verwenden Sie **Einstellungen → Import und Export**. Die `.agora`-Datei ist ein Zip-Archiv mit auswählbaren Kategorien und optionalen Geheimnissen. Siehe [Import und Export](import-export.md).
+Öffne **Einstellungen → Datenkontrolle** und wähle den Export. Du bestimmst, welche Kategorien und Zugangsdaten das ZIP-Archiv mit der Endung `.agora` enthält. Siehe [Import und Export](import-export.md).
