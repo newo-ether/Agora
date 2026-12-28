@@ -267,7 +267,9 @@ private class StreamableHttpMcpTransport(
 
     override fun close() {
         closed = true
-        activeCalls.toList().forEach(Call::cancel)
+        // A callback can remove the last call between toList's size check and next().
+        // The concurrent iterator itself tolerates removals during cancellation.
+        for (call in activeCalls) call.cancel()
         activeCalls.clear()
     }
 }
@@ -415,7 +417,7 @@ private class LegacySseMcpTransport(
         }
         toCancel?.call?.cancel()
         toCancel?.job?.cancel()
-        activePostCalls.toList().forEach(Call::cancel)
+        for (call in activePostCalls) call.cancel()
         activePostCalls.clear()
         pending.forEach { it.cancel(CancellationException("MCP transport closed")) }
         scope.cancel()
