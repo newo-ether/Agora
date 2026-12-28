@@ -4,7 +4,20 @@ import android.content.Context
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import kotlinx.coroutines.delay
+
+// Without an accessible PCI device list libpci can terminate its caller, including
+// Chromium's GPU process. Report an empty list only when the host cannot provide one.
+internal fun pciDeviceListFallback(devices: File = File("/proc/bus/pci/devices")): String? =
+    if (devices.isFile && devices.canRead()) null else "--bind=/dev/null:/proc/bus/pci/devices"
+
+private fun File.guestDirectory(name: String): File = File(this, name).apply {
+    check(mkdir() || Files.isDirectory(toPath(), LinkOption.NOFOLLOW_LINKS)) {
+        "Expected a sandbox directory at $absolutePath"
+    }
+}
 
 /** The caller owns the shared rootfs mutation lock. */
 internal class ProotProcessRunner(
@@ -22,12 +35,18 @@ internal class ProotProcessRunner(
         val talloc = File(tallocDir, "libtalloc.so.2")
         val source = File(libraryDir, "libtalloc.so")
         if (!talloc.exists() && source.exists()) source.copyTo(talloc)
-        val tmpDir = File(rootfsDir, "tmp").apply { mkdirs() }
+        check(Files.isDirectory(rootfsDir.toPath(), LinkOption.NOFOLLOW_LINKS)) { "Invalid sandbox rootfs" }
+        val tmpDir = rootfsDir.guestDirectory("tmp")
+        // Android's /dev has no writable /dev/shm. Share the same private directory
+        // across jobs for this distro. A running job may still own files in it.
+        val shmDir = rootfsDir.guestDirectory("dev").guestDirectory("shm")
         val arguments = mutableListOf(
             "$libraryDir/libproot_exec.so", "--rootfs=${rootfsDir.absolutePath}",
             "--bind=/dev", "--bind=/proc", "--bind=/sys", "--bind=/dev/urandom:/dev/random",
+            "--bind=${shmDir.absolutePath}:/dev/shm",
             "--bind=${homeMountDir.absolutePath}:$home",
         )
+        pciDeviceListFallback()?.let { arguments += it }
         sharedStorageHostDir()?.let { arguments += "--bind=${it.absolutePath}:/mnt/shared" }
         arguments += listOf("-w", workdir.ifBlank { home }, "-0", "--link2symlink", "--kill-on-exit", "-L",
             "/bin/sh", "-c", command)

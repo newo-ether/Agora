@@ -65,6 +65,8 @@ For this example, add both machines as [Conch](https://github.com/newo-ether/con
 | **SSH** | Run commands and work with remote files using a password or private key. Verify and pin the host key. Durable jobs and `file_transfer` require a different target. |
 | **[Local Sandbox](https://newo-ether.github.io/Agora/sandbox/)** | Run Linux tools on the phone in a PRoot environment. Choose Alpine, Debian or Ubuntu. Each distribution keeps its own packages and files. |
 
+**Local Sandbox compatibility.** PRoot runs Linux programs on the Android kernel. Commands that need real root privileges, kernel modules or a full init system have [upstream limitations](https://github.com/termux/proot-distro#limitations). Each installed distribution has its own file-backed `/dev/shm` in app storage. See the [Android compatibility changes](thirdparty/patches/proot-android.patch) and [guest tests](scripts/native-tests/proot_guest.c).
+
 **Long jobs.** With Local Sandbox or Conch, a foreground wait can expire while the command keeps running. Use the job ID to check output, wait longer or stop the job without running it twice.
 
 **File transfers.** `file_transfer` copies one file of up to **1 GiB** between Local Sandbox and Conch, between Conch hosts or within one target. It keeps the source and verifies SHA-256 before publishing the destination. The model receives a receipt without the file bytes. Viewing the image is a separate tool call.
@@ -158,7 +160,7 @@ Inspect request and token activity in **Settings → Usage**. Update checks can 
 
 ## Build from source
 
-Agora uses Kotlin and Jetpack Compose with Room, DataStore and native Android components. Clone with submodules. The [CI workflow](.github/workflows/build.yml) uses JDK 21, Android SDK 36 and NDK `28.2.13676358`. For the F-Droid release build on Linux, set `ANDROID_HOME` to your SDK and follow the workflow's native build steps before Gradle.
+Agora uses Kotlin and Jetpack Compose with Room, DataStore and native Android components. Clone with submodules and install GNU `patch` for the PRoot build. The [CI workflow](.github/workflows/build.yml) uses JDK 21, Android SDK 36 and NDK `28.2.13676358`. For the F-Droid release build on Linux, set `ANDROID_HOME` to your SDK and follow the workflow's native build steps before Gradle.
 
 ```sh
 git clone --recurse-submodules https://github.com/newo-ether/Agora.git

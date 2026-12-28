@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import io.mockk.every
 import io.mockk.mockk
 import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +40,66 @@ class ProotProcessRunnerTest {
         assertEquals("/tmp", builder.environment()["TMP"])
         assertEquals("library bytes", File(files, "lib/libtalloc.so.2").readText())
         assertTrue(builder.redirectErrorStream())
+    }
+
+    private fun runnerFor(root: File): ProotProcessRunner {
+        val context = mockk<Context>()
+        val files = temporary.newFolder()
+        val native = temporary.newFolder()
+        val info = mockk<ApplicationInfo>().apply { nativeLibraryDir = native.absolutePath }
+        every { context.applicationInfo } returns info
+        every { context.filesDir } returns files
+        return ProotProcessRunner(context, root, File(files, "home")) { null }
+    }
+
+    @Test fun sharedMemoryIsPrivateToEachRootfsAndSurvivesAnotherCommand() {
+        val root = temporary.newFolder("first distro")
+        val runner = runnerFor(root)
+        val commands = runner.builder("true", "").command()
+        val shm = File(root, "dev/shm")
+        assertTrue(shm.isDirectory)
+        val mount = "--bind=${shm.absolutePath}:/dev/shm"
+        assertEquals(1, commands.count { it == mount })
+        assertTrue(commands.indexOf("--bind=/dev") in 0 until commands.indexOf(mount))
+        assertFalse(commands.any { it.endsWith(":/mnt/shared") })
+        File(shm, "active").writeText("owned by another process")
+        assertEquals(commands, runner.builder("true", "").command())
+        assertEquals("owned by another process", File(shm, "active").readText())
+        val other = temporary.newFolder("other distro")
+        val otherCommands = runnerFor(other).builder("true", "").command()
+        assertFalse(otherCommands.contains(mount))
+        assertTrue(File(other, "dev/shm").isDirectory)
+        assertFalse(File(other, "dev/shm/active").exists())
+    }
+
+    @Test fun refusesLinksAndFileCollisionsWhenPreparingGuestMounts() {
+        val outside = temporary.newFolder("other-data")
+        for (part in listOf("dev", "dev/shm", "tmp")) {
+            val root = temporary.newFolder()
+            val entry = File(root, part)
+            entry.parentFile!!.mkdirs()
+            val runner = runnerFor(root)
+            entry.writeText("keep me")
+            assertThrows(IllegalStateException::class.java) { runner.builder("true", "") }
+            assertEquals("keep me", entry.readText())
+            Files.delete(entry.toPath())
+            Files.createSymbolicLink(entry.toPath(), outside.toPath())
+            assertThrows(IllegalStateException::class.java) { runner.builder("true", "") }
+            assertTrue(Files.isSymbolicLink(entry.toPath()))
+        }
+        assertTrue(outside.listFiles()!!.isEmpty())
+        val link = File(temporary.root, "linked-distro")
+        Files.createSymbolicLink(link.toPath(), outside.toPath())
+        assertThrows(IllegalStateException::class.java) { runnerFor(link).builder("true", "") }
+        assertTrue(outside.listFiles()!!.isEmpty())
+    }
+
+    @Test fun missingPciListIsEmptyAndAnExistingListIsLeftIntact() {
+        val pci = File(temporary.root, "devices")
+        assertEquals("--bind=/dev/null:/proc/bus/pci/devices", pciDeviceListFallback(pci))
+        pci.writeText("real device")
+        assertNull(pciDeviceListFallback(pci))
+        assertEquals("real device", pci.readText())
     }
 
     @Test fun matchingIdentityWithAnUnverifiableExecutableBlocksRecovery() = kotlinx.coroutines.runBlocking {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # build-proot.sh - Build proot native binaries for the Agora Android app.
-# Invoked from build.ps1 / build-googleplay.ps1 / build_fdroid.ps1.
+# Run before packaging. Windows build scripts consume the generated libraries.
 # Must run inside WSL Arch (or any Linux with NDK 28.2.13676358).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,6 +34,7 @@ echo "=== build-proot.sh: NDK=$NDK ==="
 # ── Paths ──────────────────────────────────────────────────────
 TALLOC_SRC="$SCRIPT_DIR/thirdparty/talloc"
 PROOT_SRC="$SCRIPT_DIR/thirdparty/proot/src"
+PROOT_PATCH="$SCRIPT_DIR/thirdparty/patches/proot-android.patch"
 BLD="$SCRIPT_DIR/.build-proot"
 SYSROOT="$BLD/sysroot/arm64-v8a"
 SYSROOT_LIB="$SYSROOT/lib"
@@ -58,22 +59,22 @@ HASH_FILE="$BLD_DIR/.source_hashes"
 need_rebuild=false
 
 calc_hashes() {
-    local hash=""
-    # Hash talloc source files
-    hash+=$(md5sum "$TALLOC_SRC/talloc.c" 2>/dev/null | cut -d' ' -f1)
-    hash+="-"
-    hash+=$(md5sum "$TALLOC_SRC/talloc.h" 2>/dev/null | cut -d' ' -f1)
-    hash+="-"
-    hash+=$(md5sum "$TALLOC_SRC/config.h" 2>/dev/null | cut -d' ' -f1)
-    hash+="-"
-    hash+=$(md5sum "$TALLOC_SRC/replace.h" 2>/dev/null | cut -d' ' -f1)
-    hash+="-"
-    # Hash proot Makefile
-    hash+=$(md5sum "$PROOT_SRC/GNUmakefile" 2>/dev/null | cut -d' ' -f1)
-    hash+="-"
-    # Hash NDK path (rebuild if NDK changes)
-    hash+=$(echo "$NDK" | md5sum | cut -d' ' -f1)
-    echo "$hash"
+    # Track the sources and the patch, without including generated build products.
+    (
+        cd "$SCRIPT_DIR"
+        printf '%s\n' "$NDK"
+        sha256sum build-proot.sh "$PROOT_PATCH" thirdparty/talloc/{talloc.c,talloc.h,config.h,replace.h} || exit 1
+        cd "$PROOT_SRC"
+        find . -type f \( -name '*.c' -o -name '*.h' -o -name '*.S' -o -name '*.awk' -o -name 'GNUmakefile' \) \
+            -print0 | LC_ALL=C sort -z | xargs -0 sha256sum
+    ) | sha256sum | cut -d' ' -f1
+}
+
+outputs_present() {
+    local lib
+    for lib in libproot_exec.so libproot_loader.so libtalloc.so; do
+        [ -s "$JNILIBS/$lib" ] && cmp -s "$JNILIBS/$lib" "$FDROID_JNILIBS/$lib" || return 1
+    done
 }
 
 if [ "$FORCE" = "--force" ]; then
@@ -82,11 +83,9 @@ if [ "$FORCE" = "--force" ]; then
 elif [ ! -f "$HASH_FILE" ]; then
     need_rebuild=true
     echo "  (first build, no hash file)"
-elif [ ! -f "$JNILIBS/libproot_exec.so" ] || \
-     [ ! -f "$JNILIBS/libproot_loader.so" ] || \
-     [ ! -f "$JNILIBS/libtalloc.so" ]; then
+elif ! outputs_present; then
     need_rebuild=true
-    echo "  (missing jniLibs output)"
+    echo "  (missing or mismatched jniLibs output)"
 else
     new_hash=$(calc_hashes)
     old_hash=$(cat "$HASH_FILE")
@@ -136,6 +135,11 @@ PROOT_BLD="$BLD_DIR/src"
 rm -rf "$PROOT_BLD"
 mkdir -p "$PROOT_BLD"
 cp -r "$PROOT_SRC/." "$PROOT_BLD/"
+
+# Patch only the fresh build copy. A submodule update must not silently skip a hunk.
+# Windows checkouts can have CRLF in the submodule even with LF in the patch.
+sed -i 's/\r$//' "$PROOT_BLD"/{syscall/{enter,seccomp}.c,tracee/event.{c,h},extension/fake_id0/fake_id0.c}
+patch -d "$PROOT_BLD" -p1 --batch --forward --fuzz=0 < "$PROOT_PATCH"
 # Drop any stale build artifacts that may have been copied from the
 # source tree (keeps the tracked .check_*.c probe sources intact).
 find "$PROOT_BLD" -name '*.o' -delete

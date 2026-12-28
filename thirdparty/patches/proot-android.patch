@@ -1,0 +1,150 @@
+Agora Android compatibility changes against termux/proot v5.1.107.78
+(a7147b50d708567dbf884d21e0f0c8698bba0d10). Same GPL terms as the patched files.
+
+Guest SIGSYS handling adapted from Michal Bednarski's Firefox sandbox patch
+https://github.com/termux/proot/commit/7bf5cfe6c83da1b4a881b119352383df9761c4a6
+Only protect installed handlers during broad masks. Pass the guest's tagged
+traps through to its own handler and retain PRoot's Android trap translation.
+
+Reopen regular files via the kernel under fake root. Chromium passes a
+read-only shared-memory descriptor to its children and checks the mode.
+A dup of the original writable descriptor violates that contract.
+
+--- a/syscall/enter.c
++++ b/syscall/enter.c
+@@ -20,6 +20,7 @@
+  * 02110-1301 USA.
+  */
+ 
++#include <signal.h>
+ #include <errno.h>       /* errno(3), E* */
+ #include <talloc.h>      /* talloc_*, */
+ #include <sys/un.h>      /* struct sockaddr_un, */
+@@ -1395,6 +1396,32 @@
+ 	(void) set_sysarg_path(tracee, "/dev/null", reg);
+ }
+ 
++/* libc blocks all signals while creating a thread. An Android trap during
++ * that interval can reset the whole process's SIGSYS handler before PRoot
++ * gets the stop. Keep it available for the application's own filter.
++ * Leave ordinary masks (including an explicit SIGSYS-only block) alone. */
++static void preserve_guest_sigsys(Tracee *tracee)
++{
++	word_t how = peek_reg(tracee, CURRENT, SYSARG_1);
++	word_t set = peek_reg(tracee, CURRENT, SYSARG_2);
++	sigset_t mask;
++	if ((how != SIG_BLOCK && how != SIG_SETMASK) || !set ||
++	    peek_reg(tracee, CURRENT, SYSARG_4) != sizeof(mask) ||
++	    read_data(tracee, &mask, set, sizeof(mask)) < 0 ||
++	    sigismember(&mask, SIGSYS) != 1)
++		return;
++
++	for (int sig = 1; sig <= SIGSYS; ++sig) {
++		if (sig != SIGKILL && sig != SIGSTOP && sigismember(&mask, sig) != 1)
++			return;
++	}
++	if (!tracee_catches_sigsys(tracee))
++		return;
++
++	sigdelset(&mask, SIGSYS);
++	(void)set_sysarg_data(tracee, &mask, sizeof(mask), SYSARG_2);
++}
++
+ /**
+  * Translate the input arguments of the current @tracee's syscall in the
+  * @tracee->pid process area. This function sets @tracee->status to
+@@ -2229,6 +2256,10 @@
+ 		);
+ 		break;
+ 
++	case PR_rt_sigprocmask:
++		preserve_guest_sigsys(tracee);
++		break;
++
+ 	case PR_prctl:
+ 		/* Prevent tracees from setting dumpable flag.
+ 		 * (Otherwise it could break tracee memory access)  */
+--- a/syscall/seccomp.c
++++ b/syscall/seccomp.c
+@@ -403,6 +403,7 @@
+ 	{ PR_rename,		FILTER_SYSEXIT },
+ 	{ PR_renameat,		FILTER_SYSEXIT },
+ 	{ PR_renameat2,		FILTER_SYSEXIT },
++	{ PR_rt_sigprocmask,	0 },
+ 	{ PR_rmdir,		0 },
+ 	{ PR_setrlimit,		FILTER_SYSEXIT },
+ 	{ PR_setxattr,		0 },
+--- a/tracee/event.c
++++ b/tracee/event.c
+@@ -33,6 +33,7 @@
+ #include <assert.h>     /* assert(3), */
+ #include <stdlib.h>     /* atexit(3), getenv(3), */
+ #include <talloc.h>     /* talloc_*, */
++#include <stdio.h>
+ #include <inttypes.h>   /* PRI*, */
+ 
+ #include "tracee/event.h"
+@@ -50,6 +51,24 @@
+ #include "attribute.h"
+ #include "compat.h"
+ 
++/* Only the guest can opt into handling a tagged SIGSYS. Check the actual
++ * disposition, shared by threads and reset by execve. Never cache a PID. */
++bool tracee_catches_sigsys(const Tracee *tracee)
++{
++	char path[64], line[128];
++	unsigned long long caught = 0;
++	snprintf(path, sizeof(path), "/proc/%d/status", (int)tracee->pid);
++	FILE *file = fopen(path, "re");
++	if (!file)
++		return false;
++	while (fgets(line, sizeof(line), file)) {
++		if (sscanf(line, "SigCgt: %llx", &caught) == 1)
++			break;
++	}
++	fclose(file);
++	return (caught & (1ULL << (SIGSYS - 1))) != 0;
++}
++
+ static bool seccomp_after_ptrace_enter = false;
+ static bool seccomp_ptrace_event_supported = false;
+ 
+@@ -700,7 +719,9 @@
+ 					VERBOSE(tracee, 4, "suppressed SIGSYS after void syscall");
+ 					tracee->skip_next_seccomp_signal = false;
+ 					signal = 0;
+-				} else {
++				} else if (siginfo.si_errno == 0 || !tracee_catches_sigsys(tracee)) {
++					/* Android traps are untagged. Deliver guest-tagged traps
++					 * to the application, e.g. Firefox's file broker. */
+ 					signal = handle_seccomp_event(tracee);
+ 				}
+ 			} else {
+--- a/tracee/event.h
++++ b/tracee/event.h
+@@ -30,6 +30,7 @@
+ extern int launch_process(Tracee *tracee, char *const argv[]);
+ extern int event_loop();
+ extern int handle_tracee_event(Tracee *tracee, int tracee_status);
++extern bool tracee_catches_sigsys(const Tracee *tracee);
+ extern bool restart_tracee(Tracee *tracee, int signal);
+ extern bool seccomp_event_happens_after_enter_sigtrap();
+ extern bool seccomp_ptrace_event_is_supported();
+--- a/extension/fake_id0/fake_id0.c
++++ b/extension/fake_id0/fake_id0.c
+@@ -780,6 +780,15 @@
+ 		if (errno != 0 || end == path + strlen(prefix) || *end != '\0' || fd_num < 0)
+ 			return 0;
+ 
++		/* Reopening a regular file, including a memfd, must honour the
++		 * requested access mode and create an independent file description.
++		 * In particular, Chromium verifies that the read-only descriptor
++		 * for a shared memory region is actually read-only. Keep the
++		 * inherited descriptor fallback for terminals and pipes. */
++		struct stat target;
++		if (stat(path, &target) == 0 && S_ISREG(target.st_mode))
++			return 0;
++
+ 		/* If the existing fd was opened with O_PATH, dup() inherits
+ 		 * that flag and lseek/read/write on the duplicate return
+ 		 * EBADF.  This breaks the safe_open() pattern used by e.g.

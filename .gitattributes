@@ -1,1 +1,3 @@
 core/model/src/test/resources/sync-graph-v1.json text eol=lf
+build-proot.sh text eol=lf
+thirdparty/patches/*.patch text eol=lf whitespace=-space-before-tab,-blank-at-eol
