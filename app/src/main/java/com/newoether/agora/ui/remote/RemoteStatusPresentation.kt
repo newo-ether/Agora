@@ -2,6 +2,7 @@ package com.newoether.agora.ui.remote
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.newoether.agora.R
 import com.newoether.agora.mcp.McpConnectionStatus
 import com.newoether.agora.remote.RemoteDeviceStatus
@@ -29,6 +30,20 @@ internal fun remoteConnectionStatusLabel(status: McpConnectionStatus): Int = whe
     McpConnectionStatus.CONNECTED -> R.string.remote_online
     McpConnectionStatus.CONNECTING -> R.string.remote_connecting
     McpConnectionStatus.IDLE, McpConnectionStatus.ERROR -> R.string.remote_offline
+}
+
+/** The client can be online while only its live transcript is available. */
+@Composable
+internal fun RemoteState.conversationStatusText(connection: McpConnectionStatus): String {
+    val label = stringResource(remoteConnectionStatusLabel(connection))
+    if (connection != McpConnectionStatus.CONNECTED || isDraft || selectedAdapter.legacy ||
+        !verifiedSessionAccess || session == null) return label
+    // Use the grant for this conversation. An empty draft, compaction or a busy
+    // owner can temporarily disable Send on a writable session.
+    val access = capabilities
+    val readOnly = access.history && !access.idleSend && access.activeSend == "unsupported" &&
+        !access.stop && access.settings.isEmpty() && !controls.answer
+    return if (readOnly) "$label · ${stringResource(R.string.remote_read_only)}" else label
 }
 
 /** Display native Desktop availability; gateway failure can only remove readiness. */

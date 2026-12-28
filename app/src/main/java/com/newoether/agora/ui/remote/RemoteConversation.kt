@@ -32,6 +32,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,7 @@ import com.newoether.agora.R
 import com.newoether.agora.data.inferModelAlias
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.model.ContextBudget
 import com.newoether.agora.model.isContextCompact
 import com.newoether.agora.model.ToolImageAttachment
 import com.newoether.agora.model.StableMessageList
@@ -362,7 +365,7 @@ internal fun RemoteConversation(
                 totalTokens = usage?.contextTokens ?: 0,
                 contextTokenBudget = usage?.contextWindow ?: 0,
                 contextAvailable = contextAvailable,
-                subtitle = stringResource(remoteConnectionStatusLabel(connectionStatus)),
+                subtitle = state.conversationStatusText(connectionStatus),
                 subtitleLeading = { RemoteStatusDot(connectionStatus) },
                 searchActive = interaction.searchActive, searchQuery = interaction.searchQuery,
                 searchMatchIndex = interaction.searchMatchIndex, searchMatchCount = interaction.searchMatches.size,
@@ -614,8 +617,22 @@ internal fun RemoteConversation(
                                     }
                                 },
                             )
-                            if (contextAvailable) ComposerContextIndicator(
-                                estimatedTokens = usage?.contextTokens, tokenBudget = usage?.contextWindow,
+                            // Some clients expose real occupancy without a limit. Only the
+                            // complete pair can drive a progress ring or a breakdown menu.
+                            if (!contextAvailable) {
+                                usage?.contextTokens?.takeIf { it > 0 }?.let { used ->
+                                    val description = stringResource(R.string.token_usage_with_label, used)
+                                    Text(
+                                        ContextBudget.compactLabel(used),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 4.dp)
+                                            .semantics { contentDescription = description },
+                                    )
+                                }
+                            } else ComposerContextIndicator(
+                                estimatedTokens = usage.contextTokens, tokenBudget = usage.contextWindow,
                                 systemPromptTokens = breakdown?.systemTokens ?: 0,
                                 toolTokens = breakdown?.toolTokens ?: 0,
                                 compactEnabled = breakdown?.compactEnabled ?: true,
