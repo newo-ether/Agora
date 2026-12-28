@@ -1,9 +1,12 @@
 package com.newoether.agora.ui.remote
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import com.newoether.agora.R
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.remote.RemoteDevice
@@ -41,6 +44,26 @@ class RemoteSessionCatalogTest {
     private fun showScreen() {
         every { vm.state } returns state
         compose.setContent { MaterialTheme { RemoteScreen(vm, settings, true, {}, { _, _ -> }) } }
+    }
+
+    @Test fun deviceDeleteHasBoldTitleAndRemovesOnlyAfterConfirmation() {
+        state.value = state.value.copy(deviceId = null)
+        showScreen()
+        fun prompt() {
+            compose.onNodeWithContentDescription(text(R.string.options)).performClick()
+            compose.onNodeWithText(text(R.string.delete)).performClick()
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(text(R.string.remote_delete_title)).assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(FontWeight.Bold, layouts.single().layoutInput.style.fontWeight)
+        }
+        prompt()
+        compose.onNodeWithText(text(R.string.cancel)).performClick()
+        compose.onNodeWithText(text(R.string.remote_delete_title)).assertDoesNotExist()
+        verify(exactly = 0) { vm.removeDevice(any()) }
+        prompt()
+        compose.onNodeWithText(text(R.string.delete)).performClick()
+        verify(exactly = 1) { vm.removeDevice("device") }
     }
 
     @Test fun emptyLoadingSettlesToMemoryStyleEmptyStateAndKeepsCategoryOnFailure() {

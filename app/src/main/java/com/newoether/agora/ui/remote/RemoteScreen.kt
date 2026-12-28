@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -568,7 +569,7 @@ private fun RemoteDevices(state: RemoteState, vm: RemoteViewModel, onBack: () ->
     }
     state.devices.firstOrNull { it.id == deleteId }?.let { device ->
         AlertDialog(onDismissRequest = { deleteId = null },
-            title = { Text(stringResource(R.string.remote_delete_title)) },
+            title = { Text(stringResource(R.string.remote_delete_title), fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.remote_delete_message, device.name.ifBlank { stringResource(R.string.remote_device) })) },
             confirmButton = { TextButton(enabled = enabled, onClick = { vm.removeDevice(device.id); deleteId = null }) {
                 Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)

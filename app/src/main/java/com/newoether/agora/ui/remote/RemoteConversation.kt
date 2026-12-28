@@ -617,10 +617,11 @@ internal fun RemoteConversation(
                                     }
                                 },
                             )
-                            // Some clients expose real occupancy without a limit. Only the
-                            // complete pair can drive a progress ring or a breakdown menu.
+                            // A stand-alone Antigravity input count is not a context gauge.
+                            // Resolve by ID even when the adapter is temporarily disconnected.
                             if (!contextAvailable) {
-                                usage?.contextTokens?.takeIf { it > 0 }?.let { used ->
+                                val family = RemoteSource.find(state.selectedAdapter.id)?.family
+                                usage?.contextTokens?.takeIf { it > 0 && family != "antigravity" }?.let { used ->
                                     val description = stringResource(R.string.token_usage_with_label, used)
                                     Text(
                                         ContextBudget.compactLabel(used),

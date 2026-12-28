@@ -272,6 +272,38 @@ internal class RemoteComposerMenuTest : RemoteConversationFixture() {
         anchor.assertDoesNotExist()
     }
 
+    @Test fun antigravityShowsContextOnlyWhenBothMeasurementsAreAvailable() {
+        setupChat()
+        val measured = requireNotNull(state.runtime).copy(contextBreakdown = null, contextTokens = 10_459)
+        val label = compose.onNodeWithText(ContextBudget.compactLabel(10_459))
+        val anchor = compose.onNodeWithContentDescription(text(R.string.context_title))
+        show()
+        for (client in listOf(RemoteSource.ANTIGRAVITY_DESKTOP, RemoteSource.ANTIGRAVITY_CLI)) {
+            val adapter = source.copy(id = client.id, family = client.family, origin = client.origin)
+            compose.runOnIdle {
+                state = state.copy(
+                    devices = state.devices.map { it.copy(adapters = listOf(adapter)) },
+                    adapterSelections = mapOf("device" to client.id),
+                    runtime = measured.copy(contextWindow = null),
+                )
+            }
+            label.assertDoesNotExist()
+            anchor.assertDoesNotExist()
+            compose.runOnIdle { state = state.copy(runtime = measured.copy(contextWindow = 0)) }
+            label.assertDoesNotExist()
+            anchor.assertDoesNotExist()
+            compose.runOnIdle { state = state.copy(runtime = measured) }
+            anchor.assertIsDisplayed().performClick()
+            compose.runOnIdle { state = state.copy(runtime = measured.copy(contextWindow = null)) }
+            anchor.assertDoesNotExist()
+            label.assertDoesNotExist()
+            item(R.string.context_part_used).assertDoesNotExist()
+            compose.runOnIdle { state = state.copy(runtime = measured.copy(contextTokens = null)) }
+            anchor.assertDoesNotExist()
+            label.assertDoesNotExist()
+        }
+    }
+
     @Test fun incompleteContextHasNoAnchorAndRestoringUsageNeverReopensADismissedPopup() {
         setupChat()
         val complete = requireNotNull(state.runtime).copy(contextBreakdown = null, contextWindow = 1_048_576)
