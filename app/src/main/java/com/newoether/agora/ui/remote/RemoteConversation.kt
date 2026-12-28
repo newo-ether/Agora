@@ -32,16 +32,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.inferModelAlias
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatMessage
-import com.newoether.agora.model.ContextBudget
 import com.newoether.agora.model.isContextCompact
 import com.newoether.agora.model.ToolImageAttachment
 import com.newoether.agora.model.StableMessageList
@@ -138,13 +134,12 @@ internal fun RemoteConversation(
     val uncovered = active && chatWindow.isWindowFocused && activeMenu == null && !showPermissions && !panels.visible
     val visibleHaptics by rememberUpdatedState(haptics.takeIf { uncovered })
     val draftEstimate = editor?.let { remoteComposerPreview(it, active, panels) }
-    val usage = if (state.isDraft) draftEstimate else state.runtime
-    val contextAvailable = usage?.let {
+    val usage = (if (state.isDraft) draftEstimate else state.runtime)?.takeIf {
         it.contextTokens != null && it.contextTokens >= 0 && it.contextWindow != null && it.contextWindow > 0
-    } == true
+    }
     val breakdown = usage?.breakdown()
-    LaunchedEffect(contextAvailable) {
-        if (!contextAvailable && activeMenu == "context") activeMenu = null
+    LaunchedEffect(usage != null) {
+        if (usage == null && activeMenu == "context") activeMenu = null
     }
     LaunchedEffect(state.canChooseModel) {
         if (!state.canChooseModel && activeMenu == "model") activeMenu = null
@@ -364,7 +359,7 @@ internal fun RemoteConversation(
                 currentConversationId = session.id, currentConversationTitle = session.displayTitle(stringResource(R.string.new_chat)),
                 totalTokens = usage?.contextTokens ?: 0,
                 contextTokenBudget = usage?.contextWindow ?: 0,
-                contextAvailable = contextAvailable,
+                contextAvailable = usage != null,
                 subtitle = state.conversationStatusText(connectionStatus),
                 subtitleLeading = { RemoteStatusDot(connectionStatus) },
                 searchActive = interaction.searchActive, searchQuery = interaction.searchQuery,
@@ -617,22 +612,7 @@ internal fun RemoteConversation(
                                     }
                                 },
                             )
-                            // A stand-alone Antigravity input count is not a context gauge.
-                            // Resolve by ID even when the adapter is temporarily disconnected.
-                            if (!contextAvailable) {
-                                val family = RemoteSource.find(state.selectedAdapter.id)?.family
-                                usage?.contextTokens?.takeIf { it > 0 && family != "antigravity" }?.let { used ->
-                                    val description = stringResource(R.string.token_usage_with_label, used)
-                                    Text(
-                                        ContextBudget.compactLabel(used),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 4.dp)
-                                            .semantics { contentDescription = description },
-                                    )
-                                }
-                            } else ComposerContextIndicator(
+                            if (usage != null) ComposerContextIndicator(
                                 estimatedTokens = usage.contextTokens, tokenBudget = usage.contextWindow,
                                 systemPromptTokens = breakdown?.systemTokens ?: 0,
                                 toolTokens = breakdown?.toolTokens ?: 0,

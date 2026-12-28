@@ -555,8 +555,11 @@ from the selected device's actual Codex Desktop state. Gateway Connecting/Offlin
 Desktop snapshot; only authenticated native `connected` establishes Online. It replaces context
 usage there. Render the Remote composer context indicator and its menu only
 when the source supplies both a nonnegative token count and a positive window.
-Zero is a measured count. A known window alone leaves no ring, placeholder or
-touch target. Dismiss the menu on sample loss so it stays closed on recovery.
+Zero is a measured count. Every source follows the same rule for a draft or
+an existing session. The ring opens the used / total token display. If either
+value is missing or invalid, omit the entire indicator, including any separate
+count, placeholder, accessibility label and touch target. Dismiss the menu on
+sample loss so it stays closed on recovery.
 Use the original ChatApp breakdown and Compact reserve calculation for a complete,
 consistent native context sample (budget, total, system, tools, messages and Compact policy).
 For aggregate-only telemetry show only Used in the theme's primary color. Never infer

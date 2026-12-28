@@ -250,35 +250,42 @@ internal class RemoteComposerMenuTest : RemoteConversationFixture() {
         compose.onNodeWithText(label).assertDoesNotExist()
     }
 
-    @Test fun usageWithoutWindowShowsOnlyTheNativeCount() {
+    @Test fun usageWithoutWindowHidesTheCountUntilTheFullGaugeIsAvailable() {
         setupChat()
-        val measured = requireNotNull(state.runtime).copy(contextBreakdown = null, contextTokens = 10_459)
+        val measured = requireNotNull(state.runtime).copy(contextBreakdown = null, contextTokens = 47_411)
         state = state.copy(runtime = measured.copy(contextWindow = null))
         show()
-        val label = compose.onNodeWithText(ContextBudget.compactLabel(10_459))
+        val label = compose.onNodeWithText(ContextBudget.compactLabel(47_411))
+        val description = compose.onNodeWithContentDescription(text(R.string.token_usage_with_label).format(47_411))
         val anchor = compose.onNodeWithContentDescription(text(R.string.context_title))
-        label.assertIsDisplayed().assertHasNoClickAction()
+        label.assertDoesNotExist()
+        description.assertDoesNotExist()
         anchor.assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(runtime = measured.copy(contextWindow = 0)) }
-        label.assertIsDisplayed().assertHasNoClickAction()
         compose.runOnIdle { state = state.copy(runtime = measured.copy(contextWindow = 131_072)) }
         label.assertDoesNotExist()
         anchor.assertIsDisplayed().performClick()
-        compose.runOnIdle { state = state.copy(runtime = measured.copy(contextWindow = null)) }
-        label.assertIsDisplayed().assertHasNoClickAction()
-        item(R.string.context_part_used).assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(runtime = measured.copy(contextTokens = null)) }
-        label.assertDoesNotExist()
-        anchor.assertDoesNotExist()
+        val usage = compose.onNodeWithText(text(R.string.context_usage_messages).format("46.3K", "128K"))
+        usage.assertIsDisplayed()
+        for (window in listOf(null, 0, -1)) {
+            compose.runOnIdle { state = state.copy(runtime = measured.copy(contextWindow = window)) }
+            label.assertDoesNotExist()
+            description.assertDoesNotExist()
+            anchor.assertDoesNotExist()
+            usage.assertDoesNotExist()
+            item(R.string.context_part_used).assertDoesNotExist()
+        }
+        compose.runOnIdle { state = state.copy(runtime = measured.copy(contextWindow = 131_072)) }
+        anchor.assertIsDisplayed()
+        usage.assertDoesNotExist()
     }
 
-    @Test fun antigravityShowsContextOnlyWhenBothMeasurementsAreAvailable() {
+    @Test fun everyRemoteSourceRequiresBothMeasurementsForContext() {
         setupChat()
         val measured = requireNotNull(state.runtime).copy(contextBreakdown = null, contextTokens = 10_459)
         val label = compose.onNodeWithText(ContextBudget.compactLabel(10_459))
         val anchor = compose.onNodeWithContentDescription(text(R.string.context_title))
         show()
-        for (client in listOf(RemoteSource.ANTIGRAVITY_DESKTOP, RemoteSource.ANTIGRAVITY_CLI)) {
+        for (client in RemoteSource.entries) {
             val adapter = source.copy(id = client.id, family = client.family, origin = client.origin)
             compose.runOnIdle {
                 state = state.copy(
