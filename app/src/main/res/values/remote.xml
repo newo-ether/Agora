@@ -57,4 +57,8 @@
     <string name="remote_settings_failed_request">Settings differ · actual model: %1$s · effort: %2$s</string>
     <string name="remote_instance_dsh_app">DSH App</string>
     <string name="remote_instance_dsh_service">DSH Service</string>
+    <string name="remote_scan_hint">Scan the Filo code in Agora Desktop, then check the address before saving</string>
+    <string name="remote_scan_invalid">This is not a valid Filo pairing code</string>
+    <string name="scan_camera_permission">Allow camera access to scan a QR code</string>
+    <string name="scan_camera_unavailable">Could not open the camera</string>
 </resources>

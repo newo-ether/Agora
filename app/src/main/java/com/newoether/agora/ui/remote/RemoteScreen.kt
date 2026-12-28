@@ -46,6 +46,7 @@ import java.io.File
 import com.newoether.agora.R
 import com.newoether.agora.SettingsOverlayHost
 import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.remote.FiloPairingCode
 import com.newoether.agora.remote.remoteDeviceName
 import com.newoether.agora.remote.displayTitle
 import com.newoether.agora.remote.displayDirectory
@@ -63,6 +64,7 @@ import com.newoether.agora.ui.components.InfoDialog
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 import com.newoether.agora.ui.motion.MotionAwareLinearProgressIndicator
 import com.newoether.agora.ui.common.AgoraHaptics
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.common.LocalAgoraHaptics
 import com.newoether.agora.ui.common.NoOpAgoraHaptics
 import com.newoether.agora.ui.common.rememberAgoraHaptics
@@ -583,6 +585,7 @@ private fun RemoteDevices(state: RemoteState, vm: RemoteViewModel, onBack: () ->
 internal fun RemoteAddDevice(state: RemoteState, vm: RemoteViewModel, active: Boolean, onBack: () -> Unit, onForward: () -> Unit) {
     val initial = remember { vm.editorConnection() }
     var name by remember { mutableStateOf(remoteDeviceName(initial?.name.orEmpty())) }
+    var customName by remember { mutableStateOf(name.isNotBlank()) }
     var address by remember { mutableStateOf(initial?.address.orEmpty()) }
     var token by remember { mutableStateOf(initial?.token.orEmpty()) }
     var guideVisible by remember { mutableStateOf(false) }
@@ -607,13 +610,35 @@ internal fun RemoteAddDevice(state: RemoteState, vm: RemoteViewModel, active: Bo
         } },
     ) {
         SettingsGroupColumn {
-        if (state.editedDeviceId == null) SettingsInstallationHelp(conch = false,
-            enabled = ownsEditor() && !state.restoring && !state.saving,
-            onClick = { if (ownsEditor() && !state.restoring && !state.saving) guideVisible = true })
+        if (state.editedDeviceId == null) {
+            val notify = LocalSnackbarMessage.current
+            val invalid = stringResource(R.string.remote_scan_invalid)
+            fun editable() = ownsEditor() && !state.restoring && !state.saving
+            SettingsInstallationHelp(conch = false, enabled = editable(),
+                onClick = { if (editable()) guideVisible = true })
+            SettingsGroup(title = stringResource(R.string.peer_pair), items = listOf({
+                PairingScanItem(editable(), stringResource(R.string.remote_scan_hint), notify) { code ->
+                    if (editable()) {
+                        val connection = FiloPairingCode.parse(code)
+                        if (connection == null) notify(invalid)
+                        else {
+                            if (!customName) name = connection.name
+                            address = connection.address
+                            token = connection.token
+                        }
+                    }
+                }
+            }))
+        }
         SettingsGroup(title = stringResource(R.string.remote_connection), items = listOf({
             SettingsIconContent(Icons.Rounded.Devices) {
                 McpLabeledField(label = stringResource(R.string.shell_device_name), value = name,
-                    onValueChange = { if (ownsEditor()) name = it }, placeholder = stringResource(R.string.remote_device))
+                    onValueChange = {
+                        if (ownsEditor()) {
+                            name = it
+                            customName = it.isNotBlank()
+                        }
+                    }, placeholder = stringResource(R.string.remote_device))
             }
         }, {
             SettingsIconContent(Icons.Rounded.Link) {

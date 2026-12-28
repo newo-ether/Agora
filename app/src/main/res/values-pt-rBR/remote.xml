@@ -57,4 +57,8 @@
     <string name="remote_settings_failed_request">Configurações diferentes · modelo real: %1$s · raciocínio: %2$s</string>
     <string name="remote_instance_dsh_app">DSH App</string>
     <string name="remote_instance_dsh_service">DSH Service</string>
+    <string name="remote_scan_hint">Escaneie o código do Filo no Agora Desktop e confira o endereço antes de salvar</string>
+    <string name="remote_scan_invalid">Código de pareamento do Filo inválido</string>
+    <string name="scan_camera_permission">Permita o acesso à câmera para escanear um código QR</string>
+    <string name="scan_camera_unavailable">Não foi possível abrir a câmera</string>
 </resources>

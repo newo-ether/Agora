@@ -57,4 +57,8 @@
     <string name="remote_settings_failed_request">設定不符 · 實際模型：%1$s · 思考深度：%2$s</string>
     <string name="remote_instance_dsh_app">DSH App</string>
     <string name="remote_instance_dsh_service">DSH Service</string>
+    <string name="remote_scan_hint">掃描 Agora Desktop 中的 Filo 配對碼，確認位址後儲存</string>
+    <string name="remote_scan_invalid">請掃描有效的 Filo 配對碼</string>
+    <string name="scan_camera_permission">掃描 QR 碼需要相機權限</string>
+    <string name="scan_camera_unavailable">無法開啟相機</string>
 </resources>

@@ -57,4 +57,8 @@
     <string name="remote_settings_failed_request">설정 불일치 · 실제 모델: %1$s · 사고 수준: %2$s</string>
     <string name="remote_instance_dsh_app">DSH App</string>
     <string name="remote_instance_dsh_service">DSH Service</string>
+    <string name="remote_scan_hint">Agora Desktop에서 Filo 페어링 코드를 스캔한 후 주소를 확인하고 저장하세요</string>
+    <string name="remote_scan_invalid">유효한 Filo 페어링 코드를 스캔하세요</string>
+    <string name="scan_camera_permission">QR 코드를 스캔하려면 카메라 접근 권한을 허용하세요</string>
+    <string name="scan_camera_unavailable">카메라를 열 수 없습니다</string>
 </resources>

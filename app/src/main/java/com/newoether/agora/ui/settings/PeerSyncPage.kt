@@ -1,8 +1,5 @@
 package com.newoether.agora.ui.settings
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -184,20 +181,13 @@ private fun PeerIcon(icon: ImageVector) = Icon(icon, null, tint = MaterialTheme.
 @Composable
 private fun PeerJoin(viewModel: ChatViewModel, peer: PeerSyncService) {
     var invitation by remember { mutableStateOf("") }
-    var scan by remember { mutableStateOf(false) }
-    val denied = stringResource(R.string.voice_chat_camera_permission_denied)
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) scan = true else viewModel.emitSnackbar(denied)
-    }
+    val invalid = stringResource(R.string.peer_invalid)
     val host = remember(invitation) { if (invitation.isBlank()) null else peer.destination(invitation) }
     SettingsGroup(stringResource(R.string.peer_pair), items = listOf(
         {
-            SettingsItem(
-                modifier = Modifier.clickable { request.launch(Manifest.permission.CAMERA) },
-                leadingContent = { PeerIcon(Icons.Rounded.QrCodeScanner) },
-                headlineContent = { Text(stringResource(R.string.peer_scan)) },
-                supportingContent = { Text(stringResource(R.string.peer_lan)) },
-            )
+            PairingScanItem(true, stringResource(R.string.peer_lan), { viewModel.emitSnackbar(it) }) {
+                if (it.startsWith("agora-pair-v1.")) invitation = it else viewModel.emitSnackbar(invalid)
+            }
         },
         {
             SettingsIconContent(Icons.Rounded.Link) {
@@ -230,13 +220,6 @@ private fun PeerJoin(viewModel: ChatViewModel, peer: PeerSyncService) {
             }
         },
     ))
-    if (scan) {
-        PeerScanner(
-            onDismiss = { scan = false },
-            onFailure = { scan = false; viewModel.emitSnackbar(denied) },
-            onCode = { invitation = it; scan = false },
-        )
-    }
 }
 
 internal enum class PeerSharing { LOCAL, FULL }

@@ -1,19 +1,27 @@
 package com.newoether.agora.ui.settings
 
+import android.Manifest
 import android.graphics.Outline
 import android.view.View
 import android.view.ViewOutlineProvider
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -41,11 +49,54 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// Camera frames remain local. A decoded invitation still needs explicit approval before dialing.
 @Composable
-internal fun PeerScanner(onDismiss: () -> Unit, onFailure: () -> Unit, onCode: (String) -> Unit) {
+internal fun PairingScanItem(
+    enabled: Boolean,
+    hint: String,
+    onFailure: (String) -> Unit,
+    onCode: (String) -> Unit,
+) {
+    var scanning by remember { mutableStateOf(false) }
+    val denied = stringResource(R.string.scan_camera_permission)
+    val unavailable = stringResource(R.string.scan_camera_unavailable)
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (enabled) {
+            if (granted) scanning = true else onFailure(denied)
+        }
+    }
+    SettingsItem(
+        modifier = Modifier.clickable(enabled = enabled) { request.launch(Manifest.permission.CAMERA) },
+        leadingContent = { Icon(Icons.Rounded.QrCodeScanner, null, tint = MaterialTheme.colorScheme.primary) },
+        headlineContent = { Text(stringResource(R.string.peer_scan)) },
+        supportingContent = { Text(hint) },
+    )
+    if (!enabled) SideEffect { scanning = false }
+    if (scanning && enabled) {
+        PeerScanner(
+            onDismiss = { scanning = false },
+            onFailure = {
+                if (scanning) {
+                    scanning = false
+                    onFailure(unavailable)
+                }
+            },
+            onCode = {
+                if (scanning) {
+                    scanning = false
+                    onCode(it)
+                }
+            },
+        )
+    }
+}
+
+// Camera frames remain local. Each caller validates only its own invitation format.
+@Composable
+private fun PeerScanner(onDismiss: () -> Unit, onFailure: () -> Unit, onCode: (String) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
+    val codeReceived by rememberUpdatedState(onCode)
+    val cameraFailed by rememberUpdatedState(onFailure)
     val previewView = remember(context) { scannerPreview(context) }
     LaunchedEffect(owner, previewView) {
         val executor = Executors.newSingleThreadExecutor()
@@ -63,11 +114,11 @@ internal fun PeerScanner(onDismiss: () -> Unit, onFailure: () -> Unit, onCode: (
                 analysis.setAnalyzer(executor) { frame ->
                     try {
                         val value = readInvitation(reader, frame)
-                        if (value != null) launch { onCode(value) }
+                        if (value != null) launch { codeReceived(value) }
                     } catch (_: ReaderException) {
                         // A partial or unrelated frame is normal while lining up the camera.
                     } catch (_: Exception) {
-                        launch { onFailure() }
+                        launch { cameraFailed() }
                     } finally {
                         frame.close()
                     }
@@ -79,7 +130,7 @@ internal fun PeerScanner(onDismiss: () -> Unit, onFailure: () -> Unit, onCode: (
                 provider.unbind(preview, analysis)
             }
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { onFailure() }
+        catch (_: Exception) { cameraFailed() }
         finally { executor.shutdown() }
     }
     PeerScannerDialog(previewView, onDismiss)
@@ -133,5 +184,5 @@ private fun readInvitation(reader: QRCodeReader, image: ImageProxy): String? {
     }
     val source = PlanarYUVLuminanceSource(data, image.width, image.height, 0, 0, image.width, image.height, false)
     return reader.decode(BinaryBitmap(HybridBinarizer(source))).text
-        .takeIf { it.length <= 4096 && it.startsWith("agora-pair-v1.") }
+        .takeIf { it.length <= 4096 }
 }

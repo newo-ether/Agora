@@ -57,4 +57,8 @@
     <string name="remote_settings_failed_request">الإعدادات مختلفة · النموذج الفعلي: %1$s · التفكير: %2$s</string>
     <string name="remote_instance_dsh_app">DSH App</string>
     <string name="remote_instance_dsh_service">DSH Service</string>
+    <string name="remote_scan_hint">امسح رمز إقران Filo في Agora Desktop وتحقق من العنوان قبل الحفظ</string>
+    <string name="remote_scan_invalid">رمز إقران Filo غير صالح</string>
+    <string name="scan_camera_permission">اسمح بالوصول إلى الكاميرا لمسح رمز الاستجابة السريعة</string>
+    <string name="scan_camera_unavailable">تعذّر فتح الكاميرا</string>
 </resources>
