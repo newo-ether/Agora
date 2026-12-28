@@ -1,0 +1,5 @@
+095cdf2cd496d93050b1b044362e53f9c8d3a583b8ad4c94a8b71e81c70db9d1  https://models.dev/api.json
+46d409a0b5db11eab75260b103e379d68d63ab34de75bbe5a3cb7fac88cb3dea  https://openrouter.ai/api/v1/models
+6036a2ae50374953462680cedfa414a172b7448e22923017cadec1ee62b724c3  https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json
+dc2dc41c9fea2fd3c41c21c6f484844cab367800b88ff24781f980ad3a9d160a  https://raw.githubusercontent.com/anomalyco/models.dev/dev/LICENSE
+4a5f5d029fb0fa6410cc3d416093d1f41571f0911f04b518088a54ea335bab30  https://raw.githubusercontent.com/BerriAI/litellm/main/LICENSE
