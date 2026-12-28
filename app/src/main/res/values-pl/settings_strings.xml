@@ -629,4 +629,9 @@
     <string name="delivery_embed_video">Model widzi nieruchome klatki bez dźwięku (około %1$d tokenów).</string>
     <string name="delivery_vision">Ten model wymaga obsługi obrazów. Dodaj projektor wizyjny albo zmień model.</string>
     <string name="delivery_failed">Zmiana nie powiodła się. Spróbuj ponownie albo dodaj oryginał jeszcze raz.</string>
+    <string name="generation_api_compatibility">Zgodność z API</string>
+    <string name="model_context_auto">Rozpoznany model · %1$,d tokenów</string>
+    <string name="model_context_global">Domyślna wartość globalna · %1$,d tokenów</string>
+    <string name="model_context_invalid">Wpisz liczbę tokenów od 128 do 100 000 000</string>
+    <string name="model_context_reset">Wyczyść pole, aby użyć %1$,d tokenów</string>
 </resources>

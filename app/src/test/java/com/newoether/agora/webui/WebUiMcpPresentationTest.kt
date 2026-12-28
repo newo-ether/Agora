@@ -51,7 +51,7 @@ class WebUiMcpPresentationTest {
                 toolDisplayName = "filesystem/read_file", toolTarget = "Deleted server",
                 toolResult = "done", toolState = ToolExecutionStates.SUCCEEDED),
         )
-        for (language in listOf("en", "ar", "de", "es", "fr", "ja", "ko", "pt-BR", "ru", "vi", "zh", "zh-Hant")) {
+        for (language in listOf("en", "ar", "de", "es", "fr", "ja", "ko", "pl", "pt-BR", "ru", "vi", "zh", "zh-Hant")) {
             val resources = app.appLanguageResources(language)
             for (mode in listOf(ToolCallDisplayModes.GROUPED_TIMELINE, ToolCallDisplayModes.TIMELINE)) {
                 val display = WebDisplayContext(

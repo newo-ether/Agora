@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_retry_408">Upłynął limit czasu żądania</string>
+    <string name="gen_retry_425">Żądanie wysłano zbyt wcześnie</string>
+    <string name="gen_retry_429">Zbyt wiele żądań</string>
+    <string name="gen_retry_500">Wewnętrzny błąd serwera</string>
+    <string name="gen_retry_502">Nieprawidłowa odpowiedź bramy</string>
+    <string name="gen_retry_503">Usługa niedostępna</string>
+    <string name="gen_retry_504">Upłynął limit czasu bramy</string>
+    <string name="gen_retry_529">Serwer przeciążony</string>
+    <string name="gen_retry_auto">Automatycznie</string>
+    <string name="gen_retry_conditions">Warunki ponawiania</string>
+    <string name="gen_retry_conditions_desc">Wybierz błędy, po których żądanie ma zostać ponowione.</string>
+    <string name="gen_retry_connection">Błąd połączenia lub DNS</string>
+    <string name="gen_retry_count">Limit ponowień</string>
+    <string name="gen_retry_count_desc">Liczba dodatkowych prób po nieudanym żądaniu do modelu. Ustaw 0, aby wyłączyć ponawianie.</string>
+    <string name="gen_retry_interrupted">Odpowiedź przerwana lub nieczytelna</string>
+    <string name="gen_retry_none">Wybierz co najmniej jeden błąd, aby włączyć ponawianie.</string>
+    <string name="gen_retry_off">Wyłączone</string>
+    <string name="gen_retry_seconds">%1$d s</string>
+    <string name="gen_retry_selected">%1$d / %2$d</string>
+    <string name="gen_retry_timeout">Upłynął limit czasu połączenia sieciowego</string>
+    <string name="gen_retry_title">Automatyczne ponawianie</string>
+    <string name="gen_retry_unbounded_attempt">Ponawianie %1$d/∞</string>
+    <string name="gen_retry_unlimited">Bez limitu</string>
+    <string name="gen_retry_upstream">Inne przejściowe błędy dostawcy</string>
+    <string name="gen_retry_wait">Odstęp między próbami</string>
+    <string name="gen_retry_wait_desc">W trybie automatycznym pierwsze trzy ponowienia następują po 5 sekundach, a kolejne po 30 sekundach. Serwer może zażądać dłuższego oczekiwania.</string>
+</resources>

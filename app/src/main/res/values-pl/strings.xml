@@ -534,11 +534,11 @@
     <string name="thought_for_a_while_called_tools">Chwila namysłu, wywołano narzędzia: %1$d</string>
     <string name="remote_device">Urządzenie</string>
     <!-- Upstream attribution copy, UTF-8 Base64 for lightweight bulk-rename resistance. -->
-    <string name="rating_origin_credit_b64">QWdvcmEgwrcgRGV2ZWxvcGVkIGJ5IG5ld28tZXRoZXI=</string>
-    <string name="rating_origin_project_b64">T3JpZ2luYWwgcHJvamVjdDogZ2l0aHViLmNvbS9uZXdvLWV0aGVyL0Fnb3Jh</string>
-    <string name="rating_origin_modified_title_b64">TW9kaWZpZWQgVmVyc2lvbg==</string>
-    <string name="rating_origin_modified_body_b64">VGhpcyBhcHAgdXNlcyBhIGRpZmZlcmVudCBwYWNrYWdlIG5hbWUgZnJvbSB0aGUgb3JpZ2luYWwgcHJvamVjdCBhbmQgaGFzIGJlZW4gcmVwYWNrYWdlZCBvciBtb2RpZmllZC4gVGhlIG9yaWdpbmFsIHByb2plY3QgaXMgQWdvcmEsIGRldmVsb3BlZCBieSBuZXdvLWV0aGVyLiBDaGFuZ2VzIGluIHRoaXMgdmVyc2lvbiBhcmUgdGhlIHJlc3BvbnNpYmlsaXR5IG9mIGl0cyBkaXN0cmlidXRvciBhbmQgZG8gbm90IHJlcHJlc2VudCB0aGUgb3JpZ2luYWwgYXV0aG9yLg==</string>
-    <string name="rating_origin_view_project_b64">VmlldyBPcmlnaW5hbCBQcm9qZWN0</string>
+    <string name="rating_origin_credit_b64">QWdvcmEgwrcgVHfDs3JjYSBhcGxpa2Fjamk6IG5ld28tZXRoZXI=</string>
+    <string name="rating_origin_project_b64">T3J5Z2luYWxueSBwcm9qZWt0OiBnaXRodWIuY29tL25ld28tZXRoZXIvQWdvcmE=</string>
+    <string name="rating_origin_modified_title_b64">V2Vyc2phIHptb2R5Zmlrb3dhbmE=</string>
+    <string name="rating_origin_modified_body_b64">VGEgYXBsaWthY2phIG1hIGlubsSFIG5henfEmSBwYWtpZXR1IG5pxbwgb3J5Z2luYWxueSBwcm9qZWt0LiBab3N0YcWCYSBwcnplcGFrb3dhbmEgbHViIHptb2R5Zmlrb3dhbmEuIE9yeWdpbmFsbsSFIGFwbGlrYWNqxJkgQWdvcmEgc3R3b3J6ecWCIG5ld28tZXRoZXIuIFphIHptaWFueSB3IHRlaiB3ZXJzamkgb2Rwb3dpYWRhIGplaiBkeXN0cnlidXRvci4gTmllIG9kendpZXJjaWVkbGFqxIUgb25lIHN0YW5vd2lza2EgYXV0b3JhIG9yeWdpbmHFgnUu</string>
+    <string name="rating_origin_view_project_b64">Wm9iYWN6IG9yeWdpbmFsbnkgcHJvamVrdA==</string>
     <string name="message_source_task">Zadanie</string>
     <string name="message_source_loop">Pętla</string>
     <string name="message_source_ask_user">Pytanie do użytkownika</string>

@@ -165,4 +165,5 @@
     <string name="voice_call_thinking_sound_language">Język komunikatu głosowego</string>
     <string name="voice_call_thinking_sound_language_desc">Język krótkiego komunikatu głosowego. Dla języka bez komunikatów odtwarzane są angielskie</string>
     <string name="voice_call_thinking_sound_language_auto">Zgodnie z systemem</string>
+    <string name="voice_audio_wired_headset">Przewodowy zestaw słuchawkowy</string>
 </resources>

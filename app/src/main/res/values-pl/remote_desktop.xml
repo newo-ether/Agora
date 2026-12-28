@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_ask">Pytaj o zatwierdzenie</string>
+    <string name="remote_auto_review">Automatyczna weryfikacja (eksperymentalna)</string>
+    <string name="remote_auto_review_warning">%1$s może automatycznie zatwierdzać żądania, w tym działania poza obszarem roboczym. Włączyć eksperymentalną automatyczną weryfikację?</string>
+    <string name="remote_cancel_turn">Anuluj turę</string>
+    <string name="remote_full">Pełny dostęp</string>
+    <string name="remote_full_access">Pełny dostęp</string>
+    <string name="remote_full_warning">%1$s może edytować pliki i wykonywać polecenia poza tym obszarem roboczym bez pytania o zgodę. Włączyć pełny dostęp?</string>
+    <string name="remote_guardian">Zatwierdzaj za mnie</string>
+    <string name="remote_permission">Uprawnienia</string>
+    <string name="remote_read_only">Tylko do odczytu</string>
+    <string name="remote_workspace_write">Zapis w obszarze roboczym</string>
+</resources>

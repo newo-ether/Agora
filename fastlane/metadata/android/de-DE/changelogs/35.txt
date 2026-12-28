@@ -1,5 +1,5 @@
-* Phone Use bedient das Telefon auf einer Shizuku-Hintergrundanzeige: schwebende Karte, Vollbild, freie Größe, DPI-Auswahl
-* Spracheingabe schreibt ins Eingabefeld; sherpa-onnx bringt Offline-Erkennung mit Satzzeichen
-* ChatGPT- und DeepSeek-Konten melden sich mit Tarif- und Guthabenkarten an
-* Die WebUI erhält Werkzeug-Blatt, Compose-Typografie und ein kompaktes Modell im Preserve-Modus
-* Dateilinks im Chat öffnen an Ort und Stelle; die HTML-Vorschau stürzt beim Wegwischen nicht mehr ab
+* Phone Use auf einem Shizuku-Hintergrunddisplay mit schwebender Karte, Vollbild, Größe, DPI und Vorlagen
+* Diktat im Eingabefeld und Offline-Erkennung mit herunterladbaren sherpa-onnx-Modellen. SenseVoice setzt Satzzeichen.
+* Anmeldung mit ChatGPT oder DeepSeek und Karten für Tarif und Guthaben
+* WebUI mit Werkzeugmenü, Schrift und Farben wie in Compose und festem Compact-Modell im Preserve-Modus
+* Dateilinks bleiben beim Scrollen nutzbar. Kein Absturz beim Wegwischen der HTML-Vorschau.

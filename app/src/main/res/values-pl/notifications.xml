@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alerts_local">Zatwierdzenia, pytania i odpowiedzi w rozmowach na tym urządzeniu</string>
+    <string name="alerts_local_chat">Rozmowy lokalne</string>
+    <string name="alerts_open_system">Otwórz ustawienia systemu, aby zezwolić na powiadomienia</string>
+    <string name="alerts_remote">Zatwierdzenia, pytania i odpowiedzi ze sparowanych urządzeń, także w tle</string>
+    <string name="alerts_remote_approval">Oczekiwanie na zatwierdzenie</string>
+    <string name="alerts_remote_monitor">Monitorowanie zdalnych sesji</string>
+    <string name="alerts_remote_problem">Ta sesja zdalna nie jest już dostępna</string>
+    <string name="alerts_remote_question">Oczekiwanie na Twoją odpowiedź</string>
+    <string name="alerts_remote_waiting">Sprawdzanie, czy na sparowanych urządzeniach są pytania lub prośby o zatwierdzenie</string>
+    <string name="alerts_system_blocked">Powiadomienia są wyłączone w ustawieniach Androida</string>
+    <string name="alerts_task">Powiadomienia z zaplanowanych zadań i pętli</string>
+    <string name="alerts_types">Powiadamiaj mnie o</string>
+    <string name="settings_notifications">Powiadomienia</string>
+    <string name="settings_notifications_desc">Zdalny dostęp, rozmowy lokalne i zadania</string>
+</resources>
