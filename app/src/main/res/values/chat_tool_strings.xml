@@ -167,6 +167,7 @@
     <string name="model_with_label">Model: %1$s</string>
     <string name="cancel">Cancel</string>
     <string name="copy">Copy</string>
+    <string name="download">Download</string>
     <string name="edit">Edit</string>
     <string name="info">Info</string>
     <string name="more">More</string>
