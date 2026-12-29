@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 /**
@@ -43,15 +45,19 @@ class VoiceCallService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_HANG_UP -> {
-                handlers?.onHangUp?.invoke()
-                return START_NOT_STICKY
+        val action = intent?.action
+        if (action == ACTION_HANG_UP || action == ACTION_TOGGLE_MUTE) {
+            val owner = handlers
+            val live = owner?.uiState?.value
+            val id = live?.callId
+            if (owner != null && live != null && live.isSessionOpen && id != null &&
+                intent.data == actionUri(action, id, live.isMuted)
+            ) {
+                if (action == ACTION_HANG_UP) owner.onHangUp() else owner.onToggleMute()
             }
-            ACTION_TOGGLE_MUTE -> {
-                handlers?.onToggleMute?.invoke()
-                return START_NOT_STICKY
-            }
+            // An action delivered after process death does not open or promote a call.
+            if (!promoted && notificationState.value == null) stopSelfResult(startId)
+            return START_NOT_STICKY
         }
         if (!promoted) {
             if (!promote(notificationState.value)) {
@@ -60,9 +66,8 @@ class VoiceCallService : Service() {
             }
             promoted = true
             scope.launch {
-                notificationState.collect { state ->
-                    if (state == null) stopSelfCleanly() else notify(state)
-                }
+                notificationState.takeWhile { it != null }.collect { state -> notify(requireNotNull(state)) }
+                stopSelfCleanly()
             }
         }
         return START_NOT_STICKY
@@ -121,21 +126,32 @@ class VoiceCallService : Service() {
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
-            .addAction(
-                0,
-                getString(if (muted) R.string.voice_chat_unmute else R.string.voice_chat_mute),
-                actionIntent(ACTION_TOGGLE_MUTE, 1),
-            )
-            .addAction(0, getString(R.string.voice_chat_end), actionIntent(ACTION_HANG_UP, 2))
+            .apply {
+                if (state != null) {
+                    addAction(
+                        0,
+                        getString(if (muted) R.string.voice_chat_unmute else R.string.voice_chat_mute),
+                        actionIntent(ACTION_TOGGLE_MUTE, state),
+                    )
+                    addAction(0, getString(R.string.voice_chat_end), actionIntent(ACTION_HANG_UP, state))
+                }
+            }
             .build()
     }
 
-    private fun actionIntent(action: String, requestCode: Int): PendingIntent =
+    // PendingIntent identity includes data. Extras alone could alias a replacement call.
+    private fun actionUri(action: String, callId: String, muted: Boolean): Uri =
+        Uri.Builder().scheme("agora-call").authority("notification").appendPath(callId).apply {
+            if (action == ACTION_TOGGLE_MUTE) appendPath(if (muted) "unmute" else "mute")
+        }.build()
+
+    private fun actionIntent(action: String, state: NotificationState): PendingIntent =
         PendingIntent.getService(
             this,
-            requestCode,
-            Intent(this, VoiceCallService::class.java).setAction(action),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            0,
+            Intent(this, VoiceCallService::class.java).setAction(action)
+                .setData(actionUri(action, state.callId, state.muted)),
+            PendingIntent.FLAG_IMMUTABLE,
         )
 
     private fun stopSelfCleanly() {
@@ -149,9 +165,13 @@ class VoiceCallService : Service() {
         super.onDestroy()
     }
 
-    private data class NotificationState(val phase: VoiceChatPhase, val muted: Boolean)
+    private data class NotificationState(val callId: String, val phase: VoiceChatPhase, val muted: Boolean)
 
-    private class Handlers(val onHangUp: () -> Unit, val onToggleMute: () -> Unit)
+    private class Handlers(
+        val uiState: StateFlow<VoiceChatUiState>,
+        val onHangUp: () -> Unit,
+        val onToggleMute: () -> Unit,
+    )
 
     companion object {
         private const val TAG = "VoiceCallService"
@@ -185,8 +205,9 @@ class VoiceCallService : Service() {
             onToggleMute: () -> Unit,
         ): Job {
             val appContext = context.applicationContext
-            handlers = Handlers(onHangUp, onToggleMute)
-            return scope.launch {
+            return scope.launch(Dispatchers.Main.immediate) {
+                val binding = Handlers(uiState, onHangUp, onToggleMute)
+                handlers = binding
                 try {
                     uiState
                         .map {
@@ -196,17 +217,22 @@ class VoiceCallService : Service() {
                                 VoiceChatPhase.THINKING, VoiceChatPhase.AI_SPEAKING -> it.phase
                                 else -> VoiceChatPhase.LISTENING
                             }
-                            if (it.isSessionOpen) NotificationState(shown, it.isMuted) else null
+                            if (it.isSessionOpen && it.callId != null) {
+                                NotificationState(it.callId, shown, it.isMuted)
+                            } else null
                         }
                         .distinctUntilChanged()
                         .collect { next ->
+                            if (handlers !== binding) return@collect
                             val wasOpen = notificationState.value != null
                             notificationState.value = next
                             if (next != null && !wasOpen) startService(appContext)
                         }
                 } finally {
-                    notificationState.value = null
-                    handlers = null
+                    if (handlers === binding) {
+                        handlers = null
+                        notificationState.value = null
+                    }
                 }
             }
         }

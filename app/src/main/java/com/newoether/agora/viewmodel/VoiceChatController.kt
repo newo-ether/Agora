@@ -230,6 +230,7 @@ class VoiceChatController internal constructor(
         ttsSpectrum.reset()
         _uiState.value = VoiceChatUiState(
             phase = VoiceChatPhase.CONNECTING,
+            callId = java.util.UUID.randomUUID().toString(),
             isMuted = false,
             spectrumBars = List(VoiceSpectrumAnalyzer.DEFAULT_BAR_COUNT) { 0f },
             liveVisionMode = LiveVisionMode.OFF,

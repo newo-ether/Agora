@@ -52,6 +52,8 @@ data class VoiceChatUiState(
     val screenPreview: Bitmap? = null,
     val boundOwnerId: String? = null,
     val turnDetail: VoiceTurnDetail? = null,
+    /** Distinguishes immediate reopenings, including the same owner and phase. */
+    internal val callId: String? = null,
 ) {
     val isConnecting: Boolean get() = phase == VoiceChatPhase.CONNECTING
     val isActive: Boolean get() = phase != VoiceChatPhase.IDLE && phase != VoiceChatPhase.CONNECTING
