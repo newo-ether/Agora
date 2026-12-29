@@ -730,8 +730,13 @@ internal class RemoteViewModel(
         )
     }
     fun editDraft(owner: String, text: String) {
-        if (state.value.devices.none { owner.startsWith(it.id + "/") }) return
-        mutableState.value = state.value.copy(drafts = state.value.drafts + (owner to text))
+        val snapshot = state.value
+        if (snapshot.devices.none { owner.startsWith(it.id + "/") } || snapshot.drafts[owner].orEmpty() == text) return
+        // Typing after submission creates a new draft, even if it later contains identical text.
+        val attempt = snapshot.attempts[owner]
+        val attempts = if (attempt == null || attempt.releasesComposer || attempt.draftEdited) snapshot.attempts
+            else snapshot.attempts + (owner to attempt.copy(draftEdited = true))
+        mutableState.value = snapshot.copy(drafts = snapshot.drafts + (owner to text), attempts = attempts)
     }
     fun send() = settingsMutation.afterSettings { submission.send() }
 }

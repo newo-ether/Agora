@@ -82,8 +82,9 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
             emptyList(), null, listOf(RemoteQueuedMessage("queue", acceptedId, "first")))
         vm.selectSession(session); vm.editDraft(owner, "first")
         vm.setVisible(true); runCurrent()
+        // Re-typing identical text after an intervening edit creates a separate draft.
         assertEquals("first", vm.state.value.drafts[owner])
-        assertEquals(RemoteDelivery.ACCEPTED, vm.state.value.attempts[owner]?.delivery)
+        assertEquals(RemoteDelivery.QUEUED, vm.state.value.attempts[owner]?.delivery)
         vm.setVisible(false)
     }
 
@@ -94,64 +95,68 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         runCurrent()
         saveAndSelect(vm)
         vm.selectSession(session)
-        vm.setVisible(true)
-        runCurrent()
-        val owner = requireNotNull(vm.state.value.owner)
-        vm.editDraft(owner, "hello")
-        vm.send()
-        runCurrent()
-        val unknown = requireNotNull(vm.state.value.attempts[owner])
-        assertEquals(RemoteDelivery.UNKNOWN, unknown.delivery)
-        assertEquals("hello", vm.state.value.drafts[owner])
-        assertFalse(vm.state.value.canChooseModel)
-        assertFalse(vm.state.value.canEditSettings)
-        assertNull(vm.animatedScrollRequest.value)
-        vm.refresh()
-        runCurrent()
-        advanceTimeBy(6000)
-        runCurrent()
-        vm.setVisible(false)
-        advanceTimeBy(6000)
-        runCurrent()
-        vm.setVisible(true)
-        runCurrent()
-        assertEquals(unknown, vm.state.value.attempts[owner])
-        assertEquals("hello", vm.state.value.drafts[owner])
-        coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
-        coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt(retry.await(), thirdArg()) }
-        vm.send()
-        vm.send()
-        runCurrent()
-        val pending = requireNotNull(vm.state.value.attempts[owner])
-        assertEquals(RemoteDelivery.SUBMITTING, pending.delivery)
-        assertNotEquals(unknown.clientId, pending.clientId)
-        coVerify(exactly = 2) { client.sendReceipt(any(), any(), any(), any()) }
-        val oldInput = RemoteMessage("old-input", "old-turn", unknown.clientId, "user", "hello", 1)
-        coEvery { client.conversation(session.id, null) } returns bodyPage(
-            listOf(oldInput), null, emptyList(), RemoteRuntime("idle", model = "model"),
-        ).copy(inputReceipts = listOf(RemoteInputReceipt(unknown.clientId, "old-turn", oldInput.id)))
-        vm.refresh()
-        runCurrent()
-        assertEquals(listOf(oldInput.id), vm.state.value.nodes.map { it.id })
-        assertEquals(pending, vm.state.value.attempts[owner])
-        assertEquals("hello", vm.state.value.drafts[owner])
-        assertNull(vm.animatedScrollRequest.value)
-        vm.editDraft(owner, "edited while retrying")
-        retry.complete("retry-turn")
-        runCurrent()
-        val accepted = pending.copy(delivery = RemoteDelivery.ACCEPTED, turnId = "retry-turn")
-        assertEquals(accepted, vm.state.value.attempts[owner])
-        vm.send()
-        vm.refresh()
-        runCurrent()
-        assertEquals(accepted, vm.state.value.attempts[owner])
-        assertEquals("edited while retrying", vm.state.value.drafts[owner])
-        assertNull(vm.animatedScrollRequest.value)
-        coVerify(exactly = 2) { client.sendReceipt(any(), any(), any(), any()) }
-        coVerify(exactly = 1) { client.sendReceipt(session.id, "hello", unknown.clientId, emptyList()) }
-        coVerify(exactly = 1) { client.sendReceipt(session.id, "hello", pending.clientId, emptyList()) }
-        coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
-        vm.setVisible(false)
+        try {
+            vm.setVisible(true)
+            runCurrent()
+            val owner = requireNotNull(vm.state.value.owner)
+            vm.editDraft(owner, "hello")
+            vm.send()
+            runCurrent()
+            val unknown = requireNotNull(vm.state.value.attempts[owner])
+            assertEquals(RemoteDelivery.UNKNOWN, unknown.delivery)
+            assertEquals("hello", vm.state.value.drafts[owner])
+            assertFalse(vm.state.value.canChooseModel)
+            assertFalse(vm.state.value.canEditSettings)
+            assertNull(vm.animatedScrollRequest.value)
+            vm.refresh()
+            runCurrent()
+            advanceTimeBy(6000)
+            runCurrent()
+            vm.setVisible(false)
+            advanceTimeBy(6000)
+            runCurrent()
+            vm.setVisible(true)
+            runCurrent()
+            assertEquals(unknown, vm.state.value.attempts[owner])
+            assertEquals("hello", vm.state.value.drafts[owner])
+            coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
+            coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt(retry.await(), thirdArg()) }
+            vm.send()
+            vm.send()
+            runCurrent()
+            val pending = requireNotNull(vm.state.value.attempts[owner])
+            assertEquals(RemoteDelivery.SUBMITTING, pending.delivery)
+            assertNotEquals(unknown.clientId, pending.clientId)
+            coVerify(exactly = 2) { client.sendReceipt(any(), any(), any(), any()) }
+            val oldInput = RemoteMessage("old-input", "old-turn", unknown.clientId, "user", "hello", 1)
+            coEvery { client.conversation(session.id, null) } returns bodyPage(
+                listOf(oldInput), null, emptyList(), RemoteRuntime("idle", model = "model"),
+            ).copy(inputReceipts = listOf(RemoteInputReceipt(unknown.clientId, "old-turn", oldInput.id)))
+            vm.refresh()
+            runCurrent()
+            assertEquals(listOf(oldInput.id), vm.state.value.nodes.map { it.id })
+            assertEquals(pending, vm.state.value.attempts[owner])
+            assertEquals("hello", vm.state.value.drafts[owner])
+            assertNull(vm.animatedScrollRequest.value)
+            vm.editDraft(owner, "edited while retrying")
+            retry.complete("retry-turn")
+            runCurrent()
+            val accepted = pending.copy(delivery = RemoteDelivery.ACCEPTED, turnId = "retry-turn", draftEdited = true)
+            assertEquals(accepted, vm.state.value.attempts[owner])
+            vm.send()
+            vm.refresh()
+            runCurrent()
+            assertEquals(accepted, vm.state.value.attempts[owner])
+            assertEquals("edited while retrying", vm.state.value.drafts[owner])
+            assertNull(vm.animatedScrollRequest.value)
+            coVerify(exactly = 2) { client.sendReceipt(any(), any(), any(), any()) }
+            coVerify(exactly = 1) { client.sendReceipt(session.id, "hello", unknown.clientId, emptyList()) }
+            coVerify(exactly = 1) { client.sendReceipt(session.id, "hello", pending.clientId, emptyList()) }
+            coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
+        } finally {
+            vm.setVisible(false)
+            retry.cancel()
+        }
     }
 
     @Test fun lateSendResponseAfterNativeConfirmationCannotChangeANewerAttempt() = runTest(dispatcher) {
@@ -172,44 +177,51 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
             runCurrent()
             saveAndSelect(vm)
             vm.selectSession(session)
-            vm.setVisible(true)
-            runCurrent()
-            assertTrue("Startup must not emit notices", notices.isEmpty())
-            val owner = requireNotNull(vm.state.value.owner)
-            vm.editDraft(owner, "original")
-            vm.send()
-            runCurrent()
-            val original = requireNotNull(vm.state.value.attempts[owner])
-            events.emit(bodyPage(listOf(RemoteMessage(
-                "original-input", "original-turn", original.clientId, "user", "original", 1,
-            )), null, emptyList(), RemoteRuntime("idle", model = "model")))
-            runCurrent()
-            assertEquals(RemoteDelivery.DELIVERED, vm.state.value.attempts[owner]?.delivery)
-            vm.completeAnimatedScroll(requireNotNull(vm.animatedScrollRequest.value).id)
-            coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt(retryResponse.await(), thirdArg()) }
-            vm.editDraft(owner, "next input")
-            vm.send()
-            runCurrent()
-            val pending = requireNotNull(vm.state.value.attempts[owner])
-            assertEquals(RemoteDelivery.SUBMITTING, pending.delivery)
-            assertNotEquals(original.clientId, pending.clientId)
-            vm.editDraft(owner, "newer unsent draft")
-            originalResponse.complete(if (fails) Result.failure(IOException("Late lost response"))
-                else Result.success("original-turn"))
-            runCurrent()
-            assertTrue("The older response must actually resume", originalResumed)
-            assertTrue("The older completed attempt must not emit a notice", notices.isEmpty())
-            assertEquals(pending, vm.state.value.attempts[owner])
-            assertEquals("newer unsent draft", vm.state.value.drafts[owner])
-            assertNull(vm.animatedScrollRequest.value)
-            retryResponse.complete("next-turn")
-            runCurrent()
-            assertEquals(pending.copy(delivery = RemoteDelivery.ACCEPTED, turnId = "next-turn"),
-                vm.state.value.attempts[owner])
-            assertEquals("newer unsent draft", vm.state.value.drafts[owner])
-            coVerify(exactly = 1) { client.sendReceipt(session.id, "original", original.clientId, emptyList()) }
-            coVerify(exactly = 1) { client.sendReceipt(session.id, "next input", pending.clientId, emptyList()) }
-            vm.setVisible(false)
+            try {
+                vm.setVisible(true)
+                runCurrent()
+                assertTrue("Startup must not emit notices", notices.isEmpty())
+                val owner = requireNotNull(vm.state.value.owner)
+                vm.editDraft(owner, "original")
+                vm.send()
+                runCurrent()
+                val original = requireNotNull(vm.state.value.attempts[owner])
+                events.emit(bodyPage(listOf(RemoteMessage(
+                    "original-input", "original-turn", original.clientId, "user", "original", 1,
+                )), null, emptyList(), RemoteRuntime("idle", model = "model")))
+                runCurrent()
+                assertEquals(RemoteDelivery.DELIVERED, vm.state.value.attempts[owner]?.delivery)
+                vm.completeAnimatedScroll(requireNotNull(vm.animatedScrollRequest.value).id)
+                coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt(retryResponse.await(), thirdArg()) }
+                vm.editDraft(owner, "next input")
+                vm.send()
+                runCurrent()
+                val pending = requireNotNull(vm.state.value.attempts[owner])
+                assertEquals(RemoteDelivery.SUBMITTING, pending.delivery)
+                assertNotEquals(original.clientId, pending.clientId)
+                vm.editDraft(owner, "newer unsent draft")
+                val edited = pending.copy(draftEdited = true)
+                assertEquals(edited, vm.state.value.attempts[owner])
+                originalResponse.complete(if (fails) Result.failure(IOException("Late lost response"))
+                    else Result.success("original-turn"))
+                runCurrent()
+                assertTrue("The older response must actually resume", originalResumed)
+                assertTrue("The older completed attempt must not emit a notice", notices.isEmpty())
+                assertEquals(edited, vm.state.value.attempts[owner])
+                assertEquals("newer unsent draft", vm.state.value.drafts[owner])
+                assertNull(vm.animatedScrollRequest.value)
+                retryResponse.complete("next-turn")
+                runCurrent()
+                assertEquals(edited.copy(delivery = RemoteDelivery.ACCEPTED, turnId = "next-turn"),
+                    vm.state.value.attempts[owner])
+                assertEquals("newer unsent draft", vm.state.value.drafts[owner])
+                coVerify(exactly = 1) { client.sendReceipt(session.id, "original", original.clientId, emptyList()) }
+                coVerify(exactly = 1) { client.sendReceipt(session.id, "next input", pending.clientId, emptyList()) }
+            } finally {
+                vm.setVisible(false)
+                originalResponse.cancel()
+                retryResponse.cancel()
+            }
         }
         coVerify(exactly = 4) { client.sendReceipt(any(), any(), any(), any()) }
     }
@@ -575,53 +587,57 @@ internal class RemoteViewModelTest : RemoteViewModelFixture() {
         coEvery { client.create(any(), any(), any(), any()) } throws IOException("Lost creation receipt")
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }
         runCurrent()
-        saveAndSelect(vm)
-        vm.setVisible(true)
-        runCurrent()
-        vm.newSession()
-        val owner = requireNotNull(vm.state.value.owner)
-        vm.editDraft(owner, "hello")
-        vm.send()
-        runCurrent()
-        val unknown = requireNotNull(vm.state.value.attempts[owner])
-        assertEquals(RemoteDelivery.UNKNOWN, unknown.delivery)
-        assertTrue(vm.state.value.isDraft)
-        assertEquals("hello", vm.state.value.drafts[owner])
-        vm.refresh()
-        vm.setVisible(false)
-        advanceTimeBy(6000)
-        runCurrent()
-        vm.setVisible(true)
-        runCurrent()
-        advanceTimeBy(6000)
-        runCurrent()
-        assertEquals(unknown, vm.state.value.attempts[owner])
-        assertEquals("hello", vm.state.value.drafts[owner])
-        coVerify(exactly = 1) { client.create(any(), any(), any(), any()) }
-        coEvery { client.create(any(), any(), any(), any()) } coAnswers { created.await() }
-        vm.send()
-        vm.send()
-        runCurrent()
-        val pending = requireNotNull(vm.state.value.attempts[owner])
-        assertEquals(RemoteDelivery.SUBMITTING, pending.delivery)
-        assertNotEquals(unknown.clientId, pending.clientId)
-        coVerify(exactly = 2) { client.create(any(), any(), any(), any()) }
-        vm.editDraft(owner, "edited while creating again")
-        created.complete(RemoteSession("retry-native", "New", "/host/default", 1, acceptedTurnId = "retry-turn"))
-        runCurrent()
-        assertEquals(owner, vm.state.value.owner)
-        assertEquals("retry-native", vm.state.value.session?.id)
-        assertFalse(vm.state.value.isDraft)
-        assertEquals(pending.copy(delivery = RemoteDelivery.ACCEPTED, turnId = "retry-turn"),
-            vm.state.value.attempts[owner])
-        assertEquals("edited while creating again", vm.state.value.drafts[owner])
-        vm.send()
-        runCurrent()
-        coVerify(exactly = 2) { client.create(any(), any(), any(), any()) }
-        coVerify(exactly = 1) { client.create("hello", unknown.clientId, emptyList(), RemoteSettings(model = "model")) }
-        coVerify(exactly = 1) { client.create("hello", pending.clientId, emptyList(), RemoteSettings(model = "model")) }
-        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
-        vm.setVisible(false)
+        try {
+            saveAndSelect(vm)
+            vm.setVisible(true)
+            runCurrent()
+            vm.newSession()
+            val owner = requireNotNull(vm.state.value.owner)
+            vm.editDraft(owner, "hello")
+            vm.send()
+            runCurrent()
+            val unknown = requireNotNull(vm.state.value.attempts[owner])
+            assertEquals(RemoteDelivery.UNKNOWN, unknown.delivery)
+            assertTrue(vm.state.value.isDraft)
+            assertEquals("hello", vm.state.value.drafts[owner])
+            vm.refresh()
+            vm.setVisible(false)
+            advanceTimeBy(6000)
+            runCurrent()
+            vm.setVisible(true)
+            runCurrent()
+            advanceTimeBy(6000)
+            runCurrent()
+            assertEquals(unknown, vm.state.value.attempts[owner])
+            assertEquals("hello", vm.state.value.drafts[owner])
+            coVerify(exactly = 1) { client.create(any(), any(), any(), any()) }
+            coEvery { client.create(any(), any(), any(), any()) } coAnswers { created.await() }
+            vm.send()
+            vm.send()
+            runCurrent()
+            val pending = requireNotNull(vm.state.value.attempts[owner])
+            assertEquals(RemoteDelivery.SUBMITTING, pending.delivery)
+            assertNotEquals(unknown.clientId, pending.clientId)
+            coVerify(exactly = 2) { client.create(any(), any(), any(), any()) }
+            vm.editDraft(owner, "edited while creating again")
+            created.complete(RemoteSession("retry-native", "New", "/host/default", 1, acceptedTurnId = "retry-turn"))
+            runCurrent()
+            assertEquals(owner, vm.state.value.owner)
+            assertEquals("retry-native", vm.state.value.session?.id)
+            assertFalse(vm.state.value.isDraft)
+            assertEquals(pending.copy(delivery = RemoteDelivery.ACCEPTED, turnId = "retry-turn", draftEdited = true),
+                vm.state.value.attempts[owner])
+            assertEquals("edited while creating again", vm.state.value.drafts[owner])
+            vm.send()
+            runCurrent()
+            coVerify(exactly = 2) { client.create(any(), any(), any(), any()) }
+            coVerify(exactly = 1) { client.create("hello", unknown.clientId, emptyList(), RemoteSettings(model = "model")) }
+            coVerify(exactly = 1) { client.create("hello", pending.clientId, emptyList(), RemoteSettings(model = "model")) }
+            coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
+        } finally {
+            vm.setVisible(false)
+            created.cancel()
+        }
     }
 
     @Test fun diagnosticsCaptureCategoriesWithoutCredentialsOrExceptionContent() = runTest(dispatcher) {

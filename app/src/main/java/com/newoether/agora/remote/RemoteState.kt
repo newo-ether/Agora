@@ -16,13 +16,17 @@ internal data class RemoteDevice(
 internal data class RemoteNotice(val stage: String, val failure: RemoteFailure, val selection: Long, val detail: String? = null, val code: String? = null) {
     val canRetryRead: Boolean get() = stage in setOf("restore_failed", "check_failed", "read_failed", "page_failed", "payload_failed", "models_failed")
 }
-internal enum class RemoteDelivery { SUBMITTING, ACCEPTED, DELIVERED, REJECTED, UNKNOWN }
+internal enum class RemoteDelivery { SUBMITTING, ACCEPTED, QUEUED, DELIVERED, REJECTED, UNKNOWN }
 internal data class RemoteAttempt(
     val clientId: String, val text: String, val delivery: RemoteDelivery, val turnId: String? = null,
     val accessKey: String? = null, val receiptKind: String = "",
     val scrollSelection: Long? = null, val observedMessageId: String? = null,
     val idleUserTail: String? = null,
-)
+    val attachmentIds: Set<String> = emptySet(),
+    val draftEdited: Boolean = false,
+) {
+    val releasesComposer: Boolean get() = delivery == RemoteDelivery.QUEUED || delivery == RemoteDelivery.DELIVERED
+}
 internal data class RemoteState(
     val devices: List<RemoteDevice> = emptyList(), val deviceId: String? = null,
     val adapterSelections: Map<String, String> = emptyMap(),

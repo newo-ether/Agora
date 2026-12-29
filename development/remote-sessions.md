@@ -566,7 +566,11 @@ An idle subagent with native message grants uses the same action row and guards
 as the main conversation. Scope all actions to the selected child.
 Render pending sends in ComposerStatusColumn keyed to the current owner and
 ordered input IDs, with attachment counts when supplied. Queue changes must not
-move the text field or carry an outgoing stack into a different chat.
+move the text field or carry an outgoing stack into a different chat. For every
+source, a visible queue entry with a nonblank ID and the exact submitting client ID
+on the same owner and confirmation path releases the composer immediately. Show
+Stop for a running turn or queued work when the composer is empty. Only an active
+turn with its native control grant can dispatch Stop. New input can be sent again.
 
 Top More shares ChatApp's menu and order. Every source retains Search with the original
 highlights and navigation. A verified native owner may additionally expose its saved
@@ -671,12 +675,14 @@ and a new same-registration native item/turn with full matching text, and remain
 Bounded `inputReceipts` carry that evidence independently of the visible page; an
 unrelated receipt or an off-page text match cannot acknowledge a send. Native
 `completedTurnId` survives executor retirement in runtime and catalog statuses.
-`notLoaded` alone cannot settle a turn or clear a pending Stop. Client-ID confirmation clears only unchanged
-submitted text, after the original Busy acknowledgement, and emits one original animated
-scroll. Queue admission alone never targets a previous answer. Wait for the matching
-projected user row, or a bounded page ending in that confirmed turn when the user
-row is already off-page. Queue admission and off-page evidence without a target keep Busy,
-text and attachments until projection. Publish settlement with the projected page. A new
+`notLoaded` alone cannot settle a turn or clear a pending Stop. Release only the original submission once. Preserve edits
+made since the tap, even if the user retypes the same text, and consume only the submitted
+attachment IDs. Never identify a draft by its text. A queue match wins over a late HTTP
+response. Without a matching queue, a submitted receipt or off-page evidence alone
+keeps Busy and the draft until projection. Publish settlement with the corresponding page.
+Scroll once on the original selection when the matching user row appears or a bounded
+page ends in the confirmed turn after the user row has moved off-page. Queue admission
+alone never targets a previous answer. A new
 Ask User answer bubble also requests one bottom scroll using its display ID, like main chat.
 Navigation, opening history and repeated reconciliation cannot duplicate it.
 

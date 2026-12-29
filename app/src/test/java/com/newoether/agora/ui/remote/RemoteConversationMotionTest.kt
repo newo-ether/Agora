@@ -106,6 +106,34 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         compose.onNodeWithText("Message prompt-12", useUnmergedTree = true).assertIsDisplayed()
     }
 
+    @Test fun queueReleasesBusyAndRestoresStopBeforeAnyNativeUserMessage() {
+        val owner = requireNotNull(state.owner)
+        val pending = RemoteAttempt("client", "First input", RemoteDelivery.ACCEPTED)
+        state = state.copy(draftSessionId = null, hydrationEnabled = true, messageGroups = history("earlier"),
+            runtime = RemoteRuntime("active", activeTurnId = "working"),
+            drafts = mapOf(owner to pending.text), attempts = mapOf(owner to pending))
+        show()
+        compose.mainClock.advanceTimeBy(1000)
+        fun inputText() = compose.onNode(hasSetTextAction()).fetchSemanticsNode()
+            .config[SemanticsProperties.EditableText].text
+        assertEquals(pending.text, inputText())
+        compose.mainClock.autoAdvance = false
+        val queued = RemoteQueuedMessage("queued", pending.clientId, pending.text)
+        change(state.copy(queued = listOf(queued), drafts = emptyMap(),
+            attempts = mapOf(owner to pending.copy(delivery = RemoteDelivery.QUEUED))), 96)
+        assertEquals("", inputText())
+        change(state, 600)
+        compose.onNodeWithText(pending.text).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.action)).assertIsEnabled().performClick()
+        io.mockk.verify(exactly = 1) { vm.stop() }
+        io.mockk.verify(exactly = 0) { vm.send() }
+        // Later projection of the queued input is allowed to scroll, but never to clear again.
+        compose.onNode(hasSetTextAction()).performTextInput(pending.text)
+        change(state.copy(queued = emptyList(),
+            attempts = mapOf(owner to pending.copy(delivery = RemoteDelivery.DELIVERED))), 600)
+        assertEquals(pending.text, inputText())
+    }
+
     @Test fun agoraQueueAnimatesFromTheComposerAndDoesNotCrossOwners() {
         val source = RemoteSource.AGORA
         val caps = RemoteCapabilities(history = true, live = true, idleSend = true)

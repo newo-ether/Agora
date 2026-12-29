@@ -52,13 +52,7 @@ internal class RemoteAttachmentDrafts(
             state.value.attachments[owner].orEmpty().map { if (it.localId == item.localId) item else it }))
     }
 
-    fun reclaim(items: List<SelectedAttachment>) {
-        items.forEach { item ->
-            try { store?.remove(item) }
-            catch (_: IOException) { /* Private cache cleanup cannot undo a committed deletion. */ }
-            catch (_: SecurityException) { /* Leave inaccessible cache files to the OS. */ }
-        }
-    }
+    fun reclaim(items: List<SelectedAttachment>) = store.reclaimDraftFiles(items)
 
     fun remove(owner: String, id: String) {
         if (!editable(owner)) return
@@ -74,5 +68,13 @@ internal class RemoteAttachmentDrafts(
             it.importState == AttachmentImportState.FAILED } ?: return
         remove(owner, id)
         add(owner, listOf(Uri.parse(item.uri)))
+    }
+}
+
+internal fun RemoteAttachmentStore?.reclaimDraftFiles(items: List<SelectedAttachment>) {
+    items.forEach { item ->
+        try { this?.remove(item) }
+        catch (_: IOException) { /* Private cache cleanup cannot undo a committed deletion. */ }
+        catch (_: SecurityException) { /* Leave inaccessible cache files to the OS. */ }
     }
 }

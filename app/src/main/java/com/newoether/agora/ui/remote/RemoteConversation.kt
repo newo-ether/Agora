@@ -153,7 +153,7 @@ internal fun RemoteConversation(
     }
     LaunchedEffect(owner, field) { snapshotFlow { field.text.toString() }.collect { vm.editDraft(owner, it) } }
     var clearedAttempt by remember(owner) {
-        mutableStateOf(attempt?.takeIf { it.delivery == RemoteDelivery.DELIVERED }?.clientId)
+        mutableStateOf(attempt?.takeIf { it.releasesComposer }?.clientId)
     }
     var shownBusyAttempt by remember(owner) { mutableStateOf(clearedAttempt) }
     // A fast receipt can beat the Busy icon animation. Finish the animation independently
@@ -161,9 +161,11 @@ internal fun RemoteConversation(
     val awaitingBusyFrame = attempt?.delivery == RemoteDelivery.DELIVERED && shownBusyAttempt != attempt.clientId
     val submitting = attempt?.delivery in setOf(RemoteDelivery.SUBMITTING, RemoteDelivery.ACCEPTED) || awaitingBusyFrame
     LaunchedEffect(owner, attempt) {
-        if (attempt?.delivery == RemoteDelivery.DELIVERED && clearedAttempt != attempt.clientId) {
+        if (attempt?.releasesComposer == true && clearedAttempt != attempt.clientId) {
+            // Queue ownership ends Busy immediately. A later history row must not restart it.
+            if (attempt.delivery == RemoteDelivery.QUEUED) shownBusyAttempt = attempt.clientId
             clearedAttempt = attempt.clientId
-            if (state.drafts[owner].isNullOrEmpty() && field.text.toString() == attempt.text) {
+            if (!attempt.draftEdited && state.drafts[owner].isNullOrEmpty() && field.text.toString() == attempt.text) {
                 field.edit { replace(0, length, "") }
             }
             expanded = false
@@ -687,7 +689,8 @@ internal fun RemoteConversation(
                             }
                         }
                         }) {
-                        val showStop = running && !stopping && field.text.isBlank() && attachments.isEmpty()
+                        val showStop = (running || state.queued.isNotEmpty()) && !stopping &&
+                            field.text.isBlank() && attachments.isEmpty()
                         if (voice?.active == true) ComposerSendButton(
                             isActionable = voice.phase == ComposerVoicePhase.RECORDING && voiceCanSend,
                             isBusy = voice.sendPending || submitting,
@@ -695,7 +698,7 @@ internal fun RemoteConversation(
                             voice.finishAndSend()
                         } else
                         ComposerSendButton(isActionable = active && !stopping && !state.controlling && !state.controlPending && (showStop || !state.settingsPending || state.canQueueBehindSettings) && !submitting &&
-                            (if (showStop) state.canStop else state.canSend && (field.text.isNotBlank() || attachments.isNotEmpty())),
+                            (if (showStop) running && state.canStop else state.canSend && (field.text.isNotBlank() || attachments.isNotEmpty())),
                             isBusy = submitting || stopping, showStop = showStop,
                             onBusyShown = { shownBusyAttempt = attempt?.clientId }) {
                             if (showStop) {
