@@ -23,6 +23,24 @@ Image dimensions, ordering, unavailable occurrences and the exact files used for
 requests follow [image processing](image-processing.md). Embedded inference shares a single
 [local model queue](local-model-runtime.md).
 
+## Foreground service commands
+
+For [message generation](message-generation.md), the requesting generation records a successful
+lease on Main before returning to its worker. Cancellation can discard that return. The same
+owner releases once after presentation and before posting a completion notification, including
+when cleanup fails. If checkpoint settlement or a terminal transaction fails earlier, finalization
+still releases the lease. A rejected start leaves the run active without a lease. Task and Loop
+workers retain their existing WorkManager ownership.
+
+A regular WebUI service start posts the foreground notification before waiting for the app.
+Check the durable enable switch and presence of a password before requesting a listener.
+Repeated starts share the same wait and subscription. The notification Stop belongs to that
+service instance. A Stop during startup waits for the container and persists Disable without
+opening a listener. An old action that creates an otherwise idle service ends that delivery.
+It cannot start a server or disable a successor. If saving Disable fails, stop the current
+instance. The next foreground app launch checks the saved choice again. Retain
+`START_NOT_STICKY` and the existing serialized WebUI server teardown.
+
 ## Tools, notifications and variants
 
 - `ShellConfirmationController` serializes prompts. A notification mirrors the same process session
@@ -46,6 +64,14 @@ requests follow [image processing](image-processing.md). Embedded inference shar
   owns its accessibility checks, control lease, overlay, notification Stop and restart recovery.
 
 ## Verification
+
+Use `VoiceCallNotificationTest` for same-conversation reopen, duplicate Mute and overlapping
+bindings. Use `SpeechRecorderLifetimeTest` for cancellation during stop, interrupted reader
+join, a borrowed route and focus errors. Run `GenerationForegroundLeaseGateTest`,
+`GenerationCompletionEffectsExecutorTest` and `AgoraForegroundServiceLeaseTest` together to
+cover dispatch cancellation, throwing callbacks and the platform owner count.
+`WebUiServiceTest` exercises Android commands with a gated fake container.
+`WebUiLifecycleTest` checks serialized start and stop work.
 
 Run `MarkdownAudioPlayerControllerTest` with its fake player, state flow and virtual-time buffering
 boundary. Exercise `VoiceEngineSlotTest`, `VoiceCallAudioRoutingTest`, `VoicePipelineTest`,

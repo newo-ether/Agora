@@ -881,6 +881,13 @@ read that prepared body synchronously for its first composition; an asynchronous
 must not insert an empty, short-lived row into an active drag. The original local caller keeps
 its existing hydration path. Verify repeated 300ms pulls with no pause across page arrivals.
 
+Run both `remote.RemoteSessionCatalogTest` and `ui.remote.RemoteSessionCatalogTest`. Verify
+refresh through empty and duplicate-only pages, reopening a cached list, the installed
+translations of New Chat and switching sources with a shared session ID during the fade.
+`RemoteCatalogVisibilityTest` also checks raw IDs, child bindings and Codex Desktop prose
+split across fragments. Include a literal `&#x20;` inside a fenced example and a separate prose
+line in the same message. Keep any message carrying an outgoing client ID unchanged.
+
 Verify auth, exact native capability/owner/turn routing, bounded transport/history,
 cancellation, stale results, original renderer bindings, local-first Devices and persistence
 races. Use focused tests while iterating, then the full build and matching deployment.

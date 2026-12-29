@@ -159,6 +159,12 @@ checks between image loads and reports a cancelled prefill before treating a dec
 code as failure. A completed generation's callback flow and any detached cancellation drain
 before the next owner can reset the flag or unload the handle.
 
+In `LocalModelTaskQueueTest`, hold an active cancellation callback while admitting the next
+owner. Verify that both admission and idle unload wait for it. Exercise a retired callback
+again after the next owner starts. `LocalLlamaOwnershipSourceContractTest` checks the native
+reset and entry checks in both generators. For native runtime qualification, issue Stop
+before dispatch and during decoding, then verify a fresh request on the same resident.
+
 A replacement loader publishes only a complete resident. If loading returns no model or wrapping
 the native handle throws, `loadLocalResident` releases the candidate while the queue still owns
 the permit. `LocalModelTaskQueueTest` exercises failure, injected allocation error and retry.
