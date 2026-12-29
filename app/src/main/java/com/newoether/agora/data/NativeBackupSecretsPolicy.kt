@@ -49,7 +49,6 @@ internal object NativeBackupSecretsPolicy {
         data: NativeBackupSecrets,
         sm: SettingsManager,
         replace: Boolean,
-        archiveModels: List<EmbeddingModelConfig>? = null,
         archiveSettings: JsonObject? = null,
         bindingsHandledBySettings: Boolean = false,
     ): List<String> {
@@ -74,31 +73,17 @@ internal object NativeBackupSecretsPolicy {
             sm.proxy.saveProxyPassword(data.proxyPassword)
         }
 
-        val embeddingModels = sm.search.embeddingModels.first()
-        val current = embeddingModels.uniqueRemoteModels()
-        val archived = archiveModels?.uniqueRemoteModels()
-        val accepted = data.embeddingApiKeys.filterKeys { id ->
-            val model = current[id] ?: return@filterKeys false
-            archived == null || archived[id]?.credentialEndpoint() == model.credentialEndpoint()
+        if (!bindingsHandledBySettings && (replace || data.embeddingApiKeys.isNotEmpty())) {
+            sm.search.embeddings.restore(
+                EmbeddingImport(
+                    settings = archiveSettings,
+                    replace = null,
+                    legacySecrets = false,
+                    keys = EmbeddingKeys(data.embeddingApiKeys, replace),
+                ),
+                warnings,
+            )
         }
-        val ignored = data.embeddingApiKeys.size - accepted.size
-        if (ignored > 0) {
-            warnings += "ignored $ignored embedding credential record(s) without a matching model and endpoint"
-        }
-        sm.search.saveEmbeddingModels(
-            embeddingModels.map { model ->
-                if (model.type != EmbeddingModelType.REMOTE) {
-                    model
-                } else {
-                    val imported = accepted[model.id]
-                    when {
-                        imported != null -> model.copy(remoteApiKey = imported)
-                        replace -> model.copy(remoteApiKey = "")
-                        else -> model
-                    }
-                }
-            },
-        )
 
         val orphanSpeechSecrets = SpeechRecognitionPortableSettings.restoreSecrets(
             data.speechRecognitionApiKeys,

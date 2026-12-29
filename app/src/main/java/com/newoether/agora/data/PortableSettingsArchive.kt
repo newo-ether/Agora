@@ -2,6 +2,8 @@ package com.newoether.agora.data
 
 import com.newoether.agora.model.OpenAiServiceTiers
 import com.newoether.agora.model.ThinkingLevels
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -43,7 +45,7 @@ internal object PortableSettingsArchive {
     suspend fun toJsonObject(
         sm: SettingsManager,
         customFontIncluded: Boolean,
-        embeddingModels: List<EmbeddingModelConfig>? = null,
+        embeddingCatalog: EmbeddingCatalog? = null,
         providerSnapshot: PortableProviderSettings? = null,
         toolSettings: PortableToolSettings? = null,
     ): JsonObject = buildJsonObject {
@@ -93,10 +95,11 @@ internal object PortableSettingsArchive {
         put("modelSearchMethod", JsonPrimitive(sm.search.modelSearchMethod.first()))
         put("manualSearchMethod", JsonPrimitive(sm.search.manualSearchMethod.first()))
 
-        val remoteEmbeddingModels = (embeddingModels ?: sm.search.embeddingModels.first())
+        val embeddings = embeddingCatalog ?: sm.search.embeddingCatalog.first()
+        val remoteEmbeddingModels = embeddings.models
             .mapNotNull(EmbeddingModelConfig::asPortableRemoteConfig)
         putEncoded("remoteEmbeddingModels", remoteEmbeddingModels)
-        val activeEmbeddingId = sm.search.activeEmbeddingModelId.first()
+        val activeEmbeddingId = embeddings.activeId
             .takeIf { activeId -> remoteEmbeddingModels.any { it.id == activeId } }
         putNullableString("activeRemoteEmbeddingModelId", activeEmbeddingId)
 
@@ -224,10 +227,11 @@ internal object PortableSettingsArchive {
         restoredCustomFont: RestoredCustomFont?,
         providerKeys: ProviderKeyImport? = null,
         toolKeys: ToolKeyImport? = null,
+        embeddingKeys: EmbeddingKeys? = null,
+        onEmbeddingChange: suspend (EmbeddingChange) -> Unit = {},
         resolveSystemPromptId: (String?) -> String?,
     ): List<String> {
         val warnings = mutableListOf<String>()
-        val previousEmbeddingModels = sm.search.embeddingModels.first()
         val previousSpeech = sm.speechRecognition.snapshot()
         val previousTts = sm.textToSpeech.snapshot()
         val previousFontPath = sm.appearance.customFontPath.first()
@@ -343,62 +347,12 @@ internal object PortableSettingsArchive {
         obj.boolean("accessActiveMemory")?.let { sm.tools.saveAccessActiveMemory(it) }
         obj.boolean("accessSkills")?.let { sm.tools.saveAccessSkills(it) }
         obj.boolean("ragSearchEnabled")?.let { sm.search.saveRagSearchEnabled(it) }
-        obj.string("modelSearchMethod")?.let { sm.search.saveModelSearchMethod(it) }
-        obj.string("manualSearchMethod")?.let { sm.search.saveManualSearchMethod(it) }
 
-        val importedModels = archiveEmbeddingModels(obj)
-        val hasActiveReference = obj.containsKey("activeRemoteEmbeddingModelId") ||
-            obj.containsKey("activeEmbeddingModelId")
-        if (importedModels != null || replace || hasActiveReference) {
-            val previousById = previousEmbeddingModels.uniqueRemoteModels()
-            val importedById = importedModels.orEmpty().uniqueRemoteModels()
-            var conflicts = 0
-            val restoredRemote = importedModels.orEmpty().mapNotNull { raw ->
-                val imported = raw.asPortableRemoteConfig() ?: return@mapNotNull null
-                val previous = previousById[raw.id]
-                val key = when {
-                    importedById[raw.id] == null -> ""
-                    allowLegacySecrets && raw.remoteApiKey.isNotBlank() -> raw.remoteApiKey
-                    previous == null || previous.remoteApiKey.isBlank() -> ""
-                    previous.credentialEndpoint() == imported.credentialEndpoint() -> previous.remoteApiKey
-                    else -> {
-                        conflicts++
-                        ""
-                    }
-                }
-                imported.copy(remoteApiKey = key)
+        val request = EmbeddingImport(obj, replace, allowLegacySecrets, embeddingKeys)
+        if (request.hasChanges) {
+            withContext(NonCancellable) {
+                sm.search.embeddings.restore(request, warnings)?.let { onEmbeddingChange(it) }
             }
-            if (conflicts > 0) warnings += "ignored $conflicts embedding credential(s) after endpoint changes"
-            val existingLocal = previousEmbeddingModels.filter { it.type == EmbeddingModelType.LOCAL }
-            val finalRemote = if (replace) {
-                restoredRemote
-            } else {
-                mergeById(
-                    previousEmbeddingModels.filter { it.type == EmbeddingModelType.REMOTE },
-                    restoredRemote,
-                ) { it.id }
-            }
-            val finalModels = existingLocal + finalRemote
-            sm.search.saveEmbeddingModels(finalModels)
-
-            val requestedActive = when {
-                obj.containsKey("activeRemoteEmbeddingModelId") ->
-                    obj.nullableString("activeRemoteEmbeddingModelId")
-                // v1-v3 compatibility.
-                obj.containsKey("activeEmbeddingModelId") -> obj.string("activeEmbeddingModelId")
-                else -> null
-            }
-            val previousActive = sm.search.activeEmbeddingModelId.first()
-            val active = requestedActive
-                ?.takeIf { requested -> finalRemote.any { it.id == requested } }
-                ?: previousActive.takeIf { previous ->
-                    finalModels.any {
-                        it.id == previous &&
-                            (it.type == EmbeddingModelType.LOCAL || (!replace && !hasActiveReference))
-                    }
-                }
-                .orEmpty()
-            sm.search.setActiveEmbeddingModelId(active)
         }
 
         obj.string("appLanguage")?.let { sm.application.saveAppLanguage(it) }
@@ -623,17 +577,6 @@ internal object PortableSettingsArchive {
 
     private fun JsonObjectBuilder.putNullableFloat(key: String, value: Float?) {
         put(key, value?.let(::JsonPrimitive) ?: JsonNull)
-    }
-
-    private fun <T, K> mergeById(
-        existing: List<T>,
-        imported: List<T>,
-        key: (T) -> K,
-    ): List<T> {
-        val merged = LinkedHashMap<K, T>()
-        existing.forEach { merged[key(it)] = it }
-        imported.forEach { merged[key(it)] = it }
-        return merged.values.toList()
     }
 
     internal data class ImportedCustomProviderIdentities(

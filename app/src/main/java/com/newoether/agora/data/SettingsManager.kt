@@ -31,7 +31,7 @@ class SettingsManager(internal val context: Context) {
     internal val compaction = CompactionPreferences(context.dataStore)
     internal val titles = TitlesPreferences(context.dataStore)
     internal val images = ImagesPreferences(context.dataStore)
-    internal val search = SearchPreferences(context.dataStore, json)
+    internal val search = SearchPreferences(context.dataStore, json) { context.filesDir }
     internal val webSearch = WebSearchPreferences(context.dataStore, json)
     internal val tools = ToolsPreferences(context.dataStore)
     internal val automation = AutomationPreferences(context.dataStore)

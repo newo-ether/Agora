@@ -12,6 +12,8 @@ import androidx.work.WorkManager
 import androidx.work.Operation
 import androidx.work.ExistingWorkPolicy
 import androidx.work.workDataOf
+import com.newoether.agora.data.EmbeddingChange
+import com.newoether.agora.data.EmbeddingCatalog
 import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.data.EmbeddingModelType
 import com.newoether.agora.data.EmbeddingCacheLocks
@@ -65,7 +67,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 @Config(sdk = [34], application = Application::class)
 class RagManagerTest {
     private val model = EmbeddingModelConfig(id = "model", name = "Model", type = EmbeddingModelType.REMOTE)
-    private val models = MutableStateFlow(listOf(model))
+    private val catalog = MutableStateFlow(EmbeddingCatalog(listOf(model), model.id))
     private val work = MutableStateFlow<List<WorkInfo>>(emptyList())
     private val reminders = Channel<Unit>(Channel.UNLIMITED)
     private val repository = mockk<ConversationRepository>()
@@ -80,8 +82,8 @@ class RagManagerTest {
         mockkObject(WorkManager.Companion)
         every { WorkManager.getInstance(any()) } returns workManager
         every { workManager.getWorkInfosForUniqueWorkFlow(any()) } returns work
-        every { settings.search.embeddingModels } returns models
-        every { settings.search.activeEmbeddingModelId } returns MutableStateFlow(model.id)
+        every { settings.search.embeddingCatalog } returns catalog
+        coEvery { settings.search.modelEdits.current() } coAnswers { catalog.value }
         val owner = Constants.PROVIDER_OPENAI
         val key = ApiKeyEntry("active", "selected", "test-key", owner)
         every { settings.providers.connections } returns MutableStateFlow(
@@ -117,7 +119,7 @@ class RagManagerTest {
             assertEquals("https://fallback.invalid/v1", inherited.remoteBaseUrl)
             assertEquals("test-key", inherited.remoteApiKey)
             val explicit = model.copy(remoteBaseUrl = "https://model.invalid/v1")
-            models.value = listOf(explicit)
+            catalog.value = EmbeddingCatalog(listOf(explicit), explicit.id)
             assertEquals(explicit, manager.activeEmbeddingModel.first { it == explicit })
         }
     }
@@ -250,7 +252,7 @@ class RagManagerTest {
         }
         openPage()
         withTimeout(5_000) { entered.await() }
-        models.value = emptyList()
+        catalog.value = EmbeddingCatalog()
         manager.loadCacheCounts()
         withTimeout(5_000) { manager.cacheRows.first { it.isEmpty() } }
         val refresh = field("cacheCountRefreshJob") as Job
@@ -313,7 +315,7 @@ class RagManagerTest {
         openPage()
         awaitRow { it.countLoading }
         withTimeout(5_000) { loaded.receive() }
-        models.value = listOf(model.copy(id = "replacement"))
+        catalog.value = EmbeddingCatalog(listOf(model.copy(id = "replacement")))
         manager.loadCacheCounts()
         withTimeout(5_000) { loaded.receive() }
         release.complete(10)
@@ -341,6 +343,33 @@ class RagManagerTest {
     }
 
     @Test
+    fun firstAdditionAdmitsTheCommittedModelEvenWhenPublicationIsBehind() = runBlocking {
+        val stored = EmbeddingCatalog(listOf(model), model.id)
+        catalog.value = EmbeddingCatalog()
+        coEvery { settings.search.modelEdits.add(model) } returns EmbeddingChange(catalog.value, stored)
+        coEvery { settings.search.modelEdits.current() } returns stored
+        coEvery { repository.invalidateSemanticModel(model.id, any()) } returns Unit
+        coEvery { repository.getOrAdmitSemanticLedgerState(model.id) } returns SemanticIndexLedgerEntity.STATE_CURRENT
+        val before = ownerJob.children.toSet()
+        manager.addEmbeddingModel(model)
+        awaitNewOwnerChildren(before)
+        coVerify(exactly = 1) { repository.invalidateSemanticModel(model.id, any()) }
+        coVerify(exactly = 1) { repository.getOrAdmitSemanticLedgerState(model.id) }
+    }
+
+    @Test
+    fun failedRemovalLeavesTheLedgerAndWorkerIntact() = runBlocking {
+        val edits = settings.search.modelEdits
+        coEvery { edits.remove(model) } throws java.io.IOException("synthetic disk failure")
+        val before = ownerJob.children.toSet()
+        manager.deleteEmbeddingModel(model)
+        awaitNewOwnerChildren(before)
+        coVerify(exactly = 1) { edits.remove(model) }
+        coVerify(exactly = 0) { repository.deleteSemanticModel(any()) }
+        verify(exactly = 0) { workManager.cancelUniqueWork(any()) }
+    }
+
+    @Test
     fun manualSchedulingWaitAllowsDeletionAndCannotRecreateModelState() = runBlocking {
         val scheduled = CompletableDeferred<Unit>()
         val operationResult = SettableFuture.create<Operation.State.SUCCESS>()
@@ -353,20 +382,22 @@ class RagManagerTest {
         coEvery { repository.getOrAdmitSemanticLedgerState(model.id) } returns SemanticIndexLedgerEntity.STATE_PENDING
         coEvery { repository.deleteSemanticModel(model.id) } returns Unit
         val deleted = CompletableDeferred<Unit>()
-        coEvery { settings.search.saveEmbeddingModels(any()) } coAnswers {
-            models.value = firstArg()
+        coEvery { settings.search.modelEdits.remove(model) } coAnswers {
+            val change = EmbeddingChange(catalog.value, EmbeddingCatalog())
+            catalog.value = change.after
             deleted.complete(Unit)
+            change
         }
         val beforeScheduling = ownerJob.children.toSet()
-        manager.cacheMessagesForModel(model.id)
+        manager.cacheMessagesForModel(model)
         withTimeout(5_000) { scheduled.await() }
         withTimeout(5_000) { EmbeddingCacheLocks.forModel(model.id).withLock {} }
         val scheduling = ownerJob.children.filter { it !in beforeScheduling }.toList()
-        manager.deleteEmbeddingModel(model.id)
+        manager.deleteEmbeddingModel(model)
         withTimeout(5_000) { deleted.await() }
         operationResult.set(Operation.SUCCESS)
         withTimeout(5_000) { scheduling.forEach { it.join() } }
-        assertTrue(models.value.isEmpty())
+        assertTrue(catalog.value.models.isEmpty())
         assertTrue(manager.cacheRows.value.isEmpty())
         assertTrue((field("scheduledCacheWorkIds") as Map<*, *>).isEmpty())
         coVerify(exactly = 1) { repository.getOrAdmitSemanticLedgerState(model.id) }
@@ -404,10 +435,10 @@ class RagManagerTest {
         coEvery { repository.getOrAdmitSemanticLedgerState(model.id) } returns SemanticIndexLedgerEntity.STATE_PENDING
         val invalidated = CompletableDeferred<Unit>()
         coEvery { repository.invalidateSemanticModel(model.id, any()) } coAnswers { invalidated.complete(Unit) }
-        manager.cacheMessagesForModel(model.id)
+        manager.cacheMessagesForModel(model)
         withTimeout(5_000) { enqueued.receive() }
         work.value = listOf(info(WorkInfo.State.RUNNING))
-        manager.cacheMessagesForModel(model.id, recache = true)
+        manager.cacheMessagesForModel(model, recache = true)
         withTimeout(5_000) { invalidated.await() }
         withTimeout(5_000) { EmbeddingCacheLocks.forModel(model.id).withLock {} }
         firstResult.set(Operation.SUCCESS)
@@ -422,7 +453,7 @@ class RagManagerTest {
         coEvery { repository.getOrAdmitSemanticLedgerState(model.id) } returns SemanticIndexLedgerEntity.STATE_PENDING
         work.value = listOf(info(WorkInfo.State.RUNNING), info(WorkInfo.State.BLOCKED))
         val before = ownerJob.children.toSet()
-        manager.cacheMessagesForModel(model.id)
+        manager.cacheMessagesForModel(model)
         awaitNewOwnerChildren(before)
         verify(exactly = 0) {
             workManager.enqueueUniqueWork(any(), any(), any<androidx.work.OneTimeWorkRequest>())
@@ -731,8 +762,7 @@ class RagManagerTest {
     }
 
     private suspend fun awaitNewOwnerChildren(before: Set<Job>) = withTimeout(5_000) {
-        // startPostList also launches a long-lived embeddingModels watcher that never
-        // completes. Give each new child a grace period, then cancel lingering watchers.
+        // Only startPostList watchers can outlive the operation under test.
         ownerJob.children.filter { it !in before }.toList().forEach { child ->
             try {
                 withTimeout(1_000) { child.join() }

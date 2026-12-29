@@ -14,7 +14,6 @@ import com.newoether.agora.data.local.TaskEntity
 import com.newoether.agora.data.repository.ConversationSettingsTransferCoordinator
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -125,14 +124,13 @@ class DataImporter(
         mediaRestorer = conversationMediaRestorer,
     )
 
-    private suspend fun reconcileImportedEmbeddingModels(
-        previousModels: List<EmbeddingModelConfig>,
-    ) {
-        val previousById = previousModels.associateBy(EmbeddingModelConfig::id)
-        val importedModelIds = settingsManager.search.embeddingModels.first().map(EmbeddingModelConfig::id)
-        val affectedModelIds = buildSet {
-            addAll(previousById.keys)
-            addAll(importedModelIds)
+    private suspend fun reconcileImportedEmbeddingModels(change: EmbeddingChange) {
+        val previousById = change.before.models.associateBy(EmbeddingModelConfig::id)
+        val importedById = change.after.models.associateBy(EmbeddingModelConfig::id)
+        val affectedModelIds = (previousById.keys + importedById.keys).filter { id ->
+            val previous = previousById[id]
+            val imported = importedById[id]
+            previous == null || imported == null || embeddingModelSemanticsChanged(previous, imported)
         }
         val updatedAt = System.currentTimeMillis()
         var invalidated = false
@@ -140,6 +138,10 @@ class DataImporter(
             EmbeddingCacheLocks.forModel(modelId).withLock {
                 val current = settingsManager.search.embeddingModels.first()
                     .firstOrNull { it.id == modelId }
+                // A later edit owns reconciliation of its own model generation.
+                val expected = importedById[modelId]
+                if (current == null && expected != null || current != null &&
+                    (expected == null || embeddingModelSemanticsChanged(expected, current))) return@withLock
                 val previous = previousById[modelId]
                 when {
                     current == null -> {
@@ -498,9 +500,10 @@ class DataImporter(
                     if (promptsSelected) step()
                     if (staged != null) {
                         try {
+                            val embeddings = settingsManager.search.embeddingCatalog.first()
                             val semanticSnapshot = semanticModelSnapshot(
-                                activeModelId = settingsManager.search.activeEmbeddingModelId.first(),
-                                configuredModelIds = settingsManager.search.embeddingModels.first().map { it.id },
+                                activeModelId = embeddings.activeId,
+                                configuredModelIds = embeddings.models.map { it.id },
                             )
                             val settingsTransferId = conversationGraphImporter.importConversationGraph(
                                 graphSource = staged.graphSource,
@@ -627,7 +630,6 @@ class DataImporter(
                 if (applySettings) {
                     var restoredFont: RestoredCustomFont? = null
                     var fontApplied = false
-                    val previousEmbeddingModels = settingsManager.search.embeddingModels.first()
                     try {
                         val settingsObject = archiveSettings
                             ?: error("${NativeBackupFormat.SETTINGS_ENTRY} is missing")
@@ -646,6 +648,13 @@ class DataImporter(
                             restoredCustomFont = restoredFont,
                             providerKeys = secrets?.let { ProviderKeyImport(it, replaceKeys) },
                             toolKeys = secrets?.let { ToolKeyImport(it, replaceKeys) },
+                            embeddingKeys = secrets?.let { EmbeddingKeys(it.embeddingApiKeys, replaceKeys) },
+                            onEmbeddingChange = { change ->
+                                runCatching { reconcileImportedEmbeddingModels(change) }.exceptionOrNull()?.let { error ->
+                                    errors += "Settings index: " +
+                                        (error.localizedMessage ?: "Could not refresh embeddings")
+                                }
+                            },
                             resolveSystemPromptId = promptImport::resolve,
                         )
                         warnings.forEach { errors += "Settings: $it" }
@@ -687,15 +696,6 @@ class DataImporter(
                         if (!fontApplied) restoredFont?.path?.let(::File)?.delete()
                         if (error is kotlinx.coroutines.CancellationException) throw error
                         errors += "Settings: ${error.localizedMessage ?: "Unknown error"}"
-                    } finally {
-                        withContext(NonCancellable) {
-                            runCatching {
-                                reconcileImportedEmbeddingModels(previousEmbeddingModels)
-                            }.exceptionOrNull()?.let { error ->
-                                errors += "Settings index: " +
-                                    (error.localizedMessage ?: "Could not refresh embeddings")
-                            }
-                        }
                     }
                     step()
                 }
@@ -708,11 +708,6 @@ class DataImporter(
                             replace = replaceKeys,
                             bindingsHandledBySettings = applySettings,
                             archiveSettings = if (applySettings) null else archiveSettings,
-                            archiveModels = if (secrets.embeddingApiKeys.isEmpty()) null else try {
-                                archiveSettings?.let(::archiveEmbeddingModels)
-                            } catch (_: IllegalArgumentException) {
-                                emptyList()
-                            },
                         ).forEach { errors += "API keys: $it" }
                         apiKeysImported = true
                     } catch (error: Exception) {

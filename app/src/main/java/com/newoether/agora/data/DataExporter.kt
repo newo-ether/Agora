@@ -730,8 +730,8 @@ class DataExporter(
 
             // Structural and secret records share one model snapshot even if a device edit races export.
             val includeSecrets = includeApiKeys && ExportCategory.API_KEYS in categories
-            val embeddingModels = if (includeSecrets && ExportCategory.SETTINGS in categories) {
-                settingsManager.search.embeddingModels.first()
+            val embeddingCatalog = if (includeSecrets && ExportCategory.SETTINGS in categories) {
+                settingsManager.search.embeddingCatalog.first()
             } else null
             val providers = if (includeSecrets && ExportCategory.SETTINGS in categories) {
                 settingsManager.providerCatalog.archive.capture()
@@ -751,7 +751,7 @@ class DataExporter(
                 val settings = PortableSettingsArchive.toJsonObject(
                     sm = settingsManager,
                     customFontIncluded = fontFile != null,
-                    embeddingModels = embeddingModels,
+                    embeddingCatalog = embeddingCatalog,
                     providerSnapshot = providers?.settings,
                     toolSettings = tools?.settings,
                 )
@@ -763,7 +763,7 @@ class DataExporter(
 
             // API Keys (opt-in)
             if (includeSecrets) {
-                val keys = NativeBackupSecretsPolicy.capture(settingsManager, embeddingModels, providers?.credentials, tools)
+                val keys = NativeBackupSecretsPolicy.capture(settingsManager, embeddingCatalog?.models, providers?.credentials, tools)
                 zip.putArchiveEntry(ZipArchiveEntry(NativeBackupFormat.SECRETS_ENTRY))
                 Json.encodeToStream(keys, zip)
                 zip.closeArchiveEntry()

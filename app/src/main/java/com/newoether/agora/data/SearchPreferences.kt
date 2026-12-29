@@ -3,14 +3,22 @@ package com.newoether.agora.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+
+internal data class EmbeddingCatalog(
+    val models: List<EmbeddingModelConfig> = emptyList(),
+    val activeId: String = "",
+) {
+    val active get() = models.singleOrNull { it.id.isNotBlank() && it.id == activeId }
+}
 
 internal class SearchPreferences(
     private val store: DataStore<Preferences>,
-    private val json: Json,
+    json: Json,
+    filesDir: () -> File,
 ) {
     val ragSearchEnabled: Flow<Boolean> = store.data.map { it[RAG_SEARCH_ENABLED] ?: false }
 
@@ -20,26 +28,11 @@ internal class SearchPreferences(
 
     val modelSearchMethod: Flow<String> = store.data.map { it[MODEL_SEARCH_METHOD] ?: "keyword" }
 
-    suspend fun saveModelSearchMethod(method: String) { store.edit { it[MODEL_SEARCH_METHOD] = method } }
-
     val manualSearchMethod: Flow<String> = store.data.map { it[MANUAL_SEARCH_METHOD] ?: "keyword" }
 
-    suspend fun saveManualSearchMethod(method: String) { store.edit { it[MANUAL_SEARCH_METHOD] = method } }
-
-    val embeddingModels: Flow<List<EmbeddingModelConfig>> = store.data.map { pref ->
-        val jsonStr = pref[EMBEDDING_MODELS_JSON] ?: "[]"
-        try { json.decodeFromString<List<EmbeddingModelConfig>>(jsonStr) } catch (e: Exception) { emptyList() }
-    }
-
-    suspend fun saveEmbeddingModels(models: List<EmbeddingModelConfig>) {
-        store.edit { it[EMBEDDING_MODELS_JSON] = json.encodeToString(models) }
-    }
-
-    val activeEmbeddingModelId: Flow<String> = store.data.map { it[ACTIVE_EMBEDDING_MODEL_ID] ?: "" }
-
-    suspend fun setActiveEmbeddingModelId(id: String) {
-        store.edit { it[ACTIVE_EMBEDDING_MODEL_ID] = id }
-    }
+    val embeddings = EmbeddingModelStore(store, json, filesDir)
+    val embeddingCatalog = embeddings.catalog
+    val embeddingModels = embeddingCatalog.map { it.models }
 
     val searchContextWindow: Flow<Int> = store.data.map { it[SEARCH_CONTEXT_WINDOW] ?: 8 }
 

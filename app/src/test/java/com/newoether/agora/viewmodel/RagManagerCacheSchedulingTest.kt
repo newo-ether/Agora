@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Data
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.newoether.agora.data.EmbeddingCatalog
 import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.data.EmbeddingModelType
 import com.newoether.agora.data.local.EmbeddingCacheCounts
@@ -53,7 +54,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = Application::class)
 class RagManagerCacheSchedulingTest {
     private val model = EmbeddingModelConfig(id = "model", name = "Model", type = EmbeddingModelType.REMOTE)
-    private val models = MutableStateFlow(listOf(model))
+    private val catalog = MutableStateFlow(EmbeddingCatalog(listOf(model), model.id))
     private val work = MutableStateFlow<List<WorkInfo>>(emptyList())
     private val repository = mockk<ConversationRepository>()
     private val settings = mockk<SettingsRepository>(relaxed = true)
@@ -67,8 +68,8 @@ class RagManagerCacheSchedulingTest {
         mockkObject(WorkManager.Companion)
         every { WorkManager.getInstance(any()) } returns workManager
         every { workManager.getWorkInfosForUniqueWorkFlow(any()) } returns work
-        every { settings.search.embeddingModels } returns models
-        every { settings.search.activeEmbeddingModelId } returns MutableStateFlow(model.id)
+        every { settings.search.embeddingCatalog } returns catalog
+        coEvery { settings.search.modelEdits.current() } coAnswers { catalog.value }
         every { settings.providers.connections } returns MutableStateFlow(ProviderConnections.Unavailable)
         coEvery { settings.awaitInitialLoad() } returns Unit
         every { repository.database } returns null

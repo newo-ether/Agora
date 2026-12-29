@@ -121,12 +121,14 @@ class EmbeddingCacheWorker(
         sliceExpired: () -> Boolean = { false },
         continueWork: (suspend () -> Unit)? = null,
     ): Result {
-        val model = settingsManager.search.embeddingModels.first().singleOrNull { it.id == modelId }
-            ?: return Result.success()
         val semanticDao = database.semanticIndexDao()
 
         return try {
+            // A concurrent import publishes the catalog before advancing the generation. Capture
+            // the ledger first so an old endpoint can never be paired with the new generation.
             val ledger = semanticDao.getLedger(modelId) ?: return Result.success()
+            val model = settingsManager.search.embeddingModels.first().singleOrNull { it.id == modelId }
+                ?: return Result.success()
             if (!database.semanticMetadataDao().ensureMetadataState().complete) return Result.retry()
             val completed = if (ledger.state == SemanticIndexLedgerEntity.STATE_CURRENT) {
                 true

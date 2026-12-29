@@ -267,7 +267,6 @@ class PortableSettingsArchiveTest {
     fun invalidCacheArchiveFailsBeforeAnySettingsWrite() = runTest {
         val manager = mockk<SettingsManager>(relaxed = true)
         every { manager.search.embeddingModels } returns flowOf(emptyList())
-        every { manager.search.activeEmbeddingModelId } returns flowOf("")
         every { manager.appearance.customFontPath } returns flowOf("")
         every { manager.appearance.customFontName } returns flowOf("")
         val models = mockk<SettingsModelPreferenceStore>(relaxed = true)
@@ -419,7 +418,7 @@ class PortableSettingsArchiveTest {
         assertFalse(startup.contains("getEmbeddingCountByModel"))
 
         val modelSwitchPolicy = rag
-            .substringAfter("fun setActiveEmbeddingModel(id: String)")
+            .substringAfter("fun setActiveEmbeddingModel(expected: EmbeddingModelConfig)")
             .substringBefore("fun cacheMessagesForModel")
         assertTrue(modelSwitchPolicy.contains("admitActiveModel(id)"))
         assertFalse(modelSwitchPolicy.contains("cacheMessagesForModel("))
@@ -437,7 +436,7 @@ class PortableSettingsArchiveTest {
         assertTrue(reminderPolicy.contains("settings.application.getShowUncachedNotification()"))
         assertTrue(reminderPolicy.contains("!settings.application.getAutoCacheEnabled()"))
         assertTrue(reminderPolicy.contains("STATE_CURRENT"))
-        assertTrue(reminderPolicy.contains("if (shouldNotify)"))
+        assertTrue(reminderPolicy.contains("if (target != null)"))
         assertTrue(reminderPolicy.contains("emitSnackbar("))
         assertFalse((admissionPolicy + reminderPolicy).contains("getEmbeddingCacheCounts"))
         assertFalse((admissionPolicy + reminderPolicy).contains("requestCacheCountRefresh"))

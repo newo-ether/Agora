@@ -118,9 +118,10 @@ class AppContainer(
             },
             semanticModelSnapshotProvider = {
                 settingsRepository.awaitInitialLoad()
+                val catalog = settingsRepository.search.embeddingCatalog.value
                 semanticModelSnapshot(
-                    activeModelId = settingsRepository.search.activeEmbeddingModelId.value,
-                    configuredModelIds = settingsRepository.search.embeddingModels.value.map { it.id },
+                    activeModelId = catalog.activeId,
+                    configuredModelIds = catalog.models.map { it.id },
                 )
             },
         )
