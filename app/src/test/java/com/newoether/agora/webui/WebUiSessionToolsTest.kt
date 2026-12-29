@@ -317,7 +317,6 @@ class WebUiSessionToolsTest {
     ) {
         val generation = mockk<MessageGenerationController>()
         val target = MutableStateFlow(initialTarget)
-        val activeModel = MutableStateFlow<Pair<String?, String>?>(initialTarget.conversationId to "model")
         var closed = false
         var newChatPrompt: String? = null
         var newChatSettings: ConversationSettings? = initialNewChatSettings
@@ -327,7 +326,7 @@ class WebUiSessionToolsTest {
             generation = generation,
             ownerMutex = kotlinx.coroutines.sync.Mutex(),
             target = target,
-            activeModel = activeModel,
+            activeModel = { if (it == initialTarget) "model" else "" },
             isClosed = { closed },
             newChatSystemPromptId = { newChatPrompt },
             newChatSettings = { newChatSettings },

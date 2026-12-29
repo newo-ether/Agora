@@ -32,15 +32,14 @@ class WebUiChatSessionEditorsTest {
     private val compactModel = MutableStateFlow<String?>("OpenAI:compact")
     private val prompts = MutableStateFlow(listOf(com.newoether.agora.data.SystemPromptEntry(id = "prompt", title = "Prompt")))
     private val conversation = MutableStateFlow(ChatConversation("a", "Test", modelId = "OpenAI:test"))
-    private val streaming = MutableStateFlow<com.newoether.agora.model.ChatMessage?>(null)
+    private val snapshot = MutableStateFlow(ConversationGenerationSnapshot())
     private val stopping = MutableStateFlow(false)
     private val generating = MutableStateFlow(false)
     private val state = mockk<ConversationGenerationState> {
-        every { generationSnapshot } returns MutableStateFlow(ConversationGenerationSnapshot())
+        every { generationSnapshot } returns snapshot
         every { this@mockk.generating } returns this@WebUiChatSessionEditorsTest.generating
         every { queueMutationMutex } returns kotlinx.coroutines.sync.Mutex()
         every { this@mockk.stopping } returns this@WebUiChatSessionEditorsTest.stopping
-        every { streamingMessage } returns streaming
         every { queuedSends } returns MutableStateFlow(emptyList())
     }
     private val edits = mockk<ConversationSettingsEditor>()
@@ -495,8 +494,8 @@ class WebUiChatSessionEditorsTest {
         stopping.value = true
         session.editorCommand(selected)
         stopping.value = false
-        streaming.value = com.newoether.agora.model.ChatMessage(id = com.newoether.agora.util.Constants.COMPACT_MSG_PREFIX + "active",
-            participant = com.newoether.agora.model.Participant.MODEL, text = "", status = com.newoether.agora.model.MessageStatus.SENDING)
+        snapshot.value = ConversationGenerationSnapshot("a", streamingMessage = com.newoether.agora.model.ChatMessage(id = com.newoether.agora.util.Constants.COMPACT_MSG_PREFIX + "active",
+            participant = com.newoether.agora.model.Participant.MODEL, text = "", status = com.newoether.agora.model.MessageStatus.SENDING))
         withTimeout(5_000) { session.composerState.first { it.compacting } }
         session.editorCommand(selected)
         coVerify(exactly = 0) { generation.compactManual(any(), any()) }
@@ -529,5 +528,55 @@ class WebUiChatSessionEditorsTest {
         scope.cancel()
         withTimeout(5_000) { cancelled.await() }
         coVerify(exactly = 1) { generation.compactManual(any(), any()) }
+    }
+
+    @Test fun composerOwnsOneConversationRowAndNoUnusedQueueOrStopSubscriptions() = runBlocking<Unit> {
+        val queue = MutableStateFlow(emptyList<QueuedSend>())
+        every { state.queuedSends } returns queue
+        session.start()
+        ready("a", 1)
+        withTimeout(5_000) {
+            queue.subscriptionCount.first { it == 0 }
+            stopping.subscriptionCount.first { it == 0 }
+        }
+        assertEquals(1, conversation.subscriptionCount.value)
+        verify(exactly = 1) { conversations.observeConversation("a") }
+        val collector = launch { session.composerState.collect {} }
+        try {
+            withTimeout(5_000) {
+                queue.subscriptionCount.first { it == 1 }
+                stopping.subscriptionCount.first { it == 1 }
+            }
+            session.close()
+            withTimeout(5_000) {
+                conversation.subscriptionCount.first { it == 0 }
+                queue.subscriptionCount.first { it == 0 }
+                stopping.subscriptionCount.first { it == 0 }
+            }
+        } finally {
+            collector.cancelAndJoin()
+        }
+    }
+
+    @Test fun reopenedConversationWaitsForItsOwnModelAndPromptTogether() = runBlocking {
+        session.start()
+        val first = ready("a", 1)
+        assertEquals("OpenAI:test", first.modelId)
+        val second = CompletableDeferred<ChatConversation>()
+        every { conversations.observeConversation("a") } returns kotlinx.coroutines.flow.flow {
+            emit(second.await())
+        }
+        session.open("a", 2)
+        try {
+            val waiting = withTimeout(5_000) { session.composerState.first { it.seq == 2L } }
+            assertFalse(waiting.modelValid)
+            assertNull(waiting.systemPromptId)
+            second.complete(conversation.value.copy(modelId = "OpenAI:compact", systemPromptId = "prompt"))
+            val ready = withTimeout(5_000) { session.composerState.first { it.seq == 2L && it.modelValid } }
+            assertEquals("OpenAI:compact", ready.modelId)
+            assertEquals("prompt", ready.systemPromptId)
+        } finally {
+            second.cancel()
+        }
     }
 }

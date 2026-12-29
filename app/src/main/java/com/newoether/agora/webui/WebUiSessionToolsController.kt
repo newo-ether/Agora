@@ -17,7 +17,7 @@ internal class WebUiSessionToolsController(
     private val generation: MessageGenerationController,
     private val ownerMutex: Mutex,
     private val target: StateFlow<WebUiChatSession.OpenTarget>,
-    private val activeModel: StateFlow<Pair<String?, String>?>,
+    private val activeModel: (WebUiChatSession.OpenTarget) -> String,
     private val isClosed: () -> Boolean,
     private val newChatSystemPromptId: () -> String?,
     private val newChatSettings: () -> ConversationSettings?,
@@ -51,7 +51,7 @@ internal class WebUiSessionToolsController(
             snapshot = null
             CaptureRequest(
                 opened = opened,
-                modelId = activeModel.value?.takeIf { it.first == opened.conversationId }?.second.orEmpty(),
+                modelId = activeModel(opened),
                 systemPromptId = if (opened.conversationId == null) newChatSystemPromptId() else null,
                 conversationSettings = if (opened.conversationId == null) newChatSettings() else null,
             )
