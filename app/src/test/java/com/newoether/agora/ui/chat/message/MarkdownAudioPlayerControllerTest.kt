@@ -12,13 +12,20 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import java.io.File
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,14 +39,24 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowLooper
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class MarkdownAudioPlayerControllerTest {
     @get:Rule val temporary = TemporaryFolder()
 
-    @Test fun remoteAttachmentPlaysThroughTheSharedControllerWithoutShellAccess() = runBlocking {
+    @Before
+    fun setMainDispatcher() {
+        Dispatchers.setMain(StandardTestDispatcher())
+    }
+
+    @After
+    fun resetMainDispatcher() {
+        Dispatchers.resetMain()
+    }
+
+    @Test fun remoteAttachmentPlaysThroughTheSharedControllerWithoutShellAccess() = runTest {
         val context = isolatedContext()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val player = FakeAudioPlayer()
@@ -62,7 +79,7 @@ class MarkdownAudioPlayerControllerTest {
     }
 
     @Test
-    fun playsLocalSandboxHomeTrackAndKeepsPlayingWhenSheetDismissed() = runBlocking {
+    fun playsLocalSandboxHomeTrackAndKeepsPlayingWhenSheetDismissed() = runTest {
         val context = isolatedContext()
         val source = File(context.filesDir, "sandbox-home/music/demo.mp3").apply {
             parentFile?.mkdirs()
@@ -115,7 +132,7 @@ class MarkdownAudioPlayerControllerTest {
     }
 
     @Test
-    fun copiesSandboxRootfsAudioAndSupportsSeekAndSpeedCycle() = runBlocking {
+    fun copiesSandboxRootfsAudioAndSupportsSeekAndSpeedCycle() = runTest {
         val context = isolatedContext()
         val rootfs = temporary.newFolder("rootfs")
         val payload = byteArrayOf(0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00)
@@ -167,7 +184,7 @@ class MarkdownAudioPlayerControllerTest {
     }
 
     @Test
-    fun stopAndCloseReleasesPlayerAndPreservesPlaybackSpeed() = runBlocking {
+    fun stopAndCloseReleasesPlayerAndPreservesPlaybackSpeed() = runTest {
         val context = isolatedContext()
         val source = File(context.filesDir, "sandbox-home/music/clip.ogg").apply {
             parentFile?.mkdirs()
@@ -186,6 +203,7 @@ class MarkdownAudioPlayerControllerTest {
             controller.cyclePlaybackSpeed()
             assertEquals(1.25f, controller.state.value.playbackSpeed, 0.001f)
 
+            val stale = requireNotNull(players.first().listener)
             controller.stopAndClose()
             assertTrue(players.first().released)
             assertNull(controller.state.value.track)
@@ -197,6 +215,9 @@ class MarkdownAudioPlayerControllerTest {
             controller.playOrToggle(track, openSheet = false)
             awaitState(controller) { it.isPlaying }
             assertEquals(2, players.size)
+            stale.onPlayerError(mockk<PlaybackException>(relaxed = true))
+            assertFalse(players.last().released)
+            assertTrue(controller.state.value.isPlaying)
             assertEquals(1.25f, players.last().playbackSpeed, 0.001f)
             assertEquals(source.canonicalFile, controller.state.value.resolvedFile?.canonicalFile)
         } finally {
@@ -205,7 +226,7 @@ class MarkdownAudioPlayerControllerTest {
     }
 
     @Test
-    fun missingFileAndPlayerErrorResetStateAndInvokeErrorCallback() = runBlocking {
+    fun missingFileAndPlayerErrorResetStateAndInvokeErrorCallback() = runTest {
         val context = isolatedContext()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val players = mutableListOf<FakeAudioPlayer>()
@@ -243,7 +264,7 @@ class MarkdownAudioPlayerControllerTest {
     }
 
     @Test
-    fun switchingTracksSuppressesIntermediateIdleStateFromSetMediaItem() = runBlocking {
+    fun switchingTracksSuppressesIntermediateIdleStateFromSetMediaItem() = runTest {
         val context = isolatedContext()
         val firstFile = File(context.filesDir, "sandbox-home/music/one.mp3").apply {
             parentFile?.mkdirs()
@@ -265,6 +286,7 @@ class MarkdownAudioPlayerControllerTest {
             controller.playOrToggle(firstTrack, openSheet = false)
             awaitState(controller) { it.track == firstTrack && it.isPlaying }
 
+            val previous = requireNotNull(fakePlayer.listener)
             fakePlayer.afterIdleOnSetMediaItem = {
                 if (!controller.state.value.isBuffering) {
                     bufferingClearedDuringSetMediaItem = true
@@ -272,6 +294,10 @@ class MarkdownAudioPlayerControllerTest {
             }
             controller.playOrToggle(secondTrack, openSheet = false)
             val switched = awaitState(controller) { it.track == secondTrack && it.isPlaying }
+            previous.onIsPlayingChanged(false)
+            previous.onPlayerError(mockk<PlaybackException>(relaxed = true))
+            assertTrue(controller.state.value.isPlaying)
+            assertFalse(fakePlayer.released)
             assertFalse(bufferingClearedDuringSetMediaItem)
             assertEquals(secondFile.canonicalFile, switched.resolvedFile?.canonicalFile)
         } finally {
@@ -280,7 +306,7 @@ class MarkdownAudioPlayerControllerTest {
     }
 
     @Test
-    fun transientSeekBufferingKeepsPlayingStateUntilGraceWindowExpires() = runBlocking {
+    fun transientSeekBufferingKeepsPlayingStateUntilGraceWindowExpires() = runTest {
         val context = isolatedContext()
         val file = File(context.filesDir, "sandbox-home/music/seek.mp3").apply {
             parentFile?.mkdirs()
@@ -299,36 +325,35 @@ class MarkdownAudioPlayerControllerTest {
             // Brief ExoPlayer rebuffering during a seek should not drop isPlaying or flash busy.
             controller.seekTo(30_000L)
             fakePlayer.emitTransientSeekBuffering()
-            ShadowLooper.idleMainLooper()
+            runCurrent()
             assertTrue(controller.state.value.isPlaying)
             assertFalse(controller.state.value.isBuffering)
 
             fakePlayer.emitReadyResumed()
-            ShadowLooper.idleMainLooper()
+            runCurrent()
             assertTrue(controller.state.value.isPlaying)
             assertFalse(controller.state.value.isBuffering)
 
             // Prolonged buffering beyond the grace window surfaces the buffering state.
             fakePlayer.emitTransientSeekBuffering()
-            ShadowLooper.idleMainLooper(
-                MarkdownAudioPlayerController.SEEK_BUFFERING_GRACE_MS + 50L,
-                TimeUnit.MILLISECONDS,
-            )
+            advanceTimeBy(MarkdownAudioPlayerController.SEEK_BUFFERING_GRACE_MS)
+            assertTrue(controller.state.value.isPlaying)
+            runCurrent()
             val stalled = controller.state.value
             assertTrue(stalled.isBuffering)
             assertFalse(stalled.isPlaying)
 
             fakePlayer.emitReadyResumed()
-            ShadowLooper.idleMainLooper()
+            runCurrent()
             assertTrue(controller.state.value.isPlaying)
             assertFalse(controller.state.value.isBuffering)
 
             // Pausing during the buffering grace window immediately clears isPlaying.
             fakePlayer.emitTransientSeekBuffering()
-            ShadowLooper.idleMainLooper()
+            runCurrent()
             assertTrue(controller.state.value.isPlaying)
             controller.pause()
-            ShadowLooper.idleMainLooper()
+            runCurrent()
             assertFalse(controller.state.value.isPlaying)
             assertFalse(controller.state.value.isBuffering)
         } finally {
@@ -362,15 +387,7 @@ class MarkdownAudioPlayerControllerTest {
     private suspend fun awaitState(
         controller: MarkdownAudioPlayerController,
         predicate: (MarkdownAudioPlaybackState) -> Boolean,
-    ): MarkdownAudioPlaybackState {
-        repeat(100) {
-            ShadowLooper.idleMainLooper()
-            val snapshot = controller.state.value
-            if (predicate(snapshot)) return snapshot
-            delay(20)
-        }
-        error("Timed out waiting for audio playback state; last=${controller.state.value}")
-    }
+    ): MarkdownAudioPlaybackState = controller.state.first(predicate)
 
     private fun isolatedContext(): Context {
         val cache = temporary.newFolder("cache")

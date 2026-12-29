@@ -1,6 +1,8 @@
 package com.newoether.agora.speech
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +18,40 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceEngineSlotTest {
+    @Test
+    fun cancelledStartCannotAcquireTheMicrophoneEvenWithAnEmptySlot() = runBlocking {
+        val slot = VoiceEngineSlot<String>({})
+        var starts = 0
+        launch {
+            cancel()
+            slot.startAfterTeardown { starts++ }
+        }.join()
+        assertEquals(0, starts)
+    }
+
+    @Test
+    fun nextCallWaitsForEveryReleaseEvenWhenDispatchedOutOfOrder() = runBlocking {
+        val tasks = ArrayDeque<Runnable>()
+        val dispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                tasks.addLast(block)
+            }
+        }
+        val events = mutableListOf<String>()
+        val slot = VoiceEngineSlot<String>({ events += it }, CoroutineScope(dispatcher))
+        slot.attach("first")
+        slot.detachAndRelease()
+        slot.discard("late")
+        val open = launch(start = CoroutineStart.UNDISPATCHED) {
+            slot.startAfterTeardown { events += "open" }
+        }
+        tasks.removeLast().run()
+        assertTrue(events.isEmpty())
+        while (tasks.isNotEmpty()) tasks.removeFirst().run()
+        open.join()
+        assertEquals(listOf("first", "late", "open"), events)
+    }
+
 
     private class FakeEngine(private val failOnRelease: Boolean = false) {
         @Volatile

@@ -22,6 +22,8 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -191,6 +193,44 @@ class McpRegistryDispatchTest {
         runCurrent()
         assertSame(replacement, registry.snapshots.value[server.id])
         coVerify(exactly = 2) { anyConstructed<McpProtocolClient>().listTools() }
+    }
+
+    @Test
+    fun `already cancelled dispatch never enters a remote method`() = runTest {
+        val (registry) = connectedRegistry()
+        launch {
+            cancel()
+            registry.execute(publicName, "{}")
+        }.join()
+        coVerify(exactly = 0) { anyConstructed<McpProtocolClient>().callTool(any(), any()) }
+    }
+
+    @Test
+    fun `failure on a later image discards unpublished files without replaying the call`() = runTest {
+        val first = File.createTempFile("mcp-first-", ".png")
+        try {
+            every { anyConstructed<ToolImageStore>().persistBase64("first", "image/png", "mcp") } returns
+                ToolImageAttachment(path = first.absolutePath, mimeType = "image/png", sizeBytes = 10, width = 1, height = 1)
+            every { anyConstructed<ToolImageStore>().persistBase64("broken", "image/png", "mcp") } throws
+                IOException("Invalid image")
+            val (registry) = connectedRegistry()
+            coEvery { anyConstructed<McpProtocolClient>().callTool(any(), any()) } returns McpCallPayload(
+                textParts = emptyList(),
+                images = listOf(McpImagePayload("first", "image/png"), McpImagePayload("broken", "image/png")),
+                structuredContent = null,
+                isError = false,
+            )
+            val result = registry.execute(publicName, "{}")
+            assertTrue(result.isError)
+            assertTrue(result.text, result.text.contains("Invalid image"))
+            verify(exactly = 1) {
+                anyConstructed<ToolImageStore>().persistBase64("first", "image/png", "mcp")
+            }
+            assertFalse(first.exists())
+            coVerify(exactly = 1) { anyConstructed<McpProtocolClient>().callTool(any(), any()) }
+        } finally {
+            first.delete()
+        }
     }
 
     @Test

@@ -66,9 +66,13 @@ internal class MarkdownAudioPlayerController(
     private var bufferingGraceJob: Job? = null
     private var activeErrorCallback: ((String) -> Unit)? = null
 
-    private val listener = object : Player.Listener {
+    // One listener per load, even when the player or the track key is reused. An event
+    // already posted by a detached listener belongs to its previous media item.
+    private var listener: Player.Listener? = null
+
+    private fun createListener() = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (loadedTrackKey == null) return
+            if (listener !== this || loadedTrackKey == null) return
             when (playbackState) {
                 Player.STATE_BUFFERING -> {
                     if (_state.value.durationMs <= 0L) {
@@ -110,7 +114,7 @@ internal class MarkdownAudioPlayerController(
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (loadedTrackKey == null) return
+            if (listener !== this || loadedTrackKey == null) return
             if (isPlaying) {
                 cancelBufferingGrace()
                 _state.update { it.copy(isPlaying = true, isBuffering = false) }
@@ -133,7 +137,7 @@ internal class MarkdownAudioPlayerController(
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            if (loadedTrackKey == null) return
+            if (listener !== this || loadedTrackKey == null) return
             if (!playWhenReady) {
                 cancelBufferingGrace()
                 stopTicker()
@@ -142,7 +146,7 @@ internal class MarkdownAudioPlayerController(
         }
 
         override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
-            if (loadedTrackKey == null) return
+            if (listener !== this || loadedTrackKey == null) return
             if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) {
                 cancelBufferingGrace()
                 stopTicker()
@@ -151,7 +155,7 @@ internal class MarkdownAudioPlayerController(
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            if (loadedTrackKey == null) return
+            if (listener !== this || loadedTrackKey == null) return
             val notify = activeErrorCallback
             stopAndClose()
             notify?.invoke(context.getString(R.string.audio_playback_failed))
@@ -162,7 +166,7 @@ internal class MarkdownAudioPlayerController(
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            if (loadedTrackKey == null) return
+            if (listener !== this || loadedTrackKey == null) return
             _state.update { it.copy(positionMs = newPosition.positionMs.coerceAtLeast(0L)) }
         }
     }
@@ -205,7 +209,7 @@ internal class MarkdownAudioPlayerController(
         loadJob?.cancel()
         cancelBufferingGrace()
         stopTicker()
-        loadedTrackKey = null
+        detachListener()
         player?.pause()
         val speed = _state.value.playbackSpeed
         val needsCopy = track.source is MarkdownAudioSource.Conch || track.source is MarkdownAudioSource.Attachment
@@ -218,25 +222,24 @@ internal class MarkdownAudioPlayerController(
         )
         loadJob = scope.launch(Dispatchers.Main.immediate) {
             val resolved = resolvePlayableUri(track)
+            if (!isActive || _state.value.track?.key != track.key) return@launch
             if (resolved == null) {
                 val message = resolutionErrorMessage(track)
-                if (_state.value.track?.key == track.key) {
-                    resetStateKeepingSpeed()
-                }
+                resetStateKeepingSpeed()
                 onError(message)
                 return@launch
             }
             val (uri, file, errorMessage) = resolved
             if (uri == null) {
-                if (_state.value.track?.key == track.key) {
-                    resetStateKeepingSpeed()
-                }
+                resetStateKeepingSpeed()
                 onError(errorMessage ?: context.getString(R.string.markdown_link_file_unavailable))
                 return@launch
             }
-            if (_state.value.track?.key != track.key) return@launch
             val activePlayer = ensurePlayer()
+            val currentListener = createListener()
+            listener = currentListener
             loadedTrackKey = track.key
+            activePlayer.addListener(currentListener)
             _state.update {
                 it.copy(
                     resolvedFile = file,
@@ -252,9 +255,10 @@ internal class MarkdownAudioPlayerController(
             } finally {
                 suppressIdleState = false
             }
+            if (listener !== currentListener) return@launch
             activePlayer.setPlaybackSpeed(_state.value.playbackSpeed)
             activePlayer.prepare()
-            activePlayer.playWhenReady = true
+            if (listener === currentListener) activePlayer.playWhenReady = true
         }
     }
 
@@ -384,17 +388,21 @@ internal class MarkdownAudioPlayerController(
 
     private fun ensurePlayer(): Player {
         player?.let { return it }
-        return createPlayer(context.applicationContext).also { created ->
-            created.addListener(listener)
-            player = created
-        }
+        return createPlayer(context.applicationContext).also { player = it }
+    }
+
+    private fun detachListener() {
+        val previous = listener
+        listener = null
+        loadedTrackKey = null
+        if (previous != null) player?.removeListener(previous)
     }
 
     private fun releasePlayerInternal() {
         val existing = player ?: return
+        detachListener()
         player = null
-        loadedTrackKey = null
-        existing.removeListener(listener)
+        activeErrorCallback = null
         existing.release()
     }
 

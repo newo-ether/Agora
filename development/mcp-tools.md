@@ -89,8 +89,11 @@ redundant server ID: the exact tool ID already selects its registered server.
 `McpRegistry.execute` resolves the descriptor and runtime in one bounded decision immediately before
 dispatch. Re-read current settings, require the exact runtime configuration, connected state, server
 enablement and remote-tool enablement. This rejects stale settings before asynchronous reconcile
-retires a runtime. Never hold a registry lock during a network call. Existing image storage,
-structured results, remote error state and cancellation propagation remain unchanged.
+retires a runtime. Never hold a registry lock during a network call. Check cancellation before
+calling the client and between image writes. Each image has a fresh file. Until a complete
+result is returned, the registry owns cleanup of any images already written if a later write
+fails or cancellation wins the return from IO. A complete remote error result still carries
+its structured content and images. Never retry a posted tool call to recover local files.
 
 Only the three outer names are newly authorized by a Provider pass. Legacy individual MCP names
 remain readable in history and native archives, but must not acquire hidden execution authority.

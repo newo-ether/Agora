@@ -3,7 +3,11 @@ package com.newoether.agora.api
 import com.newoether.agora.data.DEFAULT_LOCAL_MODEL_IDLE_RETENTION_MINUTES
 import com.newoether.agora.data.normalizeLocalModelIdleRetentionMinutes
 import com.newoether.agora.util.DebugLog
+import com.newoether.agora.viewmodel.GenerationCancelHandle
 import java.io.File
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -38,12 +42,17 @@ internal class LocalModelTaskQueue(
     private var submittedTasks = 0
 
     suspend fun <T> run(block: suspend () -> T): T {
+        currentCoroutineContext().ensureActive()
         synchronized(stateLock) {
             submittedTasks++
             onTaskArrived()
         }
         try {
-            return permit.withPermit { block() }
+            return permit.withPermit {
+                // Semaphore's uncontended fast path does not suspend.
+                currentCoroutineContext().ensureActive()
+                block()
+            }
         } finally {
             synchronized(stateLock) {
                 submittedTasks--
@@ -59,11 +68,43 @@ internal class LocalModelTaskQueue(
     }
 
     suspend fun runIfIdle(block: () -> Unit): Boolean = permit.withPermit {
+        val context = currentCoroutineContext()
         synchronized(stateLock) {
+            context.ensureActive()
             if (submittedTasks != 0) return@synchronized false
             block()
             true
         }
+    }
+}
+
+/**
+ * A stop may already have detached the stream handle when its owner unregisters it. Drain an
+ * in-flight JNI cancellation before handing the resident engine to the next FIFO task.
+ */
+internal class LocalChatCancellation(cancelNative: () -> Unit) : GenerationCancelHandle {
+    private var action: (() -> Unit)? = cancelNative
+
+    @Synchronized
+    override fun cancel() {
+        action?.invoke()
+    }
+
+    @Synchronized
+    fun retire() {
+        action = null
+    }
+}
+
+/** A failing loader can already own a native handle, including when wrapping the result
+ * runs out of memory. Close it before the FIFO permit is returned for another attempt. */
+internal inline fun <T : Any> loadLocalResident(disposeFailed: () -> Unit, load: () -> T?): T? {
+    var result: T? = null
+    try {
+        result = load()
+        return result
+    } finally {
+        if (result == null) disposeFailed()
     }
 }
 
@@ -111,7 +152,7 @@ internal object LocalModelRuntime {
     private var nativeBackendDirectory: String? = null
 
     @Volatile
-    private var activeChatEngine: LlamaChatEngine? = null
+    private var activeChat: LocalChatCancellation? = null
 
     internal fun initialize(nativeLibraryDir: String) {
         require(nativeLibraryDir.isNotBlank()) { "Native library directory must not be blank" }
@@ -137,7 +178,7 @@ internal object LocalModelRuntime {
         nCtx: Int,
         nThreads: Int,
         kvCacheType: String,
-        block: suspend (LlamaChatEngine) -> Unit,
+        block: suspend (LlamaChatEngine, GenerationCancelHandle) -> Unit,
     ): Boolean = tasks.run {
         if (nativeBackendDirectory == null) return@run false
         val identity = LocalModelIdentity.Chat(canonicalize(modelPath), nCtx, nThreads, kvCacheType)
@@ -147,20 +188,21 @@ internal object LocalModelRuntime {
         } else {
             unloadResident()
             val loaded = LlamaChatEngine(identity.canonicalPath, identity.nCtx, identity.nThreads, identity.kvCacheType)
-            if (!loaded.load()) {
-                loaded.close()
-                return@run false
-            }
-            resident = Resident.Chat(identity, loaded)
+            resident = loadLocalResident(loaded::close) {
+                if (loaded.load()) Resident.Chat(identity, loaded) else null
+            } ?: return@run false
             loaded
         }
 
-        activeChatEngine = engine
+        val cancellation = LocalChatCancellation(engine::cancel)
+        activeChat = cancellation
         try {
-            block(engine)
+            currentCoroutineContext().ensureActive()
+            block(engine, cancellation)
             true
         } finally {
-            activeChatEngine = null
+            activeChat = null
+            cancellation.retire()
         }
     }
 
@@ -172,14 +214,16 @@ internal object LocalModelRuntime {
         val identity = LocalModelIdentity.Embedding(canonicalize(modelPath))
         if (resident?.identity != identity) {
             unloadResident()
-            if (!LlamaEngine.loadResident(identity.canonicalPath)) return@run null
-            resident = Resident.Embedding(identity)
+            resident = loadLocalResident(LlamaEngine::unloadResident) {
+                if (LlamaEngine.loadResident(identity.canonicalPath)) Resident.Embedding(identity) else null
+            } ?: return@run null
         }
+        currentCoroutineContext().ensureActive()
         block()
     }
 
     fun cancelActiveChat() {
-        activeChatEngine?.cancel()
+        activeChat?.cancel()
     }
 
     /**
@@ -196,13 +240,15 @@ internal object LocalModelRuntime {
         retentionMinutes: StateFlow<Int>,
         scope: CoroutineScope,
     ) {
-        synchronized(lifecycleLock) {
+        val binding = synchronized(lifecycleLock) {
             if (idleBindingJob != null) return
             idleScope = scope
-            idleBindingJob = scope.launch {
+            scope.launch(start = CoroutineStart.LAZY) {
                 retentionMinutes.collect(::updateIdleRetention)
-            }
+            }.also { idleBindingJob = it }
         }
+        // The first StateFlow emission can be inline. Never enter the queue with lifecycleLock held.
+        binding.start()
     }
 
     private fun updateIdleRetention(minutes: Int) {

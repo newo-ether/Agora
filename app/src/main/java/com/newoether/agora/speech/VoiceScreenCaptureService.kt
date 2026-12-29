@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Foreground service (`mediaProjection`) that owns the live screen-sharing [MediaProjection],
@@ -44,15 +43,7 @@ class VoiceScreenCaptureService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var handlerThread: HandlerThread? = null
-    private var handler: Handler? = null
-    private var lastPreviewEmitMs = 0L
-
-    private val projectionCallback = object : MediaProjection.Callback() {
-        override fun onStop() {
-            DebugLog.d(TAG, "MediaProjection stopped by system")
-            stopSelfCleanly()
-        }
-    }
+    private var projectionCallback: MediaProjection.Callback? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -74,8 +65,13 @@ class VoiceScreenCaptureService : Service() {
             return START_NOT_STICKY
         }
 
-        promoteForeground()
-        startProjection(resultCode, data)
+        try {
+            promoteForeground()
+            startProjection(resultCode, data)
+        } catch (failure: Exception) {
+            DebugLog.w(TAG, "Failed to initialize screen capture", failure)
+            stopSelfCleanly()
+        }
         return START_NOT_STICKY
     }
 
@@ -124,14 +120,25 @@ class VoiceScreenCaptureService : Service() {
             stopSelfCleanly()
             return
         }
+        projection = mp
+        frames.begin(mp)
         val (w, h, densityDpi) = resolveCaptureMetrics()
         val thread = HandlerThread("agora-screen-capture").apply { start() }
         val hnd = Handler(thread.looper)
         handlerThread = thread
-        handler = hnd
-
-        mp.registerCallback(projectionCallback, hnd)
+        val callback = object : MediaProjection.Callback() {
+            override fun onStop() {
+                if (projection !== mp) return
+                DebugLog.d(TAG, "MediaProjection stopped by system")
+                stopSelfCleanly()
+            }
+        }
+        projectionCallback = callback
+        // Lifecycle changes are main-thread only, including a platform-initiated stop.
+        mp.registerCallback(callback, Handler(mainLooper))
         val reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
+        imageReader = reader
+        var lastPreviewEmitMs = 0L
         reader.setOnImageAvailableListener({ r ->
             val image = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
             try {
@@ -149,18 +156,17 @@ class VoiceScreenCaptureService : Service() {
                 }
                 // Never recycle the previous frame here: captureLatestJpeg() may be compressing it
                 // on another thread. Dropping the reference lets the GC reclaim it safely.
-                latestFrame.set(cropped)
                 val now = System.currentTimeMillis()
-                if (now - lastPreviewEmitMs >= PREVIEW_THROTTLE_MS) {
+                val thumb = if (now - lastPreviewEmitMs >= PREVIEW_THROTTLE_MS) {
                     lastPreviewEmitMs = now
-                    val thumb = Bitmap.createScaledBitmap(
+                    Bitmap.createScaledBitmap(
                         cropped,
                         (w / 3).coerceIn(120, 240),
                         (h / 3).coerceIn(120, 420),
                         true,
                     )
-                    _previewBitmap.value = thumb
-                }
+                } else null
+                frames.publish(mp, cropped, thumb)
             } catch (t: Throwable) {
                 DebugLog.w(TAG, "Failed to read screen capture frame", t)
             } finally {
@@ -182,13 +188,9 @@ class VoiceScreenCaptureService : Service() {
         }.getOrNull()
 
         if (vd == null) {
-            reader.close()
-            mp.stop()
             stopSelfCleanly()
             return
         }
-        projection = mp
-        imageReader = reader
         virtualDisplay = vd
         _active.value = true
         _pending.value = false
@@ -215,16 +217,28 @@ class VoiceScreenCaptureService : Service() {
     }
 
     private fun teardownProjection() {
+        val previous = projection
+        projection = null
+        if (previous != null) frames.end(previous)
         _active.value = false
-        runCatching { virtualDisplay?.release() }; virtualDisplay = null
-        runCatching { imageReader?.close() }; imageReader = null
-        runCatching { projection?.unregisterCallback(projectionCallback) }
-        runCatching { projection?.stop() }; projection = null
+        runCatching { virtualDisplay?.release() }
+        virtualDisplay = null
+        val reader = imageReader
+        imageReader = null
+        if (reader != null) {
+            runCatching { reader.setOnImageAvailableListener(null, null) }
+            // Closing a reader invalidates the buffers of all outstanding Images. Queue
+            // the close behind any callback already copying pixels on this reader's thread.
+            val looper = handlerThread?.looper
+            if (looper == null || !Handler(looper).post { runCatching { reader.close() } }) {
+                runCatching { reader.close() }
+            }
+        }
+        projectionCallback?.let { callback -> runCatching { previous?.unregisterCallback(callback) } }
+        projectionCallback = null
+        runCatching { previous?.stop() }
         handlerThread?.quitSafely()
         handlerThread = null
-        handler = null
-        latestFrame.set(null)
-        _previewBitmap.value = null
     }
 
     private fun stopSelfCleanly() {
@@ -249,7 +263,7 @@ class VoiceScreenCaptureService : Service() {
         private const val MAX_CAPTURE_LONG_EDGE = 1280
         private const val PREVIEW_THROTTLE_MS = 450L
 
-        private val latestFrame = AtomicReference<Bitmap?>(null)
+        private val frames = ScreenFrameStore<Bitmap>()
         private val _active = MutableStateFlow(false)
         val active: StateFlow<Boolean> = _active.asStateFlow()
 
@@ -258,8 +272,7 @@ class VoiceScreenCaptureService : Service() {
         private val _pending = MutableStateFlow(false)
         val pending: StateFlow<Boolean> = _pending.asStateFlow()
 
-        private val _previewBitmap = MutableStateFlow<Bitmap?>(null)
-        val previewBitmap: StateFlow<Bitmap?> = _previewBitmap.asStateFlow()
+        val previewBitmap: StateFlow<Bitmap?> = frames.preview
 
         fun start(context: Context, resultCode: Int, data: Intent) {
             val intent = Intent(context, VoiceScreenCaptureService::class.java).apply {
@@ -288,15 +301,47 @@ class VoiceScreenCaptureService : Service() {
         }
 
         /** Compresses the latest captured screen frame into a JPEG byte array, or null if none yet. */
-        fun captureLatestJpeg(quality: Int = 84): ByteArray? {
-            val bmp = latestFrame.get() ?: return null
-            if (bmp.isRecycled) return null
-            return runCatching {
+        fun captureLatestJpeg(quality: Int = 84): ByteArray? = frames.read { bmp ->
+            if (bmp.isRecycled) return@read null
+            runCatching {
                 ByteArrayOutputStream().use { out ->
-                    bmp.compress(Bitmap.CompressFormat.JPEG, quality, out)
-                    out.toByteArray()
+                    if (bmp.compress(Bitmap.CompressFormat.JPEG, quality, out)) out.toByteArray() else null
                 }
             }.getOrNull()
         }
+    }
+}
+
+/** A worker may still be copying a frame or compressing a JPEG when a projection is replaced. */
+internal class ScreenFrameStore<T : Any> {
+    private val lock = Any()
+    private var owner: Any? = null
+    private var latest: T? = null
+    private val thumbnail = MutableStateFlow<T?>(null)
+    val preview = thumbnail.asStateFlow()
+
+    fun begin(projection: Any) = synchronized(lock) {
+        owner = projection
+        latest = null
+        thumbnail.value = null
+    }
+
+    fun publish(projection: Any, frame: T, thumb: T?) = synchronized(lock) {
+        if (owner !== projection) return@synchronized
+        latest = frame
+        if (thumb != null) thumbnail.value = thumb
+    }
+
+    fun end(projection: Any) = synchronized(lock) {
+        if (owner !== projection) return@synchronized
+        owner = null
+        latest = null
+        thumbnail.value = null
+    }
+
+    fun <R> read(encode: (T) -> R?): R? {
+        val (projection, frame) = synchronized(lock) { owner to (latest ?: return null) }
+        val result = encode(frame)
+        return synchronized(lock) { if (owner === projection) result else null }
     }
 }

@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import com.newoether.agora.viewmodel.GenerationCancelHandle
 import kotlin.coroutines.coroutineContext
 
 private const val CONTEXT_EXCEEDED_PREFIX = "LOCAL_CONTEXT_EXCEEDED:"
@@ -86,7 +85,7 @@ class LocalProvider(
             nCtx = modelConfig.nCtx,
             nThreads = settings.localInferenceThreads.first(),
             kvCacheType = settings.localKvCacheType.first(),
-        ) { engine ->
+        ) { engine, nativeCancel ->
 
         // Build template messages, collecting images per-message with <__media__> markers
         val imagePaths = mutableListOf<String>()
@@ -224,7 +223,6 @@ class LocalProvider(
             // Register while still holding the process-wide runtime task. The handle is removed
             // before the next FIFO waiter may begin native work on the resident engine.
             val streamScope = HttpClient.boundStreamScope()
-            val nativeCancel = GenerationCancelHandle { engine.cancel() }
             streamScope?.register(nativeCancel)
             try {
                 tokenFlow.collect { event ->

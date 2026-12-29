@@ -1,8 +1,5 @@
 package com.newoether.agora.viewmodel
 
-import java.util.Collections
-import java.util.concurrent.ConcurrentHashMap
-
 /** One cancellable operation registered with a conversation-owned [StreamScope]. */
 fun interface GenerationCancelHandle {
     fun cancel()
@@ -13,20 +10,20 @@ fun interface GenerationCancelHandle {
  * streams opened under this scope, so stopping one conversation cannot cancel another one.
  */
 class StreamScope {
-    private val handles = Collections.newSetFromMap(
-        ConcurrentHashMap<GenerationCancelHandle, Boolean>(),
-    )
+    private val handles = linkedSetOf<GenerationCancelHandle>()
 
     fun register(handle: GenerationCancelHandle) {
-        handles.add(handle)
+        synchronized(handles) { handles.add(handle) }
     }
 
     fun unregister(handle: GenerationCancelHandle) {
-        handles.remove(handle)
+        synchronized(handles) { handles.remove(handle) }
     }
 
     fun cancelAll() {
-        handles.toList().forEach { runCatching { it.cancel() } }
-        handles.clear()
+        // Detach before invoking user code. A callback can synchronously start the next
+        // request, and overlapping stops must never drain the same batch twice.
+        val batch = synchronized(handles) { handles.toList().also { handles.clear() } }
+        batch.forEach { runCatching { it.cancel() } }
     }
 }

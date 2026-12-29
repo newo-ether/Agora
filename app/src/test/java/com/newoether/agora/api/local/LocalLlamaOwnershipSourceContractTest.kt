@@ -299,8 +299,8 @@ class LocalLlamaOwnershipSourceContractTest {
         val embeddingNative = mainCppSource("llama_jni.cpp")
         val chatSwitch = runtime.indexOf("unloadResident()")
         val chatLoad = runtime.indexOf("LlamaChatEngine(identity.canonicalPath, identity.nCtx, identity.nThreads, identity.kvCacheType)")
-        val chatFailure = runtime.indexOf("if (!loaded.load())", chatLoad)
-        val chatInstall = runtime.indexOf("resident = Resident.Chat", chatFailure)
+        val chatGuard = runtime.indexOf("resident = loadLocalResident(loaded::close)", chatLoad)
+        val chatInstall = runtime.indexOf("if (loaded.load()) Resident.Chat(identity, loaded) else null", chatGuard)
         val embeddingSwitch = runtime.indexOf("unloadResident()", chatSwitch + 1)
         val embeddingLoad = runtime.indexOf("LlamaEngine.loadResident", embeddingSwitch)
 
@@ -308,15 +308,28 @@ class LocalLlamaOwnershipSourceContractTest {
         assertTrue(runtime.contains("val nCtx: Int"))
         assertTrue(runtime.contains("data class Embedding("))
         assertTrue(chatSwitch >= 0 && chatLoad > chatSwitch)
-        assertTrue(chatFailure > chatLoad && chatInstall > chatFailure)
-        assertTrue(runtime.substring(chatFailure, chatInstall).contains("return@run false"))
+        assertTrue(chatGuard > chatLoad && chatInstall > chatGuard)
+        assertTrue(runtime.substring(chatInstall, embeddingSwitch).contains("return@run false"))
+        assertTrue(runtime.substring(embeddingSwitch, embeddingLoad).contains("loadLocalResident(LlamaEngine::unloadResident)"))
         assertTrue(embeddingSwitch >= 0 && embeddingLoad > embeddingSwitch)
-        assertTrue(runtime.contains("activeChatEngine = engine"))
-        assertTrue(runtime.contains("activeChatEngine = null"))
-        assertTrue(runtime.contains("activeChatEngine?.cancel()"))
+        assertTrue(runtime.contains("activeChat = cancellation"))
+        assertTrue(runtime.contains("activeChat = null"))
+        assertTrue(runtime.contains("activeChat?.cancel()"))
+        assertTrue(runtime.contains("cancellation.retire()"))
         assertTrue(embeddingNative.contains(
             "llama_memory_clear(llama_get_memory(handle->ctx), true);"
         ))
+    }
+
+    @Test
+    fun `long contexts keep bounded batches through both prefill paths`() {
+        val text = mainCppSource("llama_chat_jni.cpp")
+        val vision = mainCppSource("llama_chat_vision_jni.cpp")
+        assertTrue(text.contains("ctx_params.n_batch = std::min(512, n_ctx);"))
+        assertTrue(text.contains("n_batch = static_cast<int32_t>(llama_n_batch(handle->ctx))"))
+        assertTrue(text.contains("chunk = std::min(n_batch, n_tokens - off)"))
+        val evaluate = vision.substringAfter("mtmd_helper_eval_chunks(").substringBefore(";")
+        assertTrue(evaluate.contains("llama_n_batch(handle->ctx)"))
     }
 
     @Test

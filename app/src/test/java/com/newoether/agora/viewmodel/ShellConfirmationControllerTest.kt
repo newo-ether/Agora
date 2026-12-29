@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.service.AppForegroundTracker
 import com.newoether.agora.util.Constants
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,6 +22,65 @@ import org.junit.Test
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShellConfirmationControllerTest {
+    @Test
+    fun `same name replacement cannot inherit a pending or accepted device grant`() = runTest {
+        val oldDevice = ShellDeviceConfig(name = "Quantum", serverUrl = "https://old.invalid")
+        val devices = MutableStateFlow(listOf(oldDevice))
+        val controller = ShellConfirmationController(MutableStateFlow(true), {}, devices)
+        var accepted: Boolean? = null
+        val old = launch { accepted = controller.confirm("Quantum", "first") }
+        runCurrent()
+        val prompt = requireNotNull(controller.pendingShellCommand.value)
+        devices.value = listOf(oldDevice.copy(serverUrl = "https://replacement.invalid"))
+        controller.resolve(prompt.id, allow = true, alwaysAllowServer = true)
+        old.join()
+        assertEquals(false, accepted)
+        val next = launch { accepted = controller.confirm("Quantum", "second") }
+        runCurrent()
+        controller.resolve(requireNotNull(controller.pendingShellCommand.value).id, true, true)
+        next.join()
+        assertEquals(true, accepted)
+        assertTrue(controller.confirm("Quantum", "trusted"))
+
+        devices.value = listOf(devices.value.single().copy(apiKey = "replacement"))
+        val rotated = launch { accepted = controller.confirm("Quantum", "third") }
+        runCurrent()
+        controller.resolve(requireNotNull(controller.pendingShellCommand.value).id, false)
+        rotated.join()
+        assertEquals(false, accepted)
+    }
+
+    @Test
+    fun `trust answer racing cancellation before prompt cleanup cannot authorize another command`() = runTest {
+        val controller = controller()
+        val first = launch { controller.confirm("Quantum", "first") }
+        runCurrent()
+        val old = requireNotNull(controller.pendingShellCommand.value)
+        first.cancel()
+        controller.resolve(old.id, allow = true, alwaysAllowServer = true)
+        first.join()
+
+        val second = launch { controller.confirm("Quantum", "second") }
+        runCurrent()
+        val next = requireNotNull(controller.pendingShellCommand.value)
+        controller.resolve(next.id, allow = false)
+        second.join()
+    }
+
+    @Test
+    fun `two queued requests see trust only after the first consumes the answer`() = runTest {
+        val controller = controller()
+        val decisions = mutableListOf<Boolean>()
+        launch { decisions += controller.confirm("Quantum", "first") }
+        launch { decisions += controller.confirm("Quantum", "second") }
+        runCurrent()
+        val pending = requireNotNull(controller.pendingShellCommand.value)
+        controller.resolve(pending.id, allow = true, alwaysAllowServer = true)
+        runCurrent()
+        assertEquals(listOf(true, true), decisions)
+        assertNull(controller.pendingShellCommand.value)
+    }
+
     @Test
     fun `cancelled prompt cannot grant session trust through a late answer`() = runTest {
         val controller = controller()

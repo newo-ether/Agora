@@ -3,6 +3,7 @@ package com.newoether.agora.mcp
 import android.content.Context
 import com.newoether.agora.data.McpServerConfig
 import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.model.ToolImageAttachment
 import com.newoether.agora.tool.ToolExecutionResult
 import com.newoether.agora.tool.ToolImageStore
 import com.newoether.agora.util.DebugLog
@@ -12,7 +13,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import java.io.File
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -280,12 +285,15 @@ class McpRegistry(
             isError = true,
         )
         val (descriptor, runtime) = target
-
+        val attachments = mutableListOf<ToolImageAttachment>()
+        var delivered = false
         return try {
+            currentCoroutineContext().ensureActive()
             val payload = runtime.client.callTool(descriptor.remote.name, args)
-            val attachments = withContext(Dispatchers.IO) {
-                payload.images.map { image ->
-                    imageStore.persistBase64(
+            withContext(Dispatchers.IO) {
+                for (image in payload.images) {
+                    currentCoroutineContext().ensureActive()
+                    attachments += imageStore.persistBase64(
                         data = image.data,
                         mimeType = image.mimeType,
                         filePrefix = "mcp",
@@ -324,6 +332,7 @@ class McpRegistry(
                 }
                 if (isEmpty()) append(if (payload.isError) "MCP tool failed" else "MCP tool completed")
             }
+            currentCoroutineContext().ensureActive()
             updateConnected(runtime, keepTools = true)
             ToolExecutionResult(
                 text = resultText,
@@ -331,7 +340,7 @@ class McpRegistry(
                 structuredContent = structured,
                 displayText = displayText,
                 isError = payload.isError,
-            )
+            ).also { delivered = true }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -342,6 +351,14 @@ class McpRegistry(
                 text = "MCP tool '${descriptor.remote.name}' failed: ${userMessage(e)}",
                 isError = true,
             )
+        } finally {
+            // ToolImageStore gives each invocation fresh files. Retain only a complete
+            // result, including on cancellation during the dispatch back from IO.
+            if (!delivered && attachments.isNotEmpty()) {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    attachments.forEach { runCatching { File(it.path).delete() } }
+                }
+            }
         }
     }
 

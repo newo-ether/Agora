@@ -1,0 +1,48 @@
+# Platform resource ownership
+
+## Audio, voice and capture
+
+| Operation | Owner and lifetime | Cancellation, interruption and late callbacks |
+| --- | --- | --- |
+| Markdown playback | `MarkdownAudioPlayerController` owns one Media3 player across sheets and conversation changes. Each load attaches its own listener. | Dismissing a sheet leaves playback active. Pause retains the item. Stop releases it and keeps speed. Reopening a track gets a new listener. Obsolete load errors, callbacks and seek timers cannot close a replacement player. Media3 handles focus and noisy output changes. |
+| Composer dictation | `SpeechInputController` owns the recording session and final transcription. Android owns the system recognizer microphone. Cloud and local capture use the recorder and a transient focus request. | Losing focus does not end dictation. Finish abandons app focus. Cancel detaches the session before cancelling its job. System recognition releases on startup failure, cancellation or completion and uses the accumulated transcript after eight seconds without a final callback. |
+| Message speech | `SpeechOutputController` owns the abort flag, playback job and transient focus. `PcmAudioPlayer` owns the PCM queue, AudioTrack and encoded fallback player. | Stop aborts audio and relinquishes focus. A replaced job cannot reset a newer message. PCM hold and resume retain buffered samples. The encoded fallback owns its temporary file until playback unwinds. |
+| System synthesis | `SystemTtsEngine` serializes listener installation, chunk queuing and removal. Voice listing and playback share `SystemTtsConnection`. | Initialization has a ten-second timeout. A cancelled waiter leaves other callers intact. An abandoned attempt is released. Only its own status callback can settle it. Completion, stop and errors settle one utterance batch once. |
+| Voice call | `VoiceCallAudioRouter` owns only the communication route and mode it changed. `DuplexVoiceEngine` owns focus and recorder resources. `VoiceEngineSlot` serializes opening with pending teardown. | Disconnect refreshes available routes. Hang-up detaches the engine and schedules release outside the UI scope. The next opener waits for all prior releases, including startup that lost its owner. Barge-in uses the existing hold, resume and commit policy. |
+| Screen sharing | `VoiceScreenCaptureService` owns the projection, virtual display, reader and capture thread. `LiveVisionController` selects camera, screen or off. | A platform stop checks the projection identity on Main. Teardown invalidates the frame and preview before releasing resources. Reader close follows outstanding pixel copies. `ScreenFrameStore` checks the owner again after JPEG encoding. A new grant cannot receive an old frame. |
+
+Image dimensions, ordering, unavailable occurrences and the exact files used for preview and
+requests follow [image processing](image-processing.md). Embedded inference shares a single
+[local model queue](local-model-runtime.md).
+
+## Tools, notifications and variants
+
+- `ShellConfirmationController` serializes prompts. A notification mirrors the same process session
+  and prompt ID. Backgrounding keeps it pending. A stale, cancelled or expired answer cannot grant
+  session trust. A changed device identity, endpoint or credentials requires a new approval. No
+  credential goes into the prompt. Phone and Local Sandbox approvals are separate from remote devices.
+- `ShellToolAccess` intersects admitted targets with live settings. Recheck the selected device
+  after confirmation and both endpoints of a file transfer. `ShellFileTransfer` stages the local
+  destination, checks size and hash and publishes only after cancellation checks. A failed remote
+  commit attempts a bounded abort using an independent cleanup request.
+- `ShellDurableJobExecutor` preserves the job ID on foreground wait expiry or polling failure.
+  Cancellation of its foreground execution requests a bounded stop. Cancelling a separate wait
+  releases that waiter. `SandboxJobStore` records interrupted local jobs on process restart without
+  executing them again. Tool dispatch and error isolation for [MCP](mcp-tools.md) remain independent.
+- `ProotSandboxManager` owns rootfs mutation, selection and publication. The installer populates a
+  clean staging directory. Failed installation cleans staging. On retry the manager clears any
+  abandoned staging tree. Package upgrades use the selected distribution's package manager.
+- Both variants build `agora_proot`, including common atomic publication and managed-directory JNI.
+  Play excludes Phone Use and broad shared-storage access while retaining the sandbox and private
+  attachments. F-Droid gates the optional capabilities on live permissions. [Phone Use](phone-use.md)
+  owns its accessibility checks, control lease, overlay, notification Stop and restart recovery.
+
+## Verification
+
+Run `MarkdownAudioPlayerControllerTest` with its fake player, state flow and virtual-time buffering
+boundary. Exercise `VoiceEngineSlotTest`, `VoiceCallAudioRoutingTest`, `VoicePipelineTest`,
+`SystemTtsConnectionTest`, `ScreenFrameStoreTest` and `BargeInCoordinatorTest`. Exercise both variants'
+Shell confirmation, file transfer, durable job and MCP dispatch tests. Include the respective
+`PhoneUseFlavorTest` classes, Play manifest checks and F-Droid rootfs, mutation and path tests.
+Check microphone capture, real focus interruptions, output hotplug, projection revocation and
+notification actions separately on Android. JVM fixtures cover ordering and ownership only.

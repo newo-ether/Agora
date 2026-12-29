@@ -62,9 +62,14 @@ internal class SystemSpeechRecognizerSession(
         } else {
             SpeechRecognizer.createSpeechRecognizer(appContext)
         }
-        created.setRecognitionListener(listener)
         recognizer = created
-        listen()
+        try {
+            created.setRecognitionListener(listener)
+            listen()
+        } catch (failure: Throwable) {
+            release()
+            throw failure
+        }
     }
 
     override suspend fun finish(): String = withContext(Dispatchers.Main.immediate) {
@@ -74,11 +79,15 @@ internal class SystemSpeechRecognizerSession(
         } else {
             val deferred = CompletableDeferred<String>().also { done = it }
             stopping = true
-            active.stopListening()
-            // Some vendor services never deliver a final callback after stopListening.
-            withTimeoutOrNull(FINAL_RESULT_TIMEOUT_MS) { deferred.await() } ?: transcript()
+            try {
+                active.stopListening()
+                // Some vendor services never deliver a final callback after stopListening.
+                withTimeoutOrNull(FINAL_RESULT_TIMEOUT_MS) { deferred.await() } ?: transcript()
+            } finally {
+                done = null
+                release()
+            }
         }
-        release()
         failure?.takeIf { result.isBlank() }?.let { throw SpeechRecognitionException(it) }
         result
     }
@@ -86,9 +95,11 @@ internal class SystemSpeechRecognizerSession(
     override fun cancel() {
         stopping = true
         turn?.finish("")
-        recognizer?.cancel()
-        release()
+        val active = recognizer
+        recognizer = null
         done?.complete("")
+        runCatching { active?.cancel() }
+        runCatching { active?.destroy() }
     }
 
     private fun listen() {
@@ -108,8 +119,9 @@ internal class SystemSpeechRecognizerSession(
         (segments + partial).filter { it.isNotBlank() }.joinToString(" ").trim()
 
     private fun release() {
-        recognizer?.destroy()
+        val active = recognizer
         recognizer = null
+        runCatching { active?.destroy() }
     }
 
     private fun Bundle?.bestResult(): String =
@@ -129,6 +141,7 @@ internal class SystemSpeechRecognizerSession(
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
+            if (recognizer == null) return
             partialResults.bestResult().takeIf { it.isNotEmpty() }?.let { partial = it }
         }
 

@@ -9,14 +9,16 @@ import android.speech.tts.Voice
 import com.newoether.agora.data.TextToSpeechConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** Summary of an Android system TTS voice for display in the settings editor. */
 internal data class SystemTtsVoiceOption(
@@ -29,35 +31,21 @@ internal data class SystemTtsVoiceOption(
  */
 internal class SystemTtsEngine(context: Context) {
     private val appContext = context.applicationContext
-    private val initLock = Any()
-    @Volatile
-    private var engine: TextToSpeech? = null
-    private var ready: CompletableDeferred<TextToSpeech>? = null
-
-    private suspend fun obtain(): TextToSpeech {
-        val deferred = synchronized(initLock) {
-            ready ?: CompletableDeferred<TextToSpeech>().also { d ->
-                ready = d
-                var instance: TextToSpeech? = null
-                instance = TextToSpeech(appContext) { status ->
-                    if (status == TextToSpeech.SUCCESS && instance != null) {
-                        engine = instance
-                        d.complete(instance!!)
-                    } else {
-                        synchronized(initLock) { ready = null }
-                        runCatching { instance?.shutdown() }
-                        d.completeExceptionally(TtsException("System TTS engine failed to initialize"))
-                    }
-                }
-            }
-        }
-        return withTimeout(10_000L) { deferred.await() }
-    }
+    private val playback = Mutex()
+    private val connection = SystemTtsConnection(
+        create = { ready ->
+            TextToSpeech(appContext) { status -> ready(status == TextToSpeech.SUCCESS) }
+        },
+        dispose = { tts ->
+            runCatching { tts.stop() }
+            runCatching { tts.shutdown() }
+        },
+    )
 
     /** Returns installed offline/online system voices sorted by locale and name. */
     suspend fun listVoices(): List<SystemTtsVoiceOption> = withContext(Dispatchers.Default) {
         runCatching {
-            val tts = obtain()
+            val tts = connection.obtain()
             tts.voices.orEmpty()
                 .filter { !it.isNetworkConnectionRequired || it.quality >= Voice.QUALITY_NORMAL }
                 .sortedWith(compareBy<Voice>({ it.locale.toLanguageTag() }, { it.name }))
@@ -69,7 +57,10 @@ internal class SystemTtsEngine(context: Context) {
                         label = "$localeLabel (${voice.name})$suffix",
                     )
                 }
-        }.getOrDefault(emptyList())
+        }.getOrElse {
+            if (it is CancellationException) throw it
+            emptyList()
+        }
     }
 
     suspend fun speak(
@@ -79,9 +70,10 @@ internal class SystemTtsEngine(context: Context) {
         onFirstAudio: () -> Unit,
         communicationMode: Boolean = false,
         volume: Float = 1.0f,
-    ) {
-        if (chunks.isEmpty() || aborted.get()) return
-        val tts = obtain()
+    ) = playback.withLock {
+        if (chunks.isEmpty() || aborted.get()) return@withLock
+        val tts = connection.obtain()
+        if (aborted.get()) return@withLock
         tts.setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(
@@ -103,56 +95,54 @@ internal class SystemTtsEngine(context: Context) {
 
         // Queue every chunk upfront (FLUSH then ADD) so Android's TTS engine can pre-synthesize
         // the next chunk while the current one is still playing instead of pausing between chunks.
-        suspendCancellableCoroutine<Unit> { cont ->
-            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(id: String?) {
-                    if (id in idSet && started.compareAndSet(false, true)) onFirstAudio()
+        val finished = CompletableDeferred<Unit>()
+        val listener = object : UtteranceProgressListener() {
+            override fun onStart(id: String?) {
+                if (id in idSet && finished.isActive && !aborted.get() && started.compareAndSet(false, true)) {
+                    onFirstAudio()
                 }
-
-                override fun onDone(id: String?) {
-                    if (id == lastId && cont.isActive) cont.resume(Unit)
-                }
-
-                @Deprecated("Deprecated in Android API")
-                override fun onError(id: String?) {
-                    if (id in idSet && cont.isActive) {
-                        runCatching { tts.stop() }
-                        if (aborted.get()) cont.resume(Unit)
-                        else cont.resumeWithException(TtsException("System TTS synthesis error"))
-                    }
-                }
-
-                override fun onError(id: String?, errorCode: Int) {
-                    if (id in idSet && cont.isActive) {
-                        runCatching { tts.stop() }
-                        if (aborted.get()) cont.resume(Unit)
-                        else cont.resumeWithException(TtsException("System TTS error ($errorCode)"))
-                    }
-                }
-
-                override fun onStop(id: String?, interrupted: Boolean) {
-                    if (id in idSet && cont.isActive) cont.resume(Unit)
-                }
-            })
-            cont.invokeOnCancellation {
-                runCatching { tts.stop() }
             }
+
+            override fun onDone(id: String?) {
+                if (id == lastId) finished.complete(Unit)
+            }
+
+            @Deprecated("Deprecated in Android API")
+            override fun onError(id: String?) = fail(id, "System TTS synthesis error")
+
+            override fun onError(id: String?, errorCode: Int) = fail(id, "System TTS error ($errorCode)")
+
+            private fun fail(id: String?, message: String) {
+                if (id !in idSet) return
+                if (aborted.get()) finished.complete(Unit)
+                else finished.completeExceptionally(TtsException(message))
+            }
+
+            override fun onStop(id: String?, interrupted: Boolean) {
+                if (id in idSet) finished.complete(Unit)
+            }
+        }
+
+        // A stop/error can synchronously cause another callback. Settle exactly once and
+        // finish old cleanup before a new batch installs its listener on the same engine.
+        var completed = false
+        try {
+            tts.setOnUtteranceProgressListener(listener)
             for (i in chunks.indices) {
-                if (aborted.get()) {
-                    runCatching { tts.stop() }
-                    if (cont.isActive) cont.resume(Unit)
-                    return@suspendCancellableCoroutine
-                }
+                currentCoroutineContext().ensureActive()
+                if (aborted.get()) return@withLock
+                if (finished.isCompleted) break
                 val queueMode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-                val queued = tts.speak(chunks[i], queueMode, params, ids[i])
-                if (queued != TextToSpeech.SUCCESS) {
-                    runCatching { tts.stop() }
-                    if (cont.isActive) {
-                        cont.resumeWithException(TtsException("System TTS rejected speech request"))
-                    }
-                    return@suspendCancellableCoroutine
+                if (tts.speak(chunks[i], queueMode, params, ids[i]) != TextToSpeech.SUCCESS) {
+                    throw TtsException("System TTS rejected speech request")
                 }
             }
+            finished.await()
+            completed = true
+        } finally {
+            finished.cancel()
+            runCatching { tts.setOnUtteranceProgressListener(null) }
+            if (!completed || aborted.get()) runCatching { tts.stop() }
         }
     }
 
@@ -173,15 +163,63 @@ internal class SystemTtsEngine(context: Context) {
     }
 
     fun stop() {
-        runCatching { engine?.stop() }
+        runCatching { connection.current()?.stop() }
     }
 
-    fun shutdown() {
-        synchronized(initLock) {
-            runCatching { engine?.stop() }
-            runCatching { engine?.shutdown() }
-            engine = null
-            ready = null
+    fun shutdown() = connection.shutdown()
+}
+
+/** The platform may report status inline, from a binder thread, after shutdown, or never. */
+internal class SystemTtsConnection<T : Any>(
+    private val create: ((Boolean) -> Unit) -> T,
+    private val dispose: (T) -> Unit,
+) {
+    private class Attempt<T>(val engine: T, val ready: CompletableDeferred<Boolean>) {
+        var waiters = 0
+        var connected = false
+    }
+
+    private val lock = Any()
+    private var active: Attempt<T>? = null
+
+    suspend fun obtain(): T {
+        currentCoroutineContext().ensureActive()
+        val attempt = synchronized(lock) {
+            val current = active ?: run {
+                val status = CompletableDeferred<Boolean>()
+                val engine = create { success -> status.complete(success) }
+                Attempt(engine, status).also { active = it }
+            }
+            current.waiters++
+            current
         }
+        try {
+            val ready = withTimeoutOrNull(10_000L) { attempt.ready.await() }
+            if (ready == null) attempt.ready.complete(false)
+            return synchronized(lock) {
+                if (active !== attempt || ready != true) {
+                    throw TtsException("System TTS engine failed to initialize")
+                }
+                attempt.connected = true
+                attempt.engine
+            }
+        } finally {
+            val abandoned = synchronized(lock) {
+                attempt.waiters--
+                if (active === attempt && !attempt.connected && attempt.waiters == 0) {
+                    active = null
+                    attempt.engine
+                } else null
+            }
+            if (abandoned != null) dispose(abandoned)
+        }
+    }
+
+    fun current(): T? = synchronized(lock) { active?.takeIf { it.connected }?.engine }
+
+    fun shutdown() {
+        val previous = synchronized(lock) { active.also { active = null } } ?: return
+        previous.ready.complete(false)
+        dispose(previous.engine)
     }
 }

@@ -1,16 +1,20 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.ShellFileEdit
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import java.security.MessageDigest
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicLong
 
@@ -43,7 +47,15 @@ enum class ConfirmationOutcome { ALLOWED, DENIED, TIMED_OUT }
 class ShellConfirmationController internal constructor(
     private val confirmEnabled: StateFlow<Boolean>,
     private val persistEnabled: (Boolean) -> Unit,
+    private val devices: StateFlow<List<ShellDeviceConfig>>?,
 ) {
+    internal constructor(
+        confirmEnabled: StateFlow<Boolean>,
+        persistEnabled: (Boolean) -> Unit,
+    ) : this(confirmEnabled, persistEnabled, null)
+
+    enum class Answer { DENY, ALLOW, TRUST }
+
     /**
      * [id] identifies this exact prompt. Answers carry it so a late reply for a prompt that has
      * already been answered or timed out can never resolve the prompt now on screen.
@@ -52,7 +64,7 @@ class ShellConfirmationController internal constructor(
         val id: Long,
         val server: String,
         val summary: String,
-        val deferred: CompletableDeferred<Boolean>,
+        val deferred: CompletableDeferred<Answer>,
         /** Conversation whose tool call is waiting; a notification tap opens it. */
         val conversationId: String? = null,
         /** File contents or edit hunks for write/edit prompts; null for other actions. */
@@ -70,6 +82,7 @@ class ShellConfirmationController internal constructor(
     constructor(settings: SettingsRepository) : this(
         confirmEnabled = settings.shellConfirmEnabled,
         persistEnabled = { enabled -> settings.setShellConfirmEnabled(enabled) },
+        devices = settings.shellDevices,
     )
 
     private val _pendingShellCommand = MutableStateFlow<PendingShellCommand?>(null)
@@ -93,6 +106,7 @@ class ShellConfirmationController internal constructor(
         detail: ShellActionDetail? = null,
         description: String = "",
     ): Boolean {
+        currentCoroutineContext().ensureActive()
         if (!confirmEnabled.value) return true
         return prompt(PendingShellCommand(0, server, summary, CompletableDeferred(), conversationId, detail, description)) ==
             ConfirmationOutcome.ALLOWED
@@ -105,14 +119,29 @@ class ShellConfirmationController internal constructor(
     suspend fun confirmPhone(label: String, summary: String, conversationId: String?): ConfirmationOutcome =
         prompt(PendingShellCommand(0, label, summary, CompletableDeferred(), conversationId, phone = true))
 
-    private fun PendingShellCommand.trustKey() = if (phone) PHONE_TRUST_KEY else server
+    private fun PendingShellCommand.trustKey(): String? {
+        if (phone) return PHONE_TRUST_KEY
+        if (devices == null || server == "Local Sandbox") return "server:$server"
+        // The UI and notifications receive a label only. A replacement with the same label,
+        // changed endpoint or credentials must never inherit a previous session approval.
+        val target = devices.value.singleOrNull { it.enabled && it.name == server } ?: return null
+        val bytes = Json.encodeToString(ShellDeviceConfig.serializer(), target).encodeToByteArray()
+        return try {
+            "device:" + MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(",")
+        } finally {
+            bytes.fill(0)
+        }
+    }
 
     private suspend fun prompt(request: PendingShellCommand): ConfirmationOutcome {
-        val key = request.trustKey()
+        currentCoroutineContext().ensureActive()
+        val key = request.trustKey() ?: return ConfirmationOutcome.DENIED
         if (sessionAllowedServers.contains(key)) return ConfirmationOutcome.ALLOWED
         return promptMutex.withLock {
             // Re-check after the wait: the user may have trusted this target while an
             // earlier conversation's prompt was up.
+            currentCoroutineContext().ensureActive()
+            if (request.trustKey() != key) return@withLock ConfirmationOutcome.DENIED
             if (sessionAllowedServers.contains(key)) return@withLock ConfirmationOutcome.ALLOWED
             val deferred = request.deferred
             val promptId = nextPromptId.getAndIncrement()
@@ -123,13 +152,20 @@ class ShellConfirmationController internal constructor(
                 // Allow/Deny actions; the command runs only on an explicit answer. The timeout is
                 // the final bound so an unanswered request cannot hold the tool loop forever, and
                 // Activity recreation keeps this process-scoped prompt alive as before.
-                if (withTimeout(Constants.SHELL_CONFIRM_TIMEOUT_MS) { deferred.await() }) {
-                    ConfirmationOutcome.ALLOWED
-                } else {
-                    ConfirmationOutcome.DENIED
+                val answer = withTimeoutOrNull(Constants.SHELL_CONFIRM_TIMEOUT_MS) { deferred.await() }
+                currentCoroutineContext().ensureActive()
+                if (request.trustKey() != key) return@withLock ConfirmationOutcome.DENIED
+                // Only an accepted answer grants trust. A notification can arrive after
+                // cancellation but before the waiting coroutine takes down its prompt.
+                when (answer) {
+                    null -> ConfirmationOutcome.TIMED_OUT
+                    Answer.DENY -> ConfirmationOutcome.DENIED
+                    Answer.ALLOW -> ConfirmationOutcome.ALLOWED
+                    Answer.TRUST -> {
+                        sessionAllowedServers.add(key)
+                        ConfirmationOutcome.ALLOWED
+                    }
                 }
-            } catch (e: TimeoutCancellationException) {
-                ConfirmationOutcome.TIMED_OUT
             } finally {
                 val pending = _pendingShellCommand.value
                 if (pending?.deferred === deferred) {
@@ -148,8 +184,12 @@ class ShellConfirmationController internal constructor(
         val pending = _pendingShellCommand.value ?: return
         if (pending.id != promptId) return
         if (!_pendingShellCommand.compareAndSet(pending, null)) return
-        if (allow && alwaysAllowServer) sessionAllowedServers.add(pending.trustKey())
-        pending.deferred.complete(allow)
+        val answer = when {
+            !allow -> Answer.DENY
+            alwaysAllowServer -> Answer.TRUST
+            else -> Answer.ALLOW
+        }
+        pending.deferred.complete(answer)
     }
 
     fun setEnabled(enabled: Boolean) = persistEnabled(enabled)

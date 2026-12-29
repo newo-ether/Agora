@@ -134,6 +134,18 @@ Stop targets only the currently active Chat engine through its thread-safe nativ
 It does not cancel Embedding work, unload a model directly, cancel waiting Local tasks, or acquire the
 permit held by the active native generation.
 
+`StreamScope.cancelAll` detaches one batch under its monitor and calls the handles outside it.
+Registrations during cancellation belong to the next batch. Each `runChat` publishes its own
+`LocalChatCancellation` handle and retires it before releasing the FIFO permit. Retirement waits
+for an in-flight native cancellation. A late callback cannot cancel a successor using the same
+resident engine. A cancelled caller cannot bypass admission by taking an uncontended permit.
+
+A replacement loader publishes only a complete resident. If loading returns no model or wrapping
+the native handle throws, `loadLocalResident` releases the candidate while the queue still owns
+the permit. `LocalModelTaskQueueTest` exercises failure, injected allocation error and retry.
+This covers Kotlin ownership. Native memory pressure and model output still need a real model
+on a supported device. The host UTF-8 probe covers the JNI string conversion boundary.
+
 ## 5. Idle offload lifecycle
 
 Idle means there are no queued or active Local tasks. A model may remain resident while idle for the
