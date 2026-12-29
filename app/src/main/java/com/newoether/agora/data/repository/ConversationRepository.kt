@@ -696,8 +696,8 @@ class ConversationRepository(
         filter: HistorySearchFilter = HistorySearchFilter.NONE,
     ): List<MessageEntity> = searchConversationMessages(chatDao, query, limit, filter)
 
-    suspend fun getAllConversationsList(): List<ChatEntity> =
-        chatDao.getAllConversationsList()
+    suspend fun visibleConversationIds(): List<String> = chatDao.visibleConversationIds()
+    suspend fun visibleConversationCount(): Int = chatDao.visibleConversationCount()
 
     suspend fun getSearchableConversation(id: String, ownerConversationId: String? = null): ChatEntity? =
         chatDao.getSearchableConversation(id, ownerConversationId)

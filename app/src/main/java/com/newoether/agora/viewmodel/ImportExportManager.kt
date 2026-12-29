@@ -344,7 +344,7 @@ class ImportExportManager(
                     _claudeImportProgress.value = 0.8f
                     _claudeImportResult.value = ClaudeChatImporter.ImportResult(chatEntities.size, graph.messages.size)
                 } else {
-                    val existingConvIds = conversations.getAllConversationsList().map { it.id }.toSet()
+                    val existingConvIds = conversations.visibleConversationIds().toSet()
                     val existingMsgIds = conversations.findExistingMessageIds(importData.messages.map { it.id }).toSet()
                     val newCh = chatEntities.filterNot { it.id in existingConvIds }
                     val newMessageDrafts = importData.messages.filterNot { it.id in existingMsgIds }
@@ -448,7 +448,7 @@ class ImportExportManager(
                     _gptImportProgress.value = 0.8f
                     _gptImportResult.value = GptChatImporter.ImportResult(chatEntities.size, graph.messages.size, thoughtsCount)
                 } else {
-                    val existingConvIds = conversations.getAllConversationsList().map { it.id }.toSet()
+                    val existingConvIds = conversations.visibleConversationIds().toSet()
                     val existingMsgIds = conversations.findExistingMessageIds(importData.messages.map { it.id }).toSet()
                     val newCh = chatEntities.filterNot { it.id in existingConvIds }
                     val newMessageDrafts = importData.messages.filterNot { it.id in existingMsgIds }

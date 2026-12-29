@@ -101,6 +101,24 @@ class ChatSubagentDaoTest {
         assertOrder(expected + "new")
     }
 
+    @Test fun countsAndImportIdsUseTheSameVisibilityAsExport() = runTest {
+        suspend fun verify(expected: Set<String>) {
+            val exported = dao.getAllConversationsList().map { it.id }
+            assertEquals(expected, exported.toSet())
+            assertEquals(exported.sorted(), dao.visibleConversationIds().sorted())
+            assertEquals(exported.size, dao.visibleConversationCount())
+        }
+        verify(emptySet())
+        seed("parent")
+        seed("child", "parent")
+        dao.upsertConversation(ChatEntity("execution", "Execution", taskId = "task"))
+        for (mode in listOf("active", "paused", "trash", "recovery", "removed", "reopening", "empty")) {
+            seed(mode)
+            database.syncHistoryDao().saveState(SyncLifecycle("root-$mode", "pair", mode, mode, null))
+        }
+        verify(setOf("parent", "child", "execution", "active", "paused"))
+    }
+
     @Test fun navigationListsHideChildrenBeforePaginationButPreserveTheirStoredState() = runTest {
         dao.upsertConversation(ChatEntity("parent", "Parent", lastUpdated = 1L))
         dao.upsertConversation(ChatEntity("other", "Other", lastUpdated = 2L))

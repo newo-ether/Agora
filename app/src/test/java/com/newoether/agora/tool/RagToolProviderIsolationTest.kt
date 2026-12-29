@@ -59,7 +59,8 @@ class RagToolProviderIsolationTest {
         coVerify(exactly = 1) {
             conversations.getSearchableConversationsPage(0, 20, descending = true)
         }
-        coVerify(exactly = 0) { conversations.getAllConversationsList() }
+        coVerify(exactly = 0) { conversations.visibleConversationIds() }
+        coVerify(exactly = 0) { conversations.visibleConversationCount() }
     }
 
     @Test
@@ -92,7 +93,8 @@ class RagToolProviderIsolationTest {
         assertEquals(3, snapshotReads)
         coVerify(exactly = 0) { conversations.getMessageTopologySnapshot(any()) }
         coVerify(exactly = 0) { conversations.getMessagesByIds(any()) }
-        coVerify(exactly = 0) { conversations.getAllConversationsList() }
+        coVerify(exactly = 0) { conversations.visibleConversationIds() }
+        coVerify(exactly = 0) { conversations.visibleConversationCount() }
     }
 
     @Test

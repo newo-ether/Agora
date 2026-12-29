@@ -137,7 +137,7 @@ class DataControlController internal constructor(
 
     fun refreshCounts() {
         scope.launch(ioDispatcher) {
-            _conversationCount.value = conversations.getAllConversationsList().size
+            _conversationCount.value = conversations.visibleConversationCount()
             _memoryCount.value = memory.listFiles().size +
                 skills.listFiles().size +
                 (if (memory.getActiveMemory().isNotEmpty()) 1 else 0)

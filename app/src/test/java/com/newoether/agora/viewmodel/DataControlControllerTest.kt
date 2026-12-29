@@ -4,7 +4,6 @@ import com.newoether.agora.data.AutoBackupManager
 import com.newoether.agora.data.BackupResult
 import com.newoether.agora.data.MemoryManager
 import com.newoether.agora.data.SkillManager
-import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.util.DebugLog
@@ -72,10 +71,7 @@ class DataControlControllerTest {
             val memory = mockk<MemoryManager>()
             val skills = mockk<SkillManager>()
             val settings = settings()
-            coEvery { conversations.getAllConversationsList() } returns listOf(
-                ChatEntity("one", "One"),
-                ChatEntity("two", "Two"),
-            )
+            coEvery { conversations.visibleConversationCount() } returns 2
             every { memory.listFiles() } returns listOf(
                 MemoryManager.MemoryFileInfo("memory.md"),
             )

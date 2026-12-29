@@ -712,6 +712,12 @@ interface ChatDao :
     @Query("SELECT * FROM conversations WHERE $VISIBLE_CONVERSATION")
     suspend fun getAllConversationsList(): List<ChatEntity>
 
+    @Query("SELECT COUNT(*) FROM conversations WHERE $VISIBLE_CONVERSATION")
+    suspend fun visibleConversationCount(): Int
+
+    @Query("SELECT id FROM conversations WHERE $VISIBLE_CONVERSATION")
+    suspend fun visibleConversationIds(): List<String>
+
     /** Repairs derived Run-selection metadata without making the conversation look newly edited. */
     @Query(
         """
