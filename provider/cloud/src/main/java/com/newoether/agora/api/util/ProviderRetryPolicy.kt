@@ -9,6 +9,13 @@ internal object ProviderRetryPolicy {
     const val MAX_RETRIES = NetworkRetryPolicy.PROVIDER_MAX_RETRIES
     const val MAX_ATTEMPTS = MAX_RETRIES + 1
 
+    // Match the complete fallback only. The same type also labels explicit provider rejections.
+    val unspecifiedResponsesError = GenerationError.Api(
+        code = null,
+        type = "responses_error",
+        message = "Provider reported a Responses stream error",
+    )
+
     private val retryableUpstreamMessages = listOf(
         "failed to generate",
         "the server response could not be read",
@@ -143,7 +150,7 @@ internal object ProviderRetryPolicy {
     fun shouldRetryStreamError(error: GenerationError?): Boolean =
         requiresResponseReadRetry(error) || when (error) {
             is GenerationError.Api -> !isPermanentApiFailure(error) && (
-                listOfNotNull(error.code, error.type).any {
+                error == unspecifiedResponsesError || listOfNotNull(error.code, error.type).any {
                     it.trim().lowercase() in retryableErrorIdentifiers
                 } || isRetryableUpstreamFailure(error.message) || NetworkRetryPolicy.isTransientMessage(error.message)
             )

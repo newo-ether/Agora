@@ -520,6 +520,12 @@ connect/DNS failures, interrupted TLS connections and transient HTTP/2 resets re
 errors, exhausted account quota/billing and cancellation never retry, even when their message
 contains a transport diagnostic. Temporary rate limits remain transient.
 
+For standalone Responses `error` events, read top-level `code` and `message` and accept nested
+`error` fields from compatible relays. Permanent evidence in either form takes precedence. Only
+when the event has no meaningful error fields, treat the generic `responses_error` fallback as a
+transient upstream failure under the existing selector and budget. This does not make arbitrary
+provider rejections, `response.failed` or `response.incomplete` transient.
+
 Every network Provider uses its existing single retry loop and emits `Retrying(n, configuredLimit)` before
 each replay. Exhaustion or a deselected failure publishes the terminal error. This includes ordinary chat, Subagents, Task, Loop,
 Compact, titles and image transcription. Transient failures retry both before and after current-pass

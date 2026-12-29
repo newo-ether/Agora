@@ -2,6 +2,7 @@ package com.newoether.agora.api.openai
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import com.newoether.agora.api.GenerationRetries
 import com.newoether.agora.api.HttpClient
 import com.newoether.agora.api.ProviderConfig
 import com.newoether.agora.api.StreamEvent
@@ -47,6 +48,7 @@ abstract class OpenAiSseTestFixture {
         messages: List<ChatMessage> = messages(),
         responsesApiEnabled: Boolean = false,
         openingFailures: List<Throwable> = emptyList(),
+        retries: GenerationRetries = GenerationRetries(),
     ): List<StreamEvent> {
         val readIndex = java.util.concurrent.atomic.AtomicInteger()
         val handle = mockk<HttpClient.StreamHandle>(relaxed = true)
@@ -73,6 +75,7 @@ abstract class OpenAiSseTestFixture {
                     apiKey = "",
                     modelId = "test-model",
                     responsesApiEnabled = responsesApiEnabled,
+                    retries = retries,
                 ),
                 messages = messages,
             )

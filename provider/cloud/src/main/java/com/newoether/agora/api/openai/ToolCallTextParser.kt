@@ -6,6 +6,7 @@ import com.newoether.agora.api.OpenAiResponseStreamEvent
 import com.newoether.agora.api.StreamEvent
 import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.api.toTokenUsage
+import com.newoether.agora.api.util.ProviderRetryPolicy
 import com.newoether.agora.api.util.ToolArgumentAccumulator
 import com.newoether.agora.api.util.safeWireToolCallId
 import com.newoether.agora.api.util.safeWireToolName
@@ -254,6 +255,9 @@ internal class OpenAiResponsesEventRouter(
     fun route(event: OpenAiResponseStreamEvent): List<StreamEvent> {
         if (streamError != null || reportedError) return emptyList()
         if (sawTerminalMarker) return fail(event.type, "event received after terminal response")
+        // Some relays omit the sequence on standalone errors. Never turn a rejection into a
+        // retryable parse failure. No output or executable call is accepted on this path.
+        if (event.type == "error") return failStreamError(event)
         validateSequence(event)?.let { return fail(event.type, it) }
         return when (event.type) {
             "response.created", "response.in_progress",
@@ -277,7 +281,6 @@ internal class OpenAiResponsesEventRouter(
             "response.completed" -> completeResponse(event)
             "response.failed" -> failResponse(event, "failed")
             "response.incomplete" -> failResponse(event, "incomplete")
-            "error" -> failApi(event.error, "Provider reported a Responses stream error")
             else -> emptyList()
         }
     }
@@ -619,6 +622,26 @@ internal class OpenAiResponsesEventRouter(
             output += StreamEvent.UsageUpdate(usage.toTokenUsage().copy(responseDetails = details))
         }
         return output
+    }
+
+    private fun failStreamError(event: OpenAiResponseStreamEvent): List<StreamEvent> {
+        val fallback = ProviderRetryPolicy.unspecifiedResponsesError
+        val nested = event.error
+        val code = event.code?.takeIf(String::isNotBlank)
+        val message = event.message?.takeIf(String::isNotBlank)
+        val relay = GenerationError.Api(
+            code = nested?.code?.takeIf(String::isNotBlank),
+            type = nested?.type?.takeIf(String::isNotBlank) ?: fallback.type,
+            message = nested?.message?.takeIf(String::isNotBlank) ?: fallback.message,
+        )
+        // A relay can wrap a permanent rejection in a transient outer error or vice versa.
+        val merged = relay.copy(code = code ?: relay.code, message = message ?: relay.message)
+        streamError = if (ProviderRetryPolicy.isPermanentApiFailure(relay) &&
+            !ProviderRetryPolicy.isPermanentApiFailure(merged)
+        ) relay else merged
+        sawTerminalMarker = true
+        stopReason = event.type
+        return emptyList()
     }
 
     private fun failResponse(event: OpenAiResponseStreamEvent, fallback: String): List<StreamEvent> {

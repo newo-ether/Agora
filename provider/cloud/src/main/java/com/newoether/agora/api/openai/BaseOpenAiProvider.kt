@@ -583,7 +583,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                     streamError = GenerationError.Api(
                         code = error.code,
                         type = error.type,
-                        message = error.message.ifBlank {
+                        message = error.message.orEmpty().ifBlank {
                             "Provider reported an error in the response stream"
                         },
                     )

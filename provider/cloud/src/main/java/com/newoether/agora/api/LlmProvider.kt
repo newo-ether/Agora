@@ -127,6 +127,9 @@ data class OpenAiResponseStreamEvent(
     val annotation: OpenAiResponseAnnotation? = null,
     val response: OpenAiResponseEnvelope? = null,
     val error: OpenAiError? = null,
+    // Standalone Responses errors carry these at the event root. Some relays nest them in error.
+    val code: String? = null,
+    val message: String? = null,
 )
 
 @Serializable
@@ -384,7 +387,7 @@ data class OpenAiModelInfo(val id: String)
 data class OpenAiErrorResponse(val error: OpenAiError)
 
 @Serializable
-data class OpenAiError(val message: String, val type: String? = null, val code: String? = null)
+data class OpenAiError(val message: String? = null, val type: String? = null, val code: String? = null)
 
 class PendingToolCall(
     val streamKey: String = "call_stream_${java.util.UUID.randomUUID()}",
