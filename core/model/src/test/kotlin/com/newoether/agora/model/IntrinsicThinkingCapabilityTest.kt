@@ -7,6 +7,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IntrinsicThinkingCapabilityTest {
+    @Test fun adaptiveModelsHideNumericBudgetsAndQwen4UsesOneControlAtATime() {
+        for (id in listOf("claude-opus-4-7-20260416", "anthropic/claude-opus-4.8", "claude-fable-5.2",
+            "models/gemini-3.1-pro-preview", "gemini-3-flash", "gemini-3.7-flash")) {
+            assertFalse(id, capability(id).supportsThinkingBudget)
+        }
+        assertTrue(ModelThinkingCapabilities.forModel(ThinkingProviderFamily.GEMINI, "gemini-2.5-flash").supportsThinkingBudget)
+        assertTrue(ModelThinkingCapabilities.forModel(ThinkingProviderFamily.ANTHROPIC, "claude-opus-4-6").supportsThinkingBudget)
+        val qwen = ModelThinkingCapabilities.forModel(ThinkingProviderFamily.QWEN, "qwen4-max")
+        assertEquals(listOf("low", "high", "xhigh"), qwen.supportedEfforts)
+        val resolved = ThinkingResolution.resolve(qwen, true, "high", true, 65536)
+        assertEquals(65536, resolved.budgetTokens)
+        assertNull(resolved.effort)
+    }
+
     @Test fun dashScopeEffortDoesNotImplyBudget() {
         for (id in listOf("kimi/kimi-k3", "Kimi-K3.1-Pro", "deepseek-v4.1-flash", "deepseek-v4-1-flash-261017")) {
             val capability = ModelThinkingCapabilities.forModel(ThinkingProviderFamily.QWEN, id)

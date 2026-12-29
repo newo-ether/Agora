@@ -235,7 +235,9 @@ object ModelThinkingCapabilityDefaults {
                 canDisableThinking = false,
                 supportsThinkingBudget = false,
             )
-        model.matchesSnapshot("claude-haiku-5-5") -> anthropic.copy(supportsThinkingBudget = false)
+        listOf("claude-opus-4-7", "claude-opus-4-8", "claude-haiku-5-5",
+            "claude-fable-5-2", "claude-mythos-5-1", "claude-mythos-5-2")
+            .any { model.matchesSnapshot(it) } -> anthropic.copy(supportsThinkingBudget = false)
         // Gemini and Grok effort ranges / mandatory reasoning from the official model catalog.
         // https://openrouter.ai/api/v1/models
         model.matchesSnapshot("gemini-4-neon") || model.matchesSnapshot("gemini-4-hydrogen") ->
@@ -250,7 +252,10 @@ object ModelThinkingCapabilityDefaults {
                 supportedEfforts = listOf("low", "medium", "high"),
                 supportsThinkingBudget = false,
             )
-        listOf("gemini-3-6-flash", "gemini-3-5-flash", "gemini-3-5-flash-lite")
+        // Gemini 3 uses thinking levels. The legacy numeric budget can be rejected.
+        listOf("gemini-3-pro", "gemini-3-pro-preview", "gemini-3-1-pro", "gemini-3-1-pro-preview",
+            "gemini-3-flash", "gemini-3-flash-preview", "gemini-3-1-flash-lite", "gemini-3-1-flash-lite-preview",
+            "gemini-3-7-flash", "gemini-3-6-flash", "gemini-3-5-flash", "gemini-3-5-flash-lite")
             .any { model.matchesSnapshot(it) } -> gemini.copy(
                 canDisableThinking = false,
                 supportsThinkingBudget = false,
@@ -311,6 +316,10 @@ object ModelThinkingCapabilityDefaults {
     }
 
     private fun qwenCapability(model: String): ModelThinkingCapability = when {
+        // DashScope maps these to three levels and rejects both controls in one request.
+        model.matchesSnapshot("qwen4-max") || model.matchesSnapshot("qwen4-35b-a3b") ->
+            qwen38Effort.copy(supportedEfforts = listOf("low", "high", "xhigh"), maxBudgetTokens = null)
+
         // Effort group documented together in the compatible-mode reference.
         model == "qwen3.8-max" || model.startsWith("qwen3.8-max-") ||
             model == "qwen3.8-flash" || model.startsWith("qwen3.8-flash-") ||
