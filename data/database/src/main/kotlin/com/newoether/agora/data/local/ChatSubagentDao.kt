@@ -11,7 +11,10 @@ data class SubagentOutboxRow(
     val resultId: String,
 )
 
-// Shared by observation and explicit-open repair; no message or completion payload is selected.
+// Both observation and repair require the unique latest ordinary Run. Two candidates are
+// sufficient to reject a tied start time. Apply terminal and legacy checks only after choosing
+// the winner, so a newer ambiguous Run cannot expose an older success. The unary + on the
+// TEXT owner predicate keeps the per-Run existence probe on the runId index.
 private const val SUBAGENT_STATUS_PROJECTION = """
     SELECT c.id, c.title, c.modelId, c.parentConversationId,
         CASE WHEN EXISTS(SELECT 1 FROM runs r WHERE r.conversationId = c.id AND r.activeSlot = 1)
@@ -23,17 +26,24 @@ private const val SUBAGENT_STATUS_PROJECTION = """
                     WHEN r.status = 'FAILED' AND m.status = 'ERROR' THEN 'failed'
                     ELSE NULL END
                 FROM runs r JOIN messages m ON m.runId = r.id AND m.conversationId = c.id
-                WHERE r.conversationId = c.id AND r.activeSlot IS NULL AND r.legacyAmbiguous = 0
+                WHERE r.id = (
+                    SELECT CASE WHEN COUNT(*) = 1 THEN MAX(candidate.id) END
+                    FROM (
+                        SELECT latest.id, latest.startedAt FROM runs latest
+                        WHERE latest.conversationId = c.id AND EXISTS (
+                            SELECT 1 FROM messages ordinary
+                            WHERE ordinary.runId = latest.id AND +ordinary.conversationId = c.id
+                                AND ordinary.participant = 'MODEL' AND substr(ordinary.id, 1, 8) != 'compact_'
+                        )
+                        ORDER BY latest.startedAt DESC LIMIT 2
+                    ) candidate
+                    GROUP BY candidate.startedAt ORDER BY candidate.startedAt DESC LIMIT 1
+                ) AND r.conversationId = c.id AND r.activeSlot IS NULL AND r.legacyAmbiguous = 0
                     AND m.participant = 'MODEL' AND substr(m.id, 1, 8) != 'compact_'
                     AND m.runSequence = (SELECT MAX(tail.runSequence) FROM messages tail
                         WHERE tail.runId = r.id AND tail.conversationId = c.id AND tail.participant = 'MODEL')
                     AND NOT EXISTS(SELECT 1 FROM messages tied WHERE tied.runId = r.id
                         AND tied.participant = 'MODEL' AND tied.runSequence = m.runSequence AND tied.id != m.id)
-                    AND NOT EXISTS(SELECT 1 FROM runs newer WHERE newer.conversationId = c.id
-                        AND newer.id != r.id AND newer.startedAt >= r.startedAt
-                        AND EXISTS(SELECT 1 FROM messages ordinary WHERE ordinary.runId = newer.id
-                            AND ordinary.conversationId = c.id AND ordinary.participant = 'MODEL'
-                            AND substr(ordinary.id, 1, 8) != 'compact_'))
                     AND (c.subagentResultId IS NULL OR EXISTS(
                         SELECT 1 FROM messages cached JOIN runs cachedRun ON cachedRun.id = cached.runId
                         WHERE cached.id = c.subagentResultId AND cached.conversationId = c.id
