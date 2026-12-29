@@ -20,17 +20,31 @@ class BackupSettingsSnapshotTest {
         for (migration in settingsMigrations) {
             if (migration.shouldMigrate(preferences)) preferences = migration.migrate(preferences)
         }
-        assertEquals(3, preferences[AUTO_BACKUP_MAX_COUNT])
+        assertEquals(7, preferences[AUTO_BACKUP_MAX_COUNT])
         assertEquals(com.newoether.agora.model.ToolCallDisplayModes.GROUPED_TIMELINE, preferences[TOOL_CALL_DISPLAY_MODE])
         assertEquals("""{"model":false}""", preferences[MODEL_PROVIDER_NAMES_JSON])
         settingsMigrations.forEach { assertFalse(it.shouldMigrate(preferences)) }
     }
 
     @Test
+    fun freshStoreKeepsThreeAndExistingCountsAreNeverReset() = runBlocking {
+        var fresh = preferencesOf()
+        for (migration in settingsMigrations) {
+            if (migration.shouldMigrate(fresh)) fresh = migration.migrate(fresh)
+        }
+        assertEquals(3, fresh[AUTO_BACKUP_MAX_COUNT])
+        assertFalse(AUTO_DELETE_ENABLED in fresh)
+        val existing = preferencesOf(AUTO_BACKUP_MAX_COUNT to 5, AUTO_DELETE_PERIOD_HOURS to 168)
+        assertEquals(existing, backupCountMigration.migrate(existing))
+        val oldDefault = preferencesOf(LAST_BACKUP_TIMESTAMP to 1L)
+        assertEquals(7, backupCountMigration.migrate(oldDefault)[AUTO_BACKUP_MAX_COUNT])
+    }
+
+    @Test
     fun migratesOnceRoundingUpAndKeepingTheCleanupChoice() = runBlocking {
         val migration = backupCountMigration
-        assertEquals(7, migration.migrate(preferencesOf())[AUTO_BACKUP_MAX_COUNT])
-        val legacy = preferencesOf(AUTO_BACKUP_PERIOD_HOURS to 72, AUTO_DELETE_PERIOD_HOURS to 168,
+        assertEquals(7, migration.migrate(preferencesOf(AUTO_DELETE_PERIOD_HOURS to 168))[AUTO_BACKUP_MAX_COUNT])
+        val legacy = preferencesOf(AUTO_BACKUP_PERIOD_HOURS to 120, AUTO_DELETE_PERIOD_HOURS to 336,
             AUTO_DELETE_ENABLED to false)
         val migrated = migration.migrate(legacy)
         assertEquals(3, migrated[AUTO_BACKUP_MAX_COUNT])

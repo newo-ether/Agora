@@ -15,7 +15,8 @@ import kotlinx.serialization.json.Json
 import java.util.Locale
 import kotlinx.coroutines.flow.map
 
-internal val settingsMigrations = listOf(modelProviderNamesMigration, toolCallDisplayModeMigration, backupCountMigration)
+// Inspect the original store before another migration can seed a new installation.
+internal val settingsMigrations = listOf(backupCountMigration, modelProviderNamesMigration, toolCallDisplayModeMigration)
 
 internal val Context.dataStore by preferencesDataStore(
     name = "settings",

@@ -77,7 +77,7 @@ internal class SettingsBackupPreferenceStore(private val dataStore: DataStore<Pr
 
     companion object {
         const val DEFAULT_PERIOD_HOURS = 24
-        const val DEFAULT_MAX_COUNT = 7
+        const val DEFAULT_MAX_COUNT = 3
         const val DEFAULT_CATEGORIES = "conversations,memories,system_prompts,settings"
         const val DEFAULT_DIRECTORY = "Download/Agora/Backup"
     }
@@ -90,15 +90,18 @@ internal val backupCountMigration = object : DataMigration<Preferences> {
     override suspend fun migrate(currentData: Preferences): Preferences {
         if (!shouldMigrate(currentData)) return currentData
         val interval = currentData[AUTO_BACKUP_PERIOD_HOURS] ?: SettingsBackupPreferenceStore.DEFAULT_PERIOD_HOURS
-        val retention = currentData[AUTO_DELETE_PERIOD_HOURS] ?: 168
+        val explicitRetention = currentData[AUTO_DELETE_PERIOD_HOURS]
+        val weekHours = 7 * 24
+        val retention = explicitRetention ?: weekHours
         return currentData.toMutablePreferences().apply {
-            if (interval > 0 && retention > interval) {
-                this[AUTO_BACKUP_MAX_COUNT] = 1 + (retention - 1) / interval
-            } else {
-                // The old worker refused cleanup for an invalid policy.
-                this[AUTO_BACKUP_MAX_COUNT] = SettingsBackupPreferenceStore.DEFAULT_MAX_COUNT
-                this[AUTO_DELETE_ENABLED] = false
+            this[AUTO_BACKUP_MAX_COUNT] = when {
+                currentData.asMap().isEmpty() -> SettingsBackupPreferenceStore.DEFAULT_MAX_COUNT
+                explicitRetention == weekHours -> 7
+                interval > 0 && retention > interval -> 1 + (retention - 1) / interval
+                else -> SettingsBackupPreferenceStore.DEFAULT_MAX_COUNT
             }
+            // The old worker refused cleanup for an invalid policy.
+            if (interval <= 0 || retention <= interval) this[AUTO_DELETE_ENABLED] = false
             remove(AUTO_DELETE_PERIOD_HOURS)
         }
     }
