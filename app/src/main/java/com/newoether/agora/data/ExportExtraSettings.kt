@@ -77,7 +77,7 @@ object ExportExtraSettings {
                     ?.mapNotNull { it.jsonPrimitive.contentOrNull }
                     ?.toSet(),
             )
-            if (!cs.isAllNull()) sm.saveConversationSettings(convId, cs)
+            if (!cs.isAllNull()) sm.conversations.save(convId, cs)
         }
         obj["showDocumentationFab"]?.jsonPrimitive?.boolean?.let { sm.application.saveShowDocumentationFab(it) }
         obj["proxyEnabled"]?.jsonPrimitive?.boolean?.let { sm.proxy.saveProxyEnabled(it) }

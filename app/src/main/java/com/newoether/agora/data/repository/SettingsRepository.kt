@@ -25,15 +25,10 @@ import com.newoether.agora.data.providerCertificates
 import com.newoether.agora.data.resolvedWebSearchKeys
 import com.newoether.agora.model.ModelId
 import com.newoether.agora.util.Constants
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 /**
  * Shared settings owner for ChatViewModel and Settings. Eager state flows support both
@@ -42,13 +37,10 @@ import kotlinx.coroutines.withContext
 class SettingsRepository(
     internal val settingsManager: SettingsManager,
     internal val scope: CoroutineScope,
-    private val touchConversationData: suspend (String) -> Unit = {},
+    touchConversationData: suspend (String) -> Unit = {},
 ) {
     internal val publication = SettingsFlowPublication(scope)
     private val modelPreferences = settingsManager.modelPreferenceStore
-
-    private val conversationSettingsState = ConversationSettingsState()
-    private val conversationSettingsWriteMutex = Mutex()
 
     /** Workers must await publication before consulting settings on a cold start. */
     suspend fun awaitInitialLoad() {
@@ -117,7 +109,10 @@ class SettingsRepository(
         sharedStorageFlow()
     val sandboxMirror = sandboxMirrorFlow()
     val generationRetries = publication.hot(settingsManager.generationRetries, com.newoether.agora.api.GenerationRetries())
-    val conversationSettings: StateFlow<Map<String, ConversationSettings>> = publication.conversationSettings(settingsManager, conversationSettingsState)
+    internal val conversationEdits = ConversationSettingsEditor(
+        settingsManager.conversations, publication, scope, touchConversationData,
+    )
+    val conversationSettings: StateFlow<Map<String, ConversationSettings>> = conversationEdits.state
     val fontScales = FontScaleSettings(settingsManager, scope, publication)
     val codeBlockFontSizeSp: StateFlow<Int> = codeBlockFontSizeSpFlow()
     val sidebarWidthDp: StateFlow<Int> = sidebarWidthDpFlow()
@@ -356,81 +351,6 @@ class SettingsRepository(
     fun setShellDeviceEnabled(deviceId: String, enabled: Boolean, onResult: (Boolean) -> Unit) =
         persistShellDeviceEnabled(deviceId, enabled, onResult)
     fun removeShellDevice(deviceId: String) = scope.launch { settingsManager.shellDeviceStore.remove(deviceId) }
-
-    fun setConversationSettings(convId: String, settings: ConversationSettings?) {
-        persistConversationSettings(conversationSettingsState.set(convId, settings))
-    }
-
-    suspend fun setConversationSettingsAndAwait(
-        convId: String,
-        settings: ConversationSettings?,
-    ) {
-        persistConversationSettingsWrite(conversationSettingsState.set(convId, settings))
-    }
-
-    suspend fun applyConversationSettingsImportAndAwait(
-        imported: Map<String, ConversationSettings>,
-        replace: Boolean,
-    ) {
-        conversationSettingsWriteMutex.withLock {
-            val updated = conversationSettingsState.applyImport(imported, replace)
-            try {
-                settingsManager.saveConversationSettingsMap(updated)
-                conversationSettingsState.acceptPersisted(updated)
-            } catch (cancelled: CancellationException) {
-                val persisted = withContext(NonCancellable) {
-                    runCatching { settingsManager.conversationSettings.first() }.getOrNull()
-                }
-                persisted?.let(conversationSettingsState::acceptPersisted)
-                throw cancelled
-            } catch (error: Exception) {
-                runCatching { settingsManager.conversationSettings.first() }
-                    .getOrNull()
-                    ?.let(conversationSettingsState::acceptPersisted)
-                throw error
-            }
-        }
-    }
-    fun updateConversationSettings(
-        convId: String,
-        update: (ConversationSettings) -> ConversationSettings,
-    ) {
-        persistConversationSettings(conversationSettingsState.update(convId, update))
-    }
-
-    private fun persistConversationSettings(write: ConversationSettingsWrite) {
-        scope.launch {
-            try {
-                persistConversationSettingsWrite(write)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // The optimistic state is reconciled by persistConversationSettingsWrite.
-            }
-        }
-    }
-
-    private suspend fun persistConversationSettingsWrite(write: ConversationSettingsWrite) {
-        conversationSettingsWriteMutex.withLock {
-            if (!conversationSettingsState.isLatest(write)) return@withLock
-            try {
-                val persisted = settingsManager.saveConversationSettings(
-                    conversationId = write.conversationId,
-                    settings = write.settings,
-                )
-                touchConversationData(write.conversationId)
-                conversationSettingsState.complete(write, persisted)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                val persisted = runCatching {
-                    settingsManager.conversationSettings.first()
-                }.getOrNull()
-                conversationSettingsState.fail(write, persisted)
-                throw error
-            }
-        }
-    }
 
     // ── Simple setting toggles ────────────────────────────────
     fun setProviderBaseUrl(provider: String, url: String) = scope.launch {

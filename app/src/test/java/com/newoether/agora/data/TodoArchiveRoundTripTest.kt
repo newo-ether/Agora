@@ -60,7 +60,7 @@ class TodoArchiveRoundTripTest {
                 startedAt = 1L, lastCheckpointAt = 1L,
             ))
             val settings = mockk<SettingsManager> {
-                every { conversationSettings } returns flowOf(emptyMap())
+                every { conversations.values } returns flowOf(emptyMap())
             }
             val exporter = DataExporter(context, settings, mockk(), mockk())
             suspend fun export(name: String, baseline: File? = null): File {

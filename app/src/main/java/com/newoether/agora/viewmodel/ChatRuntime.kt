@@ -179,7 +179,7 @@ class ChatRuntime(
     internal val conversationForkShare = ConversationForkShareController(
         service = ConversationForkShareService(
             conversations,
-            settings,
+            settings.conversationEdits,
             File(application.filesDir, "fork-attachments"),
         ),
         scope = scope,

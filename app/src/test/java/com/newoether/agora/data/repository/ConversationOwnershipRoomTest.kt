@@ -90,12 +90,12 @@ class ConversationOwnershipRoomTest {
         assertEquals(0, transfers.deleteConversationSettingsImportTransfer("old"))
         assertEquals(current, transfers.getConversationSettingsImportTransfer())
         val events = mutableListOf<String>()
-        val settings = mockk<SettingsRepository>()
+        val settings = mockk<ConversationSettingsEditor>()
         coEvery { settings.awaitInitialLoad() } returns Unit
-        coEvery { settings.applyConversationSettingsImportAndAwait(any(), any()) } coAnswers {
+        coEvery { settings.applyImportAndAwait(any(), any()) } coAnswers {
             events += "import"
         }
-        coEvery { settings.setConversationSettingsAndAwait(any(), any()) } coAnswers {
+        coEvery { settings.setAndAwait(any(), any()) } coAnswers {
             val id = firstArg<String>()
             assertEquals(id, transfers.getConversationSettingsTransfer(id)?.conversationId)
             events += id
@@ -106,7 +106,7 @@ class ConversationOwnershipRoomTest {
         assertEquals(listOf("import", "a", "b"), events)
         assertNull(transfers.getConversationSettingsImportTransfer())
         assertEquals(listOf("b"), transfers.getPendingConversationSettingsTransfers().map { it.conversationId })
-        coEvery { settings.setConversationSettingsAndAwait("b", any()) } returns Unit
+        coEvery { settings.setAndAwait("b", any()) } returns Unit
         assertEquals(1, coordinator.replayPending())
         assertEquals(0, coordinator.replayPending())
     }
@@ -135,10 +135,10 @@ class ConversationOwnershipRoomTest {
                 val old = ConversationSettingsTransferEntity("owner", original)
                 val next = ConversationSettingsTransferEntity("owner", replacement)
                 dao.upsertConversationSettingsTransfer(old)
-                val settings = mockk<SettingsRepository>()
+                val settings = mockk<ConversationSettingsEditor>()
                 val writes = mutableListOf<Float?>()
                 coEvery { settings.awaitInitialLoad() } returns Unit
-                coEvery { settings.setConversationSettingsAndAwait("owner", any()) } coAnswers {
+                coEvery { settings.setAndAwait("owner", any()) } coAnswers {
                     writes += secondArg<com.newoether.agora.data.ConversationSettings?>()?.temperature
                     if (writes.size == 1) {
                         // The graph writer owns a separate Room transaction during the DataStore suspension.

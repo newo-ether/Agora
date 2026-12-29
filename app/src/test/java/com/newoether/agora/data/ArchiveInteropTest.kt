@@ -42,7 +42,7 @@ class ArchiveInteropTest {
         val db = ChatDatabase.build(context)
         try {
             val dao = db.chatDao()
-            val settings = mockk<SettingsManager> { every { conversationSettings } returns flowOf(emptyMap()) }
+            val settings = mockk<SettingsManager> { every { conversations.values } returns flowOf(emptyMap()) }
             val exporter = DataExporter(context, settings, mockk(), mockk())
             suspend fun export(name: String) {
                 val file = File(directory, "$name.agora")

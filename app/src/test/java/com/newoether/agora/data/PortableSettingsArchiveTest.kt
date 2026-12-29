@@ -57,7 +57,7 @@ class PortableSettingsArchiveTest {
             manager.mcp.saveMcpToolsEnabled(true)
             manager.modelPreferenceStore.saveLocalLowContextModeEnabled(true)
             val conversationSettings = mapOf("conversation" to ConversationSettings(shellEnabled = false))
-            manager.saveConversationSettingsMap(conversationSettings)
+            manager.conversations.applyImport(conversationSettings, replace = true)
             val reopened = SettingsManager(context)
             assertFalse(reopened.tools.todoEnabled.first())
             assertTrue(reopened.automation.subagentToolsEnabled.first())
@@ -110,7 +110,7 @@ class PortableSettingsArchiveTest {
             assertFalse(manager.tools.accessSkills.first())
             assertFalse(manager.mcp.mcpToolsEnabled.first())
             assertTrue(manager.modelPreferenceStore.localLowContextModeEnabled.first())
-            assertEquals(conversationSettings, manager.conversationSettings.first())
+            assertEquals(conversationSettings, manager.conversations.values.first())
             PortableSettingsArchive.restoreFromJsonObject(permissions, manager, true, false, null) { it }
             val restored = SettingsManager(context)
             assertTrue(restored.modelPreferenceStore.modelContextWindows.first().isEmpty())
@@ -123,7 +123,7 @@ class PortableSettingsArchiveTest {
             assertTrue(restored.tools.accessSkills.first())
             assertTrue(restored.mcp.mcpToolsEnabled.first())
             assertTrue(restored.modelPreferenceStore.localLowContextModeEnabled.first())
-            assertEquals(conversationSettings, restored.conversationSettings.first())
+            assertEquals(conversationSettings, restored.conversations.values.first())
         } finally {
             unmockkObject(SecretCrypto)
             unmockkStatic(movesClass)
@@ -155,13 +155,14 @@ class PortableSettingsArchiveTest {
             assertEquals("default", manager.generation.openAiServiceTier.first())
             assertEquals("default", PortableSettingsArchive.toJsonObject(manager, false)
                 .getValue("openAiServiceTier").jsonPrimitive.content)
-            manager.saveConversationSettings("conversation", ConversationSettings(openAiServiceTier = "scale"))
-            assertEquals("default", manager.conversationSettings.first()
+            manager.conversations.save("conversation", ConversationSettings(openAiServiceTier = "scale"))
+            assertEquals("default", manager.conversations.values.first()
                 .getValue("conversation").openAiServiceTier)
-            manager.saveConversationSettingsMap(
-                mapOf("conversation" to ConversationSettings(openAiServiceTier = "priority")),
+            manager.conversations.applyImport(
+                replace = true,
+                imported = mapOf("conversation" to ConversationSettings(openAiServiceTier = "priority")),
             )
-            assertEquals("fast", SettingsManager(context).conversationSettings.first()
+            assertEquals("fast", SettingsManager(context).conversations.values.first()
                 .getValue("conversation").openAiServiceTier)
         } finally {
             unmockkStatic(movesClass)

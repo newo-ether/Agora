@@ -6,7 +6,7 @@ import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.local.NewChatPersistEntity
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.ConversationSettingsTransferCoordinator
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.ConversationSettingsEditor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -86,7 +86,7 @@ internal interface ComposerDraftPersistence {
 /** Routes mutable conversation workspace state to Room or the New Chat singleton. */
 internal class ConversationWorkspaceStore(
     private val conversations: ConversationRepository,
-    private val settings: SettingsRepository,
+    private val settings: ConversationSettingsEditor,
     private val transfers: ConversationSettingsTransferCoordinator,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -206,7 +206,7 @@ internal class ConversationWorkspaceStore(
                 )
             }
         } else {
-            settings.setConversationSettings(ownerId, value)
+            settings.set(ownerId, value)
         }
     }
 
@@ -221,7 +221,7 @@ internal class ConversationWorkspaceStore(
                 entity.copy(conversationSettingsJson = Json.encodeToString(transform(current)))
             }
         } else {
-            settings.updateConversationSettings(ownerId, transform)
+            settings.update(ownerId, transform)
         }
     }
 

@@ -21,6 +21,7 @@ internal class ConversationSettingsState {
     private val mutableState = MutableStateFlow<Map<String, ConversationSettings>>(emptyMap())
     private val pendingVersions = mutableMapOf<String, Long>()
     private var nextVersion = 0L
+    private var committed = emptyMap<String, ConversationSettings>()
 
     val state: StateFlow<Map<String, ConversationSettings>> = mutableState.asStateFlow()
 
@@ -41,60 +42,55 @@ internal class ConversationSettingsState {
         )
     }
 
-    fun applyImport(
-        imported: Map<String, ConversationSettings>,
+    /** Make the replay the base for field-level edits, unless the user has already edited past it. */
+    fun beginReplay(
+        id: String,
+        value: ConversationSettings?,
+        throughVersion: Long,
+    ): ConversationSettingsWrite? = synchronized(lock) {
+        if ((pendingVersions[id] ?: 0L) > throughVersion) null else createWrite(id, value)
+    }
+
+    fun currentVersion(): Long = synchronized(lock) { nextVersion }
+
+    /** A later edit made while the import was suspended belongs to the next write. */
+    fun acceptImport(
+        persisted: Map<String, ConversationSettings>,
+        ids: Set<String>,
         replace: Boolean,
-    ): Map<String, ConversationSettings> = synchronized(lock) {
-        val normalized = imported.filterValues { !it.isAllNull() }
-            .mapValues { (_, value) -> value.normalizedServiceTier() }
-        if (replace) {
-            pendingVersions.clear()
-        } else {
-            imported.keys.forEach(pendingVersions::remove)
+        throughVersion: Long,
+    ) = synchronized(lock) {
+        pendingVersions.entries.removeAll { (id, version) ->
+            version <= throughVersion && (replace || id in ids)
         }
-        val updated = if (replace) {
-            normalized
-        } else {
-            mutableState.value - imported.keys + normalized
-        }
-        mutableState.value = updated
-        updated
+        publish(persisted)
     }
 
     fun isLatest(write: ConversationSettingsWrite): Boolean = synchronized(lock) {
         pendingVersions[write.conversationId] == write.version
     }
 
-    fun acceptPersisted(settings: Map<String, ConversationSettings>) {
+    fun acceptPersisted(settings: Map<String, ConversationSettings>) = synchronized(lock) {
+        publish(settings)
+    }
+
+    fun complete(write: ConversationSettingsWrite, persisted: Map<String, ConversationSettings>) {
         synchronized(lock) {
-            mutableState.value = mergePending(settings)
+            if (pendingVersions[write.conversationId] == write.version) pendingVersions.remove(write.conversationId)
+            publish(persisted)
         }
     }
 
-    fun complete(
-        write: ConversationSettingsWrite,
-        persisted: Map<String, ConversationSettings>,
-    ) {
-        synchronized(lock) {
-            if (pendingVersions[write.conversationId] == write.version) {
-                pendingVersions.remove(write.conversationId)
-            }
-            mutableState.value = mergePending(persisted)
+    fun discard(write: ConversationSettingsWrite) = synchronized(lock) {
+        if (pendingVersions[write.conversationId] == write.version) {
+            pendingVersions.remove(write.conversationId)
+            mutableState.value = mergePending(committed)
         }
     }
 
-    fun fail(
-        write: ConversationSettingsWrite,
-        persisted: Map<String, ConversationSettings>?,
-    ) {
-        synchronized(lock) {
-            if (pendingVersions[write.conversationId] == write.version) {
-                pendingVersions.remove(write.conversationId)
-            }
-            if (persisted != null) {
-                mutableState.value = mergePending(persisted)
-            }
-        }
+    private fun publish(persisted: Map<String, ConversationSettings>) {
+        committed = persisted
+        mutableState.value = mergePending(persisted)
     }
 
     private fun createWrite(
@@ -109,9 +105,9 @@ internal class ConversationSettingsState {
         } else {
             updated[conversationId] = normalized
         }
-        mutableState.value = updated
         val version = ++nextVersion
         pendingVersions[conversationId] = version
+        mutableState.value = updated
         return ConversationSettingsWrite(conversationId, normalized, version)
     }
 

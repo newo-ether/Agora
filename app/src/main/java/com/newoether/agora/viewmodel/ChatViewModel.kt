@@ -79,7 +79,7 @@ class ChatViewModel(
     private val convRepo: ConversationRepository = conversationRepository
     private val conversationWorkspaces = ConversationWorkspaceStore(
         conversations = conversationRepository,
-        settings = settingsRepository,
+        settings = settingsRepository.conversationEdits,
         transfers = conversationSettingsTransfers,
         scope = viewModelScope,
         peerDraft = PeerNewChatScope(application as? com.newoether.agora.AgoraApplication, viewModelScope),

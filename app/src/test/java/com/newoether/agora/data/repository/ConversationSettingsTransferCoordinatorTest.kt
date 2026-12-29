@@ -65,7 +65,7 @@ class ConversationSettingsTransferCoordinatorTest {
             replace = true,
         )
         coEvery {
-            fixture.settings.applyConversationSettingsImportAndAwait(any(), true)
+            fixture.settings.applyImportAndAwait(any(), true)
         } throws IllegalStateException("DataStore unavailable")
 
         val failure = runCatching { fixture.coordinator.completeImport("transfer") }.exceptionOrNull()
@@ -106,7 +106,7 @@ class ConversationSettingsTransferCoordinatorTest {
 
         assertEquals("new-transfer", fixture.pendingImport?.transferId)
         coVerify(exactly = 0) {
-            fixture.settings.applyConversationSettingsImportAndAwait(any(), any())
+            fixture.settings.applyImportAndAwait(any(), any())
         }
     }
 
@@ -116,7 +116,7 @@ class ConversationSettingsTransferCoordinatorTest {
         val next = importTransfer("next", emptyMap(), replace = false)
         fixture.pendingImport = importTransfer("first", emptyMap(), replace = true)
         fixture.pending["after"] = transfer("after", ConversationSettings())
-        coEvery { fixture.settings.applyConversationSettingsImportAndAwait(any(), true) } coAnswers {
+        coEvery { fixture.settings.applyImportAndAwait(any(), true) } coAnswers {
             fixture.pendingImport = next
         }
         assertEquals(0, fixture.coordinator.replayPending())
@@ -146,7 +146,7 @@ class ConversationSettingsTransferCoordinatorTest {
         val fixture = Fixture()
         fixture.pending["conversation"] = transfer("conversation", ConversationSettings())
         coEvery {
-            fixture.settings.setConversationSettingsAndAwait("conversation", any())
+            fixture.settings.setAndAwait("conversation", any())
         } throws IllegalStateException("DataStore unavailable")
 
         val failure = runCatching { fixture.coordinator.complete("conversation") }.exceptionOrNull()
@@ -180,7 +180,7 @@ class ConversationSettingsTransferCoordinatorTest {
         fixture.pending["a"] = transfer("a", failed)
         fixture.pending["b"] = transfer("b", completed)
         coEvery {
-            fixture.settings.setConversationSettingsAndAwait("a", any())
+            fixture.settings.setAndAwait("a", any())
         } throws IllegalStateException("DataStore unavailable")
 
         assertEquals(1, fixture.coordinator.replayPending())
@@ -235,7 +235,7 @@ class ConversationSettingsTransferCoordinatorTest {
 
     private class Fixture {
         val conversations = mockk<ConversationSettingsTransferDao>()
-        val settings = mockk<SettingsRepository>()
+        val settings = mockk<ConversationSettingsEditor>()
         val pending = linkedMapOf<String, ConversationSettingsTransferEntity>()
         var pendingImport: ConversationSettingsImportTransferEntity? = null
         val writes = mutableListOf<Pair<String, ConversationSettings?>>()
@@ -261,7 +261,7 @@ class ConversationSettingsTransferCoordinatorTest {
                 pendingImport
             }
             coEvery {
-                settings.applyConversationSettingsImportAndAwait(any(), any())
+                settings.applyImportAndAwait(any(), any())
             } coAnswers {
                 val imported = firstArg<Map<String, ConversationSettings>>()
                 val replace = secondArg<Boolean>()
@@ -280,7 +280,7 @@ class ConversationSettingsTransferCoordinatorTest {
                     0
                 }
             }
-            coEvery { settings.setConversationSettingsAndAwait(any(), any()) } coAnswers {
+            coEvery { settings.setAndAwait(any(), any()) } coAnswers {
                 val conversationId = firstArg<String>()
                 events += "write:$conversationId"
                 writes += conversationId to secondArg<ConversationSettings?>()

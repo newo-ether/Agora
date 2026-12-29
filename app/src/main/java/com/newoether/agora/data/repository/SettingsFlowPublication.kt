@@ -1,7 +1,5 @@
 package com.newoether.agora.data.repository
 
-import com.newoether.agora.data.ConversationSettings
-import com.newoether.agora.data.SettingsManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -34,14 +32,6 @@ internal class SettingsFlowPublication(private val scope: CoroutineScope) {
         val loaded = CompletableDeferred<Unit>()
         initialLoadSignals += loaded
         flow.publishSetting(scope, loaded, publish)
-    }
-
-    fun conversationSettings(
-        manager: SettingsManager,
-        state: ConversationSettingsState,
-    ): StateFlow<Map<String, ConversationSettings>> {
-        publish(manager.conversationSettings, state::acceptPersisted)
-        return state.state
     }
 
     /**

@@ -257,7 +257,7 @@ internal class WebUiChatSession(
         newChatSettings = { newChatSettings.value },
         updateSettings = { id, update ->
             if (id == null) newChatSettings.value = update(newChatSettings.value ?: ConversationSettings())
-            else settings.updateConversationSettings(id, update)
+            else settings.conversationEdits.update(id, update)
         },
     )
     private val uploadedSources = mutableListOf<SelectedAttachment>()
@@ -455,7 +455,7 @@ internal class WebUiChatSession(
                     if (!validGenerationParameters(draft)) return@withLock null
                     val id = openId.value
                     if (id == null) newChatSettings.value = (newChatSettings.value ?: ConversationSettings()).withGenerationParameters(draft)
-                    else settings.updateConversationSettings(id) { it.withGenerationParameters(draft) }
+                    else settings.conversationEdits.update(id) { it.withGenerationParameters(draft) }
                 } finally { actionId.value = command.actionId }
                 return@withLock null
             }
@@ -532,7 +532,7 @@ internal class WebUiChatSession(
             }
             val id = openId.value
             if (id == null) newChatSettings.value = update(newChatSettings.value ?: ConversationSettings())
-            else settings.updateConversationSettings(id, update)
+            else settings.conversationEdits.update(id, update)
         } finally { actionId.value = command.actionId }
     }
 

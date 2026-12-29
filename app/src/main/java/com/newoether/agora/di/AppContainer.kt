@@ -180,7 +180,7 @@ class AppContainer(
         }
     }
     val conversationSettingsTransfers: ConversationSettingsTransferCoordinator by lazy {
-        ConversationSettingsTransferCoordinator(chatDao, settingsRepository)
+        ConversationSettingsTransferCoordinator(chatDao, settingsRepository.conversationEdits)
     }
 
     /** One process-wide ask_user queue, so a background run can reach the same interaction bar. */

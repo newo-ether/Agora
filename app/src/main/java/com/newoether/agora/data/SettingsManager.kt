@@ -4,9 +4,6 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import java.util.Locale
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 // Inspect the original store before another migration can seed a new installation.
@@ -44,8 +41,7 @@ class SettingsManager(internal val context: Context) {
     val imageQuality = ImageQualitySettingsStore(context.dataStore)
     val speechRecognition = SpeechRecognitionSettingsStore(context.dataStore)
     val textToSpeech = TextToSpeechSettingsStore(context.dataStore)
-    val conversationSettings: Flow<Map<String, ConversationSettings>> =
-        context.dataStore.data.map { preferences -> decodeConversationSettings(preferences, json) }
+    internal val conversations = ConversationPreferences(context.dataStore, json)
     val phoneUse = com.newoether.agora.phone.PhoneUseSettingsStore(context.dataStore)
 
     val plan = PlanPreferences(context)
@@ -54,32 +50,6 @@ class SettingsManager(internal val context: Context) {
         locale: Locale = Locale.getDefault(),
         now: Long = System.currentTimeMillis()
     ) = systemPromptStore.initialize(locale, now)
-
-    suspend fun saveConversationSettings(
-        conversationId: String,
-        settings: ConversationSettings?,
-    ): Map<String, ConversationSettings> {
-        var updated: Map<String, ConversationSettings> = emptyMap()
-        context.dataStore.edit { prefs ->
-            val map = decodeConversationSettings(prefs, json).toMutableMap()
-            if (settings == null || settings.isAllNull()) map.remove(conversationId)
-            else map[conversationId] = settings.normalizedServiceTier()
-            updated = map.toMap()
-            prefs[CONVERSATION_SETTINGS_JSON] = json.encodeToString(map)
-        }
-        return updated
-    }
-    suspend fun saveConversationSettingsMap(settings: Map<String, ConversationSettings>) {
-        val nonEmpty = settings.filterValues { !it.isAllNull() }
-            .mapValues { (_, value) -> value.normalizedServiceTier() }
-        context.dataStore.edit { prefs ->
-            if (nonEmpty.isEmpty()) {
-                prefs.remove(CONVERSATION_SETTINGS_JSON)
-            } else {
-                prefs[CONVERSATION_SETTINGS_JSON] = json.encodeToString(nonEmpty)
-            }
-        }
-    }
 
     /**
      * Clears only settings that are portable across devices. Secrets, conversation-scoped

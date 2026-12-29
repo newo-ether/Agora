@@ -14,7 +14,6 @@ import com.newoether.agora.data.local.ChatDatabase
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.ConversationSettingsTransferCoordinator
-import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.viewmodel.AttachmentImportProcessor
 import com.newoether.agora.viewmodel.ComposerDraftController
 import com.newoether.agora.viewmodel.ComposerDraftPersistence
@@ -192,7 +191,7 @@ internal class ProcessTextComposerRecoveryTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also(scopes::add)
         val repository = ConversationRepository(database.chatDao(), database, scheduleMaintenance = {})
         val workspace = ConversationWorkspaceStore(repository,
-            mockk<SettingsRepository>(relaxed = true),
+            mockk(relaxed = true),
             mockk<ConversationSettingsTransferCoordinator>(relaxed = true), scope)
         val persistence = object : ComposerDraftPersistence by workspace {
             override suspend fun updateDraft(

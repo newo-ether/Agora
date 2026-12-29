@@ -1,11 +1,21 @@
 package com.newoether.agora.data.repository
 
 import com.newoether.agora.data.ConversationSettings
+import com.newoether.agora.data.mergedOverrides
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ConversationSettingsStateTest {
+    private fun ConversationSettingsState.applyImport(
+        imported: Map<String, ConversationSettings>,
+        replace: Boolean,
+    ): Map<String, ConversationSettings> {
+        val merged = mergedOverrides(if (replace) emptyMap() else state.value, imported)
+        acceptImport(merged, imported.keys, replace, currentVersion())
+        return state.value
+    }
+
     @Test
     fun `legacy tier overrides normalize on import and optimistic write`() {
         val state = ConversationSettingsState()

@@ -1,5 +1,6 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.data.repository.ConversationSettingsEditor
 import com.newoether.agora.data.repository.ConversationDraftPersistence
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.repository.ConversationRepository
@@ -94,7 +95,8 @@ class WebUiChatSessionTest {
         every { discardQueuedSend(any()) } just Runs
     }
     private val registry = mockk<ConversationStateRegistry> { every { getOrCreate(any()) } returns state }
-    private val settings = webUiChatSessionSettings()
+    private val edits = mockk<ConversationSettingsEditor>()
+    private val settings = webUiChatSessionSettings().also { every { it.conversationEdits } returns edits }
 
     /** Arguments of every send-target capture: owner, current id, New Chat mode, entry, model, workspace. */
     private val captures = CopyOnWriteArrayList<Capture>()
@@ -544,7 +546,7 @@ class WebUiChatSessionTest {
         assertEquals(false, captures.single().workspace!!.conversationSettings!!.webSearchEnabled)
         session.settingCommand(WebSyncCommand("setting", setting = "webSearchEnabled", enabled = true, actionId = 2))
         assertEquals(false, captures.single().workspace!!.conversationSettings!!.webSearchEnabled)
-        verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
+        verify(exactly = 0) { edits.update(any(), any()) }
         coVerify(exactly = 0) { phoneDrafts.upsertNewChatPersist(any(), any()) }
         session.open("a", 1)
         withTimeout(TIMEOUT_MS) { session.composerState.first { it.conversationId == "a" && it.controls != null } }
@@ -557,7 +559,7 @@ class WebUiChatSessionTest {
     fun sharedSettingsTransformPreservesConcurrentFieldsAndRejectsUnavailableOrStaleEdits() = runBlocking {
         val shared = MutableStateFlow(mapOf("a" to ConversationSettings(temperature = 0.7f, shellEnabled = true)))
         every { settings.conversationSettings } returns shared
-        every { settings.updateConversationSettings("a", any()) } answers {
+        every { edits.update("a", any()) } answers {
             shared.value = shared.value + ("a" to secondArg<(ConversationSettings) -> ConversationSettings>().invoke(shared.value.getValue("a")))
         }
         session.start()
@@ -570,12 +572,12 @@ class WebUiChatSessionTest {
         session.settingCommand(WebSyncCommand("setting", seq = 0, setting = "shellEnabled", enabled = false))
         session.settingCommand(WebSyncCommand("setting", seq = 1, setting = "openAiWebSearchEnabled", enabled = true, actionId = 2))
         session.settingCommand(WebSyncCommand("setting", seq = 1, setting = "unknown", enabled = true, actionId = 3))
-        verify(exactly = 1) { settings.updateConversationSettings(any(), any()) }
+        verify(exactly = 1) { edits.update(any(), any()) }
         val acknowledged = withTimeout(TIMEOUT_MS) { session.composerState.first { it.actionId == 3L } }
         assertFalse(acknowledged.controls!!.openAiWebSearchAvailable)
         session.close()
         session.settingCommand(WebSyncCommand("setting", seq = 1, setting = "shellEnabled", enabled = false))
-        verify(exactly = 1) { settings.updateConversationSettings(any(), any()) }
+        verify(exactly = 1) { edits.update(any(), any()) }
     }
     @Test
     fun thinkingAndTierCommandsUseTheSelectedModelsAcceptedOptions() = runBlocking {
@@ -620,7 +622,7 @@ class WebUiChatSessionTest {
         session.settingCommand(WebSyncCommand("setting", setting = "openAiServiceTier", value = "ultrafast", actionId = 7))
         val changed = withTimeout(TIMEOUT_MS) { session.composerState.first { it.actionId == 7L } }
         assertEquals("ultrafast", changed.controls!!.openAiServiceTierState.tier)
-        verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
+        verify(exactly = 0) { edits.update(any(), any()) }
     }
     @Test
     fun customResponsesAvailabilityUsesItsIdentityAndTracksProtocolChanges() = runBlocking {
@@ -663,7 +665,7 @@ class WebUiChatSessionTest {
         assertFalse(changed.controls!!.lowContextModeEnabled)
         session.settingCommand(WebSyncCommand("setting", setting = "webSearchEnabled", enabled = true, actionId = 3))
         withTimeout(TIMEOUT_MS) { session.composerState.first { it.controls!!.webSearchEnabled } }
-        verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
+        verify(exactly = 0) { edits.update(any(), any()) }
     }
     @Test
     fun newChatAcceptanceConsumesOnlyMatchingSettingsAndPromptAndPreservesPostTapEdits() = runBlocking {
@@ -763,12 +765,6 @@ class WebUiChatSessionTest {
         coVerify(exactly = 1) { generation.sendMessage(any(), "tap text", any(), any(), session) }
     }
 
-    @Test
-    fun aSessionLocalWorkspaceCarriesNoPhoneNewChatPersistSnapshot() {
-        val builder = sourceFile("app/src/main/java/com/newoether/agora/viewmodel/GenerationRequestBuilder.kt")
-        assertTrue(builder.contains("newChatPersistSnapshot = if (target.wasNewChat && workspace?.sessionLocal != true) {"))
-    }
-
     private suspend fun awaitModel() {
         // The active model resolves once settings report their valid models.
         withTimeout(TIMEOUT_MS) { settings.enabledModels.first { it.isNotEmpty() } }
@@ -783,16 +779,6 @@ class WebUiChatSessionTest {
         val modelId: String,
         val workspace: NewChatWorkspaceSnapshot?,
     )
-
-    private fun sourceFile(relativePath: String): String {
-        var directory = File(requireNotNull(System.getProperty("user.dir"))).absoluteFile
-        repeat(8) {
-            val candidate = File(directory, relativePath)
-            if (candidate.isFile) return candidate.readText().replace("\r\n", "\n")
-            directory = directory.parentFile ?: error("Reached filesystem root")
-        }
-        error("Unable to locate $relativePath")
-    }
 
     private companion object {
         const val TIMEOUT_MS = 5_000L

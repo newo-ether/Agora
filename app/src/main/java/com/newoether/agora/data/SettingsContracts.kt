@@ -89,17 +89,6 @@ internal fun decodeWebSearchApiKeys(preferences: Preferences, json: Json): Map<S
     }
 }
 
-internal fun decodeConversationSettings(
-    preferences: Preferences,
-    json: Json,
-): Map<String, ConversationSettings> = try {
-    json.decodeFromString<Map<String, ConversationSettings>>(
-        preferences[CONVERSATION_SETTINGS_JSON] ?: "{}",
-    ).mapValues { (_, settings) -> settings.normalizedServiceTier() }
-} catch (_: Exception) {
-    emptyMap()
-}
-
 internal fun ConversationSettings.normalizedServiceTier(): ConversationSettings =
     if (openAiServiceTier == null) this
     else copy(openAiServiceTier = OpenAiServiceTiers.normalize(openAiServiceTier))

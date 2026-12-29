@@ -67,7 +67,7 @@ class SubagentArchiveRoundTripTest {
                 participant = Participant.USER, timestamp = 1L, runId = "parent-run", runSequence = 0L,
                 sourceJson = MessageSource.encode(receipt)))
             val settings = mockk<SettingsManager> {
-                every { conversationSettings } returns flowOf(emptyMap())
+                every { conversations.values } returns flowOf(emptyMap())
             }
             val exporter = DataExporter(context, settings, mockk(), mockk())
             suspend fun export(name: String, baseline: File? = null): File {

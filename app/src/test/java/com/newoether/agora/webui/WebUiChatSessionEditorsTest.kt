@@ -1,5 +1,6 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.data.repository.ConversationSettingsEditor
 import com.newoether.agora.data.repository.ConversationBranchSelections
 import com.newoether.agora.data.repository.ConversationDraftPersistence
 import com.newoether.agora.automation.ConversationExecutionCoordinator
@@ -42,7 +43,9 @@ class WebUiChatSessionEditorsTest {
         every { streamingMessage } returns streaming
         every { queuedSends } returns MutableStateFlow(emptyList())
     }
+    private val edits = mockk<ConversationSettingsEditor>()
     private val settings = mockk<SettingsRepository> {
+        every { conversationEdits } returns edits
         every { selectedModel } returns MutableStateFlow("OpenAI:test")
         every { enabledModels } returns MutableStateFlow(setOf("OpenAI:test", "OpenAI:compact"))
         every { application.developerOptionsEnabled.state } returns MutableStateFlow(false)
@@ -79,7 +82,7 @@ class WebUiChatSessionEditorsTest {
         every { compaction.contextCompactRetainCount.state } returns MutableStateFlow(4)
         every { compaction.contextCompactPreserveSystemPrompt.state } returns preserve
         coEvery { awaitInitialLoad() } just Runs
-        every { updateConversationSettings(any(), any()) } answers {
+        every { edits.update(any(), any()) } answers {
             val id = firstArg<String>()
             shared.value = shared.value + (id to secondArg<(ConversationSettings) -> ConversationSettings>()(shared.value[id] ?: ConversationSettings()))
         }
@@ -336,7 +339,7 @@ class WebUiChatSessionEditorsTest {
         coVerify(exactly = 1) { branches.selectRunBranch(any(), any(), any(), any()) }
         coVerify(exactly = 0) { conversations.upsertConversation(any()) }
         coVerify(exactly = 0) { phoneDrafts.upsertNewChatPersist(any(), any()) }
-        verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
+        verify(exactly = 0) { edits.update(any(), any()) }
     }
 
     @Test fun composerUpdatesModelDefaultsWithoutReplacingExplicitChatChoices() = runBlocking {
@@ -369,7 +372,7 @@ class WebUiChatSessionEditorsTest {
         val local = session.composerState.first()
         assertEquals(1.2f, local.generationParameters.temperature)
         assertEquals(false, local.generationParameters.thinkingEnabled)
-        verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
+        verify(exactly = 0) { edits.update(any(), any()) }
         coVerify(exactly = 0) { phoneDrafts.upsertNewChatPersist(any(), any()) }
         ready("a", 1)
         shared.value = shared.value + ("a" to shared.value.getValue("a").copy(shellEnabled = false))
@@ -417,7 +420,7 @@ class WebUiChatSessionEditorsTest {
         session.endUploads()
         session.editorCommand(WebSyncCommand("advanced", conversationId = "a", seq = 3, parameters = ConversationSettings(temperature = 1f)))
         assertEquals(original, shared.value)
-        verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
+        verify(exactly = 0) { edits.update(any(), any()) }
     }
     @Test fun compactKeepsCapturedOwnerRequestAndPreservePreferenceAcrossSelectionChange() = runBlocking {
         val started = CompletableDeferred<CompactRequest>()
@@ -438,7 +441,7 @@ class WebUiChatSessionEditorsTest {
         assertTrue(captured.preserveSystemPrompt)
         assertEquals(0L, session.composerState.first().actionId)
         assertEquals(original, shared.value)
-        verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
+        verify(exactly = 0) { edits.update(any(), any()) }
     }
     @Test fun recompactUsesTheSelectedCompactAndCapturedConfiguredRequest() = runBlocking {
         val started = CompletableDeferred<CompactRequest>()
@@ -510,7 +513,7 @@ class WebUiChatSessionEditorsTest {
         val generic = async(start = CoroutineStart.UNDISPATCHED) { session.snackbars.first() }
         session.editorCommand(WebSyncCommand("compact", conversationId = "a", seq = 1, actionId = 10, modelId = "OpenAI:compact", text = "summary", retainCount = 4))
         assertEquals("GENERIC", withTimeout(5_000) { generic.await() })
-        verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
+        verify(exactly = 0) { edits.update(any(), any()) }
     }
     @Test fun disconnectCancelsOnlySessionWaitAndDoesNotReplayCompact() = runBlocking {
         val started = CompletableDeferred<Unit>()

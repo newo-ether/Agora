@@ -12,9 +12,9 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
 /** Completes Room-backed conversation settings transfers into DataStore eventually. */
-class ConversationSettingsTransferCoordinator(
+class ConversationSettingsTransferCoordinator internal constructor(
     private val transfers: ConversationSettingsTransferDao,
-    private val settings: SettingsRepository,
+    private val settings: ConversationSettingsEditor,
 ) {
     private val transferMutex = Mutex()
 
@@ -98,7 +98,7 @@ class ConversationSettingsTransferCoordinator(
         val decoded = transfer.settingsJson?.let { raw ->
             Json.decodeFromString<ConversationSettings>(raw)
         }
-        settings.setConversationSettingsAndAwait(transfer.conversationId, decoded)
+        settings.setAndAwait(transfer.conversationId, decoded)
         return transfers.acknowledgeConversationSettingsTransfer(
             transfer.conversationId, transfer.settingsJson,
         ) == 1
@@ -106,7 +106,7 @@ class ConversationSettingsTransferCoordinator(
 
     private suspend fun applyImportTransfer(transfer: ConversationSettingsImportTransferEntity): Boolean {
         val decoded = Json.decodeFromString<Map<String, ConversationSettings>>(transfer.settingsJson)
-        settings.applyConversationSettingsImportAndAwait(
+        settings.applyImportAndAwait(
             imported = decoded,
             replace = transfer.mode == ConversationSettingsImportTransferEntity.MODE_REPLACE,
         )

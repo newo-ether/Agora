@@ -658,7 +658,7 @@ class DataExporter(
         deleteStaleSpools()
         val conversationSpool = try {
             if (ExportCategory.CONVERSATIONS in categories) {
-                captureConversationSnapshot(settingsManager.conversationSettings.first(), baseline)
+                captureConversationSnapshot(settingsManager.conversations.values.first(), baseline)
             } else {
                 null
             }

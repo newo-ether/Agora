@@ -7,7 +7,7 @@ import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.local.NewChatPersistEntity
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.ConversationSettingsTransferCoordinator
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.ConversationSettingsEditor
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -317,7 +317,7 @@ class ConversationWorkspaceStoreTest {
         val persisted = MutableStateFlow(initial)
         val phoneDrafts = mockk<ConversationDraftPersistence>()
         val conversations = mockk<ConversationRepository> { every { drafts } returns phoneDrafts }
-        val settings = mockk<SettingsRepository>(relaxed = true)
+        val settings = mockk<ConversationSettingsEditor>(relaxed = true)
         val transfers = mockk<ConversationSettingsTransferCoordinator>(relaxed = true)
         val events = mutableListOf<String>()
         val store: ConversationWorkspaceStore
