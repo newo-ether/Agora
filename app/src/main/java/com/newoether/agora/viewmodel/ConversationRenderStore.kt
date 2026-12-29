@@ -21,7 +21,7 @@ internal data class ConversationRenderSnapshot(
     val selectedChildren: Map<String?, String> = emptyMap(),
 )
 
-internal data class RoomMessageProjectionFence internal constructor(val id: Long)
+internal data class RoomMessageProjectionFence(val id: Long)
 
 internal class ConversationRenderStore {
     private val _snapshot = MutableStateFlow(ConversationRenderSnapshot())
