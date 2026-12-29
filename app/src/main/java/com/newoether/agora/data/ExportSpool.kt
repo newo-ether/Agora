@@ -9,12 +9,53 @@ import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.io.BufferedWriter
 import java.io.RandomAccessFile
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
-private const val SNAPSHOT_CONVERSATION = "C"
-private const val SNAPSHOT_RUN = "R"
-private const val SNAPSHOT_MESSAGE = "M"
-private const val SNAPSHOT_TASK = "T"
-private const val SNAPSHOT_LOOP = "L"
+internal const val SNAPSHOT_CONVERSATION = "C"
+internal const val SNAPSHOT_RUN = "R"
+internal const val SNAPSHOT_MESSAGE = "M"
+internal const val SNAPSHOT_TASK = "T"
+internal const val SNAPSHOT_LOOP = "L"
+
+/** Manual and automatic exports share a process but may stream concurrently for hours. */
+internal object ExportSpoolFiles {
+    private const val PREFIX = "agora-export-snapshot-"
+    private const val SUFFIX = ".jsonl"
+    private const val STALE_AGE_MS = 60 * 60 * 1000L
+    private val active = ConcurrentHashMap.newKeySet<String>()
+
+    fun create(directory: File): File {
+        val file = File(directory, "$PREFIX${UUID.randomUUID()}$SUFFIX")
+        // Reserve the name before making the file visible to another export's sweep.
+        check(active.add(file.name))
+        try {
+            if (!file.createNewFile()) throw IOException("Export spool already exists")
+            return file
+        } catch (error: Throwable) {
+            active.remove(file.name)
+            throw error
+        }
+    }
+
+    fun release(file: File) {
+        try {
+            file.delete()
+        } finally {
+            active.remove(file.name)
+        }
+    }
+
+    fun prune(directory: File) {
+        val cutoff = System.currentTimeMillis() - STALE_AGE_MS
+        directory.listFiles { file ->
+            file.name.startsWith(PREFIX) && file.name.endsWith(SUFFIX) &&
+                file.isFile && file.lastModified() < cutoff
+        }?.forEach { file ->
+            if (active.add(file.name)) runCatching { release(file) }
+        }
+    }
+}
 
 /** Byte range covering one or more newline-delimited spool records. */
 internal data class ExportSpoolSlice(val startOffset: Long, val endOffset: Long)

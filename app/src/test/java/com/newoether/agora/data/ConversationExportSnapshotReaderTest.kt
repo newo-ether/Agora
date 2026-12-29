@@ -13,6 +13,9 @@ import com.newoether.agora.model.Participant
 import com.newoether.agora.model.RunStatus
 import io.mockk.every
 import io.mockk.mockk
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.Dispatchers
@@ -119,6 +122,59 @@ class ConversationExportSnapshotReaderTest {
         }.exceptionOrNull()
         assertEquals("stop before output", failure?.message)
         assertEquals(before, spools())
+    }
+
+    @Test fun concurrentExportCannotSweepAnActiveSpoolAfterClockJump() = runBlocking {
+        processDatabase.chatDao().upsertConversation(conversation())
+        val settings = mockk<SettingsManager>()
+        every { settings.conversations.values } returns flowOf(emptyMap())
+        val categories = setOf(DataExporter.ExportCategory.CONVERSATIONS)
+        val release = CountDownLatch(1)
+        val ready = CompletableDeferred<File>()
+        fun spools() = context.cacheDir.listFiles().orEmpty()
+            .filter { it.name.startsWith("agora-export-snapshot-") }.toSet()
+        val before = spools()
+        val first = async(Dispatchers.IO) {
+            runCatching {
+                DataExporter(context, settings, mockk(), mockk()).export(Uri.EMPTY, categories, false) {
+                    ready.complete((spools() - before).single())
+                    check(release.await(15, TimeUnit.SECONDS))
+                    error("first released")
+                }
+            }.exceptionOrNull()
+        }
+        val abandoned = File(context.cacheDir, "agora-export-snapshot-previous.jsonl")
+        val other = File(context.cacheDir, "keep.jsonl")
+        try {
+            val active = withTimeout(10_000) { ready.await() }
+            val old = System.currentTimeMillis() - 2 * 60 * 60 * 1000L
+            abandoned.writeText("abandoned")
+            other.writeText("keep")
+            for (file in listOf(active, abandoned, other)) assertTrue(file.setLastModified(old))
+            val failure = runCatching {
+                DataExporter(context, settings, mockk(), mockk()).export(Uri.EMPTY, categories, false) {
+                    assertTrue(active.isFile)
+                    assertTrue(!abandoned.exists())
+                    assertEquals("keep", other.readText())
+                    error("second released")
+                }
+            }.exceptionOrNull()
+            assertEquals("second released", failure?.message)
+            assertTrue(active.isFile)
+            release.countDown()
+            assertEquals("first released", first.await()?.message)
+            assertEquals(before, spools())
+            // Recreate that exact name to prove a failed export released its reservation.
+            active.writeText("abandoned")
+            assertTrue(active.setLastModified(old))
+            ExportSpoolFiles.prune(context.cacheDir)
+            assertTrue(!active.exists())
+        } finally {
+            release.countDown()
+            first.join()
+            abandoned.delete()
+            other.delete()
+        }
     }
 
     @Test

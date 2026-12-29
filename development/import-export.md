@@ -135,7 +135,10 @@ export open the destination, read media, rewrite archive paths, and emit the `co
 payload (`conversations.json` for versions 1-4; `conv/index.json`, per-conversation
 `conv/items/<hex-id>.json`, and `conv/tasks.json` for version 5). The
 snapshot database and its executors are released on success, failure, and coroutine cancellation.
-The spool is deleted on success, failure, and coroutine cancellation. Import terminalizes an
+The spool is deleted on success, failure, and coroutine cancellation. Manual and scheduled
+exports reserve each spool name before file creation and release it after deletion. The next
+export may remove an abandoned spool older than one hour. An active reservation takes precedence
+over timestamps, including after a clock jump or a long output stall. Import terminalizes an
 archived active Run as recovered STOPPED while retaining its last committed message checkpoint.
 Import retains a terminal Run's `CONTINUATION_PENDING` reason without restarting work or turning the
 intermediate handoff into a Subagent completion. Existing Runs keep their stored reason unchanged.

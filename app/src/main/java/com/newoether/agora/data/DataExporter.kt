@@ -35,14 +35,6 @@ class DataExporter(
     private val skillManager: SkillManager,
 ) {
     companion object {
-        private const val SNAPSHOT_PREFIX = "agora-export-snapshot-"
-        private const val SNAPSHOT_SUFFIX = ".jsonl"
-        private const val STALE_SPOOL_AGE_MS = 60 * 60 * 1000L
-        private const val SNAPSHOT_CONVERSATION = "C"
-        private const val SNAPSHOT_RUN = "R"
-        private const val SNAPSHOT_MESSAGE = "M"
-        private const val SNAPSHOT_TASK = "T"
-        private const val SNAPSHOT_LOOP = "L"
         private const val MEDIA_BUFFER_BYTES = 256 * 1024
         private const val OUTPUT_BUFFER_BYTES = 256 * 1024
     }
@@ -155,7 +147,7 @@ class DataExporter(
         val settingsDigests: Map<String, String>,
     ) {
         fun delete() {
-            file.delete()
+            ExportSpoolFiles.release(file)
         }
     }
 
@@ -223,14 +215,6 @@ class DataExporter(
             rawMessage.contains("\"attachmentMeta\":") ||
             rawMessage.contains("toolImages")
 
-    /** Drops spools a killed export left behind; anything over an hour old is orphaned. */
-    private fun deleteStaleSpools() {
-        val cutoff = System.currentTimeMillis() - STALE_SPOOL_AGE_MS
-        context.cacheDir.listFiles { file -> file.isFile && file.name.startsWith(SNAPSHOT_PREFIX) &&
-            file.name.endsWith(SNAPSHOT_SUFFIX) && file.lastModified() < cutoff }
-            ?.forEach { runCatching { it.delete() } }
-    }
-
     private suspend fun captureConversationSnapshot(
         conversationSettings: Map<String, ConversationSettings>,
         baseline: NativeBackupV5Baseline?,
@@ -240,7 +224,7 @@ class DataExporter(
             val bytes = Json.encodeToString(value).toByteArray()
             java.security.MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
         }
-        val spool = File.createTempFile(SNAPSHOT_PREFIX, SNAPSHOT_SUFFIX, context.cacheDir)
+        val spool = ExportSpoolFiles.create(context.cacheDir)
         val reused = mutableSetOf<String>()
         try {
             val index = ExportSpoolWriter(spool).use { writer ->
@@ -386,7 +370,7 @@ class DataExporter(
             }
             return ExportedSpool(spool, index, reused, digests)
         } catch (error: Throwable) {
-            spool.delete()
+            ExportSpoolFiles.release(spool)
             throw error
         }
     }
@@ -649,7 +633,7 @@ class DataExporter(
 
         var imagesExportedTotal = 0
         var missingResourceCount = 0
-        deleteStaleSpools()
+        ExportSpoolFiles.prune(context.cacheDir)
         val baseline = if (ExportCategory.CONVERSATIONS in categories) {
             NativeBackupV5Baseline.openOrNull(baselineFile) { ensureActive() }
         } else {
