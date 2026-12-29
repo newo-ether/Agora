@@ -264,7 +264,9 @@ internal class ConversationComposerSubmissionController(
             composers.awaitProcessing(request.ownerId, request.attachmentIds.toSet())
             markStage("resolve-ready-attachments")
             val settledComposer = composers.state(request.ownerId).value
-            if (!composers.canSend(settledComposer.attachments)) return
+            if (settledComposer.attachmentsUnreadable || !composers.canSend(settledComposer.attachments)) return
+            val settledIds = settledComposer.attachments.mapTo(hashSetOf()) { it.localId }
+            if (settledIds.size != request.attachmentIds.size || !settledIds.containsAll(request.attachmentIds)) return
             val acceptedAdmission = admission.withSettledComposerDraft(
                 acceptedText = request.text,
                 settledAttachments = settledComposer.attachments,

@@ -20,7 +20,7 @@ internal suspend fun ChatDao.executeRuntimeRecovery(
         DatabaseRecoveryDiagnostics.recoveryStage(conversationId, stage, System.currentTimeMillis() - startedAt, rows)
     }
     stage("entered")
-    val conversation = getConversation(conversationId) ?: run {
+    val conversation = getRecoveryRunSelections(conversationId) ?: run {
         stage("conversation-missing")
         return 0
     }

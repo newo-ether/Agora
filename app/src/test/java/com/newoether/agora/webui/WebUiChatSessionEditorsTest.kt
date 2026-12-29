@@ -288,7 +288,7 @@ class WebUiChatSessionEditorsTest {
         session.rowCommand(command.copy(actionId = 12), path)
         coVerify(exactly = 1) { conversations.selectRunBranch(any(), any(), any(), any()) }
         coVerify(exactly = 0) { conversations.upsertConversation(any()) }
-        coVerify(exactly = 0) { conversations.upsertNewChatPersist(any()) }
+        coVerify(exactly = 0) { conversations.upsertNewChatPersist(any(), any()) }
         verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
     }
 
@@ -323,7 +323,7 @@ class WebUiChatSessionEditorsTest {
         assertEquals(1.2f, local.generationParameters.temperature)
         assertEquals(false, local.generationParameters.thinkingEnabled)
         verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
-        coVerify(exactly = 0) { conversations.upsertNewChatPersist(any()) }
+        coVerify(exactly = 0) { conversations.upsertNewChatPersist(any(), any()) }
         ready("a", 1)
         shared.value = shared.value + ("a" to shared.value.getValue("a").copy(shellEnabled = false))
         val draft = ConversationSettings(contextWindow = 65536, temperature = 1f, maxTokens = 8192,
@@ -338,7 +338,7 @@ class WebUiChatSessionEditorsTest {
         ready()
         session.editorCommand(WebSyncCommand("system_prompt", value = "prompt", actionId = 1))
         assertEquals("prompt", session.composerState.first().systemPromptId)
-        coVerify(exactly = 0) { conversations.upsertNewChatPersist(any()) }
+        coVerify(exactly = 0) { conversations.upsertNewChatPersist(any(), any()) }
         ready("a", 2)
         val command = WebSyncCommand("system_prompt", conversationId = "a", seq = 2, value = "prompt", actionId = 2)
         listOf(command.copy(seq = 1), command.copy(conversationId = "b"), command.copy(value = "missing")).forEach { session.editorCommand(it) }

@@ -195,9 +195,14 @@ internal class ProcessTextComposerRecoveryTest {
             mockk<SettingsRepository>(relaxed = true),
             mockk<ConversationSettingsTransferCoordinator>(relaxed = true), scope)
         val persistence = object : ComposerDraftPersistence by workspace {
-            override suspend fun updateDraft(ownerId: String, text: String, attachmentsJson: String?) {
+            override suspend fun updateDraft(
+                ownerId: String,
+                text: String,
+                attachmentsJson: String?,
+                expected: com.newoether.agora.viewmodel.ConversationWorkspaceDraft?,
+            ) {
                 check(!failWrites()) { "Injected draft write failure" }
-                workspace.updateDraft(ownerId, text, attachmentsJson)
+                workspace.updateDraft(ownerId, text, attachmentsJson, expected)
             }
         }
         return ConversationComposerController(scope,

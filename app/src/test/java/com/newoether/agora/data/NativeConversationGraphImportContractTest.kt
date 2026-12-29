@@ -608,10 +608,12 @@ class NativeConversationGraphImportContractTest {
             )
             for (encodeDefaults in listOf(false, true)) {
                 val repository = mockk<ConversationRepository>()
-                coEvery { repository.getConversation("legacy-draft") } returns restored.copy(
-                    draftAttachments = Json { this.encodeDefaults = encodeDefaults }.encodeToString(legacy),
-                )
-                coEvery { repository.updateDraft(any(), any(), any()) } returns Unit
+                coEvery { repository.getComposerDraft("legacy-draft") } returns
+                    com.newoether.agora.data.local.ConversationWorkspaceDraft(
+                        text = restored.draftText,
+                        attachmentsJson = Json { this.encodeDefaults = encodeDefaults }.encodeToString(legacy),
+                    )
+                coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } returns Unit
                 val loaded = ComposerDraftController(
                     repository, hydrateAttachment = processor::hydrateDraftAttachment,
                 ).load("legacy-draft")
@@ -635,7 +637,7 @@ class NativeConversationGraphImportContractTest {
                     assertEquals(ImageArtifactProcessor(app).inspect(artifact.path), artifact)
                 }
                 coVerify(exactly = 1) {
-                    repository.updateDraft("legacy-draft", "continue", Json.encodeToString(loaded.attachments))
+                    repository.updateDraft("legacy-draft", "continue", Json.encodeToString(loaded.attachments), expected = any())
                 }
             }
             entries.forEach { (entry, bytes) ->

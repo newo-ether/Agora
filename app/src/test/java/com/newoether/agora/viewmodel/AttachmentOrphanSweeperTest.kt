@@ -110,6 +110,58 @@ class AttachmentOrphanSweeperTest {
         assertTrue(generated.exists())
     }
 
+    @Test fun unreadableDraftPreservesCandidateAfterTextEditAndReopen() = runBlocking {
+        val source = oldFile("img_preserve_bad_draft")
+        val raw = attachments(source).dropLast(1) + """,{"type":42}]"""
+        dao.updateDraft("owner", "old", raw, 1)
+        val repository = com.newoether.agora.data.repository.ConversationRepository(
+            dao, database, scheduleMaintenance = { error("Text-only changes cannot enqueue reclamation") },
+        )
+        val drafts = ComposerDraftController(repository)
+        val loaded = drafts.load("owner")
+        assertTrue(loaded.attachmentsUnreadable)
+        assertTrue(drafts.persist("owner", loaded.revision, "edited", emptyList()).matchesRequested)
+        database.close()
+        database = ChatDatabase.build(ApplicationProvider.getApplicationContext<Application>())
+        dao = database.chatDao()
+        assertEquals(ConversationWorkspaceDraft("edited", raw), dao.getComposerDraft("owner"))
+        val failure = runCatching { sweeper().deleteExact(source.path) }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(source.exists())
+        assertTrue(database.maintenanceDebtDao().getClaimCandidates(Long.MAX_VALUE, 10).isEmpty())
+    }
+
+    @Test fun oldCleanIndexRebuildsBothDraftKindsAndReleasesOnlyAfterLastOwner() = runBlocking {
+        val original = oldFile("img_staged_original")
+        val preview = oldFile("img_preview")
+        val raw = Json.encodeToString(listOf(
+            SelectedAttachment(uri = preview.path, type = "image", localPath = preview.path, draftOriginal = original.path),
+        ))
+        repeat(35) { dao.upsertConversation(ChatEntity("a-$it", "other")) }
+        dao.updateDraft("owner", "", raw, 1)
+        dao.upsertNewChatPersist(NewChatPersistEntity(draftAttachments = raw))
+        AttachmentReferenceIndex(database).refresh()
+        // Reproduce the completed pre-upgrade index without altering either source row.
+        database.withTransaction {
+            val db = database.openHelper.writableDatabase
+            db.execSQL("DELETE FROM attachment_references WHERE path = ?", arrayOf(original.canonicalPath))
+            db.execSQL("DELETE FROM attachment_reference_state WHERE id = 1")
+        }
+        val upgraded = AttachmentReferenceIndex(database)
+        assertFalse(upgraded.contains(original.canonicalPath))
+        val revision = upgraded.prepareCheck(original.canonicalPath)
+        database.withTransaction { assertTrue(upgraded.isCurrent(revision)) }
+        assertTrue(upgraded.contains(original.canonicalPath))
+        assertTrue(sweeper().deleteExact(original.path))
+        assertTrue(original.exists())
+        dao.updateDraft("owner", "", null, 2)
+        assertTrue(sweeper().deleteExact(original.path))
+        assertTrue(original.exists())
+        dao.deleteNewChatPersist()
+        assertTrue(sweeper().deleteExact(original.path))
+        assertFalse(original.exists())
+    }
+
     @Test fun messageToolMetadataAndBothDraftKindsProtectFiles() = runBlocking {
         val image = oldFile("att_image")
         val metadata = oldFile("images/camera_metadata")

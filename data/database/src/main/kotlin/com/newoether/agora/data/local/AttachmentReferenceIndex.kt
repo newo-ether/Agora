@@ -34,7 +34,13 @@ class AttachmentReferenceIndex(private val database: ChatDatabase) {
     /** Resumes durable work; cancellation never publishes a partial owner or completed bootstrap. */
     suspend fun refresh() = withContext(Dispatchers.IO) {
         if (!installed) {
-            database.withTransaction { installAttachmentReferenceTriggers(db) }
+            database.withTransaction {
+                installAttachmentReferenceTriggers(db)
+                // State 0 tracks the original bootstrap. State 1 upgrades only pre-existing draft
+                // owners, including clean ones, whose older references omitted draftOriginal.
+                db.execSQL("INSERT OR IGNORE INTO attachment_reference_state VALUES(1, 1, NULL, 0)")
+            }
+            while (database.withTransaction { invalidateDraftOriginalsPage() }) yield()
             installed = true
         }
         while (true) {
@@ -133,7 +139,8 @@ class AttachmentReferenceIndex(private val database: ChatDatabase) {
     /** Must run in the same short write transaction as the final live-owner check and unlink. */
     fun isCurrent(expectedRevision: Long): Boolean =
         revision() == expectedRevision &&
-            db.query("SELECT 1 FROM attachment_reference_state WHERE id = 0 AND phase = 3").use { it.moveToFirst() } &&
+            db.query("SELECT count(*) FROM attachment_reference_state WHERE id IN (0, 1) AND phase = 3")
+                .use { it.moveToFirst() && it.getInt(0) == 2 } &&
             firstDirty() == null
 
     fun contains(path: String): Boolean =
@@ -154,6 +161,35 @@ class AttachmentReferenceIndex(private val database: ChatDatabase) {
     private fun firstDirty(): Owner? =
         db.query("SELECT kind, ownerId, token FROM attachment_reference_owners WHERE dirty = 1 ORDER BY kind, ownerId LIMIT 1")
             .use { if (it.moveToFirst()) Owner(it.getInt(0), it.getString(1), it.getString(2)) else null }
+
+    /** Backfill with a durable cursor. New and changed owners already have fresh dirty tokens. */
+    private fun invalidateDraftOriginalsPage(): Boolean {
+        val (kind, after) = db.query("SELECT phase, afterId FROM attachment_reference_state WHERE id = 1").use {
+            check(it.moveToFirst())
+            it.getInt(0) to if (it.isNull(1)) null else it.getString(1)
+        }
+        if (kind == TABLES.size) return false
+        check(kind in 1 until TABLES.size)
+        val predicate = if (after == null) "" else "AND ownerId > ?"
+        val args = if (after == null) arrayOf<Any>(kind, PAGE_SIZE) else arrayOf<Any>(kind, after, PAGE_SIZE)
+        val ids = db.query(
+            "SELECT ownerId FROM attachment_reference_owners WHERE kind = ? $predicate ORDER BY ownerId LIMIT ?",
+            args,
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+        ids.forEach { id ->
+            db.execSQL(
+                "UPDATE attachment_reference_owners SET dirty = 1, token = lower(hex(randomblob(16))) " +
+                    "WHERE kind = ? AND ownerId = ? AND dirty = 0",
+                arrayOf<Any>(kind, id),
+            )
+        }
+        if (ids.size < PAGE_SIZE) {
+            db.execSQL("UPDATE attachment_reference_state SET phase = ?, afterId = NULL WHERE id = 1", arrayOf<Any>(kind + 1))
+        } else {
+            db.execSQL("UPDATE attachment_reference_state SET afterId = ? WHERE id = 1", arrayOf<Any>(ids.last()))
+        }
+        return true
+    }
 
     private fun seedPage(): Boolean {
         val (phase, after) = db.query("SELECT phase, afterId FROM attachment_reference_state WHERE id = 0").use {
@@ -238,8 +274,9 @@ class AttachmentReferenceIndex(private val database: ChatDatabase) {
             }
         } else {
             decode("draftAttachments") { input ->
-                json.decodeFromStream<List<SelectedAttachment>>(input).forEach { attachment ->
+                Json.decodeFromStream<List<SelectedAttachment>>(input).forEach { attachment ->
                     attachment.localPath?.let(::path)
+                    attachment.draftOriginal?.let(::path)
                     attachment.sandboxPath?.takeIf { ManagedAttachmentDirectories.fromSandboxPath(it) != null }?.let(::path)
                     attachment.processedFrames.orEmpty().forEach(::path)
                     attachment.preRenderedPaths.orEmpty().forEach(::path)

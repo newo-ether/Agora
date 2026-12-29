@@ -48,7 +48,8 @@ class ChatDaoRunRecoveryTest {
 
         assertEquals(2, dao.recoverConversationRuntime(CONVERSATION_ID, 99L))
         assertEquals(MessageStatus.STOPPED, checkpoint.captured.status)
-        coVerify(exactly = 1) { dao.getConversation(CONVERSATION_ID) }
+        coVerify(exactly = 1) { dao.getRecoveryRunSelections(CONVERSATION_ID) }
+        coVerify(exactly = 0) { dao.getConversation(any()) }
         coVerify(exactly = 1) { dao.getLiveRun(CONVERSATION_ID) }
         coVerify(exactly = 1) { dao.stopStuckMessagesForConversation(CONVERSATION_ID) }
         coVerify(exactly = 1) { dao.touchConversationData(CONVERSATION_ID, 99L) }
@@ -74,9 +75,8 @@ class ChatDaoRunRecoveryTest {
     fun recoveryRepairsOnlyTheExactOwnersRunBranchesAndStuckRows() = runTest {
         val dao = mockk<ChatDao>()
         coEvery { dao.recoverConversationRuntime(any(), any()) } coAnswers { callOriginal() }
-        coEvery { dao.getConversation(CONVERSATION_ID) } returns ChatEntity(
+        coEvery { dao.getRecoveryRunSelections(CONVERSATION_ID) } returns RecoveryRunSelections(
             id = CONVERSATION_ID,
-            title = "Conversation",
             selectedRunBranchesJson = "{\"null\":\"missing\"}",
         )
         coEvery { dao.getLiveRun(CONVERSATION_ID) } returns null
@@ -95,6 +95,7 @@ class ChatDaoRunRecoveryTest {
 
         coVerify(exactly = 1) { dao.getRunsForConversationSnapshot(CONVERSATION_ID) }
         coVerify(exactly = 0) { dao.getConversation(OTHER_CONVERSATION_ID) }
+        coVerify(exactly = 0) { dao.getRecoveryRunSelections(OTHER_CONVERSATION_ID) }
         coVerify(exactly = 0) { dao.getLiveRun(OTHER_CONVERSATION_ID) }
         coVerify(exactly = 0) { dao.stopStuckMessagesForConversation(OTHER_CONVERSATION_ID) }
         coVerify(exactly = 0) { dao.getAllConversationsList() }
@@ -181,9 +182,9 @@ class ChatDaoRunRecoveryTest {
 
     private fun stubExactOwner(dao: ChatDao, run: RunEntity?) {
         coEvery { dao.recoverConversationRuntime(any(), any()) } coAnswers { callOriginal() }
-        coEvery { dao.getConversation(CONVERSATION_ID) } returns ChatEntity(
+        coEvery { dao.getRecoveryRunSelections(CONVERSATION_ID) } returns RecoveryRunSelections(
             id = CONVERSATION_ID,
-            title = "Conversation",
+            selectedRunBranchesJson = null,
         )
         coEvery { dao.getLiveRun(CONVERSATION_ID) } returns run
         coEvery { dao.stopStuckMessagesForConversation(CONVERSATION_ID) } returns 0

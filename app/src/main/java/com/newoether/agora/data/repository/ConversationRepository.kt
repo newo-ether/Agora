@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import com.newoether.agora.data.local.ChatDao
 import com.newoether.agora.data.local.ChatDatabase
 import com.newoether.agora.data.local.ChatEntity
+import com.newoether.agora.data.local.ConversationWorkspaceDraft
 import com.newoether.agora.data.local.DrawerConversationRow
 import com.newoether.agora.data.local.ConversationSettingsImportTransferEntity
 import com.newoether.agora.data.local.ConversationSettingsTransferEntity
@@ -84,41 +85,12 @@ class ConversationRepository(
     suspend fun getNewChatPersist(): NewChatPersistEntity? =
         chatDao.getNewChatPersist()
 
-    suspend fun upsertNewChatPersist(entity: NewChatPersistEntity) {
-        var scheduled = false
-        withDatabaseTransaction {
-            val previousRaw = chatDao.getNewChatPersist()?.draftAttachments
-            val previous = previousRaw.decodeSelectedAttachments()
-            val replacement = entity.draftAttachments.decodeSelectedAttachments()
-            chatDao.upsertNewChatPersist(entity)
-            scheduled = when {
-                previousRaw == null -> false
-                previous == null || (entity.draftAttachments != null && replacement == null) ->
-                    enqueueAttachmentReconcile()
-                else -> enqueueAttachmentDebt(previous.removedReclaimablePaths(replacement))
-            }
-        }
-        if (scheduled) scheduleMaintenance()
+    suspend fun upsertNewChatPersist(entity: NewChatPersistEntity, expected: NewChatPersistEntity?) {
+        persistNewChatWorkspace(expected, entity, reclaim = true)
     }
 
-    suspend fun deleteNewChatPersist(reclaimAttachments: Boolean = true): Boolean {
-        var deleted = false
-        var scheduled = false
-        withDatabaseTransaction {
-            val previousRaw = chatDao.getNewChatPersist()?.draftAttachments
-            val previous = previousRaw.decodeSelectedAttachments()
-            deleted = chatDao.deleteNewChatPersist() > 0
-            if (deleted && reclaimAttachments) {
-                scheduled = if (previousRaw != null && previous == null) {
-                    enqueueAttachmentReconcile()
-                } else {
-                    enqueueAttachmentDebt(previous.orEmpty().reclaimablePaths())
-                }
-            }
-        }
-        if (scheduled) scheduleMaintenance()
-        return deleted
-    }
+    suspend fun deleteNewChatPersist(reclaimAttachments: Boolean, expected: NewChatPersistEntity?): Boolean =
+        persistNewChatWorkspace(expected, null, reclaimAttachments)
 
     suspend fun getConversationSettingsTransfer(
         conversationId: String,
@@ -715,34 +687,21 @@ class ConversationRepository(
         chatDao.getSearchableConversationsPageAscending(offset, limit)
     }
 
-    /** Persists the composer draft (text + serialized attachments) for a conversation. */
+    suspend fun getComposerDraft(conversationId: String) = chatDao.getComposerDraft(conversationId)
+
     suspend fun updateDraft(
         conversationId: String,
         draftText: String,
         draftAttachments: String?,
         reclaimRemovedAttachments: Boolean = true,
+        expected: ConversationWorkspaceDraft? = null,
     ) {
-        var scheduled = false
-        withDatabaseTransaction {
-            val previousRaw = chatDao.getConversation(conversationId)?.draftAttachments
-            val previous = previousRaw.decodeSelectedAttachments()
-            val replacement = draftAttachments.decodeSelectedAttachments()
-            chatDao.updateDraft(
-                conversationId,
-                draftText,
-                draftAttachments,
-                System.currentTimeMillis(),
-            )
-            if (reclaimRemovedAttachments) {
-                scheduled = when {
-                    previousRaw == null -> false
-                    previous == null || (draftAttachments != null && replacement == null) ->
-                        enqueueAttachmentReconcile()
-                    else -> enqueueAttachmentDebt(
-                        previous.removedReclaimablePaths(replacement),
-                    )
-                }
-            }
+        val before = expected ?: checkNotNull(chatDao.getComposerDraft(conversationId))
+        val removed = removedDraftPaths(before.attachmentsJson, draftAttachments, reclaimRemovedAttachments)
+        val scheduled = withDatabaseTransaction {
+            requireCurrentDraft(chatDao.getComposerDraft(conversationId) == before)
+            chatDao.updateDraft(conversationId, draftText, draftAttachments, System.currentTimeMillis())
+            enqueueAttachmentDebt(removed)
         }
         if (scheduled) scheduleMaintenance()
     }
@@ -781,7 +740,7 @@ class ConversationRepository(
         }
     }
 
-    private suspend fun <T> withDatabaseTransaction(block: suspend () -> T): T =
+    internal suspend fun <T> withDatabaseTransaction(block: suspend () -> T): T =
         if (database == null) block() else database.withTransaction { block() }
 
     internal suspend fun enqueueAttachmentDebt(paths: Collection<String>): Boolean =

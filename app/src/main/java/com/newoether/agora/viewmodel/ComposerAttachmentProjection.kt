@@ -30,6 +30,7 @@ internal fun LoadedComposerDraft.toSnapshot() = ConversationComposerSnapshot(
     attachments = attachments,
     revision = revision,
     loaded = true,
+    attachmentsUnreadable = attachmentsUnreadable,
 )
 
 internal fun ConversationComposerSnapshot.replaceAttachment(

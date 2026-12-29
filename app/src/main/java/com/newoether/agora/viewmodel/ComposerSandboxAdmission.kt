@@ -48,6 +48,7 @@ internal suspend fun ComposerOwnerSession.persistSubmissionSources(
         reloadOnConflict()
         return false
     }
+    if (!drafts.isCurrent(ownerId, result.revision)) return false
     durable = durable.copy(text = current.text, attachments = attachments, revision = result.revision)
     publish(current.copy(revision = result.revision))
     return true

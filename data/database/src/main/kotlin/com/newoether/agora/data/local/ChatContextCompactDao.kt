@@ -10,6 +10,9 @@ import com.newoether.agora.model.ModelConstants
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+/** Recovery needs row existence even when this owner has no stored run selections. */
+data class RecoveryRunSelections(val id: String, val selectedRunBranchesJson: String?)
+
 private fun decodeCompactSelections(raw: String?): MutableMap<String?, String> =
     raw?.let {
         runCatching {
@@ -32,6 +35,9 @@ private fun encodeCompactSelections(selections: Map<String?, String>): String =
 interface ChatContextCompactDao : SemanticMutationDao {
     @Query("SELECT * FROM conversations WHERE id = :conversationId AND $VISIBLE_CONVERSATION")
     suspend fun getConversation(conversationId: String): ChatEntity?
+
+    @Query("SELECT id, selectedRunBranchesJson FROM conversations WHERE id = :id AND $VISIBLE_CONVERSATION")
+    suspend fun getRecoveryRunSelections(id: String): RecoveryRunSelections?
 
     @Query("SELECT * FROM messages WHERE id = :messageId")
     suspend fun getMessage(messageId: String): MessageEntity?

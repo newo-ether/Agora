@@ -2,6 +2,7 @@ package com.newoether.agora.data.repository
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.local.ChatDao
@@ -102,6 +103,47 @@ class ConversationFamilyRecoveryRoomTest {
         assertTrue(dao.pendingSubagentResults("parent").isEmpty())
         assertEquals(unrelated, dao.getConversation("unrelated"))
         assertEquals(RunStatus.ACTIVE, dao.getRun("unrelated-run")?.status)
+    }
+
+    @Test fun largeHistoryAndManyChildrenSkipActiveDelegationAndUnrelatedFamilies() = runTest {
+        val children = List(96) { "child-$it" }
+        val history = terminalRun("history", "history-run", 1L, RunStatus.COMPLETED, RunEndReason.MODEL_COMPLETED)
+        val untouched = ChatEntity("outside", "other", draftText = "outside", draftAttachments = "unreadable")
+        database.withTransaction {
+            dao.upsertConversation(ChatEntity("history", "open", draftText = "preserve"))
+            dao.insertRun(history)
+            repeat(1_000) { index ->
+                dao.upsertMessage(model("history", "history-run", "message-$index", MessageStatus.SUCCESS).copy(
+                    runSequence = index.toLong(), timestamp = index.toLong() + 1,
+                ))
+            }
+            for (id in children) {
+                dao.upsertConversation(ChatEntity(id, id, parentConversationId = "history",
+                    draftText = "keep-$id", draftAttachments = "unreadable"))
+                dao.insertRun(activeRun(id, "run-$id", 10L))
+            }
+            dao.upsertConversation(untouched)
+            dao.insertRun(activeRun("outside", "other-run", 10L))
+        }
+        val protectedJob = kotlinx.coroutines.Job()
+        repository.subagentJobs.value = mapOf(children.first() to protectedJob)
+        try {
+            repository.recoverOpenedConversationFamily("history", ConversationExecutionCoordinator())
+            assertEquals(history, dao.getRun(history.id))
+            assertEquals(1_000, dao.getMessagesForRuns(listOf(history.id)).size)
+            assertEquals("preserve", dao.getComposerDraft("history")?.text)
+            assertEquals(RunStatus.ACTIVE, dao.getRun("run-${children.first()}")?.status)
+            for (id in children.drop(1)) {
+                assertEquals(RunEndReason.PROCESS_RECOVERED, dao.getRun("run-$id")?.endReason)
+                assertEquals("keep-$id", dao.getComposerDraft(id)?.text)
+                assertEquals("unreadable", dao.getComposerDraft(id)?.attachmentsJson)
+            }
+            assertEquals(untouched, dao.getConversation("outside"))
+            assertEquals(RunStatus.ACTIVE, dao.getRun("other-run")?.status)
+        } finally {
+            repository.subagentJobs.value = emptyMap()
+            protectedJob.cancel()
+        }
     }
 
     @Test fun laterExactSuccessClearsMessageBackedFailureWithoutRepublishingCompletion() = runTest {

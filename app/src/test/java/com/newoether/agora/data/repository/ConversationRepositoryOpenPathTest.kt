@@ -1,6 +1,7 @@
 package com.newoether.agora.data.repository
 
 import com.newoether.agora.data.local.ChatDao
+import com.newoether.agora.data.local.ConversationWorkspaceDraft
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.local.MaintenanceDebtDao
 import com.newoether.agora.data.local.MaintenanceDebtEntity
@@ -31,7 +32,9 @@ class ConversationRepositoryOpenPathTest {
             draftAttachments = Json.encodeToString(listOf(staged)),
         )
         val events = mutableListOf<String>()
-        coEvery { dao.getConversation(conversation.id) } answers { conversation }
+        coEvery { dao.getComposerDraft(conversation.id) } answers {
+            ConversationWorkspaceDraft(conversation.draftText, conversation.draftAttachments)
+        }
         coEvery { dao.updateDraft(conversation.id, any(), any(), any()) } answers {
             conversation = conversation.copy(draftAttachments = thirdArg())
             events += "persist"

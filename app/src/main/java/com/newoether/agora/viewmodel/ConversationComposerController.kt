@@ -111,7 +111,7 @@ internal class ConversationComposerController(
                     return@withLock null
                 }
                 val current = session.state.value
-                if (!canSend(current.attachments)) return@withLock null
+                if (current.attachmentsUnreadable || !canSend(current.attachments)) return@withLock null
                 val revisionBeforeFreeze = session.durable.revision
                 if (!session.persistSubmissionSources(ownerId, drafts) {
                     drafts.reloadAndMergeLocked(ownerId, session)
@@ -228,7 +228,7 @@ internal class ConversationComposerController(
         withSession(ownerId) { session ->
             ensureLoaded(ownerId, session)
             session.mutex.withLock {
-                if (session.frozenSubmissionId != null) return@withLock false
+                if (session.frozenSubmissionId != null || session.durable.attachmentsUnreadable) return@withLock false
                 check(session.state.value.attachments.none { it.localId == attachment.localId }) {
                     "Attachment identity already belongs to this composer"
                 }
@@ -329,8 +329,8 @@ internal class ConversationComposerController(
                     emptyList(), session.durable.revision, false, session.state.value.text,
                     session.state.value.attachments,
                 )
-                if (session.frozenSubmissionId != null &&
-                    session.frozenSubmissionId != submissionId) return@withLock failure()
+                if (session.durable.attachmentsUnreadable || (session.frozenSubmissionId != null &&
+                    session.frozenSubmissionId != submissionId)) return@withLock failure()
                 val current = session.state.value
                 if (current.text != session.durable.text) {
                     val persisted = drafts.persist(

@@ -11,4 +11,5 @@ internal data class ConversationComposerSnapshot(
     val textProjectionExpectedText: String? = null,
     val loaded: Boolean = false,
     val ingressRetryVersion: Long = 0L,
+    val attachmentsUnreadable: Boolean = false,
 )

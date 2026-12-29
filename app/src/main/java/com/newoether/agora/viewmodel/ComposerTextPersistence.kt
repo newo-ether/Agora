@@ -11,14 +11,15 @@ internal suspend fun ComposerOwnerSession.persistText(
     drafts: ComposerDraftController,
     replaceText: Boolean = false,
     reload: suspend () -> Unit,
-): Boolean = withContext(NonCancellable) {
-    mutex.withLock {
+): Boolean = mutex.withLock {
+    // A cancelled waiter must not later replace the current text. Once admitted, finish publication.
+    withContext(NonCancellable) {
         val current = state.value
         if (replaceText) {
-            if (frozenSubmissionId != null) return@withLock false
+            if (frozenSubmissionId != null) return@withContext false
             publish(current.copy(text = text))
         } else if (current.text != text) {
-            return@withLock false
+            return@withContext false
         }
         val result = drafts.persist(
             conversationId = ownerId,
@@ -26,10 +27,10 @@ internal suspend fun ComposerOwnerSession.persistText(
             text = text,
             attachments = durable.attachments,
         )
-        if (!result.succeeded) return@withLock false
+        if (!result.succeeded) return@withContext false
         if (!result.matchesRequested) {
             reload()
-            return@withLock false
+            return@withContext false
         }
         durable = durable.copy(text = text, revision = result.revision)
         publish(state.value.copy(revision = result.revision))

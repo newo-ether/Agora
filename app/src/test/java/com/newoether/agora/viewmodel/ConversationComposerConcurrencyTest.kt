@@ -417,10 +417,14 @@ class ConversationComposerConcurrencyTest {
             return drafts[ownerId] ?: ConversationWorkspaceDraft("", null)
         }
 
+        override suspend fun isCurrent(ownerId: String, expected: ConversationWorkspaceDraft) =
+            (drafts[ownerId] ?: ConversationWorkspaceDraft("", null)) == expected
+
         override suspend fun updateDraft(
             ownerId: String,
             text: String,
             attachmentsJson: String?,
+            expected: ConversationWorkspaceDraft?,
         ) {
             val started = nextWriteStarted
             val release = nextWriteRelease
@@ -433,7 +437,12 @@ class ConversationComposerConcurrencyTest {
             drafts[ownerId] = ConversationWorkspaceDraft(text, attachmentsJson)
         }
 
-        override suspend fun clearAcceptedDraft(ownerId: String) {
+        override suspend fun clearAcceptedDraft(
+            ownerId: String,
+            reclaimAttachments: Boolean,
+            expectedWorkspace: com.newoether.agora.data.local.NewChatPersistEntity?,
+            expected: ConversationWorkspaceDraft?,
+        ) {
             drafts[ownerId] = ConversationWorkspaceDraft("", null)
         }
 

@@ -1,4 +1,5 @@
 package com.newoether.agora.viewmodel
+import com.newoether.agora.data.repository.requireCurrentDraft
 import com.newoether.agora.data.repository.updateConversationModel
 
 import com.newoether.agora.data.ConversationSettings
@@ -20,8 +21,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -29,10 +28,7 @@ import kotlinx.serialization.json.Json
 
 internal const val NEW_CHAT_WORKSPACE_ID = "agora:new-chat"
 
-internal data class ConversationWorkspaceDraft(
-    val text: String,
-    val attachmentsJson: String?,
-)
+internal typealias ConversationWorkspaceDraft = com.newoether.agora.data.local.ConversationWorkspaceDraft
 
 internal data class NewChatWorkspaceSnapshot(
     val persisted: NewChatPersistEntity?,
@@ -69,24 +65,22 @@ internal data class NewChatWorkspaceSnapshot(
 internal interface ComposerDraftPersistence {
     suspend fun loadDraft(ownerId: String): ConversationWorkspaceDraft
 
+    suspend fun isCurrent(ownerId: String, expected: ConversationWorkspaceDraft): Boolean =
+        loadDraft(ownerId) == expected
+
     suspend fun updateDraft(
         ownerId: String,
         text: String,
         attachmentsJson: String?,
+        expected: ConversationWorkspaceDraft? = null,
     )
 
-    suspend fun clearAcceptedDraft(ownerId: String)
-
     suspend fun clearAcceptedDraft(
         ownerId: String,
-        reclaimAttachments: Boolean,
-    ) = clearAcceptedDraft(ownerId)
-
-    suspend fun clearAcceptedDraft(
-        ownerId: String,
-        reclaimAttachments: Boolean,
-        expectedWorkspace: NewChatPersistEntity?,
-    ) = clearAcceptedDraft(ownerId, reclaimAttachments)
+        reclaimAttachments: Boolean = true,
+        expectedWorkspace: NewChatPersistEntity? = null,
+        expected: ConversationWorkspaceDraft? = null,
+    )
 }
 
 /** Routes mutable conversation workspace state to Room or the New Chat singleton. */
@@ -99,28 +93,36 @@ internal class ConversationWorkspaceStore(
     val peerDraft: PeerNewChatScope? = null,
 ) : ComposerDraftPersistence {
     private sealed interface NewChatCommand {
+        val completion: CompletableDeferred<*>?
+
         data class Update(
             val transform: (NewChatPersistEntity) -> NewChatPersistEntity,
-            val completion: CompletableDeferred<Unit>?,
+            override val completion: CompletableDeferred<Unit>?,
         ) : NewChatCommand
 
         data class Read(
-            val completion: CompletableDeferred<NewChatPersistEntity?>,
+            override val completion: CompletableDeferred<NewChatPersistEntity?>,
         ) : NewChatCommand
 
         data class Clear(
             val reclaimAttachments: Boolean,
             val expectedWorkspace: NewChatPersistEntity?,
-            val completion: CompletableDeferred<Unit>,
+            val expected: ConversationWorkspaceDraft?,
+            override val completion: CompletableDeferred<Unit>,
         ) : NewChatCommand
     }
 
-    private val newChatCommands = Channel<NewChatCommand>(Channel.UNLIMITED)
+    private val newChatCommands = Channel<NewChatCommand>(
+        Channel.UNLIMITED,
+        onUndeliveredElement = { command ->
+            command.completion?.completeExceptionally(CancellationException("New Chat workspace closed"))
+        },
+    )
     private val newChatInitialLoad = CompletableDeferred<Unit>()
     private val newChatStateLock = Any()
     private var pendingNewChatWrites = 0
     private val _newChatPersist = MutableStateFlow<NewChatPersistEntity?>(null)
-    private val conversationMutationMutex = Mutex()
+    private val conversationMutations = ComposerOwnerLocks()
 
     val newChatPersist: StateFlow<NewChatPersistEntity?> = _newChatPersist.asStateFlow()
     val newChatModelId: StateFlow<String?> = newChatPersist
@@ -153,6 +155,11 @@ internal class ConversationWorkspaceStore(
                 newChatInitialLoad.completeExceptionally(error)
                 newChatCommands.close(error)
             }
+        }.invokeOnCompletion { cause ->
+            // Closing a channel leaves buffered commands behind. Settle every queued writer and
+            // tap-time read even if our scope ended before the worker entered its receive loop.
+            newChatInitialLoad.completeExceptionally(cause ?: CancellationException("Workspace closed"))
+            newChatCommands.cancel()
         }
         scope.launch(ioDispatcher) {
             newChatInitialLoad.await()
@@ -174,7 +181,7 @@ internal class ConversationWorkspaceStore(
             enqueueNewChatUpdate { it.copy(modelId = modelId) }
         } else {
             scope.launch(ioDispatcher) {
-                conversationMutationMutex.withLock { conversations.updateConversationModel(ownerId, modelId) }
+                conversationMutations.withLock(ownerId) { conversations.updateConversationModel(ownerId, modelId) }
             }
         }
     }
@@ -184,7 +191,7 @@ internal class ConversationWorkspaceStore(
             enqueueNewChatUpdate { it.copy(systemPromptId = promptId) }
         } else {
             scope.launch(ioDispatcher) {
-                conversationMutationMutex.withLock { conversations.updateConversationSystemPrompt(ownerId, promptId) }
+                conversationMutations.withLock(ownerId) { conversations.updateConversationSystemPrompt(ownerId, promptId) }
             }
         }
     }
@@ -226,60 +233,61 @@ internal class ConversationWorkspaceStore(
                 attachmentsJson = entity?.draftAttachments,
             )
         } else {
-            val entity = conversations.getConversation(ownerId)
-            ConversationWorkspaceDraft(
-                text = entity?.draftText.orEmpty(),
-                attachmentsJson = entity?.draftAttachments,
-            )
+            conversations.getComposerDraft(ownerId) ?: ConversationWorkspaceDraft("", null)
+        }
+
+    override suspend fun isCurrent(ownerId: String, expected: ConversationWorkspaceDraft): Boolean =
+        if (ownerId == NEW_CHAT_WORKSPACE_ID) {
+            (conversations.getNewChatPersist() ?: NewChatPersistEntity()).matchesDraft(expected)
+        } else {
+            conversations.getComposerDraft(ownerId) == expected
         }
 
     override suspend fun updateDraft(
         ownerId: String,
         text: String,
         attachmentsJson: String?,
+        expected: ConversationWorkspaceDraft?,
     ) {
         if (ownerId == NEW_CHAT_WORKSPACE_ID) {
             updateNewChatAndAwait {
+                requireCurrentDraft(expected == null || it.matchesDraft(expected))
                 it.copy(draftText = text, draftAttachments = attachmentsJson)
             }
         } else {
-            withContext(Dispatchers.IO) {
-                conversationMutationMutex.withLock {
-                    conversations.updateDraft(ownerId, text, attachmentsJson)
+            withContext(ioDispatcher) {
+                conversationMutations.withLock(ownerId) {
+                    conversations.updateDraft(ownerId, text, attachmentsJson, expected = expected)
                 }
             }
         }
     }
-
-    override suspend fun clearAcceptedDraft(ownerId: String) {
-        clearAcceptedDraft(ownerId, reclaimAttachments = true)
-    }
-
-    override suspend fun clearAcceptedDraft(
-        ownerId: String,
-        reclaimAttachments: Boolean,
-    ) = clearAcceptedDraft(ownerId, reclaimAttachments, expectedWorkspace = null)
 
     override suspend fun clearAcceptedDraft(
         ownerId: String,
         reclaimAttachments: Boolean,
         expectedWorkspace: NewChatPersistEntity?,
+        expected: ConversationWorkspaceDraft?,
     ) {
         if (ownerId == NEW_CHAT_WORKSPACE_ID) {
-            clearNewChatAndAwait(reclaimAttachments, expectedWorkspace)
+            clearNewChatAndAwait(reclaimAttachments, expectedWorkspace, expected)
         } else {
-            withContext(Dispatchers.IO) {
-                conversationMutationMutex.withLock {
+            withContext(ioDispatcher) {
+                conversationMutations.withLock(ownerId) {
                     conversations.updateDraft(
                         conversationId = ownerId,
                         draftText = "",
                         draftAttachments = null,
                         reclaimRemovedAttachments = reclaimAttachments,
+                        expected = expected,
                     )
                 }
             }
         }
     }
+
+    private fun NewChatPersistEntity.matchesDraft(expected: ConversationWorkspaceDraft) =
+        draftText == expected.text && draftAttachments == expected.attachmentsJson
 
     /**
      * Inserts an ordered read barrier at Send tap time. The eventual snapshot includes every
@@ -352,6 +360,7 @@ internal class ConversationWorkspaceStore(
     private suspend fun clearNewChatAndAwait(
         reclaimAttachments: Boolean,
         expectedWorkspace: NewChatPersistEntity?,
+        expected: ConversationWorkspaceDraft? = null,
     ) {
         val completion = CompletableDeferred<Unit>()
         synchronized(newChatStateLock) {
@@ -362,6 +371,7 @@ internal class ConversationWorkspaceStore(
                 NewChatCommand.Clear(
                     reclaimAttachments = reclaimAttachments,
                     expectedWorkspace = expectedWorkspace,
+                    expected = expected,
                     completion = completion,
                 ),
             )
@@ -382,11 +392,13 @@ internal class ConversationWorkspaceStore(
 
             is NewChatCommand.Update -> {
                 try {
-                    val next = synchronized(newChatStateLock) {
-                        command.transform(_newChatPersist.value ?: NewChatPersistEntity())
-                            .also { _newChatPersist.value = it }
-                    }
-                    conversations.upsertNewChatPersist(next)
+                    val persisted = conversations.getNewChatPersist()
+                    // A first Send may already have consumed the singleton. Keep its visible
+                    // workspace until the explicit handoff, including edits ordered after the tap.
+                    val base = persisted ?: _newChatPersist.value ?: NewChatPersistEntity()
+                    val next = command.transform(base)
+                    conversations.upsertNewChatPersist(next, persisted)
+                    synchronized(newChatStateLock) { _newChatPersist.value = next }
                     peerDraft?.record(next)
                     command.completion?.complete(Unit)
                 } catch (cancelled: CancellationException) {
@@ -405,14 +417,17 @@ internal class ConversationWorkspaceStore(
             is NewChatCommand.Clear -> {
                 try {
                     val persisted = conversations.getNewChatPersist()
+                    if (persisted != null && command.expected != null) {
+                        requireCurrentDraft(persisted.matchesDraft(command.expected))
+                    }
                     val preserveNewerWorkspace = command.expectedWorkspace != null &&
                         persisted != null && persisted != command.expectedWorkspace
                     val next = if (preserveNewerWorkspace) {
                         persisted.copy(draftText = "", draftAttachments = null).also {
-                            conversations.upsertNewChatPersist(it)
+                            conversations.upsertNewChatPersist(it, persisted)
                         }
                     } else {
-                        conversations.deleteNewChatPersist(command.reclaimAttachments)
+                        conversations.deleteNewChatPersist(command.reclaimAttachments, persisted)
                         null
                     }
                     peerDraft?.record(next)
