@@ -82,6 +82,14 @@ internal fun ProviderConnections.welcome(name: String): WelcomeProvider {
 
 internal data class WelcomeSave(val result: ProviderEditorCommitResult, val saved: WelcomeProvider?)
 
+internal fun MutablePreferences.writeProviderKeys(keys: List<ApiKeyEntry>, json: Json) {
+    val previous = this[API_KEYS_JSON]
+    val encoded = SecretCrypto.encrypt(json.encodeToString(keys))
+    check(previous == null || !SecretCrypto.isEncrypted(previous) || SecretCrypto.isEncrypted(encoded))
+    this[API_KEYS_JSON] = encoded
+    markProviderCredentialChange()
+}
+
 /** Commits a Provider editor draft as one DataStore edit, so readers never see a partial save. */
 internal class ProviderEditorStore(
     private val dataStore: DataStore<Preferences>,
@@ -159,10 +167,10 @@ internal class ProviderEditorStore(
                 val previous = initial.entry
                 val entry = previous?.copy(key = key) ?: ApiKeyEntry(name = name, key = key, provider = name)
                 if (previous == null) {
-                    writeKeys(credentials.keys + entry)
+                    writeProviderKeys(credentials.keys + entry, json)
                 } else if (previous != entry) {
                     check(credentials.keys.count { it.provider == name && it.id == previous.id } == 1)
-                    writeKeys(credentials.keys.map { if (it == previous) entry else it })
+                    writeProviderKeys(credentials.keys.map { if (it == previous) entry else it }, json)
                 }
                 if (initial.activeId != entry.id) {
                     this[ACTIVE_API_KEY_IDS_JSON] = json.encodeToString(credentials.activeIds + (name to entry.id))
@@ -192,7 +200,7 @@ internal class ProviderEditorStore(
         moveMapEntry(PROVIDER_BASE_URLS, name, newName)
         val keys = storedKeys()
         if (keys.any { it.provider == name }) {
-            writeKeys(keys.map { if (it.provider == name) it.copy(provider = newName) else it })
+            writeProviderKeys(keys.map { if (it.provider == name) it.copy(provider = newName) else it }, json)
         }
         moveMapEntry(ACTIVE_API_KEY_IDS_JSON, name, newName)
         renameProviderModelReferences(json, name, newName)
@@ -220,7 +228,7 @@ internal class ProviderEditorStore(
         removeProviderDisplayPreferences(json, expected.providerId)
         moveMapEntry(PROVIDER_BASE_URLS, name, null)
         val keys = storedKeys()
-        if (keys.any { it.provider == name }) writeKeys(keys.filterNot { it.provider == name })
+        if (keys.any { it.provider == name }) writeProviderKeys(keys.filterNot { it.provider == name }, json)
         moveMapEntry(ACTIVE_API_KEY_IDS_JSON, name, null)
         this[PROVIDER_LIST_JSON]?.let { raw ->
             this[PROVIDER_LIST_JSON] = json.encodeToString(json.decodeFromString<List<String>>(raw) - name)
@@ -234,14 +242,6 @@ internal class ProviderEditorStore(
 
     private fun Preferences.storedKeys(): List<ApiKeyEntry> =
         json.decodeFromString(SecretCrypto.decrypt(this[API_KEYS_JSON] ?: "[]"))
-
-    private fun MutablePreferences.writeKeys(keys: List<ApiKeyEntry>) {
-        val previous = this[API_KEYS_JSON]
-        val encoded = SecretCrypto.encrypt(json.encodeToString(keys))
-        check(previous == null || !SecretCrypto.isEncrypted(previous) || SecretCrypto.isEncrypted(encoded))
-        this[API_KEYS_JSON] = encoded
-        markProviderCredentialChange()
-    }
 
     private fun MutablePreferences.moveMapEntry(field: Preferences.Key<String>, old: String, new: String?) {
         val entries = decodeMap(field)
@@ -381,7 +381,7 @@ internal class ProviderEditorStore(
 
         val ownKeys = draft.apiKeys.map { it.copy(provider = newName) }
         val keys = allKeys.filter { it.provider != originalName && it.provider != newName } + ownKeys
-        if (keys != allKeys) writeKeys(keys)
+        if (keys != allKeys) writeProviderKeys(keys, json)
         activeIds.remove(originalName)
         val activeId = draft.activeKeyId?.takeIf { id -> ownKeys.any { it.id == id } }
             ?: ownKeys.firstOrNull()?.id

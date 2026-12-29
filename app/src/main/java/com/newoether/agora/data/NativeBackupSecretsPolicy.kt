@@ -1,12 +1,15 @@
 package com.newoether.agora.data
 
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.JsonObject
 
 internal object NativeBackupSecretsPolicy {
     suspend fun capture(
         sm: SettingsManager,
         embeddingModels: List<EmbeddingModelConfig>? = null,
+        providerCredentials: ProviderCredentials? = null,
     ): NativeBackupSecrets {
+        val credentials = providerCredentials ?: sm.providerCatalog.archive.capture().credentials
         val shellSecrets = sm.shellDeviceStore.shellDevices.first()
             .mapNotNull { device ->
                 ShellDeviceSecrets(
@@ -28,8 +31,8 @@ internal object NativeBackupSecretsPolicy {
             .filter { it.headers.isNotEmpty() }
             .associate { it.id to it.headers }
         return NativeBackupSecrets(
-            apiKeys = sm.modelPreferenceStore.apiKeys.first(),
-            activeApiKeyIds = sm.modelPreferenceStore.activeApiKeyIds.first(),
+            apiKeys = credentials.keys,
+            activeApiKeyIds = credentials.activeIds,
             webSearchApiKeys = sm.webSearch.webSearchApiKeys.first(),
             proxyPassword = sm.proxy.proxyPassword.first(),
             shellDevices = shellSecrets,
@@ -45,48 +48,14 @@ internal object NativeBackupSecretsPolicy {
         sm: SettingsManager,
         replace: Boolean,
         archiveModels: List<EmbeddingModelConfig>? = null,
+        archiveSettings: JsonObject? = null,
+        providersHandledBySettings: Boolean = false,
     ): List<String> {
         val warnings = mutableListOf<String>()
 
-        val importedIdMap = mutableMapOf<String, String>()
-        val finalKeys = if (replace) {
-            data.apiKeys
-        } else {
-            val merged = sm.modelPreferenceStore.apiKeys.first().toMutableList()
-            for (imported in data.apiKeys) {
-                val sameId = merged.indexOfFirst { it.id == imported.id }
-                when {
-                    sameId >= 0 -> {
-                        merged[sameId] = imported
-                        importedIdMap[imported.id] = imported.id
-                    }
-                    else -> {
-                        val semanticMatch = merged.firstOrNull {
-                            it.provider == imported.provider && it.key == imported.key
-                        }
-                        if (semanticMatch != null) {
-                            importedIdMap[imported.id] = semanticMatch.id
-                        } else {
-                            merged += imported
-                            importedIdMap[imported.id] = imported.id
-                        }
-                    }
-                }
-            }
-            merged
+        if (!providersHandledBySettings && (replace || data.apiKeys.isNotEmpty() || data.activeApiKeyIds.isNotEmpty())) {
+            sm.providerCatalog.archive.restore(archiveSettings, null, ProviderKeyImport(data, replace), warnings)
         }
-        if (replace) data.apiKeys.forEach { importedIdMap[it.id] = it.id }
-        sm.modelPreferenceStore.saveApiKeys(finalKeys)
-
-        val importedActiveIds = data.activeApiKeyIds.mapValues { (_, id) ->
-            importedIdMap[id] ?: id
-        }.filterValues { id -> finalKeys.any { it.id == id } }
-        val finalActiveIds = if (replace) {
-            importedActiveIds
-        } else {
-            sm.modelPreferenceStore.activeApiKeyIds.first() + importedActiveIds
-        }
-        sm.modelPreferenceStore.saveActiveApiKeyIds(finalActiveIds)
 
         val finalWebKeys = if (replace) {
             data.webSearchApiKeys

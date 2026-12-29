@@ -16,8 +16,10 @@ the exact development boundary. Current explicit user requirements override olde
 - `DataImporter` owns archive validation, category decisions, ordered restoration, and partial-error
   reporting.
 - `PortableSettingsArchive` is the only allowlist for portable `settings.json` fields.
-- `SettingsManager.resetPortableSettingsForImport` is the exact Settings `REPLACE` reset boundary.
-- `NativeBackupSecretsPolicy` is the only owner of opt-in secret capture and restoration.
+- `SettingsManager.resetPortableSettingsForImport` resets ordinary portable fields on Settings
+  `REPLACE`. The importer rebuilds composite records at their ownership boundaries.
+- `NativeBackupSecretsPolicy` owns opt-in secret capture and restoration. It shares the provider
+  revision with `PortableSettingsArchive` through `ProviderArchiveStore`.
 - Conversation, attachment, Memory, Skill, System Prompt, and custom-font owners retain their normal
   persistence and conflict rules during transport; import/export does not create shadow stores.
 - Unreadable conversation or draft image, video, PDF, and file references remain in their original
@@ -390,6 +392,33 @@ therefore emitted only after explicit include-secrets selection. Structural Sett
 strip those values. Secret restore ignores orphan records that have no matching structural owner and
 reports warnings rather than inventing devices, models, or servers.
 
+### Provider addresses, identities and credentials
+
+When both categories are selected, one DataStore revision supplies `customProviders`,
+`providerBaseUrls`, `providerList`, `hiddenProviderModels`, the built-in protocol and cache
+defaults, and the separate `apiKeys` and `activeApiKeyIds` fields. The archive names and JSON
+shapes are unchanged. Login sessions remain device-local.
+
+The importer handles custom identity remapping, base URLs and selected provider credentials in
+one DataStore edit. The generic reset leaves that group untouched to avoid publishing an old key
+at a default address. A failed edit leaves the previous group intact. Other categories and ordinary
+settings retain their individual import and warning behavior.
+
+| Decision | Provider behavior |
+| --- | --- |
+| Settings only or secret `MERGE` | Preserve every unmatched local key. If a proposed identity or address would repoint a retained key, keep the local binding and report the conflict. This also covers a Settings `REPLACE` which omits an existing override. |
+| Settings and secret `REPLACE` | An explicitly replaced credential set can accompany an address change. Omitted bindings and credentials follow the selected category's replacement rules. |
+| Secrets only | Validate the local owner and, when present, the archived destination including the base path, even when Settings is skipped. An archive with no address table supplies no historical address evidence. Explicit key-only restore then requires a known API-key provider or an existing custom identity. |
+
+Only a key belonging to the same provider can update an existing record by ID. A colliding ID for
+a different provider receives a fresh local ID on merge. Semantic deduplication runs after stable
+ID updates. An active reference resolves only through a key imported for its own provider.
+Unknown names, local inference and built-in account names cannot create credential bindings.
+Warnings use counts. An unreadable local credential set or an ambiguous source identity fails
+the provider edit before any provider change is published.
+
+### Shell credentials
+
 SSH authentication mode (`password` by default, or `private_key`) and the imported key's display
 filename are structural Shell fields. Key content and its passphrase live only in the existing
 Keystore-encrypted device configuration locally and the opt-in secret payload in a native archive.
@@ -409,8 +438,8 @@ Every archive category has an independent decision:
 - `REPLACE` replaces only the selected category. It never broadens into an unselected category or
   device-local state.
 
-Settings `REPLACE` first clears exactly the portable preference allowlist, then restores fields
-present in the archive. Fields absent from an older archive resolve to current defaults. Device-local
+Settings `REPLACE` resolves provider bindings together, clears the remaining portable preference
+allowlist, then restores fields present in the archive. Fields absent from an older archive resolve to current defaults. Device-local
 exclusions are intentionally not cleared. Composite records such as custom Providers, remote
 Embedding models, Shell devices, MCP servers, and custom fonts use their dedicated merge/identity and
 secret-remapping rules rather than raw map replacement.

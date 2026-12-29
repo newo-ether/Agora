@@ -65,7 +65,11 @@ internal data class ProviderConnections(
     override fun toString() = "ProviderConnections(redacted)"
 }
 
-internal fun Preferences.providerConnections(json: Json, strict: Boolean): ProviderConnections {
+internal fun Preferences.providerConnections(
+    json: Json,
+    strict: Boolean,
+    includeCredentials: Boolean = true,
+): ProviderConnections {
     // An unreadable credential file cannot be treated as an intentional sign-out.
     // A damaged URL table must never redirect an existing key to a default endpoint.
     fun <T> decode(fallback: T, read: () -> T): T = try {
@@ -78,17 +82,18 @@ internal fun Preferences.providerConnections(json: Json, strict: Boolean): Provi
         decode(emptyList<CustomProviderConfig>()) { json.decodeFromString(this[CUSTOM_PROVIDERS_JSON] ?: "[]") },
     ).accepted
     val urls = json.decodeFromString<Map<String, String>>(this[PROVIDER_BASE_URLS] ?: "{}")
-    val credentials = decode(ProviderCredentials()) {
+    val order = storedProviderList(json)
+    // A settings-only export needs key owners solely to derive pre-list installations.
+    val credentials = if (!includeCredentials && order != null) ProviderCredentials() else decode(ProviderCredentials()) {
         ProviderCredentials(
             json.decodeFromString(SecretCrypto.decrypt(this[API_KEYS_JSON] ?: "[]")),
-            json.decodeFromString(this[ACTIVE_API_KEY_IDS_JSON] ?: "{}"),
+            if (includeCredentials) json.decodeFromString(this[ACTIVE_API_KEY_IDS_JSON] ?: "{}") else emptyMap(),
         )
     }
-    val order = storedProviderList(json)
     val legacy = if (order == null) legacyConfiguredBuiltIns(credentials.keys.mapTo(hashSetOf()) { it.provider }, urls)
         else emptySet()
     return ProviderConnections(
-        custom, urls, credentials, effectiveApprovals(),
+        custom, urls, if (includeCredentials) credentials else ProviderCredentials(), effectiveApprovals(),
         decode(emptyMap<String, CustomEndpointResolution>()) {
             json.decodeFromString(this[CUSTOM_ENDPOINT_RESOLUTIONS_JSON] ?: "{}")
         },
@@ -106,6 +111,8 @@ internal fun Preferences.providerConnections(json: Json, strict: Boolean): Provi
  * publish its models and effective URL. A user edit always wins over a late network response.
  */
 internal class ProviderCatalogStore(private val data: DataStore<Preferences>, private val json: Json) {
+    val archive by lazy { ProviderArchiveStore(data, json) }
+
     suspend fun read(): ProviderConnections = withContext(Dispatchers.Default) {
         val prefs = data.data.first()
         val available = try { prefs.catalog() } catch (_: IllegalArgumentException) { emptyMap() }

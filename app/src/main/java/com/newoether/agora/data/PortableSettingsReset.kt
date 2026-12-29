@@ -34,7 +34,8 @@ internal fun clearPortableSettings(prefs: MutablePreferences) {
     prefs.remove(ANTHROPIC_CACHE_TTL)
     prefs.remove(PROVIDER_USER_CA_HOSTS)
     prefs.remove(TRUST_USER_CERTIFICATES)
-    prefs.remove(PROVIDER_BASE_URLS)
+    // ProviderArchiveStore replaces custom identities and URLs together with any selected
+    // credentials. An intermediate reset here would direct existing keys to default hosts.
     prefs.remove(TITLE_GENERATION_ENABLED)
     prefs.remove(TITLE_GENERATION_MODEL)
     prefs.remove(TITLE_GENERATION_PROMPT)
@@ -72,7 +73,6 @@ internal fun clearPortableSettings(prefs: MutablePreferences) {
     prefs.remove(AUTO_CACHE_ENABLED)
     prefs.remove(SHOW_UNCACHED_NOTIFICATION)
     prefs.remove(AUTO_UPDATE_CHECK)
-    prefs.remove(CUSTOM_PROVIDERS_JSON)
     prefs.remove(PROVIDER_LIST_JSON)
     prefs.remove(HIDDEN_PROVIDER_MODELS_JSON)
     prefs.remove(SHELL_ENABLED)

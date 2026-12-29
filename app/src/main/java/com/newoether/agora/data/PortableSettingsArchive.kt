@@ -44,7 +44,9 @@ internal object PortableSettingsArchive {
         sm: SettingsManager,
         customFontIncluded: Boolean,
         embeddingModels: List<EmbeddingModelConfig>? = null,
+        providerSnapshot: PortableProviderSettings? = null,
     ): JsonObject = buildJsonObject {
+        val providers = providerSnapshot ?: sm.providerCatalog.archive.captureSettings()
         put("selectedModel", JsonPrimitive(sm.modelPreferenceStore.selectedModel.first()))
         putEncoded("customModels", sm.modelPreferenceStore.customModels.first())
         putEncoded("enabledModels", sm.modelPreferenceStore.enabledModels.first())
@@ -70,10 +72,10 @@ internal object PortableSettingsArchive {
         put("thinkingBudgetTokens", JsonPrimitive(sm.generation.thinkingBudgetTokens.first()))
         put("openAiServiceTierEnabled", JsonPrimitive(sm.generation.openAiServiceTierEnabled.first()))
         put("openAiServiceTier", JsonPrimitive(sm.generation.openAiServiceTier.first()))
-        put("openAiResponsesApiEnabled", JsonPrimitive(sm.generation.openAiResponsesApiEnabled.first()))
-        put("anthropicCacheEnabled", JsonPrimitive(sm.modelPreferenceStore.anthropicCacheEnabled.first()))
-        put("anthropicCacheTtl", JsonPrimitive(sm.modelPreferenceStore.anthropicCacheTtl.first()))
-        putEncoded("providerBaseUrls", sm.modelPreferenceStore.providerBaseUrls.first())
+        put("openAiResponsesApiEnabled", JsonPrimitive(providers.defaults.responsesApi))
+        put("anthropicCacheEnabled", JsonPrimitive(providers.defaults.promptCache))
+        put("anthropicCacheTtl", JsonPrimitive(providers.defaults.cacheTtl))
+        putEncoded("providerBaseUrls", providers.urls)
         put("titleGenerationEnabled", JsonPrimitive(sm.titles.titleGenerationEnabled.first()))
         putNullableString("titleGenerationModel", sm.titles.titleGenerationModel.first())
         put("titleGenerationPrompt", JsonPrimitive(sm.titles.titleGenerationPrompt.first()))
@@ -148,9 +150,9 @@ internal object PortableSettingsArchive {
         put("automationToolsEnabled", JsonPrimitive(sm.automation.automationToolsEnabled.first()))
         put("exactExecutionEnabled", JsonPrimitive(sm.automation.exactExecutionEnabled.first()))
         put("automationWakeLockEnabled", JsonPrimitive(sm.automation.automationWakeLockEnabled.first()))
-        putEncoded("customProviders", sm.modelPreferenceStore.customProviders.first())
-        putEncoded("providerList", sm.providerListStore.providerList.first())
-        putEncoded("hiddenProviderModels", sm.providerListStore.hiddenProviderModels.first())
+        putEncoded("customProviders", providers.custom)
+        putEncoded("providerList", providers.listed)
+        putEncoded("hiddenProviderModels", providers.hidden)
         put("mcpToolsEnabled", JsonPrimitive(sm.mcp.mcpToolsEnabled.first()))
         putEncoded("mcpServers", sm.mcp.mcpServers.first().map(McpServerConfig::withoutSecrets))
 
@@ -218,6 +220,7 @@ internal object PortableSettingsArchive {
         replace: Boolean,
         allowLegacySecrets: Boolean,
         restoredCustomFont: RestoredCustomFont?,
+        providerKeys: ProviderKeyImport? = null,
         resolveSystemPromptId: (String?) -> String?,
     ): List<String> {
         val warnings = mutableListOf<String>()
@@ -228,7 +231,6 @@ internal object PortableSettingsArchive {
         val previousTts = sm.textToSpeech.snapshot()
         val previousFontPath = sm.appearance.customFontPath.first()
         val previousFontName = sm.appearance.customFontName.first()
-        val previousCustomProviders = sm.modelPreferenceStore.customProviders.first()
         val cacheRecords = listOf(obj) + (obj["customProviders"] as? JsonArray)
             .orEmpty().mapNotNull { it as? JsonObject }
         cacheRecords.forEach { record ->
@@ -254,14 +256,9 @@ internal object PortableSettingsArchive {
             }
         }
         val importedCacheTtl = obj.string("anthropicCacheTtl")
-        val importedProviderIdentities = prepareImportedCustomProviders(
-            raw = obj.decode<List<CustomProviderConfig>>("customProviders").orEmpty(),
-            existing = previousCustomProviders,
-            replace = replace,
-        )
+        val importedProviderIdentities = sm.providerCatalog.archive.restore(obj, replace, providerKeys, warnings)
         if (importedProviderIdentities.rejected.isNotEmpty()) {
-            warnings += "skipped invalid custom provider name(s): " +
-                importedProviderIdentities.rejected.joinToString { it.name }
+            warnings += "skipped ${importedProviderIdentities.rejected.size} invalid custom provider name(s)"
         }
         fun remapModel(modelId: String): String = modelId.remapProviderReference(
             importedProviderIdentities.modelReferenceRemap,
@@ -341,13 +338,6 @@ internal object PortableSettingsArchive {
             sm.generation.saveOpenAiResponsesApiEnabled(it)
         }
 
-        obj.decode<Map<String, String>>("providerBaseUrls")?.let { imported ->
-            val remapped = imported.entries.associateTo(linkedMapOf()) { (name, url) ->
-                (importedProviderIdentities.providerNameRemap[name] ?: name) to url
-            }
-            val value = if (replace) remapped else sm.modelPreferenceStore.providerBaseUrls.first() + remapped
-            sm.modelPreferenceStore.saveProviderBaseUrls(value)
-        }
         obj.boolean("titleGenerationEnabled")?.let { sm.titles.saveTitleGenerationEnabled(it) }
         if (obj.containsKey("titleGenerationModel")) {
             sm.titles.saveTitleGenerationModel(obj.nullableString("titleGenerationModel")?.let(::remapModel))
@@ -513,17 +503,6 @@ internal object PortableSettingsArchive {
             sm.automation.saveAutomationWakeLockEnabled(it)
         }
 
-        if (obj.containsKey("customProviders")) {
-            val value = if (replace) {
-                importedProviderIdentities.providers
-            } else {
-                mergeById(
-                    previousCustomProviders,
-                    importedProviderIdentities.providers,
-                ) { it.providerId }
-            }
-            sm.modelPreferenceStore.saveCustomProviders(value)
-        }
         // After custom Providers, URLs and enabled models, so derivation and parking see them.
         sm.providerListStore.restoreImported(
             importedList = obj.decode<List<String>>("providerList")

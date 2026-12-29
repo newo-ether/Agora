@@ -671,7 +671,18 @@ class DataImporter(
                 val archiveSettings by lazy(LazyThreadSafetyMode.NONE) {
                     opened[NativeBackupFormat.SETTINGS_ENTRY]?.decodeToString()?.let { Json.parseToJsonElement(it).jsonObject }
                 }
-                if (settingsDecision != null && settingsDecision != ImportStrategy.SKIP) {
+                val applySettings = settingsDecision != null && settingsDecision != ImportStrategy.SKIP
+                val replaceKeys = keysDecision == ImportStrategy.REPLACE
+                val secrets = if (keysDecision == null || keysDecision == ImportStrategy.SKIP) null else try {
+                    val raw = opened[NativeBackupFormat.SECRETS_ENTRY] ?: error("Missing secrets")
+                    importJson.decodeFromString<NativeBackupSecrets>(raw.decodeToString())
+                } catch (error: Exception) {
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    errors += "API keys: missing or invalid credential records"
+                    step()
+                    null
+                }
+                if (applySettings) {
                     var restoredFont: RestoredCustomFont? = null
                     var fontApplied = false
                     val previousEmbeddingModels = settingsManager.search.embeddingModels.first()
@@ -691,6 +702,7 @@ class DataImporter(
                             replace = settingsDecision == ImportStrategy.REPLACE,
                             allowLegacySecrets = allowLegacySecrets,
                             restoredCustomFont = restoredFont,
+                            providerKeys = secrets?.let { ProviderKeyImport(it, replaceKeys) },
                             resolveSystemPromptId = promptImport::resolve,
                         )
                         warnings.forEach { errors += "Settings: $it" }
@@ -730,6 +742,7 @@ class DataImporter(
                         settingsImported = true
                     } catch (error: Exception) {
                         if (!fontApplied) restoredFont?.path?.let(::File)?.delete()
+                        if (error is kotlinx.coroutines.CancellationException) throw error
                         errors += "Settings: ${error.localizedMessage ?: "Unknown error"}"
                     } finally {
                         withContext(NonCancellable) {
@@ -744,17 +757,15 @@ class DataImporter(
                     step()
                 }
 
-                if (keysDecision != null && keysDecision != ImportStrategy.SKIP) {
+                if (secrets != null) {
                     try {
-                        val data = opened[NativeBackupFormat.SECRETS_ENTRY]
-                            ?.decodeToString()
-                            ?.let { importJson.decodeFromString<NativeBackupSecrets>(it) }
-                            ?: error("${NativeBackupFormat.SECRETS_ENTRY} is missing")
                         NativeBackupSecretsPolicy.restore(
-                            data = data,
+                            data = secrets,
                             sm = settingsManager,
-                            replace = keysDecision == ImportStrategy.REPLACE,
-                            archiveModels = if (data.embeddingApiKeys.isEmpty()) null else try {
+                            replace = replaceKeys,
+                            providersHandledBySettings = applySettings,
+                            archiveSettings = if (applySettings) null else archiveSettings,
+                            archiveModels = if (secrets.embeddingApiKeys.isEmpty()) null else try {
                                 archiveSettings?.let(::archiveEmbeddingModels)
                             } catch (_: IllegalArgumentException) {
                                 emptyList()
@@ -762,7 +773,8 @@ class DataImporter(
                         ).forEach { errors += "API keys: $it" }
                         apiKeysImported = true
                     } catch (error: Exception) {
-                        errors += "API keys: ${error.localizedMessage ?: "Unknown error"}"
+                        if (error is kotlinx.coroutines.CancellationException) throw error
+                        errors += "API keys: could not restore credential records"
                     }
                     step()
                 }
