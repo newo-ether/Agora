@@ -7,6 +7,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IntrinsicThinkingCapabilityTest {
+    @Test fun dashScopeEffortDoesNotImplyBudget() {
+        for (id in listOf("kimi/kimi-k3", "Kimi-K3.1-Pro", "deepseek-v4.1-flash", "deepseek-v4-1-flash-261017")) {
+            val capability = ModelThinkingCapabilities.forModel(ThinkingProviderFamily.QWEN, id)
+            assertFalse(id, capability.supportsThinkingBudget)
+            assertEquals(id, listOf("low", "high", "max"), capability.supportedEfforts)
+        }
+        assertTrue(ModelThinkingCapabilities.forModel(ThinkingProviderFamily.QWEN, "qwen-plus").supportsThinkingBudget)
+    }
+
     @Test fun localTemplateEffortsAreModelSpecific() {
         for (family in listOf(ThinkingProviderFamily.LOCAL, ThinkingProviderFamily.OPENAI_COMPATIBLE)) {
             val qwen = ModelThinkingCapabilities.forModel(family, "Qwen/Qwen4-35B-A3B-Q4_K_M.gguf")

@@ -70,7 +70,6 @@ fun ThinkingControlPanel(
     controlsEnabled: Boolean = true,
     allowDisable: Boolean = true,
     showBudgetControls: Boolean = true,
-    budgetControlsEnabled: Boolean = true,
     settingsRevision: Long = 0,
     knownSelection: Boolean = true,
     budgetRequired: Boolean = false,
@@ -101,7 +100,7 @@ fun ThinkingControlPanel(
     val showSelection = knownSelection || choosingEffort
     val sliderPosition = effortGate.displayed
     var showAdvanced by rememberSaveable { mutableStateOf(budgetEnabled) }
-    val budgetEditable = enabled && controlsEnabled && budgetControlsEnabled
+    val budgetEditable = enabled && controlsEnabled
     val sliderEnabled = (enabled || !showEnabledToggle) && !budgetEnabled && controlsEnabled && availableEfforts?.isEmpty() != true
 
     LaunchedEffect(budgetEnabled) {

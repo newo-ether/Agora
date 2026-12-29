@@ -59,10 +59,13 @@ try {
       };
       window.renderFixture();
     }, { reduced, rtl });
+    assert.equal(await page.locator(".tool-advanced").count(), 0);
+    assert.equal(await page.locator(".tool-budget-content").count(), 0);
+    await page.evaluate(() => window.renderFixture({}, { thinkingSupportsBudget: true }));
     await page.locator(".tool-advanced").click();
     const budgetSwitch = page.locator(".tool-budget-content .tool-switch");
     await budgetSwitch.waitFor({ state: "visible" });
-    assert.equal(await budgetSwitch.isDisabled(), true);
+    assert.equal(await budgetSwitch.isDisabled(), false);
     assert.equal(await page.locator(".tool-advanced").getAttribute("aria-expanded"), "true");
     assert.equal(await page.evaluate(() => window.commands.length), 0);
     await page.evaluate(() => window.renderFixture({}, {

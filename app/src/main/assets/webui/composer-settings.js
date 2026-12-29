@@ -80,31 +80,33 @@ export function ComposerSettings({ state, target, focusReturn, onClose }) {
             onInput=${event => setSlider({ key: "effort", index: Number(event.currentTarget.value) })}
             onChange=${event => submit("thinkingLevel", controls.thinkingEfforts[Number(event.currentTarget.value)], controls.displayedThinkingLevel)} />
         </div>` : null}
-        <button class="tool-advanced" aria-expanded=${advanced} onClick=${() => setAdvanced(!advanced)}>
-          ${advanced ? t.hideAdvanced : t.advanced}${icon(ICON_CHEVRON_DOWN)}</button>
-        <div class="tool-budget-section" data-visible=${advanced} inert=${!advanced}>
-          <div class="tool-budget-content" data-disabled=${!budgetAvailable}>
-            <div class="tool-setting-header">
-              ${icon(ICON_NEUROLOGY, "0 0 960 960")}
-              <div><strong>${t.useBudget}</strong><p class="budget-note">${t.budgetNote}</p></div>
-              <button class="tool-switch" role="switch" aria-label=${t.useBudget}
-                aria-checked=${controls.displayedThinkingBudgetEnabled} data-checked=${controls.displayedThinkingBudgetEnabled}
-                data-pending=${budgetAvailable && !!state.pendingAction} disabled=${!editable || !budgetAvailable}
-                onClick=${() => sync.setting("thinkingBudgetEnabled", !controls.displayedThinkingBudgetEnabled, target)}></button>
-            </div>
-            <div class="tool-budget-section" data-visible=${controls.displayedThinkingBudgetEnabled} inert=${!controls.displayedThinkingBudgetEnabled}>
-              <div><div class="tool-setting-body tool-budget-slider">
+        ${controls.thinkingSupportsBudget ? html`
+          <button class="tool-advanced" aria-expanded=${advanced} onClick=${() => setAdvanced(!advanced)}>
+            ${advanced ? t.hideAdvanced : t.advanced}${icon(ICON_CHEVRON_DOWN)}</button>
+          <div class="tool-budget-section" data-visible=${advanced} inert=${!advanced}>
+            <div class="tool-budget-content" data-disabled=${!budgetAvailable}>
+              <div class="tool-setting-header">
                 ${icon(ICON_NEUROLOGY, "0 0 960 960")}
-                <div class="tool-setting-title"><strong>${t.budget}</strong><span>${t.tokens(controls.thinkingBudgetPresets[budgetIndex])}</span></div>
-                <input type="range" aria-label=${t.budget} min="0" max=${controls.thinkingBudgetPresets.length - 1} step="1"
-                  style=${sliderStyle(0, controls.thinkingBudgetPresets.length - 1, budgetIndex)} value=${budgetIndex}
+                <div><strong>${t.useBudget}</strong><p class="budget-note">${t.budgetNote}</p></div>
+                <button class="tool-switch" role="switch" aria-label=${t.useBudget}
+                  aria-checked=${controls.displayedThinkingBudgetEnabled} data-checked=${controls.displayedThinkingBudgetEnabled}
                   data-pending=${budgetAvailable && !!state.pendingAction} disabled=${!editable || !budgetAvailable}
-                  onInput=${event => setSlider({ key: "budget", index: Number(event.currentTarget.value) })}
-                  onChange=${event => submit("thinkingBudgetTokens", controls.thinkingBudgetPresets[Number(event.currentTarget.value)], controls.displayedThinkingBudgetTokens)} />
-              </div></div>
+                  onClick=${() => sync.setting("thinkingBudgetEnabled", !controls.displayedThinkingBudgetEnabled, target)}></button>
+              </div>
+              <div class="tool-budget-section" data-visible=${controls.displayedThinkingBudgetEnabled} inert=${!controls.displayedThinkingBudgetEnabled}>
+                <div><div class="tool-setting-body tool-budget-slider">
+                  ${icon(ICON_NEUROLOGY, "0 0 960 960")}
+                  <div class="tool-setting-title"><strong>${t.budget}</strong><span>${t.tokens(controls.thinkingBudgetPresets[budgetIndex])}</span></div>
+                  <input type="range" aria-label=${t.budget} min="0" max=${controls.thinkingBudgetPresets.length - 1} step="1"
+                    style=${sliderStyle(0, controls.thinkingBudgetPresets.length - 1, budgetIndex)} value=${budgetIndex}
+                    data-pending=${budgetAvailable && !!state.pendingAction} disabled=${!editable || !budgetAvailable}
+                    onInput=${event => setSlider({ key: "budget", index: Number(event.currentTarget.value) })}
+                    onChange=${event => submit("thinkingBudgetTokens", controls.thinkingBudgetPresets[Number(event.currentTarget.value)], controls.displayedThinkingBudgetTokens)} />
+                </div></div>
+              </div>
             </div>
           </div>
-        </div>
+        ` : null}
       ` : html`<div class="tool-setting-body" data-disabled=${!capabilityAvailable || !enabled}>
         ${icon(ICON_SPEED)}
         <div class="tool-setting-title"><strong>${t.serviceTier}</strong><span>${t.tiers[controls.serviceTiers[tierIndex]]}</span></div>

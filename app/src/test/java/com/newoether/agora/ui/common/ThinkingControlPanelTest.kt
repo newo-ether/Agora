@@ -39,7 +39,7 @@ class ThinkingControlPanelTest {
                     ThinkingControlPanel(
                         enabled = true, level = "high", budgetEnabled = budget, budgetTokens = tokens,
                         availableEfforts = listOf("low", "high"), controlsEnabled = editable,
-                        budgetControlsEnabled = supported,
+                        showBudgetControls = supported,
                         onEnabledChange = { changes += "enabled:$it" },
                         onLevelChange = { changes += "effort:$it" },
                         onBudgetEnabledChange = { changes += "budget:$it" },
@@ -56,7 +56,7 @@ class ThinkingControlPanelTest {
             MaterialTheme {
                 ThinkingControlPanel(
                     enabled = enabled, level = "high", budgetEnabled = false, budgetTokens = 4096,
-                    availableEfforts = emptyList(), budgetControlsEnabled = false,
+                    availableEfforts = emptyList(), showBudgetControls = false,
                     onEnabledChange = { enabled = it }, onLevelChange = { fail() },
                     onBudgetEnabledChange = { fail() }, onBudgetTokensChange = { fail() },
                 )
@@ -90,14 +90,11 @@ class ThinkingControlPanelTest {
         compose.runOnIdle { assertEquals(listOf("max"), changes) }
     }
 
-    @Test fun unsupportedBudgetRemainsDiscoverableButCannotWrite() {
-        val changes = mutableListOf<String>()
-        panel(supported = false, changes = changes)
-        compose.onNodeWithText("Advanced").performClick()
-        compose.onNodeWithText("Use Thinking Budget").assertExists()
-        compose.onAllNodes(switch)[1].assertIsNotEnabled()
-            .performTouchInput { click() }
-        compose.runOnIdle { assertTrue(changes.isEmpty()) }
+    @Test fun unsupportedBudgetHidesAdvancedAndKeepsEffort() {
+        panel(supported = false)
+        compose.onNodeWithText("Advanced").assertDoesNotExist()
+        compose.onNodeWithText("Use Thinking Budget").assertDoesNotExist()
+        compose.onNode(slider).assertIsEnabled()
     }
 
     @Test fun disabledPanelFencesBothBudgetControls() {

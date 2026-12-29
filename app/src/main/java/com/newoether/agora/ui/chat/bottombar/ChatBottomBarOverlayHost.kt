@@ -80,11 +80,9 @@ internal fun ComposerModelSheets(
                     onLevelChange = onThinkingLevelChange,
                     onBudgetEnabledChange = onThinkingBudgetEnabledChange,
                     onBudgetTokensChange = onThinkingBudgetTokensChange,
-                    // Keep the Budget entry discoverable while the shared model capability owns
-                    // which controls can change the effective request.
                     availableEfforts = thinkingCapability.supportedEfforts,
                     allowDisable = thinkingCapability.canDisableThinking,
-                    budgetControlsEnabled = thinkingCapability.supportsThinkingBudget,
+                    showBudgetControls = thinkingCapability.supportsThinkingBudget,
                     animateSections = true,
                     controlsEnabled = thinkingControlsEnabled,
                     settingsRevision = settingsRevision,

@@ -325,9 +325,12 @@ object ModelThinkingCapabilityDefaults {
                 supportsThinkingBudget = false,
             )
 
-        // DeepSeek and Kimi models served through DashScope expose the DeepSeek effort set.
-        model.startsWith("deepseek-v4") || model.startsWith("kimi/kimi-k3") ||
-            model == "kimi-k3" ->
+        // DashScope ignores thinking_budget on V4.1 Flash and Kimi K3.
+        model.substringAfterLast('/').let {
+            it.startsWith("kimi-k3") || it.startsWith("deepseek-v4.1-flash") ||
+                it.startsWith("deepseek-v4-1-flash")
+        } -> deepSeek
+        model.startsWith("deepseek-v4") ->
             deepSeek.copy(supportsThinkingBudget = true, maxBudgetTokens = 32768)
 
         // Documented thinking-only Qwen snapshots: enable_thinking cannot be false.

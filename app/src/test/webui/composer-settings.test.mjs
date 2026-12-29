@@ -73,16 +73,10 @@ test("a model with efforts keeps separate editor and switch actions while thinki
   assert.deepEqual(f.commands, [["open", "thinking"], ["thinkingEnabled", true]]);
 });
 
-test("unsupported budgets retain the Advanced entry and a disabled switch", () => {
-  const f = fixture({ thinkingSupportsBudget: false });
-  let nodes = f.render();
-  const advanced = nodes.find(node => node.props?.class === "tool-advanced");
-  assert.ok(advanced);
-  advanced.props.onClick();
-  nodes = f.render();
-  assert.equal(nodes.find(node => node.props?.class === "tool-advanced").props["aria-expanded"], true);
-  assert.equal(byLabel(nodes, "Use Thinking Budget").props.disabled, true);
-  assert.equal(f.commands.length, 0);
+test("unsupported budgets hide Advanced without hiding effort", () => {
+  const nodes = fixture({ thinkingSupportsBudget: false }).render();
+  assert.ok(!nodes.some(node => node.props?.class === "tool-advanced" || node.props?.class === "tool-budget-section"));
+  assert.ok(nodes.some(node => node.props?.type === "range"));
 });
 
 test("non-preset budgets label the nearest stop while preserving the effective summary", () => {

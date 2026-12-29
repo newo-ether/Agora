@@ -1652,8 +1652,8 @@ When the model has no effort choices, the entire Thinking menu row toggles in pl
 opening a sheet. Respect mandatory thinking and pending writes. Toggle-only models show On or
 Off. Preserve saved effort and budget choices. Models with effort choices keep the editor
 available even when thinking is off, with the switch as a separate action.
-The chat Thinking editor retains its Advanced entry and Budget switch. Unsupported model
-budgets remain visible but disabled, without changing saved choices or request capability policy.
+The chat Thinking editor shows Advanced and the Budget switch only when the selected
+model and provider support explicit thinking budgets. Preserve saved choices for other models.
 Both clients use the same nearest budget preset for the slider value label, keep the effective
 budget in the summary, commit only changed slider values on release, and keep the Thinking editor
 entry available while an unrelated command is pending. Pending commands still fence mutations.
