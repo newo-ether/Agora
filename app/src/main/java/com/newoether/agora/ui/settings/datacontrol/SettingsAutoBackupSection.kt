@@ -6,10 +6,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -17,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.data.SettingsBackupPreferenceStore
 import com.newoether.agora.ui.settings.SettingsGroup
 import com.newoether.agora.ui.settings.SettingsItem
 import com.newoether.agora.viewmodel.ChatViewModel
@@ -35,7 +46,7 @@ private fun categoryLabelRes(key: String): Int = when (key) {
 /** Decode a SAF content:// URI into a human-readable path. */
 private fun resolveDisplayPath(uri: String): String {
     if (!uri.startsWith("content://")) {
-        return uri.ifBlank { "Download/Agora/Backup" }
+        return uri.ifBlank { SettingsBackupPreferenceStore.DEFAULT_DIRECTORY }
     }
     // Decode percent-encoded characters (%3A → :, %2F → /, etc.)
     val decoded = Uri.decode(uri)
@@ -148,9 +159,17 @@ private fun AutoBackupPeriodDropdown(currentHours: Int, onSelect: (Int) -> Unit)
     }
 }
 
+private val backupCounts = listOf(1, 2, 3, 7, 14, 30)
+
+internal fun parseBackupCount(input: String): Int? {
+    val digits = input.trim()
+    if (!digits.all(Char::isDigit)) return null
+    return digits.toIntOrNull()?.takeIf { it > 0 }
+}
+
 @Composable
-private fun BackupCountDropdown(current: Int, onSelect: (Int) -> Unit) {
-    val counts = (listOf(1, 2, 3, 5, 7, 10, 14, 30, 60, 90, 180, 365) + current).distinct().sorted()
+internal fun BackupCountDropdown(current: Int, onSelect: (Int) -> Unit) {
+    var editing by rememberSaveable { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
 
     Box {
@@ -166,15 +185,65 @@ private fun BackupCountDropdown(current: Int, onSelect: (Int) -> Unit) {
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
-            counts.forEach { count ->
+            backupCounts.forEach { count ->
                 AgoraDropdownMenuItem(
                     text = { Text(count.toString()) },
                     onClick = { onSelect(count); expanded = false },
                     leadingIcon = if (count == current) {{ Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) }} else {{}}
                 )
             }
+            AgoraDropdownMenuItem(
+                text = { Text(stringResource(R.string.auto_backup_count_custom)) },
+                onClick = { expanded = false; editing = true },
+                leadingIcon = if (current !in backupCounts) {
+                    { Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) }
+                } else { {} },
+            )
         }
     }
+    if (editing) {
+        BackupCountDialog(current, onDismiss = { editing = false }) { count ->
+            if (editing) {
+                editing = false
+                if (count != current) onSelect(count)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupCountDialog(current: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    var input by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        val value = current.toString()
+        mutableStateOf(TextFieldValue(value, TextRange(0, value.length)))
+    }
+    val count = parseBackupCount(input.text)
+    val focus = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = { Text(stringResource(R.string.auto_backup_max_count)) },
+        text = {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { count?.let(onSave) }),
+                isError = count == null,
+                supportingText = if (count == null) {
+                    { Text(stringResource(R.string.auto_backup_count_invalid)) }
+                } else null,
+            )
+            LaunchedEffect(focus) { focus.requestFocus() }
+        },
+        confirmButton = {
+            TextButton(enabled = count != null, onClick = { count?.let(onSave) }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

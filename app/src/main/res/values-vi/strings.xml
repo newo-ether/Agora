@@ -291,6 +291,8 @@
     <string name="auto_delete_title">Tự động xóa các bản sao lưu cũ</string>
     <string name="auto_delete_subtitle">Sau khi sao lưu thành công, chỉ giữ lại các bản sao lưu tự động mới nhất</string>
     <string name="auto_backup_max_count">Số bản sao lưu tối đa</string>
+    <string name="auto_backup_count_custom">Tùy chỉnh…</string>
+    <string name="auto_backup_count_invalid">Nhập một số nguyên dương.</string>
 
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">Chọn các trang PDF</string>

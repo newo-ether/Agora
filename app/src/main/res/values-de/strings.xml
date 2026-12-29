@@ -288,6 +288,8 @@
     <string name="auto_delete_title">Alte Sicherungen automatisch löschen</string>
     <string name="auto_delete_subtitle">Nach erfolgreicher Sicherung nur die neuesten automatischen Sicherungen behalten</string>
     <string name="auto_backup_max_count">Maximale Anzahl der Sicherungen</string>
+    <string name="auto_backup_count_custom">Benutzerdefiniert…</string>
+    <string name="auto_backup_count_invalid">Gib eine positive ganze Zahl ein.</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">PDF-Seiten auswählen</string>
     <string name="pdf_select_subtitle">%1$d Seiten — wähle die einzuschließenden Seiten</string>

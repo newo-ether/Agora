@@ -315,6 +315,8 @@
     <string name="auto_delete_title">Automatyczne usuwanie starych kopii</string>
     <string name="auto_delete_subtitle">Po udanym zapisie zachowaj tylko najnowsze automatyczne kopie zapasowe</string>
     <string name="auto_backup_max_count">Maksymalna liczba kopii zapasowych</string>
+    <string name="auto_backup_count_custom">Własna liczba…</string>
+    <string name="auto_backup_count_invalid">Wpisz dodatnią liczbę całkowitą.</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">Wybierz strony PDF</string>
     <string name="pdf_select_subtitle">Strony: %1$d — wybierz strony do dołączenia</string>

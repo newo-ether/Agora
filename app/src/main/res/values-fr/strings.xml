@@ -288,6 +288,8 @@
     <string name="auto_delete_title">Supprimer automatiquement les anciennes sauvegardes</string>
     <string name="auto_delete_subtitle">Après une sauvegarde réussie, ne conserver que les sauvegardes automatiques les plus récentes</string>
     <string name="auto_backup_max_count">Nombre maximal de sauvegardes</string>
+    <string name="auto_backup_count_custom">Personnaliser…</string>
+    <string name="auto_backup_count_invalid">Saisissez un entier positif.</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">Sélectionner les pages du PDF</string>
     <string name="pdf_select_subtitle">%1$d pages — sélectionnez les pages à inclure</string>

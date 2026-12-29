@@ -315,6 +315,8 @@
     <string name="auto_delete_title">Auto-Delete Old Backups</string>
     <string name="auto_delete_subtitle">Keep the newest automatic backups and remove excess copies after a successful backup</string>
     <string name="auto_backup_max_count">Maximum Backups to Keep</string>
+    <string name="auto_backup_count_custom">Custom…</string>
+    <string name="auto_backup_count_invalid">Enter a positive whole number.</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">Select PDF Pages</string>
     <string name="pdf_select_subtitle">%1$d pages — select pages to include</string>

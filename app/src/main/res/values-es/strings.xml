@@ -288,6 +288,8 @@
     <string name="auto_delete_title">Eliminar copias antiguas automáticamente</string>
     <string name="auto_delete_subtitle">Tras una copia correcta, conservar solo las copias automáticas más recientes</string>
     <string name="auto_backup_max_count">Número máximo de copias</string>
+    <string name="auto_backup_count_custom">Personalizar…</string>
+    <string name="auto_backup_count_invalid">Introduce un número entero positivo.</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">Seleccionar páginas del PDF</string>
     <string name="pdf_select_subtitle">%1$d páginas — selecciona las páginas a incluir</string>

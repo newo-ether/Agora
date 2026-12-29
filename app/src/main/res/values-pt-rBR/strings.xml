@@ -288,6 +288,8 @@
     <string name="auto_delete_title">Excluir backups antigos automaticamente</string>
     <string name="auto_delete_subtitle">Após um backup bem-sucedido, manter apenas os backups automáticos mais recentes</string>
     <string name="auto_backup_max_count">Número máximo de backups</string>
+    <string name="auto_backup_count_custom">Personalizar…</string>
+    <string name="auto_backup_count_invalid">Insira um número inteiro positivo.</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">Selecionar páginas do PDF</string>
     <string name="pdf_select_subtitle">%1$d páginas — selecione as páginas a incluir</string>

@@ -268,6 +268,8 @@
     <string name="auto_delete_title">自動刪除舊備份</string>
     <string name="auto_delete_subtitle">完整備份成功後，保留最新的自動備份，刪除超出數量的舊備份</string>
     <string name="auto_backup_max_count">最多保留的備份數量</string>
+    <string name="auto_backup_count_custom">自訂…</string>
+    <string name="auto_backup_count_invalid">請輸入正整數。</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">選擇 PDF 頁面</string>
     <string name="pdf_select_subtitle">共 %1$d 頁 — 選擇要包含的頁面</string>

@@ -270,6 +270,8 @@
     <string name="auto_delete_title">自动删除旧备份</string>
     <string name="auto_delete_subtitle">完整备份成功后，保留最新的自动备份，删除超出数量的旧备份</string>
     <string name="auto_backup_max_count">最多保留的备份数量</string>
+    <string name="auto_backup_count_custom">自定义…</string>
+    <string name="auto_backup_count_invalid">请输入正整数。</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">选择 PDF 页面</string>
     <string name="pdf_select_subtitle">共 %1$d 页 — 选择要包含的页面</string>
