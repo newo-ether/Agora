@@ -23,7 +23,9 @@ class StartupMaintenanceCoordinatorTest {
         fixture.coordinator.start()
         runCurrent()
 
-        coVerify(exactly = 0) { fixture.settings.application.saveLastUpdateCheckTime(any()) }
+        val application = fixture.settings.application
+        coVerify(exactly = 1) { application.getLastUpdateCheckTime() }
+        coVerify(exactly = 0) { application.saveLastUpdateCheckTime(any()) }
         assertTrue(fixture.checkedVersions.isEmpty())
         assertEquals(listOf("backup", "semantic"), fixture.events)
     }

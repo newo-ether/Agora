@@ -240,8 +240,12 @@ class ComposerDraftControllerTest {
     @Test
     fun `accepted clear preserves text persisted after the frozen revision`() = runTest {
         val repository = mockk<ConversationDraftPersistence>()
-        coEvery { repository.getComposerDraft(CONVERSATION_ID) } returns chat(text = "sent")
-        coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } returns Unit
+        var durable = chat(text = "sent")
+        coEvery { repository.getComposerDraft(CONVERSATION_ID) } coAnswers { durable }
+        coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } coAnswers {
+            assertEquals(durable, arg<ConversationWorkspaceDraft>(4))
+            durable = ConversationWorkspaceDraft(arg(1), arg(2))
+        }
         val controller = roomDraftController(repository)
         val frozen = controller.load(CONVERSATION_ID)
         val edited = controller.persist(
@@ -259,6 +263,8 @@ class ComposerDraftControllerTest {
         )
 
         assertEquals(1L, edited.revision)
+        assertTrue(cleared.succeeded)
+        assertEquals(chat(text = "next draft"), durable)
         assertEquals(2L, cleared.revision)
         assertEquals("next draft", cleared.remainingText)
         assertTrue(cleared.remainingAttachments.isEmpty())
