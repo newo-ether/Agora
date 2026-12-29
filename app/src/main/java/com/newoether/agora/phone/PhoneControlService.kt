@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
@@ -14,6 +15,7 @@ import androidx.core.app.ServiceCompat
 import com.newoether.agora.AgoraApplication
 import com.newoether.agora.R
 import com.newoether.agora.util.appLanguageResources
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,6 +28,9 @@ import kotlinx.coroutines.launch
 /** In-memory control is never restored after process death. */
 class PhoneControlService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val instanceId = UUID.randomUUID().toString()
+    private var latestStart = 0
+    private var promoted = false
     private var observation: Job? = null
     private var runtime: PhoneUseRuntime? = null
     private var observed: PhoneControlLease.Held? = null
@@ -36,30 +41,50 @@ class PhoneControlService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(
             CHANNEL, getString(R.string.phone_title), NotificationManager.IMPORTANCE_LOW,
         ))
-        ServiceCompat.startForeground(this, 1084, notification(null),
-            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
     }
 
+    // Lease epochs restart when a process is recreated. Include this service identity in
+    // PendingIntent data so Android cannot reuse an older token with new extras.
+    private fun actionUri(action: String, epoch: Long): Uri =
+        Uri.Builder().scheme("agora-phone").authority("control")
+            .appendPath(instanceId).appendPath(action).appendPath(epoch.toString()).build()
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStart = startId
+        val action = intent?.action
+        if (action == STOP || action == SHOW_PREVIEW) {
+            val control = runtime
+            val epoch = intent.getLongExtra("epoch", -1)
+            if (!promoted || observation?.isActive != true) {
+                // A late notification alone cannot attach to a new process or start monitoring.
+                stopSelfResult(startId)
+            } else if (control != null && intent.data == actionUri(action, epoch)) {
+                if (action == STOP) {
+                    intent.getStringExtra("conversation")?.let { control.lease.revokeEpochByUser(it, epoch) }
+                } else if (control.lease.held.value?.epoch == epoch) {
+                    control.reopenPreview()
+                }
+            }
+            return START_NOT_STICKY
+        }
+        if (promoted && observation?.isActive == true) return START_NOT_STICKY
         observation?.cancel()
+        ServiceCompat.startForeground(this, 1084, notification(null),
+            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+        promoted = true
         observation = scope.launch {
             val control = (application as AgoraApplication).awaitContainer()?.phoneUse
-                ?: run { stopSelfResult(startId); return@launch }
+                ?: run { stopSelfResult(latestStart); return@launch }
             runtime = control
-            if (intent?.action == STOP) {
-                val conversation = intent.getStringExtra("conversation")
-                if (conversation != null) control.lease.revokeEpochByUser(
-                    conversation, intent.getLongExtra("epoch", -1),
-                )
-            }
-            if (intent?.action == SHOW_PREVIEW &&
-                control.lease.held.value?.epoch == intent.getLongExtra("epoch", -1)) control.reopenPreview()
             combine(control.lease.held, control.actionName, control.previewClosed) { _, _, _ -> }.collect {
                 // Use the current value after suspension. An older null must not stop a new claim.
                 val held = control.lease.held.value
                 observed = held
                 if (held == null) {
-                    if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
+                    if (stopSelfResult(latestStart)) {
+                        promoted = false
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                    }
                 } else getSystemService(NotificationManager::class.java)
                     .notify(1084, notification(held, control.actionName.value, control.previewClosed.value))
             }
@@ -106,17 +131,17 @@ class PhoneControlService : Service() {
                         this@PhoneControlService, held.epoch.hashCode() + 1,
                         Intent(this@PhoneControlService, PhoneControlService::class.java)
                             .setAction(SHOW_PREVIEW)
-                            .setData(android.net.Uri.parse("agora-phone:show/${held.epoch}"))
+                            .setData(actionUri(SHOW_PREVIEW, held.epoch))
                             .putExtra("epoch", held.epoch),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                        PendingIntent.FLAG_IMMUTABLE,
                     ))
                 if (held != null) addAction(0, resources.getString(R.string.phone_stop), PendingIntent.getService(
                     this@PhoneControlService, held.epoch.hashCode(),
                     Intent(this@PhoneControlService, PhoneControlService::class.java)
-                        .setAction(STOP).setData(android.net.Uri.parse("agora-phone:stop/${held.epoch}"))
+                        .setAction(STOP).setData(actionUri(STOP, held.epoch))
                         .putExtra("conversation", held.owner.conversationId).putExtra("run", held.owner.runId)
                         .putExtra("epoch", held.epoch),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    PendingIntent.FLAG_IMMUTABLE,
                 ))
             }.build()
     }

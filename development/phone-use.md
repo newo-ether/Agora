@@ -183,8 +183,11 @@ One process-wide lease owner. At most one active controller at any time.
   resources, installed before its generation Job starts. An empty queue drain cannot end that
   retained handoff. The existing queue mutex decides queued guidance versus continuation admission;
   failed/abandoned admission, disposal and no-successor cleanup retire only the exact pending origin.
-  A stale cleanup or notification cannot affect a replacement epoch. Stop from a same-epoch
-  notification addresses the live owner, including a handoff gap.
+  A stale cleanup or notification cannot affect a replacement epoch. Within a service instance,
+  Stop from a same-epoch notification addresses the live owner, including a handoff gap.
+  An epoch counter restarts after process death. Stop and Show Preview include the issuing service
+  identity in immutable intent data. A late action alone cannot start observation or open a preview.
+  `PhoneControlNotificationTest` exercises a fresh service with the same conversation and epoch.
 - `phone_claim` fails when the device is locked or keyguard is showing.
 - The lease decision is one serialized boundary; it is never held across tool execution, network
   or UI suspension.
