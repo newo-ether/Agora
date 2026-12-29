@@ -41,7 +41,7 @@ class RemoteCatalogVisibilityTest {
             deviceId = device.id, devices = listOf(device), sessions = listOf(blank.copy(title = "新对话")),
             otherTerminals = TerminalSection(admin, listOf(blank.copy(title = "New Chat"), named)),
         )
-        val only = state.catalogSessions("新对话").single()
+        val only = state.catalogSessions(setOf("新对话")).single()
         assertEquals(named.id, only.id)
         assertEquals(admin, only.terminalRoute)
         assertEquals(admin.source, state.forCatalogRow(only)?.selectedAdapter?.id)
@@ -82,5 +82,33 @@ class RemoteCatalogVisibilityTest {
         for (message in listOf(other.copy(role = "assistant"), other.copy(clientId = "sent"))) {
             assertEquals(literal, projectRemoteMessages(listOf(message), adapterId = "codex-desktop").single().text)
         }
+    }
+
+    @Test fun titlesMatchingRawOrFormattedIdsCannotBecomeFallbackRows() {
+        val formatted = blank.copy(id = " \u200braw-id ", title = " \u200braw-id ")
+        val state = RemoteState(sessions = listOf(
+            formatted, blank.copy(id = " raw ", title = "raw"),
+            blank.copy(id = "x", title = "Raw notes"),
+        ))
+        assertEquals(listOf("x"), state.catalogSessions().map { it.id })
+        assertEquals(formatted, state.sessions.first())
+        assertEquals("New Chat", formatted.displayTitle("New Chat"))
+    }
+
+    @Test fun codexOnlyFixesProseOutsideCompleteFencesAndNeverOutgoingFragments() {
+        fun project(text: String) = projectRemoteMessages(
+            listOf(RemoteMessage("part", "turn", null, "user", text, 1)),
+            adapterId = "codex-desktop",
+        ).single().text
+        for (fence in listOf("```", "~~~~")) {
+            val code = "${fence}html\n&#x20;body\n$fence"
+            val raw = "Intro\n&#x20;one\n\n$code\n\nAfter\n&#x20;&#x20;two"
+            assertEquals("Intro\n one\n\n$code\n\nAfter\n  two", project(raw))
+            val unclosed = "Intro\n&#x20;one\n$fence\n&#x20;example"
+            assertEquals(unclosed, project(unclosed))
+        }
+        val first = RemoteMessage("a", "turn", null, "user", "Intro\n", 1, nativeId = "n", textContinues = true)
+        val last = first.copy(id = "b", clientId = "local", text = "&#x20;body", textContinues = false)
+        assertEquals("Intro\n&#x20;body", projectRemoteMessages(listOf(first, last), adapterId = "codex-desktop").single().text)
     }
 }

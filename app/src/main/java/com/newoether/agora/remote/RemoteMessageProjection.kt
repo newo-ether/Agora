@@ -45,12 +45,17 @@ internal fun projectRemoteMessages(
         var previousAnswerId: String? = null
         val userImages = mutableListOf<String>()
         var userText = first.displayText()
+        var outgoing = first.clientId != null
         if (first.role == "user") {
             inlineImages.putAll(first.inlineImages)
             val nativeId = first.nativeId ?: first.id
             while (messages.getOrNull(index)?.let {
                 it.role == "user" && (it.nativeId ?: it.id) == nativeId
-            } == true) userText += messages[index++].displayText()
+            } == true) {
+                val next = messages[index++]
+                outgoing = outgoing || next.clientId != null
+                userText += next.displayText()
+            }
         }
         var nativeLabel = first.modelName
         var reported: RemoteTokenUsage? = null
@@ -132,7 +137,7 @@ internal fun projectRemoteMessages(
             text = when {
                 segments != null -> answerText.toString()
                 reply != null -> reply.askUserReadableText()
-                source == RemoteSource.CODEX_DESKTOP && first.clientId == null -> codexDesktopUserText(userText)
+                source == RemoteSource.CODEX_DESKTOP && !outgoing -> codexDesktopUserText(userText)
                 else -> userText
             },
             participant = if (first.role == "user") Participant.USER else Participant.MODEL,
@@ -157,9 +162,39 @@ internal fun RemoteMessage.displayText(): String = if (textContinues) text else 
 private const val ENCODED_SPACE = "&#x20;"
 private val continuationIndent = Regex("\\n(?:$ENCODED_SPACE)++(?=[\\p{L}\\p{N}])")
 
+private val codeFence = Regex("(?m)^ {0,3}(`{3,}|~{3,})([^\\r\\n]*)")
+
 private fun codexDesktopUserText(raw: String): String {
-    if ("\n$ENCODED_SPACE" !in raw || '`' in raw || "~~~" in raw || "<pre" in raw || "<code" in raw) return raw
-    return continuationIndent.replace(raw) { match ->
+    if ("\n$ENCODED_SPACE" !in raw || raw.contains("<pre", true) || raw.contains("<code", true)) return raw
+    if ('`' !in raw && "~~~" !in raw) return decodeContinuationIndent(raw)
+    // Restrict changes to prose outside complete line fences. Inline examples and
+    // ambiguous or unfinished fences remain literal, including while text streams in.
+    val result = StringBuilder()
+    var marker: String? = null
+    var start = 0
+    for (match in codeFence.findAll(raw)) {
+        val run = match.groupValues[1]
+        val suffix = match.groupValues[2]
+        val open = marker
+        if (open == null) {
+            if (run.first() == '`' && '`' in suffix) return raw
+            result.append(decodeContinuationIndent(raw.substring(start, match.range.first)))
+            start = match.range.first
+            marker = run
+        } else if (run.startsWith(open) && suffix.isBlank()) {
+            val end = match.range.last + 1
+            result.append(raw, start, end)
+            start = end
+            marker = null
+        }
+    }
+    if (marker != null || start == 0) return raw
+    return result.append(decodeContinuationIndent(raw.substring(start))).toString()
+}
+
+private fun decodeContinuationIndent(prose: String): String {
+    if ('`' in prose || "~~~" in prose) return prose
+    return continuationIndent.replace(prose) { match ->
         "\n" + " ".repeat((match.value.length - 1) / ENCODED_SPACE.length)
     }
 }

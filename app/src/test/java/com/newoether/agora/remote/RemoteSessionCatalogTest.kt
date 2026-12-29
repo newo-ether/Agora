@@ -132,4 +132,35 @@ class RemoteSessionCatalogTest {
         val page = RemoteSessionPage(listOf(row("moved"), row("new")), "next")
         assertEquals(listOf("moved", "new", "later"), cached.replaceCatalogPage(null, page).map { it.id })
     }
+
+    @Test fun returnRefreshCountsOnlyPagesContributingRowsAndNeverDropsTheLastNamedPage() = catalogTest { vm ->
+        coEvery { client.sessions("next") } returns RemoteSessionPage(emptyList(), "dup")
+        coEvery { client.sessions("dup") } returns RemoteSessionPage(listOf(row("first", "dup")), "named")
+        val named = row("last", "named").copy(title = "A real task")
+        coEvery { client.sessions("named") } returns RemoteSessionPage(listOf(named), null)
+        vm.loadMore()
+        runCurrent()
+        assertEquals(listOf(named), vm.state.value.catalogSessions())
+        // An untitled session remains directly addressable. The return refresh now also
+        // has to cross an entirely empty native first page before the original range.
+        vm.selectSession(vm.state.value.sessions.first())
+        runCurrent()
+        coEvery { client.sessions(null) } returns RemoteSessionPage(emptyList(), "start")
+        coEvery { client.sessions("start") } returns RemoteSessionPage(listOf(row("first", "start")), "next")
+        val gate = CompletableDeferred<RemoteSessionPage>()
+        coEvery { client.sessions("named") } coAnswers { gate.await() }
+        try {
+            vm.selectSession(null)
+            runCurrent()
+            assertTrue(vm.state.value.loading)
+            assertEquals(listOf(named), vm.state.value.catalogSessions())
+            gate.complete(RemoteSessionPage(listOf(named.copy(title = "Updated")), null))
+            runCurrent()
+            assertEquals(listOf("Updated"), vm.state.value.catalogSessions().map { it.title })
+            assertNull(vm.state.value.sessionCursor)
+            assertFalse(vm.state.value.loading)
+        } finally {
+            gate.cancel()
+        }
+    }
 }

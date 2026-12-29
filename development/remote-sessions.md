@@ -579,15 +579,25 @@ batches. Reject changed row revisions, reordered selections and owner changes. E
 native prompts, compact markers, thought and tool bodies. No automatic sharing.
 
 All remote sources use one Sessions list projection, including cached, refreshed, paged and
-merged terminal results. Omit roots with blank or ID-only titles and exact New Chat labels
-(native or localized, ignoring case and surrounding whitespace). A meaningful title containing
-those words stays visible. Keep the native catalog intact for status, pending requests, direct
-navigation and child bindings. Empty visible pages continue from the native cursor. The creation
-button and the title of an already open untitled chat still use New Chat.
+merged terminal results. Omit roots with blank or ID-only titles and exact New Chat labels.
+Compare title and ID with the same whitespace and formatting normalization. Check English and
+the installed app translations of `new_chat` regardless of the current locale, ignoring case.
+A meaningful title containing those words stays visible. A title provides no evidence of the
+presence or absence of message content. Keep the native catalog intact for status, pending
+requests, direct navigation and child bindings. The creation button and the title of an
+already open untitled chat still use New Chat.
+
+Empty visible pages continue from the native cursor. Refresh counts pages which add a row,
+so empty and duplicate-only pages cannot truncate a previously loaded range. Repeated cursors
+fail before publication. Rows fading out during a source switch cannot receive input. Check
+the live device, source, binding and row before opening a conversation or applying a menu
+action, even when two sources use the same ID.
 
 For Codex Desktop user prose, join native fragments before displaying a line-leading encoded
-space on a continuation. Keep the original wire text. Never decode arbitrary HTML, code samples,
-assistant output or text with an outgoing client ID.
+space on a continuation. Preserve complete fenced examples and handle their surrounding prose
+separately. Leave ambiguous and unfinished examples literal. Keep the original wire text.
+Never decode arbitrary HTML, code samples, assistant output or a message with an outgoing
+client ID on any fragment.
 
 Remote title subtitle uses the shared Devices status dot beside Online, Offline or Connecting
 from the selected device's actual Codex Desktop state. Gateway Connecting/Offline overrides a stale

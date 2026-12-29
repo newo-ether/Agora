@@ -33,14 +33,18 @@ private val titleSpaces = Regex("[\\s\\p{Z}]+")
  * routes. A native draft can have an ID for a title, or an explicit placeholder even when
  * the server has no draft flag. Keep the original rows for receipts, agents and direct links.
  */
-internal fun RemoteState.catalogSessions(localizedNewChat: String = NATIVE_NEW_CHAT): List<RemoteSession> =
-    routedSessions().filter { session ->
+internal fun RemoteState.catalogSessions(localizedNewChat: Set<String> = emptySet()): List<RemoteSession> {
+    val labels = localizedNewChat.mapTo(hashSetOf()) { it.catalogTitle().lowercase() }
+    return routedSessions().filter { session ->
         if (!session.parentId.isNullOrBlank()) return@filter false
-        val title = session.title.filterNot { it.category == CharCategory.FORMAT }.trim()
-        if (title.isEmpty() || title == session.id) return@filter false
-        val display = titleSpaces.replace(title, " ")
-        !display.equals(NATIVE_NEW_CHAT, ignoreCase = true) && !display.equals(localizedNewChat, ignoreCase = true)
+        val title = session.title.catalogTitle()
+        title.isNotEmpty() && title != session.id.catalogTitle() &&
+            !title.equals(NATIVE_NEW_CHAT, ignoreCase = true) && title.lowercase() !in labels
     }
+}
+
+private fun String.catalogTitle(): String =
+    titleSpaces.replace(filterNot { it.category == CharCategory.FORMAT }.trim(), " ")
 
 private fun RemoteState.routedSessions(): List<RemoteSession> {
     val device = deviceId ?: return sessions

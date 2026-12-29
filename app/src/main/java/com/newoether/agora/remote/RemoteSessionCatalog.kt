@@ -40,38 +40,35 @@ internal fun List<RemoteSession>.replaceCatalogPage(cursor: String?, page: Remot
     return before + page.sessions + after
 }
 
-/** Refresh the already admitted catalog range without publishing a shortened first page. */
-internal suspend fun FiloClient.refreshSessionCatalog(previous: List<RemoteSession>): RemoteSessionPage {
-    val pageCount = previous.map { it.listCursor }.distinct().size.coerceAtLeast(1)
+/** Empty and duplicate-only pages have no row carrying their cursor. Count the same
+ * admitted pages on refresh as on the initial scroll, then publish the range once. */
+internal suspend fun FiloClient.refreshSessionCatalog(previous: List<RemoteSession>): RemoteSessionPage =
+    readSessionPages(null, emptyList(), previous.map { it.listCursor }.distinct().size.coerceAtLeast(1))
+
+internal suspend fun FiloClient.nextSessionPage(cursor: String, previous: List<RemoteSession>): RemoteSessionPage =
+    readSessionPages(cursor, previous, 1)
+
+private suspend fun FiloClient.readSessionPages(
+    start: String?, previous: List<RemoteSession>, pageCount: Int,
+): RemoteSessionPage {
+    val known = previous.mapTo(hashSetOf()) { it.id }
+    val visited = previous.mapTo(hashSetOf()) { it.listCursor }
     val rows = mutableListOf<RemoteSession>()
     val statuses = mutableListOf<RemoteSessionStatus>()
-    val visited = mutableSetOf<String?>()
-    var cursor: String? = null
-    repeat(pageCount) {
-        check(visited.add(cursor)) { "Filo session cursor did not advance" }
-        val page = sessions(cursor)
-        require(page.nextCursor == null || page.nextCursor !in visited) { "Filo session cursor did not advance" }
-        rows += page.sessions
-        statuses += page.statuses
-        cursor = page.nextCursor
-        if (cursor == null) return RemoteSessionPage(rows.distinctBy { it.id }, null, statuses)
-    }
-    return RemoteSessionPage(rows.distinctBy { it.id }, cursor, statuses)
-}
-
-/** Empty server pages and duplicate rows carry no list anchor. Advance under one cancellable
- * read so a cycle cannot trap a screen whose previous pages were all hidden. */
-internal suspend fun FiloClient.nextSessionPage(cursor: String, previous: List<RemoteSession>): RemoteSessionPage {
-    val known = previous.mapTo(hashSetOf()) { it.id }
-    val visited = previous.mapNotNullTo(hashSetOf()) { it.listCursor }
-    var current = cursor
-    while (true) {
+    var cursor = start
+    var admitted = 0
+    do {
         currentCoroutineContext().ensureActive()
-        require(visited.add(current)) { "Filo session cursor did not advance" }
-        val page = sessions(current)
-        val next = page.nextCursor ?: return page
-        require(next !in visited) { "Filo session cursor did not advance" }
-        if (page.sessions.any { it.id !in known }) return page
-        current = next
-    }
+        require(visited.add(cursor)) { "Filo session cursor did not advance" }
+        val page = sessions(cursor)
+        cursor = page.nextCursor
+        require(cursor == null || cursor !in visited) { "Filo session cursor did not advance" }
+        val before = rows.size
+        page.sessions.filterTo(rows) { known.add(it.id) }
+        if (rows.size > before) {
+            admitted++
+            statuses += page.statuses
+        }
+    } while (cursor != null && admitted < pageCount)
+    return RemoteSessionPage(rows, cursor, statuses)
 }
