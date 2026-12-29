@@ -1,5 +1,6 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.data.PromptCatalog
 import com.newoether.agora.data.ProviderRequestDefaults
 import com.newoether.agora.data.repository.ConversationSettingsEditor
 import com.newoether.agora.data.repository.ConversationBranchSelections
@@ -31,7 +32,7 @@ class WebUiChatSessionEditorsTest {
     private val shared = MutableStateFlow(mapOf("a" to ConversationSettings(thinkingEnabled = false, temperature = 0.7f)))
     private val preserve = MutableStateFlow(true)
     private val compactModel = MutableStateFlow<String?>("OpenAI:compact")
-    private val prompts = MutableStateFlow(listOf(com.newoether.agora.data.SystemPromptEntry(id = "prompt", title = "Prompt")))
+    private val prompt = com.newoether.agora.data.SystemPromptEntry(id = "prompt", title = "Prompt")
     private val conversation = MutableStateFlow(ChatConversation("a", "Test", modelId = "OpenAI:test"))
     private val snapshot = MutableStateFlow(ConversationGenerationSnapshot())
     private val stopping = MutableStateFlow(false)
@@ -52,8 +53,7 @@ class WebUiChatSessionEditorsTest {
         every { application.debugModelEnabled.state } returns MutableStateFlow(false)
         every { models.aliases } returns MutableStateFlow(emptyMap())
         every { models.providerNames } returns MutableStateFlow(emptyMap())
-        every { systemPrompts } returns prompts
-        every { activeSystemPromptId } returns MutableStateFlow("prompt")
+        every { prompts.catalog } returns MutableStateFlow(PromptCatalog(listOf(prompt), "prompt"))
         every { providers.customProviders } returns MutableStateFlow(emptyList())
         every { conversationSettings } returns shared
         every { generation.codeExecutionEnabled } returns MutableStateFlow(false)

@@ -2,17 +2,13 @@ package com.newoether.agora.data.repository
 
 import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.CustomProviderIdentityMigration
-import com.newoether.agora.data.PredefinedVariables
-import com.newoether.agora.data.PromptTemplateItem
 import com.newoether.agora.data.SettingsBackupPreferenceStore
 import com.newoether.agora.data.SettingsManager
 import com.newoether.agora.data.ShellDeviceConfig
-import com.newoether.agora.data.SystemPromptEntry
 import com.newoether.agora.data.generationRetries
 import com.newoether.agora.data.resolvedWebSearchKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -51,8 +47,7 @@ class SettingsRepository(
     internal val providerCatalog = settingsManager.providerCatalog
     internal val providerEditor = settingsManager.providerEditorStore
     internal val models = ModelSettings(modelStore, providers, publication, scope)
-    val systemPrompts: StateFlow<List<SystemPromptEntry>> = publication.hot(settingsManager.systemPromptStore.systemPrompts, emptyList())
-    val activeSystemPromptId: StateFlow<String?> = publication.hot(settingsManager.systemPromptStore.activeSystemPromptId, null)
+    internal val prompts = SystemPromptSettings(settingsManager.systemPromptStore, publication, scope)
     val attachmentModes = publication.hot(settingsManager.attachmentStore.modes, com.newoether.agora.data.AttachmentModes())
     val webSearchApiKeys: StateFlow<Map<String, String>> = publication.hot(settingsManager.resolvedWebSearchKeys, emptyMap())
     val imageQuality = publication.hot(settingsManager.imageQuality.settings, com.newoether.agora.data.ImageQualitySettings())
@@ -84,78 +79,6 @@ class SettingsRepository(
     val autoDeleteEnabled = publication.hot(backup.autoDeleteEnabled, true)
     val autoBackupMaxCount = publication.hot(backup.autoBackupMaxCount, SettingsBackupPreferenceStore.DEFAULT_MAX_COUNT)
 
-    // System prompts
-    fun addSystemPrompt(
-        title: String,
-        systemItems: List<PromptTemplateItem>,
-        userItems: List<PromptTemplateItem>,
-        assistantItems: List<PromptTemplateItem>,
-    ) {
-        scope.launch {
-            addSystemPromptAndAwait(title, systemItems, userItems, assistantItems)
-        }
-    }
-
-    suspend fun addSystemPromptAndAwait(
-        title: String,
-        systemItems: List<PromptTemplateItem>,
-        userItems: List<PromptTemplateItem>,
-        assistantItems: List<PromptTemplateItem>,
-        id: String? = null,
-    ): String {
-        val entry = SystemPromptEntry(
-            id = id ?: java.util.UUID.randomUUID().toString(),
-            title = title,
-            systemItems = systemItems,
-            userItems = PredefinedVariables.normalizeMessageTemplate(userItems),
-            assistantItems = PredefinedVariables.normalizeMessageTemplate(assistantItems),
-        )
-        settingsManager.systemPromptStore.update { current ->
-            require(current.none { it.id == entry.id }) { "System prompt already exists" }
-            current + entry
-        }
-        systemPrompts.first { prompts -> prompts.any { it.id == entry.id } }
-        return entry.id
-    }
-
-    fun deleteSystemPrompt(id: String) {
-        scope.launch {
-            settingsManager.systemPromptStore.update { current -> current.filter { it.id != id } }
-        }
-    }
-
-    fun updateSystemPrompt(
-        id: String,
-        title: String,
-        systemItems: List<PromptTemplateItem>,
-        userItems: List<PromptTemplateItem>,
-        assistantItems: List<PromptTemplateItem>,
-    ) {
-        scope.launch {
-            settingsManager.systemPromptStore.update { current ->
-                current.map { entry ->
-                if (entry.id == id) {
-                    entry.copy(
-                        title = title,
-                        content = "",
-                        systemItems = systemItems,
-                        userItems = PredefinedVariables.normalizeMessageTemplate(userItems),
-                        assistantItems = PredefinedVariables.normalizeMessageTemplate(assistantItems),
-                        userPrependItems = emptyList(),
-                        userPostpendItems = emptyList(),
-                    )
-                } else {
-                    entry
-                }
-                }
-            }
-        }
-    }
-
-    fun setActiveSystemPrompt(id: String) {
-        scope.launch { settingsManager.systemPromptStore.setActive(id) }
-    }
-
     // Shell devices
     fun setShellDeviceEnabled(deviceId: String, enabled: Boolean, onResult: (Boolean) -> Unit) =
         persistShellDeviceEnabled(deviceId, enabled, onResult)
@@ -169,8 +92,6 @@ class SettingsRepository(
         persistShellDevice(device, creating = true, onResult, onError)
     fun updateShellDevice(device: ShellDeviceConfig, onResult: (Boolean) -> Unit = {}, onError: (Exception) -> Unit = { onResult(false) }) =
         persistShellDevice(device, creating = false, onResult, onError)
-
-    suspend fun getSystemPrompts(): List<SystemPromptEntry> = settingsManager.systemPromptStore.systemPrompts.first()
 
     internal suspend fun normalizeCustomProviderIdentities(): List<CustomProviderIdentityMigration> =
         modelStore.normalizeCustomProviderIdentities()

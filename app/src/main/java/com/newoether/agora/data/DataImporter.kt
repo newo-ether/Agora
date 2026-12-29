@@ -194,15 +194,6 @@ class DataImporter(
         val errors: List<String> = emptyList()
     )
 
-    private data class PromptImportResult(
-        val importedCount: Int = 0,
-        val idMap: Map<String, String> = emptyMap(),
-        val availableIds: Set<String> = emptySet(),
-    ) {
-        fun resolve(id: String?): String? =
-            id?.let { original -> idMap[original] ?: original.takeIf(availableIds::contains) }
-    }
-
     /**
      * Reads what the import dialog shows without decompressing conversation content. A v5 archive
      * answers from its conversation index and task list; an older archive has only one
@@ -268,61 +259,6 @@ class DataImporter(
         )
     }
 
-    /** The prompt list to save and the id resolution it implies; nothing is written here. */
-    private class PromptPlan(val prompts: List<SystemPromptEntry>, val result: PromptImportResult)
-    private suspend fun planSystemPrompts(
-        archive: NativeBackupArchive,
-        strategy: ImportStrategy,
-    ): PromptPlan {
-        val bytes = archive[NativeBackupFormat.SYSTEM_PROMPTS_ENTRY]
-            ?: error("${NativeBackupFormat.SYSTEM_PROMPTS_ENTRY} is missing")
-        val imported = importJson.decodeFromString<List<SystemPromptEntry>>(bytes.decodeToString())
-        if (strategy == ImportStrategy.REPLACE) {
-            return PromptPlan(
-                prompts = imported,
-                result = PromptImportResult(
-                    importedCount = imported.size,
-                    idMap = imported.associate { it.id to it.id },
-                    availableIds = imported.mapTo(mutableSetOf()) { it.id },
-                ),
-            )
-        }
-
-        val merged = settingsManager.systemPromptStore.systemPrompts.first().toMutableList()
-        val usedTitles = merged.mapTo(mutableSetOf()) { it.title }
-        val idMap = mutableMapOf<String, String>()
-        for (prompt in imported) {
-            val sameId = merged.firstOrNull { it.id == prompt.id }
-            if (sameId == prompt) {
-                idMap[prompt.id] = sameId.id
-                continue
-            }
-
-            val targetId = if (sameId == null) prompt.id else UUID.randomUUID().toString()
-            var targetTitle = prompt.title
-            if (targetTitle in usedTitles) {
-                val base = "${prompt.title} (imported)"
-                targetTitle = base
-                var suffix = 2
-                while (targetTitle in usedTitles) {
-                    targetTitle = "$base $suffix"
-                    suffix++
-                }
-            }
-            val restored = prompt.copy(id = targetId, title = targetTitle)
-            merged += restored
-            usedTitles += targetTitle
-            idMap[prompt.id] = targetId
-        }
-        return PromptPlan(
-            prompts = merged,
-            result = PromptImportResult(
-                importedCount = imported.size,
-                idMap = idMap,
-                availableIds = merged.mapTo(mutableSetOf()) { it.id },
-            ),
-        )
-    }
     /** Conversation inputs copied and verified ahead of the first write. */
     private class StagedConversationGraph(
         val graphSource: NativeConversationGraphSource,
@@ -502,7 +438,13 @@ class DataImporter(
                 // conversation graph has been staged.
                 val promptPlan = if (promptsSelected) {
                     try {
-                        planSystemPrompts(opened, promptsDecision)
+                        val bytes = opened[NativeBackupFormat.SYSTEM_PROMPTS_ENTRY]
+                            ?: error("${NativeBackupFormat.SYSTEM_PROMPTS_ENTRY} is missing")
+                        planSystemPrompts(
+                            settingsManager.systemPromptStore.stageImport(),
+                            importJson.decodeFromString<List<SystemPromptEntry>>(bytes.decodeToString()),
+                            replace = promptsDecision == ImportStrategy.REPLACE,
+                        )
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
@@ -541,7 +483,7 @@ class DataImporter(
                     if (promptPlan != null) {
                         try {
                             retireLibraryGrants(context, 1..1)
-                            settingsManager.systemPromptStore.save(promptPlan.prompts)
+                            settingsManager.systemPromptStore.commitImport(promptPlan.base, promptPlan.prompts)
                             systemPromptsImported = promptPlan.result.importedCount
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled

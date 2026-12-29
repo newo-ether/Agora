@@ -110,7 +110,7 @@ class DataControlController internal constructor(
             _memoryCount.value = memory.listFiles().size +
                 skills.listFiles().size +
                 (if (memory.getActiveMemory().isNotEmpty()) 1 else 0)
-            _systemPromptCount.value = settings.getSystemPrompts().size
+            _systemPromptCount.value = settings.prompts.count()
         }
     }
 }

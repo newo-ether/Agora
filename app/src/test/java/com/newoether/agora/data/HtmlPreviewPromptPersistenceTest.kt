@@ -74,7 +74,7 @@ class HtmlPreviewPromptPersistenceTest {
                     item.copy(value = item.value.replace(HtmlPreviewGuidance.text, ""))
                 } else item
             })
-            store.save(listOf(deleted!!))
+            store.commitImport(store.stageImport(), listOf(requireNotNull(deleted)))
         }
         withStore("fresh.preferences_pb") { store, _ ->
             store.initialize(Locale.ENGLISH, 2L)

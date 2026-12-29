@@ -75,7 +75,7 @@ class DataControlControllerTest {
             every { skills.listFiles() } returns listOf(
                 SkillManager.SkillFileInfo("review.md"),
             )
-            coEvery { settings.getSystemPrompts() } returns emptyList()
+            coEvery { settings.prompts.count() } returns 0
             val controller = controller(conversations, memory, skills, settings)
 
             controller.refreshCounts()

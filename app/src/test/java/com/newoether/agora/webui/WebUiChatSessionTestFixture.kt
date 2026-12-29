@@ -1,5 +1,6 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.data.PromptCatalog
 import com.newoether.agora.data.ProviderRequestDefaults
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.repository.ConversationRepository
@@ -22,8 +23,7 @@ internal fun webUiChatSessionSettings(): SettingsRepository = mockk<SettingsRepo
     every { application.debugModelEnabled.state } returns MutableStateFlow(false)
     every { models.aliases } returns MutableStateFlow(emptyMap())
     every { models.providerNames } returns MutableStateFlow(emptyMap())
-    every { systemPrompts } returns MutableStateFlow(emptyList())
-    every { activeSystemPromptId } returns MutableStateFlow(null)
+    every { prompts.catalog } returns MutableStateFlow(PromptCatalog())
     every { providers.customProviders } returns MutableStateFlow(emptyList())
     every { conversationSettings } returns MutableStateFlow(emptyMap())
     every { generation.codeExecutionEnabled } returns MutableStateFlow(false)

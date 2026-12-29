@@ -33,7 +33,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.newoether.agora.R
 import com.newoether.agora.data.DefaultSystemPrompt
 import com.newoether.agora.data.SystemPromptEntry
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.SystemPromptSettings
+import com.newoether.agora.data.repository.PromptSave
 import com.newoether.agora.ui.settings.SystemPromptEditorPage
 import kotlinx.coroutines.launch
 
@@ -46,15 +47,17 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun SystemPromptPickerDialog(
-    settings: SettingsRepository,
+    prompts: SystemPromptSettings,
+    showDocFab: Boolean,
+    onFailure: (String) -> Unit,
     initialSelectedId: String?,
     selectionKey: Any?,
     onSave: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val systemPrompts by settings.systemPrompts.collectAsState()
-    val activeSystemPromptId by settings.activeSystemPromptId.collectAsState()
-    val showDocFab by settings.application.showDocumentationFab.state.collectAsState()
+    val (systemPrompts, activeSystemPromptId) = prompts.catalog.collectAsState().value
+    val failed = stringResource(R.string.img_save_failed)
+    val stale = stringResource(R.string.lib_stale)
     var promptDraft by remember { mutableStateOf<SystemPromptEntry?>(null) }
     var pendingCreatedPromptId by remember { mutableStateOf<String?>(null) }
     var savingPromptDraft by remember { mutableStateOf(false) }
@@ -96,18 +99,21 @@ internal fun SystemPromptPickerDialog(
                     isNew = true,
                     saveEnabled = !savingPromptDraft,
                     onSave = { title, systemItems, userItems, assistantItems ->
-                        if (!savingPromptDraft) {
+                        if (!savingPromptDraft && promptDraft === draft) {
                             savingPromptDraft = true
+                            val pending = prompts.save(
+                                draft, true, title, systemItems, userItems, assistantItems,
+                            )
                             promptEditorScope.launch {
                                 try {
-                                    pendingCreatedPromptId = settings.addSystemPromptAndAwait(
-                                        id = draft.id,
-                                        title = title,
-                                        systemItems = systemItems,
-                                        userItems = userItems,
-                                        assistantItems = assistantItems,
-                                    )
-                                    promptDraft = null
+                                    when (pending.await()) {
+                                        PromptSave.SAVED -> {
+                                            pendingCreatedPromptId = draft.id
+                                            promptDraft = null
+                                        }
+                                        PromptSave.FAILED -> onFailure(failed)
+                                        PromptSave.STALE -> onFailure(stale)
+                                    }
                                 } finally {
                                     savingPromptDraft = false
                                 }

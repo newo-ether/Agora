@@ -18,6 +18,74 @@ import java.util.Locale
 class SettingsSystemPromptStoreTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun replacedEntriesRejectOldEditDeleteAndDefaultSelection() = runBlocking {
+        withFileSettings { manager, _ ->
+            val store = manager.systemPromptStore
+            val draft = SystemPromptEntry(id = "same", title = "Before")
+            assertTrue(store.editEntry(null, draft))
+            val saved = store.snapshot().single()
+            assertFalse(store.editEntry(null, draft))
+            assertTrue(store.editEntry(saved, saved.copy(title = "After")))
+            assertFalse(store.editEntry(saved, saved.copy(title = "Old draft")))
+            assertFalse(store.editEntry(saved, null))
+            store.setActive(null)
+            assertFalse(store.select(saved))
+            val next = store.snapshot().single()
+            assertEquals("After", next.title)
+            assertNull(store.catalog.first().activeId)
+            assertTrue(store.select(next))
+            assertTrue(store.editEntry(next, null))
+            assertFalse(store.editEntry(next, saved))
+            assertEquals(PromptCatalog(), store.catalog.first())
+        }
+    }
+
+    @Test fun concurrentChangeBetweenImportStagingAndCommitPreservesNewerPrompts() = runBlocking {
+        withFileSettings { manager, _ ->
+            val store = manager.systemPromptStore
+            val original = SystemPromptEntry(id = "shared", title = "Existing")
+            store.editEntry(null, original)
+            val before = store.snapshot().single()
+            val incoming = listOf(before.copy(content = "Different"))
+            val base = store.stageImport()
+            val merge = planSystemPrompts(base, incoming, replace = false)
+            assertNotEquals("shared", merge.result.resolve("shared"))
+            assertEquals("Existing (imported)", merge.prompts.last().title)
+            assertEquals(before, merge.prompts.first())
+            val replace = planSystemPrompts(base, incoming, replace = true)
+            assertEquals("shared", replace.result.resolve("shared"))
+            assertTrue(store.editEntry(before, before.copy(title = "After staging")))
+            for (plan in listOf(merge, replace)) {
+                assertTrue(runCatching { store.commitImport(plan.base, plan.prompts) }.isFailure)
+            }
+            assertEquals("After staging", store.snapshot().single().title)
+            assertTrue(runCatching { planSystemPrompts(base, incoming + incoming, false) }.isFailure)
+        }
+    }
+
+    @Test fun confirmationDoesNotRequireTheHotCollectorToPublishTheCreatedPrompt() = runBlocking {
+        withFileSettings { manager, _ ->
+            // Deliberately stall publication. The editor must wait only for the durable commit.
+            val paused = CoroutineScope(SupervisorJob() + kotlinx.coroutines.test.StandardTestDispatcher())
+            try {
+                val hot = com.newoether.agora.data.repository.SystemPromptSettings(
+                    manager.systemPromptStore,
+                    com.newoether.agora.data.repository.SettingsFlowPublication(paused),
+                    this,
+                )
+                val draft = SystemPromptEntry(id = "draft", title = "")
+                val result = withTimeout(5_000) {
+                    hot.save(draft, true, "Saved", emptyList(), emptyList(), emptyList()).await()
+                }
+                assertEquals(com.newoether.agora.data.repository.PromptSave.SAVED, result)
+                assertEquals(PromptCatalog(), hot.catalog.value)
+                assertEquals("draft", manager.systemPromptStore.snapshot().single().id)
+            } finally {
+                paused.cancel()
+            }
+        }
+    }
+
     @Test fun concurrentCatalogTransformsPreserveEveryEntryAndOneDefault() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val dataStore = PreferenceDataStoreFactory.create(scope = scope, storage =

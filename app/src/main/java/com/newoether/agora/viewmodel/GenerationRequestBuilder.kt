@@ -21,7 +21,7 @@ import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.MemoryManager
 import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.PredefinedVariables
-import com.newoether.agora.data.SystemPromptEntry
+import com.newoether.agora.data.PromptCatalog
 import com.newoether.agora.data.providerDisplayName
 import com.newoether.agora.data.isResponsesApiEnabledForProvider
 import com.newoether.agora.data.supportsDeepSeekSearch
@@ -278,7 +278,7 @@ class GenerationRequestBuilder(
             val promptTemplate = capturePromptTemplate(
                 currentId = conversationId,
                 conversationOverride = conversation,
-                promptSettings = capturePromptSettings(),
+                promptSettings = settings.prompts.catalog.value,
             )
             baseConfig.copy(
                 effectiveSystemPrompt = null,
@@ -406,7 +406,7 @@ class GenerationRequestBuilder(
         val promptTemplate = capturePromptTemplate(
             currentId = conversationId,
             conversationOverride = conversation,
-            promptSettings = capturePromptSettings(),
+            promptSettings = settings.prompts.catalog.value,
             systemPromptIdOverride = systemPromptIdOverride,
         )
         val resolved = resolvePromptTemplate(promptTemplate, selectedModelId)
@@ -607,16 +607,6 @@ class GenerationRequestBuilder(
         return PreparedGeneration(config, tools, transcription)
     }
 
-    private data class PromptSettingsSnapshot(
-        val activeSystemPromptId: String?,
-        val systemPrompts: List<SystemPromptEntry>,
-    )
-
-    private fun capturePromptSettings() = PromptSettingsSnapshot(
-        activeSystemPromptId = settings.activeSystemPromptId.value,
-        systemPrompts = settings.systemPrompts.value.toList(),
-    )
-
     data class ResolvedPrompt(
         val systemPrompt: String?,
         val userPrepend: String?,
@@ -628,14 +618,14 @@ class GenerationRequestBuilder(
     private suspend fun capturePromptTemplate(
         currentId: String,
         conversationOverride: ChatEntity?,
-        promptSettings: PromptSettingsSnapshot,
+        promptSettings: PromptCatalog,
         systemPromptIdOverride: String? = null,
     ): GenerationPromptTemplate = withContext(Dispatchers.Default) {
         val conversation = conversationOverride ?: convRepo.getConversation(currentId)
         val targetPromptId = systemPromptIdOverride
             ?: conversation?.systemPromptId
-            ?: promptSettings.activeSystemPromptId
-        val entry = promptSettings.systemPrompts.find { it.id == targetPromptId }
+            ?: promptSettings.activeId
+        val entry = promptSettings.entries.find { it.id == targetPromptId }
         check(targetPromptId !in memoryManager.blockedPrompts) { "Review the system prompt conflict before sending." }
         if (memoryManager.activeBlocked && entry != null) {
             check(sequenceOf(entry.resolvedSystemItems, entry.resolvedUserItems, entry.resolvedAssistantItems)

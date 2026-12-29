@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.PromptCatalog
 import com.newoether.agora.data.ProviderRequestDefaults
 import android.content.Context
 import com.newoether.agora.R
@@ -143,8 +144,7 @@ internal class RequestBuilderFixture(
         every { settings.images.imageTranscriptionEnabledModels } returns MutableStateFlow(emptySet())
         every { settings.images.imageTranscriptionBatchSize.state } returns MutableStateFlow(3)
         every { settings.images.imageTranscriptionPrompt.state } returns MutableStateFlow("transcribe")
-        every { settings.activeSystemPromptId } returns MutableStateFlow(PROMPT_ID)
-        every { settings.systemPrompts } returns MutableStateFlow(listOf(prompt))
+        every { settings.prompts.catalog } returns MutableStateFlow(PromptCatalog(listOf(prompt), PROMPT_ID))
         coEvery { settings.awaitInitialLoad() } returns Unit
         every { appContext.getString(R.string.new_chat) } returns "New chat"
 

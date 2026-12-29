@@ -177,7 +177,7 @@ internal class WebUiChatSession(
         settings.generation.defaultTemperature.state, settings.generation.defaultMaxTokens.state, settings.generation.defaultTopP.state,
         settings.generation.defaultFrequencyPenalty.state, settings.generation.defaultPresencePenalty.state,
         settings.compaction.contextCompactModel.state, settings.compaction.contextCompactPrompt.state, settings.compaction.contextCompactRetainCount.state,
-        settings.systemPrompts, settings.activeSystemPromptId,
+        settings.prompts.catalog,
     )) { Unit }
     private fun selectedProvider(model: String) =
         providerDisplayName(ModelId.parse(model).providerName, settings.providers.customProviders.value)
@@ -273,6 +273,7 @@ internal class WebUiChatSession(
                         val current = choice.value?.takeIf { it.opened == selected }
                         val model = current?.model.orEmpty()
                         val generation = runtime?.generationSnapshot?.value
+                        val catalog = settings.prompts.catalog.value
                         WebUiComposerState(
                             selected.conversationId, state.value, selected.browserSeq, draft.value.text,
                             editRevision.value, actionId.value,
@@ -288,7 +289,7 @@ internal class WebUiChatSession(
                             settings.webCompactDefaults(model),
                             generation?.streamingMessage?.isContextCompact() == true,
                             current?.systemPromptId,
-                            settings.systemPrompts.value, settings.activeSystemPromptId.value,
+                            catalog.entries, catalog.activeId,
                             newChatSync = peerDraft?.state?.value?.takeIf { selected.conversationId == null },
                             delivery = currentAttachmentPolicy(model),
                             stopRequestId = generation?.stopTarget?.requestId,
@@ -421,7 +422,7 @@ internal class WebUiChatSession(
             if (command.type == "system_prompt") {
                 try {
                     if (effectiveControls(target.value.conversationId).lowContextModeEnabled ||
-                        (command.value != null && settings.systemPrompts.value.none { it.id == command.value })) return@withLock null
+                        (command.value != null && settings.prompts.catalog.value.entries.none { it.id == command.value })) return@withLock null
                     val id = target.value.conversationId
                     if (id == null) newChatSystemPromptId.value = command.value
                     else if (!conversations.updateConversationSystemPrompt(id, command.value)) return@withLock null

@@ -86,11 +86,11 @@ class PeerInteropTest {
             val skills = SkillManager(app)
             val library = LibraryGrants(libraryRoot, LibraryNative(app.filesDir, libraryRoot, settings, memory, skills))
             for (category in 1..4) library.set(pair, category, true)
-            settings.systemPromptStore.save(listOf(SystemPromptEntry(title = "paired",
+            settings.systemPromptStore.publish { listOf(SystemPromptEntry(title = "paired",
                 systemItems = listOf(PromptTemplateItem(type = PromptItemType.CUSTOM, value = "a\r\n中🙂\n")) +
                     listOf("memory_catalog", "skill_catalog", "active_memory", "current_model_id").map {
                         PromptTemplateItem(type = PromptItemType.PREDEFINED, value = it)
-                    })))
+                    })) }
             memory.createFile("paired.md", "x".repeat(1048576), "one")
             memory.createFile("Z.md", "private text", "中\r\n<entry> 🙂")
             memory.updateActiveMemory("", "replace")

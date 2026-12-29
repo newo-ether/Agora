@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,6 +82,11 @@ internal class EditableSetting<T>(
 /** One queue per value or collection, so unrelated settings do not block each other. */
 internal class SettingWrites(private val scope: CoroutineScope) {
     private val writes = Mutex()
+
+    fun <T> submit(edit: suspend () -> T) = scope.async(start = CoroutineStart.UNDISPATCHED) {
+        ensureActive()
+        writes.withLock { edit() }
+    }
 
     fun enqueue(write: suspend () -> Unit): Job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
         ensureActive()

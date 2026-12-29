@@ -12,9 +12,8 @@ internal fun rememberContextProjectionInvalidationKey(
     requestConfiguration: List<Any?>,
 ): List<Any?> {
     val settings = viewModel.settings
-    val activePromptId by settings.activeSystemPromptId.collectAsState()
+    val (systemPrompts, activePromptId) = settings.prompts.catalog.collectAsState().value
     val pendingPromptId by viewModel.pendingSystemPromptId.collectAsState()
-    val systemPrompts by settings.systemPrompts.collectAsState()
     val accessSavedMemories by settings.tools.accessSavedMemories.state.collectAsState()
     val accessActiveMemory by settings.tools.accessActiveMemory.state.collectAsState()
     val accessSkills by settings.tools.accessSkills.state.collectAsState()

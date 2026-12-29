@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.PromptCatalog
 import com.newoether.agora.api.ProviderConfig
 import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.api.ToolFunction
@@ -128,7 +129,7 @@ class GenerationPromptRenderingTest {
             id = "prompt-id",
             systemItems = listOf(PromptTemplateItem(type = PromptItemType.CUSTOM, value = custom)),
         )
-        every { fixture.settings.systemPrompts } returns MutableStateFlow(listOf(entry))
+        every { fixture.settings.prompts.catalog } returns MutableStateFlow(PromptCatalog(listOf(entry), "prompt-id"))
         val snapshot = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         val result = ProviderConfig(
             apiKey = "key", modelId = "model", tools = listOf(tool("memory_read"), tool("web_search")),
@@ -141,8 +142,8 @@ class GenerationPromptRenderingTest {
     fun htmlGuidanceIsPresentInDispatchAndPreviewOnlyWhenStoredInTheTemplate() = runTest {
         val fixture = fixture()
         val original = DefaultSystemPrompt.create(Locale.ENGLISH).copy(id = "prompt-id")
-        val stored = MutableStateFlow(listOf(original))
-        every { fixture.settings.systemPrompts } returns stored
+        val stored = MutableStateFlow(PromptCatalog(listOf(original), "prompt-id"))
+        every { fixture.settings.prompts.catalog } returns stored
         val values = mapOf("active_memory" to "active memory", "skill_catalog" to "skill catalog", "memory_catalog" to "memory catalog")
         val removed = original.copy(systemItems = original.systemItems.map { item ->
             if (item.value.contains(HtmlPreviewGuidance.text)) {
@@ -155,7 +156,7 @@ class GenerationPromptRenderingTest {
             } else item
         })
         listOf(original, removed, edited).forEachIndexed { index, entry ->
-            stored.value = listOf(entry)
+            stored.value = PromptCatalog(listOf(entry), "prompt-id")
             val snapshot = fixture.builder.captureAdmissionSnapshot("conversation", "run-$index", fixture.modelId)
             val preview = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
             val expected = PredefinedVariables.compile(entry.systemItems, values)
@@ -183,7 +184,7 @@ class GenerationPromptRenderingTest {
             userItems = retired + PredefinedVariables.promptItem(),
             assistantItems = listOf(PredefinedVariables.promptItem()) + retired,
         )
-        every { fixture.settings.systemPrompts } returns MutableStateFlow(listOf(custom))
+        every { fixture.settings.prompts.catalog } returns MutableStateFlow(PromptCatalog(listOf(custom), "prompt-id"))
         val snapshot = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         val preview = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
         val result = ProviderConfig(
@@ -219,8 +220,8 @@ class GenerationPromptRenderingTest {
 
     private fun fixture(compactPreserveSystemPrompt: Boolean = false): RequestBuilderFixture {
         val fixture = RequestBuilderFixture(Constants.PROVIDER_OPENAI, false, compactPreserveSystemPrompt)
-        every { fixture.settings.systemPrompts } returns MutableStateFlow(
-            listOf(DefaultSystemPrompt.create(Locale.ENGLISH).copy(id = "prompt-id")),
+        every { fixture.settings.prompts.catalog } returns MutableStateFlow(
+            PromptCatalog(listOf(DefaultSystemPrompt.create(Locale.ENGLISH).copy(id = "prompt-id")), "prompt-id"),
         )
         return fixture
     }

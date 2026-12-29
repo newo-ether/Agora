@@ -276,7 +276,9 @@ internal fun ChatSystemPromptDialog(
     val pendingPrompt by viewModel.pendingSystemPromptId.collectAsState()
 
     SystemPromptPickerDialog(
-        settings = viewModel.settings,
+        prompts = viewModel.settings.prompts,
+        showDocFab = viewModel.settings.application.showDocumentationFab.state.collectAsState().value,
+        onFailure = { viewModel.emitSnackbar(it) },
         initialSelectedId = if (isNewChatMode) pendingPrompt else currentConversation?.systemPromptId,
         selectionKey = listOf(isNewChatMode, currentConversationId, pendingPrompt, currentConversation?.systemPromptId),
         onSave = { selectedPromptId ->

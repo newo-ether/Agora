@@ -650,7 +650,7 @@ class WebUiChatSessionTest {
         every { settings.models.enabled } returns MutableStateFlow(setOf(model))
         val lowContext = MutableStateFlow(false)
         every { settings.localModels.lowContextMode.state } returns lowContext
-        every { settings.systemPrompts } returns MutableStateFlow(listOf(com.newoether.agora.data.SystemPromptEntry(id = "prompt", title = "Prompt")))
+        every { settings.prompts.catalog } returns MutableStateFlow(com.newoether.agora.data.PromptCatalog(listOf(com.newoether.agora.data.SystemPromptEntry(id = "prompt", title = "Prompt"))))
         session.start()
         withTimeout(TIMEOUT_MS) { session.composerState.first { it.modelValid && it.controls?.showLowContextMode == true } }
         session.editorCommand(WebSyncCommand("system_prompt", value = "prompt"))
@@ -672,7 +672,7 @@ class WebUiChatSessionTest {
     fun newChatAcceptanceConsumesOnlyMatchingSettingsAndPromptAndPreservesPostTapEdits() = runBlocking {
         val entered = CompletableDeferred<Unit>()
         val accept = CompletableDeferred<Unit>()
-        every { settings.systemPrompts } returns MutableStateFlow(listOf("before", "after").map { com.newoether.agora.data.SystemPromptEntry(id = it, title = it) })
+        every { settings.prompts.catalog } returns MutableStateFlow(com.newoether.agora.data.PromptCatalog(listOf("before", "after").map { com.newoether.agora.data.SystemPromptEntry(id = it, title = it) }))
         coEvery { generation.prepareForegroundSend(any(), any(), any()) } answers {
             val target = firstArg<ForegroundSendTarget>()
             ForegroundSendAdmission(target, testGenerationAdmissionSnapshot(target.conversationId, target.runId),

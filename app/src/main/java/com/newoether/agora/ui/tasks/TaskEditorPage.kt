@@ -167,8 +167,7 @@ internal fun TaskDetailPage(
     val modelAliases by viewModel.settings.models.aliases.collectAsState()
     val modelProviderNames by viewModel.settings.models.providerNames.collectAsState()
     val customProviders by viewModel.settings.providers.customProviders.collectAsState()
-    val systemPrompts by viewModel.settings.systemPrompts.collectAsState()
-    val activeSystemPromptId by viewModel.settings.activeSystemPromptId.collectAsState()
+    val (systemPrompts, activeSystemPromptId) = viewModel.settings.prompts.catalog.collectAsState().value
 
     val name = editorSession.name
     val prompt = editorSession.prompt
@@ -446,7 +445,9 @@ internal fun TaskDetailPage(
 
     if (showSystemPromptPicker) {
         SystemPromptPickerDialog(
-            settings = viewModel.settings,
+            prompts = viewModel.settings.prompts,
+            showDocFab = viewModel.settings.application.showDocumentationFab.state.collectAsState().value,
+            onFailure = { viewModel.emitSnackbar(it) },
             initialSelectedId = editorSession.systemPromptId,
             selectionKey = editorSession.systemPromptId,
             onSave = {
