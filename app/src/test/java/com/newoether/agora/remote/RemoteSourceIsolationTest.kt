@@ -8,6 +8,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -329,5 +330,87 @@ class RemoteSourceIsolationTest {
         assertFalse(readonly.canSend)
         assertFalse(readonly.canStop)
         assertFalse(readonly.canChooseModel)
+    }
+
+    @Test fun familyReadRejectsLateResultsAfterRevocationOrNonCooperativeCancellation() = runTest {
+        for (revoke in listOf(true, false)) {
+            val state = MutableStateFlow(snapshot())
+            val client = mockk<FiloClient>()
+            val gate = CompletableDeferred<Unit>()
+            coEvery { client.statuses(listOf("worker")) } coAnswers {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { gate.await() }
+                listOf(RemoteSessionStatus("worker", "active", "turn"))
+            }
+            val job = backgroundScope.async {
+                watchRemoteAgentStatuses(state, state.value.accessOwner!!, listOf("worker"), { client })
+            }
+            try {
+                runCurrent()
+                coVerify(exactly = 1) { client.statuses(listOf("worker")) }
+                if (revoke) {
+                    val row = requireNotNull(state.value.session)
+                    state.value = state.value.copy(session = row.copy(access = row.access!!.copy(
+                        capabilities = caps.copy(live = false),
+                    )))
+                } else job.cancel()
+                gate.complete(Unit)
+                runCurrent()
+                assertTrue(state.value.sessionStatuses.isEmpty())
+                assertTrue(job.isCompleted)
+            } finally {
+                job.cancel()
+                gate.complete(Unit)
+                runCurrent()
+            }
+        }
+    }
+
+    @Test fun sameDeviceAndSessionIdRequireAViewportFromTheCurrentSource() = runTest {
+        val row = requireNotNull(snapshot().session)
+        val catalog = snapshot().copy(session = null, sessions = listOf(row))
+        val state = MutableStateFlow(catalog)
+        val base = mockk<FiloClient>()
+        val first = mockk<FiloClient>()
+        val second = mockk<FiloClient>()
+        var selection = 1L
+        val gate = CompletableDeferred<Unit>()
+        coEvery { first.sessions(null) } coAnswers {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { gate.await() }
+            RemoteSessionPage(listOf(row.copy(title = "stale")), null)
+        }
+        coEvery { second.sessions(null) } returns RemoteSessionPage(listOf(row.copy(title = "fresh")), null)
+        val observer = RemoteCatalogObserver(
+            backgroundScope, state, { true }, { selection }, { base },
+            { if (it.selectedAdapter.id == desktop.id) first else second }, {},
+        ) { error, _ -> throw error }
+        try {
+            observer.observe("device", catalog.confirmationPath, listOf(row.id))
+            advanceTimeBy(3000)
+            runCurrent()
+            coVerify(exactly = 1) { first.sessions(null) }
+            selection++
+            observer.cancel()
+            state.value = catalog.copy(adapterSelections = mapOf("device" to cli.id))
+            observer.start()
+            observer.observe("device", catalog.confirmationPath, listOf(row.id))
+            gate.complete(Unit)
+            advanceTimeBy(3000)
+            runCurrent()
+            assertEquals(row.title, state.value.sessions.single().title)
+            coVerify(exactly = 0) { second.sessions(any()) }
+            observer.observe("device", state.value.confirmationPath, listOf(row.id))
+            observer.start() // Same selection refresh keeps its laid-out rows and one delayed reader.
+            advanceTimeBy(3000)
+            runCurrent()
+            assertEquals("fresh", state.value.sessions.single().title)
+            observer.cancel()
+            advanceTimeBy(9000)
+            runCurrent()
+            coVerify(exactly = 1) { second.sessions(null) }
+        } finally {
+            observer.cancel()
+            gate.complete(Unit)
+            runCurrent()
+        }
     }
 }

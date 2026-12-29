@@ -80,7 +80,7 @@ internal suspend fun RemoteState.readTerminalSections(
         if (page == null) continue
         val route = source.route(device)
         val projected = next.copy(adapterSelections = next.adapterSelections + (device to source.id))
-        next = next.copy(sessionStatuses = projected.mergeListedSessionStatuses(device, page))
+        next = next.copy(sessionStatuses = projected.mergeListedSessionStatuses(page))
         next = if (selectedAdapter.id == source.id) next.copy(sessions = page.sessions, sessionCursor = null)
         else next.copy(otherTerminals = TerminalSection(route, page.sessions))
     }

@@ -54,11 +54,12 @@ internal class RemoteConnectionStore(
         }
     }
 
-    suspend fun markViewed(address: String, sessionId: String, turnId: String): Unit = withContext(Dispatchers.IO) {
+    suspend fun markViewed(address: String, cacheId: String, sessionId: String, turnId: String): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
             val saved = read()
-            if (saved.none { it.address == address }) return@withLock
-            write(saved.map { if (it.address == address) RemoteConnection(
+            // Save/remove may have committed while a visible turn was waiting for local IO.
+            val connection = saved.singleOrNull { it.address == address && it.cacheId == cacheId } ?: return@withLock
+            write(saved.map { if (it === connection) RemoteConnection(
                 it.name, it.address, it.token, it.viewedTurns + (sessionId to turnId), it.cacheId,
             ) else it })
         }

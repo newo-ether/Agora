@@ -8,6 +8,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -50,12 +52,41 @@ internal class RemoteDeviceDirectory(
     private val mutableClients = mutableMapOf<String, FiloClient>()
     val clients: Map<String, FiloClient> get() = mutableClients
     private val configurations = mutableMapOf<String, RemoteConnection>()
+    // Queue before dispatching to IO, where writes could otherwise reach the store out of order.
+    private val viewedWrites = Mutex()
     private val checks = mutableMapOf<String, Job>()
     private var desktopObservation: Job? = null
     private var observedDevice: String? = null
     private var observationGeneration = 0L
     private var storing: Job? = null
     private val infoRefreshes = mutableMapOf<String, Job>()
+
+    fun markViewed(turn: String) {
+        val snapshot = state.value
+        val address = snapshot.deviceId ?: return
+        val connection = configurations[address] ?: return
+        val session = snapshot.session ?: return
+        val key = snapshot.canonicalOwner(session)
+        if (snapshot.viewedTurns[key] == turn) return
+        val storedSession = if (snapshot.selectedAdapter.legacy) session.id else "@canonical/" +
+            remoteIdentity(session.access?.nativeScopeId.orEmpty(), session.access?.canonicalSessionRef.orEmpty())
+        mutableState.value = snapshot.copy(viewedTurns = snapshot.viewedTurns + (key to turn))
+        val selection = selectionEpoch()
+        scope.launch {
+            viewedWrites.withLock {
+                if (configurations[address] !== connection) return@withLock
+                try {
+                    connections.markViewed(address, connection.cacheId, storedSession, turn)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    if (configurations[address] !== connection) return@withLock
+                    if (selection == selectionEpoch()) report("mark_viewed_failed", error)
+                    mutableState.value = state.value.copy(storageError = true)
+                }
+            }
+        }
+    }
 
     fun admitted(id: String, client: FiloClient, desktop: RemoteDeviceStatus) {
         publishDiscovery(id, desktop, client.adapters, admission = true)

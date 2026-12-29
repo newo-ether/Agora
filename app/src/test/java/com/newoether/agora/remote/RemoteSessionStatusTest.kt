@@ -56,16 +56,16 @@ class RemoteSessionStatusTest {
         advanceTimeBy(3000); runCurrent()
         assertTrue(vm.state.value.hasUnreadGeneration("session"))
         vm.selectSession(session); runCurrent()
-        coVerify(exactly = 0) { store.markViewed(any(), any(), any()) }
+        coVerify(exactly = 0) { store.markViewed(any(), any(), any(), any()) }
         every { client.events(any()) } returns flow {
             emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("idle", completedTurnId = "turn")))
             awaitCancellation()
         }
         vm.refresh(); runCurrent()
         assertFalse(vm.state.value.hasUnreadGeneration("session"))
-        coVerify(exactly = 1) { store.markViewed(address, "session", "turn") }
+        coVerify(exactly = 1) { store.markViewed(address, "", "session", "turn") }
         vm.refresh(); runCurrent()
-        coVerify(exactly = 1) { store.markViewed(address, "session", "turn") }
+        coVerify(exactly = 1) { store.markViewed(address, "", "session", "turn") }
         vm.selectSession(null)
         assertEquals("idle", vm.state.value.sessionStatuses["$address/session"]?.status)
         vm.setVisible(false)
@@ -95,12 +95,22 @@ class RemoteSessionStatusTest {
         val vm = RemoteViewModel(store, projectionDispatcher = dispatcher) { url, _ ->
             if (url == address) client else otherClient
         }
-        runCurrent(); vm.setVisible(true)
-        vm.selectDevice(address); runCurrent()
-        vm.selectDevice(otherAddress); runCurrent()
-        assertEquals("turn", vm.state.value.sessionStatuses["$address/session"]?.activeTurnId)
-        assertEquals("second-turn", vm.state.value.sessionStatuses["$otherAddress/session"]?.completedTurnId)
-        vm.setVisible(false)
+        try {
+            runCurrent(); vm.setVisible(true)
+            vm.selectDevice(address); runCurrent()
+            vm.observeSessions(address, listOf(session.id))
+            vm.selectDevice(otherAddress); runCurrent()
+            advanceTimeBy(3000); runCurrent()
+            coVerify(exactly = 1) { otherClient.sessions(any()) }
+            vm.observeSessions(otherAddress, listOf(session.id))
+            advanceTimeBy(3000); runCurrent()
+            coVerify(exactly = 2) { otherClient.sessions(any()) }
+            assertEquals("turn", vm.state.value.sessionStatuses["$address/session"]?.activeTurnId)
+            assertEquals("second-turn", vm.state.value.sessionStatuses["$otherAddress/session"]?.completedTurnId)
+        } finally {
+            vm.setVisible(false)
+            runCurrent()
+        }
     }
 
     @Test fun lateRefreshCannotRepopulateAnotherSelection() = runTest(dispatcher) {
@@ -163,7 +173,7 @@ class RemoteSessionStatusTest {
         assertTrue(vm.state.value.hasUnreadGeneration("session"))
         advanceTimeBy(3000); runCurrent()
         assertEquals(settled, vm.state.value.sessionStatuses["$address/session"])
-        coVerify(exactly = 0) { store.markViewed(any(), any(), any()) }
+        coVerify(exactly = 0) { store.markViewed(any(), any(), any(), any()) }
         vm.setVisible(false)
     }
 
@@ -182,7 +192,7 @@ class RemoteSessionStatusTest {
         val vm = open(); vm.selectSession(session); runCurrent()
         events.emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("notLoaded"))); runCurrent()
         assertEquals("active", vm.state.value.sessionStatuses["$address/session"]?.status)
-        coVerify(exactly = 0) { store.markViewed(any(), any(), any()) }
+        coVerify(exactly = 0) { store.markViewed(any(), any(), any(), any()) }
         val terminal = bodyPage(emptyList(), null, emptyList(), RemoteRuntime("notLoaded", completedTurnId = "turn"))
         events.emit(terminal); runCurrent()
         assertEquals("notLoaded", vm.state.value.runtime?.status)
@@ -191,7 +201,7 @@ class RemoteSessionStatusTest {
         assertEquals("turn", vm.state.value.sessionStatuses["$address/session"]?.completedTurnId)
         assertFalse(vm.state.value.hasUnreadGeneration("session"))
         events.emit(terminal); runCurrent()
-        coVerify(exactly = 1) { store.markViewed(address, "session", "turn") }
+        coVerify(exactly = 1) { store.markViewed(address, "", "session", "turn") }
         status = RemoteSessionStatus("session")
         vm.selectSession(null); runCurrent()
         assertEquals("idle", vm.state.value.sessionStatuses["$address/session"]?.status)
@@ -222,5 +232,73 @@ class RemoteSessionStatusTest {
         vm.removeDevice(address); runCurrent()
         assertNull(vm.state.value.sessionStatuses["$address/session"])
         vm.setVisible(false)
+    }
+
+    @Test fun viewedPersistenceKeepsAdmissionOrderWhenFirstWriteIsDelayed() = runTest(dispatcher) {
+        val firstEntered = CompletableDeferred<Unit>()
+        val finishFirst = CompletableDeferred<Unit>()
+        val saved = mutableListOf<String>()
+        coEvery { store.markViewed(address, "", session.id, any()) } coAnswers {
+            val turn = arg<String>(3)
+            if (turn == "first") {
+                firstEntered.complete(Unit)
+                finishFirst.await()
+            }
+            saved += turn
+        }
+        every { client.events(session.id) } returns flow {
+            emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("idle", completedTurnId = "first")))
+            firstEntered.await()
+            emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("idle", completedTurnId = "second")))
+            awaitCancellation()
+        }
+        val vm = open()
+        try {
+            vm.selectSession(session)
+            runCurrent()
+            assertTrue(firstEntered.isCompleted)
+            assertEquals("second", vm.state.value.viewedTurns["$address/session"])
+            finishFirst.complete(Unit)
+            runCurrent()
+            assertEquals(listOf("first", "second"), saved)
+        } finally {
+            finishFirst.complete(Unit)
+            vm.setVisible(false)
+        }
+    }
+
+    @Test fun sameAddressReplacementIgnoresOldViewedFailureAndRetiresQueuedWrites() = runTest(dispatcher) {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        coEvery { store.markViewed(address, "", session.id, "first") } coAnswers {
+            entered.complete(Unit)
+            release.await()
+            throw IOException("old connection")
+        }
+        every { client.events(session.id) } returns flow {
+            emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("idle", completedTurnId = "first")))
+            entered.await()
+            emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("idle", completedTurnId = "second")))
+            awaitCancellation()
+        }
+        val vm = open()
+        try {
+            vm.selectSession(session)
+            runCurrent()
+            assertTrue(entered.isCompleted)
+            assertEquals("second", vm.state.value.viewedTurns["$address/session"])
+            vm.editDevice(address)
+            vm.saveDevice(address, "replacement", "Updated")
+            runCurrent()
+            assertEquals("Updated", vm.state.value.devices.single().name)
+            release.complete(Unit)
+            runCurrent()
+            assertFalse(vm.state.value.storageError)
+            coVerify(exactly = 0) { store.markViewed(address, "", session.id, "second") }
+        } finally {
+            release.complete(Unit)
+            vm.setVisible(false)
+            runCurrent()
+        }
     }
 }

@@ -22,6 +22,7 @@ internal fun remoteHistorySearch(
     failed: (Exception) -> Unit,
     isCached: (RemoteMessageGroup) -> Boolean = { false },
     payloadOwner: String? = state.value.payloadOwner,
+    isCurrent: () -> Boolean = { true },
 ) = flow<List<ConversationSearchMatch>> {
     if (query.isBlank()) { emit(emptyList()); return@flow }
     data class Indexed(val revision: List<String>, val matches: List<ConversationSearchMatch>)
@@ -29,7 +30,9 @@ internal fun remoteHistorySearch(
     var failedCursor: String? = null
     var lastPublished: List<ConversationSearchMatch>? = null
     fun checkOwner() {
-        if (state.value.owner != owner || state.value.payloadOwner != payloadOwner || !state.value.hydrationEnabled) throw CancellationException()
+        val snapshot = state.value
+        if (!isCurrent() || snapshot.owner != owner || snapshot.payloadOwner != payloadOwner ||
+            !snapshot.hydrationEnabled) throw CancellationException()
     }
     while (true) {
         currentCoroutineContext().ensureActive()
@@ -69,7 +72,7 @@ internal fun remoteHistorySearch(
             continue
         }
         state.first {
-            it.owner != owner || it.payloadOwner != payloadOwner || !it.hydrationEnabled ||
+            !isCurrent() || it.owner != owner || it.payloadOwner != payloadOwner || !it.hydrationEnabled ||
                 it.messageGroups != snapshot.messageGroups ||
                 it.hydrationRevision != snapshot.hydrationRevision ||
                 it.historyCursor != snapshot.historyCursor

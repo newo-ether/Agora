@@ -124,6 +124,11 @@ also scoped in [image-processing.md](image-processing.md).
 Only the selected session owns Remote history/subscription. Changing selection, connection,
 visibility or read generation cancels old reads and rejects late results. In-flight writes
 stay bound to their original owner. No automatic POST retry or input replay is allowed.
+Retire pending body reads when a read generation ends, including a fast hide and reopen of
+the same session. A matching ID and revision can reuse an already projected body. They cannot
+admit a late response from a retired generation. Keep revision metadata proportional to
+resident projected bodies. Search must retire the old query reader and its errors with
+the read generation, while live revisions within that generation update the existing index.
 
 Protocol 2 uses the shared authenticated encrypted channel and an explicit service address.
 Legacy `/v1/*` remains the fixed Codex Desktop projection. Negotiated `extensions.multiAdapter=1`
@@ -300,8 +305,11 @@ Use the existing settings scaffolds, guarded page transitions and rows. Each cat
 returns its row statuses in the same HTTP response; do not issue a follow-up status request.
 While visible, refresh only catalog pages containing visible rows after the normal interval. The original 18dp/2dp generating circle has priority over
 the 8dp unread dot; retain 200ms fades. Real completed-turn identity owns unread state.
-Successful visible history read marks that completion viewed in the encrypted local store;
-loading/failed reads do not. Never change native Codex read state.
+Successful visible history reads mark the corresponding completion viewed in the encrypted local
+store. Loading and failed reads leave the marker alone. Serialize viewed writes in admission order
+and verify the saved connection's cache ID under the store lock. An edit preserves committed
+history. A late write cannot cross a replacement or removal at the same address. Never change
+native Codex read state.
 Cache the last confirmed row status by device and session for the Remote owner lifetime.
 Navigation and failed/unknown status reads retain it; visible-row reads and real chat snapshots
 update it. Removing a device/session or replacing a connection clears its cached entries.
@@ -372,6 +380,10 @@ the complete cache. Successful visible-page refresh replaces that page's members
 archives disappear instead of surviving a title-only merge; unrelated loaded pages stay present.
 The catalog reuses SettingsScrollRetention for its numeric index and offset, keyed by device and
 source/native scope. Outgoing transitions cannot overwrite the current page's retained position.
+A catalog refresh may retain the current viewport. After device or source selection changes,
+wait for visible row IDs from that selection before starting delayed page polling. The two
+live terminal sections keep their dedicated combined reader. Child status reads require live
+access at dispatch and delivery, with the same access binding and an active observer.
 Local drawer rows already use the eager ViewModel snapshot and retained drawer composition;
 no second local cache or scroll owner is introduced.
 

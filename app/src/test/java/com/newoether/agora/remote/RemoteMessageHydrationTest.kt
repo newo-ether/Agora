@@ -205,4 +205,52 @@ class RemoteMessageHydrationTest {
         assertEquals("body 2", hydration.loadMessages(owner, listOf("group")).single().text)
         assertEquals(2, reads)
     }
+
+    @Test fun hiddenThenReopenedPayloadRejectsTheEarlierReadEvenWhenOwnerAndRevisionMatch() = runTest {
+        val state = MutableStateFlow(snapshot())
+        val owner = requireNotNull(state.value.payloadOwner)
+        val gate = CompletableDeferred<RemoteConversationPage>()
+        var calls = 0
+        val hydration = RemoteMessageHydration(state, { _, _ ->
+            if (++calls == 1) gate.await() else page(listOf(native.copy(text = "current")))
+        }, { throw it })
+        val first = async { hydration.loadMessages(owner, listOf("group")) }
+        try {
+            testScheduler.runCurrent()
+            assertEquals(1, calls)
+            state.value = state.value.copy(hydrationEnabled = false)
+            hydration.resetStreaming()
+            state.value = state.value.copy(hydrationEnabled = true)
+            gate.complete(page(listOf(native.copy(text = "stale"))))
+            assertTrue(runCatching { first.await() }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+            assertNull(hydration.cachedMessage(owner, state.value.messageGroups.single()))
+            assertEquals("current", hydration.loadMessages(owner, listOf("group")).single().text)
+            hydration.resetStreaming()
+            assertEquals("current", hydration.loadMessages(owner, listOf("group")).single().text)
+            assertEquals(2, calls)
+        } finally {
+            first.cancel()
+            gate.complete(page(emptyList()))
+        }
+    }
+
+    @Test fun evictedBodiesDoNotAccumulateRevisionKeysAcrossHistoryPages() = runTest {
+        val state = MutableStateFlow(snapshot())
+        val hydration = RemoteMessageHydration(state, { _, _ -> error("Unexpected network") }, { throw it },
+            maxRecordBytes = 4096)
+        val owner = requireNotNull(state.value.payloadOwner)
+        val groups = (0 until 32).map { index ->
+            val id = "message-$index"
+            val record = native.copy(id = id, turnId = id, groupId = id, role = "user", text = "Body $index")
+            val metadata = node.copy(id = id, turnId = id, groupId = id, role = "user", textLength = record.text.length)
+            val group = projectRemoteTopology(listOf(metadata), null).single()
+            hydration.accept(owner, page(listOf(record), listOf(metadata)), listOf(group), live = false)
+            group
+        }
+        val resident = groups.count { hydration.cachedMessage(owner, it) != null }
+        assertTrue(resident in 1 until groups.size)
+        assertTrue(hydration.retainedRevisionCount in resident..(2 * resident))
+        assertTrue(hydration.retainedPayloadBytes <= 4096)
+        assertTrue(hydration.retainedRecordBytes <= 4096)
+    }
 }

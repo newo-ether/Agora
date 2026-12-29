@@ -214,3 +214,32 @@ internal data class RemoteState(
         selectedEffort?.takeIf { it in model.reasoningEfforts.orEmpty() } ?: model.defaultReasoningEffort,
         selectedServiceTier?.takeIf { tier -> model.serviceTiers.orEmpty().any { it.id == tier } }, true)
 }
+
+/** Keep native activity current while a newer local settings change is awaiting confirmation. */
+internal fun RemoteState.pageRuntime(
+    observed: RemoteRuntime?, previous: RemoteRuntime?, acceptsSettings: Boolean,
+): RemoteRuntime? {
+    if (acceptsSettings || observed == null) return observed
+    // A native estimate belongs to the exact model and tool switches that produced it.
+    val context = previous?.takeIf { it.composer != null } ?: observed
+    return observed.copy(
+        model = previous?.model ?: lastKnownModel,
+        effort = previous?.effort, serviceTier = previous?.serviceTier,
+        serviceTierKnown = previous?.serviceTierKnown == true, composer = previous?.composer,
+        contextTokens = context.contextTokens, contextWindow = context.contextWindow,
+        contextBreakdown = context.contextBreakdown,
+        permission = previous?.permission, pendingPermission = previous?.pendingPermission,
+    )
+}
+
+internal fun RemoteState.withHistoryPage(
+    page: RemoteConversationPage, nativeRuntime: RemoteRuntime?, controlReady: Boolean,
+): RemoteState = copy(
+    queued = page.queued, loading = false, failure = null,
+    session = session?.let { it.copy(title = nativeRuntime?.title ?: it.title, agents = page.agents ?: it.agents) },
+    sessions = sessions.map { current ->
+        if (current.id == session?.id && nativeRuntime?.title != null) current.copy(title = nativeRuntime.title) else current
+    },
+    runtime = nativeRuntime.takeIf { controlReady },
+    lastKnownModel = nativeRuntime?.model ?: lastKnownModel,
+)

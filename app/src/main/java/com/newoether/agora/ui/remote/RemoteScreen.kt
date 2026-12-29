@@ -201,17 +201,17 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                         LocalSettingsScrollRetentionActive provides (current && active),
                     ) { listState = rememberSettingsLazyListState() }
                 }
-                val visibleRows = remember { mutableStateMapOf<String, Boolean>() }
+                val visibleRows = remember(displayed.deviceId, displayed.confirmationPath) { mutableStateMapOf<String, Boolean>() }
                 val roots = remember(displayed.sessions, displayed.otherTerminals, displayed.selectedAdapter, displayed.devices) {
                     displayed.catalogSessions().catalogRoots()
                 }
                 // Remember the previous catalog size so a cold tab can sketch the same number of skeleton rows.
                 var lastSessionRowCount by remember(displayed.deviceId) { mutableStateOf(0) }
                 SideEffect { if (roots.isNotEmpty()) lastSessionRowCount = roots.size }
-                LaunchedEffect(current, active, displayed.deviceId, displayed.sessions) {
+                LaunchedEffect(current, active, displayed.deviceId, displayed.confirmationPath, roots) {
                     if (!current || !active) return@LaunchedEffect
                     snapshotFlow { roots.map { it.id }.filter { visibleRows[it] == true } }
-                        .collect { vm.observeSessions(page.first!!, it) }
+                        .collect { vm.observeSessions(page.first!!, it, displayed.confirmationPath) }
                 }
                 LaunchedEffect(current, active, displayed.sessionCursor, displayed.loading, displayed.loadingMore, displayed.error) {
                     if (!current || !active || displayed.sessionCursor == null ||
@@ -309,9 +309,13 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                 if ((action == "rename" && !capabilities.rename) ||
                                                     (action == "archive" && (archived || !capabilities.archive))) action = null
                                             }
-                                            DisposableEffect(session.id) { onDispose { visibleRows.remove(session.id) } }
+                                            val ownsViewport = shown.adapterId == displayed.selectedAdapter.id
+                                            DisposableEffect(session.id, ownsViewport, displayed.deviceId, displayed.confirmationPath) {
+                                                onDispose { if (ownsViewport) visibleRows.remove(session.id) }
+                                            }
                                             SettingsItem(
                                                 modifier = Modifier.testTag("remote-session-row").onGloballyPositioned { coordinates ->
+                                                    if (!ownsViewport) return@onGloballyPositioned
                                                     val bounds = coordinates.boundsInWindow()
                                                     val shown = bounds.width > 0 && bounds.height > 0
                                                     if (shown) visibleRows[session.id] = true else visibleRows.remove(session.id)

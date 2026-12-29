@@ -116,7 +116,7 @@ internal class RemoteDesktopStatusTest : RemoteViewModelFixture() {
         runCurrent()
         assertEquals(admitted, vm.state.value)
         coVerify(exactly = 1) { client.sessions(any()) }
-        coVerify(exactly = 0) { connections.markViewed(any(), any(), any()) }
+        coVerify(exactly = 0) { connections.markViewed(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.create(any(), any(), any(), any()) }
         coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)

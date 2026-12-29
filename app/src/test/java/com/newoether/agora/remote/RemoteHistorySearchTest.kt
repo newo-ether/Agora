@@ -152,4 +152,35 @@ class RemoteHistorySearchTest {
         gate.complete(Unit)
         assertEquals(listOf("evicted", "current"), results.receive().map { it.messageId })
     }
+
+    @Test fun sameOwnerReopenedDuringPaginationDoesNotReceiveTheOldFailure() = runTest {
+        val state = state()
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        var current = true
+        var failures = 0
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            remoteHistorySearch(state, state.value.owner!!, "needle",
+                loadMessages = { emptyList() },
+                loadEarlier = {
+                    entered.complete(Unit)
+                    gate.await()
+                    throw IOException("old history")
+                },
+                failed = { failures++ },
+                isCurrent = { current },
+            ).collect {}
+        }
+        try {
+            assertTrue(entered.isCompleted)
+            current = false
+            state.value = state.value.copy(hydrationRevision = 1)
+            gate.complete(Unit)
+            assertTrue(job.isCancelled)
+            assertEquals(0, failures)
+        } finally {
+            gate.complete(Unit)
+            job.cancel()
+        }
+    }
 }

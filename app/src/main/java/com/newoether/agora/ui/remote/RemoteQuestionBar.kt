@@ -37,8 +37,8 @@ internal fun RemoteConversationTools(
     val family = state.agentFamily(children)
     val ids = remember(children) { children.map { it.id } }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(active, lifecycle, owner, ids, state.verifiedSessionAccess) {
-        if (active && state.verifiedSessionAccess && ids.isNotEmpty()) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+    LaunchedEffect(active, lifecycle, owner, ids, state.verifiedSessionAccess, state.capabilities.live) {
+        if (active && state.verifiedSessionAccess && state.capabilities.live && ids.isNotEmpty()) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             vm.observeAgentStatuses(owner, ids)
         }
     }

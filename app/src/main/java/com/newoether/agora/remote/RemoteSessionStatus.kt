@@ -1,7 +1,12 @@
 package com.newoether.agora.remote
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Parent metadata includes names only. Observe the visible family without opening child threads. */
@@ -15,8 +20,9 @@ internal suspend fun watchRemoteAgentStatuses(
     val batches = ids.distinct().filter { it != snapshot.session?.id }.chunked(12)
     if (batches.isEmpty()) return
     val client = clientFor(snapshot) ?: return
-    fun current() = state.value.accessOwner == owner && state.value.verifiedSessionAccess &&
-        clientFor(state.value) === client
+    val observation = currentCoroutineContext()
+    fun current() = observation.isActive && state.value.accessOwner == owner &&
+        state.value.verifiedSessionAccess && state.value.capabilities.live && clientFor(state.value) === client
     while (current()) {
         for (batch in batches) {
             if (!current()) return
@@ -32,6 +38,7 @@ internal suspend fun watchRemoteAgentStatuses(
             val now = state.value
             val statuses = now.sessionStatuses.toMutableMap()
             for (row in incoming) {
+                if (row.id !in batch) continue
                 val key = now.sessionKey(row.id)
                 statuses[key] = reconcileRemoteSessionStatus(statuses[key], row)
             }
@@ -53,7 +60,7 @@ internal fun RemoteState.awaitingDesktopAccess(id: String): Boolean {
 
 /** Unknown reads retain confirmed presentation; an exact terminal identity can settle it. */
 internal fun RemoteState.mergeListedSessionStatuses(
-    address: String, page: RemoteSessionPage,
+    page: RemoteSessionPage,
 ): Map<String, RemoteSessionStatus> {
     val exact = page.statuses.associateBy { it.id }
     val listed = page.sessions.mapNotNull { session ->
@@ -66,6 +73,18 @@ internal fun RemoteState.mergeListedSessionStatuses(
         key to reconcileRemoteSessionStatus(old, confirmed)
     }.toMap()
     return sessionStatuses + listed
+}
+
+internal fun RemoteState.withObservedTurn(sessionId: String, runtime: RemoteRuntime?): RemoteState {
+    if (runtime == null) return this
+    val status = if (runtime.isRunning) "active" else runtime.status.takeIf { it in setOf("idle", "active", "running", "ready") }
+    if (status == null && runtime.completedTurnId == null) return this
+    val key = sessionKey(sessionId)
+    val incoming = RemoteSessionStatus(
+        sessionId, status, runtime.activeTurnId, runtime.completedTurnId,
+        requestId = runtime.question?.id, approval = runtime.question?.approval != null,
+    )
+    return copy(sessionStatuses = sessionStatuses + (key to reconcileRemoteSessionStatus(sessionStatuses[key], incoming)))
 }
 
 internal fun reconcileRemoteSessionStatus(
@@ -83,21 +102,22 @@ internal fun reconcileRemoteSessionStatus(
             old?.hasUnreadTurn == true && old.completedTurnId == item.completedTurnId))
 }
 
-internal suspend fun watchVisibleSessionPages(
-    address: String, ids: List<String>, client: FiloClient, state: MutableStateFlow<RemoteState>,
+private suspend fun watchVisibleSessionPages(
+    ids: List<String>, client: FiloClient, state: MutableStateFlow<RemoteState>,
     active: () -> Boolean, onFailure: (Exception) -> Unit,
 ) {
     while (active()) {
         // The list already supplied exact status. Refresh that same page only after the interval.
         delay(3000)
         try {
+            if (!active()) return
             val cursors = state.value.sessions.filter { it.id in ids }.map { it.listCursor }.distinct()
             for (cursor in cursors) {
                 val page = client.sessions(cursor)
                 if (!active()) return
                 state.value = state.value.copy(
                     sessions = state.value.sessions.replaceCatalogPage(cursor, page),
-                    sessionStatuses = state.value.mergeListedSessionStatuses(address, page),
+                    sessionStatuses = state.value.mergeListedSessionStatuses(page),
                 )
             }
         } catch (cancelled: CancellationException) { throw cancelled }
@@ -106,6 +126,71 @@ internal suspend fun watchVisibleSessionPages(
             onFailure(error)
             // A failed read does not erase the last confirmed presentation.
             if (error is FiloHttpException && error.status in setOf(401, 403, 404, 501)) return
+        }
+    }
+}
+
+/**
+ * The catalog owns one delayed viewport poll or one terminal-sections reader.
+ * A refresh may keep the viewport. A different selection cannot inherit its row IDs.
+ */
+internal class RemoteCatalogObserver(
+    private val scope: CoroutineScope,
+    private val state: MutableStateFlow<RemoteState>,
+    private val visible: () -> Boolean,
+    private val selection: () -> Long,
+    private val connection: (String) -> FiloClient?,
+    private val clientFor: (RemoteState) -> FiloClient?,
+    private val observeDesktop: (String) -> Unit,
+    private val report: (Exception, Boolean) -> RemoteFailure?,
+) {
+    private var job: Job? = null
+    private var viewportSelection = -1L
+    private var rows = emptyList<String>()
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+        if (viewportSelection != selection()) rows = emptyList()
+    }
+
+    fun observe(deviceId: String, source: String?, ids: List<String>) {
+        val snapshot = state.value
+        if (snapshot.deviceId != deviceId || snapshot.confirmationPath != source ||
+            snapshot.session != null || snapshot.terminalSources.size > 1) return
+        val allowed = snapshot.sessions.mapTo(hashSetOf()) { it.id }
+        val next = ids.distinct().filter { it in allowed }.take(12)
+        if (viewportSelection == selection() && next == rows && job?.isActive == true) return
+        viewportSelection = selection()
+        rows = next
+        start()
+    }
+
+    fun start() {
+        cancel()
+        val snapshot = state.value
+        if (!visible() || snapshot.session != null || snapshot.addingDevice) return
+        val id = snapshot.deviceId ?: return
+        if (snapshot.devices.none { it.id == id && it.status == RemoteDeviceStatus.CONNECTED }) return
+        val base = connection(id) ?: return
+        val selected = selection()
+        val source = snapshot.confirmationPath
+        fun current() = visible() && selected == selection() && connection(id) === base &&
+            state.value.deviceId == id && state.value.session == null && state.value.confirmationPath == source
+        if (snapshot.terminalSources.size > 1) {
+            job = scope.launch {
+                watchTerminalSections(base, state, { isActive && current() }, { report(it, false) })
+            }
+            return
+        }
+        if (!snapshot.canRead) return
+        val client = clientFor(snapshot) ?: return
+        observeDesktop(id)
+        val ids = rows.filter { id -> snapshot.sessions.any { it.id == id } }
+        if (ids.isEmpty()) return
+        job = scope.launch {
+            watchVisibleSessionPages(ids, client, state, { isActive && current() && state.value.canRead },
+                { report(it, true) })
         }
     }
 }

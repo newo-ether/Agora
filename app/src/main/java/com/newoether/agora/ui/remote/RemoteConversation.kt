@@ -194,7 +194,7 @@ internal fun RemoteConversation(
     val focusManager = LocalFocusManager.current
     val searchMessages: suspend (String, List<String>) -> List<com.newoether.agora.model.ChatMessage> =
         remember(owner, payloadOwner, state.hydrationRevision) { { _, ids -> vm.searchMessages(payloadOwner, ids) } }
-    val searchAllMessages = remember(owner, payloadOwner, vm, state.hydrationEnabled) {
+    val searchAllMessages = remember(owner, payloadOwner, vm, state.hydrationEnabled, state.hydrationRevision) {
         { query: String -> vm.searchHistory(query) }
     }
     val interaction = rememberConversationInteractionState(owner, messageState, scroll.listState, searchMessages,

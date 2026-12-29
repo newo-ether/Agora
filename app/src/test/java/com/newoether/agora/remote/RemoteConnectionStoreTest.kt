@@ -47,7 +47,7 @@ class RemoteConnectionStoreTest {
         for (generation in listOf("first", "second")) {
             store(file).remove(address)
             store(file).save(RemoteConnection("Computer", address, token, cacheId = generation))
-            store(file).markViewed(address, "session", "turn")
+            store(file).markViewed(address, generation, "session", "turn")
             assertEquals(generation, store(file).load().single().cacheId)
         }
     }
@@ -55,7 +55,7 @@ class RemoteConnectionStoreTest {
     @Test fun configuredNameEditSurvivesRestartWithoutLosingViewedHistory() = runBlocking {
         val file = File(temporary.root, "connections.json")
         store(file).save(RemoteConnection("My computer", "http://computer/", token))
-        store(file).markViewed("http://computer/", "session", "turn")
+        store(file).markViewed("http://computer/", "", "session", "turn")
         store(file).save(RemoteConnection("Work computer", "http://computer/", token), "http://computer/")
         val restored = store(file).load().single()
         assertEquals("Work computer", restored.name)
@@ -125,15 +125,32 @@ class RemoteConnectionStoreTest {
     @Test fun viewedCompletionsSurviveRestartAndCredentialEditWithoutRestoringDeletedDevices() = runBlocking {
         val file = File(temporary.root, "connections.json")
         store(file).save(RemoteConnection("Computer", "http://computer/", token))
-        store(file).markViewed("http://computer/", "session", "first")
+        store(file).markViewed("http://computer/", "", "session", "first")
         assertEquals("first", store(file).load().single().viewedTurns["session"])
         store(file).save(RemoteConnection("Renamed", "http://computer/", token), "http://computer/")
         assertEquals("first", store(file).load().single().viewedTurns["session"])
-        store(file).markViewed("http://computer/", "session", "second")
+        store(file).markViewed("http://computer/", "", "session", "second")
         assertEquals("second", store(file).load().single().viewedTurns["session"])
         assertFalse(file.readText().contains(token))
         store(file).remove("http://computer/")
-        store(file).markViewed("http://computer/", "session", "late")
+        store(file).markViewed("http://computer/", "", "session", "late")
         assertTrue(store(file).load().isEmpty())
+    }
+
+    @Test fun oldViewedReceiptCannotEnterARepairedOrReaddedConnectionAtTheSameAddress() = runBlocking {
+        val file = File(temporary.root, "connections.json")
+        val address = "http://computer/"
+        val store = store(file)
+        store.save(RemoteConnection("old", address, token))
+        store.markViewed(address, "", "session", "original")
+        store.save(RemoteConnection("edited", address, token, cacheId = "replacement"), address)
+        store.markViewed(address, "", "session", "late-before-edit")
+        assertEquals("original", store.load().single().viewedTurns["session"])
+        store.remove(address)
+        store.save(RemoteConnection("new", address, token, cacheId = "new"))
+        store.markViewed(address, "replacement", "session", "late-before-detach")
+        assertTrue(store.load().single().viewedTurns.isEmpty())
+        store.markViewed(address, "new", "session", "current")
+        assertEquals("current", store.load().single().viewedTurns["session"])
     }
 }

@@ -84,9 +84,13 @@ internal class RemoteMessageHydration(
         message.attachmentNames.sumOf { 32L + 2L * it.length } +
             32L * message.streamingTextDeltas.size + message.imageLinks.sumOf { 32L + 2L * it.length } +
         message.inlineImages.entries.sumOf { (link, image) -> 256L + 2L * (link.length + (image.attachment?.path?.length ?: 0)) }
+    internal val retainedRevisionCount: Int get() = synchronized(cacheLock) { revisions.size }
     internal val retainedRecordBytes: Long get() = synchronized(cacheLock) { recordBytes }
     internal val retainedPayloadBytes: Long get() = synchronized(cacheLock) { cache.totalWeightBytes }
+    /** Retire pending reads even when the same owner reopens before a response arrives.
+     * Completed records stay available at their original revision for the first layout. */
     fun resetStreaming() = synchronized(cacheLock) {
+        cacheOwner = cacheOwner?.let { Lease(it.owner) }
         previousRuntime = null
         deltas = RemoteStreamDeltas()
     }
@@ -145,7 +149,11 @@ internal class RemoteMessageHydration(
     private fun remember(lease: Lease, group: RemoteMessageGroup, message: ChatMessage) = synchronized(cacheLock) {
         checkOwner(lease)
         cache.put(message)
-        revisions[group.stub.id] = group.revision
+        if (cache.contains(group.stub.id)) revisions[group.stub.id] = group.revision
+        else revisions.remove(group.stub.id)
+        // The LRU evicts by weight. Sweep only when stale IDs outnumber resident entries,
+        // keeping revision metadata proportional without a whole-cache scan on every insert.
+        if (revisions.size > cache.size * 2) revisions.keys.removeAll { !cache.contains(it) }
     }
 
     private fun cachedRecords(lease: Lease, group: RemoteMessageGroup): List<RemoteMessage>? = synchronized(cacheLock) {
@@ -314,14 +322,26 @@ internal class RemoteMessageHydration(
                         val attachment = try {
                             image(owner, request)
                         } catch (cancelled: CancellationException) { throw cancelled }
-                        catch (error: Exception) { checkOwner(lease); failed(error); null }
+                        catch (error: Exception) {
+                            currentCoroutineContext().ensureActive()
+                            checkOwner(lease)
+                            if (target(owner, id)?.group?.revision != group.revision) throw CancellationException()
+                            failed(error)
+                            null
+                        }
                         inline[link] = MarkdownImage(attachment, failed = attachment == null)
                         fresh[position] = message.copy(inlineImages = inline.toMap())
                         publish()
                     }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { checkOwner(lease); failed(error); if (cached == null) send(null) }
+            catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                checkOwner(lease)
+                if (target(owner, id)?.group?.revision != group.revision) throw CancellationException()
+                failed(error)
+                if (cached == null) send(null)
+            }
         }
     }
 
