@@ -63,6 +63,29 @@ class PhoneControlWindowTest {
         window.close()
     }
 
+    @Test fun pendingLabelLayoutDoesNotHideTheStripForAnOutsideTapWithScreenshot() = runTest {
+        val window = window()
+        view.layout(0, 0, 200, 60)
+        window.beforeOperation()
+        view.requestLayout()
+        assertFalse(window.avoidGesture(640, 320))
+        window.beforeCapture()
+        frames(80)
+        assertEquals(View.VISIBLE, view.visibility)
+        assertTrue(params.alpha > 0f && params.alpha < 1f)
+        frames()
+        window.awaitCaptureHidden()
+        assertEquals(0f, params.alpha)
+        window.capture(false)
+        frames(80)
+        assertEquals(View.VISIBLE, view.visibility)
+        assertTrue(params.alpha > 0f && params.alpha < 1f)
+        window.afterOperation()
+        frames()
+        assertEquals(1f, params.alpha)
+        window.close()
+    }
+
     @Test fun coveredGestureHidesOnlyUntilFinallyWithoutChangingAlpha() = runTest {
         val window = window()
         view.layout(0, 0, 200, 60)

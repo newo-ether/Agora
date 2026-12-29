@@ -69,6 +69,7 @@ internal fun PhoneControls(
     visible: Boolean = true,
     strip: Boolean,
     stripHeight: MutableIntState,
+    displayFrame: IntSize,
     place: (Int, Int) -> Unit,
     /** False where nobody can touch the strip; it then only reports status. */
     interactive: Boolean = true,
@@ -110,14 +111,14 @@ internal fun PhoneControls(
     val label = if (questions.isNotEmpty()) stringResource(R.string.interaction_ask_user)
         else displayedAction ?: stringResource(R.string.phone_thinking)
     val reduce = motion.reduceMotion
-    BoxWithConstraints {
-        // WRAP_CONTENT supplies the available frame as a maximum. Margins belong to the
-        // window origin, never to a transparent, touch-blocking band inside the window.
-        val left = with(LocalDensity.current) { 12.dp.roundToPx() }
-        val top = with(LocalDensity.current) { 6.dp.roundToPx() }
-        val width = (constraints.maxWidth - 2 * left).coerceAtLeast(0)
-        val height = (constraints.maxHeight - 2 * top).coerceAtLeast(0)
+    Box {
+        // Android may remeasure WRAP_CONTENT against the granted frame. Screen margins
+        // belong to the display budget only, never to that already content-sized frame.
         val density = LocalDensity.current
+        val left = with(density) { 12.dp.roundToPx() }
+        val top = with(density) { 6.dp.roundToPx() }
+        val width = (displayFrame.width - 2 * left).coerceAtLeast(0)
+        val height = (displayFrame.height - 2 * top).coerceAtLeast(0)
         if (strip) {
             var position by remember(owner.epoch) { mutableStateOf(Offset.Zero) }
             var stripSize by remember { mutableStateOf(IntSize.Zero) }

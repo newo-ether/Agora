@@ -164,15 +164,18 @@ internal class PhoneUseRuntime(
                 screenTimeout.release(epoch)
             }
         },
-        action = { name, x, y, endX, endY, duration ->
-            if (virtual == null) withContext(Dispatchers.Main.immediate) {
-                val active = overlay ?: throw PhoneFailure("overlay_unavailable")
-                active.beforeGesture(x, y)
+        gesture = { name, x, y, endX, endY, duration, inject ->
+            val screen = virtual
+            val active = withContext(Dispatchers.Main.immediate) { overlay }
+            suspend fun perform() {
+                if (screen == null || active?.effectDisplayId?.let { it != Display.INVALID_DISPLAY } == true) {
+                    cursor.value = PhoneCursor(name, x, y, endX, endY, duration, SystemClock.elapsedRealtime())
+                }
+                inject()
             }
-            // Background coordinates only match the cursor once the effect draws on that display.
-            if (virtual == null || overlay?.effectDisplayId?.let { it != Display.INVALID_DISPLAY } == true) {
-                cursor.value = PhoneCursor(name, x, y, endX, endY, duration, SystemClock.elapsedRealtime())
-            }
+            if (screen == null) {
+                (active ?: throw PhoneFailure("overlay_unavailable")).gesture(x, y) { perform() }
+            } else perform()
         },
         status = { name ->
             if (name != null) withContext(Dispatchers.Main.immediate) {

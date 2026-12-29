@@ -190,18 +190,43 @@ class PhoneOverlayLifecycleTest {
         }
     }
 
-    @Test fun gestureAdmissionWaitsForWindowRemovalAndRestoresWithoutFading() = runTest(dispatcher) {
+    @Test fun coveredTapRestoresBeforeItsScreenshotAndBothFadesAreVisible() = runTest(dispatcher) {
+        control.layout(0, 0, 200, 60)
         overlay.beforeOperation()
-        val gesture = async { overlay.beforeGesture(12, 20) }
+        var injected = false
+        val gesture = async {
+            overlay.gesture(12, 20) {
+                assertEquals(View.INVISIBLE, control.visibility)
+                assertEquals(1f, params.alpha)
+                injected = true
+            }
+        }
         runCurrent()
         frames(32)
         assertFalse(gesture.isCompleted)
         frames(64)
         gesture.await()
-        assertEquals(View.INVISIBLE, control.visibility)
-        assertEquals(1f, params.alpha)
-        overlay.afterOperation()
+        assertTrue(injected)
         assertEquals(View.VISIBLE, control.visibility)
+        assertEquals(1f, params.alpha)
+        val screenshot = async {
+            overlay.capture {
+                assertEquals(0f, params.alpha)
+                assertFalse(window.touchable)
+                android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+            }
+        }
+        runCurrent()
+        frames(80)
+        assertEquals(View.VISIBLE, control.visibility)
+        assertTrue(params.alpha > 0f && params.alpha < 1f)
+        frames(160)
+        screenshot.await().recycle()
+        frames(48)
+        assertEquals(View.VISIBLE, control.visibility)
+        assertTrue(params.alpha > 0f && params.alpha < 1f)
+        overlay.afterOperation()
+        frames()
         assertEquals(1f, params.alpha)
     }
 

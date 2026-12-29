@@ -9,7 +9,12 @@ import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
@@ -149,6 +154,23 @@ internal class PhoneOverlay(
         return false
     }
 
+    /** Use the phone display even when this view has just been measured to a single capsule. */
+    @Composable
+    private fun displayFrame(): IntSize = remember(LocalConfiguration.current) {
+        val app = context.applicationContext
+        if (Build.VERSION.SDK_INT >= 30) {
+            val metrics = app.getSystemService(WindowManager::class.java).currentWindowMetrics
+            val insets = metrics.windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            IntSize(
+                metrics.bounds.width() - insets.left - insets.right,
+                metrics.bounds.height() - insets.top - insets.bottom,
+            )
+        } else {
+            val metrics = app.resources.displayMetrics
+            IntSize(metrics.widthPixels, metrics.heightPixels)
+        }
+    }
+
     /** @param effectOnPhone false when [attachEffect] will place the effect on the background screen. */
     fun show(mode: String, effectOnPhone: Boolean = true) {
         val windowContext = if (mode == "accessibility") PhoneAccessibilityService.instance
@@ -192,11 +214,13 @@ internal class PhoneOverlay(
         }
         controls.setContent { PhoneOverlayTheme(runtime.settings) {
             PhoneControls(runtime, epoch, {}, { _, _ -> }, visible = visible.value,
-                strip = true, stripHeight = stripHeight, place = { x, y -> place(controls, params, x, y) })
+                strip = true, stripHeight = stripHeight, displayFrame = displayFrame(),
+                place = { x, y -> place(controls, params, x, y) })
         } }
         card.setContent { PhoneOverlayTheme(runtime.settings) {
             PhoneControls(runtime, epoch, ::focusable, ::bounds, visible = visible.value,
-                strip = false, stripHeight = stripHeight, place = { _, y -> place(card, askParams, 0, y) })
+                strip = false, stripHeight = stripHeight, displayFrame = displayFrame(),
+                place = { _, y -> place(card, askParams, 0, y) })
         } }
         card.visibility = View.INVISIBLE
         if (!effectOnPhone) controls.visibility = View.INVISIBLE
@@ -260,7 +284,17 @@ internal class PhoneOverlay(
         window.beforeOperation()
     }
 
-    suspend fun beforeGesture(x: Int, y: Int) = withContext(Dispatchers.Main.immediate) {
+    /** Restore an occluded strip at pointer-up, before the optional post-action screenshot. */
+    suspend fun gesture(x: Int, y: Int, inject: suspend () -> Unit) {
+        try {
+            beforeGesture(x, y)
+            inject()
+        } finally {
+            withContext(NonCancellable + Dispatchers.Main.immediate) { controlWindow?.afterGesture() }
+        }
+    }
+
+    private suspend fun beforeGesture(x: Int, y: Int) = withContext(Dispatchers.Main.immediate) {
         val window = controlWindow ?: throw PhoneFailure("overlay_unavailable")
         do {
             window.awaitOperation()

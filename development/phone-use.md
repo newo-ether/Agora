@@ -200,7 +200,9 @@ otherwise):
 - Strip and question card: independent WRAP_CONTENT windows with FLAG_NOT_TOUCH_MODAL. Dragging
   moves the strip window itself. Insets, the gap between windows and the rest of the screen remain
   outside their frames. Only the card can take focus for text entry. Hide both controls on the
-  physical phone during background screen use.
+  physical phone during background screen use. Compute drag bounds and outer margins from the
+  inset-safe display, independently of WRAP_CONTENT remeasurement at the granted size. Tool
+  changes animate only the status width and label, preserving strip height and Stop size.
 
 Screen stays on through `FLAG_KEEP_SCREEN_ON` on the effect window; no WakeLock. In every mode,
 claim also temporarily writes `Settings.System.SCREEN_OFF_TIMEOUT` through the user-granted
@@ -314,11 +316,13 @@ touchability. If a read-only tool's access check must leave a blocked foreground
 Back/Home navigation enters the same operation boundary and revalidates the exact permit before input.
 A pending question takes priority over device work. Wait for the answer and suppress any exiting
 card before injection. For a gesture on the phone, let placement settle for two frames and compare
-its physical DOWN point with the strip window on screen. Only if it overlaps or the frame is
-unavailable, temporarily hide the strip without animating opacity. Wait two frames for that change,
-recheck admission, then revalidate the lease, Run and settings before injecting. Other operations
-keep the strip visible and interactive. On success, failure or cancellation the operation finally
-restores normal visibility. Closing rejects old waiters. Notification Stop remains available throughout.
+its physical DOWN point with the strip window on screen. A pending label layout still has a
+valid on-screen frame. Only if the point overlaps or the frame is empty, temporarily hide the
+strip without animating opacity. Wait two frames for that change, recheck admission, then
+revalidate the lease, Run and settings before injecting. Restore visibility in gesture cleanup
+immediately after injection, including failure or cancellation, before a post-action screenshot.
+Other operations keep the strip visible and interactive. Closing rejects old waiters.
+Notification Stop remains available throughout.
 
 Duration uses the selected application font with `fontFeatureSettings = "tnum"`, never a separate
 monospace face. Verify actual `0:00` and `1:11` shaping widths before claiming tabular support.

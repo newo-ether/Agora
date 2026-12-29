@@ -6,7 +6,11 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.unit.IntOffset
 import android.app.Application
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -59,6 +63,7 @@ class PhoneOverlayControlsTest {
         every { actionName } returns action
     }
     private val bounds = mutableMapOf<String, Rect>()
+    private var stripLimit by mutableStateOf(DpSize.Unspecified)
     private var frameWidth by mutableStateOf(360.dp)
     private var frameHeight by mutableStateOf(500.dp)
     private var direction by mutableStateOf(LayoutDirection.Ltr)
@@ -72,11 +77,29 @@ class PhoneOverlayControlsTest {
                     Box(Modifier.size(frameWidth, frameHeight)) {
                         TestPhoneControls(runtime, epoch, {}, { key, rect ->
                             if (rect == null) bounds.remove(key) else bounds[key] = rect
-                        })
+                        }, stripLimit = stripLimit)
                     }
                 }
             }
         }
+    }
+
+    @Test fun remeasuringAtTheGrantedWindowSizeNeverDeductsDisplayMarginsAgain() {
+        start()
+        val full = bounds.getValue("strip")
+        val stop = compose.onNodeWithContentDescription("Stop").fetchSemanticsNode().boundsInRoot
+        compose.runOnIdle { stripLimit = DpSize(full.width.dp, full.height.dp) }
+        compose.waitForIdle()
+        assertEquals(full, bounds.getValue("strip"))
+        assertEquals(stop, compose.onNodeWithContentDescription("Stop").fetchSemanticsNode().boundsInRoot)
+        compose.runOnIdle { action.value = "Tap" }
+        compose.waitForIdle()
+        val compact = bounds.getValue("strip")
+        assertEquals(full.height, compact.height, 0.01f)
+        assertTrue(compact.width < full.width)
+        compose.runOnIdle { stripLimit = DpSize(compact.width.dp, compact.height.dp) }
+        compose.waitForIdle()
+        assertEquals(compact, bounds.getValue("strip"))
     }
 
     @Test fun actualControlBoundsMoveAndClampOnDragAndFrameResize() {
@@ -297,14 +320,19 @@ internal fun TestPhoneControls(
     bounds: (String, Rect?) -> Unit,
     visible: Boolean = true,
     animateThinking: Boolean = true,
+    stripLimit: DpSize = DpSize.Unspecified,
 ) {
     val height = remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    Box(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
+        val displayFrame = IntSize(constraints.maxWidth, constraints.maxHeight)
         for (strip in listOf(true, false)) {
             var origin by remember { mutableStateOf(IntOffset.Zero) }
             val anchor = if (strip) AbsoluteAlignment.TopLeft else androidx.compose.ui.Alignment.TopCenter
-            Box(Modifier.align(anchor).absoluteOffset { origin }) {
-                PhoneControls(runtime, epoch, focusable, bounds, visible, strip, height,
+            val limit = if (strip && stripLimit != DpSize.Unspecified) {
+                Modifier.sizeIn(maxWidth = stripLimit.width, maxHeight = stripLimit.height)
+            } else Modifier
+            Box(Modifier.align(anchor).absoluteOffset { origin }.then(limit)) {
+                PhoneControls(runtime, epoch, focusable, bounds, visible, strip, height, displayFrame,
                     place = { x, y -> origin = IntOffset(x, y) }, animateThinking = animateThinking)
             }
         }

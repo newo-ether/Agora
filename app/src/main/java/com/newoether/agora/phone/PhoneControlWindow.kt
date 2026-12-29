@@ -41,7 +41,9 @@ internal class PhoneControlWindow(
         val origin = IntArray(2)
         view.getLocationOnScreen(origin)
         val frame = Rect(origin[0], origin[1], origin[0] + view.width, origin[1] + view.height)
-        if (view.isLaidOut && !view.isLayoutRequested && !frame.contains(x, y)) return false
+        // A label animation can request layout on every frame. The committed hit rectangle
+        // remains valid until the next layout, even while another measurement is pending.
+        if (!frame.isEmpty && !frame.contains(x, y)) return false
         avoidingGesture = true
         publish()
         return true
@@ -72,6 +74,12 @@ internal class PhoneControlWindow(
         if (closed || !operating) throw PhoneFailure("overlay_unavailable")
         operationReady.first { it }
         if (closed) throw PhoneFailure("overlay_unavailable")
+    }
+
+    fun afterGesture() {
+        if (closed || !avoidingGesture) return
+        avoidingGesture = false
+        publish()
     }
 
     fun afterOperation() {
