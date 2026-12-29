@@ -26,6 +26,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -55,12 +56,8 @@ abstract class BaseOpenAiProvider : LlmProvider {
      */
     protected open fun getExtraHeaders(config: ProviderConfig): Map<String, String> = emptyMap()
 
-    /** Credential headers; account-backed providers replace the Bearer API key. */
-    protected open suspend fun authHeaders(config: ProviderConfig): Map<String, String> =
-        if (config.apiKey.isNotBlank()) mapOf("Authorization" to "Bearer ${config.apiKey}") else emptyMap()
-
-    /** Called at most once per request on HTTP 401; true replays it with fresh [authHeaders]. */
-    protected open suspend fun reauthorize(config: ProviderConfig): Boolean = false
+    protected open fun accountHeaders(config: ProviderConfig, session: OAuthSession): Map<String, String> =
+        mapOf("Authorization" to "Bearer ${session.token}")
 
     /** Transport choice; an endpoint that only speaks Responses forces it on. */
     protected open fun usesResponsesApi(config: ProviderConfig): Boolean = config.responsesApiEnabled
@@ -124,8 +121,16 @@ abstract class BaseOpenAiProvider : LlmProvider {
     override fun generateResponse(
         messages: List<ChatMessage>,
         config: ProviderConfig
+    ): Flow<StreamEvent> = generateBound(messages, config, (this as? OAuthBackedProvider)?.tokenSource?.boundLogin())
+
+    private fun generateBound(
+        messages: List<ChatMessage>,
+        config: ProviderConfig,
+        account: OAuthTokenSource?,
     ): Flow<StreamEvent> = flow {
-        val baseUrl = config.baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
+        val baseUrl = if (account == null) config.baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
+            else account.login?.baseUrl ?: defaultBaseUrl
+        val userCa = if (account == null) config.userCa else null
         val responses = usesResponsesApi(config)
         val deepSeekSearch = !responses && config.openAiWebSearchEnabled && supportsDeepSeekSearch
         val endpointUrls = openAiEndpointCandidates(
@@ -193,9 +198,15 @@ abstract class BaseOpenAiProvider : LlmProvider {
                 return requestBodyJson to base64Files.prepare(requestBodyJson)
             }
 
-            val headers = mutableMapOf("Content-Type" to "application/json")
-            headers += authHeaders(config)
-            for ((key, value) in getExtraHeaders(config)) headers[key] = value
+            var credential = account?.requireSession()
+            val extraHeaders = getExtraHeaders(config)
+            fun requestHeaders(session: OAuthSession?): Map<String, String> = buildMap {
+                put("Content-Type", "application/json")
+                if (session != null) putAll(accountHeaders(config, session))
+                else if (config.apiKey.isNotBlank()) put("Authorization", "Bearer ${config.apiKey}")
+                putAll(extraHeaders)
+            }
+            var headers = requestHeaders(credential)
             var reauthorized = false
 
             val retries = GenerationRetryPlan(config.retries, ::retryDelayMillis)
@@ -235,6 +246,10 @@ abstract class BaseOpenAiProvider : LlmProvider {
                             "tools=${config.tools?.size ?: 0}",
                     )
                     // Opening failures still pass both transport safety and the user’s retry filter.
+                    if (account != null) {
+                        currentCoroutineContext().ensureActive()
+                        account.requireCurrent(checkNotNull(credential))
+                    }
                     val handle = try {
                         if (streamingRequest != null) {
                             HttpClient.streamPostBody(
@@ -242,10 +257,10 @@ abstract class BaseOpenAiProvider : LlmProvider {
                                 streamingRequest.body,
                                 headers,
                                 streamingRequest.diagnosticJson,
-                                userCa = config.userCa,
+                                userCa = userCa,
                             )
                         } else {
-                            HttpClient.streamPost(endpointUrl, requestBodyJson, headers, userCa = config.userCa)
+                            HttpClient.streamPost(endpointUrl, requestBodyJson, headers, userCa = userCa)
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -306,9 +321,13 @@ abstract class BaseOpenAiProvider : LlmProvider {
                             }
                         } else {
                             val errorRaw = handle.errorBody.orEmpty()
-                            if (handle.code == 401 && !reauthorized && reauthorize(config)) {
+                            val renewed = if (handle.code == 401 && !reauthorized && account != null) {
+                                account.onUnauthorized(checkNotNull(credential))
+                            } else null
+                            if (renewed != null) {
                                 reauthorized = true
-                                headers += authHeaders(config)
+                                credential = renewed
+                                headers = requestHeaders(renewed)
                                 // A token refresh is not a replay of a transient failure.
                                 attempt--
                                 retryScheduled = true

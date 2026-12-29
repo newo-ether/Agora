@@ -2,8 +2,10 @@ package com.newoether.agora.auth
 
 import android.content.Context
 import com.newoether.agora.R
-import com.newoether.agora.api.openai.OpenCodeSession
-import com.newoether.agora.api.openai.OpenCodeTokenSource
+import com.newoether.agora.api.ModelServiceUrls
+import com.newoether.agora.api.OAuthLogin
+import com.newoether.agora.api.OAuthSession
+import com.newoether.agora.api.OAuthTokenSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
@@ -53,7 +55,7 @@ class OpenCodeAccount internal constructor(
     private val send: suspend (Request) -> Pair<Int, String>,
     private val message: (Int) -> String,
     private val now: () -> Long = System::currentTimeMillis,
-) : OpenCodeTokenSource, OAuthAccount {
+) : OAuthTokenSource, OAuthAccount {
     internal constructor(
         context: Context,
         appVersion: String,
@@ -68,43 +70,51 @@ class OpenCodeAccount internal constructor(
     )
 
     private val mutex = Mutex()
+    private val browserLogin = BrowserLogin(mutex)
     @Volatile private var credential = runCatching {
         load()?.let { Json.decodeFromString<OpenCodeCredential>(it) }
     }.getOrNull()
 
-    override val signedIn get() = credential != null
+    @Volatile private var active = credential?.sessionFor(OAuthLogin(ModelServiceUrls.OPENCODE_ACCOUNT))
+    override val login get() = active?.login
+    private fun OpenCodeCredential.sessionFor(login: OAuthLogin) = OAuthSession(login, access, organization)
+
     private val observable = MutableStateFlow(snapshot())
     override val state = observable.asStateFlow()
 
     private fun snapshot() = OAuthAccountState(signedIn = signedIn, account = if (signedIn) "OpenCode Go" else null)
 
-    private fun persist(value: OpenCodeCredential?) {
+    private fun persist(value: OpenCodeCredential?, renewing: OAuthLogin? = null) {
         save(value?.let { Json.encodeToString(OpenCodeCredential.serializer(), it) })
         credential = value
+        active = value?.sessionFor(renewing ?: OAuthLogin(ModelServiceUrls.OPENCODE_ACCOUNT))
         observable.value = snapshot()
     }
 
-    override suspend fun signIn() = mutex.withLock {
-        if (signedIn) return@withLock
-        observable.value = snapshot().copy(busy = true)
-        try {
-            val authorized = authorize()
-            currentCoroutineContext().ensureActive()
-            persist(authorized)
-        } catch (_: TimeoutCancellationException) {
-            observable.value = snapshot().copy(error = message(R.string.opencode_sign_in_expired))
-            currentCoroutineContext().ensureActive()
-        } catch (e: CancellationException) {
-            observable.value = snapshot()
-            throw e
-        } catch (e: Exception) {
-            val reason = if (e is ExpiredGrant) R.string.opencode_sign_in_expired else R.string.opencode_sign_in_error
-            observable.value = snapshot().copy(error = message(reason))
-        }
-    }
+    override suspend fun signIn() = browserLogin.run(
+        begin = {
+            if (signedIn) false else {
+                observable.value = snapshot().copy(busy = true)
+                true
+            }
+        },
+        authorize = ::authorize,
+        commit = { persist(it) },
+        failed = { error ->
+            val reason = when (error) {
+                null -> null
+                is TimeoutCancellationException, is ExpiredGrant -> message(R.string.opencode_sign_in_expired)
+                else -> message(R.string.opencode_sign_in_error)
+            }
+            observable.value = snapshot().copy(error = reason)
+        },
+    )
 
     override suspend fun signOut() {
-        val old = mutex.withLock { credential.also { persist(null) } } ?: return
+        val old = mutex.withLock {
+            browserLogin.invalidate()
+            credential.also { persist(null) }
+        } ?: return
         try {
             withTimeout(5_000) {
                 send(request("oauth/revoke").post(FormBody.Builder()
@@ -120,18 +130,17 @@ class OpenCodeAccount internal constructor(
         }
     }
 
-    override suspend fun session(): OpenCodeSession? = mutex.withLock {
-        val previous = credential ?: return@withLock null
-        val active = if (now() >= previous.expiresAt - 60_000L) renew(previous) else previous
-        active?.let { OpenCodeSession(it.access, it.organization) }
+    override suspend fun session(expected: OAuthLogin?): OAuthSession? = mutex.withLock {
+        if (expected == null || login !== expected) return@withLock null
+        val previous = checkNotNull(credential)
+        if (now() >= previous.expiresAt - 60_000L) renew(previous)
+        active
     }
 
-    override suspend fun onUnauthorized(): Boolean {
-        val rejected = credential ?: return false
-        return mutex.withLock {
-            val previous = credential ?: return@withLock false
-            previous !== rejected || renew(previous) != null
-        }
+    override suspend fun onUnauthorized(rejected: OAuthSession): OAuthSession? = mutex.withLock {
+        if (login !== rejected.login) return@withLock null
+        if (active === rejected) renew(checkNotNull(credential))
+        active
     }
 
     // Do not lose a rotating refresh token when a streaming request is cancelled.
@@ -149,7 +158,7 @@ class OpenCodeAccount internal constructor(
                     return@withTimeout null
                 }
                 require(status in 200..299)
-                parseTokens(body, old.organization).also(::persist)
+                parseTokens(body, old.organization).also { persist(it, checkNotNull(login)) }
             }
         } catch (_: Exception) {
             throw IOException("Could not refresh OpenCode Go session")
@@ -181,8 +190,11 @@ class OpenCodeAccount internal constructor(
             put("device_code", deviceCode)
         }
         return withTimeout(expiresIn * 1_000L) {
-            observable.value = snapshot().copy(busy = true, userCode = code)
-            browser(trusted.toString())
+            mutex.withLock {
+                currentCoroutineContext().ensureActive()
+                observable.value = snapshot().copy(busy = true, userCode = code)
+                browser(trusted.toString())
+            }
             pollTokens(poll, wait)
         }
     }

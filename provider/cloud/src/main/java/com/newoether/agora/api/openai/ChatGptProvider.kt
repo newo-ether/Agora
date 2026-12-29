@@ -4,6 +4,8 @@ import com.newoether.agora.api.HttpClient
 import com.newoether.agora.api.ModelFetchEmptyResultException
 import com.newoether.agora.api.OAuthBackedProvider
 import com.newoether.agora.api.OAuthTokenSource
+import com.newoether.agora.api.boundLogin
+import com.newoether.agora.api.fetchModelsForLogin
 import com.newoether.agora.api.OpenAiResponseTool
 import com.newoether.agora.api.OpenAiResponsesRequest
 import com.newoether.agora.api.ProviderConfig
@@ -11,14 +13,11 @@ import com.newoether.agora.api.decodeModelFetchResponse
 import com.newoether.agora.api.requireModelFetchBody
 import com.newoether.agora.model.ThinkingProviderFamily
 import com.newoether.agora.model.ModelConstants as Constants
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import java.io.IOException
 
 /**
  * ChatGPT plan usage through Sign in with ChatGPT. The endpoint accepts only stateless, streamed
@@ -30,7 +29,7 @@ class ChatGptProvider(
 ) : BaseOpenAiProvider(), OAuthBackedProvider {
     override val name: String = Constants.PROVIDER_CHATGPT
     override val thinkingProviderFamily = ThinkingProviderFamily.OPENAI
-    override val defaultBaseUrl: String = "https://api.openai.com/v1"
+    override val defaultBaseUrl: String = com.newoether.agora.api.ModelServiceUrls.OPENAI
 
     // subscription_sharing_usage_limit_exceeded (429) must not be retried; 503 is a transient outage.
     override val retryableStatusCodes: Set<Int> = setOf(502, 503, 504)
@@ -43,12 +42,7 @@ class ChatGptProvider(
             ?.let { put("session-id", it) }
     }
 
-    override suspend fun authHeaders(config: ProviderConfig): Map<String, String> {
-        val token = tokenSource.accessToken() ?: throw IOException("Not signed in to ChatGPT")
-        return mapOf("Authorization" to "Bearer $token")
-    }
-
-    override suspend fun reauthorize(config: ProviderConfig): Boolean = tokenSource.onUnauthorized()
+    override fun bindLogin() = ChatGptProvider(tokenSource.boundLogin())
 
     override fun customizeResponsesRequest(
         request: OpenAiResponsesRequest,
@@ -59,11 +53,11 @@ class ChatGptProvider(
         apiKey: String,
         baseUrl: String?,
         userCa: com.newoether.agora.api.ProviderUserCa?,
-    ): List<String> = withContext(Dispatchers.IO) {
-        val token = tokenSource.accessToken() ?: throw IOException("Not signed in to ChatGPT")
-        val base = baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
-        val body = HttpClient.fetchModelsResponse("$base/models", mapOf("Authorization" to "Bearer $token"))
-            .requireModelFetchBody()
+    ): List<String> = tokenSource.fetchModelsForLogin { _, session ->
+        val response = HttpClient.fetchModelsResponse(
+            "${session.login.baseUrl}/models", mapOf("Authorization" to "Bearer ${session.token}"),
+        )
+        val body = response.requireModelFetchBody()
         val models = decodeModelFetchResponse { parseChatGptModels(json.parseToJsonElement(body).jsonObject) }
         models.ifEmpty { throw ModelFetchEmptyResultException() }
     }

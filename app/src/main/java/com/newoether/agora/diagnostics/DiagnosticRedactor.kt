@@ -171,7 +171,9 @@ internal object DiagnosticRedactor {
                     ),
                 )
             } else {
-                element
+                // parseToJsonElement also accepts an unquoted token as a non-string primitive.
+                // Keep the original type for numbers, booleans and null unless they match a credential.
+                if (element.content in credentialValues) JsonPrimitive(REDACTED_SECRET) else element
             }
         }
     }
@@ -275,6 +277,7 @@ internal object DiagnosticRedactor {
         "apikey",
         "xapikey",
         "xgoogapikey",
+        "xdshauthtoken",
         "cookie",
         "setcookie",
         "key",

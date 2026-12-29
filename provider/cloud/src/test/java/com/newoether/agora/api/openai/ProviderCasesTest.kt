@@ -1,6 +1,5 @@
 package com.newoether.agora.api.openai
 
-import com.newoether.agora.api.OAuthTokenSource
 import com.newoether.agora.api.StreamEvent
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.Participant
@@ -26,11 +25,6 @@ class ProviderCasesTest : OpenAiSseTestFixture() {
     ).jsonObject
     private val session = vectors.text("session")
     private val prompt = vectors.text("prompt")
-    private val tokenSource = object : OAuthTokenSource {
-        override val signedIn = true
-        override suspend fun accessToken() = "synthetic"
-        override suspend fun onUnauthorized() = false
-    }
 
     @Test
     fun everySharedCaseCompilesStreamsAndSettlesOnce() {
@@ -65,7 +59,7 @@ class ProviderCasesTest : OpenAiSseTestFixture() {
             responsesApiEnabled = protocol == "responses",
             providerFactory = { baseUrl ->
                 when (case.text("provider")) {
-                    "account" -> ChatGptProvider(tokenSource)
+                    "account" -> ChatGptProvider(FixtureOAuthSource(baseUrl, "synthetic"))
                     "relay" -> CustomOpenAiProvider("Relay", baseUrl)
                     "openai" -> OpenAiProvider()
                     else -> error(id)

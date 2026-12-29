@@ -1,6 +1,5 @@
 package com.newoether.agora.api.openai
 
-import com.newoether.agora.api.OAuthTokenSource
 import com.newoether.agora.api.StreamEvent
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageSegment
@@ -16,11 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeepSeekSearchTest : OpenAiSseTestFixture() {
-    private val account = DeepSeekAccountProvider(object : OAuthTokenSource {
-        override val signedIn = true
-        override suspend fun accessToken() = "fixture"
-        override suspend fun onUnauthorized() = false
-    })
+    private val account = DeepSeekAccountProvider(FixtureOAuthSource("https://fixture.invalid"))
     private val providers = listOf(DeepSeekProvider(), account)
     private val action = """{"index":0,"id":"s1","type":"deepseek_web_search","kind":"search","action":{"type":"search","queries":["test"]}}"""
     private val result = """{"index":0,"id":"s1","status":"completed","sources":[{"url":"https://example.com/","title":"Title"}]}"""
@@ -40,7 +35,9 @@ class DeepSeekSearchTest : OpenAiSseTestFixture() {
         lateinit var body: JsonObject
         withServer(
             terminalGraceMillis = 200L,
-            providerFactory = { provider },
+            providerFactory = { url ->
+                if (provider === account) DeepSeekAccountProvider(FixtureOAuthSource(url)) else provider
+            },
             response = { socket, _ ->
                 socket.writeSse("""{"choices":[{"index":0,"delta":{"reasoning_content":"step"}}]}""")
                 socket.writeSse("""{"choices":[{"index":0,"server_tool_event":{"type":"step_reasoning_done","step":0}}]}""")
@@ -81,7 +78,7 @@ class DeepSeekSearchTest : OpenAiSseTestFixture() {
     fun finalSnapshotAloneRestoresFailuresAndKeepsOpaqueStateOffTheCard() {
         val error = """{"index":1,"id":"s2","type":"deepseek_web_search","action":{"type":"open_page","url":"https://example.com/"},"status":"failed","error":{"code":"unavailable"}}"""
         val finalSteps = """[{"index":0,"reasoning_content":"private-step","calls":[$complete,$error]}]"""
-        withServer(terminalGraceMillis = 200L, providerFactory = { account }, response = { socket, _ ->
+        withServer(terminalGraceMillis = 200L, providerFactory = { DeepSeekAccountProvider(FixtureOAuthSource(it)) }, response = { socket, _ ->
             socket.writeSse("""{"choices":[{"index":0,"delta":{"content":"done","server_tool_calls":$finalSteps},"finish_reason":"stop"}]}""")
         }) { provider, config, _ ->
             val events = collect(provider, config.copy(

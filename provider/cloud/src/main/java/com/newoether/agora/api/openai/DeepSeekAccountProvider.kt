@@ -4,18 +4,18 @@ import com.newoether.agora.api.HttpClient
 import com.newoether.agora.api.ModelFetchEmptyResultException
 import com.newoether.agora.api.OAuthBackedProvider
 import com.newoether.agora.api.OAuthTokenSource
+import com.newoether.agora.api.OAuthSession
+import com.newoether.agora.api.boundLogin
+import com.newoether.agora.api.fetchModelsForLogin
 import com.newoether.agora.api.ProviderConfig
 import com.newoether.agora.api.decodeModelFetchResponse
 import com.newoether.agora.api.requireModelFetchBody
 import com.newoether.agora.model.ModelConstants as Constants
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import java.io.IOException
 
 /**
  * DeepSeek through a signed-in DeepSeek account (the login DeepSeek Harness uses). The token goes
@@ -28,17 +28,17 @@ class DeepSeekAccountProvider(
 ) : DeepSeekProvider(), OAuthBackedProvider {
     override val name: String = Constants.PROVIDER_DEEPSEEK_ACCOUNT
 
-    override suspend fun authHeaders(config: ProviderConfig): Map<String, String> = accountHeaders()
+    override fun bindLogin() = DeepSeekAccountProvider(tokenSource.boundLogin(), appVersion)
 
-    override suspend fun reauthorize(config: ProviderConfig): Boolean = tokenSource.onUnauthorized()
+    override fun accountHeaders(config: ProviderConfig, session: OAuthSession) = accountHeaders(session)
 
     override suspend fun fetchModels(
         apiKey: String,
         baseUrl: String?,
         userCa: com.newoether.agora.api.ProviderUserCa?,
-    ): List<String> = withContext(Dispatchers.IO) {
-        val base = baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
-        val body = HttpClient.fetchModelsResponse("$base/models", accountHeaders()).requireModelFetchBody()
+    ): List<String> = tokenSource.fetchModelsForLogin { _, session ->
+        val response = HttpClient.fetchModelsResponse("${session.login.baseUrl}/models", accountHeaders(session))
+        val body = response.requireModelFetchBody()
         val ids = decodeModelFetchResponse {
             (json.parseToJsonElement(body).jsonObject["data"] as? JsonArray).orEmpty()
                 .mapNotNull { ((it as? JsonObject)?.get("id") as? JsonPrimitive)?.contentOrNull }
@@ -46,8 +46,6 @@ class DeepSeekAccountProvider(
         ids.ifEmpty { throw ModelFetchEmptyResultException() }.sorted()
     }
 
-    private suspend fun accountHeaders(): Map<String, String> {
-        val token = tokenSource.accessToken() ?: throw IOException("Not signed in to DeepSeek")
-        return mapOf("x-dsh-auth-token" to token, "User-Agent" to "Agora/$appVersion")
-    }
+    private fun accountHeaders(session: OAuthSession) =
+        mapOf("x-dsh-auth-token" to session.token, "User-Agent" to "Agora/$appVersion")
 }

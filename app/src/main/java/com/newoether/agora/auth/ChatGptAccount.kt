@@ -1,6 +1,9 @@
 package com.newoether.agora.auth
 
 import android.content.Context
+import com.newoether.agora.api.ModelServiceUrls
+import com.newoether.agora.api.OAuthLogin
+import com.newoether.agora.api.OAuthSession
 import com.newoether.agora.api.OAuthTokenSource
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.CancellationException
@@ -56,11 +59,14 @@ internal data class ChatGptCredential(
 class ChatGptAccount internal constructor(
     context: Context,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val file: OAuthCredentialFile = OAuthCredentialFile(context.applicationContext, "chatgpt"),
+    private val authorizeBrowser: (suspend () -> ChatGptCredential)? = null,
+    private val send: suspend (Request) -> Pair<Int, String> = { executeForText(it, replayable = false) },
 ) : OAuthTokenSource, OAuthAccount {
     private val appContext = context.applicationContext
-    private val file = OAuthCredentialFile(appContext, "chatgpt")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val mutex = Mutex()
+    private val browserLogin = BrowserLogin(mutex)
 
     @Volatile
     private var record: ChatGptCredential = load()
@@ -70,21 +76,27 @@ class ChatGptAccount internal constructor(
 
     override val detailKinds: List<AccountDetail.Kind> = listOf(AccountDetail.Kind.PLAN)
 
-    override val signedIn: Boolean get() = record.signedIn
+    @Volatile override var login: OAuthLogin? = record.newLogin()
+        private set
+    private var active = record.sessionFor(login)
 
-    override suspend fun accessToken(): String? = mutex.withLock {
-        val current = record
-        if (!current.signedIn) return@withLock null
-        val token = current.accessToken
-        if (!token.isNullOrBlank() && clock() < current.expiresAt - REFRESH_MARGIN_MS) return@withLock token
-        refreshLocked(current)
+    private fun ChatGptCredential.newLogin() = if (signedIn) OAuthLogin(ModelServiceUrls.OPENAI) else null
+
+    private fun ChatGptCredential.sessionFor(login: OAuthLogin?) = login?.let { owner ->
+        accessToken?.takeIf(String::isNotBlank)?.let { OAuthSession(owner, it) }
+    }
+
+    override suspend fun session(expected: OAuthLogin?): OAuthSession? = mutex.withLock {
+        if (expected == null || login !== expected) return@withLock null
+        if (active != null && clock() < record.expiresAt - REFRESH_MARGIN_MS) return@withLock active
+        refreshLocked(record)
     }
 
     override suspend fun refreshDetails() {
         try {
             // SIWC shares consent to use a plan. Its name is optional. Renew only
             // when due, using the same serialized rotation as inference requests.
-            accessToken()
+            session()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -92,36 +104,43 @@ class ChatGptAccount internal constructor(
         }
     }
 
-    override suspend fun onUnauthorized(): Boolean = mutex.withLock {
-        val current = record
-        if (!current.signedIn) return@withLock false
-        // A concurrent request already rotated the token after this one was sent.
-        if (clock() - current.savedAt < RECENT_REFRESH_MS) return@withLock true
-        refreshLocked(current) != null
+    override suspend fun onUnauthorized(rejected: OAuthSession): OAuthSession? = mutex.withLock {
+        if (login !== rejected.login) return@withLock null
+        if (active === rejected) refreshLocked(record) else active
     }
 
-    /** Runs the whole browser flow; returns when the account is stored or the attempt failed. */
-    override suspend fun signIn() {
-        _state.update { it.copy(busy = true, error = null) }
-        try {
-            val result = authorize(record)
-            mutex.withLock { save(result) }
+    override suspend fun signIn() = browserLogin.run(
+        begin = {
+            _state.update { it.copy(busy = true, error = null) }
+            true
+        },
+        authorize = { authorizeBrowser?.invoke() ?: authorize(record) },
+        commit = {
+            save(it)
             _state.value = stateOf(record)
-        } catch (error: TimeoutCancellationException) {
-            _state.value = stateOf(record).copy(error = "Sign-in timed out")
-        } catch (error: CancellationException) {
-            _state.value = stateOf(record)
-            throw error
-        } catch (error: Exception) {
-            DebugLog.w(TAG, "sign-in failed: ${error.javaClass.simpleName}")
-            _state.value = stateOf(record).copy(error = error.message ?: error.javaClass.simpleName)
-        }
-    }
+        },
+        failed = { error ->
+            val reason = when (error) {
+                null -> null
+                is TimeoutCancellationException -> "Sign-in timed out"
+                else -> {
+                    DebugLog.w(TAG, "sign-in failed: ${error.javaClass.simpleName}")
+                    error.message ?: error.javaClass.simpleName
+                }
+            }
+            _state.value = stateOf(record).copy(error = reason)
+        },
+    )
 
-    /** Revokes the refresh token when the server publishes an endpoint, then forgets the tokens. */
+    /** Forget the local session before attempting remote revocation. */
     override suspend fun signOut() {
-        val current = mutex.withLock { record.also { save(it.signedOut()) } }
-        _state.value = stateOf(record)
+        val current = mutex.withLock {
+            browserLogin.invalidate()
+            record.also {
+                save(it.signedOut())
+                _state.value = stateOf(record)
+            }
+        }
         val refresh = current.refreshToken ?: return
         val clientId = current.clientId ?: return
         runCatching {
@@ -273,7 +292,7 @@ class ChatGptAccount internal constructor(
     }
 
     /** Must hold [mutex]. Returns the new access token, or null after the session ended. */
-    private suspend fun refreshLocked(current: ChatGptCredential): String? {
+    private suspend fun refreshLocked(current: ChatGptCredential): OAuthSession? {
         val body = FormBody.Builder()
             .add("grant_type", "refresh_token")
             .add("client_id", current.clientId.orEmpty())
@@ -289,10 +308,10 @@ class ChatGptAccount internal constructor(
             return null
         }
         val scopes = tokens.string("scope")?.split(' ')?.filter(String::isNotBlank) ?: current.scopes
-        save(current.withTokens(tokens, scopes))
+        save(current.withTokens(tokens, scopes), renewing = true)
         val refreshed = stateOf(record)
         _state.update { it.copy(details = refreshed.details, planAccessGranted = refreshed.planAccessGranted) }
-        return record.accessToken
+        return active
     }
 
     private fun ChatGptCredential.withTokens(tokens: JsonObject, scopes: List<String>): ChatGptCredential {
@@ -314,7 +333,7 @@ class ChatGptAccount internal constructor(
 
     private suspend fun tokenRequest(body: FormBody): JsonObject {
         val request = Request.Builder().url("$ISSUER/api/accounts/oauth/token").post(body).build()
-        val (code, text) = executeForText(request, replayable = false)
+        val (code, text) = send(request)
         val parsed = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
         if (code in 200..299) return parsed ?: throw OAuthException("Unreadable token response")
         val error = parsed?.string("error") ?: parsed?.get("error")?.let { (it as? JsonObject)?.string("code") }
@@ -328,9 +347,11 @@ class ChatGptAccount internal constructor(
         file.read()?.let { runCatching { json.decodeFromString(ChatGptCredential.serializer(), it) }.getOrNull() }
             ?: ChatGptCredential().also { runCatching { file.write(json.encodeToString(ChatGptCredential.serializer(), it)) } }
 
-    private fun save(next: ChatGptCredential) {
+    private fun save(next: ChatGptCredential, renewing: Boolean = false) {
         file.write(json.encodeToString(ChatGptCredential.serializer(), next))
         record = next
+        if (!renewing) login = next.newLogin()
+        active = next.sessionFor(login)
     }
 
     private fun FormBody.grantType(): String =
@@ -359,7 +380,6 @@ class ChatGptAccount internal constructor(
         const val DIRECT_SCOPE = "chatgpt.tokens.use.direct"
         const val SCOPE = "openid profile email offline_access resource.invoke $DIRECT_SCOPE"
         const val REFRESH_MARGIN_MS = 2 * 60 * 1000L
-        const val RECENT_REFRESH_MS = 10_000L
         const val SIGN_IN_TIMEOUT_MS = 10 * 60 * 1000L
         const val MAX_RESTARTS = 2
         val SESSION_ENDED_ERRORS = setOf(

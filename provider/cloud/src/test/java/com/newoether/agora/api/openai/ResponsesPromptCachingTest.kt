@@ -1,6 +1,5 @@
 package com.newoether.agora.api.openai
 
-import com.newoether.agora.api.OAuthTokenSource
 import com.newoether.agora.api.OpenAiResponsesRequest
 import com.newoether.agora.api.OpenAiResponseStreamEvent
 import com.newoether.agora.api.StreamEvent
@@ -9,11 +8,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ResponsesPromptCachingTest {
-    private val account = ChatGptProvider(object : OAuthTokenSource {
-        override val signedIn = true
-        override suspend fun accessToken() = "fixture"
-        override suspend fun onUnauthorized() = false
-    })
+    private val account = ChatGptProvider(FixtureOAuthSource("https://fixture.invalid"))
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     private fun item(role: String) = json.parseToJsonElement(
         """{"type":"message","role":"$role","content":[{"type":"input_text","text":"hello"}]}""",

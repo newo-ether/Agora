@@ -247,4 +247,19 @@ class DiagnosticRedactorTest {
         assertTrue(captured.originalLength > captured.value.length)
         assertEquals(DiagnosticCaptureStore.DEFAULT_MAX_PAYLOAD_BYTES, captured.value.length)
     }
+
+    @Test fun deepSeekAccountHeaderIsAlwaysSecretEvenWhenItIsNotABearerToken() {
+        val headers = mapOf("X-Dsh-AUTH-Token" to "synthetic-private", "X-Trace" to "public")
+        val captured = DiagnosticRedactor.captureHeaders(headers)
+        assertEquals("[REDACTED_SECRET]", captured["X-Dsh-AUTH-Token"])
+        assertEquals("public", captured["X-Trace"])
+        val values = DiagnosticRedactor.credentialValues(headers)
+        assertEquals(setOf("synthetic-private"), values)
+        assertFalse(DiagnosticRedactor.captureJson("synthetic-private", values).value.contains("synthetic-private"))
+        val json = """{"text":"synthetic-private","ok":true,"count":2,"optional":null}"""
+        assertEquals(
+            """{"text":"[REDACTED_SECRET]","ok":true,"count":2,"optional":null}""",
+            DiagnosticRedactor.captureJson(json, values).value,
+        )
+    }
 }

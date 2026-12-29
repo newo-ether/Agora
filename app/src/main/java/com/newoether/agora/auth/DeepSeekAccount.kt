@@ -2,6 +2,9 @@ package com.newoether.agora.auth
 
 import android.content.Context
 import android.os.Build
+import com.newoether.agora.api.ModelServiceUrls
+import com.newoether.agora.api.OAuthLogin
+import com.newoether.agora.api.OAuthSession
 import com.newoether.agora.api.OAuthTokenSource
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.CancellationException
@@ -11,6 +14,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
@@ -46,9 +53,13 @@ internal data class DeepSeekCredential(
 class DeepSeekAccount internal constructor(
     context: Context,
     private val appVersion: String,
+    private val file: OAuthCredentialFile = OAuthCredentialFile(context.applicationContext, "deepseek"),
+    private val authorizeBrowser: (suspend () -> DeepSeekCredential)? = null,
+    private val send: suspend (Request) -> Pair<Int, String> = { executeForText(it, followRedirects = false) },
 ) : OAuthTokenSource, OAuthAccount {
+    private val mutex = Mutex()
+    private val browserLogin = BrowserLogin(mutex)
     private val appContext = context.applicationContext
-    private val file = OAuthCredentialFile(appContext, "deepseek")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     @Volatile
@@ -66,41 +77,54 @@ class DeepSeekAccount internal constructor(
         AccountDetail.Kind.BONUS_BALANCE,
     )
 
-    override val signedIn: Boolean get() = !record.token.isNullOrBlank()
+    @Volatile private var active = record.session()
+    override val login get() = active?.login
+    private fun DeepSeekCredential.session() = token?.takeIf(String::isNotBlank)?.let {
+        OAuthSession(OAuthLogin(ModelServiceUrls.DEEPSEEK), it)
+    }
 
-    override suspend fun accessToken(): String? = record.token?.takeIf(String::isNotBlank)
+    override suspend fun session(expected: OAuthLogin?): OAuthSession? = active?.takeIf { it.login === expected }
 
-    override suspend fun onUnauthorized(): Boolean {
-        if (signedIn) {
-            details = emptyList()
+    override suspend fun onUnauthorized(rejected: OAuthSession): OAuthSession? = mutex.withLock {
+        if (active === rejected) {
             save(record.copy(token = null, account = null))
             _state.value = stateOf(record).copy(error = "DeepSeek session ended; sign in again")
         }
-        return false
+        null
     }
 
-    override suspend fun signIn() {
-        _state.update { it.copy(busy = true, error = null) }
-        try {
-            authorize()
+    override suspend fun signIn() = browserLogin.run(
+        begin = {
+            _state.update { it.copy(busy = true, error = null) }
+            true
+        },
+        authorize = { authorizeBrowser?.invoke() ?: authorize() },
+        commit = {
+            save(it)
             _state.value = stateOf(record)
-        } catch (error: TimeoutCancellationException) {
-            _state.value = stateOf(record).copy(error = "Sign-in timed out")
-        } catch (error: CancellationException) {
-            _state.value = stateOf(record)
-            throw error
-        } catch (error: Exception) {
-            DebugLog.w(TAG, "sign-in failed: ${error.javaClass.simpleName}")
-            _state.value = stateOf(record).copy(error = error.message ?: error.javaClass.simpleName)
-        }
-    }
+        },
+        failed = { error ->
+            val reason = when (error) {
+                null -> null
+                is TimeoutCancellationException -> "Sign-in timed out"
+                else -> {
+                    DebugLog.w(TAG, "sign-in failed: ${error.javaClass.simpleName}")
+                    error.message ?: error.javaClass.simpleName
+                }
+            }
+            _state.value = stateOf(record).copy(error = reason)
+        },
+    )
 
-    /** Ends the platform session, then forgets the token even when the server is unreachable. */
+    /** Forget the local session before attempting remote revocation. */
     override suspend fun signOut() {
-        val token = record.token
-        details = emptyList()
-        save(record.copy(token = null, account = null))
-        _state.value = stateOf(record)
+        val token = mutex.withLock {
+            browserLogin.invalidate()
+            record.token.also {
+                save(record.copy(token = null, account = null))
+                _state.value = stateOf(record)
+            }
+        }
         if (token.isNullOrBlank()) return
         runCatching {
             val request = Request.Builder().url("$ORIGIN/auth-api/v0/users/logout")
@@ -108,28 +132,29 @@ class DeepSeekAccount internal constructor(
                 .header(TOKEN_HEADER, token)
                 .post(ByteArray(0).toRequestBody(null))
                 .build()
-            executeForText(request)
+            send(request)
         }.onFailure { if (it is CancellationException) throw it }
     }
 
     /** Reads recharge and granted wallets the way DSH's account page does (get_user_summary). */
     override suspend fun refreshDetails() {
-        val token = record.token?.takeIf(String::isNotBlank) ?: return
+        val session = active ?: return
+        val token = session.token
         val request = Request.Builder().url("$ORIGIN/api/v0/users/get_user_summary")
             .headers(clientHeaders())
             .header(TOKEN_HEADER, token)
             .get()
             .build()
         val summary = try {
-            val (code, text) = executeForText(request)
+            val (code, text) = send(request)
             if (code == 401) {
-                if (record.token == token) onUnauthorized()
+                onUnauthorized(session)
                 return
             }
             val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
             val rootCode = (root?.get("code") as? JsonPrimitive)?.intOrNull
             if (rootCode == UNAUTHORIZED_CODE) {
-                if (record.token == token) onUnauthorized()
+                onUnauthorized(session)
                 return
             }
             val data = root?.get("data") as? JsonObject
@@ -137,7 +162,7 @@ class DeepSeekAccount internal constructor(
                 DebugLog.w(TAG, "balance query failed: HTTP $code code=$rootCode")
                 return
             }
-            data?.get("biz_data") as? JsonObject ?: return
+            data.get("biz_data") as? JsonObject ?: return
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -148,9 +173,12 @@ class DeepSeekAccount internal constructor(
             walletText(summary["normal_wallets"])?.let { AccountDetail(AccountDetail.Kind.BALANCE, it) },
             walletText(summary["bonus_wallets"])?.let { AccountDetail(AccountDetail.Kind.BONUS_BALANCE, it) },
         )
-        if (record.token != token) return
-        details = next
-        _state.update { it.copy(details = next) }
+        mutex.withLock {
+            currentCoroutineContext().ensureActive()
+            if (active !== session) return
+            details = next
+            _state.update { it.copy(details = next) }
+        }
     }
 
     /** Sums wallets per currency, e.g. "¥12.30 · $1.00"; null when the field is malformed. */
@@ -170,7 +198,7 @@ class DeepSeekAccount internal constructor(
         }
     }
 
-    private suspend fun authorize() {
+    private suspend fun authorize(): DeepSeekCredential {
         val verifier = Pkce.randomToken(48)
         val state = Pkce.randomToken()
         LoopbackCallbackServer.open(PREFERRED_PORT).use { server ->
@@ -190,7 +218,7 @@ class DeepSeekAccount internal constructor(
             val expiresInMs = ((init["expires_in"] as? JsonPrimitive)?.intOrNull ?: 600) * 1000L
             openInBrowser(appContext, authorizeUrl)
             try {
-                withTimeout(expiresInMs) {
+                return withTimeout(expiresInMs) {
                     server.await(CALLBACK_PATH) { params ->
                         val outcome = runCatching {
                             if (params["state"] != state) throw OAuthException("Sign-in state mismatch")
@@ -199,10 +227,10 @@ class DeepSeekAccount internal constructor(
                             exchange(code, verifier, redirectUri)
                         }
                         val reply = outcome.fold(
-                            onSuccess = { CallbackReply.Redirect(it) },
+                            onSuccess = { CallbackReply.Redirect(it.second) },
                             onFailure = { CallbackReply.Page("Sign-in failed", it.message ?: "Unknown error") },
                         )
-                        outcome to reply
+                        outcome.map { it.first } to reply
                     }.getOrThrow()
                 }
             } catch (error: Exception) {
@@ -222,8 +250,8 @@ class DeepSeekAccount internal constructor(
         }
     }
 
-    /** Stores the token and returns the platform completion page for the browser. */
-    private suspend fun exchange(code: String, verifier: String, redirectUri: String): String {
+    /** Returns the pending token and the platform completion page for the browser. */
+    private suspend fun exchange(code: String, verifier: String, redirectUri: String): Pair<DeepSeekCredential, String> {
         val result = platform("auth_exchange", buildJsonObject {
             put("code", code)
             put("code_verifier", verifier)
@@ -236,8 +264,8 @@ class DeepSeekAccount internal constructor(
             ?: throw OAuthException("DeepSeek returned no usable token")
         val completion = result.string("authorized_url")?.takeIf { platformUrl(it, "/dsh/authorized") }
             ?: throw OAuthException("DeepSeek returned an unexpected completion page")
-        save(record.copy(token = token, account = accountLabel(result["user"])))
-        return completion.toHttpUrlOrNull()!!.newBuilder().setQueryParameter("login_source", "web").build().toString()
+        val next = record.copy(token = token, account = accountLabel(result["user"]))
+        return next to completion.toHttpUrlOrNull()!!.newBuilder().setQueryParameter("login_source", "web").build().toString()
     }
 
     private suspend fun platform(method: String, body: JsonObject): JsonObject {
@@ -245,7 +273,7 @@ class DeepSeekAccount internal constructor(
             .headers(clientHeaders())
             .post(body.toString().toRequestBody(JSON_TYPE))
             .build()
-        val (code, text) = executeForText(request)
+        val (code, text) = send(request)
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
         if (code !in 200..299 || root == null) throw OAuthException("DeepSeek sign-in failed (HTTP $code)")
         val data = root["data"] as? JsonObject
@@ -254,7 +282,7 @@ class DeepSeekAccount internal constructor(
             val message = (data?.get("biz_msg") as? JsonPrimitive)?.content ?: root.string("msg")
             throw OAuthException(message?.takeIf(String::isNotBlank) ?: "DeepSeek sign-in was rejected")
         }
-        return data?.get("biz_data") as? JsonObject ?: throw OAuthException("DeepSeek sign-in response is empty")
+        return data.get("biz_data") as? JsonObject ?: throw OAuthException("DeepSeek sign-in response is empty")
     }
 
     private fun clientHeaders(): okhttp3.Headers = okhttp3.Headers.Builder()
@@ -285,10 +313,11 @@ class DeepSeekAccount internal constructor(
         file.read()?.let { runCatching { json.decodeFromString(DeepSeekCredential.serializer(), it) }.getOrNull() }
             ?: DeepSeekCredential().also { runCatching { file.write(json.encodeToString(DeepSeekCredential.serializer(), it)) } }
 
-    @Synchronized
     private fun save(next: DeepSeekCredential) {
         file.write(json.encodeToString(DeepSeekCredential.serializer(), next))
         record = next
+        active = next.session()
+        details = emptyList()
     }
 
     private fun stateOf(credential: DeepSeekCredential) = OAuthAccountState(

@@ -79,12 +79,13 @@ class OpenCodeAccountTest {
         val account = f.account()
         account.signIn()
         f.replies += 503 to "private response"
-        val failure = runCatching { account.onUnauthorized() }.exceptionOrNull()
+        val rejected = checkNotNull(account.session())
+        val failure = runCatching { account.onUnauthorized(rejected) }.exceptionOrNull()
         assertTrue(failure is java.io.IOException)
         assertFalse(failure.toString().contains("private response"))
         assertTrue(f.account().signedIn)
         f.replies += 400 to """{"error":"invalid_grant"}"""
-        assertFalse(account.onUnauthorized())
+        assertNull(account.onUnauthorized(rejected))
         assertFalse(account.signedIn)
         assertNull(f.stored)
         assertEquals(R.string.opencode_sign_in_expired.toString(), account.state.value.error)
@@ -107,5 +108,44 @@ class OpenCodeAccountTest {
         assertEquals(OAuthAccountState(), account.state.value)
         assertNull(f.stored)
         assertEquals(3, f.requests.size)
+    }
+
+    @Test fun duplicateUnauthorizedAndSameAccountReentryKeepDistinctOwnership() = runTest {
+        val f = Fixture()
+        val account = f.account()
+        f.replies += 200 to grant
+        f.replies += 200 to authorized
+        account.signIn()
+        val sent = checkNotNull(account.session())
+        f.replies += 200 to authorized
+        val renewed = checkNotNull(account.onUnauthorized(sent))
+        assertTrue(sent !== renewed && sent.login === renewed.login)
+        assertTrue(renewed === account.onUnauthorized(sent))
+        f.replies += 200 to "{}"
+        account.signOut()
+        f.replies += 200 to grant
+        f.replies += 200 to authorized
+        account.signIn()
+        assertTrue(sent.login !== account.login)
+        assertNull(account.session(sent.login))
+        assertNull(account.onUnauthorized(renewed))
+        assertEquals("sample", account.session()?.token)
+        assertEquals(6, f.requests.size)
+    }
+
+    @Test fun signingOutDuringDevicePollingPreventsLateGrantAcceptance() = runTest {
+        val f = Fixture()
+        val account = f.account()
+        f.replies += 200 to grant
+        f.replies += 200 to authorized
+        val job = launch { account.signIn() }
+        testScheduler.runCurrent()
+        assertEquals("TEST-CODE", account.state.value.userCode)
+        account.signOut()
+        job.join()
+        assertTrue(job.isCancelled)
+        assertEquals(OAuthAccountState(), account.state.value)
+        assertNull(f.stored)
+        assertEquals(1, f.requests.size)
     }
 }

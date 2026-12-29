@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import com.newoether.agora.api.GenerationError
 import com.newoether.agora.api.LlmProvider
-import com.newoether.agora.api.OAuthTokenSource
 import com.newoether.agora.api.ProviderConfig
 import com.newoether.agora.api.StreamEvent
 import com.newoether.agora.api.ToolDefinition
@@ -477,11 +476,7 @@ class OpenAiCompatibleGenerationParameterForwardingTest {
     }
 
     @Test fun sevenAccountAstraCallsSendSevenKeyedRequests() = withServer { server ->
-        val provider = ChatGptProvider(object : OAuthTokenSource {
-            override val signedIn = true
-            override suspend fun accessToken() = "fixture"
-            override suspend fun onUnauthorized() = false
-        })
+        val provider = ChatGptProvider(FixtureOAuthSource(server.baseUrl))
         val config = config(server, "gpt-6.3-astra").copy(
             systemPrompt = "Reusable guidance",
             promptCacheKey = "conversation",

@@ -115,7 +115,8 @@ object HttpClient {
     private val JSON = "application/json; charset=utf-8".toMediaType()
 
     // Header names that carry secret credentials across the providers.
-    private val CREDENTIAL_HEADERS = setOf("authorization", "x-api-key", "x-goog-api-key", "api-key")
+    private const val DSH_TOKEN = "x-dsh-auth-token"
+    private val CREDENTIAL_HEADERS = setOf("authorization", "x-api-key", "x-goog-api-key", "api-key", DSH_TOKEN)
 
     /** True for loopback / RFC-1918 / link-local hosts, bare LAN hostnames
      *  (e.g. "ollama", "nas.local"), and Tailscale tailnet addresses. Public FQDNs like
@@ -290,10 +291,14 @@ object HttpClient {
         .proxyAuthenticator(proxyAuthenticator)
         .build()
 
-    private fun Request.isGoInference() =
-        url.host == "opencode.ai" && url.encodedPath.startsWith("/inference/go/v1/")
+    private fun String.withoutDshToken(token: String?) =
+        if (token.isNullOrBlank()) this else replace(token, "[REDACTED_SECRET]")
 
-    private val goCalls by lazy { providerCalls.newBuilder().followRedirects(false).build() }
+    // OkHttp does not strip the DSH credential header on a cross-origin redirect.
+    private fun Request.requiresFixedEndpoint() =
+        header(DSH_TOKEN) != null || url.host == "opencode.ai" && url.encodedPath.startsWith("/inference/go/v1/")
+
+    private val fixedEndpointCalls by lazy { providerCalls.newBuilder().followRedirects(false).build() }
     private val providerCalls by lazy { client.newBuilder().retryOnConnectionFailure(false).build() }
 
     /** Every currently-live streaming handle in the process. Per-conversation scopes additionally
@@ -309,6 +314,7 @@ object HttpClient {
         private val diagnosticContext: DiagnosticRequestContext?,
         private val maxLineBytes: Long? = null,
         private val maxErrorBytes: Long? = null,
+        private val dshToken: String? = null,
     ) : com.newoether.agora.viewmodel.GenerationCancelHandle {
         private val response = AtomicReference<okhttp3.Response?>(null)
         private val cancelled = AtomicBoolean(false)
@@ -330,7 +336,7 @@ object HttpClient {
                     trace?.recordResponseBody(
                         context = diagnosticContext,
                         code = openedResponse.code,
-                        body = body,
+                        body = body.withoutDshToken(dshToken),
                     )
                 }
                 body
@@ -372,7 +378,7 @@ object HttpClient {
                 trace?.recordWireLine(
                     context = diagnosticContext,
                     lineNumber = wireLineNumber.incrementAndGet(),
-                    line = line,
+                    line = line.withoutDshToken(dshToken),
                 )
                 if (firstLineObserved.compareAndSet(false, true)) {
                     trace?.mark("first_wire_line", "chars=${line.length}")
@@ -465,12 +471,13 @@ object HttpClient {
         guardCleartextCredentials(url, headers)
         val trace = boundRequestTrace()
         val diagnosticContext = trace?.beginHttpExchange()
+        val dshToken = if (trace == null) null else headers.entries.firstOrNull { it.key.equals(DSH_TOKEN, true) }?.value
         trace?.recordRequest(
             context = diagnosticContext,
             method = "POST",
             url = url,
-            headers = headers,
-            body = diagnosticBody ?: "{\"streaming_body\":true}",
+            headers = if (dshToken == null) headers else headers.mapValues { it.value.withoutDshToken(dshToken) },
+            body = diagnosticBody?.withoutDshToken(dshToken) ?: "{\"streaming_body\":true}",
         )
         val requestBuilder = Request.Builder().url(url).post(body)
         headers.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
@@ -479,11 +486,11 @@ object HttpClient {
             .build()
         val factory = when {
             callClient !== providerCalls -> callClient
-            request.isGoInference() -> goCalls.forProvider(request.url, userCa)
+            request.requiresFixedEndpoint() -> fixedEndpointCalls.forProvider(request.url, userCa)
             else -> providerCalls.forProvider(request.url, userCa)
         }
         val call = factory.newCall(request)
-        val handle = StreamHandle(call, scope, trace, diagnosticContext, maxLineBytes, maxErrorBytes)
+        val handle = StreamHandle(call, scope, trace, diagnosticContext, maxLineBytes, maxErrorBytes, dshToken)
         // Register before execute(): Stop must be able to cancel DNS, connect, TLS, request upload,
         // and response-header wait rather than only an already-open response body.
         if (scope != null) scope.register(handle)
@@ -553,7 +560,7 @@ object HttpClient {
             require(timeoutMillis > 0L)
             client.newBuilder().readTimeout(timeoutMillis, TimeUnit.MILLISECONDS).build()
         } ?: client
-        val transport = if (request.isGoInference()) goCalls else callClient
+        val transport = if (request.requiresFixedEndpoint()) fixedEndpointCalls else callClient
         return transport.forProvider(request.url, userCa).executeWithNetworkRetry(
             request, replaySafe = replaySafe, callTimeoutMillis = callTimeoutMillis, read = read,
         )
@@ -572,7 +579,7 @@ object HttpClient {
         val requestBuilder = Request.Builder().url(url).post(body)
         headers.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
         return executeBuffered(requestBuilder.build(), callTimeoutMillis, readTimeoutMillis, replaySafe) {
-            if (it.isSuccessful) it.body?.string()
+            if (it.isSuccessful) it.body.string()
             else {
                 DebugLog.e("HttpClient", "POST failed status=${it.code}")
                 null
@@ -603,7 +610,7 @@ object HttpClient {
         headers.forEach { (key, value) -> requestBuilder.addHeader(key, value) }
         return executeBuffered(requestBuilder.build(), callTimeoutMillis, readTimeoutMillis, replaySafe, userCa) { response ->
             val responseBody = response.body
-            val text = if (responseBody == null) "" else if (maxResponseBytes == null) responseBody.string() else {
+            val text = if (maxResponseBytes == null) responseBody.string() else {
                 val limit = if (response.isSuccessful) maxResponseBytes else minOf(maxResponseBytes, 64L * 1024L)
                 val source = responseBody.source()
                 if (source.request(limit + 1L)) throw IOException("Image API response exceeds its byte bound")
@@ -649,7 +656,7 @@ object HttpClient {
         return executeBuffered(requestBuilder.build(), null) { response ->
             TextResponse(
                 code = response.code,
-                body = response.body?.string().orEmpty(),
+                body = response.body.string(),
                 isSuccessful = response.isSuccessful,
             )
         }
@@ -687,7 +694,7 @@ object HttpClient {
         headers.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
         return executeBuffered(requestBuilder.build(), callTimeoutMillis, readTimeoutMillis) {
             if (!it.isSuccessful) return@executeBuffered null
-            val body = it.body ?: return@executeBuffered null
+            val body = it.body
             val contentLength = body.contentLength().takeIf { length -> length > 0L } ?: 0L
             if (maxBytes != null && contentLength > maxBytes) {
                 throw IOException("Image download exceeds its byte bound")

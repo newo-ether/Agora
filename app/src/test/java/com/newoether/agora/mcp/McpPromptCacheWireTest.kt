@@ -1,5 +1,7 @@
 package com.newoether.agora.mcp
 
+import com.newoether.agora.api.OAuthLogin
+import com.newoether.agora.api.OAuthSession
 import com.newoether.agora.tool.McpAccess
 import com.newoether.agora.api.LlmProvider
 import com.newoether.agora.api.OAuthTokenSource
@@ -375,7 +377,7 @@ class McpPromptCacheWireTest {
         transport: Transport,
         config: ProviderConfig,
         history: List<ChatMessage>,
-        provider: LlmProvider = transport.provider(),
+        provider: LlmProvider = transport.provider(server.baseUrl),
         expectedSession: String? = if (transport == Transport.ACCOUNT) CACHE_KEY else null,
     ): ByteArray {
         val definitions = mcp.definitions(context)
@@ -559,12 +561,13 @@ class McpPromptCacheWireTest {
         GEMINI("gemini-2.5-flash", "contents"),
         OLLAMA("qwen3:8b", "messages");
 
-        fun provider(): LlmProvider = when (this) {
+        fun provider(baseUrl: String): LlmProvider = when (this) {
             CHAT, RESPONSES -> OpenAiProvider()
             ACCOUNT -> ChatGptProvider(object : OAuthTokenSource {
-                override val signedIn = true
-                override suspend fun accessToken() = "local-fixture"
-                override suspend fun onUnauthorized() = false
+                override val login = OAuthLogin(baseUrl)
+                private val active = OAuthSession(login, "local-fixture")
+                override suspend fun session(expected: OAuthLogin?) = active.takeIf { it.login === expected }
+                override suspend fun onUnauthorized(rejected: OAuthSession): OAuthSession? = null
             })
             ANTHROPIC -> AnthropicProvider()
             GEMINI -> GeminiProvider()

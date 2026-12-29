@@ -88,6 +88,31 @@ class HttpClientRequestTraceTest {
     }
 
     @Test
+    fun deepSeekCredentialCannotReachCallbacksEvenWhenEchoedByTheEndpoint() = runTest {
+        val recorded = RecordedCallbacks()
+        val trace = recorded.trace(DiagnosticRequestContext(requestId = "request-id", requestKind = "chat"))
+        val secret = "private-fixture"
+        HttpClient.withStreamScope(null, trace) {
+            val handle = HttpClient.streamPost(
+                url = FIXTURE_URL, jsonBody = secret,
+                headers = mapOf("X-DSH-AUTH-TOKEN" to secret),
+                scope = null, callClient = fixtureCalls("data: $secret\n$secret", 401),
+            )
+            try {
+                assertEquals("data: $secret", handle.readLine())
+                assertEquals(secret, handle.errorBody)
+            } finally {
+                handle.close()
+            }
+        }
+        val captured = recorded.requests.single()
+        assertEquals("[REDACTED_SECRET]", captured.headers["X-DSH-AUTH-TOKEN"])
+        assertEquals("[REDACTED_SECRET]", captured.body)
+        assertEquals("data: [REDACTED_SECRET]", recorded.lines.single().third)
+        assertEquals("[REDACTED_SECRET]", recorded.responses.single().third)
+    }
+
+    @Test
     fun overlappingStreamsKeepCapturedExchangeContexts() = runTest {
         val recorded = RecordedCallbacks()
         val base = DiagnosticRequestContext(requestId = "request-id", requestKind = "chat")

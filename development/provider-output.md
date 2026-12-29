@@ -96,6 +96,25 @@ restricted choices. Offering `ultrafast` for a model does not establish account 
 warns that permission may be required. Chat Completions omits this Responses-only field. The
 ordinary Provider owns request serialization; UI visibility must not create a second request path.
 
+### Built-in account requests
+
+Bind the admitted provider to the current login before dispatching generation or model
+discovery. A new sign-in always has a new identity, even when the returned subject, display
+name and token are unchanged. A rotating credential keeps its login and replaces its own
+revision. On HTTP 401, use the revision sent by that request. Reuse a concurrent rotation
+within the same login and reject work from a superseded login. Sign-out also invalidates
+an unfinished browser attempt. A late callback cannot publish credentials or account details.
+
+ChatGPT Account, DeepSeek Account and OpenCode Account use the service address selected
+by the account owner. Imported base URLs, API keys and custom certificates do not override
+that destination. DeepSeek account requests carry a private `x-dsh-auth-token` header.
+Mask it in diagnostics and reject redirects for both model discovery and inference.
+API key providers retain their own endpoint, trust and proxy settings.
+
+Exercise these boundaries with `OAuthLoginOwnershipTest`, `OpenCodeAccountTest`,
+`OAuthTransportTest`, `OpenCodeAccountProviderTest`, `HttpClientRequestTraceTest`
+and `DiagnosticRedactorTest`. Use synthetic credentials and loopback endpoints only.
+
 ### OpenAI, ChatGPT Account and custom OpenAI prompt caching
 
 Ordinary requests use the conversation ID as `prompt_cache_key` across turns and tool rounds.

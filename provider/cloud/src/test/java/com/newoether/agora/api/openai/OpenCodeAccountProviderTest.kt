@@ -1,5 +1,9 @@
 package com.newoether.agora.api.openai
 
+import com.newoether.agora.api.ModelServiceUrls
+import com.newoether.agora.api.OAuthTokenSource
+import com.newoether.agora.api.OAuthSession
+import com.newoether.agora.api.OAuthLogin
 import com.newoether.agora.api.HttpClient
 import com.newoether.agora.api.ModelFetchHttpException
 import com.newoether.agora.api.ProviderConfig
@@ -10,11 +14,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OpenCodeAccountProviderTest {
-    private class Tokens : OpenCodeTokenSource {
+    private class Tokens : OAuthTokenSource {
         var rotations = 0
-        override val signedIn = true
-        override suspend fun session() = OpenCodeSession("token-$rotations", "org-test")
-        override suspend fun onUnauthorized(): Boolean { rotations++; return true }
+        private var active = freshLogin()
+        private fun freshLogin() = OAuthSession(OAuthLogin(ModelServiceUrls.OPENCODE_ACCOUNT), "token-0", "org-test")
+        override val login get() = active.login
+        fun signInAgain() { active = freshLogin() }
+        override suspend fun session(expected: OAuthLogin?) = active.takeIf { it.login === expected }
+        override suspend fun onUnauthorized(rejected: OAuthSession): OAuthSession? {
+            if (rejected.login !== login) return null
+            if (rejected === active) active = OAuthSession(login, "token-${++rotations}", "org-test")
+            return active
+        }
+    }
+
+    @Test fun catalogResponseCannotRefreshOrPublishAfterSameAccountSignsInAgain() = runBlocking {
+        for (status in listOf(200, 401)) {
+            val tokens = Tokens()
+            var calls = 0
+            val bound = OpenCodeAccountProvider(tokens, "test") { _, _ ->
+                calls++
+                tokens.signInAgain()
+                HttpClient.TextResponse(status, """{"data":[{"id":"old","type":"chat"}]}""", status == 200)
+            }.bindLogin()
+            assertTrue(bound.loginCurrent)
+            val failure = runCatching { bound.fetchModels("", null) }.exceptionOrNull()
+            assertTrue(failure is java.io.IOException)
+            assertFalse(bound.loginCurrent)
+            assertEquals(0, tokens.rotations)
+            assertEquals(1, calls)
+        }
     }
 
     @Test fun pinsGoRequestsAndFiltersCatalogAfterOneRefresh() = runBlocking {

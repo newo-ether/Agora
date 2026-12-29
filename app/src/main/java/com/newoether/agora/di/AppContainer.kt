@@ -238,30 +238,16 @@ class AppContainer(
         else -> null
     }
 
-    /**
-     * Runs a sign-in or sign-out on the app scope, so leaving the settings page while the browser
-     * is open does not cancel the loopback wait, then syncs the Provider's model catalog.
-     */
+    private val accountActions = com.newoether.agora.auth.AccountActions(appScope) {
+        providerRegistry.refreshAccountProvider(it)
+    }
+
     fun launchAccountAction(providerName: String, signIn: Boolean) {
-        val account = oauthAccount(providerName) ?: return
-        accountJobs[providerName]?.cancel()
-        accountJobs[providerName] = appScope.launch {
-            try {
-                if (signIn) account.signIn() else account.signOut()
-            } finally {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                    providerRegistry.refreshAccountProvider(providerName)
-                }
-            }
-        }
+        accountActions.launch(providerName, oauthAccount(providerName) ?: return, signIn)
     }
 
-    /** Abandons a pending browser sign-in; the account keeps its previous state. */
-    fun cancelAccountAction(providerName: String) {
-        accountJobs.remove(providerName)?.cancel()
-    }
+    fun cancelAccountAction(providerName: String) = accountActions.cancel(providerName)
 
-    private val accountJobs = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Job>()
 
     val providerRegistry: ProviderRegistry by lazy {
         ProviderRegistry(
