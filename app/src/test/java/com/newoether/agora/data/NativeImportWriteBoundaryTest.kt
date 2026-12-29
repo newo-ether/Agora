@@ -13,6 +13,8 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
@@ -83,6 +85,82 @@ class NativeImportWriteBoundaryTest {
         assertNull(db.chatDao().getConversation("imported"))
         assertNull(db.chatDao().getRun("run"))
         assertNoPreparedFiles()
+    }
+
+    private fun stageImage(path: java.io.File): NativeConversationMediaRestorer.RestoredMedia {
+        path.writeText("imported bytes")
+        val file = NativeConversationMediaRestorer.RestoredMediaFile(path.absolutePath, path.toURI().toString())
+        return NativeConversationMediaRestorer.RestoredMedia(
+            mapOf("media/image" to file), emptyMap(), emptyMap(), listOf(path),
+        )
+    }
+
+    @Test fun postCommitSchedulingAndProgressFailuresKeepReferencedMedia() = runBlocking {
+        for (stage in listOf("schedule", "progress", "cancel")) {
+            val path = java.io.File.createTempFile("imported-", ".img", context.filesDir)
+            val restored = stageImage(path)
+            try {
+                val failure = runCatching {
+                    import(entries(image = "media/image") {}, restored = restored,
+                        schedule = {
+                            assertFalse(db.inTransaction())
+                            if (stage == "schedule") error("schedule")
+                        },
+                        onProgress = { fraction ->
+                            if (fraction == 1f) {
+                                if (stage == "cancel") throw CancellationException("cancel")
+                                error("progress")
+                            }
+                        })
+                }.exceptionOrNull()
+                restored.discard()
+                assertEquals(stage, failure?.message)
+                assertEquals(listOf(path.absolutePath), db.chatDao().getMessage("message")?.images)
+                assertEquals("imported bytes", path.readText())
+                assertTrue(db.maintenanceDebtDao().hasDebt())
+                assertNoPreparedFiles()
+            } finally {
+                path.delete()
+            }
+        }
+    }
+
+    @Test fun cancelledCallerDuringBatchRollsBackAndReleasesOnlyThatImportsFiles() = runBlocking {
+        val target = java.io.File.createTempFile("cancelled-", ".img", context.filesDir)
+        val other = java.io.File.createTempFile("other-", ".img", context.filesDir)
+        val restored = stageImage(target)
+        val separate = stageImage(other)
+        var cancelledAtBatch = false
+        try {
+            val importing = async {
+                val caller = currentCoroutineContext().job
+                try {
+                    import(entries(130, image = "media/image") {}, restored = restored,
+                        schedule = { error("Cancelled import scheduled maintenance") },
+                        onProgress = { fraction ->
+                            if (fraction > 0.45f && fraction < 1f) {
+                                cancelledAtBatch = true
+                                caller.cancel()
+                            }
+                        })
+                } finally {
+                    restored.discard()
+                }
+            }
+            importing.join()
+            assertTrue(cancelledAtBatch)
+            assertTrue(importing.isCancelled)
+            assertNotNull(db.chatDao().getConversation("original"))
+            assertNull(db.chatDao().getConversation("imported"))
+            assertNull(db.chatDao().getMessage("message"))
+            assertFalse(target.exists())
+            assertEquals("imported bytes", other.readText())
+            assertFalse(db.maintenanceDebtDao().hasDebt())
+            assertNoPreparedFiles()
+        } finally {
+            target.delete()
+            separate.discard()
+        }
     }
 
     @Test fun cancelledPreparationNeverCommitsAndDropsTransientObjects() = runBlocking {
@@ -179,19 +257,25 @@ class NativeImportWriteBoundaryTest {
         assertNoPreparedFiles()
     }
 
-    private suspend fun import(entries: NativeGraphEntrySource, strategy: DataImporter.ImportStrategy = DataImporter.ImportStrategy.REPLACE) {
+    private suspend fun import(
+        entries: NativeGraphEntrySource,
+        strategy: DataImporter.ImportStrategy = DataImporter.ImportStrategy.REPLACE,
+        restored: NativeConversationMediaRestorer.RestoredMedia = media,
+        schedule: () -> Unit = {},
+        onProgress: (Float) -> Unit = {},
+    ) {
         val importer = NativeConversationGraphImporter(db, db.chatDao(), json,
-            NativeConversationMediaRestorer(context, json), scheduleMaintenance = {})
+            NativeConversationMediaRestorer(context, json), scheduleMaintenance = schedule)
         NativeConversationGraphSource.open(entries, 4, context.cacheDir).use { graph ->
             val headers = graph.open().use {
-                importer.readConversationGraphHeaders(it, strategy, media) { id -> id }
+                importer.readConversationGraphHeaders(it, strategy, restored) { id -> id }
             }
-            importer.importConversationGraph(graph, strategy, headers, media, 4,
-                semanticModelSnapshot("", emptyList()))
+            importer.importConversationGraph(graph, strategy, headers, restored, 4,
+                semanticModelSnapshot("", emptyList()), onProgress)
         }
     }
 
-    private fun entries(count: Int = 1, onOpen: () -> Unit): NativeGraphEntrySource {
+    private fun entries(count: Int = 1, image: String? = null, onOpen: () -> Unit): NativeGraphEntrySource {
         val payload = NativeConversationPayload(
             conversations = listOf(NativeExportChatEntity("imported", "Imported", 1)),
             runs = listOf(NativeExportRunEntity("run", "imported", startedAt = 1,
@@ -199,6 +283,7 @@ class NativeImportWriteBoundaryTest {
             messages = (0 until count).map { index ->
                 NativeExportMessageEntity(if (index == 0) "message" else "message-$index",
                     "imported", text = "payload", participant = "USER", timestamp = index.toLong() + 1,
+                    images = if (index == 0) listOfNotNull(image) else emptyList(),
                     runId = "run", runSequence = index.toLong())
             },
             loops = emptyList(),

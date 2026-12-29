@@ -34,12 +34,23 @@ internal class NativeConversationMediaRestorer(
         val uri: String,
     )
 
-    data class RestoredMedia(
+    class RestoredMedia(
         val archiveFiles: Map<String, RestoredMediaFile>,
         val legacyImagesByMessage: Map<String, Map<Int, String>>,
         val legacyVideosByMessage: Map<String, Map<Int, String>>,
         val createdFiles: List<File>,
-    )
+    ) {
+        // Only this import's staging scope may discard these newly allocated paths.
+        private var adopted = false
+
+        fun adopt() {
+            adopted = true
+        }
+
+        fun discard() {
+            if (!adopted) createdFiles.forEach { runCatching { it.delete() } }
+        }
+    }
 
     fun restoreConversationMedia(archive: NativeBackupArchive): RestoredMedia {
         val archiveFiles = mutableMapOf<String, RestoredMediaFile>()
@@ -71,8 +82,9 @@ internal class NativeConversationMediaRestorer(
                 }
                 val target = File(targetDir, "$prefix${UUID.randomUUID()}.$extension")
                 // An empty attachment is exported as a normal entry, so it is restored as one.
+                check(target.createNewFile()) { "Import media destination already exists" }
                 createdFiles += target
-                archive.copyTo(path, target) ?: return null
+                checkNotNull(archive.copyTo(path, target))
                 return RestoredMediaFile(target.absolutePath, "file://${target.absolutePath}")
             }
 

@@ -329,14 +329,10 @@ class DataImporter(
         val media: NativeConversationMediaRestorer.RestoredMedia,
         val headers: NativeConversationGraphImporter.ConversationGraphHeaders,
     ) : java.io.Closeable {
-        fun discardMedia() {
-            media.createdFiles.forEach { runCatching { it.delete() } }
+        override fun close() {
+            media.discard()
+            graphSource.close()
         }
-        fun discard() {
-            discardMedia()
-            close()
-        }
-        override fun close() = graphSource.close()
     }
     /**
      * Copies conversation media with CRC checks, builds the graph source (v5 items are verified as
@@ -377,7 +373,7 @@ class DataImporter(
             return StagedConversationGraph(source, restored, headers)
         } catch (error: Throwable) {
             runCatching { graphSource?.close() }
-            media?.createdFiles?.forEach { runCatching { it.delete() } }
+            media?.discard()
             throw error
         }
     }
@@ -541,62 +537,56 @@ class DataImporter(
                 } else {
                     null
                 }
-                if (promptPlan != null) {
-                    try {
-                        retireLibraryGrants(context, 1..1)
-                        settingsManager.systemPromptStore.save(promptPlan.prompts)
-                        systemPromptsImported = promptPlan.result.importedCount
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        staged?.discard()
-                        throw cancelled
-                    } catch (error: Exception) {
-                        // Staged conversations may reference the remapped prompt ids, so they cannot
-                        // be written without the prompts.
-                        staged?.discard()
-                        return@withContext ImportResult(
-                            errors = errors + "System prompts: ${error.localizedMessage ?: "Unknown error"}",
-                        )
-                    }
-                }
-                if (promptsSelected) step()
-                if (staged != null) {
-                    var graphCommitted = false
-                    try {
-                        val semanticSnapshot = semanticModelSnapshot(
-                            activeModelId = settingsManager.search.activeEmbeddingModelId.first(),
-                            configuredModelIds = settingsManager.search.embeddingModels.first().map { it.id },
-                        )
-                        val settingsTransferId = conversationGraphImporter.importConversationGraph(
-                            graphSource = staged.graphSource,
-                            strategy = checkNotNull(convDecision),
-                            headers = staged.headers,
-                            restoredMedia = staged.media,
-                            archiveVersion = manifest.version,
-                            semanticSnapshot = semanticSnapshot,
-                            onProgress = { fraction -> report(CONVERSATION_WRITE_UNITS * fraction) },
-                        )
-                        graphCommitted = true
-                        conversationsImported = staged.headers.conversations.size
-                        tasksImported = staged.headers.tasks.size
-                        loopsImported = staged.headers.loops.size
+                staged.use {
+                    if (promptPlan != null) {
                         try {
-                            conversationSettingsTransfers.completeImport(settingsTransferId)
+                            retireLibraryGrants(context, 1..1)
+                            settingsManager.systemPromptStore.save(promptPlan.prompts)
+                            systemPromptsImported = promptPlan.result.importedCount
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
                         } catch (error: Exception) {
-                            errors += "Conversation settings: " +
-                                (error.localizedMessage ?: "Deferred until next startup")
+                            // Staged conversations may reference the remapped prompt ids, so they cannot
+                            // be written without the prompts.
+                            return@withContext ImportResult(
+                                errors = errors + "System prompts: ${error.localizedMessage ?: "Unknown error"}",
+                            )
                         }
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        if (!graphCommitted) staged.discardMedia()
-                        throw cancelled
-                    } catch (error: Exception) {
-                        if (!graphCommitted) staged.discardMedia()
-                        errors += "Conversations: ${error.localizedMessage ?: "Unknown error"}"
-                    } finally {
-                        staged.close()
                     }
-                    step(CONVERSATION_WRITE_UNITS)
+                    if (promptsSelected) step()
+                    if (staged != null) {
+                        try {
+                            val semanticSnapshot = semanticModelSnapshot(
+                                activeModelId = settingsManager.search.activeEmbeddingModelId.first(),
+                                configuredModelIds = settingsManager.search.embeddingModels.first().map { it.id },
+                            )
+                            val settingsTransferId = conversationGraphImporter.importConversationGraph(
+                                graphSource = staged.graphSource,
+                                strategy = checkNotNull(convDecision),
+                                headers = staged.headers,
+                                restoredMedia = staged.media,
+                                archiveVersion = manifest.version,
+                                semanticSnapshot = semanticSnapshot,
+                                onProgress = { fraction -> report(CONVERSATION_WRITE_UNITS * fraction) },
+                            )
+                            conversationsImported = staged.headers.conversations.size
+                            tasksImported = staged.headers.tasks.size
+                            loopsImported = staged.headers.loops.size
+                            try {
+                                conversationSettingsTransfers.completeImport(settingsTransferId)
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                errors += "Conversation settings: " +
+                                    (error.localizedMessage ?: "Deferred until next startup")
+                            }
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            errors += "Conversations: ${error.localizedMessage ?: "Unknown error"}"
+                        }
+                        step(CONVERSATION_WRITE_UNITS)
+                    }
                 }
                 if (memDecision != null && memDecision != ImportStrategy.SKIP) {
                     try {
