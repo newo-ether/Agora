@@ -34,7 +34,7 @@ internal suspend fun GenerationFinalizer.settleTaskStopEffect(
         messages = messages,
     ) { completion ->
         val result = state.finishStopFinalization(completion)
-        if (result.accepted && completion.success) state.clearStoppedOverlay()
+        if (result.accepted && completion.success) state.clearStoppedOverlay(completion.identity)
     }.join()
 }
 

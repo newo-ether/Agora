@@ -257,3 +257,18 @@ test("drafts, attachments and running work do not drain the queue; disconnected 
   f.evaluate('sync.removeQueued("queued"); sync.submit()');
   assert.equal(f.sent.length, count);
 });
+
+test("stop echoes the displayed conversation and generation through a same-sequence server move", () => {
+  const f = fixture(), seq = f.current().switching.command.seq;
+  f.receive({ type: "composer", conversationId: "root", seq, generating: true, stopRequestId: "first" });
+  f.evaluate("sync.stopGeneration()");
+  assert.deepEqual(f.sent.at(-1), { type: "stop", conversationId: "root", seq, requestId: "first" });
+  f.receive({ type: "opened", conversationId: "a", seq });
+  f.receive({ type: "composer", conversationId: "a", seq, generating: true, stopRequestId: "second" });
+  f.receive({ type: "composer", conversationId: "root", seq, generating: true, stopRequestId: "stale" });
+  f.evaluate("sync.stopGeneration()");
+  assert.deepEqual(f.sent.at(-1), { type: "stop", conversationId: "a", seq, requestId: "second" });
+  f.receive({ type: "composer", conversationId: "a", seq, generating: true });
+  f.evaluate("sync.stopGeneration()");
+  assert.deepEqual(f.sent.at(-1), { type: "stop", conversationId: "a", seq });
+});

@@ -38,6 +38,7 @@ internal data class WebUiComposerState(
     val sandboxAttachments: Boolean = false,
     val newChatSync: com.newoether.agora.viewmodel.NewChatSync? = null,
     val delivery: com.newoether.agora.viewmodel.AttachmentPolicy? = null,
+    val stopRequestId: String? = null,
 )
 
 internal fun webComposerControls(
@@ -60,3 +61,23 @@ internal fun webComposerControls(
     settings.openAiResponsesApiEnabled.value, settings.customProviders.value,
     selectedModel = model,
 )
+
+internal fun SettingsRepository.webGenerationDefaults(model: String) = ConversationSettings(
+    contextWindow = defaultContextFor(model),
+    temperature = defaultTemperature.value,
+    maxTokens = defaultMaxTokens.value,
+    topP = defaultTopP.value,
+    frequencyPenalty = defaultFrequencyPenalty.value,
+    presencePenalty = defaultPresencePenalty.value,
+)
+
+/** Preserve Context pins the compact model to the conversation model, matching ChatManualCompactDialog. */
+internal fun SettingsRepository.webCompactDefaults(model: String): CompactRequest {
+    val preserve = contextCompactPreserveSystemPrompt.value
+    return CompactRequest(
+        if (preserve) model else contextCompactModel.value ?: model,
+        contextCompactPrompt.value,
+        contextCompactRetainCount.value,
+        preserveSystemPrompt = preserve,
+    )
+}

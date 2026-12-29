@@ -765,7 +765,9 @@ export const sync = {
     return `/api/attachments/${encodeURIComponent(state.connectionId)}/${encodeURIComponent(id)}/${kind}/${index}?seq=${openSeq}`;
   },
   stopGeneration() {
-    if (state.connected && state.composer && !state.composer.stopping) send({ type: "stop", seq: openSeq });
+    if (state.connected && state.composer && !state.composer.stopping) {
+      send({ type: "stop", seq: openSeq, conversationId: state.openId, requestId: state.composer.stopRequestId });
+    }
   },
   dismissSnackbar(id) {
     if (state.snackbar?.id === id) update({ snackbar: null });

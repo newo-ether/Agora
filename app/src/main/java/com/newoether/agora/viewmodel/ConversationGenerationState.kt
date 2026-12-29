@@ -74,7 +74,7 @@ class ConversationGenerationState(
     private val guidanceLeases = GuidanceLeaseStore(reclaimQueuedAttachments)
 
     /** Read-only process-resource projection observed by the UI and effect runners. */
-    val streamScope = resources.streamScope
+    val streamScope get() = resources.streamScope
     val streamingMessage = resources.streamingMessage
     val isLoading = resources.isLoading
     val generating = resources.generating
@@ -479,7 +479,8 @@ class ConversationGenerationState(
      * Regenerate/edit never call Stop; they can claim only an idle slot through
      * [tryAcquireForReplacement].
      */
-    internal suspend fun stop(): StopResult = withContext(NonCancellable) {
+    internal suspend fun stop(expectedOwner: Long? = null): StopResult = withContext(NonCancellable) {
+        val previousStreams = AtomicReference<StreamScope>()
         val previousJob = AtomicReference<Job?>()
         val requestedIdentity = AtomicReference<RuntimeRunIdentity>()
         val stoppedMessage = AtomicReference<ChatMessage?>()
@@ -487,15 +488,18 @@ class ConversationGenerationState(
         val transition = commandMailbox.submit(
             ConversationCommandFactory {
                 val currentState = runState
+                // Keep the admitted owner across a mailbox wait, even if a newer Run is now active.
                 val identity = currentState.identityOrNull()
+                    ?.takeIf { expectedOwner == null || it.ownerToken == expectedOwner }
                     ?: RuntimeRunIdentity(
                         conversationId = conversationId,
-                        ownerToken = resources.nextUiToken().coerceAtLeast(1),
+                        ownerToken = expectedOwner ?: resources.nextUiToken().coerceAtLeast(1),
                     )
+                previousStreams.set(resources.streamScope)
                 previousJob.set(resources.currentGenerationJob())
                 requestedIdentity.set(identity)
-                duplicateStoppingRequest.set(currentState is RunState.Stopping)
-                stoppedMessage.set(resources.stoppableOverlay(currentState))
+                duplicateStoppingRequest.set(currentState is RunState.Stopping && currentState.identity == identity)
+                if (identity == currentState.identityOrNull()) stoppedMessage.set(resources.stoppableOverlay(currentState))
                 val requiresPersistence = identity.runId != null
                 val effectId = when {
                     !requiresPersistence -> null
@@ -514,7 +518,7 @@ class ConversationGenerationState(
         if (transition.accepted || duplicateStoppingRequest.get()) {
             // Hard kill after the mailbox-owned cutoff: synchronous handle cancellation wakes
             // blocking HTTP/native reads, then Job cancellation unwinds every remaining child.
-            resources.cancelStreamsAnd(previousJob.get())
+            resources.cancelStreamsAnd(previousJob.get(), previousStreams.get())
         }
         StopResult(
             stoppedMessage = stoppedMessage.get(),
@@ -527,11 +531,11 @@ class ConversationGenerationState(
     }
 
     /** Enqueue Stop immediately, but keep accepted-effect handling on the conversation scope. */
-    internal fun requestStop(onResult: (StopResult) -> Unit): Job = scope.launch(
+    internal fun requestStop(expectedOwner: Long? = null, onResult: (StopResult) -> Unit): Job = scope.launch(
         start = CoroutineStart.UNDISPATCHED,
     ) {
         withContext(NonCancellable) {
-            onResult(stop())
+            onResult(stop(expectedOwner))
         }
     }
 
@@ -563,10 +567,11 @@ class ConversationGenerationState(
      * survives indefinitely and [ConversationUiState.resolvePath] can re-append it as a ghost
      * after the persisted message is deleted.
      */
-    fun clearStoppedOverlay() {
+    internal fun clearStoppedOverlay(identity: RunEffectIdentity) {
         synchronized(genLock) {
-            resources.clearStoppedOverlay()
-            resources.publishGenerationSnapshot(runState)
+            if (resources.clearStoppedOverlay(identity.runIdentity())) {
+                resources.publishGenerationSnapshot(runState)
+            }
         }
     }
 

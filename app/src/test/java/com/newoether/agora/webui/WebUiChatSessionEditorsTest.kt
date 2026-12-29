@@ -97,8 +97,9 @@ class WebUiChatSessionEditorsTest {
     private val generation = mockk<MessageGenerationController> {
         coEvery { compactManual(any(), any()) } returns CompactResult.NotNeeded
     }
+    private val stopAdapter = mockk<GenerationStopAdapter>(relaxed = true)
     private val session by lazy { WebUiChatSession(
-        generation, mockk<GenerationStopAdapter>(relaxed = true), ChatClients(), conversations,
+        generation, stopAdapter, ChatClients(), conversations,
         mockk<ConversationStateRegistry> { every { getOrCreate(any()) } returns state },
         ConversationExecutionCoordinator(), settings, mockk<ConversationSettingsTransferCoordinator>(relaxed = true),
         mockk<AttachmentImportProcessor>(), scope, temporary.newFolder(), { it.reason.name },
@@ -108,6 +109,46 @@ class WebUiChatSessionEditorsTest {
         session.open(id, seq)
         return withTimeout(5_000) { session.composerState.first { it.conversationId == id && it.seq == seq && it.modelValid } }
     }
+    @Test fun serverMoveKeepsSequenceButRejectsStopForTheFormerConversation() = runBlocking {
+        val target = GenerationStopTarget(1)
+        every { state.generationSnapshot } returns MutableStateFlow(
+            ConversationGenerationSnapshot("a", isGenerating = true, stopTarget = target),
+        )
+        session.start()
+        val first = ready("a", 7)
+        assertTrue(first.generating)
+        assertEquals(target.requestId, first.stopRequestId)
+        session.stop(7)
+        verify(exactly = 1) { stopAdapter.stop("a", session) }
+        assertTrue(session.openForkIfCurrent("b", session.openTarget.value))
+        session.stop(7)
+        session.stop(7, "a", target.requestId)
+        session.stop(6, "b", target.requestId)
+        verify(exactly = 0) { stopAdapter.stop("b", session) }
+        verify(exactly = 0) { stopAdapter.stopExpected(any(), any(), any()) }
+        session.stop(7, "b", "new")
+        verify(exactly = 1) { stopAdapter.stopExpected("b", session, "new") }
+    }
+
+    @Test fun disconnectRejectsLateBrowserCommandsAndRuntimeNavigationAndReleasesPathWaiters() = runBlocking {
+        session.start()
+        ready("a", 7)
+        val waiting = async(start = CoroutineStart.UNDISPATCHED) { session.awaitProjectedPath("a", "missing") }
+        session.endUploads()
+        session.stop(7, "a", "stale")
+        session.open("b", 8)
+        session.send("stale", 7)
+        session.edit("stale", 1, 7)
+        assertEquals("a", session.openConversationId)
+        assertEquals("", session.composerState.first().text)
+        verify(exactly = 0) { stopAdapter.stopExpected(any(), any(), any()) }
+        session.close()
+        withTimeout(5_000) { waiting.await() }
+        session.open("a", 9)
+        assertFalse(session.openForkIfCurrent("a", session.openTarget.value))
+        assertNull(session.openConversationId)
+    }
+
     @Test fun deleteReceiptWaitsForCompletionAndRejectsStaleDuplicateAndCancelledWork() = runBlocking {
         ready("a", 4)
         val row = com.newoether.agora.model.ChatMessage(id = "u", text = "input",

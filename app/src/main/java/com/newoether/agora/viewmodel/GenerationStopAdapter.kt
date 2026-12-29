@@ -23,7 +23,16 @@ internal class GenerationStopAdapter(
     fun stop(conversationId: String?, origin: ChatClient) {
         conversationId ?: return
         val state = registry.get(conversationId) ?: return
-        requestStop(state, origin)
+        // Snapshot the intended generation before the coroutine can queue behind a successor.
+        val target = state.generationSnapshot.value.stopTarget ?: return
+        requestStop(state, origin, target.ownerToken)
+    }
+
+    /** The browser echoes only the opaque request seen in its own composer projection. */
+    fun stopExpected(conversationId: String, origin: ChatClient, requestId: String) {
+        val state = registry.get(conversationId) ?: return
+        val target = state.generationSnapshot.value.stopTarget?.takeIf { it.requestId == requestId } ?: return
+        requestStop(state, origin, target.ownerToken)
     }
 
     /** Waits for the existing reducer-owned durable and coroutine Stop barriers. */
@@ -42,8 +51,9 @@ internal class GenerationStopAdapter(
     private fun requestStop(
         state: ConversationGenerationState,
         origin: ChatClient,
+        expectedOwner: Long? = null,
         onPersisted: (Boolean) -> Unit = {},
-    ): Job = state.requestStop { result ->
+    ): Job = state.requestStop(expectedOwner) { result ->
             val effect = result.finalizationEffect ?: run {
                 // A duplicate bound Stop owns no persistence result. Fail closed rather than
                 // waiting forever if the original finalizer fails and keeps STOPPING occupied.
@@ -78,7 +88,7 @@ internal class GenerationStopAdapter(
                                 store.commitTerminalStreamingMessage(stoppedMessage)
                             }
                         }
-                        state.clearStoppedOverlay()
+                        state.clearStoppedOverlay(completion.identity)
                     } else {
                         origin.showSnackbar(failureText())
                     }

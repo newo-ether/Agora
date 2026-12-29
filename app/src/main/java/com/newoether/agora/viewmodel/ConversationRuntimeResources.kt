@@ -18,11 +18,17 @@ internal data class RuntimeResourceEvents(
     val released: Boolean = false,
 )
 
+/** One opaque UI intent survives Preparing -> bound Run and every provider pass. */
+class GenerationStopTarget internal constructor(internal val ownerToken: Long) {
+    val requestId: String = java.util.UUID.randomUUID().toString()
+}
+
 data class ConversationGenerationSnapshot(
     val conversationId: String? = null,
     val streamingMessage: ChatMessage? = null,
     val isLoading: Boolean = false,
     val isGenerating: Boolean = false,
+    val stopTarget: GenerationStopTarget? = null,
 )
 
 private fun ChatMessage.toStoppedRuntimeSnapshot(): ChatMessage = copy(
@@ -39,7 +45,10 @@ private fun ChatMessage.toStoppedRuntimeSnapshot(): ChatMessage = copy(
  * consequences of an already accepted [Transition] and manages handles installed by the host.
  */
 internal class ConversationRuntimeResources {
-    val streamScope = StreamScope()
+    @Volatile var streamScope = StreamScope()
+        private set
+    private var stopTarget: GenerationStopTarget? = null
+    private var stoppedOverlayOwner: RuntimeRunIdentity? = null
 
     private val _streamingMessage = MutableStateFlow<ChatMessage?>(null)
     val streamingMessage: StateFlow<ChatMessage?> = _streamingMessage.asStateFlow()
@@ -81,7 +90,11 @@ internal class ConversationRuntimeResources {
     }
 
     fun activate(identity: RuntimeRunIdentity, loading: Boolean) {
+        // A durable Stop may release the slot before its display callback returns.
+        // Never let a successor's Preparing state inherit the previous Run's overlay.
+        if (_streamingMessage.value?.status == MessageStatus.STOPPED) clearStreamingMessage()
         uiGenToken = identity.ownerToken
+        stopTarget = GenerationStopTarget(identity.ownerToken)
         // A drain suppression belongs to the run that armed it and is answered by that run's slot
         // release. A newly activated run means that release either already happened or never will
         // (its terminal effect failed), so a leftover suppression can no longer be satisfied.
@@ -124,6 +137,7 @@ internal class ConversationRuntimeResources {
                 // Revoke DB/UI ownership before cancellation can unwind provider finally blocks.
                 persistId.incrementAndGet()
                 uiGenToken += 1
+                stoppedOverlayOwner = if (stopped != null) effect.identity else null
                 _streamingMessage.value = stopped
                 if (currentState is RunState.Stopping) {
                     _isLoading.value = true
@@ -164,13 +178,14 @@ internal class ConversationRuntimeResources {
         ?.takeIf { this.uiGenToken == uiToken && it.status != MessageStatus.STOPPED }
 
     fun clearStreamingMessage() {
+        stoppedOverlayOwner = null
         _streamingMessage.value = null
     }
 
-    fun clearStoppedOverlay() {
-        if (_streamingMessage.value?.status == MessageStatus.STOPPED) {
-            _streamingMessage.value = null
-        }
+    fun clearStoppedOverlay(owner: RuntimeRunIdentity): Boolean {
+        if (stoppedOverlayOwner != owner || _streamingMessage.value?.status != MessageStatus.STOPPED) return false
+        clearStreamingMessage()
+        return true
     }
 
     fun retainRunHandoff(ownerToken: Long) {
@@ -198,8 +213,8 @@ internal class ConversationRuntimeResources {
         return false
     }
 
-    fun cancelStreamsAnd(job: Job?) {
-        streamScope.cancelAll()
+    fun cancelStreamsAnd(job: Job?, streams: StreamScope = streamScope) {
+        streams.cancelAll()
         job?.cancel()
     }
 
@@ -209,10 +224,15 @@ internal class ConversationRuntimeResources {
             streamingMessage = _streamingMessage.value,
             isLoading = _isLoading.value,
             isGenerating = _generating.value,
+            stopTarget = stopTarget,
         )
     }
 
     private fun release() {
+        // Stop runs handle callbacks after leaving the mailbox. Its captured scope may still
+        // be draining when a queued successor registers a stream for this same conversation.
+        streamScope = StreamScope()
+        stopTarget = null
         generationJob = null
         _isLoading.value = false
         _generating.value = false

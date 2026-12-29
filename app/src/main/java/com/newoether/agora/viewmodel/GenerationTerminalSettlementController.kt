@@ -32,7 +32,7 @@ internal class GenerationTerminalSettlementController(
             messages = emptyList(),
         ) { completion ->
             val result = state.finishStopFinalization(completion)
-            if (result.accepted && completion.success) state.clearStoppedOverlay()
+            if (result.accepted && completion.success) state.clearStoppedOverlay(completion.identity)
         }.join()
     }
 
@@ -55,7 +55,7 @@ internal class GenerationTerminalSettlementController(
                     messages = stopped.stoppedMessage?.let(::listOf).orEmpty(),
                 ) { completion ->
                     val result = state.finishStopFinalization(completion)
-                    if (result.accepted && completion.success) state.clearStoppedOverlay()
+                    if (result.accepted && completion.success) state.clearStoppedOverlay(completion.identity)
                 }.join()
                 true
             }

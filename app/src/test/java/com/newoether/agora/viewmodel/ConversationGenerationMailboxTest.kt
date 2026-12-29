@@ -15,6 +15,38 @@ import org.junit.Test
 
 class ConversationGenerationMailboxTest {
     @Test
+    fun staleStopAndDelayedStreamCancellationLeaveTheQueuedSuccessorRunning() = runBlocking {
+        val state = ConversationGenerationState("conversation", reclaimQueuedAttachments = {})
+        try {
+            val first = state.acquireForSend()!!
+            val original = requireNotNull(state.generationSnapshot.value.stopTarget)
+            val streams = state.streamScope
+            state.bindRun(first, "first")
+            assertEquals(original, state.generationSnapshot.value.stopTarget)
+            assertTrue(finalizeBoundRun(state, first, "first", pass = 0))
+            assertNull(state.generationSnapshot.value.stopTarget)
+            val second = state.acquireForSend()!!
+            val successor = requireNotNull(state.generationSnapshot.value.stopTarget)
+            assertTrue(original.requestId != successor.requestId)
+            state.bindRun(second, "second")
+            var cancelled = 0
+            state.streamScope.register(GenerationCancelHandle { cancelled++ })
+            streams.cancelAll()
+            assertNull(state.stop(original.ownerToken).finalizationEffect)
+            assertEquals("second", state.currentRunId())
+            assertFalse(state.stopping.value)
+            assertEquals(0, cancelled)
+            assertEquals("second", state.stop(successor.ownerToken).finalizationEffect?.identity?.runId)
+            assertEquals(1, cancelled)
+            state.streamScope.register(GenerationCancelHandle { cancelled++ })
+            assertNull(state.stop(original.ownerToken).finalizationEffect)
+            assertEquals(1, cancelled)
+        } finally {
+            state.dispose()
+        }
+    }
+
+    @Test
     fun toolBatchAndCommitResultsAreSerializedByConversationMailbox() = runBlocking {
         val state = ConversationGenerationState("conversation", reclaimQueuedAttachments = {})
         val token = state.acquireForSend()!!

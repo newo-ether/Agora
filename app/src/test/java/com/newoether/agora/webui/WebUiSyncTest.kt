@@ -154,7 +154,7 @@ class WebUiSyncTest {
         coEvery { attachmentCommand(any()) } just Runs
         coEvery { settingCommand(any()) } just Runs
         coEvery { editorCommand(any()) } just Runs
-        every { stop(any()) } just Runs
+        coEvery { stop(any(), any(), any()) } just Runs
         coEvery { open(any(), any()) } answers {
             this@WebUiSyncTest.openTarget.value =
                 WebUiChatSession.OpenTarget(firstArg(), secondArg(), movedByServer = false)
@@ -260,7 +260,9 @@ class WebUiSyncTest {
         send("""{"type":"stop"}""")
         coVerify(exactly = 1) { session.start() }
         coVerify(exactly = 1) { session.send("hello", 0L, 0L) }
-        verify(exactly = 1) { session.stop(0L) }
+        coVerify(exactly = 1) { session.stop(0L) }
+        send("""{"type":"stop","seq":7,"conversationId":"a","requestId":"first"}""")
+        coVerify(exactly = 1) { session.stop(7L, "a", "first") }
     }
     @Test
     fun draftAndCancelCommandsKeepTheirExactTargetAndActionIdentity() = sync { send, _ ->
@@ -412,6 +414,7 @@ class WebUiSyncTest {
                     acceptedVersion = 2L,
                 ),
                 text = "canonical draft",
+                stopRequestId = "opaque",
                 editRevision = 3L,
                 actionId = 9L,
             ),
@@ -422,6 +425,7 @@ class WebUiSyncTest {
         assertEquals("WAITING", composer.string("phase"))
         assertEquals("2", composer.string("acceptedVersion"))
         assertEquals("canonical draft", composer.string("text"))
+        assertEquals("opaque", composer.string("stopRequestId"))
         assertEquals("3", composer.string("editRevision"))
         assertEquals("9", composer.string("actionId"))
     }

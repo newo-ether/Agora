@@ -176,6 +176,7 @@ internal sealed interface WebSyncEvent {
         val systemPrompt: JsonObject? = null,
         val sandboxAttachments: Boolean = false,
         val newChatSync: com.newoether.agora.viewmodel.NewChatSync? = null,
+        val stopRequestId: String? = null,
     ) : WebSyncEvent
 
     /**

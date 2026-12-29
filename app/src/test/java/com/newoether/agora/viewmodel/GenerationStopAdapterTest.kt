@@ -33,7 +33,35 @@ class GenerationStopAdapterTest {
         every { fixture.registry.get("missing") } returns null
         fixture.stop()
 
-        verify(exactly = 0) { fixture.state.requestStop(any()) }
+        verify(exactly = 0) { fixture.state.requestStop(null, any()) }
+    }
+
+    @Test
+    fun phoneStopTargetsOnlyTheOwnerVisibleAtDispatch() {
+        val fixture = Fixture()
+        val snapshots = kotlinx.coroutines.flow.MutableStateFlow(ConversationGenerationSnapshot())
+        every { fixture.state.generationSnapshot } returns snapshots
+        fixture.stop()
+        verify(exactly = 0) { fixture.state.requestStop(any(), any()) }
+        snapshots.value = ConversationGenerationSnapshot(stopTarget = GenerationStopTarget(37))
+        every { fixture.state.requestStop(37L, any()) } returns Job().apply { complete() }
+        fixture.stop()
+        verify(exactly = 1) { fixture.state.requestStop(37L, any()) }
+    }
+
+    @Test
+    fun staleBrowserStopCannotMatchAnotherInstanceWithTheSameOwnerCounter() {
+        val fixture = Fixture()
+        val current = GenerationStopTarget(1)
+        val stale = GenerationStopTarget(1)
+        every { fixture.state.generationSnapshot } returns kotlinx.coroutines.flow.MutableStateFlow(
+            ConversationGenerationSnapshot(stopTarget = current),
+        )
+        every { fixture.state.requestStop(1L, any()) } returns Job().apply { complete() }
+        fixture.adapter.stopExpected("conversation", fixture.client, stale.requestId)
+        verify(exactly = 0) { fixture.state.requestStop(any(), any()) }
+        fixture.adapter.stopExpected("conversation", fixture.client, current.requestId)
+        verify(exactly = 1) { fixture.state.requestStop(1L, any()) }
     }
 
     @Test
@@ -61,7 +89,7 @@ class GenerationStopAdapterTest {
         )
         assertEquals(MessageStatus.SUCCESS, fixture.renderStore.allMessages
             .single { it.id == "success" }.status)
-        verify(exactly = 1) { fixture.state.clearStoppedOverlay() }
+        verify(exactly = 1) { fixture.state.clearStoppedOverlay(IDENTITY) }
         assertTrue(fixture.failures.isEmpty())
     }
 
@@ -83,7 +111,7 @@ class GenerationStopAdapterTest {
         fixture.stop()
 
         assertEquals(MessageStatus.SENDING, fixture.renderStore.streamingMessage?.status)
-        verify(exactly = 0) { fixture.state.clearStoppedOverlay() }
+        verify(exactly = 0) { fixture.state.clearStoppedOverlay(any()) }
         assertTrue(fixture.failures.isEmpty())
     }
 
@@ -99,7 +127,7 @@ class GenerationStopAdapterTest {
         fixture.stop()
 
         assertEquals(listOf("failed"), fixture.failures)
-        verify(exactly = 0) { fixture.state.clearStoppedOverlay() }
+        verify(exactly = 0) { fixture.state.clearStoppedOverlay(any()) }
     }
 
     @Test
@@ -171,12 +199,15 @@ class GenerationStopAdapterTest {
         init {
             every { registry.get("conversation") } returns state
             every { state.scope } returns scope
-            every { state.clearStoppedOverlay() } just Runs
+            every { state.clearStoppedOverlay(any()) } just Runs
         }
 
         fun stubStop(stoppedMessage: ChatMessage?) {
-            every { state.requestStop(any()) } answers {
-                firstArg<(ConversationGenerationState.StopResult) -> Unit>().invoke(
+            every { state.generationSnapshot } returns kotlinx.coroutines.flow.MutableStateFlow(
+                ConversationGenerationSnapshot(stopTarget = GenerationStopTarget(IDENTITY.ownerToken)),
+            )
+            every { state.requestStop(IDENTITY.ownerToken, any()) } answers {
+                secondArg<(ConversationGenerationState.StopResult) -> Unit>().invoke(
                     ConversationGenerationState.StopResult(
                         stoppedMessage = stoppedMessage,
                         conversationId = "conversation",
