@@ -137,4 +137,19 @@ class ChatClientsTest {
         clients.commitGraph("created", listOf(message("first")), emptyMap(), null)
         assertEquals(listOf("first"), fresh.renderStore.allMessages.map { it.id })
     }
+
+    @Test
+    fun capturedFallbackCannotTransformAReboundGraphEvenWhenEveryIdMatches() {
+        val clients = ChatClients()
+        val phone = FakeChatClient(open = "a")
+        clients.attach(phone)
+        val root = message("same")
+        phone.renderStore.replaceConversation(listOf(root), emptyMap(), owner = ConversationRenderOwner("a"))
+        val (store, snapshot) = clients.stopSnapshots("a").single()
+        val revised = root.copy(text = "current")
+        store.replaceConversation(listOf(revised), emptyMap(), owner = ConversationRenderOwner("a"))
+        store.updateAllMessages(snapshot.owner) { error("retired read must not be applied") }
+        store.commitTerminalStreamingMessage(root, snapshot.owner)
+        assertEquals(listOf(revised), store.allMessages)
+    }
 }

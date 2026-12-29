@@ -65,8 +65,9 @@ internal class GenerationStopAdapter(
                 return@requestStop
             }
             val stoppedMessage = result.stoppedMessage?.takeIf { it.runId == effect.identity.runId }
+            val commitTerminal = stoppedMessage?.let { clients.terminalCommit(result.conversationId, it) }
             val messages = stoppedMessage?.let(::listOf)
-                ?: snapshotStoppedRows(clients.renderStoresShowing(result.conversationId), effect.identity.runId)
+                ?: snapshotStoppedRows(clients.stopSnapshots(result.conversationId), effect.identity.runId)
             // The finalizer receives exactly the reducer-emitted identity and returns an identified
             // persistence result to this same runtime host. It cannot release the slot itself.
             finalizer.launchStopFinalization(
@@ -83,11 +84,7 @@ internal class GenerationStopAdapter(
                     if (completion.success) {
                         // Room invalidation and the runtime projection settle asynchronously. Keep
                         // the exact terminal overlay visible until the durable result is accepted.
-                        if (stoppedMessage != null) {
-                            clients.renderStoresShowing(result.conversationId).forEach { store ->
-                                store.commitTerminalStreamingMessage(stoppedMessage)
-                            }
-                        }
+                        commitTerminal?.invoke()
                         state.clearStoppedOverlay(completion.identity)
                     } else {
                         origin.showSnackbar(failureText())
@@ -102,14 +99,15 @@ internal class GenerationStopAdapter(
 
     /**
      * Without a streaming overlay, the stopped rows are the in-flight rows the clients render.
-     * They are read from the first store showing the conversation (all show the same graph) and
-     * marked STOPPED in every store; no store showing it means nothing to finalize.
+     * Read the captured graph that actually contains this run. A new client may still be empty.
+     * Bound and unbound projections each have an identity that changes on clear or replacement.
      */
     private fun snapshotStoppedRows(
-        stores: List<ConversationRenderStore>,
+        stores: List<Pair<ConversationRenderStore, ConversationRenderSnapshot>>,
         runId: String,
     ): List<ChatMessage> = runCatching {
-        val source = stores.firstOrNull() ?: return@runCatching emptyList()
+        val source = stores.firstOrNull { (_, snapshot) -> snapshot.allMessages.any { it.runId == runId } }
+            ?.second ?: return@runCatching emptyList()
         source.allMessages.mapNotNull { message ->
             if (
                 message.runId == runId && (message.participant == Participant.MODEL || message.isContextCompact()) &&
@@ -122,8 +120,8 @@ internal class GenerationStopAdapter(
         }.also { stopped ->
             val ids = stopped.mapTo(hashSetOf(), ChatMessage::id)
             if (ids.isNotEmpty()) {
-                stores.forEach { store ->
-                    store.updateAllMessages { rows ->
+                stores.forEach { (store, captured) ->
+                    store.updateAllMessages(captured.owner) { rows ->
                         rows.map { row ->
                             if (row.runId == runId && row.id in ids && row.status.isInFlight()) {
                                 row.copy(status = MessageStatus.STOPPED, retryText = null)

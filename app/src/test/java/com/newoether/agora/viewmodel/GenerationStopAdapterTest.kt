@@ -196,6 +196,47 @@ class GenerationStopAdapterTest {
         assertEquals(MessageStatus.STOPPED, ready.renderStore.allMessages.last().status)
     }
 
+    @Test
+    fun lateFinalizationCannotWriteIntoReopenedClearedOrDetachedClientGraphs() {
+        val fixture = Fixture()
+        val cleared = FakeChatClient(open = "conversation")
+        val detached = FakeChatClient(open = "conversation")
+        val retained = FakeChatClient(open = "conversation")
+        val newlyAttached = FakeChatClient(open = "conversation")
+        listOf(cleared, detached, retained).forEach(fixture.clients::attach)
+        fixture.renderStore.replaceConversation(listOf(USER), emptyMap(), owner = ConversationRenderOwner("conversation"))
+        val stopped = SENDING_MODEL.copy(status = MessageStatus.STOPPED)
+        fixture.stubStop(stopped)
+        fixture.stubFinalization(ConversationGenerationState.StopFinalizationOutcome.SETTLED, true) {
+            fixture.renderStore.replaceConversation(listOf(SUCCESS_MODEL), emptyMap(),
+                owner = ConversationRenderOwner("conversation"))
+            cleared.renderStore.clear()
+            fixture.clients.detach(detached)
+            fixture.clients.attach(newlyAttached)
+        }
+        fixture.stop()
+        assertEquals(listOf(SUCCESS_MODEL), fixture.renderStore.allMessages)
+        assertEquals(emptyList<ChatMessage>(), cleared.renderStore.allMessages)
+        assertEquals(emptyList<ChatMessage>(), detached.renderStore.allMessages)
+        assertEquals(emptyList<ChatMessage>(), newlyAttached.renderStore.allMessages)
+        assertEquals(listOf(stopped), retained.renderStore.allMessages)
+    }
+
+    @Test
+    fun unboundEmptyClientDoesNotHideAnotherClientsCurrentRun() {
+        val fixture = Fixture()
+        val ready = FakeChatClient(open = "conversation")
+        ready.renderStore.replaceConversation(listOf(USER, SENDING_MODEL), emptyMap(),
+            owner = ConversationRenderOwner("conversation"))
+        fixture.clients.attach(ready)
+        fixture.stubStop(stoppedMessage = null)
+        val captured = slot<List<ChatMessage>>()
+        fixture.stubFinalization(ConversationGenerationState.StopFinalizationOutcome.SETTLED, true, captured)
+        fixture.stop()
+        assertEquals(listOf(SENDING_MODEL.copy(status = MessageStatus.STOPPED)), captured.captured)
+        assertEquals(MessageStatus.STOPPED, ready.renderStore.allMessages.last().status)
+    }
+
     private class Fixture(currentConversationId: String? = "conversation") {
         val client = FakeChatClient(open = currentConversationId)
         val clients = ChatClients().also { it.attach(client) }
@@ -241,6 +282,7 @@ class GenerationStopAdapterTest {
             outcome: ConversationGenerationState.StopFinalizationOutcome,
             success: Boolean,
             capturedMessages: io.mockk.CapturingSlot<List<ChatMessage>>? = null,
+            beforeCompletion: () -> Unit = {},
         ) {
             coEvery { state.finishStopFinalization(any()) } returns outcome
             every {
@@ -252,6 +294,7 @@ class GenerationStopAdapterTest {
                 )
             } answers {
                 val callback = arg<suspend (ConversationCommand.PersistenceSettled) -> Unit>(3)
+                beforeCompletion()
                 runBlocking {
                     callback(ConversationCommand.PersistenceSettled(IDENTITY, success))
                 }

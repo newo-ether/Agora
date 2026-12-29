@@ -79,7 +79,7 @@ internal fun applyRenderSnapshotToResolvedPath(
 }
 
 private data class ConversationPathStructure(
-    val owner: ConversationRenderOwner?,
+    val owner: ConversationRenderOwner,
     val allMessages: List<ChatMessage>,
     val selectedChildren: Map<String?, String>,
 )
@@ -155,10 +155,11 @@ internal class ConversationUiStateAssembler(
                     if (owner !== snapshot.owner) return@collect
                     val visible = applyRenderSnapshotToResolvedPath(path, snapshot, byId)
                     synchronized(projectionLock) {
-                        if (opening !== owner || renderStore.snapshot.value !== snapshot ||
-                            owner != null && currentConversationId.value != owner.conversationId) return@synchronized
+                        if (renderStore.snapshot.value !== snapshot) return@synchronized
+                        if (owner.conversationId != null &&
+                            (opening !== owner || currentConversationId.value != owner.conversationId)) return@synchronized
                         _messages.value = visible
-                        if (owner != null && snapshot.allMessages === structure.allMessages &&
+                        if (owner.conversationId != null && snapshot.allMessages === structure.allMessages &&
                             snapshot.selectedChildren == structure.selectedChildren) {
                             _loadedMessagesConversationId.value = owner.conversationId
                         }
@@ -261,7 +262,7 @@ internal class ConversationUiStateAssembler(
     }
 
     private suspend fun collectConversation(owner: ConversationRenderOwner) = coroutineScope {
-        val id = owner.conversationId
+        val id = requireNotNull(owner.conversationId)
         conversations.recoverOpenedConversationFamily(id, executionCoordinator)
         val state = registry.getOrCreate(id)
 

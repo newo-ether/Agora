@@ -156,14 +156,39 @@ internal class ChatClients {
         attached.forEach { it.onGenerationActivityChanged(conversationId, active) }
 
     fun commitTerminalStreamingMessage(conversationId: String, message: ChatMessage) =
-        renderStoresShowing(conversationId).forEach { it.commitTerminalStreamingMessage(message) }
+        terminalCommit(conversationId, message).invoke()
 
-    /** The switch cover can still protect the preceding graph after the client changes selection. */
-    fun renderStoresShowing(conversationId: String): List<ConversationRenderStore> =
-        showing(conversationId).mapNotNull { client ->
-            val store = client.renderStore
-            val bound = store.snapshot.value.owner?.conversationId
-            // A new conversation can accept its first committed rows before Room binds a graph.
-            store.takeIf { bound == null || bound == conversationId }
+    /** Capture only identity across persistence. The graph itself may be large. */
+    fun terminalCommit(conversationId: String, message: ChatMessage): () -> Unit {
+        val targets = renderTargets(conversationId) { client, store, snapshot ->
+            Triple(client, store, snapshot.owner)
         }
+        return {
+            targets.forEach { (client, store, owner) ->
+                if (client in attached && client.openConversationId == conversationId) {
+                    store.commitTerminalStreamingMessage(message, owner)
+                }
+            }
+        }
+    }
+
+    fun renderStoresShowing(conversationId: String): List<ConversationRenderStore> =
+        renderTargets(conversationId) { _, store, _ -> store }
+
+    fun stopSnapshots(conversationId: String): List<Pair<ConversationRenderStore, ConversationRenderSnapshot>> =
+        renderTargets(conversationId) { _, store, snapshot -> store to snapshot }
+
+    /** Selection may already point past the graph protected by the switch cover. */
+    private inline fun <T> renderTargets(
+        conversationId: String,
+        capture: (ChatClient, ConversationRenderStore, ConversationRenderSnapshot) -> T,
+    ): List<T> = buildList {
+        for (client in attached) {
+            if (client.openConversationId != conversationId) continue
+            val store = client.renderStore
+            val snapshot = store.snapshot.value
+            val bound = snapshot.owner.conversationId
+            if (bound == null || bound == conversationId) add(capture(client, store, snapshot))
+        }
+    }
 }

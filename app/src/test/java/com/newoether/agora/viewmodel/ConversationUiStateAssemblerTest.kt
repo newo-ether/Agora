@@ -529,7 +529,7 @@ class ConversationUiStateAssemblerTest {
         selected.value = "b"
         runCurrent()
         try {
-            while (assembler.renderStore.snapshot.value.owner?.conversationId != "b") {
+            while (assembler.renderStore.snapshot.value.owner.conversationId != "b") {
                 assertTrue(pending.isNotEmpty())
                 pending.removeFirst().run()
                 runCurrent()
