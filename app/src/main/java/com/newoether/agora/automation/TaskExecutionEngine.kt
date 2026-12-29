@@ -338,10 +338,9 @@ class TaskExecutionEngine(
         var finalModelMessageId = modelMessageId
 
         return try {
-            val providerName = providerRegistry.providerForModel(effectiveModelId)
-            val activeKey = settings.awaitActiveKey(providerName)?.takeIf { it.isNotBlank() }
-                ?: settings.resolveActiveKey(providerName) ?: ""
-            if (!providerRegistry.isConfigured(providerName, activeKey)) {
+            val directory = providerRegistry.capture()
+            val providerName = directory.providerForModel(effectiveModelId)
+            if (!directory.isConfigured(providerName)) {
                 return Result.Failure("Provider not configured: $providerName")
             }
 
@@ -356,6 +355,7 @@ class TaskExecutionEngine(
                 appContext = appContext,
             )
             val captured = builder.captureAdmissionSnapshot(
+                taskProviders = directory,
                 conversationId = conversationId,
                 runId = runId,
                 modelId = effectiveModelId,

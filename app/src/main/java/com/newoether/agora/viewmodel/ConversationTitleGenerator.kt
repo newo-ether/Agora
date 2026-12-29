@@ -2,7 +2,6 @@ package com.newoether.agora.viewmodel
 
 import com.newoether.agora.ui.chat.resolveVisibleMessagePath
 import com.newoether.agora.data.repository.decodeStoredSelections
-import com.newoether.agora.data.userCaFor
 import com.newoether.agora.api.HttpClient
 import com.newoether.agora.api.ProviderConfig
 import com.newoether.agora.api.StreamEvent
@@ -115,7 +114,6 @@ class ConversationTitleGenerator(
     /** Task fallback belongs beside the shared title generation and persistence rules. */
     internal suspend fun updateTaskTitle(conversationId: String, response: String) {
         settings.awaitInitialLoad()
-        providers.awaitInitialSync()
         if (settings.titles.titleGenerationEnabled.state.value) {
             when (generateAndPersist(conversationId)) {
                 is Result.Success -> return
@@ -220,7 +218,6 @@ class ConversationTitleGenerator(
         if (summary.isBlank()) return Result.Failure("Conversation has no usable text")
 
         settings.awaitInitialLoad()
-        providers.awaitInitialSync()
         val configuredTitleModel = settings.titles.titleGenerationModel.state.value
         val prefixedModelId = configuredTitleModel?.takeIf { it.isNotBlank() }
             ?: conversation.modelId?.takeIf { it.isNotBlank() }
@@ -228,10 +225,9 @@ class ConversationTitleGenerator(
             ?: settings.selectedModel.value
         if (prefixedModelId.isBlank()) return Result.Failure("No title model selected")
 
-        val providerName = providers.providerForModel(prefixedModelId)
-        val activeKey = settings.awaitActiveKey(providerName)?.takeIf { it.isNotBlank() }
-            ?: settings.resolveActiveKey(providerName).orEmpty()
-        if (!providers.isConfigured(providerName, activeKey)) {
+        val directory = providers.capture()
+        val providerName = directory.providerForModel(prefixedModelId)
+        if (!directory.isConfigured(providerName)) {
             return Result.Failure("Provider not configured: $providerName")
         }
 
@@ -244,26 +240,26 @@ class ConversationTitleGenerator(
                 status = MessageStatus.SUCCESS,
             )
         )
-        val modelId = ModelId.parse(providers.canonicalModelId(prefixedModelId)).modelName
-        val provider = providers.getInstanceOrNull(providerName)
+        val modelId = ModelId.parse(directory.canonicalModelId(prefixedModelId)).modelName
+        val provider = directory.instances[providerName]
             ?: return Result.Failure("Provider not registered: $providerName")
         val config = ProviderConfig(
             retries = settings.generationRetries.value,
-            userCa = settings.userCaFor(providerName),
+            userCa = directory.userCaFor(providerName),
             anthropicCacheEnabled = isAnthropicCacheEnabledForProvider(
-                providerName, settings.anthropicCacheEnabled.value, settings.customProviders.value,
+                providerName, settings.anthropicCacheEnabled.value, directory.customProviders,
             ),
             anthropicCacheTtl = anthropicCacheTtlForProvider(
-                providerName, settings.anthropicCacheTtl.value, settings.customProviders.value,
+                providerName, settings.anthropicCacheTtl.value, directory.customProviders,
             ),
-            apiKey = activeKey,
+            apiKey = directory.activeKey(providerName),
             modelId = modelId,
             systemPrompt = settings.titles.titleGenerationPrompt.state.value.ifBlank {
                 BuiltInPrompts.TITLE_GENERATION_SYSTEM
             },
             maxContextWindow = com.newoether.agora.model.ContextBudget.MIN_TOKENS,
             thinkingEnabled = false,
-            baseUrl = providers.getEffectiveBaseUrl(providerName),
+            baseUrl = directory.getEffectiveBaseUrl(providerName),
             sessionId = conversationId.takeIf {
                 providerName == Constants.PROVIDER_OPENCODE_GO || providerName == Constants.PROVIDER_OPENCODE_ACCOUNT
             },

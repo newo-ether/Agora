@@ -95,7 +95,6 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val modelBlockHeights = remember { mutableStateMapOf<String, Float>() }
 
     val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
-    val lastFingerprint by viewModel.settings.lastModelsFetchFingerprint.collectAsState()
     val providerList by viewModel.settings.providerList.collectAsState()
     // Groups and choices follow the user's Provider list order; removed built-ins are hidden.
     val providerChoices = providerList
@@ -159,10 +158,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     // Auto-fetch models when entering the page if provider config has changed
     LaunchedEffect(Unit) {
-        val current = viewModel.computeProviderFingerprint()
-        if (current != lastFingerprint) {
-            viewModel.fetchAvailableModels()
-        }
+        viewModel.fetchAvailableModels(onlyIfChanged = true)
     }
 
     CollapsingSettingsLazyScaffold(

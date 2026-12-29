@@ -314,21 +314,19 @@ class SettingsModelPreferenceStoreTest {
         val dataStore = InMemoryPreferencesDataStore()
         val store = SettingsModelPreferenceStore(dataStore, testJson)
         store.saveAvailableModels("Anthropic", listOf("claude"))
-        store.saveCustomEndpointResolution(
-            provider = "Gateway",
-            resolution = CustomEndpointResolution(
-                protocol = CustomEndpointProtocol.OPENAI,
-                configuredBaseUrl = "https://gateway.example",
-                effectiveBaseUrl = "https://gateway.example/v1",
-            ),
+        val endpoint = CustomEndpointResolution(
+            protocol = CustomEndpointProtocol.OPENAI,
+            configuredBaseUrl = "https://gateway.example",
+            effectiveBaseUrl = "https://gateway.example/v1",
         )
-        store.saveLastModelsFetchFingerprint("fingerprint")
+        dataStore.edit { it[CUSTOM_ENDPOINT_RESOLUTIONS_JSON] = testJson.encodeToString(mapOf("Gateway" to endpoint)) }
+        dataStore.edit { it[LAST_MODELS_FETCH_FINGERPRINT] = "fingerprint" }
 
         store.invalidatePortableModelCaches()
 
         assertTrue(store.availableModels.first().isEmpty())
-        assertTrue(store.customEndpointResolutions.first().isEmpty())
-        assertEquals("", store.lastModelsFetchFingerprint.first())
+        assertTrue(CUSTOM_ENDPOINT_RESOLUTIONS_JSON !in dataStore.data.first())
+        assertTrue(LAST_MODELS_FETCH_FINGERPRINT !in dataStore.data.first())
     }
 
     @Test

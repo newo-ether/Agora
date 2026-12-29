@@ -1,6 +1,5 @@
 package com.newoether.agora.viewmodel
 
-import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -12,16 +11,12 @@ import org.junit.Test
 
 class ProviderModelSyncUiAdapterTest {
     @Test
-    fun directMethodsForwardWithoutPresentationSideEffects() = runTest {
+    fun exposingSyncProgressDoesNotPublishAFailureOrCompletion() = runTest {
         val controller = mockk<ProviderModelSyncController>()
         every { controller.isSyncing } returns MutableStateFlow(true)
-        coEvery { controller.fetchModelsForProvider("Provider") } returns listOf("Provider:model")
-        every { controller.computeFingerprint() } returns "fingerprint"
         val messages = mutableListOf<String>()
         val adapter = ProviderModelSyncUiAdapter(controller, TEXT, messages::add)
 
-        assertEquals(listOf("Provider:model"), adapter.fetchModelsForProvider("Provider"))
-        assertEquals("fingerprint", adapter.computeFingerprint())
         assertEquals(true, adapter.isSyncing.value)
         assertEquals(emptyList<String>(), messages)
     }

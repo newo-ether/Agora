@@ -58,7 +58,7 @@ class GenerationRequestBuilderPreviewTest {
         every { settings.images.imageTranscriptionEnabled.state } returns MutableStateFlow(true)
         every { settings.images.imageTranscriptionEnabledModels } returns MutableStateFlow(setOf(fixture.modelId))
         every { settings.images.imageTranscriptionModel.state } returns MutableStateFlow(fixture.modelId)
-        every { fixture.providerRegistry.getEffectiveBaseUrl(any()) } returns "https://model.test/?key=model"
+        every { fixture.directory.getEffectiveBaseUrl(any()) } returns "https://model.test/?key=model"
 
         val preview = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
         assertTrue(preview.imageTranscriptionEnabled)
@@ -73,10 +73,10 @@ class GenerationRequestBuilderPreviewTest {
         assertEquals("", image.imageGenApiKey)
         assertEquals("", image.imageGenBaseUrl)
         assertNull(image.imageGenUserCa)
-        coVerify(exactly = 0) { settings.awaitActiveKey(any()) }
+        coVerify(exactly = 0) { fixture.providerRegistry.capture() }
         verify(exactly = 0) {
-            settings.resolveActiveKey(any())
-            fixture.providerRegistry.getEffectiveBaseUrl(any())
+            fixture.directory.activeKey(any())
+            fixture.directory.getEffectiveBaseUrl(any())
             fixture.ragManager.resolveEmbeddingApiKey()
             settings.webSearchApiKeys
             settings.providerCertificates

@@ -57,21 +57,25 @@ class ConversationTitleGeneratorTest {
         )
         coEvery { dao.getMessage("user") } returns user
         coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any()) } returns 1
-        every { settings.providerCertificates } returns MutableStateFlow(emptyMap())
+        val directory = mockk<ProviderDirectory>()
+        coEvery { registry.capture() } returns directory
+        every { directory.activeKey(any()) } returns ""
+        every { directory.userCaFor(any()) } returns null
+        every { directory.customProviders } answers { settings.customProviders.value }
         every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
         every { settings.titles.titleGenerationPrompt.state } returns MutableStateFlow("Title prompt")
         every { settings.anthropicCacheEnabled } returns MutableStateFlow(true)
         every { settings.anthropicCacheTtl } returns MutableStateFlow("1h")
         every { settings.customProviders } returns MutableStateFlow(listOf(custom))
-        every { registry.canonicalModelId(any()) } answers { firstArg() }
-        every { registry.isConfigured(any(), any()) } returns true
-        every { registry.getInstanceOrNull(any()) } returns provider
-        every { registry.getEffectiveBaseUrl(any()) } returns null
+        every { directory.canonicalModelId(any()) } answers { firstArg() }
+        every { directory.isConfigured(any()) } returns true
+        every { directory.instances } returns mapOf("Anthropic" to provider, custom.providerId to provider)
+        every { directory.getEffectiveBaseUrl(any()) } returns null
         every { provider.generateResponse(any(), capture(captured)) } returns flowOf(StreamEvent.TextChunk("Title"))
         val generator = ConversationTitleGenerator(conversations, settings, registry)
         for (name in listOf("Anthropic", custom.providerId)) {
             every { settings.titles.titleGenerationModel.state } returns MutableStateFlow("$name:model")
-            every { registry.providerForModel("$name:model") } returns name
+            every { directory.providerForModel("$name:model") } returns name
             assertEquals(ConversationTitleGenerator.Result.Success("Title"), generator.generateAndPersist("conversation"))
         }
         assertEquals(listOf(true, false), captured.map { it.anthropicCacheEnabled })
@@ -100,17 +104,21 @@ class ConversationTitleGeneratorTest {
         coEvery { dao.getMessage("user") } returns user
         coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any()) } returns 1
         every { settings.titles.titleGenerationModel.state } returns MutableStateFlow("Anthropic:model")
-        every { settings.providerCertificates } returns MutableStateFlow(emptyMap())
+        val directory = mockk<ProviderDirectory>()
+        coEvery { registry.capture() } returns directory
+        every { directory.activeKey(any()) } returns ""
+        every { directory.userCaFor(any()) } returns null
+        every { directory.customProviders } answers { settings.customProviders.value }
         every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
         every { settings.titles.titleGenerationPrompt.state } returns MutableStateFlow("Title prompt")
         every { settings.anthropicCacheEnabled } returns MutableStateFlow(true)
         every { settings.anthropicCacheTtl } returns MutableStateFlow("1h")
         every { settings.customProviders } returns MutableStateFlow(emptyList())
-        every { registry.canonicalModelId(any()) } answers { firstArg() }
-        every { registry.providerForModel(any()) } returns "Anthropic"
-        every { registry.isConfigured(any(), any()) } returns true
-        every { registry.getInstanceOrNull(any()) } returns provider
-        every { registry.getEffectiveBaseUrl(any()) } returns null
+        every { directory.canonicalModelId(any()) } answers { firstArg() }
+        every { directory.providerForModel(any()) } returns "Anthropic"
+        every { directory.isConfigured(any()) } returns true
+        every { directory.instances } returns mapOf("Anthropic" to provider)
+        every { directory.getEffectiveBaseUrl(any()) } returns null
         every { provider.generateResponse(any(), any()) } returns flowOf(
             StreamEvent.TextChunk("Failed attempt prefix "),
             StreamEvent.Error(GenerationError.SseParse("malformed", "Invalid response")),
@@ -287,17 +295,21 @@ class ConversationTitleGeneratorTest {
         coEvery { dao.getMessage("reply") } returns reply
         coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any()) } returns 1
         every { settings.titles.titleGenerationModel.state } returns MutableStateFlow("Anthropic:model")
-        every { settings.providerCertificates } returns MutableStateFlow(emptyMap())
+        val directory = mockk<ProviderDirectory>()
+        coEvery { registry.capture() } returns directory
+        every { directory.activeKey(any()) } returns ""
+        every { directory.userCaFor(any()) } returns null
+        every { directory.customProviders } answers { settings.customProviders.value }
         every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
         every { settings.titles.titleGenerationPrompt.state } returns MutableStateFlow("Title prompt")
         every { settings.anthropicCacheEnabled } returns MutableStateFlow(true)
         every { settings.anthropicCacheTtl } returns MutableStateFlow("1h")
         every { settings.customProviders } returns MutableStateFlow(emptyList())
-        every { registry.canonicalModelId(any()) } answers { firstArg() }
-        every { registry.providerForModel(any()) } returns "Anthropic"
-        every { registry.isConfigured(any(), any()) } returns true
-        every { registry.getInstanceOrNull(any()) } returns provider
-        every { registry.getEffectiveBaseUrl(any()) } returns null
+        every { directory.canonicalModelId(any()) } answers { firstArg() }
+        every { directory.providerForModel(any()) } returns "Anthropic"
+        every { directory.isConfigured(any()) } returns true
+        every { directory.instances } returns mapOf("Anthropic" to provider)
+        every { directory.getEffectiveBaseUrl(any()) } returns null
         every { provider.generateResponse(capture(prompts), any()) } returns
             flowOf(StreamEvent.TextChunk("Title"))
         val generator = ConversationTitleGenerator(conversations, settings, registry)

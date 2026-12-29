@@ -166,7 +166,7 @@ internal class ProviderEditorStore(
         this[CUSTOM_PROVIDERS_JSON] = json.encodeToString(customs - expected)
         changeResolution(name, null)
         val catalogs = json.decodeFromString<Map<String, List<String>>>(this[AVAILABLE_MODELS_JSON] ?: "{}")
-        this[AVAILABLE_MODELS_JSON] = json.encodeToString(catalogs + (name to emptyList()))
+        this[AVAILABLE_MODELS_JSON] = json.encodeToString(catalogs - name)
         val prefix = expected.providerId + ":"
         for (field in listOf(CUSTOM_MODELS, ENABLED_MODELS)) {
             this[field] = this[field].orEmpty().filterNotTo(linkedSetOf()) { it.startsWith(prefix) }
@@ -197,6 +197,7 @@ internal class ProviderEditorStore(
         val encoded = SecretCrypto.encrypt(json.encodeToString(keys))
         check(previous == null || !SecretCrypto.isEncrypted(previous) || SecretCrypto.isEncrypted(encoded))
         this[API_KEYS_JSON] = encoded
+        markProviderCredentialChange()
     }
 
     private fun MutablePreferences.moveMapEntry(field: Preferences.Key<String>, old: String, new: String?) {

@@ -1,7 +1,7 @@
 package com.newoether.agora.viewmodel
 
-import com.newoether.agora.data.repository.SettingsRepository
-import com.newoether.agora.util.Constants
+import com.newoether.agora.data.ProviderCatalogStore
+import com.newoether.agora.data.ModelDiscoveryPlan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 internal data class ProviderModelSyncRequest(
     val failureLabels: ModelSyncFailureLabels,
     val globalProviderName: String,
+    val onlyIfChanged: Boolean = false,
 )
 
 internal data class ProviderModelSyncOutcome(
@@ -28,27 +29,29 @@ internal data class ProviderModelSyncOutcome(
  */
 internal class ProviderModelSyncController(
     private val providers: ProviderRegistry,
-    private val settings: SettingsRepository,
+    private val catalog: ProviderCatalogStore,
     private val scope: CoroutineScope,
 ) {
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
-
-    suspend fun fetchModelsForProvider(name: String): List<String> =
-        providers.fetchModelsForProvider(name)
-
-    fun computeFingerprint(): String = providers.computeFingerprint()
 
     fun start(
         request: ProviderModelSyncRequest,
         onCompleted: suspend (ProviderModelSyncOutcome) -> Unit,
     ) {
         scope.launch {
-            if (_isSyncing.value) return@launch
-            val attemptedFingerprint = computeFingerprint()
-            _isSyncing.value = true
+            if (!_isSyncing.compareAndSet(false, true)) return@launch
             val outcome = try {
-                synchronize(request, attemptedFingerprint)
+                val attempt = catalog.plan()
+                if (request.onlyIfChanged && !attempt.changed) return@launch
+                synchronize(request, attempt)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                val failure = ProviderModelSyncFailure(
+                    request.globalProviderName, modelSyncFailureReason(error, request.failureLabels),
+                )
+                ProviderModelSyncOutcome(listOf(failure), 0, 0)
             } finally {
                 _isSyncing.value = false
             }
@@ -58,29 +61,18 @@ internal class ProviderModelSyncController(
 
     private suspend fun synchronize(
         request: ProviderModelSyncRequest,
-        attemptedFingerprint: String,
+        attempt: ModelDiscoveryPlan,
     ): ProviderModelSyncOutcome {
         val failures = mutableListOf<ProviderModelSyncFailure>()
         var successfulProviderCount = 0
         var skippedProviderCount = 0
 
         try {
-            providers.ensureCustomProvidersRegistered()
-            val listed = settings.providerList.value.toSet()
-            providers.all.forEach { (name, _) ->
-                if (name == Constants.PROVIDER_LOCAL) return@forEach
-                // A removed built-in keeps its cached catalog for re-adding; never fetch or clear it.
-                if (providers.isBuiltIn(name) && name !in listed) return@forEach
-
+            providers.awaitInitialSync()
+            attempt.names.forEach { name ->
                 try {
-                    if (!providers.isConfigured(name, settings.resolveActiveKey(name) ?: "")) {
-                        skippedProviderCount++
-                        settings.saveAvailableModels(name, emptyList())
-                        return@forEach
-                    }
-
-                    providers.fetchModelsForProvider(name)
-                    successfulProviderCount++
+                    if (providers.fetchModelsForProvider(name).isEmpty()) skippedProviderCount++
+                    else successfulProviderCount++
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
@@ -91,9 +83,7 @@ internal class ProviderModelSyncController(
                 }
             }
 
-            val allKnownModels =
-                settings.getAvailableModels().values.flatten().toSet() + settings.customModels.value
-            settings.setEnabledModels(settings.enabledModels.value.intersect(allKnownModels))
+            catalog.reconcileEnabled()
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -104,7 +94,7 @@ internal class ProviderModelSyncController(
         }
 
         try {
-            settings.saveLastModelsFetchFingerprint(attemptedFingerprint)
+            catalog.recordAttempt(attempt)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

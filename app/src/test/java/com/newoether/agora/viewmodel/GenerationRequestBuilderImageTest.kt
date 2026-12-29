@@ -19,8 +19,9 @@ class GenerationRequestBuilderImageTest {
         every { provider.defaultBaseUrl } returns "https://generativelanguage.googleapis.com"
         every { fixture.settings.images.imageGenEnabled.state } returns MutableStateFlow(true)
         every { fixture.settings.images.imageGenModel.state } returns MutableStateFlow<String?>(selected)
-        every { fixture.providerRegistry.providerForModel(selected) } returns Constants.PROVIDER_GOOGLE
-        every { fixture.providerRegistry.getInstanceOrNull(Constants.PROVIDER_GOOGLE) } returns provider
+        every { fixture.directory.providerForModel(selected) } returns Constants.PROVIDER_GOOGLE
+        val original = fixture.directory.instances
+        every { fixture.directory.instances } returns original + (Constants.PROVIDER_GOOGLE to provider)
 
         val image = requireNotNull(fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId).context.image)
 
@@ -40,13 +41,13 @@ class GenerationRequestBuilderImageTest {
         every { fixture.settings.customProviders } returns providers
         every { fixture.settings.images.imageGenEnabled.state } returns MutableStateFlow(true)
         every { fixture.settings.images.imageGenModel.state } returns MutableStateFlow<String?>(selected)
-        every { fixture.providerRegistry.providerForModel(selected) } returns custom.id
-        every { fixture.providerRegistry.getEffectiveBaseUrl(custom.id) } returns "https://example.test/gemini"
-        every { fixture.settings.resolveActiveKey(custom.id) } returns "image-key"
+        every { fixture.directory.providerForModel(selected) } returns custom.id
+        every { fixture.directory.getEffectiveBaseUrl(custom.id) } returns "https://example.test/gemini"
+        every { fixture.directory.activeKey(custom.id) } returns "image-key"
 
         val first = requireNotNull(fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId).context.image)
         providers.value = listOf(custom.copy(protocol = CustomEndpointProtocol.OPENAI))
-        every { fixture.providerRegistry.getEffectiveBaseUrl(custom.id) } returns "https://example.test/v1"
+        every { fixture.directory.getEffectiveBaseUrl(custom.id) } returns "https://example.test/v1"
         val next = requireNotNull(fixture.builder.captureAdmissionSnapshot("conversation", "next-run", fixture.modelId).context.image)
 
         assertEquals("google", first.imageGenProtocol)
@@ -67,9 +68,9 @@ class GenerationRequestBuilderImageTest {
         every { fixture.settings.customProviders } returns MutableStateFlow(listOf(custom))
         every { fixture.settings.images.imageGenEnabled.state } returns MutableStateFlow(true)
         every { fixture.settings.images.imageGenModel.state } returns MutableStateFlow<String?>(selected)
-        every { fixture.providerRegistry.providerForModel(selected) } returns custom.id
-        every { fixture.providerRegistry.getEffectiveBaseUrl(custom.id) } returns "http://192.168.1.2:8000/v1"
-        every { fixture.settings.resolveActiveKey(custom.id) } returns null
+        every { fixture.directory.providerForModel(selected) } returns custom.id
+        every { fixture.directory.getEffectiveBaseUrl(custom.id) } returns "http://192.168.1.2:8000/v1"
+        every { fixture.directory.activeKey(custom.id) } returns ""
 
         val image = requireNotNull(fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId).context.image)
 

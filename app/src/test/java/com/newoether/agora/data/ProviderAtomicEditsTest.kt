@@ -54,6 +54,7 @@ class ProviderAtomicEditsTest {
     private val relay = newProviderEditorDraft("1h").copy(name = "Relay", baseUrl = url)
 
     private class Fixture(val data: DataStore<Preferences>) {
+        val catalog = ProviderCatalogStore(data, Json)
         val list = ProviderListStore(data, Json)
         val editor = ProviderEditorStore(data, Json, list)
         val models = SettingsModelPreferenceStore(data, Json)
@@ -171,5 +172,111 @@ class ProviderAtomicEditsTest {
         assertEquals("two", f.models.selectedModel.first())
         f.models.saveEnabledModels(emptySet(), selectFallback = true)
         assertEquals("", f.models.selectedModel.first())
+    }
+
+    @Test fun onlyTheProbedIdentityMayPublishModelsAndAnEffectiveEndpoint() = runTest {
+        val f = Fixture(storage(backgroundScope))
+        f.editor.onboard("Relay", url, "old", relay.protocol, null)
+        val original = f.catalog.read()
+        val target = original.endpoint("Relay")
+        val model = target.custom!!.providerId + ":image"
+        val resolution = CustomEndpointResolution(target.custom.protocol, url, "https://relay.example")
+        assertFalse(original.toString().contains("old"))
+        assertFalse(target.toString().contains(url))
+        assertTrue(f.catalog.publish(target, listOf(model), resolution) { true })
+        val current = f.catalog.read()
+        assertEquals(listOf(model), current.available["Relay"])
+        assertEquals(resolution, current.resolutions["Relay"])
+        assertFalse(f.catalog.publish(target, listOf("old-result"), resolution) { false })
+        assertEquals(current, f.catalog.read())
+
+        f.editor.onboard("Relay", url, "rotated", relay.protocol, target.custom)
+        assertFalse(f.catalog.publish(target, listOf(model), resolution) { true })
+        val rotated = f.catalog.read().endpoint("Relay")
+        assertEquals(target.activeId, rotated.activeId)
+        assertEquals("rotated", rotated.key)
+        f.editor.onboard("Relay", "https://next.invalid", null, relay.protocol, target.custom)
+        assertFalse(f.catalog.publish(rotated, emptyList()) { true })
+        assertTrue(f.catalog.read().resolutions.isEmpty())
+        val moved = f.catalog.read().endpoint("Relay")
+        f.editor.rename(target.custom, "Moved")
+        assertFalse(f.catalog.publish(moved, listOf(model)) { true })
+        val renamed = f.catalog.read().endpoint("Moved")
+        f.editor.delete(renamed.custom!!)
+        f.editor.onboard("Moved", moved.baseUrl, "rotated", relay.protocol, null)
+        assertFalse(f.catalog.publish(renamed, listOf(model)) { true })
+        assertTrue(f.catalog.read().available.isEmpty())
+    }
+
+    @Test fun removingTheLastCredentialPrunesOnlyUnavailableModelsAndKeepsAnUnrelatedSelection() = runTest {
+        val f = Fixture(storage(backgroundScope))
+        val blank = relay.copy(name = openAi, baseUrl = "", protocol = null)
+        val key = ApiKeyEntry(name = "main", provider = openAi, key = "sample")
+        val withKey = blank.copy(activeKeyId = key.id, apiKeys = listOf(key))
+        f.editor.commit(blank, withKey)
+        val active = f.catalog.read().endpoint(openAi)
+        val model = "$openAi:demo"
+        assertTrue(f.catalog.publish(active, listOf(model)) { true })
+        f.models.saveCustomModels(setOf("local:model"))
+        f.models.saveEnabledModels(setOf(model, "local:model"))
+        f.models.saveSelectedModel(model)
+        assertEquals(ProviderEditorCommitResult.SAVED, f.editor.commit(withKey, blank))
+        val cleared = f.catalog.read().endpoint(openAi)
+        assertEquals("", cleared.key)
+        assertFalse(f.catalog.publish(active, listOf(model)) { true })
+        assertTrue(f.catalog.publish(cleared, emptyList()) { true })
+        assertEquals(setOf("local:model"), f.models.enabledModels.first())
+        assertEquals("local:model", f.models.selectedModel.first())
+        f.models.saveCustomModels(setOf("local:model", "independent"))
+        f.models.saveEnabledModels(setOf("independent", "local:model", "gone"))
+        f.catalog.reconcileEnabled()
+        assertEquals(setOf("independent", "local:model"), f.models.enabledModels.first())
+        assertEquals("local:model", f.models.selectedModel.first())
+    }
+
+    @Test fun removedBuiltInsKeepTheirCatalogAndCannotReceiveLateResults() = runTest {
+        val f = Fixture(storage(backgroundScope))
+        f.editor.onboard(openAi, null, "original", null, null)
+        val active = f.catalog.read().endpoint(openAi)
+        val models = listOf("$openAi:demo")
+        assertTrue(f.catalog.publish(active, models) { true })
+        f.list.removeBuiltIn(openAi)
+        val hidden = f.catalog.read().endpoint(openAi)
+        assertFalse(hidden.listed)
+        assertFalse(f.catalog.publish(active, emptyList()) { true })
+        assertFalse(f.catalog.publish(hidden, emptyList()) { true })
+        assertEquals(models, f.catalog.read().available[openAi])
+    }
+
+    @Test fun undecodableCredentialsNeverTriggerAnObserverClearOrAWrite() = runTest {
+        val f = Fixture(storage(backgroundScope))
+        f.editor.onboard(openAi, null, "original", null, null)
+        val active = f.catalog.read().endpoint(openAi)
+        assertTrue(f.catalog.publish(active, listOf("$openAi:model")) { true })
+        f.data.edit { it[API_KEYS_JSON] = "fixture:malformed" }
+        val corrupted = f.data.data.first()
+        assertEquals(null, f.catalog.changes.first())
+        assertEquals("", f.catalog.read().endpoint(openAi).key)
+        assertTrue(runCatching { f.catalog.publish(active, emptyList()) { true } }.isFailure)
+        assertEquals(corrupted, f.data.data.first())
+    }
+
+    @Test fun changingKeyMaterialWithTheSameIdDuringDiscoveryInvalidatesOnlyTheNextAttempt() = runTest {
+        val f = Fixture(storage(backgroundScope))
+        f.editor.onboard(openAi, url, "first", null, null)
+        val before = f.catalog.read().endpoint(openAi)
+        val admitted = f.catalog.plan()
+        f.catalog.recordAttempt(admitted)
+        assertFalse(f.catalog.plan().changed)
+        f.editor.onboard(openAi, url, "second", null, null)
+        assertEquals(before.activeId, f.catalog.read().endpoint(openAi).activeId)
+        f.catalog.recordAttempt(admitted)
+        assertTrue(f.catalog.plan().changed)
+        assertEquals(admitted.fingerprint, f.data.data.first()[LAST_MODELS_FETCH_FINGERPRINT])
+        assertFalse(admitted.fingerprint.contains(url))
+        assertFalse(f.catalog.read().credentials.keys.toString().contains("second"))
+        f.catalog.recordAttempt(f.catalog.plan())
+        f.models.saveSelectedModel("unrelated")
+        assertFalse(f.catalog.plan().changed)
     }
 }

@@ -23,6 +23,7 @@ class SettingsManager(internal val context: Context) {
     internal val attachmentStore = SettingsAttachmentStore(context.dataStore)
     internal val localInferenceStore = SettingsLocalInferenceStore(context.dataStore)
     internal val providerListStore = ProviderListStore(context.dataStore, json)
+    internal val providerCatalog = ProviderCatalogStore(context.dataStore, json)
     internal val providerEditorStore = ProviderEditorStore(context.dataStore, json, providerListStore)
 
     internal val generation = GenerationPreferences(context.dataStore)

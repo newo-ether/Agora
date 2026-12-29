@@ -9,7 +9,6 @@ import com.newoether.agora.tool.HistorySearchAccess
 import com.newoether.agora.tool.WebSearchAccess
 import com.newoether.agora.tool.AskUserGrant
 import com.newoether.agora.tool.ImageGenerationSettings
-import com.newoether.agora.data.userCaFor
 import android.content.Context
 import com.newoether.agora.PHONE_USE_SUPPORTED
 import com.newoether.agora.R
@@ -63,27 +62,16 @@ class GenerationRequestBuilder(
     @Volatile
     internal var extraSystemPromptProvider: ((conversationId: String) -> String?)? = null
 
-    data class ProviderKey(val providerName: String, val apiKey: String)
-
-    /** Resolves the active provider+key for [modelId] and verifies configuration.
-     *  Reports the problem through [report] and returns null when the provider is not configured. */
-    internal fun resolveProviderKey(modelId: String, report: (String) -> Unit): ProviderKey? {
-        val providerName = providerRegistry.providerForModel(modelId)
-        val activeKey = settings.resolveActiveKey(providerName) ?: ""
-        if (!providerRegistry.isConfigured(providerName, activeKey)) {
-            val displayProviderName = providerDisplayName(
-                providerName,
-                settings.customProviders.value,
-            )
-            report(
-                appContext.getString(
-                    R.string.no_api_key_for_provider,
-                    displayProviderName,
-                )
-            )
-            return null
-        }
-        return ProviderKey(providerName, activeKey)
+    /** Foreground validation never hands the credential itself to the UI. */
+    internal suspend fun awaitConfiguredProvider(modelId: String, report: (String) -> Unit): String? {
+        val directory = providerRegistry.capture()
+        val name = directory.providerForModel(modelId)
+        if (directory.isConfigured(name)) return name
+        report(appContext.getString(
+            R.string.no_api_key_for_provider,
+            providerDisplayName(name, directory.customProviders),
+        ))
+        return null
     }
 
     internal suspend fun prepareForegroundSend(
@@ -108,9 +96,9 @@ class GenerationRequestBuilder(
             return null
         }
         markStage("await-provider")
-        val selectedProvider = awaitProviderKey(target.modelId, report) ?: return null
+        val selectedProvider = awaitConfiguredProvider(target.modelId, report) ?: return null
         markStage("validate-provider")
-        if (selectedProvider.providerName == Constants.PROVIDER_LOCAL) {
+        if (selectedProvider == Constants.PROVIDER_LOCAL) {
             val localModelId = target.modelId.substringAfter("${Constants.PROVIDER_LOCAL}:")
             val localConfig = settings.localChatModels.value.find { it.modelId == localModelId }
             if (localConfig == null || !java.io.File(localConfig.localFilePath).exists()) {
@@ -166,51 +154,6 @@ class GenerationRequestBuilder(
         )
     }
 
-    internal suspend fun awaitProviderKey(modelId: String, report: (String) -> Unit): ProviderKey? {
-        providerRegistry.awaitInitialSync()
-        return resolveProviderKey(modelId, report)
-    }
-
-    private fun resolveTranscriptionProviderName(model: String?): String =
-        model?.let { providerRegistry.providerForModel(it) } ?: ""
-
-    private fun resolveTranscriptionModelId(model: String?): String =
-        model?.let {
-            ModelId.parse(providerRegistry.canonicalModelId(it)).modelName
-        } ?: ""
-
-    private fun resolveTranscriptionApiKey(model: String?): String {
-        model ?: return ""
-        val providerName = providerRegistry.providerForModel(model)
-        if (providerName == Constants.PROVIDER_LOCAL) return ""
-        return settings.resolveActiveKey(providerName) ?: ""
-    }
-
-    private fun resolveTranscriptionBaseUrl(model: String?): String? {
-        model ?: return null
-        return providerRegistry.getEffectiveBaseUrl(providerRegistry.providerForModel(model))
-    }
-
-    // Image generation reuses the selected model's provider credentials (mirrors transcription).
-    private fun resolveImageGenModelId(model: String?): String =
-        model?.let {
-            ModelId.parse(providerRegistry.canonicalModelId(it)).apiModelName
-        } ?: ""
-
-    private fun resolveImageGenApiKey(model: String?): String {
-        model ?: return ""
-        val providerName = providerRegistry.providerForModel(model)
-        if (providerName == Constants.PROVIDER_LOCAL) return ""
-        return settings.resolveActiveKey(providerName) ?: ""
-    }
-
-    private fun resolveImageGenBaseUrl(model: String?): String {
-        model ?: return ""
-        val provider = providerRegistry.providerForModel(model)
-        return providerRegistry.getEffectiveBaseUrl(provider)
-            ?: providerRegistry.getInstanceOrNull(provider)?.defaultBaseUrl.orEmpty()
-    }
-
     fun buildEffectiveConversationSettings(conversationId: String): ConversationSettings {
         val overrides = settings.conversationSettings.value[conversationId]
             ?: ConversationSettings()
@@ -263,11 +206,12 @@ class GenerationRequestBuilder(
         resolvedPromptOverride: ResolvedPrompt? = null,
         conversationSettingsOverride: ConversationSettings? = null,
         automationCaller: Boolean = false,
+        taskProviders: ProviderDirectory? = null,
     ): GenerationAdmissionSnapshot {
         settings.awaitInitialLoad()
-        providerRegistry.awaitInitialSync()
-        val selectedModelId = providerRegistry.canonicalModelId(modelId)
-        val providerName = providerRegistry.providerForModel(selectedModelId)
+        val directory = taskProviders ?: providerRegistry.capture()
+        val selectedModelId = directory.canonicalModelId(modelId)
+        val providerName = directory.providerForModel(selectedModelId)
         val conversation = conversationOverride ?: convRepo.getConversation(conversationId)
         val isSubagent = conversation?.parentConversationId != null
         val effectiveSettings = if (conversationOverride != null) {
@@ -277,14 +221,13 @@ class GenerationRequestBuilder(
         } else {
             buildEffectiveConversationSettings(conversationId)
         }
-        val frozenKey = settings.awaitActiveKey(providerName).orEmpty()
-        check(providerRegistry.isConfigured(providerName, frozenKey)) {
+        check(directory.isConfigured(providerName)) {
             "Provider is no longer configured: $providerName"
         }
         val (baseConfig, context, transcription) = prepareGenerationInputs(
             providerName = providerName,
             modelId = selectedModelId,
-            activeKey = frozenKey,
+            directory = directory,
             resolvedSystemPrompt = null,
             resolvedUserPrepend = null,
             resolvedUserPostpend = null,
@@ -307,16 +250,12 @@ class GenerationRequestBuilder(
         } else {
             settings.compaction.contextCompactModel.state.value
                 ?.takeIf(String::isNotBlank)
-                ?.let(providerRegistry::canonicalModelId)
+                ?.let(directory::canonicalModelId)
                 ?: selectedModelId
         }
-        val compactProviderName = providerRegistry.providerForModel(compactModel)
-        val providerInstances = providerRegistry.generationSnapshot()
-        val compactKey = if (compactProviderName == providerName) {
-            frozenKey
-        } else {
-            settings.resolveActiveKey(compactProviderName).orEmpty()
-        }
+        val compactProviderName = directory.providerForModel(compactModel)
+        val providerInstances = directory.instances
+        val compactKey = directory.activeKey(compactProviderName)
         val ordinaryConfig = if (baseConfig.lowContextModeEnabled) {
             baseConfig.copy(
                 effectiveSystemPrompt = null,
@@ -361,7 +300,7 @@ class GenerationRequestBuilder(
             prepareGenerationInputs(
                 providerName = compactProviderName,
                 modelId = compactModel,
-                activeKey = compactKey,
+                directory = directory,
                 resolvedSystemPrompt = settings.compaction.contextCompactPrompt.state.value,
                 resolvedUserPrepend = null,
                 resolvedUserPostpend = null,
@@ -383,14 +322,14 @@ class GenerationRequestBuilder(
             ),
             providerName = compactProviderName,
             apiKey = compactKey,
-            baseUrl = providerRegistry.getEffectiveBaseUrl(compactProviderName),
+            baseUrl = directory.getEffectiveBaseUrl(compactProviderName),
             responsesApiEnabled = isResponsesApiEnabledForProvider(
                 providerName = compactProviderName,
                 builtInOpenAiEnabled = settings.generation.openAiResponsesApiEnabled.value,
-                customProviders = settings.customProviders.value,
+                customProviders = directory.customProviders,
             ),
             provider = providerInstances[compactProviderName],
-            configured = providerRegistry.isConfigured(compactProviderName, compactKey),
+            configured = directory.isConfigured(compactProviderName),
             generationConfig = compactGenerationConfig.copy(retries = ordinaryConfig.retries),
             providerInstances = providerInstances,
             generationContext = compactTools.copy(
@@ -440,10 +379,9 @@ class GenerationRequestBuilder(
             ?.let(::resolveEffectiveConversationSettings)
             ?: buildEffectiveConversationSettings(conversationId)
         val (baseConfig, context, transcription) = prepareGenerationInputs(
-            preview = true,
+            directory = null,
             providerName = providerName,
             modelId = selectedModelId,
-            activeKey = "",
             resolvedSystemPrompt = null,
             resolvedUserPrepend = null,
             resolvedUserPostpend = null,
@@ -495,7 +433,7 @@ class GenerationRequestBuilder(
     private suspend fun prepareGenerationInputs(
         providerName: String,
         modelId: String,
-        activeKey: String,
+        directory: ProviderDirectory?,
         resolvedSystemPrompt: String?,
         resolvedUserPrepend: String?,
         resolvedUserPostpend: String?,
@@ -505,28 +443,31 @@ class GenerationRequestBuilder(
         includeSkillCatalog: Boolean,
         automationCaller: Boolean = false,
         phoneToolsEnabled: Boolean = true,
-        preview: Boolean = false,
     ): PreparedGeneration {
+        val preview = directory == null
+        fun providerOf(id: String) = directory?.providerForModel(id) ?: providerRegistry.providerForModel(id)
+        fun canonical(id: String) = directory?.canonicalModelId(id) ?: providerRegistry.canonicalModelId(id)
+
         val lowContextModeEnabled =
             applyLowContextMode &&
                 providerName == Constants.PROVIDER_LOCAL &&
                 effectiveSettings.lowContextModeEnabled == true
         val imageGenModel = settings.images.imageGenModel.state.value
-        val imageGenProvider = imageGenModel?.let { providerRegistry.providerForModel(it) }.orEmpty()
+        val imageGenProvider = imageGenModel?.let(::providerOf).orEmpty()
         val transcriptionModel = settings.images.imageTranscriptionModel.state.value
-        val cacheProviders = settings.customProviders.value
+        val cacheProviders = directory?.customProviders ?: settings.customProviders.value
         val cacheEnabled = settings.anthropicCacheEnabled.value
         val cacheTtl = settings.anthropicCacheTtl.value
-        val transcriptionProviderName = resolveTranscriptionProviderName(transcriptionModel)
+        val transcriptionProviderName = transcriptionModel?.let(::providerOf).orEmpty()
         val configuredSkillReadAccess = settings.tools.accessSkills.state.value
         val skillReadAccess = configuredSkillReadAccess && includeSkillCatalog
         val skillModifyAccess = skillReadAccess && settings.tools.accessSkillsModify.value
         val responsesApiEnabled = isResponsesApiEnabledForProvider(
             providerName = providerName,
             builtInOpenAiEnabled = settings.generation.openAiResponsesApiEnabled.value,
-            customProviders = settings.customProviders.value,
+            customProviders = cacheProviders,
         )
-        val apiModelId = ModelId.parse(providerRegistry.canonicalModelId(modelId)).modelName
+        val apiModelId = ModelId.parse(canonical(modelId)).modelName
         val phoneConfig = settings.phoneUse.value
         val thinking = effectiveSettings.thinkingEnabled ?: settings.generation.thinkingEnabled.state.value
         val deepSeekSearch = supportsDeepSeekSearch(providerName) && thinking &&
@@ -537,7 +478,7 @@ class GenerationRequestBuilder(
             promptCacheKeyEnabled = isPromptCacheKeyEnabledForProvider(providerName, cacheProviders),
             providerName = providerName,
             modelId = apiModelId,
-            apiKey = activeKey,
+            apiKey = directory?.activeKey(providerName).orEmpty(),
             effectiveSystemPrompt = resolvedSystemPrompt,
             maxContextWindow = ContextBudget.forConversation(
                 effectiveSettings.contextWindow, settings.defaultContextFor(modelId),
@@ -561,13 +502,13 @@ class GenerationRequestBuilder(
             openAiWebSearchEnabled =
                 !lowContextModeEnabled &&
                     effectiveSettings.openAiWebSearchEnabled == true && (responsesApiEnabled || deepSeekSearch),
-            baseUrl = if (preview) null else providerRegistry.getEffectiveBaseUrl(providerName),
+            baseUrl = directory?.getEffectiveBaseUrl(providerName),
             userPrepend = resolvedUserPrepend,
             userPostpend = resolvedUserPostpend,
             lowContextModeEnabled = lowContextModeEnabled,
             replayReasoningInHistory = settings.generation.replayReasoningInHistory.state.value,
             retries = settings.generationRetries.value,
-            userCa = if (preview) null else settings.userCaFor(providerName),
+            userCa = directory?.userCaFor(providerName),
             temperature = effectiveSettings.temperature,
             maxTokens = effectiveSettings.maxTokens,
             topP = effectiveSettings.topP,
@@ -620,18 +561,19 @@ class GenerationRequestBuilder(
             ),
             ask = AskUserGrant(settings.tools.askUserEnabled.state.value, settings.tools.askUserTimeoutMinutes.state.value),
             image = if (settings.images.imageGenEnabled.state.value && imageGenModel?.contains(":") == true) ImageGenerationSettings(
-                imageGenApiKey = if (preview) "" else resolveImageGenApiKey(imageGenModel),
-                imageGenBaseUrl = if (preview) "" else resolveImageGenBaseUrl(imageGenModel),
+                imageGenApiKey = directory?.activeKey(imageGenProvider).orEmpty(),
+                imageGenBaseUrl = directory?.getEffectiveBaseUrl(imageGenProvider)
+                    ?: directory?.instances?.get(imageGenProvider)?.defaultBaseUrl.orEmpty(),
                 imageGenProviderName = imageGenProvider,
-                imageGenUserCa = if (preview) null else settings.userCaFor(imageGenProvider),
-                imageGenProtocol = settings.customProviders.value.firstOrNull {
+                imageGenUserCa = directory?.userCaFor(imageGenProvider),
+                imageGenProtocol = cacheProviders.firstOrNull {
                     it.name == imageGenProvider || it.ownsIdentity(imageGenProvider)
                 }?.protocol?.wireValue ?: when (imageGenProvider) {
                     Constants.PROVIDER_GOOGLE -> "google"
                     Constants.PROVIDER_LOCAL, Constants.PROVIDER_ANTHROPIC -> "unsupported"
                     else -> "openai"
                 },
-                imageGenModel = resolveImageGenModelId(imageGenModel),
+                imageGenModel = ModelId.parse(canonical(imageGenModel)).apiModelName,
                 imageGenSize = settings.images.imageGenSize.state.value,
             ) else null,
             automationToolsEnabled = settings.automation.automationToolsEnabled.state.value,
@@ -647,20 +589,20 @@ class GenerationRequestBuilder(
         )
         // A queued run follows its admitted model even if the visible conversation changes.
         val transcribe = settings.images.imageTranscriptionEnabled.state.value && modelId in settings.images.imageTranscriptionEnabledModels.value
-        val transcription = if (preview || !transcribe) ImageTranscription(transcribe) else ImageTranscription(
+        val transcription = if (directory == null || !transcribe) ImageTranscription(transcribe) else ImageTranscription(
             imageTranscriptionEnabled = true,
             imageTranscriptionPrompt = settings.images.imageTranscriptionPrompt.state.value,
             transcriptionProviderName = transcriptionProviderName,
-            transcriptionUserCa = settings.userCaFor(transcriptionProviderName),
+            transcriptionUserCa = directory.userCaFor(transcriptionProviderName),
             transcriptionAnthropicCacheEnabled = isAnthropicCacheEnabledForProvider(
                 transcriptionProviderName, cacheEnabled, cacheProviders,
             ),
             transcriptionAnthropicCacheTtl = anthropicCacheTtlForProvider(
                 transcriptionProviderName, cacheTtl, cacheProviders,
             ),
-            transcriptionModelId = resolveTranscriptionModelId(transcriptionModel),
-            transcriptionApiKey = resolveTranscriptionApiKey(transcriptionModel),
-            transcriptionBaseUrl = resolveTranscriptionBaseUrl(transcriptionModel),
+            transcriptionModelId = transcriptionModel?.let { ModelId.parse(canonical(it)).modelName }.orEmpty(),
+            transcriptionApiKey = directory.activeKey(transcriptionProviderName),
+            transcriptionBaseUrl = directory.getEffectiveBaseUrl(transcriptionProviderName),
         )
         return PreparedGeneration(config, tools, transcription)
     }
@@ -781,6 +723,6 @@ class GenerationRequestBuilder(
         activeModel: String,
     ): ResolvedPrompt = resolveGenerationPromptTemplate(
         promptTemplate = promptTemplate,
-        modelId = providerRegistry.canonicalModelId(activeModel),
+        modelId = activeModel,
     )
 }

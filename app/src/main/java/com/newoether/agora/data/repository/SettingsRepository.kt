@@ -1,7 +1,6 @@
 package com.newoether.agora.data.repository
 
 import com.newoether.agora.data.ConversationSettings
-import com.newoether.agora.data.CustomEndpointResolution
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.CustomProviderIdentityMigration
 import com.newoether.agora.data.DEFAULT_LOCAL_INFERENCE_THREADS
@@ -66,6 +65,7 @@ class SettingsRepository(
         scope.launch { settingsManager.providerListStore.removeBuiltIn(name) }
     fun reorderProviders(order: List<String>) = scope.launch { settingsManager.providerListStore.reorder(order) }
     suspend fun materializeProviderList() = settingsManager.providerListStore.materialize()
+    internal val providerCatalog = settingsManager.providerCatalog
     internal val providerEditor = settingsManager.providerEditorStore
     internal val providerCertificates = publication.hot(settingsManager.providerCertificates, emptyMap())
     val availableModels: StateFlow<Map<String, List<String>>> = publication.hot(modelPreferences.availableModels, emptyMap())
@@ -78,8 +78,6 @@ class SettingsRepository(
     val systemPrompts: StateFlow<List<SystemPromptEntry>> = publication.hot(settingsManager.systemPromptStore.systemPrompts, emptyList())
     val activeSystemPromptId: StateFlow<String?> = publication.hot(settingsManager.systemPromptStore.activeSystemPromptId, null)
     val providerBaseUrls: StateFlow<Map<String, String>> = publication.hot(modelPreferences.providerBaseUrls, emptyMap())
-    val customEndpointResolutions: StateFlow<Map<String, CustomEndpointResolution>> =
-        publication.hot(modelPreferences.customEndpointResolutions, emptyMap())
     val attachmentModes = publication.hot(settingsManager.attachmentStore.modes, com.newoether.agora.data.AttachmentModes())
     val webSearchApiKeys: StateFlow<Map<String, String>> = publication.hot(settingsManager.resolvedWebSearchKeys, emptyMap())
     val imageQuality = publication.hot(settingsManager.imageQuality.settings, com.newoether.agora.data.ImageQualitySettings())
@@ -118,7 +116,6 @@ class SettingsRepository(
     fun markLocalToolIncapableTemplate(modelId: String) =
         scope.launch { modelPreferences.markLocalToolIncapable(modelId) }
     val customProviders: StateFlow<List<CustomProviderConfig>> = publication.hot(modelPreferences.customProviders, emptyList())
-    val lastModelsFetchFingerprint: StateFlow<String> = publication.hot(modelPreferences.lastModelsFetchFingerprint, "")
     // ── Auto Backup ───────────────────────────────────────────
     private val backup = settingsManager.backupPreferenceStore
     val autoBackupEnabled = publication.hot(backup.autoBackupEnabled, true)
@@ -235,23 +232,6 @@ class SettingsRepository(
     fun updateShellDevice(device: ShellDeviceConfig, onResult: (Boolean) -> Unit = {}, onError: (Exception) -> Unit = { onResult(false) }) =
         persistShellDevice(device, creating = false, onResult, onError)
 
-    // ── Derived lookups ─────────────────────────────────────────
-    /** Resolves the currently-active cleartext API key for [provider], or `null`. */
-    fun resolveActiveKey(provider: String): String? =
-        credentials.value.activeKey(provider)
-
-    /** Resolve the active ID and owner from one disk revision, including at cold start. */
-    suspend fun awaitActiveKey(provider: String): String? =
-        modelPreferences.credentials.first().activeKey(provider)
-
-    // Suspending accessors preserve DataStore ordering before the eager flows publish.
-
-    suspend fun getProviderBaseUrls(): Map<String, String> = modelPreferences.providerBaseUrls.first()
-    suspend fun saveCustomEndpointResolution(
-        provider: String,
-        resolution: CustomEndpointResolution,
-    ) = settingsManager.modelPreferenceStore.saveCustomEndpointResolution(provider, resolution)
-    suspend fun getAvailableModels(): Map<String, List<String>> = modelPreferences.availableModels.first()
     suspend fun getSystemPrompts(): List<SystemPromptEntry> = settingsManager.systemPromptStore.systemPrompts.first()
 
     internal suspend fun normalizeCustomProviderIdentities(): List<CustomProviderIdentityMigration> =
@@ -266,7 +246,6 @@ class SettingsRepository(
         modelPreferences.updateModelAlias(modelId, alias)
     suspend fun synchronizeLocalModelAliases(aliases: Map<String, String>) =
         modelPreferences.synchronizeLocalModelAliases(aliases)
-    suspend fun saveLastModelsFetchFingerprint(fingerprint: String) = modelPreferences.saveLastModelsFetchFingerprint(fingerprint)
     suspend fun saveLocalChatModels(models: List<LocalChatModelConfig>) = modelPreferences.saveLocalChatModels(models)
     fun setLocalModelIdleRetentionMinutes(minutes: Int) = scope.launch {
         modelPreferences.saveLocalModelIdleRetentionMinutes(minutes)

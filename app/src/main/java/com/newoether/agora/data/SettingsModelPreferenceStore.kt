@@ -88,16 +88,6 @@ internal class SettingsModelPreferenceStore(
         try { json.decodeFromString<Map<String, String>>(jsonStr) } catch (e: Exception) { DebugLog.e("SettingsManager", "Failed to decode providerBaseUrls", e); emptyMap() }
     }
 
-    val customEndpointResolutions: Flow<Map<String, CustomEndpointResolution>> = dataStore.data.map { pref ->
-        val jsonStr = pref[CUSTOM_ENDPOINT_RESOLUTIONS_JSON] ?: "{}"
-        try {
-            json.decodeFromString<Map<String, CustomEndpointResolution>>(jsonStr)
-        } catch (e: Exception) {
-            DebugLog.e("SettingsManager", "Failed to decode customEndpointResolutions", e)
-            emptyMap()
-        }
-    }
-
     val availableModels: Flow<Map<String, List<String>>> = dataStore.data.map { pref ->
         val jsonStr = pref[AVAILABLE_MODELS_JSON] ?: "{}"
         try { json.decodeFromString<Map<String, List<String>>>(jsonStr) } catch (e: Exception) { DebugLog.e("SettingsManager", "Failed to decode availableModels", e); emptyMap() }
@@ -204,7 +194,6 @@ internal class SettingsModelPreferenceStore(
         }
     }
 
-    val lastModelsFetchFingerprint: Flow<String> = dataStore.data.map { it[LAST_MODELS_FETCH_FINGERPRINT] ?: "" }
 
     suspend fun saveProviderBaseUrl(provider: String, url: String) {
         // Blank removes the override.
@@ -230,30 +219,6 @@ internal class SettingsModelPreferenceStore(
                 prefs.remove(PROVIDER_BASE_URLS)
             } else {
                 prefs[PROVIDER_BASE_URLS] = json.encodeToString(normalized)
-            }
-        }
-    }
-
-    suspend fun saveCustomEndpointResolution(
-        provider: String,
-        resolution: CustomEndpointResolution?,
-    ) {
-        dataStore.edit { prefs ->
-            val current = prefs[CUSTOM_ENDPOINT_RESOLUTIONS_JSON] ?: "{}"
-            val map = try {
-                json.decodeFromString<MutableMap<String, CustomEndpointResolution>>(current)
-            } catch (e: Exception) {
-                mutableMapOf()
-            }
-            if (resolution == null) {
-                map.remove(provider)
-            } else {
-                map[provider] = resolution
-            }
-            if (map.isEmpty()) {
-                prefs.remove(CUSTOM_ENDPOINT_RESOLUTIONS_JSON)
-            } else {
-                prefs[CUSTOM_ENDPOINT_RESOLUTIONS_JSON] = json.encodeToString(map)
             }
         }
     }
@@ -400,13 +365,7 @@ internal class SettingsModelPreferenceStore(
 
     /** Imports restore selection separately. Interactive edits also repair it in this transaction. */
     suspend fun saveEnabledModels(models: Set<String>, selectFallback: Boolean = false) {
-        dataStore.edit { prefs ->
-            prefs[ENABLED_MODELS] = models
-            prefs.clearInvalidSubagentRecommendation()
-            if (selectFallback && (prefs[SELECTED_MODEL] ?: Constants.EXAMPLE_MODEL_ID) !in models) {
-                prefs[SELECTED_MODEL] = models.firstOrNull().orEmpty()
-            }
-        }
+        dataStore.edit { it.replaceEnabledModels(models, selectFallback) }
     }
 
     suspend fun saveModelAliases(aliases: Map<String, String>) {
@@ -489,7 +448,10 @@ internal class SettingsModelPreferenceStore(
     }
 
     suspend fun saveApiKeys(keys: List<ApiKeyEntry>) {
-        dataStore.edit { it[API_KEYS_JSON] = com.newoether.agora.util.SecretCrypto.encrypt(json.encodeToString(keys)) }
+        dataStore.edit {
+            it[API_KEYS_JSON] = com.newoether.agora.util.SecretCrypto.encrypt(json.encodeToString(keys))
+            it.markProviderCredentialChange()
+        }
     }
 
     suspend fun saveActiveApiKeyIds(ids: Map<String, String>) {
@@ -699,9 +661,6 @@ internal class SettingsModelPreferenceStore(
         }
     }
 
-    suspend fun saveLastModelsFetchFingerprint(fingerprint: String) {
-        dataStore.edit { it[LAST_MODELS_FETCH_FINGERPRINT] = fingerprint }
-    }
 
     suspend fun invalidatePortableModelCaches() {
         dataStore.edit { prefs ->

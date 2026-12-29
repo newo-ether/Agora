@@ -324,7 +324,7 @@ internal class MessageGenerationController(
         if (newText.isBlank()) return false
         val genId = conversationId ?: return false
         val state = registry.getOrCreate(genId)
-        requestBuilder.awaitProviderKey(modelId, origin::showSnackbar) ?: return false
+        requestBuilder.awaitConfiguredProvider(modelId, origin::showSnackbar) ?: return false
         return editService.edit(
             ConversationEditRequest(
                 conversationId = genId,
@@ -501,7 +501,7 @@ internal class MessageGenerationController(
         val state = registry.getOrCreate(genId)
         if (admissionSnapshot == null) {
             val report: (String) -> Unit = { message -> origin?.showSnackbar(message) ?: onSnackbar(message) }
-            val providerName = requestBuilder.awaitProviderKey(modelId, report)?.providerName ?: return null
+            val providerName = requestBuilder.awaitConfiguredProvider(modelId, report) ?: return null
             if (providerName == Constants.PROVIDER_LOCAL) {
                 val localModelId = modelId.substringAfter("${Constants.PROVIDER_LOCAL}:")
                 val config = settings.localChatModels.value.find { it.modelId == localModelId }

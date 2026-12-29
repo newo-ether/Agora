@@ -1,6 +1,6 @@
 package com.newoether.agora.viewmodel
 
-import com.newoether.agora.data.userCaFor
+import com.newoether.agora.data.ProviderConnections
 import com.newoether.agora.data.repository.renameConfiguredProviderModelReferences
 
 import com.newoether.agora.api.DebugProvider
@@ -24,21 +24,18 @@ import com.newoether.agora.data.CustomEndpointResolution
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.CustomProviderIdentityPolicy
 import com.newoether.agora.data.CustomProviderNamePolicy
-import com.newoether.agora.data.ProviderEditorCommitResult
 import com.newoether.agora.data.ProviderEditorDraft
 import com.newoether.agora.data.canonicalCustomModelId
-import com.newoether.agora.data.providerDisplayName
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
-import com.newoether.agora.model.ModelId
 import com.newoether.agora.util.Constants
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -159,31 +156,13 @@ class ProviderRegistry(
 
     private val registry = MutableStateFlow(builtInProviders)
     private val providers get() = registry.value
-    private val runtimeEndpointResolutions = ConcurrentHashMap<String, CustomEndpointResolution>()
+    private val latest = ConcurrentHashMap<String, Any>()
     private val initialCustomProviderSync = CompletableDeferred<Unit>()
     @Volatile
     private var syncStarted = false
 
-    /** Latest complete provider map shared with normal provider synchronization and settings UI. */
-    val all: Map<String, LlmProvider> get() = providers
-
-    /** Immutable provider set captured for one generation admission. */
-    fun generationSnapshot(): Map<String, LlmProvider> =
-        if (isDebugProviderEnabled()) {
-            providers + (DebugProvider.PROVIDER_NAME to debugProvider)
-        } else {
-            providers
-        }
-
     private fun isDebugProviderEnabled(): Boolean =
         settings.application.developerOptionsEnabled.state.value && settings.application.debugModelEnabled.state.value
-
-    fun isBuiltIn(name: String): Boolean =
-        name == DebugProvider.PROVIDER_NAME || name in builtInProviders
-
-    fun getInstance(name: String): LlmProvider = requireNotNull(getInstanceOrNull(name)) {
-        "Provider is not registered: $name"
-    }
 
     /** Null-tolerant lookup for UI reads: a settings page can recompose one frame after
      *  its provider was deleted, which must render gracefully, not crash. */
@@ -194,117 +173,25 @@ class ProviderRegistry(
             providers[name]
         }
 
-    fun getEffectiveBaseUrl(providerName: String): String? {
-        if (providerName == DebugProvider.PROVIDER_NAME) return null
-        val configuredBaseUrl = settings.providerBaseUrls.value[providerName]?.takeIf { it.isNotBlank() }
-            ?: return providers[providerName]?.takeIf { !isBuiltIn(providerName) }?.defaultBaseUrl
-        val customConfig = settings.customProviders.value.firstOrNull { it.name == providerName }
-            ?: return configuredBaseUrl
-        val resolution = sequenceOf(
-            runtimeEndpointResolutions[providerName],
-            settings.customEndpointResolutions.value[providerName],
-        ).filterNotNull().firstOrNull {
-            it.matches(customConfig.protocol, configuredBaseUrl)
-        }
-        return resolution?.effectiveBaseUrl ?: configuredBaseUrl
-    }
+    fun providerForModel(modelId: String): String =
+        resolveModelProvider(modelId, settings.customProviders.value, settings.availableModels.value)
 
-    fun isConfigured(providerName: String, activeKey: String): Boolean =
-        providerConfigurationIsValid(
-            providerName = providerName,
-            activeKey = activeKey,
-            registered = getInstanceOrNull(providerName) != null,
-            builtIn = isBuiltIn(providerName),
-            effectiveBaseUrl = getEffectiveBaseUrl(providerName),
-            debugProviderEnabled = isDebugProviderEnabled(),
-            accountSignedIn = (getInstanceOrNull(providerName) as? OAuthBackedProvider)?.tokenSource?.signedIn,
-        )
-
-    fun providerForModel(modelId: String): String {
-        if (modelId == DebugProvider.MODEL_ID) return DebugProvider.PROVIDER_NAME
-        // Custom model IDs carry the provider's immutable ID. Resolve it to the mutable display
-        // name only at the live connection boundary; renaming can no longer reclassify the model.
-        if (modelId.contains(":")) {
-            val reference = ModelId.parse(canonicalModelId(modelId)).providerName
-            return providerDisplayName(reference, settings.customProviders.value)
-        }
-        // Unprefixed IDs: user-registered providers take priority over heuristics
-        settings.availableModels.value.forEach { (providerName, models) ->
-            if (models.contains(modelId)) return providerName
-        }
-        // Heuristic fallback for legacy unprefixed IDs
-        return ModelId.parse(modelId).providerName
-    }
-
-    /** Canonicalizes legacy name-prefixed IDs, including historical names containing `:`. */
     fun canonicalModelId(modelId: String): String =
         canonicalCustomModelId(modelId, settings.customProviders.value)
 
     internal suspend fun onboard(
         name: String, url: String?, key: String?, protocol: CustomEndpointProtocol?, expected: CustomProviderConfig?,
-    ): ProviderEditorCommitResult {
-        val result = settings.providerEditor.onboard(name, url, key, protocol, expected)
-        if (result == ProviderEditorCommitResult.SAVED && protocol != null && !url.isNullOrBlank()) {
-            install(CustomProviderConfig(name, protocol), url)
-        }
-        return result
-    }
+    ) = settings.providerEditor.onboard(name, url, key, protocol, expected)
 
-    internal suspend fun renameCustom(expected: CustomProviderConfig, newName: String): ProviderEditorCommitResult {
-        val name = newName.trim()
-        val result = settings.providerEditor.rename(expected, name)
-        if (result == ProviderEditorCommitResult.SAVED && name != expected.name) {
-            // The old name can still be in use until the settings collector observes the rename.
-            install(expected.copy(name = name), settings.providerBaseUrls.value[expected.name].orEmpty())
-            runtimeEndpointResolutions.remove(expected.name)
-        }
-        return result
-    }
+    internal suspend fun renameCustom(expected: CustomProviderConfig, newName: String) =
+        settings.providerEditor.rename(expected, newName.trim())
 
-    suspend fun commitEditor(start: ProviderEditorDraft, draft: ProviderEditorDraft): ProviderEditorCommitResult {
-        val originalName = start.name
-        val before = settings.customProviders.value.firstOrNull { it.name == originalName }
-        val result = settings.providerEditor.commit(start, draft)
-        if (result == ProviderEditorCommitResult.SAVED && before != null) {
-            val updated = before.copy(name = draft.name.trim(), protocol = draft.protocol ?: before.protocol)
-            install(updated, draft.baseUrl.trim())
-            runtimeEndpointResolutions.remove(originalName)
-        }
-        return result
-    }
+    suspend fun commitEditor(start: ProviderEditorDraft, draft: ProviderEditorDraft) =
+        settings.providerEditor.commit(start, draft)
 
-    suspend fun createEditor(draft: ProviderEditorDraft): ProviderEditorCommitResult {
-        val result = settings.providerEditor.create(draft)
-        if (result == ProviderEditorCommitResult.SAVED) {
-            install(CustomProviderConfig(draft.name.trim(), draft.protocol ?: CustomEndpointProtocol.OPENAI), draft.baseUrl.trim())
-        }
-        return result
-    }
+    suspend fun createEditor(draft: ProviderEditorDraft) = settings.providerEditor.create(draft)
 
-    private fun install(config: CustomProviderConfig, url: String) {
-        val provider = createCustomProvider(config, url)
-        runtimeEndpointResolutions.remove(config.name)
-        registry.update { old -> if (provider != null) old + (config.name to provider) else old - config.name }
-    }
-
-    internal suspend fun deleteCustom(expected: CustomProviderConfig): ProviderEditorCommitResult {
-        val result = settings.providerEditor.delete(expected)
-        if (result == ProviderEditorCommitResult.SAVED) {
-            registry.update { it - expected.name }
-            runtimeEndpointResolutions.remove(expected.name)
-        }
-        return result
-    }
-
-    fun ensureCustomProvidersRegistered() {
-        settings.customProviders.value.forEach { config ->
-            if (config.name !in providers) {
-                val url = settings.providerBaseUrls.value[config.name].orEmpty()
-                val provider = createCustomProvider(config, url) ?: return@forEach
-                registry.update { if (config.name in it) it else it + (config.name to provider) }
-            }
-        }
-    }
+    internal suspend fun deleteCustom(expected: CustomProviderConfig) = settings.providerEditor.delete(expected)
 
     /** Starts and waits for the single identity-migration and live-map synchronization path. */
     suspend fun awaitInitialSync() {
@@ -312,76 +199,76 @@ class ProviderRegistry(
         initialCustomProviderSync.await()
     }
 
-    /**
-     * Fetches the live model list for a single provider and caches it. Unlike a full
-     * sync this carries no global side effects (no snackbar, no syncing flag).
-     */
-    suspend fun fetchModelsForProvider(name: String): List<String> {
-        if (name == Constants.PROVIDER_LOCAL) return emptyList()
-        ensureCustomProvidersRegistered()
-        val provider = providers[name] ?: return emptyList()
-        val activeKey = settings.resolveActiveKey(name).orEmpty()
-        if (!isConfigured(name, activeKey)) return emptyList()
-        val baseUrl = if (!isBuiltIn(name)) {
-            settings.providerBaseUrls.value[name]?.takeIf { it.isNotBlank() } ?: provider.defaultBaseUrl
-        } else {
-            // Built-in: a blank persisted entry is the same as absent (use the provider default).
-            // Without this guard, "" flows straight to the provider, which only elvis-checks null
-            // and would build a malformed relative endpoint.
-            settings.providerBaseUrls.value[name]?.takeIf { it.isNotBlank() }
+    private fun instances(connections: ProviderConnections): Map<String, LlmProvider> = buildMap {
+        putAll(builtInProviders)
+        connections.custom.forEach { config ->
+            createCustomProvider(config, connections.urls[config.name].orEmpty())?.let { put(config.name, it) }
         }
-
-        // Resolve protocol-specific versioning once during model sync. The successful
-        // effective URL is cached separately from the user's Base URL and is only reusable
-        // while both the configured URL and protocol still match.
-        val customConfig = settings.customProviders.value.firstOrNull { it.name == name }
-        val candidates: List<String?> = if (customConfig != null) {
-            customEndpointBaseUrlCandidates(customConfig.protocol, baseUrl)
-        } else {
-            listOf(baseUrl)
-        }
-
-        var lastFailure: Exception? = null
-        for (candidate in candidates) {
-            try {
-                val raw = withTimeout(Constants.MODEL_FETCH_TIMEOUT_MS) {
-                    provider.fetchModels(activeKey, candidate, settings.userCaFor(name))
-                }
-                if (raw.isEmpty()) throw ModelFetchEmptyResultException()
-                if (customConfig != null && candidate != null && baseUrl != null) {
-                    val resolution = CustomEndpointResolution(
-                        protocol = customConfig.protocol,
-                        configuredBaseUrl = baseUrl,
-                        effectiveBaseUrl = candidate,
-                    )
-                    runtimeEndpointResolutions[name] = resolution
-                    settings.saveCustomEndpointResolution(name, resolution)
-                }
-                val prefixed = prefixFetchedModels(name, customConfig, raw)
-                settings.saveAvailableModels(name, prefixed)
-                return prefixed
-            } catch (error: TimeoutCancellationException) {
-                lastFailure = ModelFetchTimeoutException()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                lastFailure = error
-            }
-        }
-        throw lastFailure ?: ModelFetchEmptyResultException()
     }
 
-    /** Identity fingerprint of all providers' credentials/URLs — used to skip redundant syncs. */
-    fun computeFingerprint(): String = providers.map { (name, _) ->
-        val keyId = settings.credentials.value.activeIds[name] ?: ""
-        val url = settings.providerBaseUrls.value[name] ?: ""
-        val protocol = settings.customProviders.value
-            .firstOrNull { it.name == name }
-            ?.protocol
-            ?.wireValue
-            .orEmpty()
-        "$name|$keyId|$url|$protocol|${settings.providerCertificates.value[name]?.host.orEmpty()}"
-    }.sorted().joinToString(",").hashCode().toString()
+    private fun directory(connections: ProviderConnections): ProviderDirectory {
+        val current = instances(connections)
+        val enabled = if (isDebugProviderEnabled()) current + (DebugProvider.PROVIDER_NAME to debugProvider) else current
+        return ProviderDirectory(connections, enabled, settings.providerCertificates)
+    }
+
+    internal suspend fun capture(): ProviderDirectory {
+        awaitInitialSync()
+        return directory(settings.providerCatalog.read())
+    }
+
+    /** A single-provider refresh may overlap a full refresh. Only the newest attempt can publish. */
+    suspend fun fetchModelsForProvider(name: String): List<String> {
+        if (name == Constants.PROVIDER_LOCAL) return emptyList()
+        awaitInitialSync()
+        val ticket = Any()
+        latest[name] = ticket
+        try {
+            val catalog = settings.providerCatalog
+            val connections = catalog.read()
+            val endpoint = connections.endpoint(name)
+            if (!endpoint.listed) return emptyList()
+            val directory = directory(connections)
+            val provider = directory.instances[name] ?: return emptyList()
+            fun current() = latest[name] === ticket && (provider as? OAuthBackedProvider)?.loginCurrent != false
+            if (!directory.isConfigured(name)) {
+                catalog.publish(endpoint, emptyList()) { current() && !directory.isConfigured(name) }
+                return emptyList()
+            }
+            val candidates = endpoint.custom?.let { customEndpointBaseUrlCandidates(it.protocol, endpoint.baseUrl) }
+                ?: listOf(directory.getEffectiveBaseUrl(name))
+            var lastFailure: Exception? = null
+            for (candidate in candidates) {
+                currentCoroutineContext().ensureActive()
+                if (!current()) return emptyList()
+                val raw = try {
+                    withTimeout(Constants.MODEL_FETCH_TIMEOUT_MS) {
+                        provider.fetchModels(directory.activeKey(name), candidate, directory.userCaFor(name))
+                    }.ifEmpty { throw ModelFetchEmptyResultException() }
+                } catch (error: TimeoutCancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    lastFailure = ModelFetchTimeoutException()
+                    continue
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    lastFailure = error
+                    continue
+                }
+                val resolution = if (endpoint.custom != null && candidate != null && endpoint.baseUrl != null) {
+                    CustomEndpointResolution(endpoint.custom.protocol, endpoint.baseUrl, candidate)
+                } else null
+                val prefixed = prefixFetchedModels(name, endpoint.custom, raw)
+                val accepted = catalog.publish(endpoint, prefixed, resolution) {
+                    current() && directory.isConfigured(name)
+                }
+                return if (accepted) prefixed else emptyList()
+            }
+            throw lastFailure ?: ModelFetchEmptyResultException()
+        } finally {
+            latest.remove(name, ticket)
+        }
+    }
 
     /** Starts the process-wide provider lifecycle once, from UI post-list or headless demand. */
     @Synchronized
@@ -418,81 +305,41 @@ class ProviderRegistry(
                 settings.customProviders.first { custom ->
                     custom.all { CustomProviderIdentityPolicy.isStableId(it.id) }
                 }
-                settings.customProviders.collect { custom ->
-                    val baseUrls = settings.getProviderBaseUrls()
-                    registry.value = buildMap {
-                        putAll(builtInProviders)
-                        custom.forEach { config ->
-                            createCustomProvider(config, baseUrls[config.name].orEmpty())?.let { put(config.name, it) }
-                        }
-                    }
-                    initialCustomProviderSync.complete(Unit)
-                }
+                observeConnections()
             } catch (error: Throwable) {
                 initialCustomProviderSync.completeExceptionally(error)
                 throw error
             }
         }
-        scope.launch {
-            initialCustomProviderSync.await()
-            collectCredentialChanges()
-        }
     }
 
-    /** After an account sign-in or sign-out: fetch that account's models, or drop them. */
-    suspend fun refreshAccountProvider(name: String): List<String> {
-        val provider = providers[name] as? OAuthBackedProvider ?: return emptyList()
-        if (provider.tokenSource.signedIn) return fetchModelsForProvider(name)
-        if (!settings.getAvailableModels()[name].isNullOrEmpty()) {
-            settings.saveAvailableModels(name, emptyList())
-            val known = settings.getAvailableModels().values.flatten().toSet() + settings.customModels.value
-            val enabled = settings.enabledModels.value.intersect(known)
-            if (enabled != settings.enabledModels.value) settings.setEnabledModels(enabled)
-        }
-        return emptyList()
-    }
+    /** The account provider owns authentication. Discovery rechecks its state at publication. */
+    suspend fun refreshAccountProvider(name: String): List<String> =
+        if (builtInProviders[name] is OAuthBackedProvider) fetchModelsForProvider(name) else emptyList()
 
-    private suspend fun collectCredentialChanges() {
-        var prevConfigured = emptyMap<String, Boolean>()
-        combine(
-            settings.credentials,
-            settings.providerBaseUrls,
-        ) { credentials, _ -> credentials }
-            .collect { credentials ->
-                if (credentials.keys.isEmpty() && credentials.activeIds.isEmpty()) return@collect
-
-                val current = mutableMapOf<String, Boolean>()
-                val listed = settings.providerList.value.toSet()
-                providers.toMap().forEach { (name, _) ->
-                    // Removed built-ins keep their catalog; their configured state is not tracked.
-                    if (isBuiltIn(name) && name != Constants.PROVIDER_LOCAL && name !in listed) {
-                        return@forEach
-                    }
-                    val activeKey = credentials.activeKey(name).orEmpty()
-                    current[name] = isConfigured(name, activeKey)
-                }
-
-                var changed = false
-                current.forEach { (name, configured) ->
-                    if (prevConfigured[name] == true && !configured) {
-                        val existing = settings.getAvailableModels()[name]
-                        if (!existing.isNullOrEmpty()) {
-                            settings.saveAvailableModels(name, emptyList())
-                            changed = true
-                        }
-                    }
-                }
-                prevConfigured = current
-
-                if (changed) {
-                    val allKnownModels =
-                        settings.getAvailableModels().values.flatten().toSet() +
-                            settings.customModels.value
-                    val newEnabled = settings.enabledModels.value.intersect(allKnownModels)
-                    if (newEnabled != settings.enabledModels.value) {
-                        settings.setEnabledModels(newEnabled)
-                    }
+    private suspend fun observeConnections() {
+        var previouslyConfigured = emptySet<String>()
+        settings.providerCatalog.changes.collect { connections ->
+            if (connections == null) {
+                // Do not strand all waiters on a damaged optional record. Executing a request
+                // still reads its own snapshot and refuses a damaged URL table.
+                initialCustomProviderSync.complete(Unit)
+                return@collect
+            }
+            val instances = instances(connections)
+            registry.value = instances
+            initialCustomProviderSync.complete(Unit)
+            val state = ProviderDirectory(connections, instances, settings.providerCertificates)
+            val configured = connections.listed.filterTo(mutableSetOf(), state::isConfigured)
+            // Keep a removed built-in's cached models for an explicit re-add.
+            for (name in previouslyConfigured - configured) {
+                if (name !in connections.listed) continue
+                val account = state.instances[name] as? OAuthBackedProvider
+                settings.providerCatalog.publish(connections.endpoint(name), emptyList()) {
+                    account?.loginCurrent != false && !state.isConfigured(name)
                 }
             }
+            previouslyConfigured = configured
+        }
     }
 }

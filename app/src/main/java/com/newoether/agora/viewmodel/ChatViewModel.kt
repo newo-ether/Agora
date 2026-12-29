@@ -434,7 +434,7 @@ class ChatViewModel(
 
     private val providerModelSync = ProviderModelSyncController(
         providers = providerRegistry,
-        settings = settings,
+        catalog = settings.providerCatalog,
         scope = viewModelScope,
     )
     private val providerModelSyncUi by lazy {
@@ -787,9 +787,7 @@ class ChatViewModel(
             visiblePath = messages.value.toList(),
         )
 
-    suspend fun fetchModelsForProvider(name: String): List<String> = providerModelSyncUi.fetchModelsForProvider(name)
+    suspend fun fetchModelsForProvider(name: String): List<String> = providerRegistry.fetchModelsForProvider(name)
 
-    fun computeProviderFingerprint(): String = providerModelSyncUi.computeFingerprint()
-
-    fun fetchAvailableModels() = providerModelSyncUi.fetchAvailableModels()
+    fun fetchAvailableModels(onlyIfChanged: Boolean = false) = providerModelSyncUi.fetchAvailableModels(onlyIfChanged)
 }

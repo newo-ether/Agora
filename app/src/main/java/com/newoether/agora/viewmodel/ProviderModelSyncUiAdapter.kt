@@ -18,20 +18,12 @@ internal class ProviderModelSyncUiAdapter(
 ) {
     val isSyncing: StateFlow<Boolean> get() = controller.isSyncing
 
-    /**
-     * Onboarding-only fetch with no global sync admission, enabled-set intersection or snackbar.
-     * The caller owns cancellation; successful results are persisted by the underlying controller.
-     */
-    suspend fun fetchModelsForProvider(name: String): List<String> =
-        controller.fetchModelsForProvider(name)
-
-    fun computeFingerprint(): String = controller.computeFingerprint()
-
-    fun fetchAvailableModels() {
+    fun fetchAvailableModels(onlyIfChanged: Boolean = false) {
         controller.start(
             request = ProviderModelSyncRequest(
                 failureLabels = text.failureLabels,
                 globalProviderName = text.globalProviderName,
+                onlyIfChanged = onlyIfChanged,
             ),
         ) { outcome ->
             publishMessage(providerModelSyncUiMessage(outcome, text))

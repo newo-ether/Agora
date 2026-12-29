@@ -1,10 +1,8 @@
 package com.newoether.agora.data
 
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.viewmodel.ProviderDirectory
 import com.newoether.agora.util.Constants
 import androidx.datastore.preferences.core.edit
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -52,10 +50,9 @@ class ProviderCertificateSettingsTest {
             manager.saveTrustUserCertificates(true)
             assertEquals(ProviderEditorCommitResult.SAVED, editor.create(draft.copy(name = "Second")))
             val grants = MutableStateFlow(manager.providerCertificates.first())
-            val settings = mockk<SettingsRepository>()
-            every { settings.providerCertificates } returns grants
-            val approved = requireNotNull(settings.userCaFor("First"))
-            val other = requireNotNull(settings.userCaFor("Second"))
+            suspend fun directory() = ProviderDirectory(manager.providerCatalog.read(), emptyMap(), grants)
+            val approved = requireNotNull(directory().userCaFor("First"))
+            val other = requireNotNull(directory().userCaFor("Second"))
             assertTrue(approved.permits(true, host))
             assertFalse(approved.permits(false, host))
             assertFalse(approved.permits(true, "sub.$host"))
@@ -63,7 +60,7 @@ class ProviderCertificateSettingsTest {
             manager.modelPreferenceStore.saveProviderBaseUrl("First", "https://other.example")
             grants.value = manager.providerCertificates.first()
             assertFalse(approved.permits(true, host))
-            assertTrue(requireNotNull(settings.userCaFor("First")).permits(true, "other.example"))
+            assertTrue(requireNotNull(directory().userCaFor("First")).permits(true, "other.example"))
             assertTrue(other.permits(true, host))
             manager.saveTrustUserCertificates(false)
             grants.value = manager.providerCertificates.first()

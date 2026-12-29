@@ -17,7 +17,9 @@ data class ApiKeyEntry(
     val name: String,
     val key: String,
     val provider: String = Constants.PROVIDER_GOOGLE
-)
+) {
+    override fun toString() = "ApiKeyEntry(redacted)"
+}
 
 @Serializable
 enum class McpTransportType {
