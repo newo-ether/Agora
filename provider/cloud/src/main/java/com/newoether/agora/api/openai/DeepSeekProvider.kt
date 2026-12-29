@@ -16,6 +16,7 @@ import com.newoether.agora.model.ModelConstants as Constants
 open class DeepSeekProvider : BaseOpenAiProvider() {
     override val name: String = Constants.PROVIDER_DEEPSEEK
     override val thinkingProviderFamily = ThinkingProviderFamily.DEEPSEEK
+    override val supportsDeepSeekSearch = true
     override val defaultBaseUrl: String = com.newoether.agora.api.ModelServiceUrls.DEEPSEEK
 
     /**

@@ -19,6 +19,11 @@ internal fun coalesceGeminiContents(
     return result
 }
 
+// Keep wire validation and historical call replay on the same Gemini signature rule.
+// The existing family match includes routed and dotted variants such as gemini-3.5.
+internal fun requiresGeminiCallSignature(modelName: String): Boolean =
+    modelName.contains("gemini-3", ignoreCase = true)
+
 internal fun ApiGenerateContentRequest.requireValidWireFormat(modelName: String) {
     val violations = mutableListOf<String>()
     if (modelName.isBlank()) violations += "model is blank"
@@ -30,9 +35,7 @@ internal fun ApiGenerateContentRequest.requireValidWireFormat(modelName: String)
     val seenCallIds = mutableSetOf<String>()
     var pendingCalls = linkedMapOf<String, String>()
     var previousRole: String? = null
-    val requiresFunctionCallSignature =
-        modelName.contains("gemini-3", ignoreCase = true) ||
-            modelName.contains("gemini-3.5", ignoreCase = true)
+    val requiresFunctionCallSignature = requiresGeminiCallSignature(modelName)
 
     contents.forEachIndexed { contentIndex, content ->
         val location = "contents[$contentIndex]"

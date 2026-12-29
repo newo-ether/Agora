@@ -107,6 +107,8 @@ abstract class BaseOpenAiProvider : LlmProvider {
 
     protected open val retryMissingV1BaseUrl: Boolean = false
 
+    protected open val supportsDeepSeekSearch: Boolean = false
+
     /**
      * OpenAI normally follows `finish_reason` with an optional usage-only event and `[DONE]`.
      * Compatible gateways sometimes omit `[DONE]` or keep the HTTP connection alive. Once the
@@ -125,6 +127,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
     ): Flow<StreamEvent> = flow {
         val baseUrl = config.baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
         val responses = usesResponsesApi(config)
+        val deepSeekSearch = !responses && config.openAiWebSearchEnabled && supportsDeepSeekSearch
         val endpointUrls = openAiEndpointCandidates(
             baseUrl = baseUrl,
             path = if (responses) "responses" else "chat/completions",
@@ -134,7 +137,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
         val caching = ResponsesPromptCaching(this@BaseOpenAiProvider)
         var requestedTier: String? = null
         try {
-            if (config.openAiWebSearchEnabled && !responses && this@BaseOpenAiProvider !is DeepSeekProvider) {
+            if (config.openAiWebSearchEnabled && !responses && !deepSeekSearch) {
                 throw RequestFormatException(
                     name,
                     listOf("hosted web search requires Responses API transport"),
@@ -177,7 +180,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                             frequencyPenalty = null, presencePenalty = null)
                     }
                     request.requireValidWireFormat(name)
-                    json.encodeChatRequest(request, this@BaseOpenAiProvider is DeepSeekProvider && config.openAiWebSearchEnabled)
+                    json.encodeChatRequest(request, deepSeekSearch)
                 }
                 requireValidSerializedRequest(
                     provider = name,
@@ -272,7 +275,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
                             val termination = if (responses) {
                                 consumeResponsesStream(handle, config, requestedTier) { emit(it) }
                             } else {
-                                consumeSuccessfulStream(handle, config) { emit(it) }
+                                consumeSuccessfulStream(handle, config, deepSeekSearch) { emit(it) }
                             }
                             DebugLog.d(
                                 "AgoraSSE",
@@ -474,9 +477,11 @@ abstract class BaseOpenAiProvider : LlmProvider {
     private suspend fun consumeSuccessfulStream(
         handle: HttpClient.StreamHandle,
         config: ProviderConfig,
+        deepSeekSearch: Boolean,
         emit: suspend (StreamEvent) -> Unit
     ): StreamTermination {
-        val search = if (this is DeepSeekProvider && config.openAiWebSearchEnabled) DeepSeekSearchStream() else null
+        // Decoder state belongs to this attempt, including retries on the same provider instance.
+        val search = if (deepSeekSearch) DeepSeekSearchStream() else null
         val pendingToolCalls = mutableMapOf<Int, PendingToolCall>()
         var producedContent = false
         var producedAnswer = false

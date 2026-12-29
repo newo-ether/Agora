@@ -149,7 +149,7 @@ abstract class OpenAiSseTestFixture {
         }
     }
 
-    protected data class CapturedRequest(val requestLine: String, val body: String)
+    protected data class CapturedRequest(val requestLine: String, val body: String, val sessionId: String?)
 
     protected class SseServer(
         private val connectionCount: Int,
@@ -233,15 +233,17 @@ abstract class OpenAiSseTestFixture {
             val input = socket.getInputStream().source().buffer()
             val requestLine = input.readUtf8LineStrict()
             var contentLength = 0
+            var sessionId: String? = null
             while (true) {
                 val line = input.readUtf8LineStrict()
                 if (line.isEmpty()) break
+                if (line.startsWith("session-id:", ignoreCase = true)) sessionId = line.substringAfter(':').trim()
                 if (line.startsWith("Content-Length:", ignoreCase = true)) {
                     contentLength = line.substringAfter(':').trim().toInt()
                 }
             }
             val body = input.readUtf8(contentLength.toLong())
-            return CapturedRequest(requestLine, body)
+            return CapturedRequest(requestLine, body, sessionId)
         }
     }
 

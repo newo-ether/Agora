@@ -140,6 +140,33 @@ for an unknown result. Preserve unknown and mixed states when aggregating tool r
 Summary capture compares adjacent complete input prefixes for the same conversation
 without including message content or cache keys in the comparison.
 
+### Model rule ownership and wire boundaries
+
+Use the following implementation map when updating a model. The rows have separate
+matching scopes. An alias displayed in the picker never replaces the wire ID.
+
+| Decision | Source | Version or route boundary | Observable result |
+| --- | --- | --- | --- |
+| Native Gemini name and replay | `ModelId.apiModelName`, `GeminiProvider`, `requiresGeminiCallSignature` | Strip leading `models/` for the URL. The existing signature check matches `gemini-3` anywhere, case-insensitively, including 3.5 and routed IDs. | `models/{name}:streamGenerateContent?alt=sse` and `x-goog-api-key`. Replay and validation share the signature rule. Signed history stays scoped to the issuing provider and model. |
+| Thinking | `ModelThinkingCapabilityDefaults`, `ThinkingResolution`, `GeminiProvider` | Exact normalized IDs and dated snapshots. 3.8 Flash and 4 Argon use low through high. 4 Neon adds xhigh. 3.5 and 3.6 Flash retain minimal. | Native `generationConfig.thinkingConfig` uses the resolved level or budget. Compatible relays keep their own request encoding. |
+| Service tier | `OpenAiServiceTiers`, `GenerationRequestBuilder`, `ChatGptProvider` | Official model table and relay fallbacks as above. ChatGPT Account maps Fast to priority. | `service_tier` is resolved for the selected transport, independently of the Gemini name. |
+| Prompt caching | `CustomProviderConfig`, `OpenAiPromptPrefix`, `ResponsesPromptCaching` | Custom OpenAI follows the endpoint switch. Match the final route component for developer guidance at GPT-6.2 and the separate Responses options at GPT-5.6. Account Astra 6.3 keeps key only. | Preserve the full wire model, one copy of guidance, conversation key and independent account header. |
+| Context | `ModelContextDefaults`, [model-context.md](model-context.md) | Explicit conversation override, saved provider/model value, full routed ID before variants, then global fallback. Embedded Local uses its configured nCtx. | LocalProvider passes nCtx to LocalModelRuntime.runChat and caps input at the lesser of nCtx and the requested window. |
+| Image estimate | `GeminiImageCost.forModelName`, [image-processing.md](image-processing.md) | Last normalized path segment. Gemini 3 and 4 estimate 1120 tokens, 1 and 2 use the crop rule, unknown IDs use the heuristic. | Client-side context estimate for processed images. Billing is measured independently. |
+
+`BaseOpenAiProvider` resolves the DeepSeek search capability once per collection.
+Only the DeepSeek adapter enables it, including its authenticated subclass.
+The final tool list and thinking mode still gate wire declarations after recovery.
+Each HTTP attempt owns a fresh stream decoder. Anthropic Messages and Ollama
+retain their own request bodies and stream termination. Embedded Local uses the
+native engine directly.
+
+`ProviderCasesTest` dispatches every `provider-cases-v1.json` vector through the
+production adapters to loopback, including account, custom, tool history and
+trailing usage. Both repositories keep a local copy of the fixture. The tests
+compare selected wire fields and decoded counts. Live upstream acceptance,
+cache reuse and billing require separate evidence.
+
 ### Persistent reasoning
 
 ChatGPT Account preserves the original ID and payload of each inline Responses

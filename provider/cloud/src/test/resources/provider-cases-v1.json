@@ -1,0 +1,272 @@
+{
+  "version": 1,
+  "source": "Agora development/provider-output.md and provider/cloud LlmProvider.kt, OpenAiResponseUsage and OpenAiUsage",
+  "allowedDifferences": [
+    "Responses text may be a string or typed input parts. Compare text, order and role.",
+    "Android negotiates optional cache breakpoints separately from the conversation key. Desktop keeps native request options."
+  ],
+  "session": "fixture-chat",
+  "prompt": "Follow this.",
+  "streams": {
+    "dual": {
+      "frames": [
+        {
+          "type": "response.output_text.delta",
+          "sequence_number": 1,
+          "delta": "ok"
+        },
+        {
+          "type": "response.completed",
+          "sequence_number": 2,
+          "response": {
+            "status": "completed",
+            "usage": {
+              "input_tokens": 20000,
+              "output_tokens": 7,
+              "cache_write_tokens": 1,
+              "input_tokens_details": {
+                "cached_tokens": 3840,
+                "cache_write_tokens": 15000
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "text": "ok",
+        "input": 20000,
+        "cached": 3840,
+        "written": 15000,
+        "uncached": 16160,
+        "output": 7,
+        "total": 20007
+      }
+    },
+    "zero": {
+      "frames": [
+        {
+          "type": "response.output_text.delta",
+          "sequence_number": 1,
+          "delta": "ok"
+        },
+        {
+          "type": "response.completed",
+          "sequence_number": 2,
+          "response": {
+            "status": "completed",
+            "usage": {
+              "input_tokens": 20000,
+              "output_tokens": 7,
+              "cache_write_tokens": 1,
+              "input_tokens_details": {
+                "cached_tokens": 3840,
+                "cache_write_tokens": 0
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "text": "ok",
+        "input": 20000,
+        "cached": 3840,
+        "written": 0,
+        "uncached": 16160,
+        "output": 7,
+        "total": 20007
+      }
+    },
+    "legacy": {
+      "frames": [
+        {
+          "type": "response.output_text.delta",
+          "sequence_number": 1,
+          "delta": "ok"
+        },
+        {
+          "type": "response.completed",
+          "sequence_number": 2,
+          "response": {
+            "status": "completed",
+            "usage": {
+              "input_tokens": 20000,
+              "output_tokens": 7,
+              "cache_write_tokens": 1,
+              "input_tokens_details": {
+                "cached_tokens": 3840
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "text": "ok",
+        "input": 20000,
+        "cached": 3840,
+        "written": 1,
+        "uncached": 16160,
+        "output": 7,
+        "total": 20007
+      }
+    },
+    "chat": {
+      "frames": [
+        {
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "ok"
+              },
+              "finish_reason": "stop"
+            }
+          ]
+        },
+        {
+          "choices": [],
+          "usage": {
+            "prompt_tokens": 20000,
+            "completion_tokens": 7,
+            "cache_write_tokens": 1,
+            "prompt_tokens_details": {
+              "cached_tokens": 3840,
+              "cache_write_tokens": 15000
+            }
+          }
+        },
+        "[DONE]"
+      ],
+      "expected": {
+        "text": "ok",
+        "input": 20000,
+        "cached": 3840,
+        "written": 1,
+        "uncached": 16160,
+        "output": 7,
+        "total": 20007
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "responses.dual",
+      "provider": "openai",
+      "protocol": "responses",
+      "model": "gpt-6.2-sol",
+      "cache": true,
+      "role": "developer",
+      "stream": "dual",
+      "tool": false
+    },
+    {
+      "id": "responses.zero",
+      "provider": "openai",
+      "protocol": "responses",
+      "model": "gpt-6.1-sol",
+      "cache": true,
+      "role": "system",
+      "stream": "zero",
+      "tool": false
+    },
+    {
+      "id": "responses.legacy",
+      "provider": "openai",
+      "protocol": "responses",
+      "model": "gpt-5.5",
+      "cache": true,
+      "role": "system",
+      "stream": "legacy",
+      "tool": false
+    },
+    {
+      "id": "account.instructions",
+      "provider": "account",
+      "protocol": "responses",
+      "model": "gpt-6.1-sol",
+      "cache": true,
+      "role": "instructions",
+      "stream": "dual",
+      "tool": false
+    },
+    {
+      "id": "account.prefix",
+      "provider": "account",
+      "protocol": "responses",
+      "model": "gpt-6.3-astra",
+      "cache": true,
+      "role": "developer",
+      "stream": "dual",
+      "tool": false
+    },
+    {
+      "id": "relay.route",
+      "provider": "relay",
+      "protocol": "responses",
+      "model": "org/route/gpt-6-2-sol",
+      "cache": true,
+      "role": "developer",
+      "stream": "zero",
+      "tool": false
+    },
+    {
+      "id": "relay.off",
+      "provider": "relay",
+      "protocol": "responses",
+      "model": "org/gpt-6.2-sol",
+      "cache": false,
+      "role": "system",
+      "stream": "legacy",
+      "tool": false
+    },
+    {
+      "id": "chat.tail",
+      "provider": "openai",
+      "protocol": "chat",
+      "model": "gpt-6.2-sol",
+      "cache": true,
+      "role": "developer",
+      "stream": "chat",
+      "tool": false
+    },
+    {
+      "id": "chat.older",
+      "provider": "openai",
+      "protocol": "chat",
+      "model": "gpt-6.1-sol",
+      "cache": true,
+      "role": "system",
+      "stream": "chat",
+      "tool": false
+    },
+    {
+      "id": "chat.route",
+      "provider": "relay",
+      "protocol": "chat",
+      "model": "org/gpt-6.2-sol",
+      "cache": true,
+      "role": "developer",
+      "stream": "chat",
+      "tool": false
+    },
+    {
+      "id": "chat.off",
+      "provider": "relay",
+      "protocol": "chat",
+      "model": "org/gpt-6.2-sol",
+      "cache": false,
+      "role": "system",
+      "stream": "chat",
+      "tool": false
+    },
+    {
+      "id": "relay.tool",
+      "provider": "relay",
+      "protocol": "responses",
+      "model": "model-alias",
+      "cache": true,
+      "role": "system",
+      "stream": "dual",
+      "tool": true
+    }
+  ]
+}

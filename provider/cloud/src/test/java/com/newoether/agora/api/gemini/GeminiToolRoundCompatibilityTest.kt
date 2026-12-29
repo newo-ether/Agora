@@ -12,6 +12,16 @@ import org.junit.Test
  * replay scope: the issuing model behind the issuing provider entry, and nothing else.
  */
 class GeminiToolRoundCompatibilityTest {
+    @Test
+    fun callSignatureScopeIncludesRoutedAndDottedGeminiThreeModels() {
+        for (model in listOf("gemini-3-pro", "models/GEMINI-3.5-flash", "relay/gemini-3.8-flash")) {
+            assertTrue(model, requiresGeminiCallSignature(model))
+        }
+        for (model in listOf("gemini-2.5-pro", "gemini-4-argon", "relay/other")) {
+            assertFalse(model, requiresGeminiCallSignature(model))
+        }
+    }
+
     private fun round(
         modelName: String?,
         signature: String?,

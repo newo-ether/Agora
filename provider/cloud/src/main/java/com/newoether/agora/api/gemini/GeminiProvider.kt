@@ -250,9 +250,7 @@ class GeminiProvider(
         val baseUrl = config.baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
         val cleanModelName = config.modelId.removePrefix("models/")
 
-        val requiresFunctionCallSignature =
-            cleanModelName.contains("gemini-3", ignoreCase = true) ||
-                cleanModelName.contains("gemini-3.5", ignoreCase = true)
+        val requiresFunctionCallSignature = requiresGeminiCallSignature(cleanModelName)
 
         fun buildApiContents(
             resolvedMessages: List<ChatMessage>,
