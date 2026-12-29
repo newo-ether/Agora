@@ -266,6 +266,25 @@ class ComposerDraftIntegrityRoomTest {
         composer.release("owner")
     }
 
+    @Test fun emptyAcceptedClearRechecksRawDraftBeforePublishingSuccess() = runTest {
+        dao.upsertConversation(ChatEntity("owner", "title"))
+        val composer = composer()
+        val first = composer.load("owner")
+        val external = ready("replacement")
+        val raw = "[ " + Json.encodeToString(external) + " ]"
+        dao.updateDraft("owner", "external", raw, 10)
+
+        val result = composer.clearAccepted("owner")
+        assertFalse(result.succeeded)
+        val current = composer.state("owner").value
+        assertTrue(current.revision > first.revision)
+        assertEquals("external", current.text)
+        assertEquals(listOf(external), current.attachments)
+        assertEquals(ConversationWorkspaceDraft("external", raw), dao.getComposerDraft("owner"))
+        assertTrue(pendingPaths().isEmpty())
+        composer.release("owner")
+    }
+
     @Test fun delayedAcceptedClearOnlyRetiresItsOwnSnapshotAfterExternalReplacement() = runTest {
         val old = ready("old")
         val external = ready("external").copy(localId = old.localId)

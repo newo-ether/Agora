@@ -189,7 +189,10 @@ internal class ComposerDraftController(
                         current.attachments.filterNot { it.localId in acceptedAttachmentIds }
                     }
                     val raw = current.project(remainingText, remainingAttachments)
-                    if (raw != current.raw) {
+                    if (raw == current.raw) {
+                        // A no-op still advances the revision and publishes a durable projection.
+                        if (!persistence.isCurrent(conversationId, current.raw)) throw DraftChangedException()
+                    } else {
                         if (remainingText.isEmpty() && remainingAttachments.isEmpty()) {
                             persistence.clearAcceptedDraft(
                                 ownerId = conversationId,
