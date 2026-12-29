@@ -130,13 +130,13 @@ internal class ConversationContextProjector(
                         conversationId = it,
                         followSelectedBranch = true,
                         includeStoredTranscriptions =
-                            snapshot?.context?.imageTranscriptionEnabled ?: true,
+                            snapshot?.imageTranscriptionEnabled ?: true,
                     ),
                 ).messages
             }.orEmpty()
             val contextMessages = snapshot?.let {
                 projectGenerationInputMessages(
-                    messages = it.context.withCompactPlan(durableProviderMessages),
+                    messages = it.context.planInput.withCompactPlan(durableProviderMessages),
                     // Stored descriptions remove only their own images before this projection.
                     includeImages = true,
                     userPrepend = it.config.userPrepend,

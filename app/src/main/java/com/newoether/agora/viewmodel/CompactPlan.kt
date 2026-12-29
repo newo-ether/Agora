@@ -18,11 +18,11 @@ internal fun ChatEntity.planSnapshot() = ConversationPlan(
     ConversationTodo.decode(todoJson), PlanGoal.decode(goalJson),
 )
 
-private val GenerationContext.includesPlan: Boolean
-    get() = planAfterCompact && "todo" !in disabledToolGroups && (todoEnabled || goalEnabled)
+private val PlanAccess.includesPlan: Boolean
+    get() = planAfterCompact && (todoEnabled || goalEnabled)
 
 /** Use the original admission permissions, before the summary request disables ordinary tools. */
-internal fun GenerationContext.compactSnapshot(): PlanSnapshot? {
+internal fun PlanAccess.compactSnapshot(): PlanSnapshot? {
     val current = plan ?: return null
     return PlanSnapshot(
         todos = current.todos,
@@ -31,7 +31,7 @@ internal fun GenerationContext.compactSnapshot(): PlanSnapshot? {
     )
 }
 
-private fun GenerationContext.renderPlan(snapshot: PlanSnapshot): String? {
+private fun PlanAccess.renderPlan(snapshot: PlanSnapshot): String? {
     val data = buildJsonObject {
         if (todoEnabled) snapshot.todos?.let {
             put("todos", Json.encodeToJsonElement(it))
@@ -47,7 +47,7 @@ private fun GenerationContext.renderPlan(snapshot: PlanSnapshot): String? {
 }
 
 /** Project only immutable, selected-path records. Never interpolate the live plan into history. */
-internal fun GenerationContext.withCompactPlan(messages: List<ChatMessage>): List<ChatMessage> {
+internal fun PlanAccess.withCompactPlan(messages: List<ChatMessage>): List<ChatMessage> {
     if (!includesPlan) return messages
     val index = messages.indexOfLast(ChatMessage::isSuccessfulContextCompact)
     if (index < 0) return messages
@@ -68,7 +68,7 @@ internal fun GenerationContext.withCompactPlan(messages: List<ChatMessage>): Lis
  * timestamps. Successful tool results contain the full replacement, including [] and null.
  * They are evidence for deduplication only. The conversation still owns the actual plan.
  */
-internal fun GenerationContext.newPlanUpdate(messages: List<ChatMessage>, runId: String): PlanSnapshot? {
+internal fun PlanAccess.newPlanUpdate(messages: List<ChatMessage>, runId: String): PlanSnapshot? {
     val current = plan ?: return null
     val tail = messages.lastOrNull() ?: return null
     if (tail.runId != runId || tail.planSnapshotJson != null ||
@@ -110,7 +110,7 @@ internal fun GenerationContext.newPlanUpdate(messages: List<ChatMessage>, runId:
 }
 
 /** Only the live first dispatch can save a new record. Preview and tool replay stay read-only. */
-internal suspend fun GenerationContext.reconcileInputPlan(
+internal suspend fun PlanAccess.reconcileInputPlan(
     projected: List<ChatMessage>,
     runId: String,
     record: suspend (messageId: String, snapshot: String) -> Boolean,

@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.tool.SubagentAccess
 import android.app.Application
 import android.content.Context
 import com.newoether.agora.R
@@ -10,7 +11,7 @@ import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.sandbox.SandboxManagerFactory
-import com.newoether.agora.tool.ToolProvider
+import com.newoether.agora.tool.ScopedToolProvider
 import com.newoether.agora.util.SnackbarEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -41,7 +42,7 @@ class ChatRuntime(
     memoryManager: MemoryManager,
     skillManager: SkillManager,
     sandboxFactory: SandboxManagerFactory?,
-    additionalToolProviders: () -> List<ToolProvider>,
+    additionalToolProviders: () -> List<ScopedToolProvider<*>>,
     phoneReady: suspend (String) -> Boolean,
     internal val onConversationOpened: (String) -> Unit,
     onConversationIdle: (String) -> Unit,
@@ -121,7 +122,7 @@ class ChatRuntime(
         prepareSnapshot = { id, run, model -> requestBuilder.captureAdmissionSnapshot(id, run, model) },
     )
 
-    internal suspend fun enqueueSubagentMessage(id: String, text: String, context: GenerationContext): String =
+    internal suspend fun enqueueSubagentMessage(id: String, text: String, context: SubagentAccess): String =
         subagentMessageQueue.enqueue(id, text, context)
 
     internal val messageGeneration: MessageGenerationController by lazy {

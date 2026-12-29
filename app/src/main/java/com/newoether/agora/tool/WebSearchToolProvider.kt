@@ -519,7 +519,7 @@ internal fun webSearchProviderDisplayName(provider: String): String = when (prov
 /** The configured Max Results value is the per-call ceiling the model cannot exceed. */
 internal fun webSearchResultLimit(configured: Int): Int = configured.coerceIn(1, 10)
 
-internal class WebSearchToolProvider : ScopedToolProvider<WebSearchAccess>(::WebSearchAccess) {
+internal class WebSearchToolProvider : ScopedToolProvider<WebSearchAccess>(ToolProjection.web) {
     private val webClient = HttpClient.client.newBuilder()
         .callTimeout(Constants.NETWORK_TOOL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .readTimeout(Constants.NETWORK_TOOL_TIMEOUT_MS, TimeUnit.MILLISECONDS)

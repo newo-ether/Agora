@@ -8,18 +8,17 @@ import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.readConversationTodo
 import com.newoether.agora.data.repository.updateConversationTodo
 import com.newoether.agora.model.ConversationTodoItem
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonObject
 
 /** Uses the ordinary tool executor; Room fences mutations to the authorized live Run/pass. */
-class TodoToolProvider(private val conversations: ConversationRepository) : ToolProvider {
+class TodoToolProvider(private val conversations: ConversationRepository) : ScopedToolProvider<PlanToolAccess>(ToolProjection.todo) {
     override fun handles(name: String) = BuiltInToolNames.canonical(name) in setOf("todo_read", "todo_update")
 
-    override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
-        if (!ctx.todoEnabled || ctx.conversationId.isNullOrBlank()) return emptyList()
+    override fun definitions(ctx: PlanToolAccess): List<ToolDefinition> {
+        if (!ctx.enabled || ctx.conversationId.isNullOrBlank()) return emptyList()
         return listOf(
             ToolDefinition(function = ToolFunction(
                 name = "todo_read",
@@ -45,14 +44,14 @@ class TodoToolProvider(private val conversations: ConversationRepository) : Tool
         )
     }
 
-    override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String =
+    override suspend fun execute(name: String, arguments: String, ctx: PlanToolAccess): String =
         executeOneShotResult(name, arguments, ctx).text
 
     override suspend fun executeOneShotResult(
-        name: String, arguments: String, ctx: GenerationContext,
+        name: String, arguments: String, ctx: PlanToolAccess,
     ): ToolExecutionResult {
         require(handles(name)) { "Unknown todo tool: $name" }
-        require(ctx.todoEnabled) { "Todo tools are disabled" }
+        require(ctx.enabled) { "Todo tools are disabled" }
         val id = requireNotNull(ctx.conversationId?.takeIf(String::isNotBlank)) { "No conversation is open" }
         val items = if (BuiltInToolNames.canonical(name) == "todo_read") {
             conversations.readConversationTodo(id)

@@ -94,8 +94,9 @@ internal data class AutomaticCompactConfig(
     val generationConfig: GenerationConfig,
     /** Frozen provider registry snapshot used by the shared generation tail. */
     val providerInstances: Map<String, LlmProvider>,
-    /** Frozen attachment/transcription policy used to project Compact input exactly once. */
-    val generationContext: GenerationContext,
+    val generationContext: ToolAdmission,
+    val transcription: ImageTranscription = ImageTranscription(),
+    val managedExternally: Boolean = false,
     /** Frozen API-only USER templates included in the exact Auto Compact threshold projection. */
     val userPrepend: String? = null,
     val userPostpend: String? = null,
@@ -121,7 +122,8 @@ internal data class AutomaticCompactConfig(
 /** Request-shape snapshot used only for exact context accounting; no Provider access is required. */
 internal data class GenerationContextProjectionSnapshot(
     val config: GenerationConfig,
-    val context: GenerationContext,
+    val context: ToolAdmission,
+    val imageTranscriptionEnabled: Boolean = false,
 )
 
 /**
@@ -137,10 +139,12 @@ internal data class GenerationAdmissionSnapshot(
     /** Stable prefixed model identity persisted on the conversation and visible MODEL row. */
     val selectedModelId: String,
     val config: GenerationConfig,
-    val context: GenerationContext,
+    val context: ToolAdmission,
     /** Copy of the registry keys/instances at admission; custom-provider rename cannot revoke it. */
     val providerInstances: Map<String, LlmProvider>,
     val automaticCompact: AutomaticCompactConfig,
+    val transcription: ImageTranscription = ImageTranscription(),
+    val managedExternally: Boolean = false,
     val titleGenerationEnabled: Boolean,
 ) {
     init {

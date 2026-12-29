@@ -1,6 +1,5 @@
 package com.newoether.agora.tool
 
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -126,7 +125,7 @@ class DeepSeekSearchTest {
             WebSearchToolProvider().execute(
                 "web_search",
                 """{"query":"deepseek"}""",
-                GenerationContext(
+                WebSearchAccess(
                     webSearchEnabled = true,
                     webSearchProvider = "deepseek",
                 ),

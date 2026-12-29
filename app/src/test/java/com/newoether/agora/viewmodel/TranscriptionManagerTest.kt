@@ -705,7 +705,7 @@ class TranscriptionManagerTest {
         )
     }
 
-    private fun context(providerName: String) = GenerationContext(
+    private fun context(providerName: String) = ImageTranscription(
         imageTranscriptionEnabled = true,
         transcriptionProviderName = providerName,
         transcriptionModelId = "vision-model",

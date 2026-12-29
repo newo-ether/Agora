@@ -35,7 +35,7 @@ Forbidden dependencies: application Context/services, Room, DataStore managers, 
 
 ### core:contracts
 
-The module owns the neutral portion of `LlmProvider.kt`, including `StreamEvent`, `ProviderConfig`, `ProviderRequestInput` and `ProviderRequestResolver`; tool definition/result/event contracts; `GenerationContext`; `GenerationCancelHandle` and `StreamScope`; typed generation errors and their serializer; built-in tool-name normalization; `EmbeddingModelConfig`, `ShellDeviceConfig`, Ask User timeout values and `GenerationDefaults`.
+The module owns the neutral portion of `LlmProvider.kt`, including `StreamEvent`, `ProviderConfig`, `ProviderRequestInput` and `ProviderRequestResolver`; typed tool definition/result/event contracts, `ToolProvider<C>`, `ShellGrant` and `ShellToolAccess`; `GenerationCancelHandle` and `StreamScope`; typed generation errors and their serializer; built-in tool-name normalization; `EmbeddingModelConfig`, `ShellDeviceConfig`, Ask User timeout values and `GenerationDefaults`.
 
 OpenAI wire DTOs, usage conversions, `PendingToolCall` and `ProviderRequestPreparation` move to cloud in the third extraction. The existing canonical projection and cost behavior are retained; app supplies the resident Local token counter explicitly. `GenerationContracts.kt` retains implementation-facing admission, provider-instance configuration and Compact declarations. Settings managers and prompt catalogs remain in app; their existing constant entry points forward the shared invocation defaults. The serialized `DiagnosticRequestContext` and unchanged Conch channel/authentication exception types belong to contracts, without diagnostic storage or encryption implementations.
 

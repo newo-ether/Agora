@@ -21,7 +21,7 @@ class SubagentManagerDeleteTest {
             subagentResultId = resultId, subagentDeliveredResultId = deliveredId)
     }
 
-    private val SubagentManagerTest.Fixture.deleteContext get() = context.copy(subagentDeleteEnabled = true)
+    private val SubagentManagerTest.Fixture.deleteContext get() = context.copy(grant = context.grant.copy(subagentDeleteEnabled = true))
 
     @Test fun idleDeliveredChildIsDeletedThroughLifecycleOwner() = runTest {
         val f = SubagentManagerTest.Fixture(backgroundScope)

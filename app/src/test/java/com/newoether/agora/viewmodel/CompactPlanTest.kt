@@ -18,7 +18,7 @@ internal fun RequestBuilderFixture.stubPlan() {
 
 class CompactPlanTest {
     private val plan = ConversationPlan(listOf(ConversationTodoItem("todo")), PlanGoal("</conversation_plan>", "active"))
-    private val context = GenerationContext(planAfterCompact = true, plan = plan, goalEnabled = true)
+    private val context = PlanAccess(planAfterCompact = true, plan = plan, goalEnabled = true)
     private fun summary(id: String) = ChatMessage(
         id = ModelConstants.COMPACT_MSG_PREFIX + id, text = id, participant = Participant.MODEL,
         planSnapshotJson = context.compactSnapshot()?.encode(),
@@ -37,7 +37,7 @@ class CompactPlanTest {
 
     @Test fun noSummaryEmptyDisabledAndPerFeaturePermissions() {
         assertSame(path, context.copy(planAfterCompact = false).withCompactPlan(path))
-        assertSame(path, context.copy(disabledToolGroups = setOf("todo")).withCompactPlan(path))
+        assertSame(path, ToolAdmission(disabledToolGroups = setOf("todo"), plans = context).planInput.withCompactPlan(path))
         assertEquals(PlanSnapshot(emptyList(), clearGoal = true), context.copy(plan = ConversationPlan()).compactSnapshot())
         assertNotNull(context.copy(plan = ConversationPlan()).withCompactPlan(path)[1].compactPlan)
         assertNull(context.withCompactPlan(path.takeLast(1)).single().compactPlan)
@@ -107,13 +107,13 @@ class CompactPlanTest {
         assertFalse(onlyTodo.compactPlan!!.contains("goal"))
         assertEquals(restored, context.copy(planAfterCompact = false).withCompactPlan(restored))
         assertNull(context.newPlanUpdate(listOf(input("new")), "new"))
-        assertEquals(delta, context.copy(disabledToolGroups = setOf("todo")).newPlanUpdate(old, "new"))
+        assertEquals(delta, ToolAdmission(disabledToolGroups = setOf("todo"), plans = context).planInput.newPlanUpdate(old, "new"))
         assertEquals(context.compactSnapshot(), context.copy(planAfterCompact = false).compactSnapshot())
     }
 
     @Test fun disabledProjectionPersistsClearsForLaterReenable() = kotlinx.coroutines.runBlocking {
         val off = context.copy(planAfterCompact = false, plan = ConversationPlan(), todoEnabled = false,
-            goalEnabled = false, disabledToolGroups = setOf("todo"))
+            goalEnabled = false)
         val stored = off.reconcileInputPlan(path + input("real"), "real") { _, _ -> true }
         assertNull(stored.last().compactPlan)
         assertEquals(PlanSnapshot(emptyList(), clearGoal = true), PlanSnapshot.decode(stored.last().planSnapshotJson!!))

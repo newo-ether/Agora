@@ -1,12 +1,13 @@
 package com.newoether.agora.phone
 
+import com.newoether.agora.tool.PhoneAccess
+import com.newoether.agora.tool.ScopedToolProvider
+import com.newoether.agora.tool.ToolProjection
 import android.graphics.Bitmap
 import com.newoether.agora.model.RunEffectIdentity
 import com.newoether.agora.model.ToolImageAttachment
 import com.newoether.agora.tool.ToolExecutionResult
-import com.newoether.agora.tool.ToolProvider
 import com.newoether.agora.viewmodel.ConfirmationOutcome
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicBoolean
@@ -33,17 +34,17 @@ internal class PhoneToolProvider(
     /** Asks the user to approve a new claim; a refusal and an unanswered card stay distinct. */
     private val approve: suspend (RunEffectIdentity, String) -> ConfirmationOutcome =
         { _, _ -> ConfirmationOutcome.ALLOWED },
-) : ToolProvider {
+) : ScopedToolProvider<PhoneAccess>(ToolProjection.phone) {
     private var executionMode = "accessibility"
     private val executing = AtomicBoolean(false)
     private var screen: Pair<Long, PhoneScreenSpace>? = null
     private var treePackage: String? = null
     private var tree: Triple<Long, Triple<Int, Int, Int>, List<PhoneNode>>? = null
-    override fun definitions(ctx: GenerationContext) = phoneDefinitions(ctx)
+    override fun definitions(ctx: PhoneAccess) = phoneDefinitions(ctx.grant)
     override fun handles(name: String) = name in PHONE_TOOL_NAMES
-    override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String =
+    override suspend fun execute(name: String, arguments: String, ctx: PhoneAccess): String =
         executeOneShotResult(name, arguments, ctx).text
-    override suspend fun executeOneShotResult(name: String, arguments: String, ctx: GenerationContext): ToolExecutionResult {
+    override suspend fun executeOneShotResult(name: String, arguments: String, ctx: PhoneAccess): ToolExecutionResult {
         val identity = ctx.toolEffectIdentity ?: return failure("stale_identity")
         // Refusals precede parsing, readiness probes, app resolution and every other device effect.
         val decision = if (name == "phone_claim") lease.claimRefusal(identity) else lease.authorize(identity)
@@ -53,7 +54,7 @@ internal class PhoneToolProvider(
         // Concurrent device operations fail at a bounded decision; no lock spans platform work.
         if (!executing.compareAndSet(false, true)) return failure("phone_busy")
         return run {
-            executionMode = ctx.phoneMode
+            executionMode = ctx.grant.phoneMode
             var permit = (decision as? PhoneControlLease.Decision.Granted)?.permit
                 ?: lease.held.value?.takeIf { name == "phone_claim" && it.owner == identity.owner() }
                     ?.let { PhoneControlLease.Permit(identity, it.epoch) }
@@ -62,8 +63,8 @@ internal class PhoneToolProvider(
                 permit?.let { fence(it) }
                 if (name == "phone_claim") lease.claimRefusal(identity)?.let { return@run refused(it) }
                 val config = settings()
-                val settingsFailure = phoneSettingsFailure(config, ctx.phoneMode)
-                val readinessFailure = settingsFailure ?: checkEntry(ctx.phoneMode, name == "phone_claim")
+                val settingsFailure = phoneSettingsFailure(config, ctx.grant.phoneMode)
+                val readinessFailure = settingsFailure ?: checkEntry(ctx.grant.phoneMode, name == "phone_claim")
                 if (readinessFailure != null) {
                     permit?.let { lease.releaseEpoch(it.epoch, readinessFailure) }
                     throw PhoneFailure(readinessFailure)
@@ -92,15 +93,15 @@ internal class PhoneToolProvider(
                         lease.claimRefusal(identity)?.let { return@run refused(it) }
                         if (locked()) throw PhoneFailure("screen_locked")
                     }
-                    when (val claim = lease.claim(identity, conversationTitle, ctx.phoneMode)) {
+                    when (val claim = lease.claim(identity, conversationTitle, ctx.grant.phoneMode)) {
                         is PhoneControlLease.Decision.Refused -> return@run refused(claim)
                         is PhoneControlLease.Decision.Granted -> permit = claim.permit
                     }
                     fence(checkNotNull(permit))
-                    try { showControl(ctx.phoneMode) } catch (error: Exception) {
+                    try { showControl(ctx.grant.phoneMode) } catch (error: Exception) {
                         val reason = when (error) {
                             is PhoneFailure -> error.code
-                            is SecurityException -> "permission_lost:${ctx.phoneMode}_security_exception"
+                            is SecurityException -> "permission_lost:${ctx.grant.phoneMode}_security_exception"
                             else -> "overlay_failed"
                         }
                         lease.releaseEpoch(checkNotNull(permit).epoch, reason)
@@ -121,7 +122,7 @@ internal class PhoneToolProvider(
                 val work: suspend () -> ToolExecutionResult = {
                     // Status pacing and visibility may suspend; revalidate before any device effect.
                     fence(authorized)
-                    val backend = device(ctx.phoneMode)
+                    val backend = device(ctx.grant.phoneMode)
                     checkApp(backend, authorized, withinOperation = name in ACTIONS)
                     val body = buildJsonObject {
                         put("status", "ok")
@@ -224,7 +225,7 @@ internal class PhoneToolProvider(
             catch (error: Exception) {
                 val code = when (error) {
                     is PhoneFailure -> error.code
-                    is SecurityException -> "permission_lost:${ctx.phoneMode}_security_exception"
+                    is SecurityException -> "permission_lost:${ctx.grant.phoneMode}_security_exception"
                     else -> null
                 }
                 if (code?.startsWith("permission_lost:") == true) {

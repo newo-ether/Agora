@@ -1,5 +1,8 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.tool.AskUserGrant
+import com.newoether.agora.tool.ScopedToolProvider
+import com.newoether.agora.tool.ToolProjection
 import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.api.ToolFunction
 import com.newoether.agora.api.ToolParameters
@@ -12,11 +15,11 @@ import com.newoether.agora.tool.ImageGenerationSettings
 import com.newoether.agora.tool.SessionToolGroup
 import com.newoether.agora.tool.ShellToolProvider
 import com.newoether.agora.tool.ToolExecutionEvent
-import com.newoether.agora.tool.ToolProvider
 import com.newoether.agora.tool.WebSearchAccess
 import com.newoether.agora.tool.WebSearchToolProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -25,14 +28,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GenerationToolAccessTest {
-    private val extension = object : ToolProvider {
+    private val extension = object : ScopedToolProvider<RunEffectIdentity?>(ToolProjection.identity) {
         override fun handles(name: String) = name == "sample_read"
-        override fun definitions(ctx: GenerationContext) = listOf(
+        override fun definitions(ctx: RunEffectIdentity?) = listOf(
             ToolDefinition(function = ToolFunction("sample_read", "Read", ToolParameters(properties = emptyMap()))),
         )
-        override suspend fun execute(name: String, arguments: String, ctx: GenerationContext) = "first"
-        override fun executeEvents(name: String, arguments: String, ctx: GenerationContext) = flow {
-            emit(ToolExecutionEvent.Completed(requireNotNull(ctx.toolEffectIdentity).runId))
+        override suspend fun execute(name: String, arguments: String, ctx: RunEffectIdentity?) = "first"
+        override fun executeEvents(name: String, arguments: String, ctx: RunEffectIdentity?) = flow {
+            emit(ToolExecutionEvent.Completed(requireNotNull(ctx).runId))
             emit(ToolExecutionEvent.Progress("late"))
             emit(ToolExecutionEvent.Completed("second"))
         }
@@ -45,8 +48,10 @@ class GenerationToolAccessTest {
         )
         val model = "OpenAI:gpt-5"
         for (shell in listOf(true, false)) for (web in listOf(true, false)) {
-            val context = GenerationContext(
-                shellEnabled = shell, sandboxEnabled = true, webSearchEnabled = web, askUserEnabled = true,
+            val context = ToolAdmission(
+                shell = ShellGrant(shellEnabled = shell, sandboxEnabled = true),
+                web = WebSearchAccess(webSearchEnabled = web),
+                ask = AskUserGrant(askUserEnabled = true),
                 disabledToolGroups = setOf("terminal", "web", "ask_user", "unknown"),
             )
             val groups = executor.sessionToolGroups(context, lowContextMode = true)
@@ -76,7 +81,7 @@ class GenerationToolAccessTest {
         val identity = RunEffectIdentity("c", 1L, "run", 2, "batch")
         val events = mutableListOf<ToolExecutionEvent>()
         val result = executor.execute(
-            AuthorizedToolCall(identity, "call", "sample_read", "{}", GenerationContext(), setOf("sample_read")),
+            AuthorizedToolCall(identity, "call", "sample_read", "{}", ToolAdmission(), setOf("sample_read")),
         ) { events += it }
         assertEquals(identity, result.batchIdentity)
         assertEquals("call", result.callId)
@@ -100,9 +105,9 @@ class GenerationToolAccessTest {
             true
         }
         fun launchCall(chat: String, device: ShellDeviceConfig) = async {
-            val context = GenerationContext(
-                conversationId = chat, shellEnabled = true, shellDevices = listOf(device),
-                currentShellDevices = { current },
+            val context = ShellToolAccess(
+                ShellGrant(shellEnabled = true, shellDevices = listOf(device), currentShellDevices = { current }),
+                conversationId = chat,
             )
             provider.execute("shell_exec", """{"command":"echo unused","timeout_ms":1000}""", context)
         }
@@ -117,14 +122,55 @@ class GenerationToolAccessTest {
     }
 
     @Test
+    fun cancellingOneCallNeverReassignsItsIdentityToAnOverlappingCall() = runTest {
+        val arrived = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val identities = mutableListOf<RunEffectIdentity>()
+        val provider = object : ScopedToolProvider<RunEffectIdentity?>(ToolProjection.identity) {
+            override fun handles(name: String) = name == "sample_read"
+            override fun definitions(ctx: RunEffectIdentity?): List<ToolDefinition> {
+                check(ctx == null)
+                return extension.definitions(ctx)
+            }
+            override suspend fun execute(name: String, arguments: String, ctx: RunEffectIdentity?): String {
+                identities += requireNotNull(ctx)
+                if (identities.size == 2) arrived.complete(Unit)
+                release.await()
+                return ctx.runId
+            }
+        }
+        val executor = GenerationToolExecutor.forTest(listOf(provider))
+        fun invoke(id: String) = async {
+            val batch = RunEffectIdentity(id, 1L, "run-$id", 2, "batch-$id")
+            val tools = ToolAdmission(conversationId = id)
+            val names = executor.definitions(tools).map { it.function.name }.toSet()
+            executor.execute(AuthorizedToolCall(batch, "call-$id", "sample_read", "{}", tools, names)) {}
+        }
+        val first = invoke("first")
+        val second = invoke("second")
+        arrived.await()
+        first.cancelAndJoin()
+        release.complete(Unit)
+        val result = second.await()
+        assertTrue(first.isCancelled)
+        assertEquals(setOf("first", "second"), identities.map { it.conversationId }.toSet())
+        assertEquals("call-second", result.callId)
+        assertEquals("run-second", result.batchIdentity.runId)
+        assertEquals("run-second", result.result.text)
+    }
+
+    @Test
     fun searchAndImageScopesExposeOnlyTheirOwnCredentials() {
-        val snapshot = GenerationContext(
-            webSearchProvider = "tavily", webSearchApiKeys = mapOf("tavily" to "selected", "other" to "unrelated"),
-            imageGenApiKey = "image", embeddingApiKey = "embedding", transcriptionApiKey = "transcription",
-            currentShellDevices = { error("Unrelated tools may not inspect devices") },
+        val snapshot = ToolAdmission(
+            web = WebSearchAccess(webSearchProvider = "tavily", apiKey = "selected"),
+            image = ImageGenerationSettings(imageGenApiKey = "image"),
+            history = HistorySearchAccess(semantic = SemanticSearchInput(null, "embedding", 0.5f)),
+            shell = ShellGrant(currentShellDevices = { error("Unrelated tools may not inspect devices") }),
         )
-        assertEquals("selected", WebSearchAccess(snapshot).apiKey)
-        assertEquals("image", ImageGenerationSettings(snapshot).imageGenApiKey)
-        assertEquals("embedding", HistorySearchAccess(snapshot).semantic.embeddingApiKey)
+        assertEquals("selected", ToolProjection.web.select(snapshot, null, null).apiKey)
+        assertEquals("image", ToolProjection.image.select(snapshot, null, null).provider.imageGenApiKey)
+        assertEquals("embedding", ToolProjection.history.select(snapshot, null, null).semantic.embeddingApiKey)
+        assertFalse(snapshot.toString().contains("selected"))
+        assertFalse(snapshot.toString().contains("embedding"))
     }
 }

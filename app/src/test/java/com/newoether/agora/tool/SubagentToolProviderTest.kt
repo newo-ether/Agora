@@ -2,7 +2,6 @@ package com.newoether.agora.tool
 
 import com.newoether.agora.automation.SubagentManager
 import com.newoether.agora.model.SubagentCompletion
-import com.newoether.agora.viewmodel.GenerationContext
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -15,12 +14,13 @@ import org.junit.Test
 class SubagentToolProviderTest {
     private val manager = mockk<SubagentManager>()
     private val provider = SubagentToolProvider(manager)
-    private val context = GenerationContext(conversationId = "parent", subagentToolsEnabled = true,
-        enabledModelIds = listOf("Provider:one", "Provider:two"),
-        subagentModelIds = listOf("Provider:one", "Provider:two"))
+    private val context = SubagentAccess(
+        SubagentGrant(subagentToolsEnabled = true, subagentModelIds = listOf("Provider:one", "Provider:two")),
+        conversationId = "parent",
+    )
 
     @Test fun definitionsExposeOnlyEnabledIdsAndNoToolsInChildrenOrCompact() {
-        assertTrue(provider.definitions(context.copy(subagentToolsEnabled = false)).isEmpty())
+        assertTrue(provider.definitions(context.copy(grant = context.grant.copy(subagentToolsEnabled = false))).isEmpty())
         val definitions = provider.definitions(context)
         assertEquals(listOf("agent_spawn", "agent_send_message", "agent_wait", "agent_list", "agent_stop"),
             definitions.map { it.function.name })
@@ -38,9 +38,9 @@ class SubagentToolProviderTest {
         assertFalse(provider.definitions(context).any { it.function.name == "agent_delete" })
         assertTrue(provider.executeOneShotResult("agent_delete", """{"agent_id":"child"}""", context).isError)
         coVerify(exactly = 0) { manager.delete(any(), any()) }
-        val enabled = context.copy(subagentDeleteEnabled = true)
+        val enabled = context.copy(grant = context.grant.copy(subagentDeleteEnabled = true))
         assertEquals("agent_delete", provider.definitions(enabled).last().function.name)
-        assertTrue(provider.definitions(enabled.copy(subagentToolsEnabled = false)).isEmpty())
+        assertTrue(provider.definitions(enabled.copy(grant = enabled.grant.copy(subagentToolsEnabled = false))).isEmpty())
         coEvery { manager.delete("child", enabled) } returns Unit
         val result = provider.executeOneShotResult("agent_delete", """{"agent_id":"child"}""", enabled)
         assertFalse(result.isError)
@@ -51,26 +51,26 @@ class SubagentToolProviderTest {
     }
 
     @Test fun configuredCandidatesAndOnlyValidRecommendationsAppearInDescriptions() {
-        val restricted = context.copy(subagentModelIds = listOf("Provider:two"),
-            subagentRecommendedModel = "Provider:two")
+        val restricted = context.copy(grant = context.grant.copy(subagentModelIds = listOf("Provider:two"),
+            subagentRecommendedModel = "Provider:two"))
         val spawn = provider.definitions(restricted).first().function
         assertFalse(spawn.description.contains("Provider:one"))
         assertTrue(spawn.description.contains("Provider:two"))
         assertTrue(spawn.description.contains("hint only"))
         assertTrue(spawn.parameters.required.contains("model_id"))
-        val invalid = provider.definitions(restricted.copy(subagentRecommendedModel = "Provider:one"))
+        val invalid = provider.definitions(restricted.copy(grant = restricted.grant.copy(subagentRecommendedModel = "Provider:one")))
             .first().function.description
         assertFalse(invalid.contains("Recommended model ID"))
-        val empty = provider.definitions(restricted.copy(subagentModelIds = emptyList())).first().function.description
+        val empty = provider.definitions(restricted.copy(grant = restricted.grant.copy(subagentModelIds = emptyList()))).first().function.description
         assertTrue(empty.contains("Available model IDs: []"))
         assertFalse(empty.contains("Provider:one") || empty.contains("Provider:two"))
-        assertEquals(5, provider.definitions(restricted.copy(subagentModelIds = emptyList())).size)
+        assertEquals(5, provider.definitions(restricted.copy(grant = restricted.grant.copy(subagentModelIds = emptyList()))).size)
     }
 
     @Test fun nullAndEmptyCandidatesDoNotExposeGlobalIdsOrReachSpawnManager() = runTest {
         for (models in listOf<List<String>?>(null, emptyList())) {
-            val unavailable = context.copy(subagentModelIds = models,
-                subagentRecommendedModel = "Provider:one")
+            val unavailable = context.copy(grant = context.grant.copy(subagentModelIds = models,
+                subagentRecommendedModel = "Provider:one"))
             val description = provider.definitions(unavailable).first().function.description
             assertTrue(description.contains("Available model IDs: []"))
             assertFalse(description.contains("Provider:one") || description.contains("Provider:two"))
@@ -83,8 +83,8 @@ class SubagentToolProviderTest {
     }
 
     @Test fun recommendationNeverFillsMissingModelOrOverridesAnExplicitChoice() = runTest {
-        val recommended = context.copy(subagentModelIds = context.enabledModelIds,
-            subagentRecommendedModel = "Provider:two")
+        val recommended = context.copy(grant = context.grant.copy(subagentModelIds = context.grant.subagentModelIds.orEmpty(),
+            subagentRecommendedModel = "Provider:two"))
         assertTrue(provider.executeOneShotResult("agent_spawn",
             """{"name":"Worker","task":"Task"}""", recommended).isError)
         coVerify(exactly = 0) { manager.spawn(any(), any(), any(), any()) }
@@ -148,7 +148,7 @@ class SubagentToolProviderTest {
     @Test fun disabledAndInvalidToolsNeverReachManagerAndCancellationPropagates() = runTest {
         assertTrue(provider.executeOneShotResult("agent_spawn", "{}", context).isError)
         assertTrue(provider.executeOneShotResult("agent_list", "{}",
-            context.copy(subagentToolsEnabled = false)).isError)
+            context.copy(grant = context.grant.copy(subagentToolsEnabled = false))).isError)
         coVerify(exactly = 0) { manager.spawn(any(), any(), any(), any()) }
         coVerify(exactly = 0) { manager.list(any()) }
         coEvery { manager.stop("child", context) } throws CancellationException("Stop")

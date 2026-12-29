@@ -3,7 +3,6 @@ package com.newoether.agora.tool
 import com.newoether.agora.data.local.ChatDao
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.model.RunEffectIdentity
-import com.newoether.agora.viewmodel.GenerationContext
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -19,12 +18,12 @@ class TodoToolProviderTest {
     private val repository = mockk<ConversationRepository> { every { chatDao } returns dao }
     private val provider = TodoToolProvider(repository)
     private val identity = RunEffectIdentity("c", 1L, "r", 2, "effect")
-    private val context = GenerationContext(conversationId = "c", toolEffectIdentity = identity)
+    private val context = PlanToolAccess(conversationId = "c", enabled = true, toolEffectIdentity = identity)
 
     @Test
     fun definitionsRequireAnOpenedOwnerAndAreDisabledForCompact() {
-        assertTrue(provider.definitions(GenerationContext()).isEmpty())
-        assertTrue(provider.definitions(context.copy(todoEnabled = false)).isEmpty())
+        assertTrue(provider.definitions(PlanToolAccess()).isEmpty())
+        assertTrue(provider.definitions(context.copy(enabled = false)).isEmpty())
         val defs = provider.definitions(context)
         assertEquals(listOf("todo_read", "todo_update"), defs.map { it.function.name })
         val update = defs.single { it.function.name == "todo_update" }.function
@@ -65,7 +64,7 @@ class TodoToolProviderTest {
         for (ctx in listOf(
             context.copy(toolEffectIdentity = null),
             context.copy(conversationId = "other"),
-            context.copy(todoEnabled = false),
+            context.copy(enabled = false),
         )) {
             assertTrue(runCatching { provider.execute("todo_update", """{"todos":[]}""", ctx) }.isFailure)
         }

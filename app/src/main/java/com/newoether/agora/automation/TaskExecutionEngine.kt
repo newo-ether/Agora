@@ -1,5 +1,6 @@
 package com.newoether.agora.automation
 
+import com.newoether.agora.viewmodel.withExecutionInputs
 import android.app.Application
 import android.content.Context
 import com.newoether.agora.api.local.LocalProvider
@@ -81,7 +82,7 @@ class TaskExecutionEngine(
     private val automationWakeLockOwner: AutomationWakeLockOwner =
         AutomationWakeLockOwner(appContext),
     private val pauseConversationLoop: suspend (String) -> Unit = {},
-    private val additionalTools: () -> List<com.newoether.agora.tool.ToolProvider> = { emptyList() },
+    private val additionalTools: () -> List<com.newoether.agora.tool.ScopedToolProvider<*>> = { emptyList() },
     private val phoneReady: suspend (String) -> Boolean = { false },
 ) {
     sealed interface Result {
@@ -254,7 +255,7 @@ class TaskExecutionEngine(
         precondition: suspend () -> Boolean = { true },
         requestKind: String = "loop",
         source: MessageSource? = null,
-        contextOverride: com.newoether.agora.viewmodel.GenerationContext? = null,
+        contextOverride: com.newoether.agora.viewmodel.ChildAdmission? = null,
     ): Result = executionCoordinator.withGenerationAdmission(conversationId) {
         settings.awaitInitialLoad()
         automationWakeLockOwner.whileHeld(settings.automation.automationWakeLockEnabled.state.value) {
@@ -283,7 +284,7 @@ class TaskExecutionEngine(
         precondition: suspend () -> Boolean,
         requestKind: String,
         source: MessageSource?,
-        contextOverride: com.newoether.agora.viewmodel.GenerationContext?,
+        contextOverride: com.newoether.agora.viewmodel.ChildAdmission?,
     ): Result {
         require(requestKind.isNotBlank())
         settings.awaitInitialLoad()
@@ -367,25 +368,15 @@ class TaskExecutionEngine(
                     )
                 },
             )
-            val taskContext = (contextOverride ?: captured.context).copy(
-                conversationId = conversationId,
-                toolEffectIdentity = null,
-                todoEnabled = (contextOverride?.todoEnabled ?: true) && captured.context.todoEnabled,
-                goalEnabled = (contextOverride?.goalEnabled ?: true) && captured.context.goalEnabled,
-                planAfterCompact = (contextOverride?.planAfterCompact ?: true) && captured.context.planAfterCompact,
-                plan = captured.context.plan,
-                subagentToolsEnabled = captured.context.subagentToolsEnabled && contextOverride == null,
-                accessPastConversations = captured.context.accessPastConversations && contextOverride == null,
-                // Subagents retain the parent's admitted tools except recursive delegation/history.
-                automationToolsEnabled = contextOverride?.automationToolsEnabled ?: false,
-                foregroundServiceManagedExternally = foregroundServiceManagedExternally,
-            )
-            val generationSnapshot = captured.copy(
-                context = taskContext,
-                automaticCompact = captured.automaticCompact.copy(
-                    generationContext = taskContext,
-                ),
-            )
+            val generationSnapshot = if (contextOverride != null) {
+                contextOverride.applyTo(captured, foregroundServiceManagedExternally)
+            } else {
+                captured.withExecutionInputs(
+                    captured.context.copy(automationToolsEnabled = false),
+                    captured.transcription,
+                    foregroundServiceManagedExternally,
+                )
+            }
             val fixedTokenCost = generationManager.fixedContextTokenCost(
                 generationSnapshot.config,
                 generationSnapshot.context,
@@ -546,6 +537,8 @@ class TaskExecutionEngine(
                 ownerToken = uiToken,
                 config = generationSnapshot.config,
                 ctx = generationSnapshot.context,
+                imageTranscription = generationSnapshot.transcription,
+                managedExternally = generationSnapshot.managedExternally,
                 providerInstances = generationSnapshot.providerInstances,
                 generationJob = currentCoroutineContext()[Job],
                 callbacks = baseCallbacks.copy(

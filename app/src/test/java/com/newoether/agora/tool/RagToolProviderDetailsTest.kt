@@ -8,7 +8,6 @@ import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
-import com.newoether.agora.viewmodel.GenerationContext
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -26,7 +25,7 @@ import org.junit.Test
 class RagToolProviderDetailsTest {
     private val repository = mockk<ConversationRepository>()
     private val provider = RagToolProvider(repository)
-    private val context = GenerationContext(accessPastConversations = true)
+    private val context = HistorySearchAccess(accessPastConversations = true)
 
     @Test fun readIgnoresFormerDetailArgumentsWithoutLoadingToolRounds() = runTest {
         val user = message("user", text = "question")

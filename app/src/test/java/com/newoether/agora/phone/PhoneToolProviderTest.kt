@@ -1,12 +1,13 @@
 package com.newoether.agora.phone
 
+import com.newoether.agora.tool.PhoneGrant
+import com.newoether.agora.tool.PhoneAccess
 import android.graphics.Bitmap
 import android.graphics.Rect
 import io.mockk.every
 import io.mockk.mockk
 import com.newoether.agora.model.RunEffectIdentity
 import com.newoether.agora.model.ToolImageAttachment
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -18,7 +19,7 @@ class PhoneToolProviderTest {
     private var time = 0L
     private val lease = PhoneControlLease { time }
     private val identity = RunEffectIdentity("conversation", 1, "run", 0, "batch")
-    private val context = GenerationContext(phoneEnabled = true, phoneReady = true, toolEffectIdentity = identity)
+    private val context = PhoneAccess(PhoneGrant(phoneEnabled = true, phoneReady = true), identity)
     private var config = PhoneUseSettings(enabled = true)
     private var accepted = true
     private var isLocked = false
@@ -114,6 +115,7 @@ class PhoneToolProviderTest {
         restored.complete(false)
         assertError("screen_timeout_restore_failed", released.await())
     }
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     @Test fun explicitReleaseReturnsSuccessOnlyAfterRestorationCompletes() = runTest {
         assertFalse(claim().isError)
         val restored = CompletableDeferred<Boolean>()
@@ -151,7 +153,7 @@ class PhoneToolProviderTest {
         assertError("stale_identity", provider.executeOneShotResult("phone_claim", "{}", context.copy(
             toolEffectIdentity = identity.copy(effectId = "old"),
         )))
-        assertError("not_admitted", provider.executeOneShotResult("phone_claim", "{}", context.copy(phoneEnabled = false)))
+        assertError("not_admitted", provider.executeOneShotResult("phone_claim", "{}", context.copy(grant = context.grant.copy(phoneEnabled = false))))
         assertEquals(0, probes)
         assertEquals(0, platformEffects)
     }
@@ -640,9 +642,9 @@ class PhoneToolProviderTest {
 
     @Test fun definitionsRespectFrozenReadinessAndAutomationLineage() {
         assertEquals(11, provider.definitions(context).size)
-        assertTrue(provider.definitions(context.copy(phoneReady = false)).isEmpty())
-        assertTrue(provider.definitions(context.copy(automationCaller = true)).isEmpty())
-        assertEquals(11, provider.definitions(context.copy(automationCaller = true, phoneAllowAutomation = true)).size)
-        assertTrue(provider.definitions(context.copy(phoneEnabled = false)).isEmpty())
+        assertTrue(provider.definitions(context.copy(grant = context.grant.copy(phoneReady = false))).isEmpty())
+        assertTrue(provider.definitions(context.copy(grant = context.grant.copy(automationCaller = true))).isEmpty())
+        assertEquals(11, provider.definitions(context.copy(grant = context.grant.copy(automationCaller = true, phoneAllowAutomation = true))).size)
+        assertTrue(provider.definitions(context.copy(grant = context.grant.copy(phoneEnabled = false))).isEmpty())
     }
 }

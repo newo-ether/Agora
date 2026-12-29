@@ -1,7 +1,6 @@
 package com.newoether.agora.tool
 
 import com.newoether.agora.data.SkillManager
-import com.newoether.agora.viewmodel.GenerationContext
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -25,7 +24,7 @@ class SkillToolProviderTest {
         every { deleteFile(any()) } returns "Deleted"
     }
     private val provider = SkillToolProvider(skillManager)
-    private val enabled = GenerationContext(skillReadAccess = true, skillModifyAccess = true)
+    private val enabled = SkillAccess(skillReadAccess = true, skillModifyAccess = true)
 
     @Test
     fun definitionsExposeExactlyFiveSavedSkillTools() {

@@ -4,11 +4,13 @@ import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.repository.SettingsRepository
 
-internal class SemanticSearchInput(
+internal data class SemanticSearchInput(
     val activeEmbeddingConfig: EmbeddingModelConfig?,
     val embeddingApiKey: String,
     val ragThreshold: Float,
-)
+) {
+    override fun toString() = "SemanticSearchInput(configured=${activeEmbeddingConfig != null})"
+}
 
 /** Builds one immutable search context and delegates the actual semantic search. */
 internal class SemanticSearchService(

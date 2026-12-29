@@ -9,11 +9,11 @@ import com.newoether.agora.api.util.tokens.FixedContextComposition
 internal class GenerationContextAccounting(
     private val toolDefinitions: GenerationToolDefinitionSource,
 ) {
-    private fun definitions(config: GenerationConfig, context: GenerationContext) =
+    private fun definitions(config: GenerationConfig, context: ToolAdmission) =
         if (config.lowContextModeEnabled) toolDefinitions.minimalDefinitions(context)
         else toolDefinitions.definitions(context)
 
-    fun fixedContextTokenCost(config: GenerationConfig, context: GenerationContext): Int =
+    fun fixedContextTokenCost(config: GenerationConfig, context: ToolAdmission): Int =
         ContextTokenEstimator.forModel(
             config.modelId, com.newoether.agora.api.LocalModelRuntime::exactTokenCountOrNull,
         ).estimateFixed(
@@ -27,7 +27,7 @@ internal class GenerationContextAccounting(
 
     fun fixedContextComposition(
         config: GenerationConfig,
-        context: GenerationContext,
+        context: ToolAdmission,
     ): FixedContextComposition = ContextTokenEstimator.forModel(
         config.modelId, com.newoether.agora.api.LocalModelRuntime::exactTokenCountOrNull,
     ).estimateFixedComposition(
@@ -39,12 +39,12 @@ internal class GenerationContextAccounting(
         openAiWebSearchEnabled = config.openAiWebSearchEnabled,
     )
 
-    fun includesAssistantReasoning(config: GenerationConfig, context: GenerationContext): Boolean =
+    fun includesAssistantReasoning(config: GenerationConfig, context: ToolAdmission): Boolean =
         config.includesAssistantReasoning { definitions(config, context).isNotEmpty() }
 
     suspend fun resolvedFixedContextTokenCost(
         config: GenerationConfig,
-        context: GenerationContext,
+        context: ToolAdmission,
     ): Int {
         val resolver = config.requestResolver ?: return fixedContextTokenCost(config, context)
         val tools = definitions(config, context)

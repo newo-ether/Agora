@@ -5,9 +5,9 @@ import com.newoether.agora.api.ToolFunction
 import com.newoether.agora.api.ToolParameterChoice
 import com.newoether.agora.api.ToolParameters
 import com.newoether.agora.api.ToolProperty
-import com.newoether.agora.viewmodel.GenerationContext
+import com.newoether.agora.tool.PhoneGrant
 
-internal fun phoneDefinitions(ctx: GenerationContext): List<ToolDefinition> {
+internal fun phoneDefinitions(ctx: PhoneGrant): List<ToolDefinition> {
     if (!ctx.phoneEnabled || !ctx.phoneReady || !phoneCallerAdmitted(ctx.automationCaller, ctx.phoneAllowAutomation)) return emptyList()
     val screenshotLimits = if (ctx.phoneMode == "accessibility")
         " Accessibility screenshots require Android 11/API 30+ and are rate limited by Android." else ""

@@ -1,5 +1,7 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.tool.ScopedToolProvider
+import com.newoether.agora.tool.ToolProjection
 import com.newoether.agora.api.StreamEvent
 import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.model.CitationAnchor
@@ -13,7 +15,6 @@ import com.newoether.agora.model.citationRecords
 import com.newoether.agora.tool.ToolExecutionEvent
 import com.newoether.agora.tool.ToolExecutionResult
 import com.newoether.agora.tool.ToolPresentationMetadata
-import com.newoether.agora.tool.ToolProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -142,10 +143,10 @@ class GenerationToolBatchEffectExecutorTest {
     @Test
     fun `executor forwards raw arguments to provider metadata`() {
         val observed = mutableListOf<Pair<String, String?>>()
-        val provider = object : ToolProvider {
-            override fun definitions(ctx: GenerationContext): List<ToolDefinition> = emptyList()
+        val provider = object : ScopedToolProvider<RunEffectIdentity?>(ToolProjection.identity) {
+            override fun definitions(ctx: RunEffectIdentity?): List<ToolDefinition> = emptyList()
             override fun handles(name: String) = true
-            override suspend fun execute(name: String, arguments: String, ctx: GenerationContext) = "done"
+            override suspend fun execute(name: String, arguments: String, ctx: RunEffectIdentity?) = "done"
             override fun presentationMetadata(name: String, arguments: String?): ToolPresentationMetadata? {
                 observed += name to arguments
                 return ToolPresentationMetadata("remote", "server")
@@ -263,7 +264,7 @@ class GenerationToolBatchEffectExecutorTest {
             request = AuthorizedToolBatchRequest(
                 effect = RunEffect.ExecuteToolBatch(IDENTITY),
                 calls = listOf(call()),
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 conversationId = "conversation",
                 authorizedToolNames = setOf("tool"),
             ),
@@ -299,7 +300,7 @@ class GenerationToolBatchEffectExecutorTest {
                 request = AuthorizedToolBatchRequest(
                     effect = RunEffect.ExecuteToolBatch(IDENTITY),
                     calls = listOf(requestCall),
-                    context = GenerationContext(),
+                    context = ToolAdmission(),
                     conversationId = "conversation",
                     authorizedToolNames = setOf("tool"),
                 ),
@@ -382,7 +383,7 @@ class GenerationToolBatchEffectExecutorTest {
                     call("call-a", "stream-a", "{\"path\":\"/private/a.png\"}"),
                     call("call-b", "stream-b", "{\"path\":\"/private/b.png\"}"),
                 ),
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 conversationId = "conversation",
                 authorizedToolNames = setOf("tool"),
                 toolImageTranscriber = { image, onProgress ->
@@ -457,7 +458,7 @@ class GenerationToolBatchEffectExecutorTest {
             request = AuthorizedToolBatchRequest(
                 effect = RunEffect.ExecuteToolBatch(IDENTITY),
                 calls = listOf(call(arguments = "{\"path\":\"/private/a.png\"}")),
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 conversationId = "conversation",
                 authorizedToolNames = setOf("tool"),
             ),
@@ -482,7 +483,7 @@ class GenerationToolBatchEffectExecutorTest {
             request = AuthorizedToolBatchRequest(
                 effect = RunEffect.ExecuteToolBatch(IDENTITY),
                 calls = listOf(call(arguments = "{\"path\":\"/private/image.png\"}")),
-                context = GenerationContext(), conversationId = "conversation",
+                context = ToolAdmission(), conversationId = "conversation",
                 authorizedToolNames = setOf("tool"),
                 toolImageTranscriber = { image, progress ->
                     observed += image.path
@@ -512,7 +513,7 @@ class GenerationToolBatchEffectExecutorTest {
                 request = AuthorizedToolBatchRequest(
                     effect = RunEffect.ExecuteToolBatch(IDENTITY),
                     calls = listOf(call(arguments = "{\"path\":\"/private/image.png\"}")),
-                    context = GenerationContext(), conversationId = "conversation",
+                    context = ToolAdmission(), conversationId = "conversation",
                     authorizedToolNames = setOf("tool"),
                     toolImageTranscriber = { _, progress ->
                         described++
@@ -548,18 +549,18 @@ class GenerationToolBatchEffectExecutorTest {
     private class ImageResultToolProvider(
         private val imageCount: Int = 1,
         private val transcribe: Boolean = true,
-    ) : ToolProvider {
-        override fun definitions(ctx: GenerationContext): List<ToolDefinition> = emptyList()
+    ) : ScopedToolProvider<RunEffectIdentity?>(ToolProjection.identity) {
+        override fun definitions(ctx: RunEffectIdentity?): List<ToolDefinition> = emptyList()
 
         override fun handles(name: String): Boolean = name == "tool"
 
-        override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String =
+        override suspend fun execute(name: String, arguments: String, ctx: RunEffectIdentity?): String =
             error("Streaming adapter expected")
 
         override fun executeEvents(
             name: String,
             arguments: String,
-            ctx: GenerationContext,
+            ctx: RunEffectIdentity?,
         ): Flow<ToolExecutionEvent> {
             val path = kotlinx.serialization.json.Json.parseToJsonElement(arguments)
                 .jsonObject["path"]!!.jsonPrimitive.content
@@ -583,22 +584,22 @@ class GenerationToolBatchEffectExecutorTest {
         }
     }
 
-    private class StreamingToolProvider : ToolProvider {
+    private class StreamingToolProvider : ScopedToolProvider<RunEffectIdentity?>(ToolProjection.identity) {
         val executedNames = mutableListOf<String>()
 
-        override fun definitions(ctx: GenerationContext): List<ToolDefinition> = emptyList()
+        override fun definitions(ctx: RunEffectIdentity?): List<ToolDefinition> = emptyList()
 
         override fun handles(name: String): Boolean = name == "tool"
 
         override fun presentationMetadata(name: String, arguments: String?) = ToolPresentationMetadata("Display")
 
-        override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String =
+        override suspend fun execute(name: String, arguments: String, ctx: RunEffectIdentity?): String =
             error("Streaming adapter expected")
 
         override fun executeEvents(
             name: String,
             arguments: String,
-            ctx: GenerationContext,
+            ctx: RunEffectIdentity?,
         ): Flow<ToolExecutionEvent> {
             executedNames += name
             return flowOf(

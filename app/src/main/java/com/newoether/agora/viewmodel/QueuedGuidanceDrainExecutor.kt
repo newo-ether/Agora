@@ -183,7 +183,7 @@ internal class QueuedGuidanceDrainExecutor(
                             automationCaller = activeBatch.any { send -> send.source?.kind in setOf(
                                 com.newoether.agora.model.MessageSource.Kind.TASK,
                                 com.newoether.agora.model.MessageSource.Kind.LOOP,
-                            ) || send.generationSnapshot?.context?.automationCaller == true },
+                            ) || send.generationSnapshot?.context?.phone?.automationCaller == true },
                         )
                     val generationSnapshot = narrowQueuedGuidancePermissions(activeBatch, capturedSnapshot)
                     val topology =

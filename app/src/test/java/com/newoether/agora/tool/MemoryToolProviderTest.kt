@@ -1,7 +1,6 @@
 package com.newoether.agora.tool
 
 import com.newoether.agora.data.MemoryManager
-import com.newoether.agora.viewmodel.GenerationContext
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -28,7 +27,7 @@ class MemoryToolProviderTest {
         every { updateActiveMemory(any(), any(), any(), any()) } returns "Updated"
     }
     private val provider = MemoryToolProvider(memoryManager)
-    private val enabled = GenerationContext(
+    private val enabled = MemoryAccess(
         accessSavedMemories = true,
         accessActiveMemory = true,
     )

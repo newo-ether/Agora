@@ -1,5 +1,7 @@
 package com.newoether.agora.tool
 
+import com.newoether.agora.viewmodel.ShellGrant
+import com.newoether.agora.viewmodel.ShellToolAccess
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -8,7 +10,6 @@ import com.newoether.agora.model.ToolCallData
 import com.newoether.agora.sandbox.SandboxManager
 import com.newoether.agora.sandbox.SandboxManagerFactory
 import com.newoether.agora.util.ImageArtifactProcessor
-import com.newoether.agora.viewmodel.GenerationContext
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -58,7 +59,8 @@ class ShellLocalServerTest {
     private lateinit var mediaDirectory: File
     private lateinit var manager: SandboxManager
     private lateinit var provider: ShellToolProvider
-    private val context = GenerationContext(shellEnabled = true, sandboxEnabled = true)
+    private val grant = ShellGrant(shellEnabled = true, sandboxEnabled = true)
+    private val context = ShellToolAccess(grant)
 
     @Before
     fun setUp() {
@@ -378,7 +380,7 @@ class ShellLocalServerTest {
             )
         }
         coVerify(exactly = 0) { manager.acknowledgeJob(any()) }
-        provider.acknowledgeCommittedJobs(calls + calls.first(), context.shellAccess)
+        provider.acknowledgeCommittedJobs(calls + calls.first(), context)
         states.filter { it != "running" }.forEach { state ->
             coVerify(exactly = 1) { manager.acknowledgeJob(state) }
         }
@@ -388,7 +390,7 @@ class ShellLocalServerTest {
 
     @Test
     fun sharedStorageDenialPreventsCommandStartAndStopOnBothEntrypoints() = runTest {
-        val sharedContext = context.copy(sandboxSharedStorageEnabled = true, conversationId = "conversation")
+        val sharedContext = ShellToolAccess(grant.copy(sandboxSharedStorageEnabled = true), conversationId = "conversation")
         val confirmations = mutableListOf<Pair<String, String?>>()
         provider.confirm = { server, _, conversationId, _, _ ->
             confirmations += server to conversationId
@@ -414,7 +416,7 @@ class ShellLocalServerTest {
 
     @Test
     fun sharedStorageJobReadsDoNotRequireMutationConfirmation() = runTest {
-        val sharedContext = context.copy(sandboxSharedStorageEnabled = true)
+        val sharedContext = ShellToolAccess(grant.copy(sandboxSharedStorageEnabled = true))
         provider.confirm = { _, _, _, _, _ -> error("Read-only job observation must not request confirmation") }
         coEvery { manager.listJobs(0, 10) } returns """{"jobs":[]}"""
         coEvery { manager.getJob("local-job") } returns job("local-job", "succeeded")
@@ -429,7 +431,7 @@ class ShellLocalServerTest {
 
     @Test
     fun omittedServerIsRejectedWhenLocalAndConchAreBothEligible() = runTest {
-        val multiple = context.copy(shellDevices = listOf(ShellDeviceConfig(name = "remote", serverUrl = "http://unused")))
+        val multiple = ShellToolAccess(grant.copy(shellDevices = listOf(ShellDeviceConfig(name = "remote", serverUrl = "http://unused"))))
         val operations = listOf(
             "shell_exec" to commandArguments(),
             "shell_exec" to commandArguments(background = true),
@@ -457,7 +459,7 @@ class ShellLocalServerTest {
 
     @Test
     fun standardToolsExcludeSshAndCanResolveTheSoleLocalStandardServer() = runTest {
-        val mixed = context.copy(shellDevices = listOf(ShellDeviceConfig(name = "ssh-only", type = "ssh", sshHost = "unused")))
+        val mixed = ShellToolAccess(grant.copy(shellDevices = listOf(ShellDeviceConfig(name = "ssh-only", type = "ssh", sshHost = "unused"))))
         coEvery { manager.listJobs(0, 10) } returns """{"jobs":[],"local_fixture":true}"""
         for (entry in Entry.entries) {
             assertEquals("true", envelope(invoke(entry, "shell_job_list", "{}", mixed)).value("local_fixture"))
@@ -492,7 +494,7 @@ class ShellLocalServerTest {
 
     @Test
     fun omittedShellExecServerIsRejectedWithSshAndLocalEvenForBackground() = runTest {
-        val mixed = context.copy(shellDevices = listOf(ShellDeviceConfig(name = "ssh-only", type = "ssh", sshHost = "unused")))
+        val mixed = ShellToolAccess(grant.copy(shellDevices = listOf(ShellDeviceConfig(name = "ssh-only", type = "ssh", sshHost = "unused"))))
         val definition = provider.definitions(mixed).single { it.function.name == "shell_exec" }
         assertTrue("server" in definition.function.parameters.required)
         for (background in listOf(false, true)) {
@@ -509,7 +511,7 @@ class ShellLocalServerTest {
 
     @Test
     fun explicitLocalBackgroundStillWorksWithSshAndLocal() = runTest {
-        val mixed = context.copy(shellDevices = listOf(ShellDeviceConfig(name = "ssh-only", type = "ssh", sshHost = "unused")))
+        val mixed = ShellToolAccess(grant.copy(shellDevices = listOf(ShellDeviceConfig(name = "ssh-only", type = "ssh", sshHost = "unused"))))
         coEvery { manager.startJob(any(), any(), any(), any()) } returns job("local-job", "running")
         for (entry in Entry.entries) {
             val result = invoke(entry, "shell_exec", commandArguments(background = true, server = LOCAL), mixed)
@@ -584,7 +586,7 @@ class ShellLocalServerTest {
         entry: Entry,
         tool: String,
         arguments: String,
-        ctx: GenerationContext = context,
+        ctx: ShellToolAccess = context,
     ): ToolExecutionResult = when (entry) {
         Entry.ONE_SHOT -> provider.executeOneShotResult(tool, arguments, ctx)
         Entry.EVENTS -> provider.executeEvents(tool, arguments, ctx).toList()

@@ -22,7 +22,7 @@ import com.newoether.agora.service.AgoraForegroundService
 import com.newoether.agora.service.AppForegroundTracker
 import com.newoether.agora.speech.VoiceCallService
 import com.newoether.agora.api.util.tokens.FixedContextComposition
-import com.newoether.agora.tool.ToolProvider
+import com.newoether.agora.tool.ScopedToolProvider
 import com.newoether.agora.util.Constants
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -43,7 +43,7 @@ class GenerationManager(
     private val skillManager: SkillManager,
     private val context: android.content.Context,
     private val sandboxFactory: com.newoether.agora.sandbox.SandboxManagerFactory? = null,
-    additionalToolProviders: List<ToolProvider> = emptyList(),
+    additionalToolProviders: List<ScopedToolProvider<*>> = emptyList(),
     private val customProviders: () -> List<CustomProviderConfig> = { emptyList() },
     private val notificationOptions: () -> com.newoether.agora.data.NotificationOptions = { com.newoether.agora.data.NotificationOptions() },
     generatingConversationIds: () -> Set<String> = { emptySet() },
@@ -114,19 +114,19 @@ class GenerationManager(
         )
     }
 
-    internal fun fixedContextTokenCost(config: GenerationConfig, context: GenerationContext): Int =
+    internal fun fixedContextTokenCost(config: GenerationConfig, context: ToolAdmission): Int =
         contextAccounting.fixedContextTokenCost(config, context)
 
     internal fun fixedContextComposition(
         config: GenerationConfig,
-        context: GenerationContext,
+        context: ToolAdmission,
     ): FixedContextComposition = contextAccounting.fixedContextComposition(config, context)
 
-    internal fun includesAssistantReasoning(config: GenerationConfig, context: GenerationContext): Boolean =
+    internal fun includesAssistantReasoning(config: GenerationConfig, context: ToolAdmission): Boolean =
         contextAccounting.includesAssistantReasoning(config, context)
 
     /** Session tool selector data; [probe] is explained at [SessionToolCatalog.build]. */
-    internal fun sessionToolCatalog(config: GenerationConfig, context: GenerationContext, probe: GenerationContext = context) =
+    internal fun sessionToolCatalog(config: GenerationConfig, context: ToolAdmission, probe: ToolAdmission = context) =
         SessionToolCatalog.build(
             modelId = config.modelId,
             context = context,
@@ -135,7 +135,7 @@ class GenerationManager(
             probe = probe,
         )
 
-    internal suspend fun resolvedFixedContextTokenCost(config: GenerationConfig, context: GenerationContext): Int =
+    internal suspend fun resolvedFixedContextTokenCost(config: GenerationConfig, context: ToolAdmission): Int =
         contextAccounting.resolvedFixedContextTokenCost(config, context)
 
     internal suspend fun buildApiPath(request: GenerationApiPathRequest): GenerationApiPath =
@@ -150,7 +150,9 @@ class GenerationManager(
         pass: Int,
         ownerToken: Long,
         config: GenerationConfig,
-        ctx: GenerationContext,
+        ctx: ToolAdmission,
+        imageTranscription: ImageTranscription,
+        managedExternally: Boolean,
         providerInstances: Map<String, LlmProvider>,
         generationJob: kotlinx.coroutines.Job?,
         callbacks: GenerationCallbacks,
@@ -158,9 +160,7 @@ class GenerationManager(
         requestTrace: com.newoether.agora.api.HttpClient.RequestTrace? = null,
     ): GenerationExecutionResult =
         com.newoether.agora.api.HttpClient.withStreamScope(streamScope, requestTrace) {
-        // Bind every provider/tool stream opened by this generation to its coroutine-local
-        // StreamScope. Parallel conversations therefore cannot overwrite one another's Stop
-        // ownership, while child dispatcher hops inherit the same context element.
+        // The coroutine-local StreamScope keeps cancellation private to this generation.
         // Destructure into locals so the body below reads exactly as before.
         val (onStreamUpdate, onLoadingChange, onStreamClear, isLatestPersist) = callbacks
 
@@ -228,7 +228,7 @@ class GenerationManager(
             parentId = placeholder.parentId
             requestTrace?.mark("generation_state_ready")
             foregroundLeaseAcquired = acquireGenerationForegroundLease(
-                managedExternally = ctx.foregroundServiceManagedExternally,
+                managedExternally = managedExternally,
                 acquire = {
                     withContext(Dispatchers.Main) {
                         AgoraForegroundService.acquire(app, modelMessageId, conversationId)
@@ -243,7 +243,7 @@ class GenerationManager(
                     runId = runId,
                     pass = pass,
                     parentId = parentId,
-                    context = ctx,
+                    context = imageTranscription,
                     generationJob = generationJob,
                     modelMessageId = modelMessageId,
                     startTime = startTime,
@@ -269,6 +269,7 @@ class GenerationManager(
                     conversationId = conversationId,
                     config = config,
                     context = ctx,
+                        imageTranscriptionEnabled = imageTranscription.imageTranscriptionEnabled,
                 ),
             )
             requestTrace?.mark(
@@ -344,6 +345,7 @@ class GenerationManager(
                         effect = batchEffect,
                         calls = calls,
                         context = ctx,
+                        childAdmission = ChildAdmission(ctx, imageTranscription),
                         conversationId = conversationId,
                         authorizedToolNames = providerConfig.tools.orEmpty()
                             .mapTo(linkedSetOf()) { it.function.name },
@@ -352,13 +354,13 @@ class GenerationManager(
                         // image transcription is enabled for the current model.
                         toolImageTranscriber =
                             if (
-                                ctx.imageTranscriptionEnabled &&
-                                ctx.transcriptionModelId.isNotBlank()
+                                imageTranscription.imageTranscriptionEnabled &&
+                                imageTranscription.transcriptionModelId.isNotBlank()
                             ) {
                                 { image, onProgress ->
                                     transcriptionManager.describeImageWithProgress(
                                         image = image,
-                                        ctx = ctx,
+                                        ctx = imageTranscription,
                                         generationJob = generationJob,
                                         conversationId = conversationId,
                                         runId = runId,
@@ -593,6 +595,7 @@ class GenerationManager(
                         conversationId = conversationId,
                         config = config,
                         context = ctx,
+                        imageTranscriptionEnabled = imageTranscription.imageTranscriptionEnabled,
                     ),
                 ).messages
 

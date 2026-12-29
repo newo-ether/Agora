@@ -1,5 +1,12 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.tool.ToolProjection
+import com.newoether.agora.tool.MemoryAccess
+import com.newoether.agora.tool.SkillAccess
+import com.newoether.agora.tool.PhoneGrant
+import com.newoether.agora.tool.SubagentGrant
+import com.newoether.agora.tool.WebSearchAccess
+import com.newoether.agora.tool.HistorySearchAccess
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.local.ChatDao
 import com.newoether.agora.data.local.ChatEntity
@@ -32,10 +39,14 @@ class SubagentMessageQueueTest {
             "other" to ChatEntity("other", "Other", modelId = "Provider:other", parentConversationId = "elsewhere"),
         )
         val identity = RunEffectIdentity("parent", 7L, "parent-run", 2, "tool-effect")
-        val parentContext = GenerationContext(
-            conversationId = "parent", toolEffectIdentity = identity, subagentToolsEnabled = true,
-            shellEnabled = true, automationToolsEnabled = true,
+        val tools = ToolAdmission(
+            conversationId = "parent", subagents = SubagentGrant(subagentToolsEnabled = true),
+            shell = ShellGrant(shellEnabled = true), automationToolsEnabled = true,
         )
+        fun access(admitted: ToolAdmission) = ToolProjection.subagent.select(
+            admitted, identity, ChildAdmission(admitted, ImageTranscription(imageTranscriptionEnabled = true)),
+        )
+        val parentContext = access(tools)
         val coordinator = ConversationExecutionCoordinator({ id -> rows[id]?.parentConversationId })
         var parentActive = true
         val captures = mutableListOf<Triple<String, String, String>>()
@@ -66,17 +77,19 @@ class SubagentMessageQueueTest {
     @Test fun childrenKeepFrozenPhoneAdmissionAndAutomationLineageFromTheirParent() = runTest {
         val f = Fixture()
         try {
-            val parent = f.parentContext.copy(phoneEnabled = true, phoneReady = true, phoneMode = "root",
-                phoneAllowAutomation = false, automationCaller = true)
+            val parent = f.access(f.tools.copy(phone = PhoneGrant(
+                phoneEnabled = true, phoneReady = true, phoneMode = "root",
+                phoneAllowAutomation = false, automationCaller = true,
+            )))
             f.queue.enqueue("child", "Follow up", parent)
             val child = f.registry.get("child")!!.queuedSends.value.single().generationSnapshot!!.context
-            assertTrue(child.phoneEnabled)
-            assertTrue(child.phoneReady)
-            assertEquals("root", child.phoneMode)
-            assertTrue(child.automationCaller)
-            assertFalse(child.phoneAllowAutomation)
-            assertNull(child.toolEffectIdentity)
-            assertTrue(com.newoether.agora.phone.phoneDefinitions(child).isEmpty())
+            assertTrue(child.phone.phoneEnabled)
+            assertTrue(child.phone.phoneReady)
+            assertEquals("root", child.phone.phoneMode)
+            assertTrue(child.phone.automationCaller)
+            assertFalse(child.phone.phoneAllowAutomation)
+            assertNull(ToolProjection.phone.select(child, null, null).toolEffectIdentity)
+            assertTrue(com.newoether.agora.phone.phoneDefinitions(child.phone).isEmpty())
         } finally { f.registry.cancelAll() }
     }
 
@@ -260,27 +273,29 @@ class SubagentMessageQueueTest {
         val f = Fixture()
         try {
             val keys = mutableMapOf("search" to "parent-key")
-            val enabledModels = mutableListOf("Provider:parent")
-            val parent = f.parentContext.copy(
-                enabledModelIds = enabledModels, webSearchApiKeys = keys,
-                skillReadAccess = false, skillModifyAccess = false,
-                accessSavedMemories = false, accessActiveMemory = false,
-                sandboxEnabled = false, sandboxSharedStorageEnabled = false,
-                askUserEnabled = false, webSearchEnabled = false, imageGenEnabled = false,
-                skillCatalog = "parent catalog", modelSearchMethod = "parent method", toolTimeoutMs = 123L,
-                foregroundServiceManagedExternally = true,
+            val parentTools = f.tools.copy(
+                web = WebSearchAccess(webSearchProvider = "search", apiKey = keys.getValue("search")),
+                skills = SkillAccess(false, false),
+                memory = MemoryAccess(false, false),
+                history = HistorySearchAccess("parent", modelSearchMethod = "parent method"),
+                toolTimeoutMs = 123L,
             )
+            val parent = f.access(parentTools)
             f.prepare = { id, run, model ->
                 val captured = testGenerationAdmissionSnapshot(id, run, model)
-                captured.copy(context = captured.context.copy(todoEnabled = false, shellEnabled = false))
+                captured.copy(context = captured.context.copy(plans = PlanAccess(todoEnabled = false)))
             }
             f.queue.enqueue("child", "Task only", parent)
             val item = requireNotNull(f.registry.get("child")).queuedSends.value.single()
             val snapshot = requireNotNull(item.generationSnapshot)
-            val expected = parent.copy(
-                conversationId = "child", toolEffectIdentity = null, subagentToolsEnabled = false,
-                accessPastConversations = false, todoEnabled = false, foregroundServiceManagedExternally = false,
+            val expected = parentTools.copy(
+                conversationId = "child", subagents = SubagentGrant(),
+                history = HistorySearchAccess("child", accessPastConversations = false),
+                plans = PlanAccess(todoEnabled = false),
             )
+            assertFalse(snapshot.managedExternally)
+            assertTrue(snapshot.transcription.imageTranscriptionEnabled)
+            assertSame(snapshot.transcription, snapshot.automaticCompact.transcription)
             assertEquals(expected, snapshot.context)
             assertEquals(snapshot.context, snapshot.automaticCompact.generationContext)
             assertEquals("Task only", item.text)
@@ -291,9 +306,8 @@ class SubagentMessageQueueTest {
             assertEquals(f.snapshots.single().config, snapshot.config)
             assertEquals(f.snapshots.single().providerInstances, snapshot.providerInstances)
             keys["later"] = "not admitted"
-            enabledModels += "Provider:later"
-            assertEquals(mapOf("search" to "parent-key"), snapshot.context.webSearchApiKeys)
-            assertEquals(listOf("Provider:parent"), snapshot.context.enabledModelIds)
+            assertEquals("parent-key", snapshot.context.web.apiKey)
+            assertTrue(snapshot.context.subagents.subagentModelIds.isNullOrEmpty())
         } finally {
             f.registry.cancelAll()
         }
@@ -306,11 +320,11 @@ class SubagentMessageQueueTest {
                 for (capturedAllowed in listOf(false, true)) {
                     f.prepare = { id, run, model ->
                         val snapshot = testGenerationAdmissionSnapshot(id, run, model)
-                        snapshot.copy(context = snapshot.context.copy(todoEnabled = capturedAllowed))
+                        snapshot.copy(context = snapshot.context.copy(plans = PlanAccess(todoEnabled = capturedAllowed)))
                     }
-                    val receipt = f.queue.enqueue("child", "Follow up", f.parentContext.copy(todoEnabled = parentAllowed))
+                    val receipt = f.queue.enqueue("child", "Follow up", f.access(f.tools.copy(plans = PlanAccess(todoEnabled = parentAllowed))))
                     val item = requireNotNull(f.registry.get("child")).queuedSends.value.single { it.id == receipt }
-                    assertEquals(parentAllowed && capturedAllowed, item.generationSnapshot?.context?.todoEnabled)
+                    assertEquals(parentAllowed && capturedAllowed, item.generationSnapshot?.context?.plans?.todoEnabled)
                 }
             }
         } finally {
@@ -322,8 +336,9 @@ class SubagentMessageQueueTest {
         val f = Fixture()
         try {
             val invalidParents = listOf(
-                f.parentContext.copy(subagentToolsEnabled = false),
+                f.parentContext.copy(grant = SubagentGrant()),
                 f.parentContext.copy(toolEffectIdentity = null),
+                f.parentContext.copy(childAdmission = null),
                 f.parentContext.copy(conversationId = "elsewhere"),
                 f.parentContext.copy(toolEffectIdentity = f.identity.copy(runId = "old-run")),
                 f.parentContext.copy(toolEffectIdentity = f.identity.copy(pass = 1)),

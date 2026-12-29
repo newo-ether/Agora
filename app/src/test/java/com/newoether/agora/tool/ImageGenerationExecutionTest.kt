@@ -1,9 +1,10 @@
 package com.newoether.agora.tool
 
+import com.newoether.agora.viewmodel.ShellGrant
+import com.newoether.agora.viewmodel.ShellToolAccess
 import android.app.Application
 import android.graphics.Bitmap
 import android.util.Base64
-import com.newoether.agora.viewmodel.GenerationContext
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -105,7 +106,11 @@ class ImageGenerationExecutionTest {
         val result = execute(
             ImageGenToolProvider(app),
             """{"prompt":"edit","images":[{"server":"Quantum","path":"C:/image.png"}]}""",
-            GenerationContext(imageGenEnabled = true, conversationId = "conversation", imageGenBaseUrl = "http://127.0.0.1:1/v1"),
+            ImageToolAccess(
+            conversationId = "conversation", imageGenEnabled = true, sandboxEnabled = false,
+            provider = ImageGenerationSettings(imageGenBaseUrl = "http://127.0.0.1:1/v1"),
+            shell = ShellToolAccess(ShellGrant()),
+        ),
         )
         assertTrue(result.isError)
         assertTrue(result.text.contains("Shell access is disabled"))
@@ -141,12 +146,14 @@ class ImageGenerationExecutionTest {
         }
     }
 
-    private fun context(server: HttpServer) = GenerationContext(
-        imageGenEnabled = true, conversationId = "conversation", imageGenModel = "local-image",
-        imageGenBaseUrl = "http://127.0.0.1:${server.address.port}/v1",
-    )
+    private fun context(server: HttpServer) = ImageToolAccess(
+            conversationId = "conversation", imageGenEnabled = true, sandboxEnabled = false,
+            provider = ImageGenerationSettings(imageGenModel = "local-image",
+        imageGenBaseUrl = "http://127.0.0.1:${server.address.port}/v1"),
+            shell = ShellToolAccess(ShellGrant()),
+        )
 
-    private suspend fun execute(provider: ImageGenToolProvider, args: String, ctx: GenerationContext): ToolExecutionResult {
+    private suspend fun execute(provider: ImageGenToolProvider, args: String, ctx: ImageToolAccess): ToolExecutionResult {
         var result: ToolExecutionResult? = null
         provider.executeEvents("image_generate", args, ctx).collect {
             if (it is ToolExecutionEvent.Completed) result = it.result

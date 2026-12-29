@@ -35,8 +35,8 @@ internal suspend fun captureSessionToolCatalog(
     // Linked groups remain listed while their conversation switch is off, if the global switch
     // still permits their definitions. This lets the same sheet turn them back on.
     val probe = snapshot.context.copy(
-        webSearchEnabled = settings.webSearch.webSearchEnabled.state.value,
-        shellEnabled = settings.tools.shellEnabled.state.value,
+        web = snapshot.context.web.copy(webSearchEnabled = settings.webSearch.webSearchEnabled.state.value),
+        shell = snapshot.context.shell.copy(shellEnabled = settings.tools.shellEnabled.state.value),
     )
     return try {
         withContext(Dispatchers.Default) {

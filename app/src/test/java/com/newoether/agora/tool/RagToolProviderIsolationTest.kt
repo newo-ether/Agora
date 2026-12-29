@@ -1,5 +1,6 @@
 package com.newoether.agora.tool
 
+import com.newoether.agora.viewmodel.SemanticSearchInput
 import com.newoether.agora.api.EmbeddingClient
 import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.data.EmbeddingModelType
@@ -12,7 +13,6 @@ import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.DebugLog
-import com.newoether.agora.viewmodel.GenerationContext
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -32,7 +32,7 @@ import org.junit.Test
 class RagToolProviderIsolationTest {
     private val conversations = mockk<ConversationRepository>()
     private val provider = RagToolProvider(conversations)
-    private val context = GenerationContext(accessPastConversations = true)
+    private val context = HistorySearchAccess(accessPastConversations = true)
 
     @Test
     fun listConversations_readsOnlySearchableConversationSource() = runTest {
@@ -178,8 +178,8 @@ class RagToolProviderIsolationTest {
             } returns floatArrayOf(1f)
             for (chatKey in listOf("", "unrelated-chat-key")) {
                 val ctx = context.copy(
-                    modelSearchMethod = Constants.SEARCH_METHOD_RAG, ragThreshold = 0.5f,
-                    activeEmbeddingConfig = model, embeddingApiKey = chatKey,
+                    modelSearchMethod = Constants.SEARCH_METHOD_RAG,
+                semantic = SemanticSearchInput(model, chatKey, 0.5f),
                 )
                 val response = provider.execute("conversation_search", """{"query":"target"}""", ctx)
                 assertEquals(response, 1, Json.parseToJsonElement(response).jsonObject["results"]?.jsonArray?.size)

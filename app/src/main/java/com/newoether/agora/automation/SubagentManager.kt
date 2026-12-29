@@ -1,13 +1,14 @@
 package com.newoether.agora.automation
 
+import com.newoether.agora.tool.SubagentAccess
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.repository.*
 import com.newoether.agora.model.RunEffectIdentity
 import com.newoether.agora.model.SubagentCompletion
 import com.newoether.agora.model.SubagentSummary
 import com.newoether.agora.util.DebugLog
+import com.newoether.agora.viewmodel.ChildAdmission
 import com.newoether.agora.viewmodel.ConversationStateRegistry
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
@@ -27,7 +28,7 @@ class SubagentManager(
     private val gate: AutomationExecutionGate,
     private val scope: CoroutineScope,
     private val enqueueCompletions: suspend (String) -> Unit,
-    private val enqueueMessage: suspend (String, String, GenerationContext) -> String,
+    private val enqueueMessage: suspend (String, String, SubagentAccess) -> String,
     private val stopLoop: suspend (String) -> Unit = {},
     /** Canonical lifecycle deletion of an idle child (child ID, parent ID); false when rejected. */
     private val deleteIdleChild: suspend (String, String) -> Boolean = { _, _ -> false },
@@ -49,10 +50,11 @@ class SubagentManager(
     private val deliveries = mutableMapOf<String, Job>()
     private val dirtyParents = mutableSetOf<String>()
 
-    suspend fun spawn(name: String, modelId: String, task: String, ctx: GenerationContext): String {
+    suspend fun spawn(name: String, modelId: String, task: String, ctx: SubagentAccess): String {
         val identity = authorized(ctx)
+        val admission = checkNotNull(ctx.childAdmission) { "An authorized child admission is required" }
         require(name.isNotBlank() && task.isNotBlank()) { "name and task are required" }
-        require(modelId in ctx.subagentModelIds.orEmpty()) {
+        require(modelId in ctx.grant.subagentModelIds.orEmpty()) {
             "model_id must be an allowed enabled model ID from this request"
         }
         settings.awaitInitialLoad()
@@ -75,7 +77,7 @@ class SubagentManager(
                 maxSubagents = settings.automation.getSubagentMaxTotal(),
             )
             currentCoroutineContext().ensureActive()
-            launch(child, task, ctx, releaseAdmission)
+            launch(child, task, admission, releaseAdmission)
         } catch (error: Throwable) {
             releaseAdmission()
             throw error
@@ -83,7 +85,7 @@ class SubagentManager(
         return id
     }
 
-    suspend fun send(id: String, text: String, ctx: GenerationContext): String {
+    suspend fun send(id: String, text: String, ctx: SubagentAccess): String {
         val identity = authorized(ctx)
         require(text.isNotBlank()) { "message is required" }
         ownedChild(identity, id)
@@ -91,7 +93,7 @@ class SubagentManager(
     }
 
     private fun launch(
-        child: ChatEntity, task: String, ctx: GenerationContext, releaseAdmission: () -> Unit,
+        child: ChatEntity, task: String, admission: ChildAdmission, releaseAdmission: () -> Unit,
     ) {
         val job = scope.launch(start = CoroutineStart.LAZY) {
             var completion: SubagentCompletion? = null
@@ -104,7 +106,7 @@ class SubagentManager(
                         previousMessageId = registry.get(child.id)?.streamingMessage?.value?.id
                         val result = engine.runOnceWithAutomationGuardsHeld(
                             conversationId = child.id, userText = task, modelId = child.modelId,
-                            requestKind = "subagent", contextOverride = ctx,
+                            requestKind = "subagent", contextOverride = admission,
                         )
                         completion = terminalCompletion(child.id, result, previousMessageId)
                         completion?.let {
@@ -151,7 +153,7 @@ class SubagentManager(
         check(job.start()) { "Subagent could not start because execution was cancelled" }
     }
 
-    suspend fun list(ctx: GenerationContext): List<SubagentSummary> {
+    suspend fun list(ctx: SubagentAccess): List<SubagentSummary> {
         val identity = authorized(ctx)
         return conversations.observeSubagents(identity.conversationId).first().map { child ->
             if (child.status != "failed") return@map child
@@ -160,7 +162,7 @@ class SubagentManager(
         }
     }
 
-    suspend fun wait(ids: List<String>, timeoutMs: Long, ctx: GenerationContext): List<Pair<String, SubagentCompletion>> {
+    suspend fun wait(ids: List<String>, timeoutMs: Long, ctx: SubagentAccess): List<Pair<String, SubagentCompletion>> {
         val identity = authorized(ctx)
         val selected = ids.ifEmpty { conversations.getSubagentIds(identity.conversationId) }.distinct()
         selected.forEach { ownedChild(identity, it) }
@@ -179,7 +181,7 @@ class SubagentManager(
         return results
     }
 
-    suspend fun stop(id: String, ctx: GenerationContext) {
+    suspend fun stop(id: String, ctx: SubagentAccess) {
         val identity = authorized(ctx)
         ownedChild(identity, id)
         cancel(id)
@@ -190,9 +192,9 @@ class SubagentManager(
      * Deletes one owned child only while it is idle and holds no undelivered completion, so the
      * parent never loses a result or interrupts work. Deleting frees its total-capacity slot.
      */
-    suspend fun delete(id: String, ctx: GenerationContext) {
+    suspend fun delete(id: String, ctx: SubagentAccess) {
         val identity = authorized(ctx)
-        check(ctx.subagentDeleteEnabled) { "Deleting subagents is disabled in Settings" }
+        check(ctx.grant.subagentDeleteEnabled) { "Deleting subagents is disabled in Settings" }
         val child = ownedChild(identity, id)
         val state = registry.get(id)
         check(id !in coordinator.admittedGenerationIds.value &&
@@ -283,8 +285,8 @@ class SubagentManager(
         enqueueCompletions(parentId)
     }
 
-    private suspend fun authorized(ctx: GenerationContext): RunEffectIdentity {
-        check(ctx.subagentToolsEnabled) { "Subagent tools are unavailable in this context" }
+    private suspend fun authorized(ctx: SubagentAccess): RunEffectIdentity {
+        check(ctx.grant.subagentToolsEnabled) { "Subagent tools are unavailable in this context" }
         val identity = checkNotNull(ctx.toolEffectIdentity) { "An active tool effect is required" }
         check(identity.conversationId == ctx.conversationId)
         conversations.requireSubagentToolOwner(identity)

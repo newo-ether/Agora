@@ -251,9 +251,9 @@ class TranscriptionManager(
      * stream fails. Fail-closed on provider lookup: the image is never rerouted to another
      * provider.
      */
-    suspend fun describeImageWithProgress(
+    internal suspend fun describeImageWithProgress(
         image: ToolImageAttachment,
-        ctx: GenerationContext,
+        ctx: ImageTranscription,
         generationJob: Job?,
         conversationId: String,
         runId: String,

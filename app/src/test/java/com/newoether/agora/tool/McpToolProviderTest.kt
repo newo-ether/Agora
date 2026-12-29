@@ -6,7 +6,6 @@ import com.newoether.agora.mcp.McpRemoteTool
 import com.newoether.agora.mcp.McpToolDescriptor
 import com.newoether.agora.mcp.searchMcpTools
 import com.newoether.agora.model.ToolImageAttachment
-import com.newoether.agora.viewmodel.GenerationContext
 import io.mockk.Called
 import io.mockk.confirmVerified
 import io.mockk.coEvery
@@ -25,7 +24,7 @@ import org.junit.Test
 
 class McpToolProviderTest {
     private val registry = mockk<McpRegistry>()
-    private val context = mockk<GenerationContext>()
+    private val context = mockk<McpAccess>()
     private val provider = McpToolProvider(registry)
     private val descriptor = McpToolDescriptor(
         "mcp_browser_fill_123456", "browser", "Browser",
@@ -38,7 +37,7 @@ class McpToolProviderTest {
     }
 
     @Test fun `disabled mcpToolsEnabled advertises no definitions and rejects execution`() = runTest {
-        val disabled = mockk<GenerationContext>()
+        val disabled = mockk<McpAccess>()
         every { disabled.mcpToolsEnabled } returns false
         assertTrue(provider.definitions(disabled).isEmpty())
         val listResult = provider.executeOneShotResult("mcp_list_servers", "{}", disabled)

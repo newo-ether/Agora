@@ -1,5 +1,7 @@
 package com.newoether.agora.tool
 
+import com.newoether.agora.viewmodel.ShellGrant
+import com.newoether.agora.viewmodel.ShellToolAccess
 import android.util.Log
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.SHELL_COMMAND_MAX_BYTES
@@ -10,7 +12,6 @@ import com.newoether.agora.util.ShellFileReadResult
 import com.newoether.agora.util.editShellFileContent
 import com.newoether.agora.util.fileEditMatchRanges
 import com.newoether.agora.util.replaceFileEditMatches
-import com.newoether.agora.viewmodel.GenerationContext
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -29,8 +30,8 @@ import com.sun.net.httpserver.HttpServer
 
 class WebSearchToolProviderTest {
     private val provider = WebSearchToolProvider()
-    private val enabledCtx = GenerationContext(webSearchEnabled = true)
-    private val disabledCtx = GenerationContext(webSearchEnabled = false)
+    private val enabledCtx = WebSearchAccess(webSearchEnabled = true)
+    private val disabledCtx = WebSearchAccess(webSearchEnabled = false)
 
     @Test
     fun definitions_whenEnabled_returnsTwoTools() {
@@ -55,8 +56,8 @@ class WebSearchToolProviderTest {
 
 class RagToolProviderTest {
     private val provider = RagToolProvider(mockk(relaxed = true))
-    private val enabledCtx = GenerationContext(accessPastConversations = true)
-    private val disabledCtx = GenerationContext(accessPastConversations = false)
+    private val enabledCtx = HistorySearchAccess(accessPastConversations = true)
+    private val disabledCtx = HistorySearchAccess(accessPastConversations = false)
 
     @Test
     fun definitions_whenEnabled_returnsThreeTools() {
@@ -84,8 +85,8 @@ class RagToolProviderTest {
 
 class ShellToolProviderTest {
     private val provider = ShellToolProvider()
-    private val emptyCtx = GenerationContext(shellEnabled = false)
-    private val disabledCtx = GenerationContext(shellEnabled = true, shellDevices = emptyList())
+    private val emptyCtx = ShellToolAccess(ShellGrant(shellEnabled = false))
+    private val disabledCtx = ShellToolAccess(ShellGrant(shellEnabled = true, shellDevices = emptyList()))
 
     @Test
     fun definitions_whenDisabled_returnsEmpty() {
@@ -95,12 +96,12 @@ class ShellToolProviderTest {
 
     @Test
     fun definitions_whenSingleDevice_shellAndFileTools() {
-        val ctx = GenerationContext(
+        val ctx = ShellToolAccess(ShellGrant(
             shellEnabled = true,
             shellDevices = listOf(
                 com.newoether.agora.data.ShellDeviceConfig(name = "server1", serverUrl = "http://localhost")
             )
-        )
+        ))
         val defs = provider.definitions(ctx)
         assertEquals(14, defs.size)
         val names = defs.map { it.function.name }.toSet()
@@ -145,13 +146,13 @@ class ShellToolProviderTest {
 
     @Test
     fun definitions_whenMultiDevice_commandRequiresServer() {
-        val ctx = GenerationContext(
+        val ctx = ShellToolAccess(ShellGrant(
             shellEnabled = true,
             shellDevices = listOf(
                 com.newoether.agora.data.ShellDeviceConfig(name = "s1", serverUrl = "http://a"),
                 com.newoether.agora.data.ShellDeviceConfig(name = "s2", serverUrl = "http://b")
             )
-        )
+        ))
         val defs = provider.definitions(ctx)
         val cmdTool = defs.find { it.function.name == "shell_exec" }
         assertNotNull(cmdTool)
@@ -163,12 +164,12 @@ class ShellToolProviderTest {
 
     @Test
     fun definitions_singleDevice_commandRequiresTimeout() {
-        val ctx = GenerationContext(
+        val ctx = ShellToolAccess(ShellGrant(
             shellEnabled = true,
             shellDevices = listOf(
                 com.newoether.agora.data.ShellDeviceConfig(name = "s1", serverUrl = "http://a"),
             ),
-        )
+        ))
         val defs = provider.definitions(ctx)
         val cmdTool = defs.single { it.function.name == "shell_exec" }
         assertEquals(listOf("description", "command", "timeout_ms"), cmdTool.function.parameters.required)
@@ -183,7 +184,7 @@ class ShellToolProviderTest {
             waitTool.function.parameters.properties.getValue("timeout_ms").description
                 .contains("295000ms")
         )
-        assertEquals(295_000, ShellToolProvider.maxWaitMs(ctx.shellAccess))
+        assertEquals(295_000, ShellToolProvider.maxWaitMs(ctx))
         assertTrue(
             defs.single { it.function.name == "file_glob" }.function.description
                 .contains("1000"),
@@ -205,12 +206,12 @@ class ShellToolProviderTest {
 
     @Test
     fun executeShellCommand_missingTimeout_returnsError() = kotlinx.coroutines.test.runTest {
-        val ctx = GenerationContext(
+        val ctx = ShellToolAccess(ShellGrant(
             shellEnabled = true,
             shellDevices = listOf(
                 com.newoether.agora.data.ShellDeviceConfig(name = "s1", serverUrl = "http://a"),
             ),
-        )
+        ))
         val result = provider.execute(
             "shell_exec", """{"command":"echo hi","server":"s1"}""", ctx,
         )
@@ -220,7 +221,7 @@ class ShellToolProviderTest {
     @Test
     fun executeShellCommandValidatesUtf8LimitsInOneShotAndEventPaths() =
         kotlinx.coroutines.test.runTest {
-            val ctx = GenerationContext(shellEnabled = true)
+            val ctx = ShellToolAccess(ShellGrant(shellEnabled = true))
 
             suspend fun assertBothPaths(arguments: String, expected: String) {
                 val oneShot = provider.execute("shell_exec", arguments, ctx)
@@ -267,7 +268,7 @@ class ShellToolProviderTest {
                     put("path", "/home/agora/large.txt")
                     put("content", oversized)
                 }.toString(),
-                GenerationContext(shellEnabled = true),
+                ShellToolAccess(ShellGrant(shellEnabled = true)),
             )
 
             assertTrue(result.contains("content exceeds 1MB limit"))
@@ -276,7 +277,7 @@ class ShellToolProviderTest {
     @Test
     fun fileWriteRejectsMissingOrNullContentBeforeBackendResolution() =
         kotlinx.coroutines.test.runTest {
-            val ctx = GenerationContext(shellEnabled = true)
+            val ctx = ShellToolAccess(ShellGrant(shellEnabled = true))
             // An unknown server keeps the check side-effect free; the content error must still come first.
             listOf(
                 """{"path":"/home/agora/a.txt","server":"no-such-server"}""",
@@ -360,7 +361,7 @@ class ShellToolProviderTest {
             start()
         }
         try {
-            val ctx = GenerationContext(
+            val ctx = ShellToolAccess(ShellGrant(
                 shellEnabled = true,
                 shellDevices = listOf(
                     com.newoether.agora.data.ShellDeviceConfig(
@@ -368,7 +369,7 @@ class ShellToolProviderTest {
                         serverUrl = "http://127.0.0.1:${server.address.port}",
                     ),
                 ),
-            )
+            ))
 
             val glob = Json.parseToJsonElement(
                 provider.execute("file_glob", """{"pattern":"*.kt"}""", ctx),

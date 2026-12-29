@@ -1,8 +1,9 @@
 package com.newoether.agora.tool
 
+import com.newoether.agora.viewmodel.ShellGrant
+import com.newoether.agora.viewmodel.ShellToolAccess
 import com.newoether.agora.api.ToolFunction
 import com.newoether.agora.data.ShellDeviceConfig
-import com.newoether.agora.viewmodel.GenerationContext
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -19,10 +20,10 @@ class ShellToolDefinitionsTest {
     private val allTools = standardTools + ordinaryTools + setOf("shell_list", "file_transfer")
 
     private fun context(sandbox: Boolean, vararg devices: ShellDeviceConfig) =
-        GenerationContext(shellEnabled = true, sandboxEnabled = sandbox, shellDevices = devices.toList())
+        ShellGrant(shellEnabled = true, sandboxEnabled = sandbox, shellDevices = devices.toList())
 
-    private fun definitions(ctx: GenerationContext): Map<String, ToolFunction> =
-        ShellToolDefinitions.build(ctx.shellAccess).map { it.function }.associateBy { it.name }
+    private fun definitions(ctx: ShellGrant): Map<String, ToolFunction> =
+        ShellToolDefinitions.build(ShellToolAccess(ctx)).map { it.function }.associateBy { it.name }
 
     private fun assertShellList(
         defs: Map<String, ToolFunction>,
@@ -73,29 +74,29 @@ class ShellToolDefinitionsTest {
         val provider = ShellToolProvider()
         val args = """{"server":"Workstation","command":"echo test","timeout_ms":1000}"""
         assertShellList(definitions(ctx), listOf(conch.name), listOf(conch.name), listOf(ssh.name))
-        assertFalse(provider.execute("shell_list", "{}", ctx).contains(ssh.name))
-        assertNull(openShellBackend(ssh.name, ctx.shellAccess, null))
+        assertFalse(provider.execute("shell_list", "{}", ShellToolAccess(ctx)).contains(ssh.name))
+        assertNull(openShellBackend(ssh.name, ShellToolAccess(ctx), null))
         var confirmations = 0
         provider.confirm = { _, _, _, _, _ ->
             confirmations++
             latest = listOf(conch.copy(enabled = false), disabled)
             true
         }
-        assertTrue(provider.execute("shell_exec", args, ctx).contains("denied"))
+        assertTrue(provider.execute("shell_exec", args, ShellToolAccess(ctx)).contains("denied"))
         assertEquals(1, confirmations)
         assertTrue(definitions(ctx).isEmpty())
-        assertTrue(provider.minimalDefinitions(ctx.shellAccess).isEmpty())
-        assertFalse(provider.execute("shell_list", "{}", ctx).contains(conch.name))
-        assertNull(openShellBackend("", ctx.shellAccess, null))
-        assertNull(openShellBackend(conch.name.lowercase(), ctx.shellAccess, null, standardOnly = true))
-        assertTrue(provider.execute("shell_exec", args, ctx).contains("error"))
+        assertTrue(provider.minimalDefinitions(ShellToolAccess(ctx)).isEmpty())
+        assertFalse(provider.execute("shell_list", "{}", ShellToolAccess(ctx)).contains(conch.name))
+        assertNull(openShellBackend("", ShellToolAccess(ctx), null))
+        assertNull(openShellBackend(conch.name.lowercase(), ShellToolAccess(ctx), null, standardOnly = true))
+        assertTrue(provider.execute("shell_exec", args, ShellToolAccess(ctx)).contains("error"))
         val transfer = """{"source_server":"Workstation","source_path":"a","destination_server":"Workstation","destination_path":"b"}"""
-        assertTrue(provider.execute("file_transfer", transfer, ctx).contains("Unknown"))
+        assertTrue(provider.execute("file_transfer", transfer, ShellToolAccess(ctx)).contains("Unknown"))
         assertEquals(1, confirmations)
         latest = listOf(conch.copy(id = "substitution"))
         assertTrue(definitions(ctx).isEmpty())
         latest = listOf(conch)
-        assertEquals(listOf(conch.name), shellServerNames(ctx.shellAccess))
+        assertEquals(listOf(conch.name), shellServerNames(ShellToolAccess(ctx)))
     }
 
     @Test fun localOnlyExposesTheCompleteStandardToolSetWithOptionalServer() {

@@ -30,7 +30,7 @@ import kotlinx.serialization.json.put
 internal fun shellServerNames(ctx: ShellToolAccess, standardOnly: Boolean = false): List<String> =
     buildList {
         if (ctx.sandboxEnabled) add("Local Sandbox")
-        addAll(ctx.enabledShellDevices.filter { !standardOnly || it.type != "ssh" }.map { it.name })
+        addAll(ctx.targets.filter { !standardOnly || it.type != "ssh" }.map { it.name })
     }
 
 internal fun resolveShellServerName(

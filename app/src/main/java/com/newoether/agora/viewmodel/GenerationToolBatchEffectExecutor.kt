@@ -349,9 +349,10 @@ internal data class CompletedToolCall(
 internal data class AuthorizedToolBatchRequest(
     val effect: RunEffect.ExecuteToolBatch,
     val calls: List<StreamEvent.ToolCallRequest>,
-    val context: GenerationContext,
+    val context: ToolAdmission,
     val conversationId: String,
     val authorizedToolNames: Set<String>,
+    val childAdmission: ChildAdmission? = null,
     /** Refuses every call with this text instead of executing it. */
     val rejectionText: String? = null,
     /** Per-generation single-image transcription flow, resolved from this generation's
@@ -411,6 +412,7 @@ internal class GenerationToolBatchEffectExecutor(
                     name = call.name,
                     arguments = call.arguments,
                     context = request.context,
+                    childAdmission = request.childAdmission,
                     authorizedToolNames = request.authorizedToolNames,
                     rejectionText = request.rejectionText,
                     toolImageTranscriber = request.toolImageTranscriber,

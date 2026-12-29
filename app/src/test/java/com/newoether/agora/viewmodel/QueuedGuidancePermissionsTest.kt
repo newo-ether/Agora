@@ -1,41 +1,53 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.tool.TodoToolProvider
+import com.newoether.agora.tool.WebSearchToolProvider
+import com.newoether.agora.tool.ShellToolProvider
+import com.newoether.agora.tool.ToolProjection
+import com.newoether.agora.tool.MemoryAccess
+import com.newoether.agora.tool.SkillAccess
+import com.newoether.agora.tool.PhoneGrant
+import com.newoether.agora.tool.SubagentGrant
+import com.newoether.agora.tool.WebSearchAccess
+import com.newoether.agora.tool.HistorySearchAccess
+import com.newoether.agora.tool.AskUserGrant
+import com.newoether.agora.tool.ImageGenerationSettings
 import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.model.MessageSource
 import com.newoether.agora.model.RunEffectIdentity
 import org.junit.Assert.*
 import org.junit.Test
+import io.mockk.mockk
 
 class QueuedGuidancePermissionsTest {
-    private fun context(allowed: Boolean = true) = GenerationContext(
+    private fun context(allowed: Boolean = true) = ToolAdmission(
         conversationId = "child",
-        subagentToolsEnabled = allowed,
-        todoEnabled = allowed,
-        accessSavedMemories = allowed,
-        accessActiveMemory = allowed,
-        skillReadAccess = allowed,
-        skillModifyAccess = allowed,
-        accessPastConversations = allowed,
-        webSearchEnabled = allowed,
-        imageGenEnabled = allowed,
-        askUserEnabled = allowed,
+        subagents = SubagentGrant(subagentToolsEnabled = allowed),
+        plans = PlanAccess(todoEnabled = allowed),
+        memory = MemoryAccess(allowed, allowed),
+        skills = SkillAccess(allowed, allowed),
+        history = HistorySearchAccess("child", accessPastConversations = allowed),
+        web = WebSearchAccess(webSearchEnabled = allowed),
+        image = if (allowed) ImageGenerationSettings() else null,
+        ask = AskUserGrant(askUserEnabled = allowed),
         automationToolsEnabled = allowed,
-        shellEnabled = allowed,
+        shell = ShellGrant(shellEnabled = allowed, sandboxEnabled = allowed, sandboxSharedStorageEnabled = allowed),
         mcpToolsEnabled = allowed,
-        sandboxEnabled = allowed,
-        sandboxSharedStorageEnabled = allowed,
-        imageTranscriptionEnabled = allowed,
     )
 
     private fun snapshot(
         model: String,
-        context: GenerationContext = context(),
-        compactContext: GenerationContext = context,
+        context: ToolAdmission = context(),
+        compactContext: ToolAdmission = context,
+        transcription: ImageTranscription = ImageTranscription(imageTranscriptionEnabled = true),
     ): GenerationAdmissionSnapshot {
         val snapshot = testGenerationAdmissionSnapshot("child", "run-$model", model)
         return snapshot.copy(
             context = context,
-            automaticCompact = snapshot.automaticCompact.copy(generationContext = compactContext),
+            transcription = transcription,
+            automaticCompact = snapshot.automaticCompact.copy(
+                generationContext = compactContext, transcription = transcription,
+            ),
         )
     }
 
@@ -44,89 +56,89 @@ class QueuedGuidancePermissionsTest {
         attachments = emptyList(), runId = "queued-$id", generationSnapshot = snapshot, source = source,
     )
 
-    private fun permissions(context: GenerationContext) = listOf(
-        context.subagentToolsEnabled, context.todoEnabled, context.accessSavedMemories, context.accessActiveMemory,
-        context.skillReadAccess, context.skillModifyAccess, context.accessPastConversations, context.webSearchEnabled,
-        context.imageGenEnabled, context.askUserEnabled, context.automationToolsEnabled, context.shellEnabled,
-        context.mcpToolsEnabled, context.sandboxEnabled, context.sandboxSharedStorageEnabled, context.imageTranscriptionEnabled,
+    private fun permissions(context: ToolAdmission) = listOf(
+        context.subagents.subagentToolsEnabled, context.plans.todoEnabled, context.memory.accessSavedMemories, context.memory.accessActiveMemory,
+        context.skills.skillReadAccess, context.skills.skillModifyAccess, context.history.accessPastConversations, context.web.webSearchEnabled,
+        context.imageEnabled, context.ask.askUserEnabled, context.automationToolsEnabled, context.shell.shellEnabled,
+        context.mcpToolsEnabled, context.shell.sandboxEnabled, context.shell.sandboxSharedStorageEnabled,
     )
 
     @Test fun parentDeniedPermissionsSurviveLaterTypedSnapshotWithoutChangingSelectedConfiguration() {
-        val parent = snapshot("Parent:old", context(false))
+        val parent = snapshot("Parent:old", context(false), transcription = ImageTranscription())
+        val transcription = ImageTranscription(imageTranscriptionEnabled = true, transcriptionApiKey = "chosen key")
         val chosen = snapshot("UI:last", context().copy(
-            enabledModelIds = listOf("UI:last"), skillCatalog = "chosen catalog",
-            imageGenApiKey = "chosen image key", imageGenModel = "chosen image model",
-            webSearchProvider = "kagi", webSearchApiKeys = mapOf("kagi" to "chosen search key"),
-            webSearchBaseUrl = "chosen search endpoint", transcriptionApiKey = "chosen transcription key",
-            toolTimeoutMs = 123L, foregroundServiceManagedExternally = true,
-        ))
+            image = ImageGenerationSettings(imageGenApiKey = "chosen image key", imageGenModel = "chosen image model"),
+            web = WebSearchAccess(true, webSearchProvider = "kagi", apiKey = "chosen search key",
+                webSearchBaseUrl = "chosen search endpoint"),
+            toolTimeoutMs = 123L,
+        ), transcription = transcription).copy(managedExternally = true)
         val result = narrowQueuedGuidancePermissions(listOf(queued("parent", parent), queued("typed", chosen)), chosen)
         assertTrue(permissions(result.context).none { it })
         assertTrue(permissions(result.automaticCompact.generationContext).none { it })
-        assertEquals(chosen.copy(
-            context = chosen.context.copy(
-                subagentToolsEnabled = false, todoEnabled = false, accessSavedMemories = false,
-                accessActiveMemory = false, skillReadAccess = false, skillModifyAccess = false,
-                accessPastConversations = false, webSearchEnabled = false, imageGenEnabled = false,
-                askUserEnabled = false, automationToolsEnabled = false, shellEnabled = false,
-                mcpToolsEnabled = false, sandboxEnabled = false, sandboxSharedStorageEnabled = false, imageTranscriptionEnabled = false,
-            ),
-            automaticCompact = chosen.automaticCompact.copy(
-                generationContext = chosen.automaticCompact.generationContext.copy(
-                    subagentToolsEnabled = false, todoEnabled = false, accessSavedMemories = false,
-                    accessActiveMemory = false, skillReadAccess = false, skillModifyAccess = false,
-                    accessPastConversations = false, webSearchEnabled = false, imageGenEnabled = false,
-                    askUserEnabled = false, automationToolsEnabled = false, shellEnabled = false,
-                    mcpToolsEnabled = false, sandboxEnabled = false, sandboxSharedStorageEnabled = false, imageTranscriptionEnabled = false,
-                ),
-            ),
-        ), result)
+        assertEquals(transcription.copy(imageTranscriptionEnabled = false), result.transcription)
+        assertEquals(result.transcription, result.automaticCompact.transcription)
+        assertTrue(result.managedExternally)
+        assertEquals(123L, result.context.toolTimeoutMs)
+        assertSame(chosen.context.image, result.context.image)
+        assertEquals("chosen search key", result.context.web.apiKey)
+        assertEquals("chosen search endpoint", result.context.web.webSearchBaseUrl)
         assertSame(chosen.config, result.config)
         assertSame(chosen.providerInstances, result.providerInstances)
-        assertSame(chosen.context.webSearchApiKeys, result.context.webSearchApiKeys)
+        assertSame(chosen.context.web.apiKey, result.context.web.apiKey)
         assertSame(chosen.automaticCompact.generationConfig, result.automaticCompact.generationConfig)
         assertTrue(permissions(chosen.context).all { it })
     }
 
     @Test fun laterUncapturedAskUserInputStillHonorsEarlierParentRestrictionsWithDrainTimeCapture() {
         val parent = snapshot("Parent:model", context().copy(
-            shellEnabled = false, todoEnabled = false, accessPastConversations = false, subagentToolsEnabled = false,
+            shell = context().shell.copy(shellEnabled = false),
+            plans = context().plans.copy(todoEnabled = false),
+            history = context().history.copy(accessPastConversations = false),
+            subagents = context().subagents.copy(subagentToolsEnabled = false),
         ))
         val chosen = snapshot("Drain:last")
         val batch = listOf(queued("parent", parent), queued("ask-user", null,
             MessageSource.askUser(listOf(MessageSource.AskUserItem("Next action?", "Continue")))))
         val result = narrowQueuedGuidancePermissions(batch, chosen)
-        assertFalse(result.context.shellEnabled)
-        assertFalse(result.context.todoEnabled)
-        assertFalse(result.context.accessPastConversations)
-        assertFalse(result.context.subagentToolsEnabled)
-        assertTrue(result.context.webSearchEnabled)
+        assertFalse(result.context.shell.shellEnabled)
+        assertFalse(result.context.plans.todoEnabled)
+        assertFalse(result.context.history.accessPastConversations)
+        assertFalse(result.context.subagents.subagentToolsEnabled)
+        assertTrue(result.context.web.webSearchEnabled)
         assertEquals("Drain:last", result.selectedModelId)
         assertEquals(chosen.runId, result.runId)
     }
 
     @Test fun differentParentSnapshotsIntersectPermissionsRegardlessOfBatchOrder() {
         val first = snapshot("First:model", context().copy(
-            skillModifyAccess = false, sandboxEnabled = false, subagentToolsEnabled = false,
+            skills = context().skills.copy(skillModifyAccess = false),
+            shell = context().shell.copy(sandboxEnabled = false),
+            subagents = context().subagents.copy(subagentToolsEnabled = false),
         ))
         val second = snapshot("Second:model", context().copy(
-            webSearchEnabled = false, askUserEnabled = false, accessPastConversations = false,
+            web = context().web.copy(webSearchEnabled = false),
+            ask = context().ask.copy(askUserEnabled = false),
+            history = context().history.copy(accessPastConversations = false),
         ))
         val chosen = snapshot("UI:last")
         val batch = listOf(queued("first", first), queued("second", second), queued("typed", chosen))
         val result = narrowQueuedGuidancePermissions(batch, chosen)
         assertEquals(result, narrowQueuedGuidancePermissions(batch.reversed(), chosen))
-        assertFalse(result.context.skillModifyAccess)
-        assertFalse(result.context.sandboxEnabled)
-        assertFalse(result.context.subagentToolsEnabled)
-        assertFalse(result.context.webSearchEnabled)
-        assertFalse(result.context.askUserEnabled)
-        assertFalse(result.context.accessPastConversations)
-        assertTrue(result.context.todoEnabled)
-        assertTrue(result.context.shellEnabled)
+        assertFalse(result.context.skills.skillModifyAccess)
+        assertFalse(result.context.shell.sandboxEnabled)
+        assertFalse(result.context.subagents.subagentToolsEnabled)
+        assertFalse(result.context.web.webSearchEnabled)
+        assertFalse(result.context.ask.askUserEnabled)
+        assertFalse(result.context.history.accessPastConversations)
+        assertTrue(result.context.plans.todoEnabled)
+        assertTrue(result.context.shell.shellEnabled)
         assertEquals(chosen.context.copy(
-            skillModifyAccess = false, sandboxEnabled = false, subagentToolsEnabled = false,
-            webSearchEnabled = false, askUserEnabled = false, accessPastConversations = false,
+            skills = chosen.context.skills.copy(skillModifyAccess = false),
+            shell = chosen.context.shell.copy(sandboxEnabled = false),
+            subagents = chosen.context.subagents.copy(subagentToolsEnabled = false),
+            web = chosen.context.web.copy(webSearchEnabled = false),
+            ask = chosen.context.ask.copy(askUserEnabled = false),
+            history = chosen.context.history.copy(accessPastConversations = false),
         ), result.context)
         assertEquals(chosen.selectedModelId, result.selectedModelId)
         assertSame(chosen.config, result.config)
@@ -142,7 +154,7 @@ class QueuedGuidancePermissionsTest {
     }
 
     @Test fun chosenRestrictionsAndCompactSpecificRestrictionsCanNeverBeEnabledByAnEarlierSnapshot() {
-        val chosen = snapshot("UI:last", context(false), context().copy(todoEnabled = false))
+        val chosen = snapshot("UI:last", context(false), context().copy(plans = context().plans.copy(todoEnabled = false)))
         val earlier = snapshot("Parent:model")
         val result = narrowQueuedGuidancePermissions(listOf(queued("earlier", earlier), queued("last", chosen)), chosen)
         assertTrue(permissions(result.context).none { it })
@@ -159,21 +171,21 @@ class QueuedGuidancePermissionsTest {
         val b = ShellDeviceConfig(id = "b", name = "B", serverUrl = "b-endpoint", apiKey = "chosen-b")
         val c = ShellDeviceConfig(id = "c", name = "C", serverUrl = "c-endpoint", apiKey = "chosen-c")
         val d = ShellDeviceConfig(id = "d", name = "D", serverUrl = "d-endpoint")
-        val first = snapshot("Parent:first", context().copy(shellDevices = listOf(
+        val first = snapshot("Parent:first", context().copy(shell = context().shell.copy(shellDevices = listOf(
             a.copy(apiKey = "earlier-a"), b.copy(apiKey = "earlier-b"), d,
-        )))
-        val second = snapshot("Parent:second", context().copy(shellDevices = listOf(
+        ))))
+        val second = snapshot("Parent:second", context().copy(shell = context().shell.copy(shellDevices = listOf(
             b.copy(name = "Renamed B", apiKey = "other-b"), c,
-        )))
-        val chosen = snapshot("UI:last", context().copy(shellDevices = listOf(c, b, a)))
+        ))))
+        val chosen = snapshot("UI:last", context().copy(shell = context().shell.copy(shellDevices = listOf(c, b, a))))
         val result = narrowQueuedGuidancePermissions(listOf(
             queued("first", first), queued("second", second), queued("last", chosen),
         ), chosen)
-        assertEquals(listOf(b), result.context.shellDevices)
-        assertSame(b, result.context.shellDevices.single())
-        assertEquals(listOf(b), result.automaticCompact.generationContext.shellDevices)
-        assertEquals("chosen-b", result.context.shellDevices.single().apiKey)
-        assertEquals(listOf(c, b, a), chosen.context.shellDevices)
+        assertEquals(listOf(b), result.context.shell.enabledShellDevices)
+        assertSame(b, result.context.shell.enabledShellDevices.single())
+        assertEquals(listOf(b), result.automaticCompact.generationContext.shell.enabledShellDevices)
+        assertEquals("chosen-b", result.context.shell.enabledShellDevices.single().apiKey)
+        assertEquals(listOf(c, b, a), chosen.context.shell.enabledShellDevices)
     }
 
     @Test fun sameDeviceIdDoesNotAuthorizeAChangedServerTargetOrSshAccount() {
@@ -181,16 +193,16 @@ class QueuedGuidancePermissionsTest {
             conchPublicKey = "admitted-key")
         val ssh = ShellDeviceConfig(id = "ssh", name = "SSH", type = "ssh", sshHost = "admitted-host",
             sshPort = 22, sshUser = "admitted-user", sshHostKey = "admitted-host-key")
-        val parent = snapshot("Parent:model", context().copy(shellDevices = listOf(base, ssh)))
+        val parent = snapshot("Parent:model", context().copy(shell = context().shell.copy(shellDevices = listOf(base, ssh))))
         val changedTargets = listOf(
             base.copy(serverUrl = "different-endpoint"), base.copy(conchPublicKey = "different-key"),
             base.copy(type = "ssh"), ssh.copy(sshHost = "different-host"), ssh.copy(sshPort = 23),
             ssh.copy(sshUser = "different-user"), ssh.copy(sshHostKey = "different-host-key"),
         )
         changedTargets.forEach { target ->
-            val chosen = snapshot("UI:last", context().copy(shellDevices = listOf(target)))
+            val chosen = snapshot("UI:last", context().copy(shell = context().shell.copy(shellDevices = listOf(target))))
             val result = narrowQueuedGuidancePermissions(listOf(queued("parent", parent), queued("last", chosen)), chosen)
-            assertTrue(result.context.shellDevices.isEmpty())
+            assertTrue(result.context.shell.enabledShellDevices.isEmpty())
         }
     }
 
@@ -203,94 +215,146 @@ class QueuedGuidancePermissionsTest {
             sshAuthMode = com.newoether.agora.data.SSH_AUTH_PRIVATE_KEY,
             sshPassword = "", sshPrivateKey = "chosen key", sshKeyPassphrase = "chosen passphrase",
         )
-        val parent = snapshot("Parent:model", context().copy(shellDevices = listOf(admitted)))
-        val chosen = snapshot("UI:last", context().copy(shellDevices = listOf(chosenDevice)))
+        val parent = snapshot("Parent:model", context().copy(shell = context().shell.copy(shellDevices = listOf(admitted))))
+        val chosen = snapshot("UI:last", context().copy(shell = context().shell.copy(shellDevices = listOf(chosenDevice))))
         val result = narrowQueuedGuidancePermissions(listOf(queued("parent", parent)), chosen)
-        assertSame(chosenDevice, result.context.shellDevices.single())
-        assertEquals("chosen key", result.context.shellDevices.single().sshPrivateKey)
-        assertEquals("chosen passphrase", result.context.shellDevices.single().sshKeyPassphrase)
+        assertSame(chosenDevice, result.context.shell.enabledShellDevices.single())
+        assertEquals("chosen key", result.context.shell.enabledShellDevices.single().sshPrivateKey)
+        assertEquals("chosen passphrase", result.context.shell.enabledShellDevices.single().sshKeyPassphrase)
     }
 
     @Test fun webConfigurationsAndCredentialsAreNeverMixedAcrossModels() {
         val parent = snapshot("Parent:model", context().copy(
-            webSearchProvider = "brave", webSearchApiKeys = mapOf("brave" to "parent key"),
-            webSearchBaseUrl = "parent endpoint", imageGenApiKey = "parent image key",
+            web = WebSearchAccess(true, webSearchProvider = "brave", apiKey = "parent key", webSearchBaseUrl = "parent endpoint"),
+            image = ImageGenerationSettings(imageGenApiKey = "parent image key"),
         ))
         val chosen = snapshot("UI:last", context().copy(
-            webSearchProvider = "kagi", webSearchApiKeys = mapOf("kagi" to "chosen key", "tavily" to "unused key"),
-            webSearchBaseUrl = "chosen endpoint", imageGenApiKey = "chosen image key", imageGenModel = "chosen image model",
+            web = WebSearchAccess(true, webSearchProvider = "kagi", apiKey = "chosen key", webSearchBaseUrl = "chosen endpoint"),
+            image = ImageGenerationSettings(imageGenApiKey = "chosen image key", imageGenModel = "chosen image model"),
         ))
         assertSame(chosen, narrowQueuedGuidancePermissions(listOf(queued("parent", parent), queued("last", chosen)), chosen))
-        val deniedParent = parent.copy(context = parent.context.copy(webSearchEnabled = false))
+        val deniedParent = parent.copy(context = parent.context.copy(web = parent.context.web.copy(webSearchEnabled = false)))
         val result = narrowQueuedGuidancePermissions(listOf(queued("parent", deniedParent), queued("last", chosen)), chosen)
-        assertFalse(result.context.webSearchEnabled)
-        assertEquals("kagi", result.context.webSearchProvider)
-        assertSame(chosen.context.webSearchApiKeys, result.context.webSearchApiKeys)
-        assertEquals("chosen endpoint", result.context.webSearchBaseUrl)
-        assertEquals("chosen image key", result.context.imageGenApiKey)
-        assertEquals("chosen image model", result.context.imageGenModel)
+        assertFalse(result.context.web.webSearchEnabled)
+        assertEquals("kagi", result.context.web.webSearchProvider)
+        assertSame(chosen.context.web.apiKey, result.context.web.apiKey)
+        assertEquals("chosen endpoint", result.context.web.webSearchBaseUrl)
+        assertEquals("chosen image key", result.context.image!!.imageGenApiKey)
+        assertEquals("chosen image model", result.context.image.imageGenModel)
     }
 
     @Test fun compactNarrowingPreservesItsOwnConnectionAndProviderConfiguration() {
         val device = ShellDeviceConfig(id = "a", name = "A", serverUrl = "endpoint", apiKey = "ordinary key")
         val parent = snapshot("Parent:model", context().copy(
-            shellDevices = listOf(device.copy(apiKey = "parent key")), skillModifyAccess = false,
+            shell = context().shell.copy(shellDevices = listOf(device.copy(apiKey = "parent key"))),
+            skills = context().skills.copy(skillModifyAccess = false),
         ))
-        val ordinaryContext = context().copy(shellDevices = listOf(device))
+        val ordinaryContext = context().copy(shell = context().shell.copy(shellDevices = listOf(device)))
         val compactContext = ordinaryContext.copy(
-            shellDevices = listOf(device.copy(apiKey = "compact key")), webSearchEnabled = false,
-            todoEnabled = false, subagentToolsEnabled = false, imageGenModel = "compact image model",
-            imageGenApiKey = "compact image key", toolTimeoutMs = 456L,
+            shell = ordinaryContext.shell.copy(shellDevices = listOf(device.copy(apiKey = "compact key"))),
+            web = ordinaryContext.web.copy(webSearchEnabled = false),
+            plans = ordinaryContext.plans.copy(todoEnabled = false),
+            subagents = ordinaryContext.subagents.copy(subagentToolsEnabled = false),
+            image = ordinaryContext.image!!.copy(imageGenModel = "compact image model", imageGenApiKey = "compact image key"),
+            toolTimeoutMs = 456L,
         )
         val chosen = snapshot("UI:last", ordinaryContext, compactContext)
         val result = narrowQueuedGuidancePermissions(listOf(queued("parent", parent), queued("last", chosen)), chosen)
-        assertFalse(result.context.skillModifyAccess)
-        assertFalse(result.automaticCompact.generationContext.skillModifyAccess)
-        assertFalse(result.automaticCompact.generationContext.webSearchEnabled)
-        assertFalse(result.automaticCompact.generationContext.todoEnabled)
-        assertFalse(result.automaticCompact.generationContext.subagentToolsEnabled)
-        assertEquals("ordinary key", result.context.shellDevices.single().apiKey)
-        assertEquals("compact key", result.automaticCompact.generationContext.shellDevices.single().apiKey)
-        assertEquals("compact image model", result.automaticCompact.generationContext.imageGenModel)
+        assertFalse(result.context.skills.skillModifyAccess)
+        assertFalse(result.automaticCompact.generationContext.skills.skillModifyAccess)
+        assertFalse(result.automaticCompact.generationContext.web.webSearchEnabled)
+        assertFalse(result.automaticCompact.generationContext.plans.todoEnabled)
+        assertFalse(result.automaticCompact.generationContext.subagents.subagentToolsEnabled)
+        assertEquals("ordinary key", result.context.shell.enabledShellDevices.single().apiKey)
+        assertEquals("compact key", result.automaticCompact.generationContext.shell.enabledShellDevices.single().apiKey)
+        assertEquals("compact image model", result.automaticCompact.generationContext.image!!.imageGenModel)
         assertEquals(456L, result.automaticCompact.generationContext.toolTimeoutMs)
         assertEquals(chosen.automaticCompact.copy(
-            generationContext = compactContext.copy(skillModifyAccess = false),
+            generationContext = compactContext.copy(skills = compactContext.skills.copy(skillModifyAccess = false)),
         ), result.automaticCompact)
     }
 
     @Test fun queuedPhonePermissionsIntersectModeReadinessAndAutomationLineage() {
-        val allowed = context().copy(phoneEnabled = true, phoneReady = true, phoneAllowAutomation = true)
+        val allowed = context().copy(phone = context().phone.copy(phoneEnabled = true, phoneReady = true, phoneAllowAutomation = true))
         val chosen = snapshot("last", allowed)
-        val automated = snapshot("task", allowed.copy(automationCaller = true, phoneAllowAutomation = false))
+        val automated = snapshot("task", allowed.copy(phone = allowed.phone.copy(automationCaller = true, phoneAllowAutomation = false)))
         val narrowed = narrowQueuedGuidancePermissions(listOf(queued("task", automated), queued("typed", chosen)), chosen)
-        assertTrue(narrowed.context.automationCaller)
-        assertFalse(narrowed.context.phoneAllowAutomation)
-        assertTrue(com.newoether.agora.phone.phoneDefinitions(narrowed.context).isEmpty())
-        val differentMode = snapshot("parent", allowed.copy(phoneMode = "root"))
-        assertFalse(narrowQueuedGuidancePermissions(listOf(queued("parent", differentMode)), chosen).context.phoneEnabled)
-        val notReady = snapshot("parent", allowed.copy(phoneReady = false))
-        assertFalse(narrowQueuedGuidancePermissions(listOf(queued("parent", notReady)), chosen).context.phoneReady)
+        assertTrue(narrowed.context.phone.automationCaller)
+        assertFalse(narrowed.context.phone.phoneAllowAutomation)
+        assertTrue(com.newoether.agora.phone.phoneDefinitions(narrowed.context.phone).isEmpty())
+        val differentMode = snapshot("parent", allowed.copy(phone = allowed.phone.copy(phoneMode = "root")))
+        assertFalse(narrowQueuedGuidancePermissions(listOf(queued("parent", differentMode)), chosen).context.phone.phoneEnabled)
+        val notReady = snapshot("parent", allowed.copy(phone = allowed.phone.copy(phoneReady = false)))
+        assertFalse(narrowQueuedGuidancePermissions(listOf(queued("parent", notReady)), chosen).context.phone.phoneReady)
     }
 
     @Test fun uncapturedAutomationInputsCannotAcquireInteractivePhoneAdmissionAtDrain() {
-        val chosen = snapshot("typed", context().copy(phoneEnabled = true, phoneReady = true))
+        val chosen = snapshot("typed", context().copy(phone = context().phone.copy(phoneEnabled = true, phoneReady = true)))
         for (source in listOf(MessageSource.TASK, MessageSource.LOOP)) {
             val result = narrowQueuedGuidancePermissions(listOf(queued("legacy", null, source)), chosen)
-            assertTrue(result.context.automationCaller)
-            assertTrue(result.automaticCompact.generationContext.automationCaller)
-            assertTrue(com.newoether.agora.phone.phoneDefinitions(result.context).isEmpty())
+            assertTrue(result.context.phone.automationCaller)
+            assertTrue(result.automaticCompact.generationContext.phone.automationCaller)
+            assertTrue(com.newoether.agora.phone.phoneDefinitions(result.context.phone).isEmpty())
         }
     }
 
     @Test fun restrictionsNeverReplaceChosenConversationOrEffectIdentity() {
-        val parent = snapshot("Parent:model", context(false).copy(
-            toolEffectIdentity = RunEffectIdentity("parent", 1L, "parent-run", 1, "old-effect"),
-        ))
+        val parent = snapshot("Parent:model", context(false))
+        val stale = RunEffectIdentity("child", 1L, "parent-run", 1, "old-effect")
+        assertSame(stale, ToolProjection.subagent.select(parent.context, stale, null).toolEffectIdentity)
         val chosen = snapshot("UI:last")
         val result = narrowQueuedGuidancePermissions(listOf(queued("parent", parent), queued("last", chosen)), chosen)
         assertEquals("child", result.context.conversationId)
-        assertNull(result.context.toolEffectIdentity)
+        assertNull(ToolProjection.subagent.select(result.context, null, null).toolEffectIdentity)
         assertEquals(chosen.runId, result.runId)
         assertEquals(chosen.conversationId, result.conversationId)
+    }
+
+    @Test fun earlierGroupDenialCannotBeRestoredByLaterInputOrCompact() {
+        val earlier = snapshot("before", context().copy(
+            disabledToolGroups = setOf("todo", "web", "terminal", "unknown-before"),
+        ))
+        val later = snapshot("after", context().copy(disabledToolGroups = setOf("unknown-after")))
+        val rows = listOf(queued("a", earlier), queued("b", later))
+        val result = narrowQueuedGuidancePermissions(rows, later)
+        assertEquals(result, narrowQueuedGuidancePermissions(rows.reversed(), later))
+        val executor = GenerationToolExecutor.forTest(
+            listOf(TodoToolProvider(mockk()), WebSearchToolProvider(), ShellToolProvider()),
+        )
+        assertTrue(executor.definitions(later.context).any { it.function.name == "todo_update" })
+        for (tools in listOf(result.context, result.automaticCompact.generationContext)) {
+            assertEquals(setOf("todo", "unknown-after"), tools.disabledToolGroups)
+            val names = executor.definitions(tools).map { it.function.name }
+            assertFalse("todo_update" in names)
+            assertTrue("web_search" in names)
+            assertTrue("shell_exec" in names)
+        }
+    }
+
+    @Test fun spawnCandidatesIntersectWithoutChangingMainModelOrBorrowingHintsAndCredentials() {
+        fun restricted(ids: List<String>?, hint: String? = null) = context().copy(
+            subagents = SubagentGrant(true, subagentModelIds = ids, subagentRecommendedModel = hint),
+        )
+        val chosen = snapshot("main", restricted(listOf("z", "a", "b"), "b"), restricted(listOf("a", "z"), "a"))
+        val other = snapshot("earlier", restricted(listOf("a", "z", "x"), "z"))
+        val rows = listOf(queued("early", other), queued("late", chosen))
+        val result = narrowQueuedGuidancePermissions(rows, chosen)
+        assertEquals(result, narrowQueuedGuidancePermissions(rows.reversed(), chosen))
+        assertEquals(listOf("z", "a"), result.context.subagents.subagentModelIds)
+        assertNull(result.context.subagents.subagentRecommendedModel)
+        assertEquals(listOf("a", "z"), result.automaticCompact.generationContext.subagents.subagentModelIds)
+        assertEquals("a", result.automaticCompact.generationContext.subagents.subagentRecommendedModel)
+        assertEquals(chosen.selectedModelId, result.selectedModelId)
+        assertSame(chosen.config, result.config)
+        assertSame(chosen.providerInstances, result.providerInstances)
+        for (empty in listOf(null, emptyList<String>(), listOf("disjoint"))) {
+            val denied = snapshot("denied", restricted(empty))
+            val narrowed = narrowQueuedGuidancePermissions(listOf(queued("denied", denied)), chosen)
+            for (tools in listOf(narrowed.context, narrowed.automaticCompact.generationContext)) {
+                assertTrue(tools.subagents.subagentToolsEnabled)
+                assertEquals(emptyList<String>(), tools.subagents.subagentModelIds)
+                assertNull(tools.subagents.subagentRecommendedModel)
+            }
+        }
     }
 }

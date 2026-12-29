@@ -1,7 +1,6 @@
 package com.newoether.agora.tool
 
 import com.newoether.agora.viewmodel.AskUserController
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -31,7 +30,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AskUserToolProviderTest {
 
-    private val ctx = GenerationContext(askUserEnabled = true, conversationId = "c1")
+    private val ctx = AskUserAccess(AskUserGrant(askUserEnabled = true), conversationId = "c1")
 
     private fun body(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
@@ -62,8 +61,8 @@ class AskUserToolProviderTest {
     fun `blocking calls expire at the default five minutes and configured one or sixty minutes`() = runTest {
         val cases = listOf(
             ctx to 300_000L,
-            ctx.copy(askUserTimeoutMinutes = 1) to 60_000L,
-            ctx.copy(askUserTimeoutMinutes = 60) to 3_600_000L,
+            ctx.copy(grant = ctx.grant.copy(askUserTimeoutMinutes = 1)) to 60_000L,
+            ctx.copy(grant = ctx.grant.copy(askUserTimeoutMinutes = 60)) to 3_600_000L,
         )
         for ((context, timeoutMs) in cases) {
             val controller = AskUserController()
@@ -76,12 +75,12 @@ class AskUserToolProviderTest {
 
             advanceTimeBy(timeoutMs - 1L)
             runCurrent()
-            assertFalse("Expired before ${context.askUserTimeoutMinutes} minutes", call.isCompleted)
+            assertFalse("Expired before ${context.grant.askUserTimeoutMinutes} minutes", call.isCompleted)
             assertEquals(listOf(request), controller.requests.value)
             advanceTimeBy(1L)
             runCurrent()
 
-            assertTrue("Still waiting at ${context.askUserTimeoutMinutes} minutes", call.isCompleted)
+            assertTrue("Still waiting at ${context.grant.askUserTimeoutMinutes} minutes", call.isCompleted)
             val answer = body(call.await())
             assertFalse(answer["answered"]!!.jsonPrimitive.boolean)
             assertNull(answer["choices"])
@@ -100,7 +99,7 @@ class AskUserToolProviderTest {
                 "ask_user",
                 """{"questions":[{"question":"First?","options":["A"]},
                     {"question":"Second?"},{"question":"Third?","options":["C"]}]}""",
-                ctx.copy(askUserTimeoutMinutes = 1),
+                ctx.copy(grant = ctx.grant.copy(askUserTimeoutMinutes = 1)),
             )
         }
         runCurrent()
@@ -225,7 +224,7 @@ class AskUserToolProviderTest {
         val result = AskUserToolProvider(controller).execute(
             "ask_user",
             """{"blocking":false,"questions":[{"question":"First?"},{"question":"Second?"}]}""",
-            ctx.copy(askUserTimeoutMinutes = 1),
+            ctx.copy(grant = ctx.grant.copy(askUserTimeoutMinutes = 1)),
         )
         val answer = body(result)
         assertEquals("queued", answer["delivery"]?.jsonPrimitive?.content)

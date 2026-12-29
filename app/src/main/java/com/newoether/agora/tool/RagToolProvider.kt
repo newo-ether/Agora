@@ -41,7 +41,7 @@ private val historySegmentJson = Json { ignoreUnknownKeys = true }
 internal class RagToolProvider(
     private val conversations: ConversationRepository,
     private val generatingConversationIds: () -> Set<String> = { emptySet() },
-) : ScopedToolProvider<HistorySearchAccess>(::HistorySearchAccess) {
+) : ScopedToolProvider<HistorySearchAccess>(ToolProjection.history) {
     private val semanticSelector = BoundedSemanticEmbeddingSelector()
 
     override fun definitions(ctx: HistorySearchAccess): List<ToolDefinition> {

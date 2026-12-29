@@ -12,7 +12,7 @@ internal fun testGenerationAdmissionSnapshot(
 ): GenerationAdmissionSnapshot {
     val providerName = selectedModelId.substringBefore(':')
     val provider = mockk<LlmProvider>()
-    val context = GenerationContext(conversationId = conversationId)
+    val context = ToolAdmission(conversationId = conversationId)
     val config = GenerationConfig(
         providerName = providerName,
         modelId = selectedModelId.substringAfter(':'),

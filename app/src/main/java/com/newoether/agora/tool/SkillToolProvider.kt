@@ -5,7 +5,6 @@ import com.newoether.agora.api.ToolFunction
 import com.newoether.agora.api.ToolParameters
 import com.newoether.agora.api.ToolProperty
 import com.newoether.agora.data.SkillManager
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -17,8 +16,8 @@ import kotlinx.serialization.json.putJsonArray
 
 class SkillToolProvider(
     private val skillManager: SkillManager,
-) : ToolProvider {
-    override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
+) : ScopedToolProvider<SkillAccess>(ToolProjection.skills) {
+    override fun definitions(ctx: SkillAccess): List<ToolDefinition> {
         if (!ctx.skillReadAccess && !ctx.skillModifyAccess) return emptyList()
         val readTools = if (ctx.skillReadAccess) {
             listOf(
@@ -101,13 +100,13 @@ class SkillToolProvider(
     override suspend fun execute(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: SkillAccess,
     ): String = executeOneShotResult(name, arguments, ctx).text
 
     override suspend fun executeOneShotResult(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: SkillAccess,
     ): ToolExecutionResult = withContext(Dispatchers.IO) {
         if (!ctx.skillReadAccess && BuiltInToolNames.canonical(name) in READ_TOOL_NAMES) {
             return@withContext ToolExecutionResult("Error: Skill read access is disabled.", isError = true)

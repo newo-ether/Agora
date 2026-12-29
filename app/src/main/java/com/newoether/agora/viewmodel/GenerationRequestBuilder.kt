@@ -1,5 +1,14 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.normalizeWebSearchProvider
+import com.newoether.agora.tool.PhoneGrant
+import com.newoether.agora.tool.SubagentGrant
+import com.newoether.agora.tool.MemoryAccess
+import com.newoether.agora.tool.SkillAccess
+import com.newoether.agora.tool.HistorySearchAccess
+import com.newoether.agora.tool.WebSearchAccess
+import com.newoether.agora.tool.AskUserGrant
+import com.newoether.agora.tool.ImageGenerationSettings
 import com.newoether.agora.data.userCaFor
 import android.content.Context
 import com.newoether.agora.PHONE_USE_SUPPORTED
@@ -272,7 +281,7 @@ class GenerationRequestBuilder(
         check(providerRegistry.isConfigured(providerName, frozenKey)) {
             "Provider is no longer configured: $providerName"
         }
-        val (baseConfig, context) = buildGenerationPair(
+        val (baseConfig, context, transcription) = prepareGenerationInputs(
             providerName = providerName,
             modelId = selectedModelId,
             activeKey = frozenKey,
@@ -345,11 +354,11 @@ class GenerationRequestBuilder(
             )
         }
         val titleGenerationEnabled = settings.titles.titleGenerationEnabled.state.value
-        val (compactGenerationConfig, compactGenerationContext) = if (compactPreserveSystemPrompt) {
+        val (compactGenerationConfig, compactTools, compactTranscription) = if (compactPreserveSystemPrompt) {
             // Identical to an ordinary turn: system prompt, templates, tools, sampling, history.
-            ordinaryConfig to context
+            PreparedGeneration(ordinaryConfig, context, transcription)
         } else {
-            buildGenerationPair(
+            prepareGenerationInputs(
                 providerName = compactProviderName,
                 modelId = compactModel,
                 activeKey = compactKey,
@@ -384,30 +393,25 @@ class GenerationRequestBuilder(
             configured = providerRegistry.isConfigured(compactProviderName, compactKey),
             generationConfig = compactGenerationConfig.copy(retries = ordinaryConfig.retries),
             providerInstances = providerInstances,
-            generationContext = compactGenerationContext.copy(
-                planAfterCompact = context.planAfterCompact,
-                plan = conversation?.planSnapshot(),
-                webSearchApiKeys = context.webSearchApiKeys.toMap(),
-                shellDevices = context.shellDevices.toList(),
+            generationContext = compactTools.copy(
+                plans = compactTools.plans.copy(
+                    planAfterCompact = context.plans.planAfterCompact, plan = conversation?.planSnapshot(),
+                ),
+                shell = context.shell,
             ),
+            transcription = compactTranscription,
         )
         return GenerationAdmissionSnapshot(
             conversationId = conversationId,
             runId = runId,
             selectedModelId = selectedModelId,
             config = ordinaryConfig,
-            context = context.copy(
-                plan = conversation?.planSnapshot(),
-                automationCaller = automationCaller,
-                subagentToolsEnabled = context.subagentToolsEnabled && !isSubagent,
-                accessPastConversations = context.accessPastConversations && !isSubagent,
-                webSearchApiKeys = context.webSearchApiKeys.toMap(),
-                shellDevices = context.shellDevices.toList(),
-            ),
+            context = context.forConversation(conversation?.planSnapshot(), isSubagent),
+            transcription = transcription,
             providerInstances = providerInstances,
             automaticCompact = automaticCompact.copy(
                 mainModelId = ordinaryConfig.modelId,
-                mainImageTranscriptionEnabled = context.imageTranscriptionEnabled,
+                mainImageTranscriptionEnabled = transcription.imageTranscriptionEnabled,
                 mainPhoneMaxScreenshots = ordinaryConfig.phoneMaxScreenshots,
                 userPrepend = ordinaryConfig.userPrepend,
                 userPostpend = ordinaryConfig.userPostpend,
@@ -435,7 +439,8 @@ class GenerationRequestBuilder(
         val effectiveSettings = conversationSettingsOverride
             ?.let(::resolveEffectiveConversationSettings)
             ?: buildEffectiveConversationSettings(conversationId)
-        val (baseConfig, context) = buildGenerationPair(
+        val (baseConfig, context, transcription) = prepareGenerationInputs(
+            preview = true,
             providerName = providerName,
             modelId = selectedModelId,
             activeKey = "",
@@ -454,15 +459,11 @@ class GenerationRequestBuilder(
         )
         val conversation = convRepo.getConversation(conversationId)
         val isSubagent = conversation?.parentConversationId != null
-        val projectionContext = context.copy(
-            plan = conversation?.planSnapshot(),
-            subagentToolsEnabled = context.subagentToolsEnabled && !isSubagent,
-            accessPastConversations = context.accessPastConversations && !isSubagent,
-            webSearchApiKeys = context.webSearchApiKeys.toMap(),
-            shellDevices = context.shellDevices.toList(),
-        )
+        val projectionContext = context.forConversation(conversation?.planSnapshot(), isSubagent)
         if (baseConfig.lowContextModeEnabled) {
-            return GenerationContextProjectionSnapshot(config = baseConfig, context = projectionContext)
+            return GenerationContextProjectionSnapshot(
+                baseConfig, projectionContext, transcription.imageTranscriptionEnabled,
+            )
         }
         val promptTemplate = capturePromptTemplate(
             currentId = conversationId,
@@ -481,10 +482,17 @@ class GenerationRequestBuilder(
                 promptTemplate = promptTemplate,
             ),
             context = projectionContext,
+            imageTranscriptionEnabled = transcription.imageTranscriptionEnabled,
         )
     }
 
-    private suspend fun buildGenerationPair(
+    private data class PreparedGeneration(
+        val config: GenerationConfig,
+        val tools: ToolAdmission,
+        val transcription: ImageTranscription,
+    )
+
+    private suspend fun prepareGenerationInputs(
         providerName: String,
         modelId: String,
         activeKey: String,
@@ -497,7 +505,8 @@ class GenerationRequestBuilder(
         includeSkillCatalog: Boolean,
         automationCaller: Boolean = false,
         phoneToolsEnabled: Boolean = true,
-    ): Pair<GenerationConfig, GenerationContext> {
+        preview: Boolean = false,
+    ): PreparedGeneration {
         val lowContextModeEnabled =
             applyLowContextMode &&
                 providerName == Constants.PROVIDER_LOCAL &&
@@ -512,7 +521,6 @@ class GenerationRequestBuilder(
         val configuredSkillReadAccess = settings.tools.accessSkills.state.value
         val skillReadAccess = configuredSkillReadAccess && includeSkillCatalog
         val skillModifyAccess = skillReadAccess && settings.tools.accessSkillsModify.value
-        val skillCatalog = if (skillReadAccess) skillManager.catalog() else ""
         val responsesApiEnabled = isResponsesApiEnabledForProvider(
             providerName = providerName,
             builtInOpenAiEnabled = settings.generation.openAiResponsesApiEnabled.value,
@@ -553,13 +561,13 @@ class GenerationRequestBuilder(
             openAiWebSearchEnabled =
                 !lowContextModeEnabled &&
                     effectiveSettings.openAiWebSearchEnabled == true && (responsesApiEnabled || deepSeekSearch),
-            baseUrl = providerRegistry.getEffectiveBaseUrl(providerName),
+            baseUrl = if (preview) null else providerRegistry.getEffectiveBaseUrl(providerName),
             userPrepend = resolvedUserPrepend,
             userPostpend = resolvedUserPostpend,
             lowContextModeEnabled = lowContextModeEnabled,
             replayReasoningInHistory = settings.generation.replayReasoningInHistory.state.value,
             retries = settings.generationRetries.value,
-            userCa = settings.userCaFor(providerName),
+            userCa = if (preview) null else settings.userCaFor(providerName),
             temperature = effectiveSettings.temperature,
             maxTokens = effectiveSettings.maxTokens,
             topP = effectiveSettings.topP,
@@ -570,74 +578,77 @@ class GenerationRequestBuilder(
         val enabledModelIds = settings.enabledModels.value.toSet()
         val subagentModelIds = settings.subagentEnabledModels.value.orEmpty()
             .intersect(enabledModelIds).sorted()
-        val genCtx = GenerationContext(
-            phoneEnabled = PHONE_USE_SUPPORTED && phoneToolsEnabled && phoneConfig.enabled,
-            phoneMode = phoneConfig.mode,
-            phoneAllowAutomation = phoneConfig.allowAutomation,
-            phoneReady = PHONE_USE_SUPPORTED && phoneToolsEnabled && phoneConfig.enabled && !lowContextModeEnabled &&
-                (!automationCaller || phoneConfig.allowAutomation) && phoneReady(phoneConfig.mode),
-            automationCaller = automationCaller,
+        val webProvider = normalizeWebSearchProvider(settings.webSearch.webSearchProvider.state.value)
+        val webEnabled = effectiveSettings.webSearchEnabled ?: settings.webSearch.webSearchEnabled.state.value
+        val historyEnabled = settings.tools.accessPastConversations.state.value
+        val tools = ToolAdmission(
             conversationId = currentId,
-            todoEnabled = settings.tools.todoEnabled.state.value,
-            goalEnabled = settings.plan.goalEnabled.value,
-            planAfterCompact = settings.plan.planAfterCompact.value && !lowContextModeEnabled,
-            subagentToolsEnabled = settings.automation.subagentToolsEnabled.state.value,
-            subagentDeleteEnabled = settings.automation.subagentDeleteEnabled.state.value,
-            enabledModelIds = enabledModelIds.sorted(),
-            subagentModelIds = subagentModelIds,
-            subagentRecommendedModel = settings.subagentRecommendedModel.value
-                ?.takeIf { it in subagentModelIds },
-            accessSavedMemories = settings.tools.accessSavedMemories.state.value,
-            accessActiveMemory = settings.tools.accessActiveMemory.state.value,
-            skillReadAccess = skillReadAccess,
-            skillModifyAccess = skillModifyAccess,
-            skillCatalog = skillCatalog,
-            accessPastConversations = settings.tools.accessPastConversations.state.value,
-            modelSearchMethod = settings.search.modelSearchMethod.state.value,
-            activeEmbeddingConfig = ragManager.activeEmbeddingModel.value,
-            embeddingApiKey = ragManager.resolveEmbeddingApiKey() ?: "",
-            ragThreshold = settings.search.ragThreshold.state.value,
-            searchMatchLimit = settings.search.searchMatchLimit.state.value,
-            searchContextWindow = settings.search.searchContextWindow.state.value,
-            webSearchEnabled = effectiveSettings.webSearchEnabled ?: settings.webSearch.webSearchEnabled.state.value,
-            webSearchApiKeys = settings.webSearchApiKeys.value,
-            webSearchProvider = settings.webSearch.webSearchProvider.state.value,
-            webSearchNumResults = settings.webSearch.webSearchNumResults.state.value,
-            webSearchBaseUrl = settings.webSearch.webSearchBaseUrl.state.value,
-            imageGenEnabled = settings.images.imageGenEnabled.state.value && imageGenModel?.contains(":") == true,
-            askUserEnabled = settings.tools.askUserEnabled.state.value,
-            askUserTimeoutMinutes = settings.tools.askUserTimeoutMinutes.state.value,
-            imageGenApiKey = resolveImageGenApiKey(imageGenModel),
-            imageGenBaseUrl = resolveImageGenBaseUrl(imageGenModel),
-            imageGenProviderName = imageGenProvider,
-            imageGenUserCa = settings.userCaFor(imageGenProvider),
-            imageGenProtocol = imageGenModel?.let {
-                settings.customProviders.value.firstOrNull { it.name == imageGenProvider || it.ownsIdentity(imageGenProvider) }?.protocol?.wireValue
-                    ?: when (imageGenProvider) {
-                        Constants.PROVIDER_GOOGLE -> "google"
-                        Constants.PROVIDER_LOCAL, Constants.PROVIDER_ANTHROPIC -> "unsupported"
-                        else -> "openai"
-                    }
-            } ?: "openai",
-            imageGenModel = resolveImageGenModelId(imageGenModel),
-            imageGenSize = settings.images.imageGenSize.state.value,
+            phone = PhoneGrant(
+                phoneEnabled = PHONE_USE_SUPPORTED && phoneToolsEnabled && phoneConfig.enabled,
+                phoneMode = phoneConfig.mode,
+                phoneAllowAutomation = phoneConfig.allowAutomation,
+                phoneReady = PHONE_USE_SUPPORTED && phoneToolsEnabled && phoneConfig.enabled && !lowContextModeEnabled &&
+                    (!automationCaller || phoneConfig.allowAutomation) && phoneReady(phoneConfig.mode),
+                automationCaller = automationCaller,
+            ),
+            plans = PlanAccess(
+                todoEnabled = settings.tools.todoEnabled.state.value,
+                goalEnabled = settings.plan.goalEnabled.value,
+                planAfterCompact = settings.plan.planAfterCompact.value && !lowContextModeEnabled,
+            ),
+            subagents = SubagentGrant(
+                subagentToolsEnabled = settings.automation.subagentToolsEnabled.state.value,
+                subagentDeleteEnabled = settings.automation.subagentDeleteEnabled.state.value,
+                subagentModelIds = subagentModelIds,
+                subagentRecommendedModel = settings.subagentRecommendedModel.value?.takeIf { it in subagentModelIds },
+            ),
+            memory = MemoryAccess(settings.tools.accessSavedMemories.state.value, settings.tools.accessActiveMemory.state.value),
+            skills = SkillAccess(skillReadAccess, skillModifyAccess),
+            history = HistorySearchAccess(
+                currentId, historyEnabled, settings.search.modelSearchMethod.state.value,
+                settings.search.searchMatchLimit.state.value, settings.search.searchContextWindow.state.value,
+                SemanticSearchInput(
+                    if (preview || !historyEnabled) null else ragManager.activeEmbeddingModel.value,
+                    if (preview || !historyEnabled) "" else ragManager.resolveEmbeddingApiKey().orEmpty(),
+                    settings.search.ragThreshold.state.value,
+                ),
+            ),
+            web = WebSearchAccess(
+                webEnabled, settings.webSearch.webSearchNumResults.state.value, webProvider,
+                if (preview) "" else settings.webSearch.webSearchBaseUrl.state.value,
+                if (preview || !webEnabled) "" else settings.webSearchApiKeys.value[webProvider].orEmpty(),
+            ),
+            ask = AskUserGrant(settings.tools.askUserEnabled.state.value, settings.tools.askUserTimeoutMinutes.state.value),
+            image = if (settings.images.imageGenEnabled.state.value && imageGenModel?.contains(":") == true) ImageGenerationSettings(
+                imageGenApiKey = if (preview) "" else resolveImageGenApiKey(imageGenModel),
+                imageGenBaseUrl = if (preview) "" else resolveImageGenBaseUrl(imageGenModel),
+                imageGenProviderName = imageGenProvider,
+                imageGenUserCa = if (preview) null else settings.userCaFor(imageGenProvider),
+                imageGenProtocol = settings.customProviders.value.firstOrNull {
+                    it.name == imageGenProvider || it.ownsIdentity(imageGenProvider)
+                }?.protocol?.wireValue ?: when (imageGenProvider) {
+                    Constants.PROVIDER_GOOGLE -> "google"
+                    Constants.PROVIDER_LOCAL, Constants.PROVIDER_ANTHROPIC -> "unsupported"
+                    else -> "openai"
+                },
+                imageGenModel = resolveImageGenModelId(imageGenModel),
+                imageGenSize = settings.images.imageGenSize.state.value,
+            ) else null,
             automationToolsEnabled = settings.automation.automationToolsEnabled.state.value,
             mcpToolsEnabled = settings.mcpToolsEnabled.value,
-            shellEnabled = effectiveSettings.shellEnabled ?: settings.tools.shellEnabled.state.value,
-            disabledToolGroups = effectiveSettings.disabledToolGroups.orEmpty(),
-            shellDevices = settings.shellDevices.value.filter { it.enabled },
-            currentShellDevices = {
-                if (settings.tools.shellEnabled.state.value) settings.shellDevices.value else emptyList()
-            },
-            sandboxEnabled = settings.tools.sandboxEnabled.state.value,
-            sandboxSharedStorageEnabled = settings.sandboxSharedStorageEnabled.value,
-            // Keyed on THIS generation's model, not the UI's currently-selected one — a queued
-            // or parallel-conversation generation must not inherit another conversation's model.
-            imageTranscriptionEnabled =
-                settings.images.imageTranscriptionEnabled.state.value &&
-                    settings.images.imageTranscriptionEnabledModels.value.contains(modelId),
-            imageTranscriptionModel = transcriptionModel,
-            imageTranscriptionBatchSize = settings.images.imageTranscriptionBatchSize.state.value,
+            disabledToolGroups = effectiveSettings.disabledToolGroups.orEmpty().toSet(),
+            shell = ShellGrant(
+                shellEnabled = effectiveSettings.shellEnabled ?: settings.tools.shellEnabled.state.value,
+                sandboxEnabled = settings.tools.sandboxEnabled.state.value,
+                sandboxSharedStorageEnabled = settings.sandboxSharedStorageEnabled.value,
+                shellDevices = settings.shellDevices.value.filter { it.enabled },
+                currentShellDevices = { if (settings.tools.shellEnabled.state.value) settings.shellDevices.value else emptyList() },
+            ).let { if (preview) it.forPreview() else it },
+        )
+        // A queued run follows its admitted model even if the visible conversation changes.
+        val transcribe = settings.images.imageTranscriptionEnabled.state.value && modelId in settings.images.imageTranscriptionEnabledModels.value
+        val transcription = if (preview || !transcribe) ImageTranscription(transcribe) else ImageTranscription(
+            imageTranscriptionEnabled = true,
             imageTranscriptionPrompt = settings.images.imageTranscriptionPrompt.state.value,
             transcriptionProviderName = transcriptionProviderName,
             transcriptionUserCa = settings.userCaFor(transcriptionProviderName),
@@ -649,9 +660,9 @@ class GenerationRequestBuilder(
             ),
             transcriptionModelId = resolveTranscriptionModelId(transcriptionModel),
             transcriptionApiKey = resolveTranscriptionApiKey(transcriptionModel),
-            transcriptionBaseUrl = resolveTranscriptionBaseUrl(transcriptionModel)
+            transcriptionBaseUrl = resolveTranscriptionBaseUrl(transcriptionModel),
         )
-        return Pair(config, genCtx)
+        return PreparedGeneration(config, tools, transcription)
     }
 
     private data class PromptSettingsSnapshot(

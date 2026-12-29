@@ -1,6 +1,7 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.data.ShellDeviceConfig
+import com.newoether.agora.tool.SessionToolGroup
 
 /** Keep the selected request configuration while honoring every input's admitted tool access. */
 internal fun narrowQueuedGuidancePermissions(
@@ -10,49 +11,77 @@ internal fun narrowQueuedGuidancePermissions(
     val automaticSource = batch.any { it.source?.kind in setOf(
         com.newoether.agora.model.MessageSource.Kind.TASK, com.newoether.agora.model.MessageSource.Kind.LOOP,
     ) }
-    val restrictions = batch.mapNotNull { it.generationSnapshot?.context } + chosen.context
-    val context = chosen.context.narrowPermissions(restrictions, automaticSource)
-    val compactContext = chosen.automaticCompact.generationContext.narrowPermissions(restrictions, automaticSource)
-    if (context == chosen.context && compactContext == chosen.automaticCompact.generationContext) return chosen
+    val snapshots = batch.mapNotNull { it.generationSnapshot } + chosen
+    val restrictions = snapshots.map { it.context }
+    val tools = chosen.context.narrowPermissions(restrictions, automaticSource)
+    val compact = chosen.automaticCompact
+    val compactTools = compact.generationContext.narrowPermissions(restrictions, automaticSource)
+    val allowTranscription = snapshots.all { it.transcription.imageTranscriptionEnabled }
+    fun ImageTranscription.restricted() =
+        if (allowTranscription || !imageTranscriptionEnabled) this else copy(imageTranscriptionEnabled = false)
+    val transcription = chosen.transcription.restricted()
+    val compactTranscription = compact.transcription.restricted()
+    if (tools == chosen.context && compactTools == compact.generationContext &&
+        transcription === chosen.transcription && compactTranscription === compact.transcription
+    ) return chosen
     return chosen.copy(
-        context = context,
-        automaticCompact = chosen.automaticCompact.copy(generationContext = compactContext),
+        context = tools,
+        transcription = transcription,
+        automaticCompact = compact.copy(generationContext = compactTools, transcription = compactTranscription),
     )
 }
 
-private fun GenerationContext.narrowPermissions(restrictions: List<GenerationContext>, automaticSource: Boolean): GenerationContext {
-    fun allowed(permission: (GenerationContext) -> Boolean): Boolean =
-        permission(this) && restrictions.all(permission)
+private fun ToolAdmission.narrowPermissions(restrictions: List<ToolAdmission>, automaticSource: Boolean): ToolAdmission {
+    fun allowed(permission: (ToolAdmission) -> Boolean): Boolean = permission(this) && restrictions.all(permission)
 
+    // Configuration comes from the chosen row. Permissions can only narrow across the batch.
+    // Keep chosen order and never import an earlier row's recommendation or retired identifiers.
+    val candidates = subagents.subagentModelIds?.filter { model ->
+        restrictions.all { model in it.subagents.subagentModelIds.orEmpty() }
+    }
+    val deniedGroups = restrictions.flatMap { SessionToolGroup.fromIds(it.disabledToolGroups) }
     return copy(
-        phoneEnabled = allowed { it.phoneEnabled } && restrictions.all { it.phoneMode == phoneMode },
-        phoneReady = allowed { it.phoneReady },
-        phoneAllowAutomation = allowed { it.phoneAllowAutomation },
-        automationCaller = automationCaller || automaticSource || restrictions.any { it.automationCaller },
-        subagentToolsEnabled = allowed { it.subagentToolsEnabled },
-        subagentDeleteEnabled = allowed { it.subagentDeleteEnabled },
-        todoEnabled = allowed { it.todoEnabled },
-        goalEnabled = allowed { it.goalEnabled },
-        planAfterCompact = allowed { it.planAfterCompact },
-        accessSavedMemories = allowed { it.accessSavedMemories },
-        accessActiveMemory = allowed { it.accessActiveMemory },
-        skillReadAccess = allowed { it.skillReadAccess },
-        skillModifyAccess = allowed { it.skillModifyAccess },
-        accessPastConversations = allowed { it.accessPastConversations },
-        webSearchEnabled = allowed { it.webSearchEnabled },
-        imageGenEnabled = allowed { it.imageGenEnabled },
-        askUserEnabled = allowed { it.askUserEnabled },
+        disabledToolGroups = disabledToolGroups + deniedGroups.map { it.id },
+        phone = phone.copy(
+            phoneEnabled = allowed { it.phone.phoneEnabled && it.phone.phoneMode == phone.phoneMode },
+            phoneReady = allowed { it.phone.phoneReady },
+            phoneAllowAutomation = allowed { it.phone.phoneAllowAutomation },
+            automationCaller = phone.automationCaller || automaticSource || restrictions.any { it.phone.automationCaller },
+        ),
+        subagents = subagents.copy(
+            subagentToolsEnabled = allowed { it.subagents.subagentToolsEnabled },
+            subagentDeleteEnabled = allowed { it.subagents.subagentDeleteEnabled },
+            subagentModelIds = candidates,
+            subagentRecommendedModel = subagents.subagentRecommendedModel?.takeIf { it in candidates.orEmpty() },
+        ),
+        plans = plans.copy(
+            todoEnabled = allowed { it.plans.todoEnabled },
+            goalEnabled = allowed { it.plans.goalEnabled },
+            planAfterCompact = allowed { it.plans.planAfterCompact },
+        ),
+        memory = memory.copy(
+            accessSavedMemories = allowed { it.memory.accessSavedMemories },
+            accessActiveMemory = allowed { it.memory.accessActiveMemory },
+        ),
+        skills = skills.copy(
+            skillReadAccess = allowed { it.skills.skillReadAccess },
+            skillModifyAccess = allowed { it.skills.skillModifyAccess },
+        ),
+        history = history.copy(accessPastConversations = allowed { it.history.accessPastConversations }),
+        web = web.copy(webSearchEnabled = allowed { it.web.webSearchEnabled }),
+        imageEnabled = allowed { it.imageEnabled },
+        ask = ask.copy(askUserEnabled = allowed { it.ask.askUserEnabled }),
         automationToolsEnabled = allowed { it.automationToolsEnabled },
         mcpToolsEnabled = allowed { it.mcpToolsEnabled },
-        shellEnabled = allowed { it.shellEnabled },
-        sandboxEnabled = allowed { it.sandboxEnabled },
-        sandboxSharedStorageEnabled = allowed { it.sandboxSharedStorageEnabled },
-        imageTranscriptionEnabled = allowed { it.imageTranscriptionEnabled },
-        // Filter the chosen capabilities, never borrow another input's connection or credentials.
-        shellDevices = shellAccess.enabledShellDevices.filter { chosen ->
-            restrictions.all { ctx -> ctx.shellAccess.enabledShellDevices.any { chosen.sameServer(it) } }
-        },
-        // Web provider/keys, image/transcription models and execution policy remain chosen-owned.
+        shell = shell.copy(
+            shellEnabled = allowed { it.shell.shellEnabled },
+            sandboxEnabled = allowed { it.shell.sandboxEnabled },
+            sandboxSharedStorageEnabled = allowed { it.shell.sandboxSharedStorageEnabled },
+            // Never borrow another input's connection or credentials.
+            shellDevices = shell.enabledShellDevices.filter { selected ->
+                restrictions.all { ctx -> ctx.shell.enabledShellDevices.any { selected.sameServer(it) } }
+            },
+        ),
     )
 }
 

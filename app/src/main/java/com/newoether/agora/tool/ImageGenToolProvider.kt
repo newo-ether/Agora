@@ -30,7 +30,7 @@ import java.util.UUID
 internal class ImageGenToolProvider(
     private val app: Application,
     private val sandboxFactory: SandboxManagerFactory? = null,
-) : ScopedToolProvider<ImageToolAccess>(::ImageToolAccess) {
+) : ScopedToolProvider<ImageToolAccess>(ToolProjection.image) {
     private val imageStore = ToolImageStore(app)
 
     override fun definitions(ctx: ImageToolAccess): List<ToolDefinition> {

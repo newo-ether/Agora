@@ -9,7 +9,7 @@ internal data class GenerationTranscriptionStageRequest(
     val runId: String,
     val pass: Int,
     val parentId: String?,
-    val context: GenerationContext,
+    val context: ImageTranscription,
     val generationJob: Job?,
     val modelMessageId: String,
     val startTime: Long,

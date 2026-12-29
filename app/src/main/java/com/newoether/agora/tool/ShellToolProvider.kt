@@ -41,7 +41,7 @@ private fun shellCommandValidationError(command: String, workdir: String): Strin
 internal class ShellToolProvider(
     private val sandboxFactory: SandboxManagerFactory? = null,
     private val imageStore: ToolImageStore? = null,
-) : ScopedToolProvider<ShellToolAccess>({ it.shellAccess }) {
+) : ScopedToolProvider<ShellToolAccess>(ToolProjection.shell) {
 
     private val sandbox = sandboxFactory?.create()
     private val durableJobs = ShellDurableJobExecutor(sandbox)

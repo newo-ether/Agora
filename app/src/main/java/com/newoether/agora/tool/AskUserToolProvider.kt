@@ -6,7 +6,6 @@ import com.newoether.agora.api.ToolParameters
 import com.newoether.agora.api.ToolProperty
 import com.newoether.agora.data.normalizeAskUserTimeoutMinutes
 import com.newoether.agora.viewmodel.AskUserController
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -35,10 +34,10 @@ import kotlinx.serialization.json.putJsonArray
  *
  * Options are optional: a question without them is answered by typing.
  */
-class AskUserToolProvider(private val askUser: AskUserController) : ToolProvider {
+class AskUserToolProvider(private val askUser: AskUserController) : ScopedToolProvider<AskUserAccess>(ToolProjection.ask) {
 
-    override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
-        if (!ctx.askUserEnabled) return emptyList()
+    override fun definitions(ctx: AskUserAccess): List<ToolDefinition> {
+        if (!ctx.grant.askUserEnabled) return emptyList()
         return listOf(
             ToolDefinition(
                 function = ToolFunction(
@@ -93,7 +92,7 @@ class AskUserToolProvider(private val askUser: AskUserController) : ToolProvider
     override suspend fun execute(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: AskUserAccess,
     ): String {
         val args = runCatching { Json.parseToJsonElement(arguments.ifBlank { "{}" }) as JsonObject }
             .getOrNull() ?: return failure("bad_arguments", "Arguments are not a JSON object.")
@@ -124,7 +123,7 @@ class AskUserToolProvider(private val askUser: AskUserController) : ToolProvider
         }
         if (!blocking) return queuedResult(requests.size)
         return try {
-            val timeoutMs = normalizeAskUserTimeoutMinutes(ctx.askUserTimeoutMinutes) * 60_000L
+            val timeoutMs = normalizeAskUserTimeoutMinutes(ctx.grant.askUserTimeoutMinutes) * 60_000L
             val answers = askUser.awaitAnswers(requests, timeoutMs)
             if (answers.size == 1) singleResult(answers.first()) else groupResult(questions, answers)
         } finally {

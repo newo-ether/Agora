@@ -1,5 +1,7 @@
 package com.newoether.agora.tool
 
+import com.newoether.agora.viewmodel.ShellGrant
+import com.newoether.agora.viewmodel.ShellToolAccess
 import android.app.Application
 import android.graphics.Bitmap
 import android.util.Base64
@@ -10,7 +12,6 @@ import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.sandbox.SandboxManager
 import com.newoether.agora.sandbox.SandboxManagerFactory
-import com.newoether.agora.viewmodel.GenerationContext
 import com.sun.net.httpserver.HttpServer
 import io.mockk.coEvery
 import io.mockk.every
@@ -90,7 +91,7 @@ class ImageGenerationSandboxTest {
                 val file = home.resolve(path.removePrefix("/home/agora/"))
                 val preview = File(result.images[index].path)
                 assertNotEquals(file.canonicalPath, preview.canonicalPath)
-                assertEquals(directory.canonicalFile, preview.parentFile.canonicalFile)
+                assertEquals(directory.canonicalFile, requireNotNull(preview.parentFile).canonicalFile)
                 assertTrue(file.isFile)
                 assertArrayEquals(file.readBytes(), preview.readBytes())
                 val frozen = preview.readBytes()
@@ -263,7 +264,11 @@ class ImageGenerationSandboxTest {
     @Test fun enabledButUnavailableSandboxDoesNotFallBackToPrivateOutput() = runBlocking {
         val result = execute(
             ImageGenToolProvider(app), """{"prompt":"draw"}""",
-            GenerationContext(imageGenEnabled = true, sandboxEnabled = true, conversationId = "conversation", imageGenBaseUrl = "http://127.0.0.1:1/v1"),
+            ImageToolAccess(
+            conversationId = "conversation", imageGenEnabled = true, sandboxEnabled = true,
+            provider = ImageGenerationSettings(imageGenBaseUrl = "http://127.0.0.1:1/v1"),
+            shell = ShellToolAccess(ShellGrant()),
+        ),
         )
         assertTrue(result.isError)
         assertTrue(result.text.contains("Local Sandbox is not enabled"))
@@ -284,12 +289,14 @@ class ImageGenerationSandboxTest {
         }
     }
 
-    private fun context(server: HttpServer) = GenerationContext(
-        imageGenEnabled = true, sandboxEnabled = true, conversationId = "conversation", imageGenModel = "local-image",
-        imageGenBaseUrl = "http://127.0.0.1:${server.address.port}/v1",
-    )
+    private fun context(server: HttpServer) = ImageToolAccess(
+            conversationId = "conversation", imageGenEnabled = true, sandboxEnabled = true,
+            provider = ImageGenerationSettings(imageGenModel = "local-image",
+        imageGenBaseUrl = "http://127.0.0.1:${server.address.port}/v1"),
+            shell = ShellToolAccess(ShellGrant()),
+        )
 
-    private suspend fun execute(provider: ImageGenToolProvider, args: String, context: GenerationContext): ToolExecutionResult {
+    private suspend fun execute(provider: ImageGenToolProvider, args: String, context: ImageToolAccess): ToolExecutionResult {
         var result: ToolExecutionResult? = null
         provider.executeEvents("image_generate", args, context).collect {
             if (it is ToolExecutionEvent.Completed) result = it.result

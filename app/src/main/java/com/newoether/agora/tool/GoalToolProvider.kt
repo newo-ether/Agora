@@ -8,16 +8,15 @@ import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.readConversationGoal
 import com.newoether.agora.data.repository.updateConversationGoal
 import com.newoether.agora.model.PlanGoal
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-class GoalToolProvider(private val conversations: ConversationRepository) : ToolProvider {
+class GoalToolProvider(private val conversations: ConversationRepository) : ScopedToolProvider<PlanToolAccess>(ToolProjection.goal) {
     override fun handles(name: String) = name == "goal_read" || name == "goal_update"
 
-    override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
-        if (!ctx.goalEnabled || "todo" in ctx.disabledToolGroups || ctx.conversationId.isNullOrBlank()) return emptyList()
+    override fun definitions(ctx: PlanToolAccess): List<ToolDefinition> {
+        if (!ctx.enabled || ctx.conversationId.isNullOrBlank()) return emptyList()
         return listOf(
             ToolDefinition(function = ToolFunction(
                 name = "goal_read",
@@ -38,13 +37,13 @@ class GoalToolProvider(private val conversations: ConversationRepository) : Tool
         )
     }
 
-    override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String =
+    override suspend fun execute(name: String, arguments: String, ctx: PlanToolAccess): String =
         executeOneShotResult(name, arguments, ctx).text
 
     override suspend fun executeOneShotResult(
-        name: String, arguments: String, ctx: GenerationContext,
+        name: String, arguments: String, ctx: PlanToolAccess,
     ): ToolExecutionResult {
-        require(handles(name) && ctx.goalEnabled && "todo" !in ctx.disabledToolGroups) { "Goal tool unavailable" }
+        require(handles(name) && ctx.enabled) { "Goal tool unavailable" }
         val id = requireNotNull(ctx.conversationId?.takeIf(String::isNotBlank))
         val goal = if (name == "goal_read") {
             conversations.readConversationGoal(id)

@@ -1,6 +1,6 @@
 package com.newoether.agora.phone
 
-import com.newoether.agora.viewmodel.GenerationContext
+import com.newoether.agora.tool.PhoneGrant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,7 +8,7 @@ import org.junit.Test
 
 class PhoneToolDefinitionsTest {
     private fun definitions(mode: String = "accessibility") = phoneDefinitions(
-        GenerationContext(phoneEnabled = true, phoneReady = true, phoneMode = mode),
+        PhoneGrant(phoneEnabled = true, phoneReady = true, phoneMode = mode),
     ).associateBy { it.function.name }
 
     @Test

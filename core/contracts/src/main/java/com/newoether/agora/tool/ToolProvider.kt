@@ -2,7 +2,6 @@ package com.newoether.agora.tool
 
 import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.model.ToolImageAttachment
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -56,20 +55,20 @@ data class ToolPresentationMetadata(
  * logic to the LLM generation pipeline. Each implementation manages a
  * specific category of tools (memory, web search, RAG, shell, etc.).
  */
-interface ToolProvider {
+interface ToolProvider<in C> {
     /** The tool definitions this provider exposes for the given context.
      *  Returns empty list when the provider is disabled. */
-    fun definitions(ctx: GenerationContext): List<ToolDefinition>
+    fun definitions(ctx: C): List<ToolDefinition>
 
     /** Execute a named tool with the given JSON arguments string.
      *  Returns the result string (usually JSON). */
-    suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String
+    suspend fun execute(name: String, arguments: String, ctx: C): String
 
     /** One-shot result metadata; arbitrary successful text must not imply an error. */
     suspend fun executeOneShotResult(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: C,
     ): ToolExecutionResult = ToolExecutionResult(execute(name, arguments, ctx))
 
     /**
@@ -79,7 +78,7 @@ interface ToolProvider {
     fun executeEvents(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: C,
     ): Flow<ToolExecutionEvent> = flow {
         emit(ToolExecutionEvent.Completed(executeOneShotResult(name, arguments, ctx)))
     }

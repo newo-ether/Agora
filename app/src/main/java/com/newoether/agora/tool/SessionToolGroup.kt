@@ -40,7 +40,7 @@ internal enum class SessionToolGroup(val id: String, val linked: Boolean = false
         fun fromIds(ids: Iterable<String>): Set<SessionToolGroup> =
             ids.mapNotNullTo(mutableSetOf()) { id -> fromId(id)?.takeUnless { it.linked } }
 
-        fun of(provider: ToolProvider): SessionToolGroup? = when (provider) {
+        fun of(provider: ToolProvider<*>): SessionToolGroup? = when (provider) {
             is MemoryToolProvider -> MEMORY
             is SkillToolProvider -> SKILLS
             is RagToolProvider -> PAST_CONVERSATIONS
@@ -60,18 +60,18 @@ internal enum class SessionToolGroup(val id: String, val linked: Boolean = false
 
 /** The conversation switch that gates each group before its provider emits any definition. */
 internal fun SessionToolGroup.featureEnabled(
-    context: com.newoether.agora.viewmodel.GenerationContext,
+    context: com.newoether.agora.viewmodel.ToolAdmission,
 ): Boolean = when (this) {
-    SessionToolGroup.MEMORY -> context.accessSavedMemories || context.accessActiveMemory
-    SessionToolGroup.SKILLS -> context.skillReadAccess || context.skillModifyAccess
-    SessionToolGroup.PAST_CONVERSATIONS -> context.accessPastConversations
-    SessionToolGroup.WEB -> context.webSearchEnabled
-    SessionToolGroup.TERMINAL -> context.shellEnabled
-    SessionToolGroup.IMAGE -> context.imageGenEnabled
-    SessionToolGroup.TODO -> context.todoEnabled || context.goalEnabled
-    SessionToolGroup.PHONE -> context.phoneEnabled
-    SessionToolGroup.SUBAGENT -> context.subagentToolsEnabled
+    SessionToolGroup.MEMORY -> context.memory.accessSavedMemories || context.memory.accessActiveMemory
+    SessionToolGroup.SKILLS -> context.skills.skillReadAccess || context.skills.skillModifyAccess
+    SessionToolGroup.PAST_CONVERSATIONS -> context.history.accessPastConversations
+    SessionToolGroup.WEB -> context.web.webSearchEnabled
+    SessionToolGroup.TERMINAL -> context.shell.shellEnabled
+    SessionToolGroup.IMAGE -> context.imageEnabled
+    SessionToolGroup.TODO -> context.plans.todoEnabled || context.plans.goalEnabled
+    SessionToolGroup.PHONE -> context.phone.phoneEnabled
+    SessionToolGroup.SUBAGENT -> context.subagents.subagentToolsEnabled
     SessionToolGroup.AUTOMATION -> context.automationToolsEnabled
-    SessionToolGroup.ASK_USER -> context.askUserEnabled
+    SessionToolGroup.ASK_USER -> context.ask.askUserEnabled
     SessionToolGroup.MCP -> context.mcpToolsEnabled
 }

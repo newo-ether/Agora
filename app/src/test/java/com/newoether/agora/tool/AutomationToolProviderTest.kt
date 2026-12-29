@@ -5,7 +5,6 @@ import com.newoether.agora.automation.TaskManager
 import com.newoether.agora.data.SystemPromptEntry
 import com.newoether.agora.data.local.LoopEntity
 import com.newoether.agora.data.local.TaskEntity
-import com.newoether.agora.viewmodel.GenerationContext
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -25,7 +24,7 @@ class AutomationToolProviderTest {
     private val taskManager = mockk<TaskManager>()
     private val loopManager = mockk<LoopManager>()
     private val provider = AutomationToolProvider(taskManager, loopManager)
-    private val enabledContext = GenerationContext(
+    private val enabledContext = AutomationAccess(
         conversationId = "conversation-1",
         automationToolsEnabled = true,
     )

@@ -92,9 +92,11 @@ class ConversationCompactControllerTest {
             contextLimit = 4096,
             config = automaticConfig().let { original ->
                 original.copy(generationContext = original.generationContext.copy(
-                    planAfterCompact = true, goalEnabled = true,
-                    plan = com.newoether.agora.model.ConversationPlan(
-                        goal = com.newoether.agora.model.PlanGoal("frozen objective", "active"),
+                    plans = PlanAccess(
+                        planAfterCompact = true, goalEnabled = true,
+                        plan = com.newoether.agora.model.ConversationPlan(
+                            goal = com.newoether.agora.model.PlanGoal("frozen objective", "active"),
+                        ),
                     ),
                 ))
             },
@@ -146,8 +148,8 @@ class ConversationCompactControllerTest {
             effectiveSystemPrompt = disabledControls.effectiveSystemPrompt,
             initialUserPrompt = disabledControls.initialUserPrompt,
         ))
-        assertFalse(launchRequest.captured.snapshot.context.webSearchEnabled)
-        assertFalse(launchRequest.captured.snapshot.context.shellEnabled)
+        assertFalse(launchRequest.captured.snapshot.context.web.webSearchEnabled)
+        assertFalse(launchRequest.captured.snapshot.context.shell.shellEnabled)
         val finalText = launchRequest.captured.transformFinalText(
             "<context_summary>\nsummary\n</context_summary>",
             MessageStatus.SUCCESS,

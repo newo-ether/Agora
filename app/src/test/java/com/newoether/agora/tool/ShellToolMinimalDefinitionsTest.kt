@@ -1,7 +1,8 @@
 package com.newoether.agora.tool
 
+import com.newoether.agora.viewmodel.ShellGrant
+import com.newoether.agora.viewmodel.ToolAdmission
 import com.newoether.agora.api.ToolDefinition
-import com.newoether.agora.viewmodel.GenerationContext
 import com.newoether.agora.viewmodel.GenerationToolExecutor
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -16,10 +17,9 @@ class ShellToolMinimalDefinitionsTest {
     private fun context(
         shellEnabled: Boolean = true,
         webSearchEnabled: Boolean = true,
-    ) = GenerationContext(
-        shellEnabled = shellEnabled,
-        webSearchEnabled = webSearchEnabled,
-        sandboxEnabled = true,
+    ) = ToolAdmission(
+        web = WebSearchAccess(webSearchEnabled = webSearchEnabled),
+        shell = ShellGrant(shellEnabled = shellEnabled, sandboxEnabled = true),
     )
 
     private fun minimalExecutor() = GenerationToolExecutor.forTest(

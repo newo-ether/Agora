@@ -1,8 +1,9 @@
 package com.newoether.agora.tool
 
+import com.newoether.agora.viewmodel.ShellGrant
+import com.newoether.agora.viewmodel.ShellToolAccess
 import com.newoether.agora.model.ToolCallData
 import com.newoether.agora.data.ShellDeviceConfig
-import com.newoether.agora.viewmodel.GenerationContext
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockkConstructor
@@ -28,7 +29,7 @@ class ShellDurableJobExecutorTest {
             coEvery { anyConstructed<ConchBackend>().listJobs(100, 25) } returns page
             val result = executor.listShellJobs(
                 """{"server":"server","description":"Read older jobs","offset":100,"limit":25}""",
-                GenerationContext(shellDevices = listOf(ShellDeviceConfig(name = "server", serverUrl = "http://localhost"))).shellAccess,
+                ShellToolAccess(ShellGrant(shellDevices = listOf(ShellDeviceConfig(name = "server", serverUrl = "http://localhost")))),
             )
             assertEquals(page, result)
             coVerify(exactly = 1) { anyConstructed<ConchBackend>().listJobs(100, 25) }
@@ -42,7 +43,7 @@ class ShellDurableJobExecutorTest {
         mockkConstructor(ConchBackend::class)
         try {
             coEvery { anyConstructed<ConchBackend>().listJobs(any(), any()) } returns """{"jobs":[]}"""
-            val context = GenerationContext(shellDevices = listOf(ShellDeviceConfig(name = "server", serverUrl = "http://localhost"))).shellAccess
+            val context = ShellToolAccess(ShellGrant(shellDevices = listOf(ShellDeviceConfig(name = "server", serverUrl = "http://localhost"))))
             executor.listShellJobs("""{"server":"server","description":"Default page"}""", context)
             executor.listShellJobs("""{"server":"server","description":"Zero limit","limit":0}""", context)
             executor.listShellJobs("""{"server":"server","description":"Oversized","limit":500}""", context)

@@ -92,10 +92,10 @@ internal data class SessionToolCatalog(
          */
         fun build(
             modelId: String,
-            context: GenerationContext,
+            context: ToolAdmission,
             definitionsByGroup: Map<SessionToolGroup, List<ToolDefinition>>,
             lowContextMode: Boolean = false,
-            probe: GenerationContext = context,
+            probe: ToolAdmission = context,
         ): SessionToolCatalog {
             val estimator = ContextTokenEstimator.forModel(
                 modelId, com.newoether.agora.api.LocalModelRuntime::exactTokenCountOrNull,

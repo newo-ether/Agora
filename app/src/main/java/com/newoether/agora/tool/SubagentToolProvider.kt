@@ -5,17 +5,16 @@ import com.newoether.agora.api.ToolFunction
 import com.newoether.agora.api.ToolParameters
 import com.newoether.agora.api.ToolProperty
 import com.newoether.agora.automation.SubagentManager
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
 /** Delegation is restricted to a currently active root conversation's exact tool identity. */
-class SubagentToolProvider(private val manager: SubagentManager) : ToolProvider {
-    override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
-        if (!ctx.subagentToolsEnabled) return emptyList()
-        val models = ctx.subagentModelIds.orEmpty()
-        val recommendation = ctx.subagentRecommendedModel?.takeIf { it in models }?.let {
+class SubagentToolProvider(private val manager: SubagentManager) : ScopedToolProvider<SubagentAccess>(ToolProjection.subagent) {
+    override fun definitions(ctx: SubagentAccess): List<ToolDefinition> {
+        if (!ctx.grant.subagentToolsEnabled) return emptyList()
+        val models = ctx.grant.subagentModelIds.orEmpty()
+        val recommendation = ctx.grant.subagentRecommendedModel?.takeIf { it in models }?.let {
             " Recommended model ID: ${Json.encodeToString(it)} (hint only; model_id is still required and may select any available ID)."
         }.orEmpty()
         return listOfNotNull(
@@ -36,7 +35,7 @@ class SubagentToolProvider(private val manager: SubagentManager) : ToolProvider 
             definition("agent_stop", "Cancel a subagent's live generation and await durable Stop settlement.", mapOf(
                 "agent_id" to ToolProperty("string", "Subagent conversation ID."),
             ), listOf("agent_id")),
-            if (ctx.subagentDeleteEnabled) definition("agent_delete", "Permanently delete an idle subagent belonging to this conversation, freeing its slot in the subagent count limit. Rejected while it is running, has queued messages, or has an undelivered result (call agent_wait first).", mapOf(
+            if (ctx.grant.subagentDeleteEnabled) definition("agent_delete", "Permanently delete an idle subagent belonging to this conversation, freeing its slot in the subagent count limit. Rejected while it is running, has queued messages, or has an undelivered result (call agent_wait first).", mapOf(
                 "agent_id" to ToolProperty("string", "Subagent conversation ID."),
             ), listOf("agent_id")) else null,
         )
@@ -44,19 +43,19 @@ class SubagentToolProvider(private val manager: SubagentManager) : ToolProvider 
 
     override fun handles(name: String) = BuiltInToolNames.canonical(name) in NAMES
 
-    override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String =
+    override suspend fun execute(name: String, arguments: String, ctx: SubagentAccess): String =
         executeOneShotResult(name, arguments, ctx).text
 
-    override suspend fun executeOneShotResult(name: String, arguments: String, ctx: GenerationContext): ToolExecutionResult = try {
-        check(ctx.subagentToolsEnabled && BuiltInToolNames.canonical(name) in NAMES) { "Subagent tools are unavailable" }
-        check(BuiltInToolNames.canonical(name) != "agent_delete" || ctx.subagentDeleteEnabled) { "Deleting subagents is disabled in Settings" }
+    override suspend fun executeOneShotResult(name: String, arguments: String, ctx: SubagentAccess): ToolExecutionResult = try {
+        check(ctx.grant.subagentToolsEnabled && BuiltInToolNames.canonical(name) in NAMES) { "Subagent tools are unavailable" }
+        check(BuiltInToolNames.canonical(name) != "agent_delete" || ctx.grant.subagentDeleteEnabled) { "Deleting subagents is disabled in Settings" }
         val args = Json.parseToJsonElement(arguments.ifBlank { "{}" }).jsonObject
         fun string(key: String) = (args[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
             ?.takeIf(String::isNotBlank) ?: error("$key is required")
         val result = when (BuiltInToolNames.canonical(name)) {
             "agent_spawn" -> {
                 val modelId = string("model_id")
-                require(modelId in ctx.subagentModelIds.orEmpty()) {
+                require(modelId in ctx.grant.subagentModelIds.orEmpty()) {
                     "model_id must be an available model ID from this request"
                 }
                 buildJsonObject {

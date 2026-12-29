@@ -669,7 +669,7 @@ Stop-before-write, unrelated-owner isolation, selected-only observation and arch
 ### 8.13a Ask User waiting
 
 `AskUserController` remains the exact-request waiter and answer owner. Blocking calls use one
-configured timeout for the whole question set, captured in `GenerationContext` at admission.
+configured timeout for the whole question set, captured in `AskUserGrant` at admission.
 `AskUserToolProvider` delegates that wait to the controller. The default is five minutes; Settings
 provides 1, 2, 5, 10, 15, 30 and 60 minute presets. The generic tool execution deadline does not
 shorten this budget. Expiry returns already submitted answers in question order and marks all
@@ -790,8 +790,10 @@ receipt for an instruction. It never
 interrupts or injects into an active Provider/tool pass. Idle acceptance requests the ordinary drain;
 busy acceptance waits for the canonical Run boundary. Queue removal/send-now, separate FIFO messages,
 fresh-Run batch admission, failure rollback and Stop/Compact ownership follow the ordinary queue rules. Child tool isolation
-and the parent's admitted permission restrictions apply to the queued generation, not just direct
-launch. No manager-owned second queue, polling worker, direct-send fallback or startup restart is
+and the parent's admitted permission restrictions apply to direct launch and queued generation.
+[Tool admission](generation-tool-inputs.md) also intersects allowed Subagent model IDs and merges
+non-linked group denials for every captured input of a new batch. Web and Shell retain their linked
+switches. An earlier input cannot replace the selected request's model, credentials or endpoints. No manager-owned second queue, polling worker, direct-send fallback or startup restart is
 introduced. Stop cancels actual work and waits for ordinary terminal settlement. A wait
 that returns a result acknowledges that exact completion through its committed ordinary tool result,
 so it cannot also be automatically delivered. Otherwise completed results enter the parent's existing

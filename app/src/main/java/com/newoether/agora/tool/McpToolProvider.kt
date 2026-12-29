@@ -5,7 +5,6 @@ import com.newoether.agora.api.ToolFunction
 import com.newoether.agora.api.ToolParameters
 import com.newoether.agora.mcp.McpRegistry
 import com.newoether.agora.mcp.mcpToolIdForPresentation
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.Json
@@ -18,7 +17,7 @@ import kotlinx.serialization.json.put
 
 class McpToolProvider(
     private val registry: McpRegistry,
-) : ToolProvider {
+) : ScopedToolProvider<McpAccess>(ToolProjection.mcp) {
     companion object {
         const val LIST = "mcp_list_servers"
         const val SEARCH = "mcp_search_tools"
@@ -61,7 +60,7 @@ class McpToolProvider(
         )
     }
 
-    override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
+    override fun definitions(ctx: McpAccess): List<ToolDefinition> {
         if (!ctx.mcpToolsEnabled) return emptyList()
         val servers = registry.enabledServerNames()
         if (servers.isEmpty()) return definitions
@@ -92,13 +91,13 @@ class McpToolProvider(
             else -> null
         }?.let { ToolPresentationMetadata(displayName = it.remote.name, target = it.serverName) }
 
-    override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String =
+    override suspend fun execute(name: String, arguments: String, ctx: McpAccess): String =
         executeOneShotResult(name, arguments, ctx).text
 
     override suspend fun executeOneShotResult(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: McpAccess,
     ): ToolExecutionResult {
         if (!ctx.mcpToolsEnabled) return error("MCP tools are disabled in Settings")
         return route(name, arguments)
@@ -107,7 +106,7 @@ class McpToolProvider(
     override fun executeEvents(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: McpAccess,
     ): Flow<ToolExecutionEvent> = flow {
         if (!ctx.mcpToolsEnabled) {
             emit(ToolExecutionEvent.Completed(error("MCP tools are disabled in Settings")))

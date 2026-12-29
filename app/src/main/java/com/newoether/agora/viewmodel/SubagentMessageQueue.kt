@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.tool.SubagentAccess
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.repository.ConversationRepository
@@ -23,12 +24,13 @@ internal class SubagentMessageQueue(
     ) -> GenerationAdmissionSnapshot,
     private val idFactory: () -> String = { UUID.randomUUID().toString() },
 ) {
-    suspend fun enqueue(id: String, text: String, parentContext: GenerationContext): String {
+    suspend fun enqueue(id: String, text: String, parentContext: SubagentAccess): String {
         require(id.isNotBlank()) { "agent_id is required" }
         require(text.isNotBlank()) { "message is required" }
-        check(parentContext.subagentToolsEnabled) { "Subagent tools are unavailable in this context" }
+        check(parentContext.grant.subagentToolsEnabled) { "Subagent tools are unavailable in this context" }
         val identity = checkNotNull(parentContext.toolEffectIdentity) { "An active tool effect is required" }
         check(identity.conversationId == parentContext.conversationId)
+        val admission = checkNotNull(parentContext.childAdmission) { "An authorized child admission is required" }
         val child = conversations.withProviderContextSnapshot { ownedChild(identity, id) }
         val modelId = checkNotNull(child.modelId?.takeIf(String::isNotBlank)) {
             "The subagent has no selected model"
@@ -43,24 +45,7 @@ internal class SubagentMessageQueue(
             check(captured.conversationId == id && captured.runId == runId) {
                 "Subagent admission snapshot does not match the queued input"
             }
-            val context = parentContext.copy(
-                conversationId = id,
-                toolEffectIdentity = null,
-                todoEnabled = parentContext.todoEnabled && captured.context.todoEnabled,
-                goalEnabled = parentContext.goalEnabled && captured.context.goalEnabled,
-                planAfterCompact = parentContext.planAfterCompact && captured.context.planAfterCompact,
-                plan = captured.context.plan,
-                subagentToolsEnabled = false,
-                accessPastConversations = false,
-                foregroundServiceManagedExternally = false,
-                enabledModelIds = parentContext.enabledModelIds.toList(),
-                webSearchApiKeys = parentContext.webSearchApiKeys.toMap(),
-                shellDevices = parentContext.shellDevices.toList(),
-            )
-            val snapshot = captured.copy(
-                context = context,
-                automaticCompact = captured.automaticCompact.copy(generationContext = context),
-            )
+            val snapshot = admission.applyTo(captured)
             val queued = QueuedSend(
                 id = queuedId,
                 text = text,

@@ -6,7 +6,6 @@ import com.newoether.agora.api.ToolParameters
 import com.newoether.agora.api.ToolProperty
 import com.newoether.agora.data.MemoryManager
 import com.newoether.agora.util.DebugLog
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -19,9 +18,9 @@ import kotlinx.serialization.json.putJsonArray
 
 class MemoryToolProvider(
     private val memoryManager: MemoryManager
-) : ToolProvider {
+) : ScopedToolProvider<MemoryAccess>(ToolProjection.memory) {
 
-    override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
+    override fun definitions(ctx: MemoryAccess): List<ToolDefinition> {
         if (!ctx.accessSavedMemories && !ctx.accessActiveMemory) return emptyList()
         val tools = mutableListOf<ToolDefinition>()
         if (ctx.accessSavedMemories) {
@@ -160,13 +159,13 @@ class MemoryToolProvider(
     override suspend fun execute(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: MemoryAccess,
     ): String = executeOneShotResult(name, arguments, ctx).text
 
     override suspend fun executeOneShotResult(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: MemoryAccess,
     ): ToolExecutionResult = withContext(Dispatchers.IO) {
         val argsStr = arguments.ifBlank { "{}" }
         val args =

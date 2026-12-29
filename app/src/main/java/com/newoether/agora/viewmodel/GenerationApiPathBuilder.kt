@@ -16,8 +16,9 @@ internal data class GenerationApiPathRequest(
     val parentId: String?,
     val conversationId: String,
     val config: GenerationConfig,
-    val context: GenerationContext,
+    val context: ToolAdmission,
     val loadedMessages: List<MessageEntity>? = null,
+    val imageTranscriptionEnabled: Boolean = false,
 )
 
 internal data class GenerationApiPath(
@@ -26,7 +27,7 @@ internal data class GenerationApiPath(
 )
 
 internal fun interface GenerationToolDefinitionSource {
-    fun definitions(context: GenerationContext): List<ToolDefinition>
+    fun definitions(context: ToolAdmission): List<ToolDefinition>
 
     /**
      * Low Context Mode pays only for the two surfaces its composer still exposes: shell_list,
@@ -35,7 +36,7 @@ internal fun interface GenerationToolDefinitionSource {
      * authorization, and the kept schemas use compact descriptions so the small window stays
      * affordable.
      */
-    fun minimalDefinitions(context: GenerationContext): List<ToolDefinition> =
+    fun minimalDefinitions(context: ToolAdmission): List<ToolDefinition> =
         definitions(context)
 }
 
@@ -56,7 +57,7 @@ internal class GenerationApiPathBuilder(
     /** The only path that may append a plan change. Tool continuations replay that input. */
     suspend fun buildInitial(runId: String, pass: Int, request: GenerationApiPathRequest): GenerationApiPath {
         val path = build(request)
-        val messages = request.context.reconcileInputPlan(path.messages, runId) { id, snapshot ->
+        val messages = request.context.planInput.reconcileInputPlan(path.messages, runId) { id, snapshot ->
             conversations.recordInputPlan(request.conversationId, runId, pass, id, snapshot)
         }
         return if (messages === path.messages) path else path.copy(messages = messages)
@@ -97,19 +98,19 @@ internal class GenerationApiPathBuilder(
                     parentId = request.parentId,
                     loadedMessages = loaded,
                     includeStoredTranscriptions =
-                        request.context.imageTranscriptionEnabled,
+                        request.imageTranscriptionEnabled,
                 )
             } ?: contextLoader.load(
                 DurableSelectedContextRequest(
                     conversationId = request.conversationId,
                     anchorMessageId = request.parentId,
                     includeStoredTranscriptions =
-                        request.context.imageTranscriptionEnabled,
+                        request.imageTranscriptionEnabled,
                 ),
             ).messages
 
             GenerationApiPath(
-                messages = request.context.withCompactPlan(currentPath),
+                messages = request.context.planInput.withCompactPlan(currentPath),
                 providerConfig = ProviderConfig(
                     apiKey = config.apiKey,
                     modelId = config.modelId,

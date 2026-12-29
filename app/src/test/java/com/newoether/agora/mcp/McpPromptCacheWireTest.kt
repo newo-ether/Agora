@@ -1,5 +1,6 @@
 package com.newoether.agora.mcp
 
+import com.newoether.agora.tool.McpAccess
 import com.newoether.agora.api.LlmProvider
 import com.newoether.agora.api.OAuthTokenSource
 import com.newoether.agora.api.ProviderConfig
@@ -21,7 +22,6 @@ import com.newoether.agora.tool.ToolExecutionResult
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.util.CloudDebugLog
-import com.newoether.agora.viewmodel.GenerationContext
 import com.sun.net.httpserver.HttpServer
 import io.mockk.Runs
 import io.mockk.every
@@ -55,7 +55,7 @@ import java.util.concurrent.TimeUnit
 /** Captures production requests; the registry is the only mocked discovery boundary. */
 class McpPromptCacheWireTest {
     private val registry = mockk<McpRegistry>()
-    private val context = mockk<GenerationContext>(relaxed = true)
+    private val context = mockk<McpAccess>(relaxed = true)
     private val mcp = McpToolProvider(registry)
     private var catalog = emptyList<McpToolDescriptor>()
     private var directory = EMPTY_DIRECTORY

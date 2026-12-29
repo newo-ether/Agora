@@ -48,7 +48,7 @@ class GenerationApiPathBuilderTest {
                 parentId = model.id,
                 conversationId = "conversation",
                 config = generationConfig().copy(anthropicCacheEnabled = false, anthropicCacheTtl = "5m"),
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 loadedMessages = listOf(message("old", null, 0), compact, user, model),
             ),
         )
@@ -75,12 +75,12 @@ class GenerationApiPathBuilderTest {
             conversations = repository,
             generationErrorFormatter = { it },
             toolDefinitions = object : GenerationToolDefinitionSource {
-                override fun definitions(context: GenerationContext): List<ToolDefinition> {
+                override fun definitions(context: ToolAdmission): List<ToolDefinition> {
                     fullDefinitionReads++
                     error("Low Context Mode must not read the full tool set")
                 }
 
-                override fun minimalDefinitions(context: GenerationContext): List<ToolDefinition> =
+                override fun minimalDefinitions(context: ToolAdmission): List<ToolDefinition> =
                     listOf(minimal)
             },
         )
@@ -95,7 +95,7 @@ class GenerationApiPathBuilderTest {
                 parentId = user.id,
                 conversationId = "conversation",
                 config = config,
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 loadedMessages = listOf(user),
             ),
         )
@@ -123,7 +123,7 @@ class GenerationApiPathBuilderTest {
                     parentId = user.id,
                     conversationId = "conversation",
                     config = config,
-                    context = GenerationContext(),
+                    context = ToolAdmission(),
                     loadedMessages = listOf(user),
                 ),
             ).providerConfig.includeAssistantReasoning
@@ -156,7 +156,7 @@ class GenerationApiPathBuilderTest {
                 parentId = user.id,
                 conversationId = "conversation",
                 config = config,
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 loadedMessages = listOf(user),
             ),
         )
@@ -199,7 +199,7 @@ class GenerationApiPathBuilderTest {
                     parentId = latest.id,
                     conversationId = "conversation",
                     config = generationConfig(),
-                    context = GenerationContext(),
+                    context = ToolAdmission(),
                     loadedMessages = listOf(old, successful, middle, invalid, latest),
                 ),
             )
@@ -233,7 +233,7 @@ class GenerationApiPathBuilderTest {
                 parentId = latest.id,
                 conversationId = "conversation",
                 config = generationConfig(),
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 loadedMessages = listOf(old, compact, latest),
             ),
         )
@@ -263,7 +263,7 @@ class GenerationApiPathBuilderTest {
                 parentId = placeholder.parentId,
                 conversationId = "conversation",
                 config = generationConfig(),
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 loadedMessages = listOf(oldUser, stoppedModel, queuedUser, placeholder),
             ),
         )
@@ -336,7 +336,7 @@ class GenerationApiPathBuilderTest {
                 parentId = placeholder.parentId,
                 conversationId = "conversation",
                 config = generationConfig(),
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 loadedMessages = listOf(oldUser, failedModel, followUp, placeholder),
             ),
         )
@@ -390,7 +390,7 @@ class GenerationApiPathBuilderTest {
                 parentId = model.id,
                 conversationId = "conversation",
                 config = generationConfig(),
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 loadedMessages = listOf(old, failed, user, model),
             ),
         )
@@ -426,7 +426,7 @@ class GenerationApiPathBuilderTest {
                 parentId = "user",
                 conversationId = "conversation",
                 config = generationConfig(),
-                context = GenerationContext(),
+                context = ToolAdmission(),
             ),
         )
 
@@ -454,7 +454,7 @@ class GenerationApiPathBuilderTest {
                 parentId = message.id,
                 conversationId = "conversation",
                 config = generationConfig("OpenAI Compatible").copy(promptCacheKeyEnabled = true),
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 loadedMessages = listOf(message),
             ),
         )
@@ -463,7 +463,7 @@ class GenerationApiPathBuilderTest {
                 parentId = message.id,
                 conversationId = "conversation",
                 config = generationConfig("OpenAI Compatible"),
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 loadedMessages = listOf(message),
             ),
         )
@@ -476,7 +476,7 @@ class GenerationApiPathBuilderTest {
                 parentId = message.id,
                 conversationId = id,
                 config = generationConfig(provider),
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 loadedMessages = listOf(message),
             ),
         ).providerConfig.sessionId
@@ -505,7 +505,8 @@ class GenerationApiPathBuilderTest {
         val path = builder.build(GenerationApiPathRequest(
             parentId = user.id, conversationId = "conversation",
             config = generationConfig().copy(modelId = "OpenAI:claude-sonnet-4-5"),
-            context = GenerationContext(imageTranscriptionEnabled = true),
+            context = ToolAdmission(),
+                imageTranscriptionEnabled = true,
             loadedMessages = listOf(user),
         ))
         assertTrue(path.providerConfig.includeImages)

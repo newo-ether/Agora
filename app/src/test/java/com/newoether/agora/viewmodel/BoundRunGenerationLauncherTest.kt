@@ -31,7 +31,7 @@ class BoundRunGenerationLauncherTest {
     @Test
     fun launchesOnePassWithLoadedKeyAndIdentifiedRuntimeCallbacks() = runBlocking {
         val fixture = Fixture()
-        var generationJob: Job? = null
+        val generationJob = slot<Job>()
         val callbacks = slot<GenerationCallbacks>()
         coEvery {
             fixture.manager.generate(
@@ -44,16 +44,15 @@ class BoundRunGenerationLauncherTest {
                 ownerToken = fixture.uiToken,
                 config = fixture.config,
                 ctx = fixture.generationContext,
+                imageTranscription = fixture.snapshot.transcription,
+                managedExternally = false,
                 providerInstances = fixture.snapshot.providerInstances,
-                generationJob = any(),
+                generationJob = capture(generationJob),
                 callbacks = capture(callbacks),
                 streamScope = fixture.state.streamScope,
                 requestTrace = any(),
             )
-        } coAnswers {
-            generationJob = arg(10)
-            GenerationExecutionResult()
-        }
+        } returns GenerationExecutionResult()
         mockDebugLog()
         try {
             fixture.launcher.launch(fixture.request, fixture.state)
@@ -62,7 +61,7 @@ class BoundRunGenerationLauncherTest {
             unmockkObject(DebugLog, CloudDebugLog)
         }
 
-        assertSame(currentCoroutineContext()[Job], generationJob)
+        assertSame(currentCoroutineContext()[Job], generationJob.captured)
         coVerify(exactly = 1) {
             fixture.compactController.automaticNeeded(
                 conversationId = "conversation",
@@ -85,7 +84,7 @@ class BoundRunGenerationLauncherTest {
             coEvery {
                 fixture.manager.generate(
                     any(), any(), any(), any(), any(), any(), any(),
-                    any(), any(), any(), any(), capture(callbacks), any(), any(),
+                    any(), any(), any(), any(), any(), any(), capture(callbacks), any(), any(),
                 )
             } returns GenerationExecutionResult()
             mockDebugLog()
@@ -110,16 +109,16 @@ class BoundRunGenerationLauncherTest {
         coEvery {
             fixture.compactController.automaticNeeded(any(), any(), any())
         } returns true
+        val callbacks = slot<GenerationCallbacks>()
         coEvery {
             fixture.manager.generate(
                 any(), any(), any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any(), capture(callbacks), any(), any(),
             )
         } coAnswers {
-            val callbacks = arg<GenerationCallbacks>(11)
             assertEquals(
                 ToolRoundBoundaryDecision.CompleteForFollowUp,
-                callbacks.onToolRoundPersisted(),
+                callbacks.captured.onToolRoundPersisted(),
             )
             GenerationExecutionResult(
                 followUpParentMessageId = "result-boundary",
@@ -154,6 +153,8 @@ class BoundRunGenerationLauncherTest {
                 ownerToken = any(),
                 config = any(),
                 ctx = any(),
+                imageTranscription = any(),
+                managedExternally = any(),
                 providerInstances = any(),
                 generationJob = any(),
                 callbacks = any(),
@@ -197,6 +198,8 @@ class BoundRunGenerationLauncherTest {
                 ownerToken = any(),
                 config = any(),
                 ctx = any(),
+                imageTranscription = any(),
+                managedExternally = any(),
                 providerInstances = any(),
                 generationJob = any(),
                 callbacks = any(),
@@ -214,7 +217,7 @@ class BoundRunGenerationLauncherTest {
         coEvery {
             fixture.manager.generate(
                 any(), any(), any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any(), any(), any(), any(),
             )
         } throws
             CancellationException("stop")

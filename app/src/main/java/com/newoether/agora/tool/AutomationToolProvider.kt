@@ -11,7 +11,6 @@ import com.newoether.agora.automation.TaskManager
 import com.newoether.agora.data.SystemPromptEntry
 import com.newoether.agora.data.local.LoopEntity
 import com.newoether.agora.data.local.TaskEntity
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -37,9 +36,9 @@ class AutomationToolProvider(
     /** Saved system prompts, read per call so a task can pin the prompt the user just added. */
     private val savedSystemPrompts: suspend () -> List<SystemPromptEntry> = { emptyList() },
     private val isCurrentlyEnabled: suspend () -> Boolean = { true },
-) : ToolProvider {
+) : ScopedToolProvider<AutomationAccess>(ToolProjection.automation) {
 
-    override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
+    override fun definitions(ctx: AutomationAccess): List<ToolDefinition> {
         if (!ctx.automationToolsEnabled) return emptyList()
         return listOf(
             ToolDefinition(
@@ -103,7 +102,7 @@ class AutomationToolProvider(
 
     override fun handles(name: String): Boolean = BuiltInToolNames.canonical(name) in TOOL_NAMES
 
-    override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String {
+    override suspend fun execute(name: String, arguments: String, ctx: AutomationAccess): String {
         if (!ctx.automationToolsEnabled || !isCurrentlyEnabled()) {
             return error("Automation tools are disabled")
         }
@@ -187,7 +186,7 @@ class AutomationToolProvider(
         }
     }
 
-    private suspend fun startLoop(args: JsonObject, ctx: GenerationContext): String {
+    private suspend fun startLoop(args: JsonObject, ctx: AutomationAccess): String {
         val conversationId = ctx.conversationId?.takeIf { it.isNotBlank() }
             ?: return error("loop_start requires a current conversation")
         val intervalSeconds = args.long("interval_seconds")
@@ -225,7 +224,7 @@ class AutomationToolProvider(
         }
     }
 
-    private suspend fun stopLoop(ctx: GenerationContext): String {
+    private suspend fun stopLoop(ctx: AutomationAccess): String {
         val conversationId = ctx.conversationId?.takeIf { it.isNotBlank() }
             ?: return error("loop_stop requires a current conversation")
 

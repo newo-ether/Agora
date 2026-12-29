@@ -32,7 +32,7 @@ class PhoneGenerationAdmissionTest {
         assertFalse(admission.isCompleted)
         configuration.value = PhoneUseSettings(enabled = true, mode = "shizuku", allowAutomation = true)
         loaded.complete(Unit)
-        val frozen = admission.await().context
+        val frozen = admission.await().context.phone
         assertTrue(frozen.phoneEnabled)
         assertTrue(frozen.phoneReady)
         assertTrue(frozen.automationCaller)
@@ -42,7 +42,7 @@ class PhoneGenerationAdmissionTest {
         configuration.value = PhoneUseSettings()
         assertEquals(11, phoneDefinitions(frozen).size)
         coEvery { fixture.settings.awaitInitialLoad() } returns Unit
-        assertTrue(phoneDefinitions(fixture.builder.captureAdmissionSnapshot("conversation", "next", fixture.modelId).context).isEmpty())
+        assertTrue(phoneDefinitions(fixture.builder.captureAdmissionSnapshot("conversation", "next", fixture.modelId).context.phone).isEmpty())
     }
 
     @Test fun automationRequiresOptInAndReadinessIsCapturedWithoutProbingForDisabledGroup() = runTest {
@@ -56,13 +56,13 @@ class PhoneGenerationAdmissionTest {
         configuration.value = PhoneUseSettings(enabled = true)
         val interactive = fixture.builder.captureAdmissionSnapshot("conversation", "interactive", fixture.modelId)
         val task = fixture.builder.captureAdmissionSnapshot("conversation", "task", fixture.modelId, automationCaller = true)
-        assertEquals(11, phoneDefinitions(interactive.context).size)
+        assertEquals(11, phoneDefinitions(interactive.context.phone).size)
         assertEquals(1, probes)
-        assertFalse(interactive.automaticCompact.generationContext.phoneEnabled)
-        assertTrue(phoneDefinitions(task.context).isEmpty())
+        assertFalse(interactive.automaticCompact.generationContext.phone.phoneEnabled)
+        assertTrue(phoneDefinitions(task.context.phone).isEmpty())
         configuration.value = configuration.value.copy(allowAutomation = true)
         val optedIn = fixture.builder.captureAdmissionSnapshot("conversation", "loop", fixture.modelId, automationCaller = true)
-        assertEquals(11, phoneDefinitions(optedIn.context).size)
+        assertEquals(11, phoneDefinitions(optedIn.context.phone).size)
         assertEquals(2, probes)
     }
 }

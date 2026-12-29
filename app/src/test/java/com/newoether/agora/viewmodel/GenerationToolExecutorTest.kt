@@ -1,5 +1,10 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.tool.AskUserGrant
+import com.newoether.agora.tool.MemoryAccess
+import com.newoether.agora.tool.WebSearchAccess
+import com.newoether.agora.tool.ScopedToolProvider
+import com.newoether.agora.tool.ToolProjection
 import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.api.ToolFunction
 import com.newoether.agora.api.ToolParameters
@@ -10,7 +15,6 @@ import com.newoether.agora.tool.AskUserToolProvider
 import com.newoether.agora.tool.SessionToolGroup
 import com.newoether.agora.tool.ToolExecutionEvent
 import com.newoether.agora.tool.ToolExecutionResult
-import com.newoether.agora.tool.ToolProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -48,7 +52,7 @@ class GenerationToolExecutorTest {
         )
         val plan = SessionToolGroup.TODO
         for (todo in listOf(true, false)) for (goal in listOf(true, false)) {
-            val context = GenerationContext(conversationId = "c", todoEnabled = todo, goalEnabled = goal)
+            val context = ToolAdmission(conversationId = "c", plans = PlanAccess(todoEnabled = todo, goalEnabled = goal))
             val expected = buildList {
                 if (todo) addAll(listOf("todo_read", "todo_update"))
                 if (goal) addAll(listOf("goal_read", "goal_update"))
@@ -185,7 +189,7 @@ class GenerationToolExecutorTest {
                 callId = "call-1",
                 name = "known_tool",
                 arguments = "{}",
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 authorizedToolNames = setOf("known_tool"),
             ),
             onEvent = events::add,
@@ -209,7 +213,7 @@ class GenerationToolExecutorTest {
                 callId = "call-invalid",
                 name = "known_tool",
                 arguments = "{",
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 authorizedToolNames = setOf("known_tool"),
             ),
             onEvent = {},
@@ -233,7 +237,7 @@ class GenerationToolExecutorTest {
                 callId = "call-disabled",
                 name = "known_tool",
                 arguments = "{}",
-                context = GenerationContext(),
+                context = ToolAdmission(),
                 authorizedToolNames = emptySet(),
             ),
             onEvent = {},
@@ -263,7 +267,7 @@ class GenerationToolExecutorTest {
                     callId = "ask-timeout",
                     name = "ask_user",
                     arguments = """{"question":"Choose?","options":["A"]}""",
-                    context = GenerationContext(askUserEnabled = true, askUserTimeoutMinutes = 1, toolTimeoutMs = 25L),
+                    context = ToolAdmission(ask = AskUserGrant(askUserEnabled = true, askUserTimeoutMinutes = 1), toolTimeoutMs = 25L),
                     authorizedToolNames = setOf("ask_user"),
                 ),
                 onEvent = events::add,
@@ -303,7 +307,7 @@ class GenerationToolExecutorTest {
                     callId = "ask-cancelled",
                     name = "ask_user",
                     arguments = """{"questions":[{"question":"First?"},{"question":"Second?"}]}""",
-                    context = GenerationContext(askUserEnabled = true, askUserTimeoutMinutes = 1, toolTimeoutMs = 25L),
+                    context = ToolAdmission(ask = AskUserGrant(askUserEnabled = true, askUserTimeoutMinutes = 1), toolTimeoutMs = 25L),
                     authorizedToolNames = setOf("ask_user"),
                 ),
                 onEvent = events::add,
@@ -339,13 +343,13 @@ class GenerationToolExecutorTest {
 
     @Test
     fun `tool timeout is a recoverable identified result`() = runTest {
-        val provider = object : ToolProvider {
-            override fun definitions(ctx: GenerationContext): List<ToolDefinition> = emptyList()
+        val provider = object : ScopedToolProvider<RunEffectIdentity?>(ToolProjection.identity) {
+            override fun definitions(ctx: RunEffectIdentity?): List<ToolDefinition> = emptyList()
 
             override suspend fun execute(
                 name: String,
                 arguments: String,
-                ctx: GenerationContext,
+                ctx: RunEffectIdentity?,
             ): String = awaitCancellation()
 
             override fun handles(name: String): Boolean = true
@@ -358,7 +362,7 @@ class GenerationToolExecutorTest {
                 callId = "call-timeout",
                 name = "blocking_tool",
                 arguments = "{}",
-                context = GenerationContext(toolTimeoutMs = 25L),
+                context = ToolAdmission(toolTimeoutMs = 25L),
                 authorizedToolNames = setOf("blocking_tool"),
             ),
             onEvent = {},
@@ -372,13 +376,13 @@ class GenerationToolExecutorTest {
 
     private suspend fun assertActiveToolStopRelease(persistenceFirst: Boolean) {
         val started = CompletableDeferred<Unit>()
-        val provider = object : ToolProvider {
-            override fun definitions(ctx: GenerationContext): List<ToolDefinition> = emptyList()
+        val provider = object : ScopedToolProvider<RunEffectIdentity?>(ToolProjection.identity) {
+            override fun definitions(ctx: RunEffectIdentity?): List<ToolDefinition> = emptyList()
 
             override suspend fun execute(
                 name: String,
                 arguments: String,
-                ctx: GenerationContext,
+                ctx: RunEffectIdentity?,
             ): String {
                 started.complete(Unit)
                 return awaitCancellation()
@@ -400,7 +404,7 @@ class GenerationToolExecutorTest {
                             callId = "active-call",
                             name = "blocking_tool",
                             arguments = "{}",
-                            context = GenerationContext(toolTimeoutMs = 60_000L),
+                            context = ToolAdmission(toolTimeoutMs = 60_000L),
                             authorizedToolNames = setOf("blocking_tool"),
                         ),
                         onEvent = {},
@@ -449,7 +453,7 @@ class GenerationToolExecutorTest {
     fun `a disabled tool group leaves the request and is refused on execution`() = runTest {
         val controller = AskUserController()
         val executor = GenerationToolExecutor.forTest(listOf(AskUserToolProvider(controller)))
-        val enabledContext = GenerationContext(askUserEnabled = true)
+        val enabledContext = ToolAdmission(ask = AskUserGrant(askUserEnabled = true))
         assertTrue(executor.definitions(enabledContext).any { it.function.name == "ask_user" })
 
         val disabledContext = enabledContext.copy(
@@ -485,7 +489,7 @@ class GenerationToolExecutorTest {
         )
         val catalog = SessionToolCatalog.build(
             modelId = "openai:gpt-5",
-            context = GenerationContext(webSearchEnabled = false),
+            context = ToolAdmission(web = WebSearchAccess(webSearchEnabled = false)),
             definitionsByGroup = mapOf(SessionToolGroup.WEB to listOf(definition)),
         )
 
@@ -505,8 +509,8 @@ class GenerationToolExecutorTest {
         )
         val disabled = SessionToolCatalog.build(
             modelId = "openai:gpt-5",
-            context = GenerationContext(
-                accessSavedMemories = true,
+            context = ToolAdmission(
+                memory = MemoryAccess(accessSavedMemories = true),
                 disabledToolGroups = setOf(SessionToolGroup.MEMORY.id),
             ),
             definitionsByGroup = mapOf(SessionToolGroup.MEMORY to listOf(memoryRead)),
@@ -533,7 +537,7 @@ class GenerationToolExecutorTest {
         val modelId = "${com.newoether.agora.util.Constants.PROVIDER_ANTHROPIC}:claude-opus-5-5"
         val catalog = SessionToolCatalog.build(
             modelId = modelId,
-            context = GenerationContext(accessSavedMemories = true),
+            context = ToolAdmission(memory = MemoryAccess(accessSavedMemories = true)),
             definitionsByGroup = byGroup,
         )
         val indicator = com.newoether.agora.api.util.ContextTokenEstimator.forModel(modelId)
@@ -554,15 +558,15 @@ class GenerationToolExecutorTest {
             ),
         )
         // Conversation turned Web off; the global switch is on, so the probe still lists it.
-        val context = GenerationContext(
-            webSearchEnabled = false,
+        val context = ToolAdmission(
+            web = WebSearchAccess(webSearchEnabled = false),
             disabledToolGroups = setOf(SessionToolGroup.WEB.id, "retired_group"),
         )
         val catalog = SessionToolCatalog.build(
             modelId = "openai:gpt-5",
             context = context,
             definitionsByGroup = mapOf(SessionToolGroup.WEB to listOf(definition)),
-            probe = context.copy(webSearchEnabled = true),
+            probe = context.copy(web = WebSearchAccess(webSearchEnabled = true)),
         )
         val web = catalog.groups.first { it.group == SessionToolGroup.WEB }
         assertNull(web.unavailable)
@@ -574,8 +578,8 @@ class GenerationToolExecutorTest {
 
         val on = SessionToolCatalog.build(
             modelId = "openai:gpt-5",
-            context = GenerationContext(
-                webSearchEnabled = true,
+            context = ToolAdmission(
+                web = WebSearchAccess(webSearchEnabled = true),
                 disabledToolGroups = setOf(SessionToolGroup.WEB.id),
             ),
             definitionsByGroup = mapOf(SessionToolGroup.WEB to listOf(definition)),
@@ -601,7 +605,7 @@ class GenerationToolExecutorTest {
         )
         val catalog = SessionToolCatalog.build(
             modelId = "openai:gpt-5",
-            context = GenerationContext(webSearchEnabled = true, accessSavedMemories = true),
+            context = ToolAdmission(web = WebSearchAccess(webSearchEnabled = true), memory = MemoryAccess(accessSavedMemories = true)),
             definitionsByGroup = mapOf(
                 SessionToolGroup.WEB to listOf(web),
                 SessionToolGroup.MEMORY to listOf(memory),
@@ -631,8 +635,8 @@ class GenerationToolExecutorTest {
         )
         val unavailable = SessionToolCatalog.build(
             modelId = "openai:gpt-5",
-            context = GenerationContext(
-                todoEnabled = false,
+            context = ToolAdmission(
+                plans = PlanAccess(todoEnabled = false),
                 disabledToolGroups = setOf("mcp", SessionToolGroup.MEMORY.id, "retired_group"),
             ),
             definitionsByGroup = mapOf(SessionToolGroup.TODO to listOf(todo)),
@@ -644,8 +648,8 @@ class GenerationToolExecutorTest {
 
         val switchable = SessionToolCatalog.build(
             modelId = "openai:gpt-5",
-            context = GenerationContext(
-                todoEnabled = true,
+            context = ToolAdmission(
+                plans = PlanAccess(todoEnabled = true),
                 disabledToolGroups = setOf("retired_group"),
             ),
             definitionsByGroup = mapOf(SessionToolGroup.TODO to listOf(todo)),
@@ -654,15 +658,15 @@ class GenerationToolExecutorTest {
         assertEquals(setOf("retired_group"), switchable.disabledIds(setOf(SessionToolGroup.TODO)))
     }
 
-    private class FakeToolProvider : ToolProvider {
+    private class FakeToolProvider : ScopedToolProvider<RunEffectIdentity?>(ToolProjection.identity) {
         var executionCount = 0
 
-        override fun definitions(ctx: GenerationContext): List<ToolDefinition> = emptyList()
+        override fun definitions(ctx: RunEffectIdentity?): List<ToolDefinition> = emptyList()
 
         override suspend fun execute(
             name: String,
             arguments: String,
-            ctx: GenerationContext,
+            ctx: RunEffectIdentity?,
         ): String {
             executionCount++
             return "done"

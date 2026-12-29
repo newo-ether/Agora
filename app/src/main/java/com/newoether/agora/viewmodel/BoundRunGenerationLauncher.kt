@@ -105,6 +105,8 @@ internal class BoundRunGenerationLauncher(
                 ownerToken = request.uiToken,
                 config = request.snapshot.config,
                 ctx = request.snapshot.context,
+                imageTranscription = request.snapshot.transcription,
+                managedExternally = request.snapshot.managedExternally,
                 providerInstances = request.snapshot.providerInstances,
                 generationJob = currentCoroutineContext()[Job],
                 callbacks = state.callbacksFor(request.uiToken, request.persistId).copy(
