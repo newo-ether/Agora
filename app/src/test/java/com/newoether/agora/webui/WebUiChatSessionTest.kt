@@ -1,5 +1,6 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.data.repository.ConversationDraftPersistence
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.ConversationSettingsTransferCoordinator
@@ -76,9 +77,10 @@ class WebUiChatSessionTest {
     private val videoConfigs = CopyOnWriteArrayList<com.newoether.agora.viewmodel.VideoSliceConfig>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private val phoneDrafts = mockk<ConversationDraftPersistence>(relaxUnitFun = true)
     private val conversations = mockk<ConversationRepository>(relaxed = true) {
-        every { observeConversation("a") } returns
-            flowOf(ChatConversation(id = "a", title = "Alpha", modelId = "conversation-model"))
+        every { drafts } returns phoneDrafts
+        every { observeConversation("a") } returns flowOf(ChatConversation(id = "a", title = "Alpha", modelId = "conversation-model"))
         every { observeMessageTopology(any()) } returns flowOf(emptyList())
         coEvery { getConversation(any()) } returns null
         coEvery { recoverConversationRuntime(any(), any()) } returns 0
@@ -91,9 +93,7 @@ class WebUiChatSessionTest {
         every { streamingMessage } returns MutableStateFlow(null)
         every { discardQueuedSend(any()) } just Runs
     }
-    private val registry = mockk<ConversationStateRegistry> {
-        every { getOrCreate(any()) } returns state
-    }
+    private val registry = mockk<ConversationStateRegistry> { every { getOrCreate(any()) } returns state }
     private val settings = webUiChatSessionSettings()
 
     /** Arguments of every send-target capture: owner, current id, New Chat mode, entry, model, workspace. */
@@ -202,10 +202,10 @@ class WebUiChatSessionTest {
         session.send("with file")
         withTimeout(TIMEOUT_MS) { while (prepared.isEmpty()) kotlinx.coroutines.delay(10) }
         assertEquals(listOf(attachment.localId), prepared.single().attachments.map { it.localId })
-        coVerify(exactly = 0) { conversations.updateDraft(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { phoneDrafts.updateDraft(any(), any(), any(), any(), any()) }
         scope.coroutineContext[Job]!!.cancelAndJoin()
         session.close()
-        coVerify { conversations.deleteUnreferencedDraftAttachmentFiles(match { files -> files.any { it.localPath == attachment.localPath } }) }
+        coVerify { phoneDrafts.deleteUnreferencedDraftAttachmentFiles(match { files -> files.any { it.localPath == attachment.localPath } }) }
         assertTrue(AttachmentFiles.deleteIfUnowned(File(attachment.localPath!!)))
     }
     @Test
@@ -419,7 +419,7 @@ class WebUiChatSessionTest {
         assertTrue(capture.workspace!!.sessionLocal)
         assertNull(capture.workspace.persisted)
         assertEquals("hello", prepared.single().text)
-        coVerify(exactly = 0) { conversations.updateDraft(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { phoneDrafts.updateDraft(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -485,7 +485,7 @@ class WebUiChatSessionTest {
         assertEquals("new draft", session.composerState.first { it.seq == 3L }.text)
         session.open(null, seq = 4L)
         assertEquals("new draft", session.composerState.first { it.seq == 4L }.text)
-        coVerify(exactly = 0) { conversations.updateDraft(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { phoneDrafts.updateDraft(any(), any(), any(), any(), any()) }
     }
     @Test
     fun newChatPublicationTransfersUnacceptedInputToTheCreatedOwner() = runBlocking {
@@ -513,7 +513,7 @@ class WebUiChatSessionTest {
         session.send("new choice", seq = 0L)
         withTimeout(TIMEOUT_MS) { while (captures.isEmpty()) kotlinx.coroutines.delay(10) }
         assertEquals("conversation-model", captures.single().modelId)
-        coVerify(exactly = 0) { conversations.upsertNewChatPersist(any(), any()) }
+        coVerify(exactly = 0) { phoneDrafts.upsertNewChatPersist(any(), any()) }
         val canonical = MutableStateFlow<ChatConversation?>(ChatConversation("a", "Alpha", modelId = "conversation-model"))
         val dao = mockk<ChatDao>()
         conversations.stubOpenRecovery(dao)
@@ -545,7 +545,7 @@ class WebUiChatSessionTest {
         session.settingCommand(WebSyncCommand("setting", setting = "webSearchEnabled", enabled = true, actionId = 2))
         assertEquals(false, captures.single().workspace!!.conversationSettings!!.webSearchEnabled)
         verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
-        coVerify(exactly = 0) { conversations.upsertNewChatPersist(any(), any()) }
+        coVerify(exactly = 0) { phoneDrafts.upsertNewChatPersist(any(), any()) }
         session.open("a", 1)
         withTimeout(TIMEOUT_MS) { session.composerState.first { it.conversationId == "a" && it.controls != null } }
         assertTrue(session.composerState.first().controls!!.webSearchEnabled)

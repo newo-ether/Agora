@@ -139,10 +139,10 @@ internal class WebUiChatSession(
         currentConversationId = openId,
         scope = scope,
     )
-    private val draftPersistence = SessionDraftPersistence(conversations)
+    private val draftPersistence = SessionDraftPersistence(conversations.drafts::deleteUnreferencedDraftAttachmentFiles)
     private val drafts = ComposerDraftController(
         persistence = draftPersistence,
-        conversations = conversations,
+        releaseAttachments = conversations.drafts::deleteUnreferencedDraftAttachmentFiles,
         hydrateAttachment = attachmentProcessor::hydrateDraftAttachment,
     )
     private val composers = ConversationComposerController(

@@ -42,7 +42,7 @@ class StandardGenerationContinuationLauncherTest {
         val persistedModels = mutableListOf<String?>()
         val requests = mutableListOf<BoundRunGenerationRequest>()
         coEvery { conversations.getMessage(parent.id) } returns parent
-        coEvery { conversations.restoreBranchSelections("conversation") } returns emptyMap()
+        coEvery { conversations.branchSelections.restoreBranchSelections("conversation") } returns emptyMap()
         coEvery {
             conversations.createRunWithMessages(any(), any(), any(), any(), any(), any())
         } answers {
@@ -89,7 +89,7 @@ class StandardGenerationContinuationLauncherTest {
             timestamp = 100L, runId = "origin-run", runSequence = 0,
         )
         coEvery { conversations.getMessage(parent.id) } returns parent
-        coEvery { conversations.restoreBranchSelections("conversation") } returns emptyMap()
+        coEvery { conversations.branchSelections.restoreBranchSelections("conversation") } returns emptyMap()
         coEvery {
             conversations.createRunWithMessages(any(), any(), any(), any(), any(), any())
         } answers { RunGraphCommit(arg(1), arg(2), emptyMap()) }
@@ -153,7 +153,7 @@ class StandardGenerationContinuationLauncherTest {
 
         coEvery { conversations.getMessage(parent.id) } returns parent
         coEvery {
-            conversations.restoreBranchSelections("conversation")
+            conversations.branchSelections.restoreBranchSelections("conversation")
         } returns emptyMap()
         coEvery {
             conversations.createRunWithMessages(
@@ -233,7 +233,7 @@ class StandardGenerationContinuationLauncherTest {
             runSequence = 0,
         )
         coEvery { conversations.getMessage(parent.id) } returns parent
-        coEvery { conversations.restoreBranchSelections("conversation") } returns emptyMap()
+        coEvery { conversations.branchSelections.restoreBranchSelections("conversation") } returns emptyMap()
         coEvery {
             conversations.createRunWithMessages(any(), any(), any(), any(), any(), any())
         } coAnswers {
@@ -302,7 +302,7 @@ class StandardGenerationContinuationLauncherTest {
         )
         coEvery { conversations.getMessage(parent.id) } returns parent
         coEvery {
-            conversations.restoreBranchSelections("conversation")
+            conversations.branchSelections.restoreBranchSelections("conversation")
         } returns mapOf(parent.id to "queued-user")
 
         val launcher = StandardGenerationContinuationLauncher(
@@ -395,7 +395,7 @@ class StandardGenerationContinuationLauncherTest {
         val launched = CompletableDeferred<Unit>()
         coEvery { conversations.getMessage(parent.id) } returns parent
         coEvery { conversations.getMessage(target.id) } returns target
-        coEvery { conversations.restoreBranchSelections("conversation") } returns selected
+        coEvery { conversations.branchSelections.restoreBranchSelections("conversation") } returns selected
         coEvery {
             conversations.beginRecompactContextCompact(
                 replacementRun = capture(replacementRun),
@@ -599,7 +599,7 @@ class StandardGenerationContinuationLauncherTest {
             runSequence = 0,
         )
         coEvery { conversations.getMessage(any()) } returnsMany listOf(parent, terminal)
-        coEvery { conversations.restoreBranchSelections("conversation") } returns emptyMap()
+        coEvery { conversations.branchSelections.restoreBranchSelections("conversation") } returns emptyMap()
         coEvery {
             conversations.createRunWithMessages(
                 run = any(),

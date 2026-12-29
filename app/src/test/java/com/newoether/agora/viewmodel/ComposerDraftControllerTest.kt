@@ -1,6 +1,6 @@
 package com.newoether.agora.viewmodel
 
-import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.ConversationDraftPersistence
 import com.newoether.agora.model.AttachmentImportState
 import com.newoether.agora.model.ImageArtifact
 import com.newoether.agora.model.SelectedAttachment
@@ -25,7 +25,7 @@ import org.junit.Test
 class ComposerDraftControllerTest {
     @Test
     fun `load and persist keep one revision checked durable projection`() = runTest {
-        val repository = mockk<ConversationRepository>()
+        val repository = mockk<ConversationDraftPersistence>()
         val oldAttachment = attachment("old")
         val newAttachment = attachment("new")
         coEvery { repository.getComposerDraft(CONVERSATION_ID) } returns chat(
@@ -34,7 +34,7 @@ class ComposerDraftControllerTest {
         )
         coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } returns Unit
         coEvery { repository.deleteUnreferencedDraftAttachmentFiles(any()) } returns Unit
-        val controller = ComposerDraftController(repository)
+        val controller = roomDraftController(repository)
 
         val loaded = controller.load(CONVERSATION_ID)
         val persisted = controller.persist(
@@ -61,14 +61,14 @@ class ComposerDraftControllerTest {
 
     @Test
     fun `cache eviction reloads durable state without writing or reclaiming`() = runTest {
-        val repository = mockk<ConversationRepository>()
+        val repository = mockk<ConversationDraftPersistence>()
         coEvery { repository.getComposerDraft(CONVERSATION_ID) } returnsMany listOf(
             chat(text = "initial"),
             chat(text = "external"),
         )
         coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } returns Unit
         coEvery { repository.deleteUnreferencedDraftAttachmentFiles(any()) } returns Unit
-        val controller = ComposerDraftController(repository)
+        val controller = roomDraftController(repository)
         val loaded = controller.load(CONVERSATION_ID)
         val persisted = controller.persist(
             conversationId = CONVERSATION_ID,
@@ -89,7 +89,7 @@ class ComposerDraftControllerTest {
 
     @Test
     fun `private clipboard image ownership survives draft persistence and restore`() = runTest {
-        val repository = mockk<ConversationRepository>()
+        val repository = mockk<ConversationDraftPersistence>()
         val privatePath = "/private/clipboard.img"
         val attachment = SelectedAttachment(
             localId = "clipboard",
@@ -103,7 +103,7 @@ class ComposerDraftControllerTest {
             chat(attachments = listOf(attachment)),
         )
         coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } returns Unit
-        val writer = ComposerDraftController(repository)
+        val writer = roomDraftController(repository)
         val loaded = writer.load(CONVERSATION_ID)
 
         val persisted = writer.persist(
@@ -112,7 +112,7 @@ class ComposerDraftControllerTest {
             text = "clipboard image",
             attachments = listOf(attachment),
         )
-        val restored = ComposerDraftController(repository).load(CONVERSATION_ID)
+        val restored = roomDraftController(repository).load(CONVERSATION_ID)
 
         assertTrue(persisted.succeeded)
         assertEquals(listOf(attachment), restored.attachments)
@@ -132,12 +132,12 @@ class ComposerDraftControllerTest {
     @Test
     fun `stale revision cannot overwrite newer snapshot and only reclaims explicit removals`() =
         runTest {
-            val repository = mockk<ConversationRepository>()
+            val repository = mockk<ConversationDraftPersistence>()
             val explicitlyRemoved = attachment("removed")
             coEvery { repository.getComposerDraft(CONVERSATION_ID) } returns chat()
             coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } returns Unit
             coEvery { repository.deleteUnreferencedDraftAttachmentFiles(any()) } returns Unit
-            val controller = ComposerDraftController(repository)
+            val controller = roomDraftController(repository)
             val loaded = controller.load(CONVERSATION_ID)
             val accepted = controller.persist(
                 conversationId = CONVERSATION_ID,
@@ -167,13 +167,13 @@ class ComposerDraftControllerTest {
     @Test
     fun `accepted clear advances revision after durable write and returns prior attachments`() =
         runTest {
-            val repository = mockk<ConversationRepository>()
+            val repository = mockk<ConversationDraftPersistence>()
             val attachment = attachment("accepted")
             coEvery { repository.getComposerDraft(CONVERSATION_ID) } returns
                 chat("pending", listOf(attachment))
             coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } returns Unit
             coEvery { repository.deleteUnreferencedDraftAttachmentFiles(any()) } returns Unit
-            val controller = ComposerDraftController(repository)
+            val controller = roomDraftController(repository)
             controller.load(CONVERSATION_ID)
 
             val cleared = controller.clearAccepted(CONVERSATION_ID)
@@ -202,7 +202,7 @@ class ComposerDraftControllerTest {
     @Test
     fun `legacy attachments without import state are upgraded instead of silently ready`() =
         runTest {
-            val repository = mockk<ConversationRepository>()
+            val repository = mockk<ConversationDraftPersistence>()
             val raw = """[
                 {"localId":"image","uri":"content://legacy/image","type":"image"},
                 {"localId":"video","uri":"content://legacy/video","type":"video","localPath":"/private/video"},
@@ -215,7 +215,7 @@ class ComposerDraftControllerTest {
             )
             coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } returns Unit
 
-            val loaded = ComposerDraftController(repository).load(CONVERSATION_ID)
+            val loaded = roomDraftController(repository).load(CONVERSATION_ID)
 
             assertEquals(1L, loaded.revision)
             assertEquals(
@@ -239,10 +239,10 @@ class ComposerDraftControllerTest {
 
     @Test
     fun `accepted clear preserves text persisted after the frozen revision`() = runTest {
-        val repository = mockk<ConversationRepository>()
+        val repository = mockk<ConversationDraftPersistence>()
         coEvery { repository.getComposerDraft(CONVERSATION_ID) } returns chat(text = "sent")
         coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } returns Unit
-        val controller = ComposerDraftController(repository)
+        val controller = roomDraftController(repository)
         val frozen = controller.load(CONVERSATION_ID)
         val edited = controller.persist(
             CONVERSATION_ID,
@@ -269,11 +269,11 @@ class ComposerDraftControllerTest {
 
     @Test
     fun `failed durable write preserves revision and does not reclaim attachments`() = runTest {
-        val repository = mockk<ConversationRepository>()
+        val repository = mockk<ConversationDraftPersistence>()
         val attachment = attachment("candidate")
         coEvery { repository.getComposerDraft(CONVERSATION_ID) } returns chat()
         coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } throws IllegalStateException("db")
-        val controller = ComposerDraftController(repository)
+        val controller = roomDraftController(repository)
         mockkObject(DebugLog)
         every { DebugLog.e(any(), any(), any()) } just Runs
 
@@ -307,14 +307,14 @@ class ComposerDraftControllerTest {
             imageArtifacts = listOf(ImageArtifact(path, "image/png", 321L, 17, 29)),
         )
         for (encodeDefaults in listOf(false, true)) {
-            val repository = mockk<ConversationRepository>()
+            val repository = mockk<ConversationDraftPersistence>()
             val raw = Json { this.encodeDefaults = encodeDefaults }.encodeToString(listOf(legacy))
             coEvery { repository.getComposerDraft(CONVERSATION_ID) } returns chat(text = "legacy").copy(
                 attachmentsJson = raw,
             )
             coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } returns Unit
             val visited = mutableListOf<SelectedAttachment>()
-            val controller = ComposerDraftController(repository, hydrateAttachment = {
+            val controller = roomDraftController(repository, hydrateAttachment = {
                 visited += it
                 measured
             })
@@ -333,13 +333,13 @@ class ComposerDraftControllerTest {
 
     @Test
     fun `unavailable restored draft is kept visible without reentering processing`() = runTest {
-        val repository = mockk<ConversationRepository>()
+        val repository = mockk<ConversationDraftPersistence>()
         val missing = SelectedAttachment(
             localId = "missing", uri = "", localPath = "", type = "image", unavailable = true,
         )
         coEvery { repository.getComposerDraft(CONVERSATION_ID) } returns chat(attachments = listOf(missing))
 
-        val loaded = ComposerDraftController(repository).load(CONVERSATION_ID)
+        val loaded = roomDraftController(repository).load(CONVERSATION_ID)
 
         assertEquals(listOf(missing), loaded.attachments)
         assertEquals(0L, loaded.revision)
@@ -349,11 +349,11 @@ class ComposerDraftControllerTest {
 
     @Test
     fun `selected draft hydration cancellation propagates before any metadata write`() = runTest {
-        val repository = mockk<ConversationRepository>()
+        val repository = mockk<ConversationDraftPersistence>()
         val pending = attachment("cancelled")
         coEvery { repository.getComposerDraft(CONVERSATION_ID) } returns chat(attachments = listOf(pending))
         val cancellation = CancellationException("selection changed")
-        val controller = ComposerDraftController(repository, hydrateAttachment = { throw cancellation })
+        val controller = roomDraftController(repository, hydrateAttachment = { throw cancellation })
 
         val failure = runCatching { controller.load(CONVERSATION_ID) }.exceptionOrNull()
 
@@ -364,12 +364,12 @@ class ComposerDraftControllerTest {
 
     @Test
     fun `selected draft metadata write cancellation does not report a completed load`() = runTest {
-        val repository = mockk<ConversationRepository>()
+        val repository = mockk<ConversationDraftPersistence>()
         val pending = attachment("cancelled")
         coEvery { repository.getComposerDraft(CONVERSATION_ID) } returns chat(attachments = listOf(pending))
         val cancellation = CancellationException("selection changed")
         coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } throws cancellation
-        val controller = ComposerDraftController(repository, hydrateAttachment = {
+        val controller = roomDraftController(repository, hydrateAttachment = {
             it.copy(unavailable = true)
         })
 

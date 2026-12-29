@@ -127,7 +127,7 @@ class ConversationBranchMutationServiceTest {
             events += "snapshot"
             listOf(remaining, offPathTail).map(::topology)
         }
-        coEvery { conversations.restoreBranchSelections("conversation") } coAnswers {
+        coEvery { conversations.branchSelections.restoreBranchSelections("conversation") } coAnswers {
             events += "selections"
             emptyMap()
         }
@@ -178,9 +178,9 @@ class ConversationBranchMutationServiceTest {
         coEvery { conversations.getMessageTopologySnapshot("conversation") } returns
             listOf(user, model).map(::topology)
         coEvery { conversations.getMessagesByIds(listOf("model")) } returns listOf(model)
-        coEvery { conversations.restoreBranchSelections("conversation") } returns
+        coEvery { conversations.branchSelections.restoreBranchSelections("conversation") } returns
             mapOf("user" to "model")
-        coEvery { conversations.restoreRunBranchSelections("conversation") } returns emptyMap()
+        coEvery { conversations.branchSelections.restoreRunBranchSelections("conversation") } returns emptyMap()
         coEvery {
             conversations.deleteMessageSubtree(
                 conversationId = "conversation",

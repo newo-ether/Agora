@@ -1,6 +1,7 @@
 package com.newoether.agora.data.repository
 
 import com.newoether.agora.data.ConversationSettings
+import com.newoether.agora.data.local.ConversationSettingsTransferDao
 import com.newoether.agora.data.local.ConversationSettingsImportTransferEntity
 import com.newoether.agora.data.local.ConversationSettingsTransferEntity
 import io.mockk.coEvery
@@ -217,7 +218,7 @@ class ConversationSettingsTransferCoordinatorTest {
     }
 
     private class Fixture {
-        val conversations = mockk<ConversationRepository>()
+        val conversations = mockk<ConversationSettingsTransferDao>()
         val settings = mockk<SettingsRepository>()
         val pending = linkedMapOf<String, ConversationSettingsTransferEntity>()
         var pendingImport: ConversationSettingsImportTransferEntity? = null
@@ -258,9 +259,9 @@ class ConversationSettingsTransferCoordinatorTest {
                 events += "delete-import:$transferId"
                 if (pendingImport?.transferId == transferId) {
                     pendingImport = null
-                    true
+                    1
                 } else {
-                    false
+                    0
                 }
             }
             coEvery { settings.setConversationSettingsAndAwait(any(), any()) } coAnswers {
@@ -271,7 +272,7 @@ class ConversationSettingsTransferCoordinatorTest {
             coEvery { conversations.deleteConversationSettingsTransfer(any()) } coAnswers {
                 val conversationId = firstArg<String>()
                 events += "delete:$conversationId"
-                pending.remove(conversationId) != null
+                if (pending.remove(conversationId) == null) 0 else 1
             }
         }
     }

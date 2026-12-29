@@ -49,14 +49,14 @@ class ConversationRepositoryOpenPathTest {
             dao, database = null, maintenanceDebtDao = debt,
             scheduleMaintenance = { events += "schedule" },
         )
-        repository.updateDraft(conversation.id, "", readyJson)
+        repository.drafts.updateDraft(conversation.id, "", readyJson)
         assertEquals(listOf("persist", "debt", "schedule"), events)
         events.clear()
-        repository.updateDraft(conversation.id, "typing", readyJson)
+        repository.drafts.updateDraft(conversation.id, "typing", readyJson)
         assertEquals(listOf("persist"), events)
         events.clear()
         coEvery { dao.updateDraft(conversation.id, any(), any(), any()) } throws IllegalStateException("write failed")
-        assertTrue(runCatching { repository.updateDraft(conversation.id, "", null) }.isFailure)
+        assertTrue(runCatching { repository.drafts.updateDraft(conversation.id, "", null) }.isFailure)
         assertTrue(events.isEmpty())
         coVerify(exactly = 1) { debt.enqueue(MaintenanceDebtEntity.KIND_ATTACHMENT_ORPHANS, stagedPath, any()) }
         coVerify(exactly = 0) { debt.enqueue(any(), readyPath, any()) }
@@ -78,9 +78,9 @@ class ConversationRepositoryOpenPathTest {
         coEvery { dao.updateBranchSelections(any(), any(), any(), any()) } returns 1
         val repository = ConversationRepository(dao, database = null)
 
-        repository.saveBranchSelections(conversation.id, mapOf(null to "message"))
-        repository.saveRunBranchSelections(conversation.id, mapOf(null to "run"))
-        repository.selectRunBranch(
+        repository.branchSelections.saveBranchSelections(conversation.id, mapOf(null to "message"))
+        repository.branchSelections.saveRunBranchSelections(conversation.id, mapOf(null to "run"))
+        repository.branchSelections.selectRunBranch(
             conversationId = conversation.id,
             parentRunId = null,
             runId = "run",

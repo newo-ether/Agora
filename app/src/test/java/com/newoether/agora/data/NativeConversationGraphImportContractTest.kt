@@ -10,7 +10,7 @@ import com.newoether.agora.data.DataImporter.ImportStrategy
 import com.newoether.agora.data.local.ChatDao
 import com.newoether.agora.data.local.ChatDatabase
 import com.newoether.agora.data.local.semanticModelSnapshot
-import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.ConversationDraftPersistence
 import com.newoether.agora.model.AttachmentImportState
 import com.newoether.agora.model.AttachmentItem
 import com.newoether.agora.model.AttachmentMeta
@@ -19,7 +19,7 @@ import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.SelectedAttachment
 import com.newoether.agora.util.ImageArtifactProcessor
 import com.newoether.agora.viewmodel.AttachmentImportProcessor
-import com.newoether.agora.viewmodel.ComposerDraftController
+import com.newoether.agora.viewmodel.roomDraftController
 import com.newoether.agora.viewmodel.hasCanonicalReadyArtifact
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -607,14 +607,14 @@ class NativeConversationGraphImportContractTest {
                 renderAllPdfPages = { _, _, _, _ -> error("READY pages must not be rendered") },
             )
             for (encodeDefaults in listOf(false, true)) {
-                val repository = mockk<ConversationRepository>()
+                val repository = mockk<ConversationDraftPersistence>()
                 coEvery { repository.getComposerDraft("legacy-draft") } returns
                     com.newoether.agora.data.local.ConversationWorkspaceDraft(
                         text = restored.draftText,
                         attachmentsJson = Json { this.encodeDefaults = encodeDefaults }.encodeToString(legacy),
                     )
                 coEvery { repository.updateDraft(any(), any(), any(), any(), any()) } returns Unit
-                val loaded = ComposerDraftController(
+                val loaded = roomDraftController(
                     repository, hydrateAttachment = processor::hydrateDraftAttachment,
                 ).load("legacy-draft")
 

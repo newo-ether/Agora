@@ -40,6 +40,7 @@ interface ChatDao :
     ChatMediaReferencesDao,
     ChatTodoDao,
     ChatSubagentDao,
+    ConversationSettingsTransferDao,
     NewChatPersistDao {
     // Navigation never reads branch payloads; selected-owner observation owns them.
     @Query("SELECT id, title, systemPromptId, modelId, taskId, origin, graduated, hasUnreadGeneration, isPinned, NULL AS selectedBranchesJson, parentConversationId FROM conversations WHERE taskId IS NULL AND parentConversationId IS NULL AND $VISIBLE_CONVERSATION ORDER BY lastUpdated DESC")
@@ -55,35 +56,13 @@ interface ChatDao :
     @Query("SELECT * FROM conversations WHERE id = :conversationId AND $VISIBLE_CONVERSATION")
     fun observeConversation(conversationId: String): Flow<ChatEntity?>
 
-    @Query("SELECT * FROM conversation_settings_transfer WHERE conversationId = :conversationId")
-    suspend fun getConversationSettingsTransfer(
-        conversationId: String,
-    ): ConversationSettingsTransferEntity?
-
-    @Query("SELECT * FROM conversation_settings_transfer ORDER BY conversationId")
-    suspend fun getPendingConversationSettingsTransfers(): List<ConversationSettingsTransferEntity>
-
     @Upsert
     suspend fun upsertConversationSettingsTransfer(entity: ConversationSettingsTransferEntity)
-
-    @Query("DELETE FROM conversation_settings_transfer WHERE conversationId = :conversationId")
-    suspend fun deleteConversationSettingsTransfer(conversationId: String): Int
-
-    @Query("SELECT * FROM conversation_settings_import_transfer WHERE id = 0")
-    suspend fun getConversationSettingsImportTransfer(): ConversationSettingsImportTransferEntity?
 
     @Upsert
     suspend fun upsertConversationSettingsImportTransfer(
         entity: ConversationSettingsImportTransferEntity,
     )
-
-    @Query(
-        """
-        DELETE FROM conversation_settings_import_transfer
-        WHERE id = 0 AND transferId = :transferId
-        """
-    )
-    suspend fun deleteConversationSettingsImportTransfer(transferId: String): Int
 
     @Query("SELECT * FROM messages WHERE id = :messageId")
     fun observeMessage(messageId: String): Flow<MessageEntity?>

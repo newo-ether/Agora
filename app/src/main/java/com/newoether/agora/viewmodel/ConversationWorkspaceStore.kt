@@ -138,7 +138,7 @@ internal class ConversationWorkspaceStore(
     init {
         scope.launch(ioDispatcher) {
             try {
-                val initial = conversations.getNewChatPersist()
+                val initial = conversations.drafts.getNewChatPersist()
                 peerDraft?.restore(initial)
                 synchronized(newChatStateLock) {
                     _newChatPersist.value = initial
@@ -163,7 +163,7 @@ internal class ConversationWorkspaceStore(
         }
         scope.launch(ioDispatcher) {
             newChatInitialLoad.await()
-            conversations.observeNewChatPersist().collect { persisted ->
+            conversations.drafts.observeNewChatPersist().collect { persisted ->
                 synchronized(newChatStateLock) {
                     // First Send deletes the Room singleton inside its graph transaction. Keep the
                     // in-memory workspace alive until the committed conversation has inherited its
@@ -233,12 +233,12 @@ internal class ConversationWorkspaceStore(
                 attachmentsJson = entity?.draftAttachments,
             )
         } else {
-            conversations.getComposerDraft(ownerId) ?: ConversationWorkspaceDraft("", null)
+            conversations.drafts.getComposerDraft(ownerId) ?: ConversationWorkspaceDraft("", null)
         }
 
     override suspend fun isCurrent(ownerId: String, expected: ConversationWorkspaceDraft): Boolean =
         if (ownerId == NEW_CHAT_WORKSPACE_ID) {
-            val latest = conversations.getNewChatPersist()
+            val latest = conversations.drafts.getNewChatPersist()
             val matches = (latest ?: NewChatPersistEntity()).matchesDraft(expected)
             if (!matches && latest != null) synchronized(newChatStateLock) {
                 // The Room collector may lag a no-op check. Rebase the ordered read barrier only
@@ -248,7 +248,7 @@ internal class ConversationWorkspaceStore(
             }
             matches
         } else {
-            conversations.getComposerDraft(ownerId) == expected
+            conversations.drafts.getComposerDraft(ownerId) == expected
         }
 
     override suspend fun updateDraft(
@@ -265,7 +265,7 @@ internal class ConversationWorkspaceStore(
         } else {
             withContext(ioDispatcher) {
                 conversationMutations.withLock(ownerId) {
-                    conversations.updateDraft(ownerId, text, attachmentsJson, expected = expected)
+                    conversations.drafts.updateDraft(ownerId, text, attachmentsJson, expected = expected)
                 }
             }
         }
@@ -282,7 +282,7 @@ internal class ConversationWorkspaceStore(
         } else {
             withContext(ioDispatcher) {
                 conversationMutations.withLock(ownerId) {
-                    conversations.updateDraft(
+                    conversations.drafts.updateDraft(
                         conversationId = ownerId,
                         draftText = "",
                         draftAttachments = null,
@@ -400,12 +400,12 @@ internal class ConversationWorkspaceStore(
 
             is NewChatCommand.Update -> {
                 try {
-                    val persisted = conversations.getNewChatPersist()
+                    val persisted = conversations.drafts.getNewChatPersist()
                     // A first Send may already have consumed the singleton. Keep its visible
                     // workspace until the explicit handoff, including edits ordered after the tap.
                     val base = persisted ?: _newChatPersist.value ?: NewChatPersistEntity()
                     val next = command.transform(base)
-                    conversations.upsertNewChatPersist(next, persisted)
+                    conversations.drafts.upsertNewChatPersist(next, persisted)
                     synchronized(newChatStateLock) { _newChatPersist.value = next }
                     peerDraft?.record(next)
                     command.completion?.complete(Unit)
@@ -424,7 +424,7 @@ internal class ConversationWorkspaceStore(
 
             is NewChatCommand.Clear -> {
                 try {
-                    val persisted = conversations.getNewChatPersist()
+                    val persisted = conversations.drafts.getNewChatPersist()
                     if (persisted != null && command.expected != null) {
                         requireCurrentDraft(persisted.matchesDraft(command.expected))
                     }
@@ -432,10 +432,10 @@ internal class ConversationWorkspaceStore(
                         persisted != null && persisted != command.expectedWorkspace
                     val next = if (preserveNewerWorkspace) {
                         persisted.copy(draftText = "", draftAttachments = null).also {
-                            conversations.upsertNewChatPersist(it, persisted)
+                            conversations.drafts.upsertNewChatPersist(it, persisted)
                         }
                     } else {
-                        conversations.deleteNewChatPersist(command.reclaimAttachments, persisted)
+                        conversations.drafts.deleteNewChatPersist(command.reclaimAttachments, persisted)
                         null
                     }
                     peerDraft?.record(next)
@@ -459,7 +459,7 @@ internal class ConversationWorkspaceStore(
     }
 
     private suspend fun restoreNewChatAfterFailure() {
-        val persisted = runCatching { conversations.getNewChatPersist() }.getOrNull()
+        val persisted = runCatching { conversations.drafts.getNewChatPersist() }.getOrNull()
         synchronized(newChatStateLock) {
             _newChatPersist.value = persisted
         }

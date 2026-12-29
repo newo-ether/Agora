@@ -68,16 +68,6 @@ internal class ConversationBranchSelections(private val chatDao: ChatDao) {
         }.getOrDefault(emptyMap())
     }
 
-    suspend fun selectRunBranch(
-        conversationId: String,
-        parentRunId: String?,
-        runId: String,
-    ) {
-        val selections = restoreRunBranchSelections(conversationId).toMutableMap()
-        selections[parentRunId] = runId
-        saveRunBranchSelections(conversationId, selections)
-    }
-
     /** Persists Run and legacy message selection maps in the same row update. */
     suspend fun selectRunBranch(
         conversationId: String,

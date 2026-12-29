@@ -97,7 +97,7 @@ class ChatViewModel(
     private val attachmentProcessor = AttachmentImportProcessor(application)
     private val composerDrafts = ComposerDraftController(
         persistence = conversationWorkspaces,
-        conversations = conversationRepository,
+        releaseAttachments = conversationRepository.drafts::deleteUnreferencedDraftAttachmentFiles,
         hydrateAttachment = attachmentProcessor::hydrateDraftAttachment,
     )
     internal val conversationComposer = ConversationComposerController(

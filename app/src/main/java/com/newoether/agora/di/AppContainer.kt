@@ -180,7 +180,7 @@ class AppContainer(
         }
     }
     val conversationSettingsTransfers: ConversationSettingsTransferCoordinator by lazy {
-        ConversationSettingsTransferCoordinator(conversationRepository, settingsRepository)
+        ConversationSettingsTransferCoordinator(chatDao, settingsRepository)
     }
 
     /** One process-wide ask_user queue, so a background run can reach the same interaction bar. */
@@ -310,7 +310,7 @@ class AppContainer(
             onRunHandoffFinished = phoneLease::finishHandoff,
         ) { attachments ->
             appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                conversationRepository.deleteUnreferencedDraftAttachmentFiles(attachments)
+                conversationRepository.drafts.deleteUnreferencedDraftAttachmentFiles(attachments)
             }
         }
     }

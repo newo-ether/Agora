@@ -372,7 +372,7 @@ class ConversationComposerConcurrencyTest {
     ): Fixture {
         val persistence = MemoryDraftPersistence(initial)
         val repository = mockk<ConversationRepository>(relaxed = true)
-        val drafts = ComposerDraftController(persistence, repository)
+        val drafts = ComposerDraftController(persistence, repository.drafts::deleteUnreferencedDraftAttachmentFiles)
         return Fixture(
             controller = ConversationComposerController(
                 scope = backgroundScope,

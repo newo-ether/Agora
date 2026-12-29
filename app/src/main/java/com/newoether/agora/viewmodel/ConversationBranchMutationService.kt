@@ -76,7 +76,7 @@ internal class ConversationBranchMutationService(
                                     val messages = conversations
                                         .getMessageTopologySnapshot(conversationId)
                                         .map { message -> message.toUiChatMessageStub() }
-                                    messages to conversations.restoreBranchSelections(conversationId)
+                                    messages to conversations.branchSelections.restoreBranchSelections(conversationId)
                                 }
                             origin.settleTreeMutation(switchingRequestId, null)
                             if (isConversationOpen(conversationId)) {
@@ -94,9 +94,9 @@ internal class ConversationBranchMutationService(
                             message.toUiChatMessageStub()
                         }
                         val previousSelected =
-                            conversations.restoreBranchSelections(conversationId)
+                            conversations.branchSelections.restoreBranchSelections(conversationId)
                         val previousRunSelections =
-                            conversations.restoreRunBranchSelections(conversationId)
+                            conversations.branchSelections.restoreRunBranchSelections(conversationId)
                         val plan = BranchDeletionPlanner.planTopology(
                             rootMessageId = messageId,
                             messages = topology,

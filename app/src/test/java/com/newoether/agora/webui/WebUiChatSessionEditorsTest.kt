@@ -1,5 +1,7 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.data.repository.ConversationBranchSelections
+import com.newoether.agora.data.repository.ConversationDraftPersistence
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.ConversationSettings
@@ -82,7 +84,11 @@ class WebUiChatSessionEditorsTest {
             shared.value = shared.value + (id to secondArg<(ConversationSettings) -> ConversationSettings>()(shared.value[id] ?: ConversationSettings()))
         }
     }
+    private val phoneDrafts = mockk<ConversationDraftPersistence>(relaxUnitFun = true)
+    private val branches = mockk<ConversationBranchSelections>()
     private val conversations = mockk<ConversationRepository>(relaxed = true) {
+        every { branchSelections } returns branches
+        every { drafts } returns phoneDrafts
         every { observeConversation(any()) } answers {
             if (firstArg<String>() == "a") conversation else flowOf(ChatConversation(firstArg(), "Test", modelId = "OpenAI:test"))
         }
@@ -260,7 +266,7 @@ class WebUiChatSessionEditorsTest {
             })
         coEvery { conversations.getProviderContextTopologySnapshot("a") } returns snapshot
         val failure = IllegalStateException("fixture mutation failure")
-        coEvery { conversations.selectRunBranch("a", "input", "second", any()) } throws failure
+        coEvery { branches.selectRunBranch("a", "input", "second", any()) } throws failure
         ready("a", 6)
         val command = WebSyncCommand("branch", conversationId = "a", seq = 6, actionId = 12,
             messageId = "m1", direction = 1, branchAnchorMessageId = "m1", branchAnchorParentId = "u",
@@ -288,7 +294,7 @@ class WebUiChatSessionEditorsTest {
                     runId = message.runId!!, runSequence = 0, consumedAtPass = null)
             })
         coEvery { conversations.getProviderContextTopologySnapshot("a") } answers { snapshot() }
-        coEvery { conversations.selectRunBranch("a", "run-input", "run-second", any()) } coAnswers {
+        coEvery { branches.selectRunBranch("a", "run-input", "run-second", any()) } coAnswers {
             selected = arg<Map<String?, String>>(3).getValue("u")
         }
         session.start()
@@ -310,7 +316,7 @@ class WebUiChatSessionEditorsTest {
         stopping.value = true
         session.rowCommand(command.copy(actionId = 7), path)
         stopping.value = false
-        coVerify(exactly = 0) { conversations.selectRunBranch(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { branches.selectRunBranch(any(), any(), any(), any()) }
         val before = snapshot().messages
         var receipt: WebSyncEvent.RowAction? = null
         session.rowCommand(command, path) { receipt = it }
@@ -321,15 +327,15 @@ class WebUiChatSessionEditorsTest {
         assertTrue(selectedReceipt.success)
         session.rowCommand(command, path)
         session.rowCommand(command.copy(actionId = 11), path)
-        coVerify(exactly = 1) { conversations.selectRunBranch("a", "run-input", "run-second", mapOf(null to "u", "u" to "m2")) }
+        coVerify(exactly = 1) { branches.selectRunBranch("a", "run-input", "run-second", mapOf(null to "u", "u" to "m2")) }
         assertEquals("m2", selected)
         assertEquals(before, snapshot().messages)
         assertEquals(11L, session.composerState.first().actionId)
         session.endUploads()
         session.rowCommand(command.copy(actionId = 12), path)
-        coVerify(exactly = 1) { conversations.selectRunBranch(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { branches.selectRunBranch(any(), any(), any(), any()) }
         coVerify(exactly = 0) { conversations.upsertConversation(any()) }
-        coVerify(exactly = 0) { conversations.upsertNewChatPersist(any(), any()) }
+        coVerify(exactly = 0) { phoneDrafts.upsertNewChatPersist(any(), any()) }
         verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
     }
 
@@ -364,7 +370,7 @@ class WebUiChatSessionEditorsTest {
         assertEquals(1.2f, local.generationParameters.temperature)
         assertEquals(false, local.generationParameters.thinkingEnabled)
         verify(exactly = 0) { settings.updateConversationSettings(any(), any()) }
-        coVerify(exactly = 0) { conversations.upsertNewChatPersist(any(), any()) }
+        coVerify(exactly = 0) { phoneDrafts.upsertNewChatPersist(any(), any()) }
         ready("a", 1)
         shared.value = shared.value + ("a" to shared.value.getValue("a").copy(shellEnabled = false))
         val draft = ConversationSettings(contextWindow = 65536, temperature = 1f, maxTokens = 8192,
@@ -379,7 +385,7 @@ class WebUiChatSessionEditorsTest {
         ready()
         session.editorCommand(WebSyncCommand("system_prompt", value = "prompt", actionId = 1))
         assertEquals("prompt", session.composerState.first().systemPromptId)
-        coVerify(exactly = 0) { conversations.upsertNewChatPersist(any(), any()) }
+        coVerify(exactly = 0) { phoneDrafts.upsertNewChatPersist(any(), any()) }
         ready("a", 2)
         val command = WebSyncCommand("system_prompt", conversationId = "a", seq = 2, value = "prompt", actionId = 2)
         listOf(command.copy(seq = 1), command.copy(conversationId = "b"), command.copy(value = "missing")).forEach { session.editorCommand(it) }

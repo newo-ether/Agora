@@ -59,7 +59,7 @@ class ConversationForkShareService(
             ?: return ForkResult.Failure("Conversation not found")
         val sourceTopology = conversations.getMessageTopologySnapshot(conversationId)
         val allRuns = conversations.getRunsForConversationSnapshot(conversationId)
-        val selectedChildren = conversations.restoreBranchSelections(conversationId)
+        val selectedChildren = conversations.branchSelections.restoreBranchSelections(conversationId)
         val selection = resolveConversationBranchTopology(
             messages = sourceTopology,
             runs = allRuns,
@@ -278,7 +278,7 @@ class ConversationForkShareService(
         val branch = resolveConversationBranchTopology(
             messages = messages,
             runs = runs,
-            selectedChildren = conversations.restoreBranchSelections(conversationId),
+            selectedChildren = conversations.branchSelections.restoreBranchSelections(conversationId),
         ) ?: return null
         return ShareSnapshot(
             title = conversation.title,

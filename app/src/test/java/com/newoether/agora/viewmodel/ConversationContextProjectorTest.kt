@@ -73,7 +73,7 @@ class ConversationContextProjectorTest {
                 NEW_CHAT_SETTINGS,
             )
         }
-        coVerify(exactly = 0) { conversations.restoreBranchSelections(any()) }
+        coVerify(exactly = 0) { conversations.branchSelections.restoreBranchSelections(any()) }
     }
 
     @Test

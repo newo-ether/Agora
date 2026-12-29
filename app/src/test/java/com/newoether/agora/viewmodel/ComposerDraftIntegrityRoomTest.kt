@@ -51,7 +51,7 @@ class ComposerDraftIntegrityRoomTest {
     private fun TestScope.composer(): ConversationComposerController {
         val workspace = ConversationWorkspaceStore(repository, mockk(), mockk(), backgroundScope)
         return ConversationComposerController(
-            backgroundScope, ComposerDraftController(workspace, repository), mockk(),
+            backgroundScope, ComposerDraftController(workspace, repository.drafts::deleteUnreferencedDraftAttachmentFiles), mockk(),
         )
     }
 
@@ -111,7 +111,7 @@ class ComposerDraftIntegrityRoomTest {
         dao.upsertNewChatPersist(original)
         val workspace = ConversationWorkspaceStore(repository, mockk(), mockk(), backgroundScope)
         val composer = ConversationComposerController(
-            backgroundScope, ComposerDraftController(workspace, repository), mockk(),
+            backgroundScope, ComposerDraftController(workspace, repository.drafts::deleteUnreferencedDraftAttachmentFiles), mockk(),
         )
         val owner = NEW_CHAT_WORKSPACE_ID
         assertTrue(composer.load(owner).attachmentsUnreadable)
@@ -127,11 +127,11 @@ class ComposerDraftIntegrityRoomTest {
 
     @Test fun browserEditsStaySessionLocalAndKeepOtherOwnersFiles() = runTest {
         dao.upsertConversation(ChatEntity("a", "phone", draftText = "phone draft"))
-        val browser = SessionDraftPersistence(repository)
+        val browser = SessionDraftPersistence(repository.drafts::deleteUnreferencedDraftAttachmentFiles)
         val first = ready("a")
         val second = ready("b")
         try {
-            val drafts = ComposerDraftController(browser, repository)
+            val drafts = ComposerDraftController(browser, repository.drafts::deleteUnreferencedDraftAttachmentFiles)
             for (item in listOf(first, second)) {
                 val loaded = drafts.load(item.localId)
                 assertTrue(drafts.persist(item.localId, loaded.revision, "browser", listOf(item)).matchesRequested)
@@ -172,7 +172,7 @@ class ComposerDraftIntegrityRoomTest {
         val started = CompletableDeferred<Unit>()
         val resume = CompletableDeferred<Unit>()
         val workspace = ConversationWorkspaceStore(repository, mockk(), mockk(), backgroundScope)
-        val drafts = ComposerDraftController(workspace, repository) {
+        val drafts = ComposerDraftController(workspace, repository.drafts::deleteUnreferencedDraftAttachmentFiles) {
             started.complete(Unit)
             resume.await()
             it.copy(fileSize = 10L)
@@ -331,7 +331,7 @@ class ComposerDraftIntegrityRoomTest {
         dao.upsertConversation(ChatEntity("owner", "title", draftText = "first", draftAttachments = raw))
         val started = CompletableDeferred<Unit>()
         val resume = CompletableDeferred<Unit>()
-        val drafts = ComposerDraftController(repository) {
+        val drafts = roomDraftController(repository.drafts) {
             started.complete(Unit)
             resume.await()
             it

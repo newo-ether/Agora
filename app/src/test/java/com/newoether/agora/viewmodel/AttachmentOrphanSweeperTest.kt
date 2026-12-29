@@ -117,7 +117,7 @@ class AttachmentOrphanSweeperTest {
         val repository = com.newoether.agora.data.repository.ConversationRepository(
             dao, database, scheduleMaintenance = { error("Text-only changes cannot enqueue reclamation") },
         )
-        val drafts = ComposerDraftController(repository)
+        val drafts = roomDraftController(repository.drafts)
         val loaded = drafts.load("owner")
         assertTrue(loaded.attachmentsUnreadable)
         assertTrue(drafts.persist("owner", loaded.revision, "edited", emptyList()).matchesRequested)
@@ -351,7 +351,7 @@ class AttachmentOrphanSweeperTest {
         )
         val registry = ConversationStateRegistry { attachments ->
             discarded += attachments
-            reclamations += launch { repository.deleteUnreferencedDraftAttachmentFiles(attachments) }
+            reclamations += launch { repository.drafts.deleteUnreferencedDraftAttachmentFiles(attachments) }
         }
         try {
             val state = registry.getOrCreate("queued-owner")

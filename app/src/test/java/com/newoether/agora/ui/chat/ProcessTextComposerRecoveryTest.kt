@@ -206,7 +206,7 @@ internal class ProcessTextComposerRecoveryTest {
             }
         }
         return ConversationComposerController(scope,
-            ComposerDraftController(persistence, repository), AttachmentImportProcessor(app))
+            ComposerDraftController(persistence, repository.drafts::deleteUnreferencedDraftAttachmentFiles), AttachmentImportProcessor(app))
     }
 
     private fun load(controller: ConversationComposerController): String =

@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.repository.ConversationBranchSelections
 import com.newoether.agora.api.DebugProvider
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.repository.ConversationRepository
@@ -601,7 +602,7 @@ class ConversationSelectionControllerTest {
             selectedChildren = mapOf("parent" to "first"),
         )
         coEvery {
-            fixture.conversations.selectRunBranch(
+            fixture.branches.selectRunBranch(
                 conversationId = "conversation",
                 parentRunId = "parent-run",
                 runId = "second-run",
@@ -621,7 +622,7 @@ class ConversationSelectionControllerTest {
         assertTrue(request?.readyForUi == true)
         assertEquals(listOf("conversation"), fixture.contextInvalidations)
         coVerify(exactly = 1) {
-            fixture.conversations.selectRunBranch(
+            fixture.branches.selectRunBranch(
                 "conversation",
                 "parent-run",
                 "second-run",
@@ -665,7 +666,7 @@ class ConversationSelectionControllerTest {
         assertEquals("first", fixture.renderStore.selectedChildren["parent"])
         assertNull(fixture.controller.switchingScrollRequest.value)
         coVerify(exactly = 0) {
-            fixture.conversations.selectRunBranch(any(), any(), any(), any())
+            fixture.branches.selectRunBranch(any(), any(), any(), any())
         }
         fixture.registry.remove("conversation")
     }
@@ -711,7 +712,8 @@ class ConversationSelectionControllerTest {
         scope: CoroutineScope,
         fadeDelay: suspend () -> Unit = {},
     ) {
-        val conversations = mockk<ConversationRepository>()
+        val branches = mockk<ConversationBranchSelections>()
+        val conversations = mockk<ConversationRepository> { every { branchSelections } returns branches }
         val registry = ConversationStateRegistry {}
         val renderStore = ConversationRenderStore()
         val defaultModel = MutableStateFlow("default-model")
@@ -722,9 +724,7 @@ class ConversationSelectionControllerTest {
                 "new-chat-model",
                 "conversation-model",
                 "restored-model",
-                "old-model",
-                "new-model",
-                "current-model",
+                "old-model", "new-model", "current-model",
             ),
         )
         val newChatModelId = MutableStateFlow<String?>(null)

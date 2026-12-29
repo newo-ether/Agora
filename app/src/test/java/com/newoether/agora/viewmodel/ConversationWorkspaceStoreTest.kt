@@ -1,6 +1,7 @@
 package com.newoether.agora.viewmodel
 import com.newoether.agora.data.local.ChatDao
 
+import com.newoether.agora.data.repository.ConversationDraftPersistence
 import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.local.NewChatPersistEntity
@@ -43,7 +44,7 @@ class ConversationWorkspaceStoreTest {
         assertNull(fixture.store.newChatModelId.value)
         assertNull(fixture.store.newChatSystemPromptId.value)
         assertNull(fixture.store.newChatConversationSettings.value)
-        coVerify(exactly = 0) { fixture.conversations.upsertNewChatPersist(any(), any()) }
+        coVerify(exactly = 0) { fixture.phoneDrafts.upsertNewChatPersist(any(), any()) }
     }
 
     @Test
@@ -56,7 +57,7 @@ class ConversationWorkspaceStoreTest {
 
         assertEquals(NewChatPersistEntity(), fixture.persisted.value)
         coVerify(exactly = 1) {
-            fixture.conversations.upsertNewChatPersist(NewChatPersistEntity(), null)
+            fixture.phoneDrafts.upsertNewChatPersist(NewChatPersistEntity(), null)
         }
     }
 
@@ -86,7 +87,7 @@ class ConversationWorkspaceStoreTest {
         val fixture = Fixture(backgroundScope, StandardTestDispatcher(testScheduler))
         val firstWriteStarted = CompletableDeferred<Unit>()
         val releaseFirstWrite = CompletableDeferred<Unit>()
-        coEvery { fixture.conversations.upsertNewChatPersist(any(), any()) } coAnswers {
+        coEvery { fixture.phoneDrafts.upsertNewChatPersist(any(), any()) } coAnswers {
             firstWriteStarted.complete(Unit)
             releaseFirstWrite.await()
             fixture.persisted.value = firstArg()
@@ -168,7 +169,7 @@ class ConversationWorkspaceStoreTest {
         val fixture = Fixture(backgroundScope, StandardTestDispatcher(testScheduler))
         val writeStarted = CompletableDeferred<Unit>()
         val releaseWrite = CompletableDeferred<Unit>()
-        coEvery { fixture.conversations.upsertNewChatPersist(any(), any()) } coAnswers {
+        coEvery { fixture.phoneDrafts.upsertNewChatPersist(any(), any()) } coAnswers {
             writeStarted.complete(Unit)
             releaseWrite.await()
             fixture.persisted.value = firstArg()
@@ -182,13 +183,13 @@ class ConversationWorkspaceStoreTest {
         }
         runCurrent()
 
-        coVerify(exactly = 0) { fixture.conversations.deleteNewChatPersist(any(), any()) }
+        coVerify(exactly = 0) { fixture.phoneDrafts.deleteNewChatPersist(any(), any()) }
         releaseWrite.complete(Unit)
         clear.await()
 
         assertNull(fixture.persisted.value)
         assertNull(fixture.store.newChatPersist.value)
-        coVerify(exactly = 1) { fixture.conversations.deleteNewChatPersist(true, any()) }
+        coVerify(exactly = 1) { fixture.phoneDrafts.deleteNewChatPersist(true, any()) }
     }
 
     @Test
@@ -217,7 +218,7 @@ class ConversationWorkspaceStoreTest {
             fixture.persisted.value,
         )
         assertEquals(fixture.persisted.value, fixture.store.newChatPersist.value)
-        coVerify(exactly = 0) { fixture.conversations.deleteNewChatPersist(any(), any()) }
+        coVerify(exactly = 0) { fixture.phoneDrafts.deleteNewChatPersist(any(), any()) }
     }
 
     @Test
@@ -268,7 +269,7 @@ class ConversationWorkspaceStoreTest {
             fixture.store.applyCommittedNewConversationState("conversation")
         }
         transferStarted.await()
-        coVerify(exactly = 0) { fixture.conversations.deleteNewChatPersist(any(), any()) }
+        coVerify(exactly = 0) { fixture.phoneDrafts.deleteNewChatPersist(any(), any()) }
 
         releaseTransfer.complete(Unit)
         apply.await()
@@ -276,11 +277,11 @@ class ConversationWorkspaceStoreTest {
         assertEquals(listOf("transfer-start", "transfer-complete"), fixture.events)
         coVerify(exactly = 1) { fixture.transfers.complete("conversation") }
         assertEquals(initial, fixture.persisted.value)
-        coVerify(exactly = 0) { fixture.conversations.deleteNewChatPersist(any(), any()) }
+        coVerify(exactly = 0) { fixture.phoneDrafts.deleteNewChatPersist(any(), any()) }
         fixture.store.clearCommittedNewChatWorkspace()
         assertEquals(listOf("transfer-start", "transfer-complete", "delete"), fixture.events)
         assertNull(fixture.persisted.value)
-        coVerify(exactly = 1) { fixture.conversations.deleteNewChatPersist(false, any()) }
+        coVerify(exactly = 1) { fixture.phoneDrafts.deleteNewChatPersist(false, any()) }
     }
 
     @Test
@@ -288,7 +289,7 @@ class ConversationWorkspaceStoreTest {
         val job = Job()
         val fixture = Fixture(CoroutineScope(backgroundScope.coroutineContext + job), StandardTestDispatcher(testScheduler))
         val blocked = CompletableDeferred<Unit>()
-        coEvery { fixture.conversations.upsertNewChatPersist(any(), any()) } coAnswers {
+        coEvery { fixture.phoneDrafts.upsertNewChatPersist(any(), any()) } coAnswers {
             blocked.complete(Unit)
             kotlinx.coroutines.awaitCancellation()
         }
@@ -314,19 +315,20 @@ class ConversationWorkspaceStoreTest {
         initial: NewChatPersistEntity? = null,
     ) {
         val persisted = MutableStateFlow(initial)
-        val conversations = mockk<ConversationRepository>()
+        val phoneDrafts = mockk<ConversationDraftPersistence>()
+        val conversations = mockk<ConversationRepository> { every { drafts } returns phoneDrafts }
         val settings = mockk<SettingsRepository>(relaxed = true)
         val transfers = mockk<ConversationSettingsTransferCoordinator>(relaxed = true)
         val events = mutableListOf<String>()
         val store: ConversationWorkspaceStore
 
         init {
-            coEvery { conversations.getNewChatPersist() } answers { persisted.value }
-            every { conversations.observeNewChatPersist() } returns persisted
-            coEvery { conversations.upsertNewChatPersist(any(), any()) } coAnswers {
+            coEvery { phoneDrafts.getNewChatPersist() } answers { persisted.value }
+            every { phoneDrafts.observeNewChatPersist() } returns persisted
+            coEvery { phoneDrafts.upsertNewChatPersist(any(), any()) } coAnswers {
                 persisted.value = firstArg()
             }
-            coEvery { conversations.deleteNewChatPersist(any(), any()) } coAnswers {
+            coEvery { phoneDrafts.deleteNewChatPersist(any(), any()) } coAnswers {
                 events += "delete"
                 val existed = persisted.value != null
                 persisted.value = null

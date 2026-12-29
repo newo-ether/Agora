@@ -80,7 +80,7 @@ internal suspend fun dispatchWebUiRowCommand(
                         val parentRunId = anchor.parentId?.let { parent -> all.firstOrNull { it.id == parent }?.runId }
                         val transition = client.beginTreeMutation(conversationId, scrollToTarget = false)
                         try {
-                            conversations.selectRunBranch(conversationId, parentRunId, runId, selections + (anchor.parentId to next.id))
+                            conversations.branchSelections.selectRunBranch(conversationId, parentRunId, runId, selections + (anchor.parentId to next.id))
                             client.settleTreeMutation(transition, next.id)
                             success = true
                         } catch (error: Exception) {

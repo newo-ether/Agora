@@ -30,6 +30,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkObject
+import io.mockk.slot
 import io.mockk.unmockkObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -282,7 +283,7 @@ class TaskGenerationTransitionsTest {
 
         init {
             coEvery { conversations.getMessage(any()) } answers { messages[firstArg<String>()] }
-            coEvery { conversations.restoreBranchSelections("conversation") } returns emptyMap()
+            coEvery { conversations.branchSelections.restoreBranchSelections("conversation") } returns emptyMap()
             coEvery {
                 conversations.createRunWithMessages(any(), any(), any(), any(), any(), any())
             } answers {
@@ -292,17 +293,21 @@ class TaskGenerationTransitionsTest {
             }
             coEvery { manager.resolvedFixedContextTokenCost(any(), any()) } returns 0
             every { manager.includesAssistantReasoning(any(), any()) } returns false
+            val callbackSlot = slot<GenerationCallbacks>()
             coEvery {
                 manager.generate(
-                    any(), any(), any(), any(), any(), any(), any(),
-                    any(), any(), any(), any(), any(), any(), any(),
+                    conversationId = any(), modelMessageId = any(), startTime = any(), modelName = any(),
+                    runId = any(), pass = any(), ownerToken = any(),
+                    config = any(), ctx = any(), imageTranscription = any(), managedExternally = any(),
+                    providerInstances = any(), generationJob = any(), callbacks = capture(callbackSlot),
+                    streamScope = any(), requestTrace = any(),
                 )
             } coAnswers {
                 val identity = RunEffectIdentity(
                     conversationId = arg(0), ownerToken = arg(6), runId = arg(4),
                     pass = arg(5), effectId = "finalize-${arg<String>(4)}-0",
                 )
-                val callbacks = arg<GenerationCallbacks>(11)
+                val callbacks = callbackSlot.captured
                 checkNotNull(callbacks.onRunFinalizationRequested(
                     identity, RunStatus.COMPLETED, RunEndReason.CONTINUATION_PENDING, false,
                 ))
@@ -411,8 +416,11 @@ class TaskGenerationTransitionsTest {
             }
             coVerify(exactly = 1) {
                 manager.generate(
-                    any(), any(), any(), any(), any(), any(), any(),
-                    any(), any(), any(), any(), any(), any(), any(),
+                    conversationId = any(), modelMessageId = any(), startTime = any(), modelName = any(),
+                    runId = any(), pass = any(), ownerToken = any(),
+                    config = any(), ctx = any(), imageTranscription = any(), managedExternally = any(),
+                    providerInstances = any(), generationJob = any(), callbacks = any(),
+                    streamScope = any(), requestTrace = any(),
                 )
             }
         }

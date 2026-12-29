@@ -1,6 +1,7 @@
 package com.newoether.agora.data.repository
 
 import com.newoether.agora.data.ConversationSettings
+import com.newoether.agora.data.local.ConversationSettingsTransferDao
 import com.newoether.agora.data.local.ConversationSettingsImportTransferEntity
 import com.newoether.agora.data.local.ConversationSettingsTransferEntity
 import com.newoether.agora.util.DebugLog
@@ -12,14 +13,14 @@ import kotlinx.serialization.json.Json
 
 /** Completes Room-backed conversation settings transfers into DataStore eventually. */
 class ConversationSettingsTransferCoordinator(
-    private val conversations: ConversationRepository,
+    private val transfers: ConversationSettingsTransferDao,
     private val settings: SettingsRepository,
 ) {
     private val transferMutex = Mutex()
 
     suspend fun complete(conversationId: String): Boolean = transferMutex.withLock {
         settings.awaitInitialLoad()
-        val transfer = conversations.getConversationSettingsTransfer(conversationId)
+        val transfer = transfers.getConversationSettingsTransfer(conversationId)
             ?: return@withLock false
         applyTransfer(transfer)
         true
@@ -27,7 +28,7 @@ class ConversationSettingsTransferCoordinator(
 
     suspend fun completeImport(transferId: String): Boolean = transferMutex.withLock {
         settings.awaitInitialLoad()
-        val transfer = conversations.getConversationSettingsImportTransfer()
+        val transfer = transfers.getConversationSettingsImportTransfer()
             ?.takeIf { it.transferId == transferId }
             ?: return@withLock false
         applyImportTransfer(transfer)
@@ -36,7 +37,7 @@ class ConversationSettingsTransferCoordinator(
 
     suspend fun completePendingImport(): Boolean = transferMutex.withLock {
         settings.awaitInitialLoad()
-        val transfer = conversations.getConversationSettingsImportTransfer()
+        val transfer = transfers.getConversationSettingsImportTransfer()
             ?: return@withLock false
         applyImportTransfer(transfer)
         true
@@ -54,7 +55,7 @@ class ConversationSettingsTransferCoordinator(
 
         var completed = 0
         val importTransfer = try {
-            conversations.getConversationSettingsImportTransfer()
+            transfers.getConversationSettingsImportTransfer()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -74,7 +75,7 @@ class ConversationSettingsTransferCoordinator(
         }
 
         val pending = try {
-            conversations.getPendingConversationSettingsTransfers()
+            transfers.getPendingConversationSettingsTransfers()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -102,7 +103,7 @@ class ConversationSettingsTransferCoordinator(
             Json.decodeFromString<ConversationSettings>(raw)
         }
         settings.setConversationSettingsAndAwait(transfer.conversationId, decoded)
-        conversations.deleteConversationSettingsTransfer(transfer.conversationId)
+        transfers.deleteConversationSettingsTransfer(transfer.conversationId)
     }
 
     private suspend fun applyImportTransfer(transfer: ConversationSettingsImportTransferEntity) {
@@ -111,7 +112,7 @@ class ConversationSettingsTransferCoordinator(
             imported = decoded,
             replace = transfer.mode == ConversationSettingsImportTransferEntity.MODE_REPLACE,
         )
-        conversations.deleteConversationSettingsImportTransfer(transfer.transferId)
+        transfers.deleteConversationSettingsImportTransfer(transfer.transferId)
     }
 
     private fun reportDeferredReplay(message: String, error: Exception) {

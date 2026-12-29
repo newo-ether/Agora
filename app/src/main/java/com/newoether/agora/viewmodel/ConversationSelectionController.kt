@@ -434,7 +434,7 @@ internal class ConversationSelectionController(
                         return@withLock
                     }
                     newSelections[parentId] = targetMessage.id
-                    conversations.selectRunBranch(
+                    conversations.branchSelections.selectRunBranch(
                         conversationId = conversationId,
                         parentRunId = parentRunId,
                         runId = targetRunId,

@@ -46,7 +46,7 @@ internal class AttachmentDeliveryTest : ComposerControllerTestFixture() {
         val home = temporaryFolder.newFolder("pdf-home")
         val controller = ConversationComposerController(
             scope = backgroundScope,
-            drafts = ComposerDraftController(persistence = persistence, conversations = repository()),
+            drafts = ComposerDraftController(persistence = persistence, releaseAttachments = repository()::deleteUnreferencedDraftAttachmentFiles),
             processor = AttachmentImportProcessor(
                 app = app, readPdfPageCount = { 1200 },
                 renderAllPdfPages = { _, _, _, _ -> error("No eager rendering") },
@@ -97,7 +97,7 @@ internal class AttachmentDeliveryTest : ComposerControllerTestFixture() {
         var mode = ready
         val controller = ConversationComposerController(
             scope = backgroundScope,
-            drafts = ComposerDraftController(persistence = persistence, conversations = repository()),
+            drafts = ComposerDraftController(persistence = persistence, releaseAttachments = repository()::deleteUnreferencedDraftAttachmentFiles),
             processor = AttachmentImportProcessor(app = app, readText = { file, _ -> File(file).readText() }),
             sandboxHomeDir = { home }, policy = { mode },
         )

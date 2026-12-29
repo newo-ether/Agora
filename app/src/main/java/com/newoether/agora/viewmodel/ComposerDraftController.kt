@@ -1,7 +1,6 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.data.local.NewChatPersistEntity
-import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.DraftChangedException
 import com.newoether.agora.model.AttachmentImportState
 import com.newoether.agora.model.SelectedAttachment
@@ -58,31 +57,6 @@ private data class PersistedComposerDraft(
     }
 }
 
-private class RepositoryComposerDraftPersistence(
-    private val conversations: ConversationRepository,
-) : ComposerDraftPersistence {
-    override suspend fun loadDraft(ownerId: String): ConversationWorkspaceDraft =
-        conversations.getComposerDraft(ownerId) ?: ConversationWorkspaceDraft("", null)
-
-    override suspend fun updateDraft(
-        ownerId: String,
-        text: String,
-        attachmentsJson: String?,
-        expected: ConversationWorkspaceDraft?,
-    ) {
-        conversations.updateDraft(ownerId, text, attachmentsJson, expected = expected)
-    }
-
-    override suspend fun clearAcceptedDraft(
-        ownerId: String,
-        reclaimAttachments: Boolean,
-        expectedWorkspace: NewChatPersistEntity?,
-        expected: ConversationWorkspaceDraft?,
-    ) {
-        conversations.updateDraft(ownerId, "", null, reclaimAttachments, expected)
-    }
-}
-
 /**
  * Owns the serialized, revision-checked composer-draft cache and its durable projection.
  *
@@ -92,17 +66,9 @@ private class RepositoryComposerDraftPersistence(
  */
 internal class ComposerDraftController(
     private val persistence: ComposerDraftPersistence,
-    private val conversations: ConversationRepository,
+    private val releaseAttachments: suspend (List<SelectedAttachment>) -> Unit,
     private val hydrateAttachment: suspend (SelectedAttachment) -> SelectedAttachment = { it },
 ) {
-    constructor(
-        conversations: ConversationRepository,
-        hydrateAttachment: suspend (SelectedAttachment) -> SelectedAttachment = { it },
-    ) : this(
-        persistence = RepositoryComposerDraftPersistence(conversations),
-        conversations = conversations,
-        hydrateAttachment = hydrateAttachment,
-    )
     private val owners = ComposerOwnerLocks()
     private val persistedDrafts = ConcurrentHashMap<String, PersistedComposerDraft>()
     // Never reuse a revision when an owner is released and reopened, even if its text is unchanged.
@@ -397,7 +363,7 @@ internal class ComposerDraftController(
     suspend fun reclaimAttachments(attachments: List<SelectedAttachment>) {
         if (attachments.isEmpty()) return
         try {
-            conversations.deleteUnreferencedDraftAttachmentFiles(attachments)
+            releaseAttachments(attachments)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

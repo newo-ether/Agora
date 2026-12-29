@@ -111,7 +111,7 @@ internal class StandardGenerationContinuationLauncher(
                     val parent = conversations.getMessage(request.parentMessageId)
                         ?: return@boundary
                     val selectedChildren =
-                        conversations.restoreBranchSelections(request.conversationId)
+                        conversations.branchSelections.restoreBranchSelections(request.conversationId)
                     if (
                         request.replacementMessageId == null &&
                         selectedChildren[parent.id] != null

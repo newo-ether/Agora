@@ -1,6 +1,6 @@
 package com.newoether.agora.viewmodel
 
-import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.ConversationDraftPersistence
 import com.newoether.agora.model.AttachmentImportState
 import com.newoether.agora.model.SelectedAttachment
 import io.mockk.mockk
@@ -38,11 +38,11 @@ internal abstract class ComposerControllerTestFixture {
     protected fun TestScope.controller(
         processor: AttachmentImportProcessor,
         persistence: MemoryDraftPersistence,
-        repository: ConversationRepository,
+        repository: ConversationDraftPersistence,
     ): ConversationComposerController {
         val drafts = ComposerDraftController(
             persistence = persistence,
-            conversations = repository,
+            releaseAttachments = repository::deleteUnreferencedDraftAttachmentFiles,
         )
         return ConversationComposerController(
             scope = backgroundScope,
@@ -51,7 +51,7 @@ internal abstract class ComposerControllerTestFixture {
         )
     }
 
-    protected fun repository(): ConversationRepository =
+    protected fun repository(): ConversationDraftPersistence =
         mockk(relaxed = true)
 
     protected suspend fun Fixture.state(ownerId: String, attachmentId: String): SelectedAttachment =
@@ -91,7 +91,7 @@ internal abstract class ComposerControllerTestFixture {
     protected data class Fixture(
         val controller: ConversationComposerController,
         val persistence: MemoryDraftPersistence,
-        val repository: ConversationRepository,
+        val repository: ConversationDraftPersistence,
     )
 
     protected class MemoryDraftPersistence(

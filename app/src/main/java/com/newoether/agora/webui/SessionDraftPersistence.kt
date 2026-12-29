@@ -1,7 +1,6 @@
 package com.newoether.agora.webui
 
 import com.newoether.agora.data.local.NewChatPersistEntity
-import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.requireCurrentDraft
 import com.newoether.agora.data.repository.decodeSelectedAttachments
 import com.newoether.agora.data.repository.removedReclaimablePaths
@@ -12,7 +11,9 @@ import com.newoether.agora.viewmodel.ConversationWorkspaceDraft
 import java.util.concurrent.ConcurrentHashMap
 
 /** Browser drafts: kept for the connection only, never written to the phone's Room drafts. */
-internal class SessionDraftPersistence(private val conversations: ConversationRepository) : ComposerDraftPersistence {
+internal class SessionDraftPersistence(
+    private val releaseAttachments: suspend (List<SelectedAttachment>) -> Unit,
+) : ComposerDraftPersistence {
     private val drafts = ConcurrentHashMap<String, ConversationWorkspaceDraft>()
     // The controller serializes each owner. Distinct browser drafts retain independent live paths.
     private val fileOwners = ConcurrentHashMap<String, Any>()
@@ -41,7 +42,7 @@ internal class SessionDraftPersistence(private val conversations: ConversationRe
             check(attachmentsJson == null || next != null)
             // Keep old paths live while scheduling their removal.
             val removed = previous.orEmpty().removedReclaimablePaths(next)
-            if (removed.isNotEmpty()) conversations.deleteUnreferencedDraftAttachmentFiles(
+            if (removed.isNotEmpty()) releaseAttachments(
                 removed.map { SelectedAttachment(uri = it, type = "file", localPath = it) },
             )
             val token = fileOwners.computeIfAbsent(ownerId) { Any() }
@@ -61,7 +62,7 @@ internal class SessionDraftPersistence(private val conversations: ConversationRe
         val attachments = current.attachmentsJson.decodeSelectedAttachments()
         check(current.attachmentsJson == null || attachments != null)
         if (reclaimAttachments && !attachments.isNullOrEmpty()) {
-            conversations.deleteUnreferencedDraftAttachmentFiles(attachments)
+            releaseAttachments(attachments)
         }
         drafts.remove(ownerId)
         fileOwners.remove(ownerId)?.let(AttachmentFiles::releaseLivePaths)
