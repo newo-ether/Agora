@@ -21,7 +21,18 @@ internal class RemoteAttachmentStore(context: Context) {
     private val resolver = context.applicationContext.contentResolver
     private val directory = File(context.cacheDir, "remote-attachments")
 
-    suspend fun import(uri: Uri, id: String): SelectedAttachment = withContext(Dispatchers.IO) {
+    suspend fun import(uri: Uri, id: String): SelectedAttachment {
+        val file = File(directory, UUID.randomUUID().toString())
+        try {
+            return withContext(Dispatchers.IO) { copy(uri, id, file) }
+        } catch (error: Throwable) {
+            // Cancellation can discard a completed copy while dispatching back to the UI.
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { file.delete() }
+            throw error
+        }
+    }
+
+    private suspend fun copy(uri: Uri, id: String, file: File): SelectedAttachment {
         val mime = resolver.getType(uri) ?: "application/octet-stream"
         var name = "attachment"
         var declaredSize: Long? = null
@@ -36,28 +47,25 @@ internal class RemoteAttachmentStore(context: Context) {
             }
         }
         if (declaredSize != null && declaredSize > REMOTE_ATTACHMENT_LIMIT) throw RemoteContentLimitException()
-        if (!directory.isDirectory && !directory.mkdirs()) throw RemoteAttachmentException("Attachment storage is unavailable")
+        if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) throw RemoteAttachmentException("Attachment storage is unavailable")
         name = remoteUploadName(name)
-        val file = File(directory, UUID.randomUUID().toString())
-        try {
-            var count = 0L
-            resolver.openInputStream(uri)?.use { input ->
-                file.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        count += read
-                        if (count > REMOTE_ATTACHMENT_LIMIT) throw RemoteContentLimitException()
-                        output.write(buffer, 0, read)
-                    }
+        var count = 0L
+        resolver.openInputStream(uri)?.use { input ->
+            file.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    coroutineContext.ensureActive()
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    count += read
+                    if (count > REMOTE_ATTACHMENT_LIMIT) throw RemoteContentLimitException()
+                    output.write(buffer, 0, read)
                 }
-            } ?: throw RemoteAttachmentException("Could not open the selected attachment")
-            if (declaredSize != null && count != declaredSize) throw RemoteAttachmentException("The attachment changed while being copied")
-            SelectedAttachment(localId = id, uri = uri.toString(), type = if (mime.startsWith("image/")) "image" else "file",
-                fileName = name, mimeType = mime, fileSize = count, localPath = file.absolutePath)
-        } catch (error: Throwable) { file.delete(); throw error }
+            }
+        } ?: throw RemoteAttachmentException("Could not open the selected attachment")
+        if (declaredSize != null && count != declaredSize) throw RemoteAttachmentException("The attachment changed while being copied")
+        return SelectedAttachment(localId = id, uri = uri.toString(), type = if (mime.startsWith("image/")) "image" else "file",
+            fileName = name, mimeType = mime, fileSize = count, localPath = file.absolutePath)
     }
 
     fun remove(item: SelectedAttachment) {

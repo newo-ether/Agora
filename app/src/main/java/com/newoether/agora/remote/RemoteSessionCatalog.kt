@@ -4,23 +4,27 @@ package com.newoether.agora.remote
  * The last catalog one device+adapter pair served; returning to a tab repaints from it and a
  * background refresh replaces it silently.
  */
-internal data class SessionCatalogCache(val sessions: List<RemoteSession>, val cursor: String?)
+internal data class SessionCatalogCache(val sessions: List<RemoteSession>, val cursor: String?, val scope: String)
 
 /** Keeps the last catalog per device+adapter so a tab switch repaints without a skeleton flash. */
 internal class SessionCatalogCaches {
-    private val entries = mutableMapOf<String, SessionCatalogCache>()
+    private val entries = mutableMapOf<Pair<String, String>, SessionCatalogCache>()
+
+    fun forgetDevice(deviceId: String) {
+        entries.keys.removeAll { it.first == deviceId }
+    }
 
     /** Null once the selected source is gone from the device or marked unavailable. */
     fun get(deviceId: String, selected: RemoteAdapter, devices: List<RemoteDevice>): SessionCatalogCache? {
         val device = devices.firstOrNull { it.id == deviceId } ?: return null
         if (device.multiAdapter &&
             (device.adapters.none { it.id == selected.id } || selected.state == "unavailable")) return null
-        return entries["$deviceId/${selected.id}"]
+        return entries[deviceId to selected.id]?.takeIf { it.scope == selected.nativeScopeId }
     }
 
-    fun put(deviceId: String?, adapterId: String, sessions: List<RemoteSession>, cursor: String?) {
+    fun put(deviceId: String?, adapter: RemoteAdapter, sessions: List<RemoteSession>, cursor: String?) {
         if (deviceId == null) return
-        entries["$deviceId/$adapterId"] = SessionCatalogCache(sessions, cursor)
+        entries[deviceId to adapter.id] = SessionCatalogCache(sessions, cursor, adapter.nativeScopeId)
     }
 }
 

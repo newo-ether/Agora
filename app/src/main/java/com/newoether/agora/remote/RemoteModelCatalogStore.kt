@@ -4,7 +4,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -82,25 +84,44 @@ internal class RemoteModelCatalogCache(
     private val scope: CoroutineScope,
 ) {
     private val entries = mutableMapOf<String, List<RemoteModel>>()
+    private val pendingRemoval = mutableSetOf<String>()
+    private val mutations = Mutex()
+    private var restoring = store != null
 
     init {
         store?.let { disk -> scope.launch {
-            runCatching { disk.load() }.getOrNull()?.forEach { (key, entry) ->
-                // A fetch that landed while the disk read was in flight owns the newer list.
-                if (key !in entries) entries[key] = entry.models
-            }
+            try {
+                disk.load().forEach { (key, entry) ->
+                    if (key !in entries && pendingRemoval.none { key.startsWith("$it/") }) entries[key] = entry.models
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { /* Cache restoration is optional. */ }
+            finally { restoring = false; pendingRemoval.clear() }
         } }
+    }
+
+    // Acquire the cache-local queue at admission before any IO dispatch can reorder Save/Delete.
+    private fun mutate(action: suspend (RemoteModelCatalogStore) -> Unit) {
+        val disk = store ?: return
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            mutations.withLock {
+                try { action(disk) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { /* A cache write never decides connection admission. */ }
+            }
+        }
     }
 
     fun cached(key: String): List<RemoteModel>? = entries[key]
 
     fun record(key: String, models: List<RemoteModel>) {
         entries[key] = models
-        store?.let { disk -> scope.launch { runCatching { disk.save(key, models, System.currentTimeMillis()) } } }
+        mutate { it.save(key, models, System.currentTimeMillis()) }
     }
 
     fun forgetDevice(id: String) {
         entries.keys.removeAll { it.startsWith("$id/") }
-        store?.let { disk -> scope.launch { runCatching { disk.removeDevice(id) } } }
+        if (restoring) pendingRemoval += id
+        mutate { it.removeDevice(id) }
     }
 }

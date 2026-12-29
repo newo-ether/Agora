@@ -28,6 +28,22 @@ internal class RemoteFileAccess(
     private val clientFor: (RemoteState) -> FiloClient?,
 ) {
     private val cache = RemoteFileCache(scope)
+    // A restored address can have the same token, message IDs and revisions. Isolate both
+    // attachment and image downloads still running in the ViewModel after detachment.
+    private val replacements = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    fun registerDevice(id: String, cacheId: String) {
+        // In this lifetime a detach has already rotated the in-flight transfer key.
+        if (cacheId.isNotBlank()) replacements.putIfAbsent(id, cacheId)
+    }
+
+    fun forgetDevice(id: String) {
+        replacements[id] = java.util.UUID.randomUUID().toString()
+    }
+
+    fun attachmentScope(client: FiloClient): String = replacements[client.address]?.let {
+        remoteIdentity(client.attachmentScope, it)
+    } ?: client.attachmentScope
 
     suspend fun load(owner: String, file: RemoteFileReference, dir: File, progress: RemoteProgress?): File? {
         fun RemoteState.matches() = payloadOwner == owner && nodes.any {
@@ -36,12 +52,13 @@ internal class RemoteFileAccess(
         val snapshot = state.value
         require(snapshot.matches())
         val client = requireNotNull(clientFor(snapshot))
-        val key = remoteIdentity(client.attachmentScope, owner)
+        val credential = attachmentScope(client)
+        val key = remoteIdentity(credential, owner)
         val result = if (progress == null) cache.peek(dir, key, file) else cache.load(dir, key, file, progress) {
             client.artifact(snapshot.session!!.id, file, dir, it)
         }
         val current = state.value
-        if (!current.matches() || clientFor(current)?.attachmentScope != client.attachmentScope) throw CancellationException()
+        if (!current.matches() || clientFor(current)?.let(::attachmentScope) != credential) throw CancellationException()
         return result
     }
 }

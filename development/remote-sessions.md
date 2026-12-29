@@ -305,6 +305,12 @@ loading/failed reads do not. Never change native Codex read state.
 Cache the last confirmed row status by device and session for the Remote owner lifetime.
 Navigation and failed/unknown status reads retain it; visible-row reads and real chat snapshots
 update it. Removing a device/session or replacing a connection clears its cached entries.
+Detach retires pending control identities and the matching payload cache. A late reply cannot
+finish a successor action at the same address. A lost native scope changes an in-flight
+submission to UNKNOWN with its draft and receipt intact. Reappearing scopes do not resume
+the old upload. New explicit connection saves rotate a local attachment cache identifier.
+Older connection records default to an empty discriminator. Viewed-turn updates preserve
+that identifier. A detach within one running view model also isolates unfinished transfers.
 Each catalog response includes exact available row status, active-turn ID, completed-turn ID and
 native unread state. Initial entry and later list pages merge those fields together. A directly
 observed latest native terminal projects idle even after executor retirement; a missing owner,

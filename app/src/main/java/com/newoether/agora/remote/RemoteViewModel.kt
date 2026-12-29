@@ -41,6 +41,7 @@ internal class RemoteViewModel(
     val state = mutableState.asStateFlow()
     private val noticeChannel = Channel<RemoteNotice>(Channel.BUFFERED)
     val notices = noticeChannel.receiveAsFlow()
+    val files = RemoteFileAccess(viewModelScope, state, ::clientFor)
     private val hydration = RemoteMessageHydration(state, { owner, cursor ->
         val snapshot = state.value
         if (snapshot.payloadOwner != owner) throw CancellationException()
@@ -53,7 +54,7 @@ internal class RemoteViewModel(
         val store = imageStore ?: throw java.io.IOException("Image storage is unavailable")
         val cache = imageCache ?: throw java.io.IOException("Image cache is unavailable")
         val identity = request.displayLink?.let { "link:$it" } ?: "revision:${request.revision}"
-        cache.loadShared(viewModelScope, remoteIdentity(client.attachmentScope, owner, request.id, identity,
+        cache.loadShared(viewModelScope, remoteIdentity(files.attachmentScope(client), owner, request.id, identity,
             request.imageIndex.toString())) {
             client.image(snapshot.session!!.id, request, store::persistStream)
         }
@@ -64,16 +65,8 @@ internal class RemoteViewModel(
     fun cachedMessage(payloadOwner: String, id: String) = state.value.messageGroups.firstOrNull { it.stub.id == id }
         ?.let { hydration.cachedMessage(payloadOwner, it) }
     fun observeMessage(payloadOwner: String, id: String) = hydration.observeMessage(payloadOwner, id)
-    val files = RemoteFileAccess(viewModelScope, state, ::clientFor)
-    suspend fun loadToolDetail(owner: String, segment: com.newoether.agora.model.MessageSegment): com.newoether.agora.model.MessageSegment {
-        val snapshot = state.value
-        val id = requireNotNull(segment.toolCallId)
-        val revision = requireNotNull(segment.remoteDetailRevision)
-        require(snapshot.payloadOwner == owner && snapshot.nodes.any { it.id == id && it.revision == revision })
-        val activity = requireNotNull(clientFor(snapshot)).toolPayload(snapshot.session!!.id, id, revision)
-        if (state.value.payloadOwner != owner) throw CancellationException()
-        return segment.withRemoteToolContent(activity).copy(remoteDetailRevision = null)
-    }
+    suspend fun loadToolDetail(owner: String, segment: com.newoether.agora.model.MessageSegment) =
+        loadRemoteToolDetail(state, owner, segment, { selectionEpoch }, ::clientFor, ::sameSource)
     suspend fun loadToolImage(payloadOwner: String, id: String, revision: String) =
         hydration.loadToolImage(payloadOwner, id, revision)
     suspend fun searchMessages(payloadOwner: String, ids: List<String>) = try {
@@ -111,8 +104,18 @@ internal class RemoteViewModel(
         updateDevice = ::updateDevice,
         sourcesChanged = ::sourcesChanged,
         report = { stage, error -> trace(stage, error) },
-        onDeviceRemoved = catalogs::forgetDevice,
+        onDeviceRegistered = files::registerDevice,
+        onDeviceRemoved = ::forgetDevice,
+        discardAttachments = attachmentDrafts::reclaim,
     )
+    private fun forgetDevice(id: String) {
+        sessionCaches.forgetDevice(id)
+        catalogs.forgetDevice(id)
+        hydration.forgetDevice(id)
+        controls.forgetDevice(id)
+        files.forgetDevice(id)
+        scopedClients.keys.removeAll { it.first.address == id }
+    }
     private val clients get() = deviceDirectory.clients
     private val scopedClients = mutableMapOf<Pair<FiloClient, RemoteAccessPath>, FiloClient>()
     private val scopedOrigins = java.util.WeakHashMap<FiloClient, FiloClient>()
@@ -183,6 +186,7 @@ internal class RemoteViewModel(
 
     override fun onCleared() {
         trace("owner_cleared")
+        attachmentDrafts.reclaim(state.value.attachments.values.flatten())
         noticeChannel.close()
         super.onCleared()
     }
@@ -395,7 +399,7 @@ internal class RemoteViewModel(
                             sessionStatuses = state.value.mergeListedSessionStatuses(id, page),
                             loading = false, failure = null,
                         )
-                        sessionCaches.put(id, state.value.selectedAdapter.id, page.sessions, page.nextCursor)
+                        sessionCaches.put(id, state.value.selectedAdapter, page.sessions, page.nextCursor)
                     } else {
                         if (!liveSubscription) {
                             val page = client.conversation(session.id)
@@ -417,6 +421,7 @@ internal class RemoteViewModel(
                             }
                         }
                     }
+                    if (generation != epoch) return@launch
                     updateDevice(id) { it.copy(status = RemoteDeviceStatus.CONNECTED, failure = null) }
                     if (session == null) startSessionStatusReads()
                 } catch (cancelled: CancellationException) { throw cancelled }
@@ -447,6 +452,7 @@ internal class RemoteViewModel(
                                 val desktop = checkSlots.withPermit { connection.connect() }
                                 if (generation != epoch) return@launch
                                 deviceDirectory.admitted(id, connection, desktop)
+                                if (generation != epoch) return@launch
                                 deviceDirectory.observeDesktop(id)
                                 reachable = true
                                 RemoteFailure.SERVICE
@@ -667,7 +673,7 @@ internal class RemoteViewModel(
         controls.run(stoppingTurnId = turn) { client -> client.stop(session.id, turn) }
     }
     fun renameCurrent(owner: String, name: String) = controls.renameCurrent(owner, name) {
-        sessionCaches.put(it.deviceId, it.selectedAdapter.id, it.sessions, it.sessionCursor)
+        sessionCaches.put(it.deviceId, it.selectedAdapter, it.sessions, it.sessionCursor)
     }
     fun renameTerminal(row: RemoteSession, name: String) {
         if (row.terminalRoute == null || state.value.session != null || state.value.controlling) return
@@ -701,7 +707,7 @@ internal class RemoteViewModel(
                 if (selected != selectionEpoch || !sameConnection(snapshot.deviceId, client)) return@run
                 val managed = snapshot.sessions.first { it.id == id }
                 mutableState.value = state.value.afterManagement(managed, updated)
-                sessionCaches.put(snapshot.deviceId, snapshot.selectedAdapter.id, state.value.sessions, state.value.sessionCursor)
+                sessionCaches.put(snapshot.deviceId, snapshot.selectedAdapter, state.value.sessions, state.value.sessionCursor)
                 if (managed.status == "archived") refresh()
             } finally { if (selected == selectionEpoch) startSessionStatusReads() }
         }
@@ -733,7 +739,7 @@ internal class RemoteViewModel(
                             sessionStatuses = state.value.mergeListedSessionStatuses(requireNotNull(snapshot.deviceId), page),
                             sessionCursor = page.nextCursor, failure = null,
                         )
-                        sessionCaches.put(snapshot.deviceId, snapshot.selectedAdapter.id, sessions, page.nextCursor)
+                        sessionCaches.put(snapshot.deviceId, snapshot.selectedAdapter, sessions, page.nextCursor)
                     }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -785,6 +791,7 @@ internal class RemoteViewModel(
         )
     }
     fun editDraft(owner: String, text: String) {
+        if (state.value.devices.none { owner.startsWith(it.id + "/") }) return
         mutableState.value = state.value.copy(drafts = state.value.drafts + (owner to text))
     }
     fun send() = settingsMutation.afterSettings { submission.send() }

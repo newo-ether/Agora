@@ -85,8 +85,10 @@ internal data class RemoteState(
         else sessionKey(session.id)
     }
     val owner: String? get() = session?.let { draftOwner(it) }
-    fun draftOwner(session: RemoteSession): String = sessionOwners[sessionKey(session.id)]
-        ?: sessionOwners[canonicalOwner(session)] ?: canonicalOwner(session)
+    fun draftOwner(session: RemoteSession): String {
+        val canonical = canonicalOwner(session)
+        return sessionOwners[canonical] ?: canonical
+    }
     val payloadOwner: String? get() = session?.let { if (selectedAdapter.legacy) owner else sessionKey(it.id) }
     val accessOwner: String? get() = session?.let {
         if (selectedAdapter.legacy) owner else sessionKey(it.id) + "/" + remoteIdentity(it.access?.binding.orEmpty())

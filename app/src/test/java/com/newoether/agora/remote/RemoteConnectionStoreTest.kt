@@ -39,6 +39,19 @@ class RemoteConnectionStoreTest {
         assertTrue(store(file).load().isEmpty())
     }
 
+    @Test fun viewedWritesKeepTheCacheIdentityAndReaddingTheSameAddressReplacesIt() = runBlocking {
+        val file = File(temporary.root, "connections.json")
+        val address = "http://computer/"
+        store(file).save(RemoteConnection("Old", address, token))
+        assertEquals("", store(file).load().single().cacheId)
+        for (generation in listOf("first", "second")) {
+            store(file).remove(address)
+            store(file).save(RemoteConnection("Computer", address, token, cacheId = generation))
+            store(file).markViewed(address, "session", "turn")
+            assertEquals(generation, store(file).load().single().cacheId)
+        }
+    }
+
     @Test fun configuredNameEditSurvivesRestartWithoutLosingViewedHistory() = runBlocking {
         val file = File(temporary.root, "connections.json")
         store(file).save(RemoteConnection("My computer", "http://computer/", token))

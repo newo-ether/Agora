@@ -265,6 +265,25 @@ class RemoteImageHydrationTest {
         assertEquals(listOf("group"), state.value.messageGroups.map { it.stub.id })
     }
 
+    @Test fun retiredConnectionCannotReturnAnImageAfterSameKeyReentry() = runTest {
+        val state = MutableStateFlow(snapshot())
+        val entered = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<ToolImageAttachment>()
+        val hydration = RemoteMessageHydration(state, { _, _ -> error("Unexpected read") },
+            { throw it }, { _, _ -> entered.complete(Unit); gate.await() })
+        val owner = state.value.payloadOwner!!
+        val load = backgroundScope.launch {
+            try {
+                hydration.loadToolImage(owner, "image", "a".repeat(64))
+                fail("A disconnected client returned an image to a replacement")
+            } catch (_: kotlinx.coroutines.CancellationException) { }
+        }
+        entered.await()
+        hydration.forgetDevice(requireNotNull(state.value.deviceId))
+        gate.complete(ToolImageAttachment("/private/old.png", "image/png", 128))
+        load.join()
+    }
+
     @Test fun lateToolImageCannotCrossOwnerRevisionBoundary() = runTest {
         val state = MutableStateFlow(snapshot())
         val entered = CompletableDeferred<Unit>()

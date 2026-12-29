@@ -15,7 +15,8 @@ internal class RemoteAttachmentDrafts(
     private val store: RemoteAttachmentStore?, private val scope: CoroutineScope,
     private val state: MutableStateFlow<RemoteState>, private val failed: (String, Exception) -> Unit,
 ) {
-    private fun editable(owner: String) = state.value.attempts[owner]?.delivery !in
+    private fun editable(owner: String) = state.value.devices.any { owner.startsWith(it.id + "/") } &&
+        state.value.attempts[owner]?.delivery !in
         setOf(RemoteDelivery.SUBMITTING, RemoteDelivery.ACCEPTED, RemoteDelivery.UNKNOWN)
 
     fun add(owner: String, uris: List<Uri>): Job? {
@@ -30,6 +31,7 @@ internal class RemoteAttachmentDrafts(
             (owner to (state.value.attachments[owner].orEmpty() + items)))
         return scope.launch {
             for (item in items) {
+                if (state.value.attachments[owner].orEmpty().none { it.localId == item.localId }) continue
                 try {
                     val imported = store.import(Uri.parse(item.uri), item.localId)
                     val current = state.value.attachments[owner].orEmpty()
@@ -37,6 +39,7 @@ internal class RemoteAttachmentDrafts(
                     replace(owner, imported)
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (error: Exception) {
+                    if (state.value.attachments[owner].orEmpty().none { it.localId == item.localId }) continue
                     replace(owner, item.copy(importState = AttachmentImportState.FAILED))
                     failed(owner, error)
                 }
@@ -49,10 +52,19 @@ internal class RemoteAttachmentDrafts(
             state.value.attachments[owner].orEmpty().map { if (it.localId == item.localId) item else it }))
     }
 
+    fun reclaim(items: List<SelectedAttachment>) {
+        items.forEach { item ->
+            try { store?.remove(item) }
+            catch (_: IOException) { /* Private cache cleanup cannot undo a committed deletion. */ }
+            catch (_: SecurityException) { /* Leave inaccessible cache files to the OS. */ }
+        }
+    }
+
     fun remove(owner: String, id: String) {
         if (!editable(owner)) return
         val current = state.value.attachments[owner].orEmpty()
-        current.firstOrNull { it.localId == id }?.let { store?.remove(it) }
+        val removed = current.firstOrNull { it.localId == id } ?: return
+        reclaim(listOf(removed))
         state.value = state.value.copy(attachments = state.value.attachments + (owner to current.filterNot { it.localId == id }))
     }
 

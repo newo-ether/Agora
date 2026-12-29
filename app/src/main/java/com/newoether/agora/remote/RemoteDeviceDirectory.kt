@@ -42,7 +42,9 @@ internal class RemoteDeviceDirectory(
     private val updateDevice: (String, (RemoteDevice) -> RemoteDevice) -> Unit,
     private val sourcesChanged: (String, List<RemoteAdapter>, Boolean) -> Unit,
     private val report: (String, Exception?) -> RemoteFailure?,
+    private val onDeviceRegistered: (String, String) -> Unit = { _, _ -> },
     private val onDeviceRemoved: (String) -> Unit = {},
+    private val discardAttachments: (List<com.newoether.agora.model.SelectedAttachment>) -> Unit = {},
 ) {
     private val state = mutableState.asStateFlow()
     private val mutableClients = mutableMapOf<String, FiloClient>()
@@ -64,6 +66,22 @@ internal class RemoteDeviceDirectory(
     ) {
         val prior = state.value.devices.firstOrNull { it.id == id } ?: return
         updateDevice(id) { it.withDiscovery(desktop, advertised, admission) }
+        val snapshot = state.value
+        val current = snapshot.devices.firstOrNull { it.id == id } ?: return
+        if (prior.adapters != current.adapters || prior.multiAdapter != current.multiAdapter) {
+            // A lost native scope must not strand its input in Busy or authorize a resumed
+            // upload when the same account appears again. Keep the draft and original receipt ID.
+            val validPaths = if (!current.multiAdapter) setOf(null) else current.adapters
+                .filter { it.nativeScopeId.isNotBlank() }
+                .mapTo(mutableSetOf<String?>()) { "$id/@source/" + remoteIdentity(it.id, it.nativeScopeId) }
+            val attempts = snapshot.attempts.mapValues { (owner, attempt) ->
+                if (owner.startsWith("$id/") && attempt.delivery == RemoteDelivery.SUBMITTING &&
+                    attempt.accessKey !in validPaths) {
+                    attempt.copy(delivery = RemoteDelivery.UNKNOWN, scrollSelection = null)
+                } else attempt
+            }
+            if (attempts != snapshot.attempts) mutableState.value = snapshot.copy(attempts = attempts)
+        }
         sourcesChanged(id, prior.adapters, prior.multiAdapter)
     }
 
@@ -78,12 +96,15 @@ internal class RemoteDeviceDirectory(
                 val restored = connections.load().map { connection ->
                     createClient(connection.address, connection.token) to connection
                 }
-                checks.values.forEach { it.cancel() }
-                checks.clear()
-                mutableClients.clear()
-                configurations.clear()
+                val retained = restored.mapTo(mutableSetOf()) { it.first.address }
+                mutableClients.keys.toList().forEach { id ->
+                    mutableState.value = detach(id, keepDrafts = id in retained)
+                }
                 restored.forEach { (client, _) -> mutableClients[client.address] = client }
-                restored.forEach { (client, connection) -> configurations[client.address] = connection }
+                restored.forEach { (client, connection) ->
+                    configurations[client.address] = connection
+                    onDeviceRegistered(client.address, connection.cacheId)
+                }
                 mutableState.value = state.value.copy(viewedTurns = restored.flatMap { (client, connection) ->
                     connection.viewedTurns.map { (session, turn) -> "${client.address}/$session" to turn }
                 }.toMap(), devices = restored.map { (client, connection) ->
@@ -102,6 +123,38 @@ internal class RemoteDeviceDirectory(
 
     fun editorConnection(): RemoteConnection? = configurations[state.value.editedDeviceId]
 
+    /** Retire only after storage commits. A replaced client can no longer settle its own HTTP attempt. */
+    private fun detach(id: String, keepDrafts: Boolean = false): RemoteState {
+        if (observedDevice == id) observeDesktop(null)
+        checks.remove(id)?.cancel()
+        infoRefreshes.remove(id)?.cancel()
+        val priorClient = mutableClients.remove(id)
+        configurations.remove(id)
+        if (priorClient != null) onDeviceRemoved(id)
+        val previous = state.value
+        fun belongs(owner: String) = owner.startsWith("$id/")
+        val detached = previous.copy(
+            sessionStatuses = previous.sessionStatuses.filterKeys { !belongs(it) },
+            optimisticSettings = previous.optimisticSettings.filterKeys { !belongs(it) },
+            pendingControls = previous.pendingControls.filterKeys { !belongs(it) },
+        )
+        if (keepDrafts) return detached.copy(attempts = previous.attempts.mapValues { (owner, attempt) ->
+            if (belongs(owner) && attempt.delivery == RemoteDelivery.SUBMITTING)
+                attempt.copy(delivery = RemoteDelivery.UNKNOWN, scrollSelection = null) else attempt
+        })
+        val abandoned = previous.attachments.filterKeys(::belongs).values.flatten()
+        discardAttachments(abandoned)
+        return detached.copy(
+            drafts = previous.drafts.filterKeys { !belongs(it) },
+            attachments = previous.attachments.filterKeys { !belongs(it) },
+            attempts = previous.attempts.filterKeys { !belongs(it) },
+            sessionOwners = previous.sessionOwners.filterKeys { !belongs(it) },
+            adapterSelections = previous.adapterSelections - id,
+            viewedTurns = previous.viewedTurns.filterKeys { !belongs(it) },
+            draftPermission = previous.draftPermission?.takeUnless { belongs(it.first) },
+        )
+    }
+
     fun saveDevice(address: String, token: String, name: String? = null) {
         if (state.value.saving || state.value.restoring) return
         val generation = selectionEpoch()
@@ -115,29 +168,27 @@ internal class RemoteDeviceDirectory(
                 if (previous != null && previous != id && id in mutableClients) throw FiloConfigurationException()
                 val savedName = name?.trim()
                     ?: state.value.devices.firstOrNull { it.id == (previous ?: id) }?.name.orEmpty()
-                val connection = RemoteConnection(savedName, id, token.trim())
+                val connection = RemoteConnection(savedName, id, token.trim(), cacheId = java.util.UUID.randomUUID().toString())
                 connections.save(connection, previous)
                 val replaced = previous ?: id
-                if (observedDevice == replaced) observeDesktop(null)
-                checks.remove(replaced)?.cancel()
-                infoRefreshes.remove(replaced)?.cancel()
-                mutableClients.remove(replaced)
-                configurations.remove(replaced)
+                val detached = detach(replaced, keepDrafts = replaced == id)
                 mutableClients[id] = client
                 configurations[id] = connection
+                onDeviceRegistered(id, connection.cacheId)
                 val device = RemoteDevice(id, savedName, client.address)
-                val devices = state.value.devices
-                mutableState.value = state.value.copy(
+                val devices = detached.devices
+                mutableState.value = detached.copy(
                     devices = if (devices.any { it.id == replaced }) {
                         devices.map { if (it.id == replaced) device else it }
                     } else devices + device,
-                    drafts = state.value.drafts.filterKeys { replaced == id || !it.startsWith("$replaced/") },
-                    attempts = state.value.attempts.filterKeys { replaced == id || !it.startsWith("$replaced/") },
-                    sessionOwners = state.value.sessionOwners.filterKeys { replaced == id || !it.startsWith("$replaced/") },
-                    sessionStatuses = state.value.sessionStatuses.filterKeys { !it.startsWith("$replaced/") },
                 )
                 // Saving an explicitly submitted connection must not undo a later Back/navigation.
-                if (generation == selectionEpoch()) selectDevice(null)
+                when {
+                    generation == selectionEpoch() -> selectDevice(null)
+                    // A user can reopen the outgoing connection during storage I/O. Re-admit
+                    // that address before displaying anything from the replacement client.
+                    state.value.deviceId == replaced -> selectDevice(id.takeIf { it == replaced })
+                }
                 checkDevice(id)
                 report("saved", null)
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -160,20 +211,9 @@ internal class RemoteDeviceDirectory(
         storing = scope.launch {
             try {
                 connections.remove(id)
-                if (observedDevice == id) observeDesktop(null)
-                checks.remove(id)?.cancel()
-                infoRefreshes.remove(id)?.cancel()
-                mutableClients.remove(id)
-                configurations.remove(id)
-                mutableState.value = state.value.copy(
-                    devices = state.value.devices.filterNot { it.id == id },
-                    drafts = state.value.drafts.filterKeys { !it.startsWith("$id/") },
-                    attempts = state.value.attempts.filterKeys { !it.startsWith("$id/") },
-                    sessionOwners = state.value.sessionOwners.filterKeys { !it.startsWith("$id/") },
-                    sessionStatuses = state.value.sessionStatuses.filterKeys { !it.startsWith("$id/") },
-                )
+                val detached = detach(id)
+                mutableState.value = detached.copy(devices = detached.devices.filterNot { it.id == id })
                 if (state.value.deviceId == id) selectDevice(null)
-                onDeviceRemoved(id)
                 report("device_removed", null)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
@@ -240,11 +280,11 @@ internal class RemoteDeviceDirectory(
         infoRefreshes[id] = scope.launch {
             try {
                 val desktop = checkSlots.withPermit { client.connect() }
-                if (mutableClients[id] !== client) return@launch
+                if (!isActive || mutableClients[id] !== client) return@launch
                 admitted(id, client, desktop)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { /* The last known adapter state is the whole fallback. */ }
-            finally { infoRefreshes.remove(id) }
+            finally { if (infoRefreshes[id] === coroutineContext[Job]) infoRefreshes.remove(id) }
         }
     }
 

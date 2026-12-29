@@ -47,13 +47,20 @@ internal class RemoteSubmission(
             }?.stub?.id,
             receiptKind = if (snapshot.selectedAdapter.verifiedSource?.usesClaudeMod == true && !snapshot.isDraft) "submitted_observed" else "")
         mutableState.value = snapshot.copy(attempts = snapshot.attempts + (owner to attempt))
+        fun stillSubmitting(): Boolean {
+            val current = mutableState.value.attempts[owner]
+            return current?.clientId == attempt.clientId && current.delivery == RemoteDelivery.SUBMITTING &&
+                sameSource(snapshot, client)
+        }
         scope.launch {
             var uploadComplete = false
             try {
-                if (!sameSource(snapshot, client)) return@launch
-                val uploads = attachments.map { client.upload(it) }
+                val uploads = attachments.map {
+                    if (!stillSubmitting()) return@launch
+                    client.upload(it)
+                }
+                if (!stillSubmitting()) return@launch
                 uploadComplete = true
-                if (!sameSource(snapshot, client)) throw FiloInputException()
                 var acceptedTurnId: String?
                 val sendReceipt: RemoteSendReceipt?
                 val startsTurn = snapshot.selectedAdapter.usesDesktopTurnGrant &&
@@ -71,19 +78,20 @@ internal class RemoteSubmission(
                     val permission = snapshot.chosenDraftPermission
                     val created = client.create(text, attempt.clientId, uploads.map { it.id },
                         if (permission == null) settings else settings.copy(draftPermission = permission))
-                    if (!sameSource(snapshot, client)) return@launch
+                    if (!stillSubmitting()) return@launch
                     if (!snapshot.selectedAdapter.legacy) {
                         val access = requireNotNull(created.access)
-                        require(access.nativeScopeId == snapshot.selectedAdapter.nativeScopeId &&
-                            access.canonicalSessionRef.isNotBlank())
+                        require(access.nativeScopeId.isNotBlank() && access.nativeScopeId == snapshot.selectedAdapter.nativeScopeId &&
+                            access.canonicalSessionRef.isNotBlank() && access.binding.isNotBlank())
                     }
                     sendReceipt = created.creationReceipt
                     acceptedTurnId = created.acceptedTurnId
                     val createdState = snapshot.copy(session = created, draftSessionId = null)
-                    val key = snapshot.sessionKey(created.id)
+                    // Scoped session IDs can be reused. Only a verified native owner can inherit
+                    // the composer. Legacy canonicalOwner already uses the original ID namespace.
                     val canonical = createdState.canonicalOwner(created)
                     mutableState.value = mutableState.value.copy(sessionOwners = mutableState.value.sessionOwners +
-                        (key to owner) + (canonical to owner))
+                        (canonical to owner))
                     if (selected == selectionEpoch() && mutableState.value.accessOwner == snapshot.accessOwner &&
                         mutableState.value.attempts[owner]?.clientId == attempt.clientId) {
                         mutableState.value = mutableState.value.copy(session = created, lastKnownModel = snapshot.selectedModel)
@@ -109,20 +117,23 @@ internal class RemoteSubmission(
             catch (error: Exception) {
                 val rejected = !uploadComplete || error is FiloInputException ||
                     error is FiloHttpException && error.status in setOf(400, 401, 403, 404, 409, 413, 415, 429)
-                if (!rejected && !snapshot.isDraft && !snapshot.selectedAdapter.legacy && snapshot.verifiedSessionAccess &&
+                if (!rejected && stillSubmitting() && !snapshot.isDraft && !snapshot.selectedAdapter.legacy && snapshot.verifiedSessionAccess &&
                     selected == selectionEpoch() && sameSource(snapshot, client) && mutableState.value.owner == owner) {
                     // A transport failure can follow a committed turn. Check the latest native
                     // receipt once without ever sending the input again.
                     try {
                         val page = client.conversation(snapshot.session!!.id)
-                        if (sameSource(snapshot, client) && page.access?.canonicalSessionRef == snapshot.session.access?.canonicalSessionRef) {
+                        val access = page.access
+                        if (stillSubmitting() && access != null && access.binding.isNotBlank() &&
+                            access.nativeScopeId == snapshot.selectedAdapter.nativeScopeId &&
+                            access.canonicalSessionRef == snapshot.session.access?.canonicalSessionRef) {
                             confirm(owner, attempt, page.inputReceipts + page.nodes.filter {
                                 it.role == "user" && it.clientId == attempt.clientId
                             }.map { RemoteInputReceipt(attempt.clientId, it.turnId, it.id) })
                             val recovered = mutableState.value.attempts[owner]
                             if (recovered?.clientId == attempt.clientId &&
                                 recovered.delivery in setOf(RemoteDelivery.ACCEPTED, RemoteDelivery.DELIVERED)) {
-                                refresh()
+                                if (selected == selectionEpoch() && visible() && mutableState.value.owner == owner) refresh()
                                 return@launch
                             }
                         }
@@ -136,7 +147,8 @@ internal class RemoteSubmission(
                     if (failure != null) notify(RemoteNotice("send_failed", failure, selected,
                         remoteErrorDetail(error).takeIf { rejected }, if (rejected) remoteErrorCode(error) else "delivery_unconfirmed"))
                     mutableState.value = mutableState.value.copy(
-                        failure = if (mutableState.value.owner == owner && mutableState.value.accessOwner == snapshot.accessOwner &&
+                        failure = if (selected == selectionEpoch() && mutableState.value.owner == owner &&
+                            mutableState.value.accessOwner == snapshot.accessOwner &&
                             failure == RemoteFailure.SESSION_BUSY) failure else mutableState.value.failure,
                         attempts = mutableState.value.attempts +
                             (owner to current.copy(delivery = if (rejected) RemoteDelivery.REJECTED else RemoteDelivery.UNKNOWN)))

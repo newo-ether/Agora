@@ -22,6 +22,13 @@ internal class RemoteControl(
     private data class Stop(val path: String?, val turn: String, val selection: Long,
         val receipt: Boolean = false, val ended: Boolean = false)
     private val stops = mutableMapOf<String, Stop>()
+    // A connection can be replaced while an admitted native operation is still unwinding.
+    private val active = mutableMapOf<String, Any>()
+
+    fun forgetDevice(id: String) {
+        active.keys.removeAll { it.startsWith("$id/") }
+        stops.keys.removeAll { it.startsWith("$id/") }
+    }
 
     fun settle(runtime: RemoteRuntime? = mutableState.value.runtime) {
         val snapshot = mutableState.value
@@ -70,9 +77,11 @@ internal class RemoteControl(
         val snapshot = mutableState.value
         val session = snapshot.session ?: return
         if (!snapshot.canCompact) return
+        val selected = selectionEpoch()
         run(snapshot) {
             it.desktopControl(session.id, null)
-            if (mutableState.value.accessOwner == snapshot.accessOwner) refresh()
+            if (selected == selectionEpoch() && sameSource(snapshot, it) &&
+                mutableState.value.accessOwner == snapshot.accessOwner) refresh()
         }
     }
 
@@ -146,6 +155,9 @@ internal class RemoteControl(
         val client = clientOverride ?: clientFor(snapshot) ?: return false
         val selected = selectionEpoch()
         val owner = snapshot.owner
+        val operationId = Any()
+        if (owner != null) active[owner] = operationId
+        fun ownsRequest() = owner == null || active[owner] === operationId
         if (owner != null && stoppingTurnId != null) stops[owner] = Stop(snapshot.confirmationPath, stoppingTurnId, selected)
         mutableState.value = mutableState.value.copy(controlling = true,
             pendingControls = if (owner == null || snapshot.selectedAdapter.legacy) mutableState.value.pendingControls else
@@ -156,17 +168,19 @@ internal class RemoteControl(
         scope.launch {
             var succeeded = false
             try {
-                if (!sameSource(snapshot, client)) return@launch
+                if (!ownsRequest() || !sameSource(snapshot, client)) return@launch
                 operation(client)
-                succeeded = sameSource(snapshot, client)
+                succeeded = ownsRequest() && sameSource(snapshot, client)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
-                if (selected == selectionEpoch() && sameSource(snapshot, client)) {
+                if (ownsRequest() && selected == selectionEpoch() && sameSource(snapshot, client)) {
                     val failure = report(error)
                     mutableState.value = mutableState.value.copy(failure = failure)
                 }
             } finally {
-                if (owner != null && (stoppingTurnId == null || stops[owner]?.selection == selected)) {
+                val current = ownsRequest()
+                if (owner != null && current) {
+                    active.remove(owner)
                     if (stoppingTurnId != null && succeeded) {
                         stops[owner]?.let { stops[owner] = it.copy(receipt = true) }
                     } else {
@@ -174,7 +188,7 @@ internal class RemoteControl(
                         mutableState.value = mutableState.value.copy(pendingControls = mutableState.value.pendingControls - owner)
                     }
                 }
-                if (selected == selectionEpoch()) {
+                if (current && selected == selectionEpoch()) {
                     mutableState.value = mutableState.value.copy(controlling = false,
                         settingsRevision = mutableState.value.settingsRevision + 1)
                     if (stoppingTurnId != null && !succeeded) mutableState.value = mutableState.value.copy(
