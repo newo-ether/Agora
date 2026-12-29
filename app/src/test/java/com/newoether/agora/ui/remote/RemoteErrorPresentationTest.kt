@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.remote.RemoteFailure
 import com.newoether.agora.remote.RemoteNotice
+import com.newoether.agora.remote.remoteSourceNameRes
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith

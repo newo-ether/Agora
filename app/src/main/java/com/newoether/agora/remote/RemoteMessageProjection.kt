@@ -28,8 +28,6 @@ internal fun String?.toTerminalStatus(error: Boolean = false): MessageStatus? = 
     else -> null
 }
 
-internal fun MessageStatus.isRemoteTerminalFailure() = this == MessageStatus.ERROR || this == MessageStatus.STOPPED
-
 /** Native records stay in the Remote cache; only presentation groups adjacent assistant records. */
 internal fun projectRemoteMessages(
     messages: List<RemoteMessage>,
@@ -37,6 +35,7 @@ internal fun projectRemoteMessages(
     adapterId: String? = null,
     formatRetry: (RemoteRetry) -> String? = { null },
 ): List<ChatMessage> = buildList {
+    val source = RemoteSource.forPresentation(adapterId)
     var index = 0
     while (index < messages.size) {
         val first = messages[index++]
@@ -75,7 +74,7 @@ internal fun projectRemoteMessages(
                     "thought" -> MessageSegment(type = "thought", content = current.displayText(), durationMs = activity.durationMs)
                     "tool" -> MessageSegment(
                         type = "tool", toolName = activity.toolName,
-                        remoteToolSource = if (adapterId == RemoteSource.AGORA.id) adapterId else "filo",
+                        remoteToolSource = if (source == RemoteSource.AGORA) source.id else "filo",
                         toolCallId = current.id, durationMs = activity.durationMs, toolImages = activity.images,
                     ).withRemoteToolContent(activity)
                     else -> error("Unsupported Remote activity")
@@ -111,8 +110,7 @@ internal fun projectRemoteMessages(
         val retry = last?.retry?.takeIf { terminal == null && it.attempt > 0 && (it.maximum == -1 || it.maximum > 0) }
         if (segments != null && segments.isEmpty() && terminal == null && retry == null) continue
         val usage = reported?.toUsage()
-        val reply = if (first.role == "user" && (adapterId == null || adapterId == RemoteAdapter.LEGACY_DESKTOP ||
-            RemoteSource.find(adapterId)?.family == "codex")) codexQuestionReply(userText) else null
+        val reply = if (first.role == "user" && source?.usesCodexMessages == true) codexQuestionReply(userText) else null
         add(ChatMessage(
             id = first.groupId ?: first.nativeId ?: first.id, parentId = lastOrNull()?.id,
             attachmentMeta = first.attachmentNames.takeIf { first.role == "user" && it.isNotEmpty() }?.let { names ->
@@ -140,25 +138,10 @@ internal fun projectRemoteMessages(
             retryText = retry?.let(formatRetry),
         ))
     }
-    val turn = runtime?.activeTurnId?.takeIf { active ->
-        runtime.hasVisibleGeneration(messages)
-    }
-    if (turn != null) {
-        val tail = lastOrNull()
-        // A persisted terminal failure must not become a generating card from stale runtime.
-        if (tail?.runId == turn && tail.status.isRemoteTerminalFailure()) return@buildList
-        if (tail?.participant == Participant.MODEL && tail.runId == turn) {
-            val status = when (tail.segments?.lastOrNull()?.type) {
-                "thought" -> MessageStatus.THINKING
-                "tool" -> MessageStatus.TOOL_CALLING
-                else -> MessageStatus.SENDING
-            }
-            set(lastIndex, tail.copy(status = status, modelName = tail.modelName ?: runtime.model))
-        } else if (tail?.canShowRemoteProgressAfter(turn) == true) {
-            add(ChatMessage(id = "remote-active-$turn", parentId = tail.id, text = "",
-                participant = Participant.MODEL, timestamp = tail.timestamp,
-                modelName = runtime.model ?: "Codex", runId = turn, status = MessageStatus.SENDING))
-        }
+    if (runtime != null && runtime.hasVisibleGeneration(messages)) {
+        val tail = lastOrNull() ?: return@buildList
+        val progress = tail.remoteProgress(runtime, tail.segments?.lastOrNull()?.type) ?: return@buildList
+        if (tail.participant == Participant.USER) add(progress) else set(lastIndex, progress)
     }
 }
 
@@ -189,10 +172,24 @@ private fun codexQuestionReply(raw: String): MessageSource? {
     }
 }
 
-// Runtime can precede the user row. Only attach a synthetic progress indicator to
-// its projected user bubble. Real streamed replies can still span a page boundary.
-internal fun ChatMessage.canShowRemoteProgressAfter(turn: String) =
-    participant == Participant.USER && runId == turn && !status.isRemoteTerminalFailure()
+// Body and topology have different evidence for admitting a live turn. Once admitted,
+// both project the same tail without reviving a failure or inventing a user bubble.
+internal fun ChatMessage.remoteProgress(runtime: RemoteRuntime, activity: String?): ChatMessage? {
+    val turn = runtime.activeTurnId ?: return null
+    if (!runtime.isRunning || runId != turn || status == MessageStatus.ERROR || status == MessageStatus.STOPPED) return null
+    if (participant == Participant.USER) return ChatMessage(
+        id = "remote-active-$turn", parentId = id, text = "", participant = Participant.MODEL,
+        timestamp = timestamp, modelName = runtime.model ?: "Codex", runId = turn,
+        status = MessageStatus.SENDING, displayPageId = displayPageId,
+    )
+    if (participant != Participant.MODEL) return null
+    val progress = when (activity) {
+        "thought" -> MessageStatus.THINKING
+        "tool" -> MessageStatus.TOOL_CALLING
+        else -> MessageStatus.SENDING
+    }
+    return copy(status = progress, modelName = modelName ?: runtime.model)
+}
 
 internal fun RemoteRuntime?.hasVisibleGeneration(messages: List<RemoteMessage>): Boolean =
     this?.isRunning == true && activeTurnId != null && (activeTurnHasUserMessage ||

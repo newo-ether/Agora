@@ -61,15 +61,15 @@ internal data class RemoteState(
         if (device?.multiAdapter != true) return RemoteAdapter.legacy(device?.desktopStatus ?: RemoteDeviceStatus.IDLE)
         return adapters.firstOrNull { it.id == adapterSelections[deviceId] }
             ?: adapterSelections[deviceId]?.let { RemoteAdapter(it, "", "", "unavailable") }
-            ?: adapters.firstOrNull { it.family == "codex" && it.origin == "desktop" }
+            ?: adapters.firstOrNull { it.source == RemoteSource.CODEX_DESKTOP }
             ?: adapters.firstOrNull() ?: RemoteAdapter("unconfigured", "", "", "unavailable")
     }
     fun capabilitiesFor(session: RemoteSession): RemoteCapabilities {
-        if (selectedAdapter.legacy) return selectedAdapter.capabilities
-        val access = session.access?.takeIf { it.nativeScopeId.isNotBlank() &&
-            it.nativeScopeId == selectedAdapter.nativeScopeId && it.canonicalSessionRef.isNotBlank() && it.binding.isNotBlank() }
-        return access?.capabilities?.intersect(selectedAdapter.capabilities)
-            ?: RemoteCapabilities(history = selectedAdapter.capabilities.history)
+        val adapter = selectedAdapter
+        if (adapter.legacy) return adapter.capabilities
+        val access = session.access?.takeIf { it.matchesScope(adapter.nativeScopeId) }
+        return access?.capabilities?.intersect(adapter.capabilities)
+            ?: RemoteCapabilities(history = adapter.capabilities.history)
     }
     val capabilities: RemoteCapabilities get() = session?.takeUnless { isDraft }?.let(::capabilitiesFor)
         ?: selectedAdapter.capabilities
@@ -78,9 +78,9 @@ internal data class RemoteState(
     fun sessionKey(id: String): String = if (selectedAdapter.legacy) "$deviceId/$id"
         else "$deviceId/@access/" + remoteIdentity(selectedAdapter.id, selectedAdapter.nativeScopeId, id)
     fun canonicalOwner(session: RemoteSession): String {
-        val access = session.access?.takeIf { !selectedAdapter.legacy &&
-            it.nativeScopeId == selectedAdapter.nativeScopeId && it.binding.isNotBlank() }
-        return if (access != null && access.nativeScopeId.isNotBlank() && access.canonicalSessionRef.isNotBlank())
+        val adapter = selectedAdapter
+        val access = session.access?.takeIf { !adapter.legacy && it.matchesScope(adapter.nativeScopeId) }
+        return if (access != null)
             "$deviceId/@canonical/" + remoteIdentity(access.nativeScopeId, access.canonicalSessionRef)
         else sessionKey(session.id)
     }
@@ -94,16 +94,12 @@ internal data class RemoteState(
     val confirmationPath: String? get() = if (selectedAdapter.legacy) null else
         "$deviceId/@source/" + remoteIdentity(selectedAdapter.id, selectedAdapter.nativeScopeId)
     val attemptAccessKey: String? get() = confirmationPath
-    val verifiedSessionAccess: Boolean get() = selectedAdapter.legacy || isDraft || session?.access?.let {
-        it.nativeScopeId.isNotBlank() && it.nativeScopeId == selectedAdapter.nativeScopeId &&
-            it.canonicalSessionRef.isNotBlank() && it.binding.isNotBlank()
-    } == true
+    val verifiedSessionAccess: Boolean get() = selectedAdapter.legacy || isDraft ||
+        session?.access?.matchesScope(selectedAdapter.nativeScopeId) == true
     fun withPageAccess(access: RemoteSessionAccess?): RemoteState {
         if (access == null) return this
         val selected = requireNotNull(session)
-        require(!selectedAdapter.legacy && access.nativeScopeId.isNotBlank() &&
-            access.nativeScopeId == selectedAdapter.nativeScopeId &&
-            access.canonicalSessionRef.isNotBlank() && access.binding.isNotBlank())
+        require(!selectedAdapter.legacy && access.matchesScope(selectedAdapter.nativeScopeId))
         selected.access?.let { old ->
             require(old.nativeScopeId == access.nativeScopeId &&
                 old.canonicalSessionRef == access.canonicalSessionRef) { "Native session identity changed" }
@@ -121,12 +117,8 @@ internal data class RemoteState(
     val isDraft: Boolean get() = session != null && session.id == draftSessionId
     val controlPending: Boolean get() = owner != null && pendingControls.containsKey(owner)
     // A next-turn choice is valid only on the authenticated session that granted the setting.
-    val acceptsNextTurnSettings: Boolean get() {
-        val adapter = selectedAdapter
-        val source = RemoteSource.find(adapter.id) ?: return false
-        return verifiedSessionAccess && adapter.family == source.family && adapter.origin == source.origin &&
-            source.supportsNextTurnSettings
-    }
+    val acceptsNextTurnSettings: Boolean get() = selectedAdapter.verifiedSource?.supportsNextTurnSettings == true &&
+        verifiedSessionAccess
     private val nextTurnSettings: RemoteSettings? get() = runtime?.settingsChange?.takeIf {
         it.state == "pending" && acceptsNextTurnSettings
     }?.requested
@@ -135,10 +127,12 @@ internal data class RemoteState(
         else models.singleOrNull { it.isDefault }?.id ?: models.singleOrNull()?.id
     } else nextTurnSettings?.model?.takeIf { "model" in capabilities.settings } ?: runtime?.model ?: lastKnownModel
     val settingsModel: RemoteModel? get() = models.firstOrNull { it.id == selectedModel }
+    private val hasNamedEffort: Boolean get() = !isDraft && selectedAdapter.source?.usesClaudeMod == true &&
+        "effort" in capabilities.settings
     val effortChoices: List<String> get() = when {
         settingsModel != null -> settingsModel?.reasoningEfforts.orEmpty()
         // Claude's session request API supports named efforts independently of model discovery.
-        !isDraft && selectedAdapter.family == "claude" && "effort" in capabilities.settings ->
+        hasNamedEffort ->
             models.flatMap { it.reasoningEfforts.orEmpty() }.distinct().ifEmpty {
                 listOf("low", "medium", "high", "xhigh", "max")
             }
@@ -173,9 +167,12 @@ internal data class RemoteState(
     }
     val serviceTierKnown: Boolean get() = isDraft || settingsProjection?.updateServiceTier == true ||
         runtime?.serviceTierKnown == true || runtime?.serviceTier != null
+    // Agora advertises tiers per model. Other sources keep their source-wide row while loading.
+    val hasTierMenu: Boolean get() = "serviceTier" in selectedAdapter.capabilities.settings &&
+        (selectedAdapter.source != RemoteSource.AGORA || !settingsModel?.serviceTiers.isNullOrEmpty())
     private val canControlSettings: Boolean get() = session != null && capabilities.settings.isNotEmpty() &&
         (isDraft || runtime?.status in setOf("idle", "active", "running", "ready", "notLoaded") ||
-            selectedAdapter.family == "claude" && verifiedSessionAccess &&
+            hasNamedEffort && verifiedSessionAccess &&
                 capabilities.settings == listOf("effort") && runtime?.status == "unknown") &&
         !controlling && !controlPending && !isStopping && attempts[owner]?.delivery !in
             setOf(RemoteDelivery.SUBMITTING, RemoteDelivery.ACCEPTED, RemoteDelivery.UNKNOWN)
@@ -193,7 +190,7 @@ internal data class RemoteState(
         val adapter = selectedAdapter
         val grant = adapter.capabilities
         return grant.create && grant.models && "model" in grant.settings &&
-            (adapter.origin == "desktop" || adapter.id == RemoteSource.DEEPSEEK_SERVICE.id) &&
+            adapter.canHostDraft &&
             (adapter.legacy || adapter.status == RemoteDeviceStatus.CONNECTED && adapter.nativeScopeId.isNotBlank()) &&
             devices.any { it.id == deviceId && it.status == RemoteDeviceStatus.CONNECTED } &&
             !cachedModelsOnly && models.isNotEmpty()

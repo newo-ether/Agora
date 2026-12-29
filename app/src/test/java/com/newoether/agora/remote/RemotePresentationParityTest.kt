@@ -24,6 +24,11 @@ class RemotePresentationParityTest {
             val row = projectRemoteMessages(listOf(message), adapterId = source.id).single()
             assertEquals(source.id, source.family == "codex", !row.source?.askUser.isNullOrEmpty())
         }
+        val legacy = projectRemoteMessages(listOf(message), adapterId = RemoteAdapter.LEGACY_DESKTOP).single()
+        assertEquals("2.3.6", legacy.source!!.askUser.single().answer)
+        val unknown = projectRemoteMessages(listOf(message), adapterId = "codex-other").single()
+        assertNull(unknown.source)
+        assertEquals(reply, unknown.text)
     }
 
     @Test fun malformedOrQuotedPayloadStaysVerbatim() {

@@ -77,7 +77,7 @@ internal class RemoteAlertPublisher(private val context: Context) {
         val notifications = NotificationManagerCompat.from(context)
         if (!notifications.areNotificationsEnabled()) return false
         val title = context.getString(if (approval) R.string.alerts_remote_approval else R.string.alerts_remote_question)
-        val client = context.getString(com.newoether.agora.ui.remote.remoteSourceNameRes(source))
+        val client = context.getString(remoteSourceNameRes(source))
         val channel = NotificationChannel(INTERACTION_CHANNEL, context.getString(R.string.remote_title),
             NotificationManager.IMPORTANCE_HIGH)
         notifications.createNotificationChannel(channel)

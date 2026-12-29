@@ -81,8 +81,7 @@ internal fun RemoteAgentChipRow(
 ) {
     val ordered = remember(sources, selectedId) {
         sources.visibleRemoteSources(selectedId).sortedWith(compareBy<RemoteAdapter> { it.status != RemoteDeviceStatus.CONNECTED }
-            .thenBy { source -> if (source.legacy) 0 else
-                com.newoether.agora.remote.RemoteSource.find(source.id)?.ordinal ?: Int.MAX_VALUE })
+            .thenBy { adapter -> if (adapter.legacy) 0 else adapter.source?.ordinal ?: Int.MAX_VALUE })
     }
     val instances = remember(sources, selectedId) { sources.visibleRemoteInstances(selectedId) }
     Column(modifier) {
@@ -99,7 +98,7 @@ private fun SourceTabs(
     Row(Modifier.chipEdgeFade(scroll).horizontalScroll(scroll).padding(bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         sources.forEach { source ->
-            key(if (instance) source.id else if (source.family == "deepseek") source.family else source.id) {
+            key(if (instance) source.id else source.sourceTabKey) {
                 RemoteSourceChip(source, selectedId, onSelect, enabled, instance)
             }
         }

@@ -4,6 +4,7 @@ import android.content.Context
 import com.newoether.agora.R
 import com.newoether.agora.remote.RemoteFailure
 import com.newoether.agora.remote.RemoteNotice
+import com.newoether.agora.remote.remoteSourceNameRes
 
 /** Stable wire codes select local resources. Native diagnostic text stays in the notice. */
 internal fun remoteNoticeMessage(context: Context, notice: RemoteNotice, sourceId: String): String {

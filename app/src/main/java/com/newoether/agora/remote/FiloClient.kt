@@ -169,17 +169,16 @@ internal class FiloClient(
                 require(catalog == JsonPrimitive(1) || catalog == JsonPrimitive(2))
                 requireNotNull(info.sources).also { all ->
                     require(all.size in 1..RemoteSource.entries.size)
-                    require(all.filter { RemoteSource.find(it.id)?.original == true } == info.adapters.orEmpty())
+                    require(all.filter { it.source?.original == true } == info.adapters.orEmpty())
                 }
             }
             require(sources.distinctBy { it.id }.size == sources.size)
             sources.forEach { adapter ->
                 RemoteAccessPath(adapter.id)
                 require(adapter.nativeScopeId.length <= 512 && adapter.nativeScopeId.none { it.isISOControl() })
-                val expected = requireNotNull(RemoteSource.find(adapter.id))
+                val expected = requireNotNull(adapter.verifiedSource)
                 require(expected.original || catalog != null)
                 require(expected.catalog == 1 || catalog == JsonPrimitive(2))
-                require(adapter.family == expected.family && adapter.origin == expected.origin)
                 validateCapabilities(adapter.capabilities)
             }
             adapters = sources
@@ -191,7 +190,7 @@ internal class FiloClient(
             adapters = listOf(RemoteAdapter.legacy(remoteNativeStatus(
                 (info.desktop?.get("state") as? JsonPrimitive)?.contentOrNull)))
         }
-        return adapters.orEmpty().firstOrNull { it.family == "codex" && it.origin == "desktop" }?.status
+        return adapters.orEmpty().firstOrNull { it.legacy || it.source == RemoteSource.CODEX_DESKTOP }?.status
             ?: RemoteDeviceStatus.IDLE
     }
 
@@ -528,8 +527,7 @@ internal class FiloClient(
 
     private fun validateAccess(access: RemoteSessionAccess?) {
         access ?: return
-        require(accessPath != null && access.nativeScopeId == accessPath.nativeScopeId &&
-            access.nativeScopeId.isNotBlank() && access.canonicalSessionRef.isNotBlank() &&
+        require(accessPath != null && access.matchesScope(accessPath.nativeScopeId) &&
             access.canonicalSessionRef.length <= 4096 && access.canonicalSessionRef.none { it.isISOControl() })
         RemoteAccessPath(accessPath.adapterId, access.binding, access.nativeScopeId)
         validateCapabilities(access.capabilities)

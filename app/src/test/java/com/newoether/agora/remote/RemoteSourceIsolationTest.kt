@@ -28,6 +28,49 @@ class RemoteSourceIsolationTest {
         runtime = RemoteRuntime("active", "turn", "model", effort = "low"), models = listOf(model), hydrationEnabled = true,
     )
 
+    @Test fun rejectedPageIdentityCannotGrantControlsOrShareTheCanonicalDraft() {
+        val original = snapshot()
+        val session = requireNotNull(original.session)
+        val grant = requireNotNull(session.access)
+        val canonical = original.owner
+        assertTrue(original.verifiedSessionAccess)
+        for (invalid in listOf(grant.copy(nativeScopeId = ""), grant.copy(nativeScopeId = "other"),
+            grant.copy(canonicalSessionRef = " "), grant.copy(binding = " "))) {
+            val stale = original.copy(session = session.copy(access = invalid))
+            assertFalse(stale.verifiedSessionAccess)
+            assertNotEquals(canonical, stale.owner)
+            assertEquals(stale.sessionKey(session.id), stale.owner)
+            assertEquals(RemoteCapabilities(history = true), stale.capabilities)
+            assertFalse(stale.canSend)
+            assertThrows(IllegalArgumentException::class.java) { original.withPageAccess(invalid) }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            original.withPageAccess(grant.copy(canonicalSessionRef = "another"))
+        }
+        val renewed = original.withPageAccess(grant.copy(binding = "renewed"))
+        assertTrue(renewed.verifiedSessionAccess)
+        assertEquals(canonical, renewed.owner)
+        assertNotEquals(original.accessOwner, renewed.accessOwner)
+    }
+
+    @Test fun onlyOriginalRoutesReceiveImplicitControlsAndExplicitRevocationAlwaysWins() {
+        val implicit = caps.copy(codexControls = true)
+        val empty = RemoteControls()
+        val revoked = implicit.copy(controls = empty)
+        for (id in RemoteSource.entries.map { it.id } + listOf(RemoteAdapter.LEGACY_DESKTOP, "unknown")) {
+            val expected = when (id) {
+                "codex-desktop", "codex-cli" -> RemoteControls(compact = true, permission = true, answer = true)
+                "claude-desktop" -> RemoteControls(restore = true)
+                else -> empty
+            }
+            assertEquals(id, expected, implicit.controlsFor(id))
+            assertEquals(id, empty, revoked.intersect(implicit).controlsFor(id))
+            assertEquals(id, empty, implicit.intersect(revoked).controlsFor(id))
+        }
+        assertEquals(empty, implicit.copy(live = false).controlsFor("codex-cli"))
+        assertEquals(empty, implicit.copy(archive = false).controlsFor("claude-desktop"))
+    }
+
     @Test fun explicitControlsRequireBothGrantsAndDoNotRequireSteering() {
         val all = caps.copy(activeSend = "unsupported", controls = RemoteControls(true, true, true))
         val source = RemoteAdapter("agora-desktop", "agora", "desktop", "connected", nativeScopeId = "scope", capabilities = all)

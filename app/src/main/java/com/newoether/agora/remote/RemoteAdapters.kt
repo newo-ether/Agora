@@ -17,13 +17,23 @@ internal enum class RemoteSource(val id: String, val family: String, val origin:
     ANTIGRAVITY_DESKTOP("antigravity-desktop", "antigravity", "desktop", catalog = 2),
     ANTIGRAVITY_CLI("antigravity-cli", "antigravity", "cli", catalog = 2);
 
-    val supportsNextTurnSettings: Boolean get() = when (this) {
-        CLAUDE_CODE, CLAUDE_DESKTOP, ANTIGRAVITY_CLI, ANTIGRAVITY_DESKTOP -> true
-        else -> false
-    }
+    // These describe native semantics, never a substitute for negotiated grants.
+    val usesClaudeMod: Boolean get() = this == CLAUDE_CODE || this == CLAUDE_DESKTOP
+    val supportsNextTurnSettings: Boolean get() =
+        usesClaudeMod || this == ANTIGRAVITY_CLI || this == ANTIGRAVITY_DESKTOP
+
+    val usesCodexMessages: Boolean get() = this == CODEX_DESKTOP || this == CODEX_CLI
 
     companion object {
-        fun find(id: String) = entries.firstOrNull { it.id == id }
+        private val byId = entries.associateBy { it.id }
+        fun find(id: String) = byId[id]
+
+        // Protocol 2 without discovery has the Codex Desktop presentation only.
+        // Never substitute this identity when validating or routing a request.
+        fun forPresentation(id: String?) = when (id) {
+            null, RemoteAdapter.LEGACY_DESKTOP -> CODEX_DESKTOP
+            else -> find(id)
+        }
     }
 }
 
@@ -55,10 +65,17 @@ internal data class RemoteCapabilities(
     // Only original sources have compatibility grants from before explicit controls.
     fun controlsFor(id: String): RemoteControls {
         controls?.let { return it }
-        val codex = id == "codex-desktop" || id == "codex-cli" && live && codexControls
-        return RemoteControls(codex, codex, codex && live && activeSend == "native-steer",
-            id == "claude-desktop" && archive)
+        return when (RemoteSource.find(id)) {
+            RemoteSource.CODEX_DESKTOP -> legacyCodexControls()
+            RemoteSource.CODEX_CLI -> if (live && codexControls) legacyCodexControls() else RemoteControls()
+            RemoteSource.CLAUDE_DESKTOP -> RemoteControls(restore = archive)
+            else -> RemoteControls()
+        }
     }
+
+    private fun legacyCodexControls() = RemoteControls(
+        compact = true, permission = true, answer = live && activeSend == "native-steer",
+    )
 
     fun intersect(other: RemoteCapabilities) = RemoteCapabilities(
         controls = when {
@@ -89,6 +106,9 @@ internal data class RemoteAdapter(
     val capabilities: RemoteCapabilities = RemoteCapabilities(),
 ) {
     val legacy: Boolean get() = id == LEGACY_DESKTOP
+    val source: RemoteSource? get() = RemoteSource.find(id)
+    val verifiedSource: RemoteSource? get() = source?.takeIf { family == it.family && origin == it.origin }
+    val canHostDraft: Boolean get() = origin == "desktop" || source == RemoteSource.DEEPSEEK_SERVICE
     val status: RemoteDeviceStatus get() = remoteNativeStatus(state)
     companion object {
         const val LEGACY_DESKTOP = "legacyDesktop"
@@ -106,7 +126,10 @@ internal data class RemoteAdapter(
 internal data class RemoteSessionAccess(
     val nativeScopeId: String, val canonicalSessionRef: String, val binding: String,
     val capabilities: RemoteCapabilities = RemoteCapabilities(),
-)
+) {
+    fun matchesScope(scope: String): Boolean = nativeScopeId.isNotBlank() && nativeScopeId == scope &&
+        canonicalSessionRef.isNotBlank() && binding.isNotBlank()
+}
 
 /** A captured route is never inferred from a canonical conversation or the currently selected source. */
 internal data class RemoteAccessPath(

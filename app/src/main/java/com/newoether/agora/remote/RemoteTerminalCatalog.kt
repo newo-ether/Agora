@@ -7,7 +7,7 @@ import kotlinx.coroutines.coroutineScope
 
 // The tab is shared. Everything below the list still belongs to a single authenticated source.
 internal val RemoteAdapter.isOpenCodeTerminal: Boolean
-    get() = id == RemoteSource.OPENCODE.id || id == RemoteSource.OPENCODE_ADMIN.id
+    get() = source == RemoteSource.OPENCODE || source == RemoteSource.OPENCODE_ADMIN
 
 internal data class TerminalRoute(val device: String, val source: String, val scope: String)
 

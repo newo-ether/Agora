@@ -27,7 +27,7 @@ import org.intellij.markdown.ast.ASTNode
 // Agora publishes one managed original per View Image via the indexed attachment route.
 // Other native tool previews use Filo's unindexed activity image route.
 private fun RemoteMessageNode.indexedToolImage(adapter: RemoteAdapter) =
-    adapter.id == RemoteSource.AGORA.id && activity?.type == "tool" && imageCount == 1
+    adapter.source == RemoteSource.AGORA && activity?.type == "tool" && imageCount == 1
 
 /** Page bodies prime the original payload cache before their stable list positions are published. */
 internal class RemoteMessageHydration(

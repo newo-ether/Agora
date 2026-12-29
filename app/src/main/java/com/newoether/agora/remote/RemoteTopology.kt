@@ -123,9 +123,11 @@ internal fun ScrollRequestCoordinator.followRemoteQuestionReply(
         previous.owner != current.owner) return
     val reply = current.messageGroups.lastOrNull { it.stub.participant == Participant.USER } ?: return
     if (previous.messageGroups.any { it.stub.id == reply.stub.id }) return
-    val isReply = when (current.selectedAdapter.family) {
-        "agora" -> reply.nodes.any { it.role == "user" && it.askUserReply }
-        "codex" -> !hydration.cachedMessage(current.payloadOwner ?: return, reply)?.source?.askUser.isNullOrEmpty()
+    val source = RemoteSource.forPresentation(current.selectedAdapter.id)
+    val isReply = when {
+        source == RemoteSource.AGORA -> reply.nodes.any { it.role == "user" && it.askUserReply }
+        source?.usesCodexMessages == true ->
+            !hydration.cachedMessage(current.payloadOwner ?: return, reply)?.source?.askUser.isNullOrEmpty()
         else -> false
     }
     if (isReply) requestAbsoluteBottomAfter(current.owner ?: return, reply.stub.id)
@@ -218,23 +220,10 @@ private fun projectTimeline(nodes: List<RemoteMessageNode>, runtime: RemoteRunti
     }
     if (runtime?.isRunning == true && runtime.activeTurnId != null &&
         (runtime.activeTurnHasUserMessage || nodes.any { it.turnId == runtime.activeTurnId })) {
-        val tail = lastOrNull()
-        // Preserve the native failure through hydration and stale active snapshots.
-        if (tail?.stub?.runId == runtime.activeTurnId && tail.stub.status.isRemoteTerminalFailure()) return@buildList
-        if (tail?.stub?.participant == Participant.MODEL && tail.stub.runId == runtime.activeTurnId) {
-            val status = when (tail.timeline.lastOrNull()?.activity?.type) {
-                "thought" -> MessageStatus.THINKING
-                "tool" -> MessageStatus.TOOL_CALLING
-                else -> MessageStatus.SENDING
-            }
-            set(lastIndex, tail.copy(stub = tail.stub.copy(status = status, modelName = tail.stub.modelName ?: runtime.model)))
-        } else if (tail?.stub?.canShowRemoteProgressAfter(runtime.activeTurnId) == true) {
-            add(RemoteMessageGroup(ChatMessage(id = "remote-active-${runtime.activeTurnId}",
-                parentId = tail.stub.id, text = "", participant = Participant.MODEL,
-                timestamp = tail.stub.timestamp, modelName = runtime.model ?: "Codex",
-                runId = runtime.activeTurnId, status = MessageStatus.SENDING,
-                displayPageId = tail.stub.displayPageId), emptyList()))
-        }
+        val tail = lastOrNull() ?: return@buildList
+        val progress = tail.stub.remoteProgress(runtime, tail.timeline.lastOrNull()?.activity?.type) ?: return@buildList
+        if (tail.stub.participant == Participant.USER) add(RemoteMessageGroup(progress, emptyList()))
+        else set(lastIndex, tail.copy(stub = progress))
     }
 }
 

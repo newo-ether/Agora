@@ -104,10 +104,6 @@ internal fun RemoteChoiceMenu(
 private val RemoteState.canChooseEffort: Boolean get() =
     canEditSettings && "effort" in capabilities.settings && effortChoices.isNotEmpty()
 
-private val RemoteState.hasTierMenu: Boolean get() =
-    "serviceTier" in selectedAdapter.capabilities.settings &&
-        (selectedAdapter.id != RemoteSource.AGORA.id || !settingsModel?.serviceTiers.isNullOrEmpty())
-
 private val RemoteState.canChooseTier: Boolean get() =
     canEditSettings && hasTierMenu && "serviceTier" in capabilities.settings && settingsModel?.serviceTiers != null
 
