@@ -8,8 +8,6 @@ import com.newoether.agora.api.ToolFunction
 import com.newoether.agora.api.ToolParameters
 import com.newoether.agora.api.ToolProperty
 import com.newoether.agora.util.Constants
-import com.newoether.agora.data.normalizeWebSearchProvider
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -521,13 +519,13 @@ internal fun webSearchProviderDisplayName(provider: String): String = when (prov
 /** The configured Max Results value is the per-call ceiling the model cannot exceed. */
 internal fun webSearchResultLimit(configured: Int): Int = configured.coerceIn(1, 10)
 
-class WebSearchToolProvider : ToolProvider {
+internal class WebSearchToolProvider : ScopedToolProvider<WebSearchAccess>(::WebSearchAccess) {
     private val webClient = HttpClient.client.newBuilder()
         .callTimeout(Constants.NETWORK_TOOL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .readTimeout(Constants.NETWORK_TOOL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .build()
 
-    override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
+    override fun definitions(ctx: WebSearchAccess): List<ToolDefinition> {
         if (!ctx.webSearchEnabled) return emptyList()
         val resultLimit = webSearchResultLimit(ctx.webSearchNumResults)
         return listOf(
@@ -559,24 +557,24 @@ class WebSearchToolProvider : ToolProvider {
     override suspend fun execute(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: WebSearchAccess,
     ): String = withContext(Dispatchers.IO) {
         when (name) {
             "web_search" -> executeWebSearch(arguments, ctx)
-            "web_fetch" -> executeWebFetch(arguments, ctx)
+            "web_fetch" -> executeWebFetch(arguments)
             else -> "Unknown tool: $name"
         }
     }
 
     override fun handles(name: String): Boolean = name in setOf("web_search", "web_fetch")
 
-    private fun executeWebSearch(arguments: String, ctx: GenerationContext): String {
+    private fun executeWebSearch(arguments: String, ctx: WebSearchAccess): String {
         val result = executeWebSearchBody(arguments, ctx)
-        val provider = webSearchProviderDisplayName(normalizeWebSearchProvider(ctx.webSearchProvider))
+        val provider = webSearchProviderDisplayName(ctx.webSearchProvider)
         return withSearchProvider(result, provider)
     }
 
-    private fun executeWebSearchBody(arguments: String, ctx: GenerationContext): String {
+    private fun executeWebSearchBody(arguments: String, ctx: WebSearchAccess): String {
         val argsStr = arguments.ifBlank { "{}" }
         val args = Json.decodeFromString<Map<String, kotlinx.serialization.json.JsonElement>>(argsStr)
         val query = (args["query"] as? JsonPrimitive)?.content
@@ -584,7 +582,7 @@ class WebSearchToolProvider : ToolProvider {
         val resultLimit = webSearchResultLimit(ctx.webSearchNumResults)
         val numResults = ((args["num_results"] as? JsonPrimitive)?.content?.toIntOrNull() ?: resultLimit)
             .coerceIn(1, resultLimit)
-        val provider = normalizeWebSearchProvider(ctx.webSearchProvider)
+        val provider = ctx.webSearchProvider
 
         return try {
             // DuckDuckGo is a scraper, not an API — handle it separately.
@@ -618,7 +616,7 @@ class WebSearchToolProvider : ToolProvider {
                 }
             }
 
-            val apiKey = ctx.webSearchApiKeys[provider].orEmpty()
+            val apiKey = ctx.apiKey
             // Exa answers over its keyless public MCP endpoint too; searxng only needs a URL.
             if (provider != "searxng" && provider != "exa" && apiKey.isBlank()) {
                 return buildJsonObject {
@@ -732,7 +730,7 @@ class WebSearchToolProvider : ToolProvider {
         }
     }
 
-    private suspend fun executeWebFetch(arguments: String, ctx: GenerationContext): String {
+    private suspend fun executeWebFetch(arguments: String): String {
         val argsStr = arguments.ifBlank { "{}" }
         val args = Json.decodeFromString<Map<String, kotlinx.serialization.json.JsonElement>>(argsStr)
         val url = (args["url"] as? JsonPrimitive)?.content

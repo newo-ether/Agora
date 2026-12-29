@@ -21,13 +21,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import com.newoether.agora.model.ToolImageAttachment
-import com.newoether.agora.viewmodel.GenerationContext
+import com.newoether.agora.viewmodel.ShellToolAccess
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.put
 
 /** Schema and dispatch share the same eligible target set, including the local server. */
-internal fun shellServerNames(ctx: GenerationContext, standardOnly: Boolean = false): List<String> =
+internal fun shellServerNames(ctx: ShellToolAccess, standardOnly: Boolean = false): List<String> =
     buildList {
         if (ctx.sandboxEnabled) add("Local Sandbox")
         addAll(ctx.enabledShellDevices.filter { !standardOnly || it.type != "ssh" }.map { it.name })
@@ -35,7 +35,7 @@ internal fun shellServerNames(ctx: GenerationContext, standardOnly: Boolean = fa
 
 internal fun resolveShellServerName(
     name: String,
-    ctx: GenerationContext,
+    ctx: ShellToolAccess,
     standardOnly: Boolean = false,
 ): String? {
     val names = shellServerNames(ctx, standardOnly)
@@ -45,7 +45,7 @@ internal fun resolveShellServerName(
 
 internal fun openShellBackend(
     name: String,
-    ctx: GenerationContext,
+    ctx: ShellToolAccess,
     sandbox: SandboxManager?,
     standardOnly: Boolean = false,
 ): Backend? {
@@ -60,7 +60,7 @@ internal fun openShellBackend(
 
 internal fun shellServerNotFoundMessage(
     name: String,
-    ctx: GenerationContext,
+    ctx: ShellToolAccess,
     standardOnly: Boolean = false,
 ): String {
     val names = shellServerNames(ctx, standardOnly)

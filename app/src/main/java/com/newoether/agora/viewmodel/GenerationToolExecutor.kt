@@ -32,6 +32,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -129,16 +130,21 @@ internal class GenerationToolExecutor private constructor(
     }
 
     override fun definitions(context: GenerationContext): List<ToolDefinition> =
-        enabledProviders(context).flatMap { it.definitions(context) }
+        enabledProviders(context).flatMap { it.requestDefinitions(context, lowContextMode = false) }
 
     override fun minimalDefinitions(context: GenerationContext): List<ToolDefinition> =
-        enabledProviders(context).flatMap { provider ->
-            when (provider) {
-                is ShellToolProvider -> provider.minimalDefinitions(context)
-                is WebSearchToolProvider -> provider.definitions(context)
-                else -> emptyList()
-            }
-        }
+        enabledProviders(context).flatMap { it.requestDefinitions(context, lowContextMode = true) }
+
+    // The selector and the request must price and send exactly the same schema for a mode.
+    private fun ToolProvider.requestDefinitions(
+        context: GenerationContext,
+        lowContextMode: Boolean,
+    ): List<ToolDefinition> = when {
+        !lowContextMode -> definitions(context)
+        this is ShellToolProvider -> minimalDefinitions(context.shellAccess)
+        this is WebSearchToolProvider -> definitions(context)
+        else -> emptyList()
+    }
 
     /**
      * Providers this session still exposes. A provider that maps to no group is never hidden, so a
@@ -169,15 +175,7 @@ internal class GenerationToolExecutor private constructor(
         val groups = linkedMapOf<SessionToolGroup, MutableList<ToolDefinition>>()
         for (provider in providers) {
             val group = SessionToolGroup.of(provider) ?: continue
-            val definitions = if (!lowContextMode) {
-                provider.definitions(preview)
-            } else {
-                when (provider) {
-                    is ShellToolProvider -> provider.minimalDefinitions(preview)
-                    is WebSearchToolProvider -> provider.definitions(preview)
-                    else -> emptyList()
-                }
-            }
+            val definitions = provider.requestDefinitions(preview, lowContextMode)
             groups.getOrPut(group) { mutableListOf() }.addAll(definitions)
         }
         return groups
@@ -228,7 +226,7 @@ internal class GenerationToolExecutor private constructor(
     suspend fun semanticSearch(
         query: String,
         limit: Int,
-        context: GenerationContext,
+        context: SemanticSearchInput,
     ): List<Pair<MessageEntity, Float>> = providers.filterIsInstance<RagToolProvider>()
         .first()
         .semanticSearch(query, limit, context)
@@ -240,7 +238,7 @@ internal class GenerationToolExecutor private constructor(
     ) {
         providers.filterIsInstance<ShellToolProvider>()
             .firstOrNull()
-            ?.acknowledgeCommittedJobs(calls, context)
+            ?.acknowledgeCommittedJobs(calls, context.shellAccess)
     }
 
     suspend fun execute(
@@ -307,6 +305,9 @@ internal class GenerationToolExecutor private constructor(
                 var completedResult: ToolExecutionResult? = null
                 val context = call.context.copy(toolEffectIdentity = call.batchIdentity)
                 provider.executeEvents(toolName, completeArguments, context).collect { event ->
+                    currentCoroutineContext().ensureActive()
+                    // An extension may emit stale progress or a second completion after settlement.
+                    if (completedResult != null) return@collect
                     if (event is ToolExecutionEvent.Completed) {
                         completedResult = event.result
                     }

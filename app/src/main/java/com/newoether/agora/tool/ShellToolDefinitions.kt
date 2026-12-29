@@ -6,7 +6,7 @@ import com.newoether.agora.api.ToolParameters
 import com.newoether.agora.api.ToolProperty
 import com.newoether.agora.util.SHELL_FILE_EDIT_MAX_OPERATIONS
 import com.newoether.agora.util.SHELL_FILE_GREP_MAX_CONTEXT_LINES
-import com.newoether.agora.viewmodel.GenerationContext
+import com.newoether.agora.viewmodel.ShellToolAccess
 
 private const val EXPECTED_SHA256_DESCRIPTION =
     "Optional expected current SHA-256 (hex); nothing is written on mismatch."
@@ -40,7 +40,7 @@ internal object ShellToolDefinitions {
             "Shell server name (see shell_list)."
         }
 
-    fun build(ctx: GenerationContext): List<ToolDefinition> {
+    fun build(ctx: ShellToolAccess): List<ToolDefinition> {
         if (!ctx.shellEnabled) return emptyList()
         val allDeviceNames = shellServerNames(ctx)
         if (allDeviceNames.isEmpty()) return emptyList()
@@ -282,7 +282,7 @@ internal object ShellToolDefinitions {
      * descriptions. Durable-job management and the file_* family stay out of the small window;
      * shell_exec covers their reads and edits through ordinary commands.
      */
-    fun buildMinimal(ctx: GenerationContext): List<ToolDefinition> {
+    fun buildMinimal(ctx: ShellToolAccess): List<ToolDefinition> {
         if (!ctx.shellEnabled) return emptyList()
         val allDeviceNames = shellServerNames(ctx)
         if (allDeviceNames.isEmpty()) return emptyList()

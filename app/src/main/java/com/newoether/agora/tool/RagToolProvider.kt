@@ -16,7 +16,7 @@ import com.newoether.agora.model.Participant
 import com.newoether.agora.model.terminalErrorSegment
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.DebugLog
-import com.newoether.agora.viewmodel.GenerationContext
+import com.newoether.agora.viewmodel.SemanticSearchInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,13 +38,13 @@ import kotlinx.serialization.json.putJsonArray
 private const val MIN_SEMANTIC_SEARCH_TEXT_LENGTH = 10
 private val historySegmentJson = Json { ignoreUnknownKeys = true }
 
-class RagToolProvider(
+internal class RagToolProvider(
     private val conversations: ConversationRepository,
     private val generatingConversationIds: () -> Set<String> = { emptySet() },
-) : ToolProvider {
+) : ScopedToolProvider<HistorySearchAccess>(::HistorySearchAccess) {
     private val semanticSelector = BoundedSemanticEmbeddingSelector()
 
-    override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
+    override fun definitions(ctx: HistorySearchAccess): List<ToolDefinition> {
         if (!ctx.accessPastConversations) return emptyList()
         return listOf(
             ToolDefinition(function = ToolFunction(
@@ -94,7 +94,7 @@ class RagToolProvider(
     override fun handles(name: String): Boolean =
         BuiltInToolNames.canonical(name) in setOf("conversation_search", "conversation_list", "conversation_read")
 
-    override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String = when (BuiltInToolNames.canonical(name)) {
+    override suspend fun execute(name: String, arguments: String, ctx: HistorySearchAccess): String = when (BuiltInToolNames.canonical(name)) {
         "conversation_search" -> executeSearchConversations(arguments, ctx)
         "conversation_list" -> executeListConversations(arguments, ctx)
         "conversation_read" -> executeReadConversation(arguments, ctx)
@@ -117,7 +117,7 @@ class RagToolProvider(
         val matchCount: Int,
     )
 
-    private suspend fun executeSearchConversations(arguments: String, ctx: GenerationContext): String {
+    private suspend fun executeSearchConversations(arguments: String, ctx: HistorySearchAccess): String {
         val argsStr = arguments.ifBlank { "{}" }
         val args = Json.decodeFromString<Map<String, kotlinx.serialization.json.JsonElement>>(argsStr)
         val query = (args["query"] as? kotlinx.serialization.json.JsonPrimitive)?.content
@@ -139,9 +139,9 @@ class RagToolProvider(
 
         return try {
             // Step 1: Search — normalize to List<Pair<MessageEntity, Float>>
-            val scoredResults: List<Pair<MessageEntity, Float>> = if (ctx.modelSearchMethod == Constants.SEARCH_METHOD_RAG && ctx.activeEmbeddingConfig != null) {
-                semanticSearch(query, limit, ctx, filter)
-                    .filter { it.second >= ctx.ragThreshold }
+            val scoredResults: List<Pair<MessageEntity, Float>> = if (ctx.modelSearchMethod == Constants.SEARCH_METHOD_RAG && ctx.semantic.activeEmbeddingConfig != null) {
+                semanticSearch(query, limit, ctx.semantic, filter)
+                    .filter { it.second >= ctx.semantic.ragThreshold }
             } else {
                 conversations.searchMessages(query, limit, filter).map { it to 1.0f }
             }
@@ -294,7 +294,7 @@ class RagToolProvider(
         }
     }
 
-    private suspend fun executeListConversations(arguments: String, ctx: GenerationContext): String {
+    private suspend fun executeListConversations(arguments: String, ctx: HistorySearchAccess): String {
         val argsStr = arguments.ifBlank { "{}" }
         val args = Json.decodeFromString<Map<String, kotlinx.serialization.json.JsonElement>>(argsStr)
         val order = ((args["order"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: "desc").lowercase()
@@ -341,7 +341,7 @@ class RagToolProvider(
         }
     }
 
-    private suspend fun executeReadConversation(arguments: String, ctx: GenerationContext): String {
+    private suspend fun executeReadConversation(arguments: String, ctx: HistorySearchAccess): String {
         val argsStr = arguments.ifBlank { "{}" }
         val args = Json.decodeFromString<Map<String, kotlinx.serialization.json.JsonElement>>(argsStr)
         val requestedId = ((args["conversation_id"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: "").trim()
@@ -503,7 +503,7 @@ class RagToolProvider(
     suspend fun semanticSearch(
         query: String,
         limit: Int,
-        ctx: GenerationContext,
+        ctx: SemanticSearchInput,
         filter: HistorySearchFilter = HistorySearchFilter.NONE,
     ): List<Pair<MessageEntity, Float>> = withContext(Dispatchers.IO) {
         val config = ctx.activeEmbeddingConfig

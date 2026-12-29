@@ -13,7 +13,6 @@ import com.newoether.agora.tool.ImageGenerationApi.string
 import com.newoether.agora.util.AttachmentFiles
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.DebugLog
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -28,13 +27,13 @@ import java.io.IOException
 import java.util.UUID
 
 /** Owns image-tool execution and attachment publication; protocol formats live in ImageGenerationApi. */
-class ImageGenToolProvider(
+internal class ImageGenToolProvider(
     private val app: Application,
     private val sandboxFactory: SandboxManagerFactory? = null,
-) : ToolProvider {
+) : ScopedToolProvider<ImageToolAccess>(::ImageToolAccess) {
     private val imageStore = ToolImageStore(app)
 
-    override fun definitions(ctx: GenerationContext): List<ToolDefinition> {
+    override fun definitions(ctx: ImageToolAccess): List<ToolDefinition> {
         if (!ctx.imageGenEnabled) return emptyList()
         val reference = ToolProperty(
             "object", "Reference image read from the server without entering tool arguments.",
@@ -52,7 +51,7 @@ class ImageGenToolProvider(
             ),
             required = listOf("server", "path"),
         )
-        val options = if (ctx.imageGenProtocol == "google") mapOf(
+        val options = if (ctx.provider.imageGenProtocol == "google") mapOf(
             "aspect_ratio" to ToolProperty("string", "Aspect ratio, e.g. 1:1, 4:3, 3:2, 16:9, or 9:16."),
             "image_size" to ToolProperty("string", "Output resolution, e.g. 1K, 2K, or 4K."),
         ) else mapOf(
@@ -70,7 +69,7 @@ class ImageGenToolProvider(
         )
         return listOf(ToolDefinition(function = ToolFunction(
             name = "image_generate",
-            description = "Generate or edit images; outputs display automatically. Pass reference images as server/path pairs. Active protocol is ${ctx.imageGenProtocol}; only use options supported by the selected model/endpoint.",
+            description = "Generate or edit images; outputs display automatically. Pass reference images as server/path pairs. Active protocol is ${ctx.provider.imageGenProtocol}; only use options supported by the selected model/endpoint.",
             parameters = ToolParameters(
                 properties = mapOf(
                     "prompt" to ToolProperty("string", "Generation prompt or edit instruction."),
@@ -83,16 +82,16 @@ class ImageGenToolProvider(
 
     override fun handles(name: String): Boolean = BuiltInToolNames.canonical(name) == "image_generate"
 
-    override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String =
+    override suspend fun execute(name: String, arguments: String, ctx: ImageToolAccess): String =
         deliverResult(arguments, ctx) { it.text }
 
-    override fun executeEvents(name: String, arguments: String, ctx: GenerationContext): Flow<ToolExecutionEvent> = flow {
+    override fun executeEvents(name: String, arguments: String, ctx: ImageToolAccess): Flow<ToolExecutionEvent> = flow {
         deliverResult(arguments, ctx) { emit(ToolExecutionEvent.Completed(it)) }
     }
 
     private suspend fun <T> deliverResult(
         arguments: String,
-        ctx: GenerationContext,
+        ctx: ImageToolAccess,
         accept: suspend (ToolExecutionResult) -> T,
     ): T {
         val batch = GeneratedOutputBatch()
@@ -113,7 +112,7 @@ class ImageGenToolProvider(
 
     private suspend fun executeResult(
         arguments: String,
-        ctx: GenerationContext,
+        ctx: ImageToolAccess,
         batch: GeneratedOutputBatch,
     ): ToolExecutionResult = withContext(Dispatchers.IO) {
         val temporaryInputs = mutableListOf<ToolImageAttachment>()
@@ -121,10 +120,10 @@ class ImageGenToolProvider(
         try {
             require(ctx.imageGenEnabled) { "Image generation is disabled" }
             require(!ctx.conversationId.isNullOrBlank()) { "Image generation requires a conversation" }
-            ImageGenerationApi.endpoint(ctx, false)
+            ImageGenerationApi.endpoint(ctx.provider, false)
             val args = Json.parseToJsonElement(arguments.ifBlank { "{}" }).jsonObject
-            ImageGenerationApi.validate(args, ctx.imageGenProtocol)
-            require(ctx.imageGenModel.isNotBlank()) { "No image model is selected" }
+            ImageGenerationApi.validate(args, ctx.provider.imageGenProtocol)
+            require(ctx.provider.imageGenModel.isNotBlank()) { "No image model is selected" }
             if (ctx.sandboxEnabled) {
                 val sandbox = requireSandbox(ctx)
                 val directory = sandbox.resolveHostFile("/home/agora/attachments/generated_${UUID.randomUUID()}")
@@ -146,17 +145,17 @@ class ImageGenToolProvider(
                 }
             }
             val response = HttpClient.postBodyResponse(
-                url = ImageGenerationApi.endpoint(ctx, references.isNotEmpty()),
-                body = ImageGenerationApi.body(args, ctx, references.map { File(it.path) to it.mimeType }, mask?.let { File(it.path) to it.mimeType }),
-                headers = ImageGenerationApi.headers(ctx),
+                url = ImageGenerationApi.endpoint(ctx.provider, references.isNotEmpty()),
+                body = ImageGenerationApi.body(args, ctx.provider, references.map { File(it.path) to it.mimeType }, mask?.let { File(it.path) to it.mimeType }),
+                headers = ImageGenerationApi.headers(ctx.provider),
                 callTimeoutMillis = Constants.IMAGE_GENERATION_TIMEOUT_MS,
                 readTimeoutMillis = Constants.IMAGE_GENERATION_TIMEOUT_MS,
                 replaySafe = false,
                 maxResponseBytes = ImageGenerationApi.MAX_RESPONSE_BYTES,
-                userCa = ctx.imageGenUserCa,
+                userCa = ctx.provider.imageGenUserCa,
             )
             if (!response.isSuccessful) throw IOException("Image API HTTP ${response.code}: ${response.body.take(2000)}")
-            for (payload in ImageGenerationApi.imagePayloads(response.body, ctx.imageGenProtocol)) {
+            for (payload in ImageGenerationApi.imagePayloads(response.body, ctx.provider.imageGenProtocol)) {
                 currentCoroutineContext().ensureActive()
                 val encoded = payload.string("b64_json").ifBlank { payload.string("data") }
                 val image = if (encoded.isNotBlank()) {
@@ -194,8 +193,8 @@ class ImageGenToolProvider(
                     put("type", "image_generation")
                     put("status", "ok")
                     put("count", outputs.size)
-                    put("protocol", ctx.imageGenProtocol)
-                    put("model", ctx.imageGenModel)
+                    put("protocol", ctx.provider.imageGenProtocol)
+                    put("model", ctx.provider.imageGenModel)
                     put("operation", if (references.isEmpty()) "generate" else "edit")
                     batch.directory?.let { directory ->
                         putJsonArray("images") {
@@ -238,14 +237,14 @@ class ImageGenToolProvider(
         var directory: File? = null
     }
 
-    private suspend fun requireSandbox(ctx: GenerationContext): SandboxManager {
+    private suspend fun requireSandbox(ctx: ImageToolAccess): SandboxManager {
         require(ctx.sandboxEnabled && sandboxFactory?.isAvailable() == true) { "Local Sandbox is not enabled" }
         return requireNotNull(sandboxFactory).create().also {
             require(it.isAvailable()) { "Local Sandbox is not installed" }
         }
     }
 
-    private suspend fun loadReference(reference: JsonObject, ctx: GenerationContext): ToolImageAttachment {
+    private suspend fun loadReference(reference: JsonObject, ctx: ImageToolAccess): ToolImageAttachment {
         val server = reference.string("server")
         val path = reference.string("path")
         require(server.isNotBlank() && path.isNotBlank()) { "Each reference requires server and path" }
@@ -256,13 +255,6 @@ class ImageGenToolProvider(
             require(file.length() in 1..ToolImageStore.MAX_IMAGE_BYTES) { "Reference image exceeds its byte bound" }
             return file.inputStream().use { imageStore.persistStream(it, "image/unknown", "image_reference") }
         }
-        require(ctx.shellEnabled) { "Shell access is disabled for image references" }
-        val backend = openShellBackend(server, ctx, sandbox = null, standardOnly = true)
-            ?: throw IOException(shellServerNotFoundMessage(server, ctx, standardOnly = true))
-        return try {
-            backend.loadImage(path, imageStore)
-        } finally {
-            backend.close()
-        }
+        return ctx.readReference(server, path, imageStore)
     }
 }

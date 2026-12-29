@@ -22,7 +22,7 @@ class ShellToolDefinitionsTest {
         GenerationContext(shellEnabled = true, sandboxEnabled = sandbox, shellDevices = devices.toList())
 
     private fun definitions(ctx: GenerationContext): Map<String, ToolFunction> =
-        ShellToolDefinitions.build(ctx).map { it.function }.associateBy { it.name }
+        ShellToolDefinitions.build(ctx.shellAccess).map { it.function }.associateBy { it.name }
 
     private fun assertShellList(
         defs: Map<String, ToolFunction>,
@@ -74,7 +74,7 @@ class ShellToolDefinitionsTest {
         val args = """{"server":"Workstation","command":"echo test","timeout_ms":1000}"""
         assertShellList(definitions(ctx), listOf(conch.name), listOf(conch.name), listOf(ssh.name))
         assertFalse(provider.execute("shell_list", "{}", ctx).contains(ssh.name))
-        assertNull(openShellBackend(ssh.name, ctx, null))
+        assertNull(openShellBackend(ssh.name, ctx.shellAccess, null))
         var confirmations = 0
         provider.confirm = { _, _, _, _, _ ->
             confirmations++
@@ -84,10 +84,10 @@ class ShellToolDefinitionsTest {
         assertTrue(provider.execute("shell_exec", args, ctx).contains("denied"))
         assertEquals(1, confirmations)
         assertTrue(definitions(ctx).isEmpty())
-        assertTrue(provider.minimalDefinitions(ctx).isEmpty())
+        assertTrue(provider.minimalDefinitions(ctx.shellAccess).isEmpty())
         assertFalse(provider.execute("shell_list", "{}", ctx).contains(conch.name))
-        assertNull(openShellBackend("", ctx, null))
-        assertNull(openShellBackend(conch.name.lowercase(), ctx, null, standardOnly = true))
+        assertNull(openShellBackend("", ctx.shellAccess, null))
+        assertNull(openShellBackend(conch.name.lowercase(), ctx.shellAccess, null, standardOnly = true))
         assertTrue(provider.execute("shell_exec", args, ctx).contains("error"))
         val transfer = """{"source_server":"Workstation","source_path":"a","destination_server":"Workstation","destination_path":"b"}"""
         assertTrue(provider.execute("file_transfer", transfer, ctx).contains("Unknown"))
@@ -95,7 +95,7 @@ class ShellToolDefinitionsTest {
         latest = listOf(conch.copy(id = "substitution"))
         assertTrue(definitions(ctx).isEmpty())
         latest = listOf(conch)
-        assertEquals(listOf(conch.name), shellServerNames(ctx))
+        assertEquals(listOf(conch.name), shellServerNames(ctx.shellAccess))
     }
 
     @Test fun localOnlyExposesTheCompleteStandardToolSetWithOptionalServer() {

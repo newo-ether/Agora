@@ -183,7 +183,7 @@ class ShellToolProviderTest {
             waitTool.function.parameters.properties.getValue("timeout_ms").description
                 .contains("295000ms")
         )
-        assertEquals(295_000, ShellToolProvider.maxWaitMs(ctx))
+        assertEquals(295_000, ShellToolProvider.maxWaitMs(ctx.shellAccess))
         assertTrue(
             defs.single { it.function.name == "file_glob" }.function.description
                 .contains("1000"),

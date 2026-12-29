@@ -56,7 +56,7 @@ class ShellToolMinimalDefinitionsTest {
 
     @Test
     fun `minimal shell schema omits durable-job and file families`() {
-        val names = ShellToolProvider().minimalDefinitions(context()).map { it.function.name }
+        val names = ShellToolProvider().minimalDefinitions(context().shellAccess).map { it.function.name }
 
         assertEquals(listOf("shell_list", "shell_exec", "file_view_image"), names)
     }

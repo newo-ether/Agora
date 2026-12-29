@@ -10,10 +10,12 @@ import java.nio.file.Files
 
 class ImageGenerationApiTest {
     private fun args(value: String) = Json.parseToJsonElement(value).jsonObject
-    private val context = GenerationContext(
+    private val snapshot = GenerationContext(
         imageGenEnabled = true, conversationId = "conversation", imageGenModel = "Qwen-Image-2.1",
         imageGenBaseUrl = "http://192.168.1.2:8000/v1", imageGenApiKey = "",
     )
+
+    private val context = ImageGenerationSettings(snapshot)
 
     @Test fun openAiGenerationRetainsControlsAndLocalServerNeedsNoFakeCredential() {
         val input = args("""{"prompt":"draw","size":"2048x2048","n":3,"quality":"high","output_format":"png","background":"transparent","seed":42}""")
@@ -27,7 +29,7 @@ class ImageGenerationApiTest {
         assertEquals(42, sent["seed"]?.jsonPrimitive?.int)
         assertEquals("http://192.168.1.2:8000/v1/images/generations", ImageGenerationApi.endpoint(context, false))
         assertTrue(ImageGenerationApi.headers(context).isEmpty())
-        assertEquals("Bearer secret", ImageGenerationApi.headers(context.copy(imageGenApiKey = "secret"))["Authorization"])
+        assertEquals("Bearer secret", ImageGenerationApi.headers(ImageGenerationSettings(snapshot.copy(imageGenApiKey = "secret")))["Authorization"])
     }
 
     @Test fun editingUsesMultipartAndPreservesReferenceOrderAndMaskBytes() {
@@ -57,7 +59,8 @@ class ImageGenerationApiTest {
         val image = Files.createTempFile("image-api-", ".png").toFile()
         try {
             image.writeBytes(byteArrayOf(1, 2, 3))
-            val ctx = context.copy(imageGenProtocol = "google", imageGenModel = "gemini-3.1-flash-image", imageGenBaseUrl = "https://generativelanguage.googleapis.com", imageGenApiKey = "secret")
+            val gemini = snapshot.copy(imageGenProtocol = "google", imageGenModel = "gemini-3.1-flash-image", imageGenBaseUrl = "https://generativelanguage.googleapis.com", imageGenApiKey = "secret")
+            val ctx = ImageGenerationSettings(gemini)
             val input = args("""{"prompt":"edit this","aspect_ratio":"16:9","image_size":"2K"}""")
             ImageGenerationApi.validate(input, "google")
             val buffer = Buffer()
@@ -74,7 +77,7 @@ class ImageGenerationApiTest {
             assertEquals("2K", config["imageConfig"]!!.jsonObject["imageSize"]!!.jsonPrimitive.content)
             val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent"
             assertEquals(endpoint, ImageGenerationApi.endpoint(ctx, true))
-            assertEquals(endpoint, ImageGenerationApi.endpoint(ctx.copy(imageGenBaseUrl = "https://generativelanguage.googleapis.com/v1beta/"), false))
+            assertEquals(endpoint, ImageGenerationApi.endpoint(ImageGenerationSettings(gemini.copy(imageGenBaseUrl = "https://generativelanguage.googleapis.com/v1beta/")), false))
             assertEquals(mapOf("x-goog-api-key" to "secret"), ImageGenerationApi.headers(ctx))
         } finally { image.delete() }
     }

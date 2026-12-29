@@ -378,7 +378,7 @@ class ShellLocalServerTest {
             )
         }
         coVerify(exactly = 0) { manager.acknowledgeJob(any()) }
-        provider.acknowledgeCommittedJobs(calls + calls.first(), context)
+        provider.acknowledgeCommittedJobs(calls + calls.first(), context.shellAccess)
         states.filter { it != "running" }.forEach { state ->
             coVerify(exactly = 1) { manager.acknowledgeJob(state) }
         }

@@ -1,7 +1,6 @@
 package com.newoether.agora.tool
 
 import com.newoether.agora.data.local.HistorySearchFilter
-import com.newoether.agora.viewmodel.GenerationContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -19,7 +18,7 @@ import kotlinx.serialization.json.put
 internal const val CURRENT_CONVERSATION_ALIAS = "current"
 
 /** Returns the real conversation ID, or null when "current" is used without a caller identity. */
-internal fun resolveConversationAlias(raw: String, ctx: GenerationContext): String? =
+internal fun resolveConversationAlias(raw: String, ctx: HistorySearchAccess): String? =
     if (raw.equals(CURRENT_CONVERSATION_ALIAS, ignoreCase = true)) {
         ctx.conversationId?.takeIf { it.isNotBlank() }
     } else {
@@ -34,7 +33,7 @@ internal sealed interface SearchFilterParse {
 /** Parses the optional conversation_search filters. Malformed input fails instead of widening. */
 internal fun parseSearchFilter(
     args: Map<String, JsonElement>,
-    ctx: GenerationContext,
+    ctx: HistorySearchAccess,
     zone: ZoneId = ZoneId.systemDefault(),
 ): SearchFilterParse {
     fun string(key: String): String? =

@@ -95,7 +95,7 @@ class GenerationManager(
     /** Semantic message search — delegates to the RAG tool provider, which owns the
      *  embedding-search logic. Kept here as the entry point used by ChatViewModel's
      *  in-app conversation search. */
-    suspend fun semanticSearch(query: String, limit: Int, ctx: GenerationContext): List<Pair<MessageEntity, Float>> =
+    internal suspend fun semanticSearch(query: String, limit: Int, ctx: SemanticSearchInput): List<Pair<MessageEntity, Float>> =
         toolExecutor.semanticSearch(query, limit, ctx)
 
     internal fun showTerminalNotification(

@@ -7,7 +7,7 @@ import com.newoether.agora.api.ToolProperty
 import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.sandbox.SandboxManager
 import com.newoether.agora.util.ShellClient
-import com.newoether.agora.viewmodel.GenerationContext
+import com.newoether.agora.viewmodel.ShellToolAccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -29,7 +29,7 @@ internal fun fileTransferDefinition(): ToolDefinition = ToolDefinition(function 
 
 internal suspend fun executeShellFileTransfer(
     arguments: String,
-    ctx: GenerationContext,
+    ctx: ShellToolAccess,
     sandbox: SandboxManager?,
     confirm: suspend (ShellDeviceConfig?, String) -> Boolean,
     onProgress: (Float) -> Unit = {},

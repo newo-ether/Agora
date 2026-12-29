@@ -78,6 +78,18 @@ data class GenerationContext(
     /** Recheck the settings after approval as well as at dispatch, including for queued runs. */
     val currentShellDevices: (() -> List<com.newoether.agora.data.ShellDeviceConfig>)? = null,
 ) {
+    val shellAccess: ShellToolAccess get() = ShellToolAccess(this)
+}
+
+/** Capture the admitted targets but re-evaluate revocation before each privileged operation. */
+class ShellToolAccess internal constructor(context: GenerationContext) {
+    val conversationId = context.conversationId
+    val shellEnabled = context.shellEnabled
+    val sandboxEnabled = context.sandboxEnabled
+    val toolTimeoutMs = context.toolTimeoutMs
+    private val shellDevices = context.shellDevices
+    private val currentShellDevices = context.currentShellDevices
+
     val enabledShellDevices: List<com.newoether.agora.data.ShellDeviceConfig>
         get() {
             val current = currentShellDevices?.invoke()

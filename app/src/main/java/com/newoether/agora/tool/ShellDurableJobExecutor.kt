@@ -1,6 +1,6 @@
 package com.newoether.agora.tool
 
-import com.newoether.agora.viewmodel.GenerationContext
+import com.newoether.agora.viewmodel.ShellToolAccess
 import com.newoether.agora.model.ToolCallData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -23,10 +23,10 @@ internal const val DURABLE_JOB_CANCELLATION_STOP_TIMEOUT_MS = 5_000L
 internal class ShellDurableJobExecutor(
     private val sandbox: com.newoether.agora.sandbox.SandboxManager? = null,
 ) {
-    private fun getJobBackend(name: String, ctx: GenerationContext): Backend? =
+    private fun getJobBackend(name: String, ctx: ShellToolAccess): Backend? =
         openShellBackend(name, ctx, sandbox, standardOnly = true)
 
-    private fun jobServerNotFound(name: String, ctx: GenerationContext): String =
+    private fun jobServerNotFound(name: String, ctx: ShellToolAccess): String =
         shellServerNotFoundMessage(name, ctx, standardOnly = true)
 
     suspend fun executeDurableForeground(
@@ -157,7 +157,7 @@ internal class ShellDurableJobExecutor(
         }
     }
 
-    suspend fun listShellJobs(arguments: String, ctx: GenerationContext): String {
+    suspend fun listShellJobs(arguments: String, ctx: ShellToolAccess): String {
         val args = parseToolArgs(arguments)
         val serverName = arg(args, "server")
         val backend = getJobBackend(serverName, ctx)
@@ -183,7 +183,7 @@ internal class ShellDurableJobExecutor(
         }
     }
 
-    suspend fun getShellJob(arguments: String, ctx: GenerationContext): String {
+    suspend fun getShellJob(arguments: String, ctx: ShellToolAccess): String {
         val args = parseToolArgs(arguments)
         val jobId = arg(args, "job_id")
         if (jobId.isBlank()) return jsonError("shell_job_get", "job_id is required")
@@ -211,7 +211,7 @@ internal class ShellDurableJobExecutor(
 
     suspend fun waitForShellJob(
         arguments: String,
-        ctx: GenerationContext,
+        ctx: ShellToolAccess,
         onOutputSnapshot: suspend (String) -> Unit = {},
     ): String {
         val args = parseToolArgs(arguments)
@@ -388,7 +388,7 @@ internal class ShellDurableJobExecutor(
         private const val MIN_WAIT_JOB_MS = 1_000
         private const val WAIT_JOB_OUTER_MARGIN_MS = 5_000L
 
-        internal fun maxWaitMs(ctx: GenerationContext): Int =
+        internal fun maxWaitMs(ctx: ShellToolAccess): Int =
             (ctx.toolTimeoutMs - WAIT_JOB_OUTER_MARGIN_MS)
                 .coerceAtLeast(MIN_WAIT_JOB_MS.toLong())
                 .toInt()

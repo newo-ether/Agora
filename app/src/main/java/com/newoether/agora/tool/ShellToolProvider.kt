@@ -11,7 +11,7 @@ import com.newoether.agora.util.SHELL_FILE_WRITE_MAX_BYTES
 import com.newoether.agora.util.SHELL_FILE_GREP_MAX_CONTEXT_LINES
 import com.newoether.agora.util.ShellGrepOptions
 import com.newoether.agora.util.shellFileSha256
-import com.newoether.agora.viewmodel.GenerationContext
+import com.newoether.agora.viewmodel.ShellToolAccess
 import com.newoether.agora.viewmodel.ShellActionDetail
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -38,10 +38,10 @@ private fun shellCommandValidationError(command: String, workdir: String): Strin
     else -> null
 }
 
-class ShellToolProvider(
+internal class ShellToolProvider(
     private val sandboxFactory: SandboxManagerFactory? = null,
     private val imageStore: ToolImageStore? = null,
-) : ToolProvider {
+) : ScopedToolProvider<ShellToolAccess>({ it.shellAccess }) {
 
     private val sandbox = sandboxFactory?.create()
     private val durableJobs = ShellDurableJobExecutor(sandbox)
@@ -61,7 +61,7 @@ class ShellToolProvider(
     /** Best-effort cleanup after the caller has committed these exact results to Room. */
     internal suspend fun acknowledgeCommittedJobs(
         calls: List<ToolCallData>,
-        context: GenerationContext,
+        context: ShellToolAccess,
     ) {
         val acknowledgements = terminalShellJobAcknowledgements(calls)
         if (acknowledgements.isEmpty()) return
@@ -87,7 +87,7 @@ class ShellToolProvider(
     }
 
     private suspend fun confirmTarget(
-        ctx: GenerationContext,
+        ctx: ShellToolAccess,
         device: ShellDeviceConfig?,
         summary: String,
         detail: ShellActionDetail? = null,
@@ -101,28 +101,28 @@ class ShellToolProvider(
 
     // ── Helpers ────────────────────────────────────────────
 
-    private fun serverNotFoundMessage(serverName: String, ctx: GenerationContext): String =
+    private fun serverNotFoundMessage(serverName: String, ctx: ShellToolAccess): String =
         shellServerNotFoundMessage(serverName, ctx)
 
-    private fun getBackend(serverName: String, ctx: GenerationContext): Backend? =
+    private fun getBackend(serverName: String, ctx: ShellToolAccess): Backend? =
         openShellBackend(serverName, ctx, sandbox)
 
-    private fun getStandardBackend(serverName: String, ctx: GenerationContext): Backend? =
+    private fun getStandardBackend(serverName: String, ctx: ShellToolAccess): Backend? =
         openShellBackend(serverName, ctx, sandbox, standardOnly = true)
 
-    private fun standardServerNotFound(serverName: String, ctx: GenerationContext): String =
+    private fun standardServerNotFound(serverName: String, ctx: ShellToolAccess): String =
         shellServerNotFoundMessage(serverName, ctx, standardOnly = true)
 
     // ── ToolProvider interface ─────────────────────────────
 
-    override fun definitions(ctx: GenerationContext): List<ToolDefinition> =
+    override fun definitions(ctx: ShellToolAccess): List<ToolDefinition> =
         ShellToolDefinitions.build(ctx)
 
     /** Low Context Mode schema: shell_list, shell_exec and file_view_image only. */
-    fun minimalDefinitions(ctx: GenerationContext): List<ToolDefinition> =
+    fun minimalDefinitions(ctx: ShellToolAccess): List<ToolDefinition> =
         ShellToolDefinitions.buildMinimal(ctx)
 
-    override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String {
+    override suspend fun execute(name: String, arguments: String, ctx: ShellToolAccess): String {
         return when (BuiltInToolNames.canonical(name)) {
             "shell_list" -> listShells(ctx)
             "shell_exec" -> executeShellCommand(arguments, ctx)
@@ -145,7 +145,7 @@ class ShellToolProvider(
     override suspend fun executeOneShotResult(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: ShellToolAccess,
     ): ToolExecutionResult {
         val result = if (BuiltInToolNames.canonical(name) == "file_view_image") {
             executeViewImage(arguments, ctx)
@@ -156,7 +156,7 @@ class ShellToolProvider(
     override fun executeEvents(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: ShellToolAccess,
     ): Flow<ToolExecutionEvent> = executeRawEvents(name, arguments, ctx).map { event ->
         if (event !is ToolExecutionEvent.Completed) event
         else ToolExecutionEvent.Completed(shellModelFacingResult(name, arguments, event.result))
@@ -165,7 +165,7 @@ class ShellToolProvider(
     private fun executeRawEvents(
         name: String,
         arguments: String,
-        ctx: GenerationContext,
+        ctx: ShellToolAccess,
     ): Flow<ToolExecutionEvent> {
         return when (BuiltInToolNames.canonical(name)) {
             "shell_exec" -> executeShellCommandEvents(arguments, ctx)
@@ -176,13 +176,13 @@ class ShellToolProvider(
             "file_view_image" -> flow {
                 emit(ToolExecutionEvent.Completed(executeViewImage(arguments, ctx)))
             }
-            else -> super<ToolProvider>.executeEvents(name, arguments, ctx)
+            else -> super.executeEvents(name, arguments, ctx)
         }
     }
 
     private fun fileTransferEvents(
         arguments: String,
-        ctx: GenerationContext,
+        ctx: ShellToolAccess,
     ): Flow<ToolExecutionEvent> = channelFlow {
         send(ToolExecutionEvent.Progress("Copying file", 0f))
         var lastPercent = -1
@@ -204,7 +204,7 @@ class ShellToolProvider(
 
     // ── shell_list ────────────────────────────────────────
 
-    private suspend fun listShells(ctx: GenerationContext): String {
+    private suspend fun listShells(ctx: ShellToolAccess): String {
         val items = buildList {
             val sandboxOk = ctx.sandboxEnabled && sandbox?.isAvailableSync() == true
             if (sandboxOk) {
@@ -234,7 +234,7 @@ class ShellToolProvider(
 
     // ── Shell execution ────────────────────────────────────
 
-    private suspend fun executeShellCommand(arguments: String, ctx: GenerationContext): String {
+    private suspend fun executeShellCommand(arguments: String, ctx: ShellToolAccess): String {
         val args = parseToolArgs(arguments)
         val command = arg(args, "command")
         if (command.isBlank()) return jsonError("shell_exec", "no_command")
@@ -338,7 +338,7 @@ class ShellToolProvider(
 
     private fun executeShellCommandEvents(
         arguments: String,
-        ctx: GenerationContext,
+        ctx: ShellToolAccess,
     ): Flow<ToolExecutionEvent> = flow {
         val args = parseToolArgs(arguments)
         val command = arg(args, "command")
@@ -466,7 +466,7 @@ class ShellToolProvider(
 
     private fun waitForShellJobEvents(
         arguments: String,
-        ctx: GenerationContext,
+        ctx: ShellToolAccess,
     ): Flow<ToolExecutionEvent> = flow {
         val serverName = arg(parseToolArgs(arguments), "server")
         resolveShellServerName(serverName, ctx, standardOnly = true)?.let { target ->
@@ -484,7 +484,7 @@ class ShellToolProvider(
 
     // ── Durable job mutations ──────────────────────────────
 
-    private suspend fun stopShellJob(arguments: String, ctx: GenerationContext): String {
+    private suspend fun stopShellJob(arguments: String, ctx: ShellToolAccess): String {
         val args = parseToolArgs(arguments)
         val jobId = arg(args, "job_id")
         if (jobId.isBlank()) return jsonError("shell_job_stop", "job_id is required")
@@ -527,7 +527,7 @@ class ShellToolProvider(
 
     private suspend fun executeViewImage(
         arguments: String,
-        ctx: GenerationContext,
+        ctx: ShellToolAccess,
     ): ToolExecutionResult {
         val args = parseToolArgs(arguments)
         val path = arg(args, "path")
@@ -592,7 +592,7 @@ class ShellToolProvider(
         }
     }
 
-    private suspend fun executeFileRead(arguments: String, ctx: GenerationContext): String =
+    private suspend fun executeFileRead(arguments: String, ctx: ShellToolAccess): String =
         executeDiskFileRead(
             arguments = arguments,
             openBackend = { server -> getBackend(server, ctx) },
@@ -601,14 +601,14 @@ class ShellToolProvider(
 
     private suspend fun executeFileTransfer(
         arguments: String,
-        ctx: GenerationContext,
+        ctx: ShellToolAccess,
         onProgress: (Float) -> Unit = {},
     ): String =
         executeShellFileTransfer(arguments, ctx, sandbox, confirm = { device, summary ->
             confirmTarget(ctx, device, summary)
         }, onProgress = onProgress)
 
-    private suspend fun executeFileWrite(arguments: String, ctx: GenerationContext): String {
+    private suspend fun executeFileWrite(arguments: String, ctx: ShellToolAccess): String {
         val args = parseToolArgs(arguments)
         val path = arg(args, "path")
         if (path.isBlank()) return jsonError("file_write", "path is required")
@@ -648,7 +648,7 @@ class ShellToolProvider(
      * Serves file_edit and file_multi_edit; each tool parses only its own schema. Successful
      * results keep type "file_edit" so both render with the same detail view.
      */
-    private suspend fun executeFileEdit(arguments: String, ctx: GenerationContext, toolName: String): String {
+    private suspend fun executeFileEdit(arguments: String, ctx: ShellToolAccess, toolName: String): String {
         val args = parseToolArgs(arguments)
         val path = arg(args, "path")
         if (path.isBlank()) return jsonError(toolName, "path is required")
@@ -695,7 +695,7 @@ class ShellToolProvider(
         }
     }
 
-    private suspend fun executeFileGlob(arguments: String, ctx: GenerationContext): String {
+    private suspend fun executeFileGlob(arguments: String, ctx: ShellToolAccess): String {
         val args = parseToolArgs(arguments)
         val pattern = arg(args, "pattern")
         if (pattern.isBlank()) return jsonError("file_glob", "pattern is required")
@@ -729,7 +729,7 @@ class ShellToolProvider(
         }
     }
 
-    private suspend fun executeFileGrep(arguments: String, ctx: GenerationContext): String {
+    private suspend fun executeFileGrep(arguments: String, ctx: ShellToolAccess): String {
         val args = parseToolArgs(arguments)
         val pattern = arg(args, "pattern")
         if (pattern.isBlank()) return jsonError("file_grep", "pattern is required")
@@ -767,7 +767,7 @@ class ShellToolProvider(
     companion object {
         private const val JOB_ACK_TIMEOUT_MS = 3_000L
 
-        internal fun maxWaitMs(ctx: GenerationContext): Int =
+        internal fun maxWaitMs(ctx: ShellToolAccess): Int =
             ShellDurableJobExecutor.maxWaitMs(ctx)
     }
 }

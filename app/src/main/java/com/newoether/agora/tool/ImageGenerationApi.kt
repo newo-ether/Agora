@@ -1,6 +1,5 @@
 package com.newoether.agora.tool
 
-import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.serialization.json.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -77,7 +76,7 @@ internal object ImageGenerationApi {
         }
     }
 
-    fun endpoint(ctx: GenerationContext, editing: Boolean): String {
+    fun endpoint(ctx: ImageGenerationSettings, editing: Boolean): String {
         val base = ctx.imageGenBaseUrl.trimEnd('/')
         require(base.isNotBlank()) { "The image provider has no base URL" }
         if (ctx.imageGenProtocol == "google") {
@@ -91,19 +90,19 @@ internal object ImageGenerationApi {
         return "$base/images/${if (editing) "edits" else "generations"}"
     }
 
-    private fun isOpenRouter(ctx: GenerationContext, base: String): Boolean =
+    private fun isOpenRouter(ctx: ImageGenerationSettings, base: String): Boolean =
         ctx.imageGenProviderName.contains("openrouter", ignoreCase = true) ||
             ctx.imageGenProviderName.contains("open router", ignoreCase = true) ||
             base.contains("openrouter.ai", ignoreCase = true)
 
-    fun headers(ctx: GenerationContext): Map<String, String> =
+    fun headers(ctx: ImageGenerationSettings): Map<String, String> =
         if (ctx.imageGenApiKey.isBlank()) emptyMap()
         else if (ctx.imageGenProtocol == "google") mapOf("x-goog-api-key" to ctx.imageGenApiKey)
         else mapOf("Authorization" to "Bearer ${ctx.imageGenApiKey}")
 
     fun body(
         args: JsonObject,
-        ctx: GenerationContext,
+        ctx: ImageGenerationSettings,
         images: List<Pair<File, String>>,
         mask: Pair<File, String>?,
     ): RequestBody {
