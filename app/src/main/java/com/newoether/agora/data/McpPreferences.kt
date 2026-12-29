@@ -1,6 +1,7 @@
 package com.newoether.agora.data
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.newoether.agora.util.DebugLog
@@ -21,23 +22,7 @@ internal class McpPreferences(
     }
 
     val mcpServers: Flow<List<McpServerConfig>> = store.data.map { pref ->
-        decode(pref).orEmpty()
-    }
-
-    private fun decode(prefs: Preferences): List<McpServerConfig>? {
-        val raw = prefs[MCP_SERVERS_JSON] ?: return emptyList()
-        return try {
-            json.decodeFromString<List<McpServerConfig>>(SecretCrypto.decrypt(raw))
-        } catch (_: IllegalArgumentException) {
-            // The UI can display an empty list, but an unrelated edit must never erase this record.
-            DebugLog.e("McpPreferences", "Cannot read the stored server list")
-            null
-        }
-    }
-
-    /** Only the archive importer may replace the whole list. */
-    suspend fun saveMcpServers(servers: List<McpServerConfig>) {
-        store.edit { it[MCP_SERVERS_JSON] = SecretCrypto.encrypt(json.encodeToString(servers)) }
+        pref.readMcpServers(json).orEmpty()
     }
 
     suspend fun add(server: McpServerConfig): Boolean = editServers { servers ->
@@ -73,17 +58,28 @@ internal class McpPreferences(
     private suspend fun editServers(update: (MutableList<McpServerConfig>) -> Boolean): Boolean {
         var saved = false
         store.edit { prefs ->
-            val servers = decode(prefs)?.toMutableList() ?: return@edit
-            if (update(servers)) {
-                val encoded = SecretCrypto.encrypt(json.encodeToString(servers))
-                val stored = prefs[MCP_SERVERS_JSON]
-                if (stored != null && SecretCrypto.isEncrypted(stored) && !SecretCrypto.isEncrypted(encoded)) {
-                    return@edit
-                }
-                prefs[MCP_SERVERS_JSON] = encoded
-                saved = true
-            }
+            val servers = prefs.readMcpServers(json)?.toMutableList() ?: return@edit
+            if (update(servers)) saved = prefs.writeMcpServers(servers, json)
         }
         return saved
     }
+}
+
+internal fun Preferences.readMcpServers(json: Json): List<McpServerConfig>? {
+    val raw = this[MCP_SERVERS_JSON] ?: return emptyList()
+    return try {
+        json.decodeFromString<List<McpServerConfig>>(SecretCrypto.decrypt(raw))
+    } catch (_: IllegalArgumentException) {
+        // An empty UI does not authorize overwriting an unreadable record.
+        DebugLog.e("McpPreferences", "Cannot read the stored server list")
+        null
+    }
+}
+
+internal fun MutablePreferences.writeMcpServers(servers: List<McpServerConfig>, json: Json): Boolean {
+    val encoded = SecretCrypto.encrypt(json.encodeToString(servers))
+    val stored = this[MCP_SERVERS_JSON]
+    if (stored != null && SecretCrypto.isEncrypted(stored) && !SecretCrypto.isEncrypted(encoded)) return false
+    this[MCP_SERVERS_JSON] = encoded
+    return true
 }

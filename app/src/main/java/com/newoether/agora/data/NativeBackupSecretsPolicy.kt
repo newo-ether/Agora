@@ -8,9 +8,11 @@ internal object NativeBackupSecretsPolicy {
         sm: SettingsManager,
         embeddingModels: List<EmbeddingModelConfig>? = null,
         providerCredentials: ProviderCredentials? = null,
+        tools: ToolArchiveSnapshot? = null,
     ): NativeBackupSecrets {
         val credentials = providerCredentials ?: sm.providerCatalog.archive.capture().credentials
-        val shellSecrets = sm.shellDeviceStore.shellDevices.first()
+        val archiveTools = tools ?: sm.toolArchive.capture()
+        val shellSecrets = archiveTools.devices
             .mapNotNull { device ->
                 ShellDeviceSecrets(
                     apiKey = device.apiKey,
@@ -27,7 +29,7 @@ internal object NativeBackupSecretsPolicy {
         val embeddingSecrets = (embeddingModels ?: sm.search.embeddingModels.first()).uniqueRemoteModels()
             .filterValues { it.remoteApiKey.isNotBlank() }
             .mapValues { it.value.remoteApiKey }
-        val mcpSecrets = sm.mcp.mcpServers.first()
+        val mcpSecrets = archiveTools.servers
             .filter { it.headers.isNotEmpty() }
             .associate { it.id to it.headers }
         return NativeBackupSecrets(
@@ -49,12 +51,16 @@ internal object NativeBackupSecretsPolicy {
         replace: Boolean,
         archiveModels: List<EmbeddingModelConfig>? = null,
         archiveSettings: JsonObject? = null,
-        providersHandledBySettings: Boolean = false,
+        bindingsHandledBySettings: Boolean = false,
     ): List<String> {
         val warnings = mutableListOf<String>()
 
-        if (!providersHandledBySettings && (replace || data.apiKeys.isNotEmpty() || data.activeApiKeyIds.isNotEmpty())) {
+        if (!bindingsHandledBySettings && (replace || data.apiKeys.isNotEmpty() || data.activeApiKeyIds.isNotEmpty())) {
             sm.providerCatalog.archive.restore(archiveSettings, null, ProviderKeyImport(data, replace), warnings)
+        }
+
+        if (!bindingsHandledBySettings) {
+            sm.toolArchive.restore(archiveSettings, null, false, ToolKeyImport(data, replace), warnings)
         }
 
         val finalWebKeys = if (replace) {
@@ -67,38 +73,6 @@ internal object NativeBackupSecretsPolicy {
         if (replace || data.proxyPassword.isNotBlank()) {
             sm.proxy.saveProxyPassword(data.proxyPassword)
         }
-
-        val shellDevices = sm.shellDeviceStore.shellDevices.first()
-        val shellById = data.shellDevices
-        var orphanShellSecrets = 0
-        val restoredShell = shellDevices.map { device ->
-            val byId = shellById[device.id]
-            val legacyApiKey = data.shellApiKeys[device.name]
-            when {
-                byId != null -> device.copy(
-                    apiKey = byId.apiKey,
-                    sshPassword = byId.sshPassword,
-                    sshPrivateKey = byId.sshPrivateKey ?: if (replace) "" else device.sshPrivateKey,
-                    sshKeyPassphrase = byId.sshKeyPassphrase ?: if (replace) "" else device.sshKeyPassphrase,
-                )
-                legacyApiKey != null -> device.copy(
-                    apiKey = legacyApiKey,
-                    sshPassword = if (replace) "" else device.sshPassword,
-                    sshPrivateKey = if (replace) "" else device.sshPrivateKey,
-                    sshKeyPassphrase = if (replace) "" else device.sshKeyPassphrase,
-                )
-                replace -> device.withoutSecrets()
-                else -> device
-            }
-        }
-        orphanShellSecrets += shellById.keys.count { id -> shellDevices.none { it.id == id } }
-        orphanShellSecrets += data.shellApiKeys.keys.count { name ->
-            shellDevices.none { it.name == name }
-        }
-        if (orphanShellSecrets > 0) {
-            warnings += "ignored $orphanShellSecrets shell credential record(s) without a matching device"
-        }
-        sm.shellDeviceStore.saveShellDevices(restoredShell)
 
         val embeddingModels = sm.search.embeddingModels.first()
         val current = embeddingModels.uniqueRemoteModels()
@@ -143,23 +117,6 @@ internal object NativeBackupSecretsPolicy {
         if (orphanTtsSecrets > 0) {
             warnings += "ignored $orphanTtsSecrets text-to-speech credential record(s) without a matching config"
         }
-
-        val mcpServers = sm.mcp.mcpServers.first()
-        val mcpIds = mcpServers.mapTo(mutableSetOf()) { it.id }
-        val orphanMcpSecrets = data.mcpHeaders.keys.count { it !in mcpIds }
-        if (orphanMcpSecrets > 0) {
-            warnings += "ignored $orphanMcpSecrets MCP header record(s) without a matching server"
-        }
-        sm.mcp.saveMcpServers(
-            mcpServers.map { server ->
-                val imported = data.mcpHeaders[server.id]
-                when {
-                    imported != null -> server.copy(headers = imported)
-                    replace -> server.copy(headers = emptyMap())
-                    else -> server
-                }
-            },
-        )
 
         return warnings
     }

@@ -428,6 +428,20 @@ private-key material; existing secrets follow the same matching-device preservat
 Secret MERGE retains unmatched key/passphrase values, while secret REPLACE clears omitted values.
 No private filesystem path or SAF URI is transported, and secret restore creates no key files.
 
+`ToolArchiveStore` reads the Shell and MCP lists from one DataStore revision for a combined
+Settings and Secrets export. The structural writer receives scrubbed records. Restore checks
+the latest local lists and commits both lists together. A device ID alone cannot move retained
+credentials to a different Conch URL or public key, SSH host, port, user or host key. An MCP
+server ID is likewise bound to its transport and URL. When an address changes, keep an existing
+credential-bearing record and warn unless Secrets replacement is also explicit. Matching imported
+credentials may then populate the replacement. Legacy settings never supply private keys.
+
+A Secrets-only selection still checks structural records present in the archive. A legacy file
+or a standalone Secrets export without a structural table has no historical address to check.
+Only an existing ID or a unique legacy device name can consume those records. A mismatched
+record is skipped with a count. Duplicate IDs and unreadable lists fail closed without rewriting
+either list. No new archive fields are required. Other import categories commit independently.
+
 ## 6. Import strategies
 
 Every archive category has an independent decision:

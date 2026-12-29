@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.edit
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.newoether.agora.data.dataStore
+import com.newoether.agora.data.writeShellDevices
 import com.newoether.agora.data.AVAILABLE_MODELS_JSON
 import com.newoether.agora.AgoraApplication
 import com.newoether.agora.api.DebugProvider
@@ -46,22 +47,21 @@ object ScreenshotFixture {
         )
         settings.modelPreferenceStore.saveModelProviderNames(mapOf(MODEL_ID to false))
         settings.tools.saveShellEnabled(true)
-        settings.shellDeviceStore.saveShellDevices(
-            listOf(
-                ShellDeviceConfig(
-                    id = "fixture-northstar",
-                    name = "Northstar",
-                    description = "Studio workstation",
-                    serverUrl = "http://northstar.invalid:14216",
-                ),
-                ShellDeviceConfig(
-                    id = "fixture-harbor",
-                    name = "Harbor",
-                    description = "Remote Linux server",
-                    serverUrl = "http://harbor.invalid:14216",
-                ),
+        val fixtureDevices = listOf(
+            ShellDeviceConfig(
+                id = "fixture-northstar",
+                name = "Northstar",
+                description = "Studio workstation",
+                serverUrl = "http://northstar.invalid:14216",
+            ),
+            ShellDeviceConfig(
+                id = "fixture-harbor",
+                name = "Harbor",
+                description = "Remote Linux server",
+                serverUrl = "http://harbor.invalid:14216",
             ),
         )
+        settings.context.dataStore.edit { it.writeShellDevices(fixtureDevices, Json) }
         settings.tools.saveAccessActiveMemory(true)
         settings.tools.saveAccessSavedMemories(true)
 

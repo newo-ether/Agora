@@ -45,7 +45,9 @@ internal object PortableSettingsArchive {
         customFontIncluded: Boolean,
         embeddingModels: List<EmbeddingModelConfig>? = null,
         providerSnapshot: PortableProviderSettings? = null,
+        toolSettings: PortableToolSettings? = null,
     ): JsonObject = buildJsonObject {
+        val tools = toolSettings ?: sm.toolArchive.capture().settings
         val providers = providerSnapshot ?: sm.providerCatalog.archive.captureSettings()
         put("selectedModel", JsonPrimitive(sm.modelPreferenceStore.selectedModel.first()))
         putEncoded("customModels", sm.modelPreferenceStore.customModels.first())
@@ -146,7 +148,7 @@ internal object PortableSettingsArchive {
         put("subagentCapsuleDisplayMode", JsonPrimitive(sm.appearance.subagentCapsuleDisplayMode.first()))
         putEncoded("subagentEnabledModels", sm.modelPreferenceStore.subagentEnabledModels.first())
         putNullableString("subagentRecommendedModel", sm.modelPreferenceStore.subagentRecommendedModel.first())
-        putEncoded("shellDevices", sm.shellDeviceStore.shellDevices.first().map(ShellDeviceConfig::withoutSecrets))
+        putEncoded("shellDevices", tools.devices)
         put("automationToolsEnabled", JsonPrimitive(sm.automation.automationToolsEnabled.first()))
         put("exactExecutionEnabled", JsonPrimitive(sm.automation.exactExecutionEnabled.first()))
         put("automationWakeLockEnabled", JsonPrimitive(sm.automation.automationWakeLockEnabled.first()))
@@ -154,7 +156,7 @@ internal object PortableSettingsArchive {
         putEncoded("providerList", providers.listed)
         putEncoded("hiddenProviderModels", providers.hidden)
         put("mcpToolsEnabled", JsonPrimitive(sm.mcp.mcpToolsEnabled.first()))
-        putEncoded("mcpServers", sm.mcp.mcpServers.first().map(McpServerConfig::withoutSecrets))
+        putEncoded("mcpServers", tools.servers)
 
         put("proxyEnabled", JsonPrimitive(sm.proxy.proxyEnabled.first()))
         put("proxyType", JsonPrimitive(sm.proxy.proxyType.first()))
@@ -221,11 +223,10 @@ internal object PortableSettingsArchive {
         allowLegacySecrets: Boolean,
         restoredCustomFont: RestoredCustomFont?,
         providerKeys: ProviderKeyImport? = null,
+        toolKeys: ToolKeyImport? = null,
         resolveSystemPromptId: (String?) -> String?,
     ): List<String> {
         val warnings = mutableListOf<String>()
-        val previousShellDevices = sm.shellDeviceStore.shellDevices.first()
-        val previousMcpServers = sm.mcp.mcpServers.first()
         val previousEmbeddingModels = sm.search.embeddingModels.first()
         val previousSpeech = sm.speechRecognition.snapshot()
         val previousTts = sm.textToSpeech.snapshot()
@@ -257,6 +258,7 @@ internal object PortableSettingsArchive {
         }
         val importedCacheTtl = obj.string("anthropicCacheTtl")
         val importedProviderIdentities = sm.providerCatalog.archive.restore(obj, replace, providerKeys, warnings)
+        sm.toolArchive.restore(obj, replace, allowLegacySecrets, toolKeys, warnings)
         if (importedProviderIdentities.rejected.isNotEmpty()) {
             warnings += "skipped ${importedProviderIdentities.rejected.size} invalid custom provider name(s)"
         }
@@ -462,31 +464,6 @@ internal object PortableSettingsArchive {
                 sm.modelPreferenceStore.saveSubagentRecommendedModel(recommended)
             }
         }
-        val shellElement = obj["shellDevices"]
-        if (shellElement != null || replace) {
-            val decoded = shellElement
-                ?.let { runCatching { json.decodeFromJsonElement<List<ShellDeviceConfig>>(it) }.getOrNull() }
-                .orEmpty()
-            val previousById = previousShellDevices.associateBy { it.id }
-            val imported = decoded.map { raw ->
-                val existing = previousById[raw.id]
-                raw.copy(
-                    apiKey = if (allowLegacySecrets) raw.apiKey else existing?.apiKey.orEmpty(),
-                    sshPassword = if (allowLegacySecrets) {
-                        raw.sshPassword
-                    } else {
-                        existing?.sshPassword.orEmpty()
-                    },
-                    // Private keys were introduced after secrets moved out of structural settings.
-                    // Even legacy mode cannot authorize a settings-embedded private key.
-                    sshPrivateKey = existing?.sshPrivateKey.orEmpty(),
-                    sshKeyPassphrase = existing?.sshKeyPassphrase.orEmpty(),
-                )
-            }
-            sm.shellDeviceStore.saveShellDevices(
-                if (replace) imported else mergeById(previousShellDevices, imported) { it.id },
-            )
-        }
         obj.boolean("automationToolsEnabled")?.let { sm.automation.saveAutomationToolsEnabled(it) }
         obj.boolean("exactExecutionEnabled")?.let { sm.automation.saveExactExecutionEnabled(it) }
         obj.boolean("automationWakeLockEnabled")?.let {
@@ -504,23 +481,6 @@ internal object PortableSettingsArchive {
         )
 
         obj.boolean("mcpToolsEnabled")?.let { sm.mcp.saveMcpToolsEnabled(it) }
-        val mcpElement = obj["mcpServers"]
-        if (mcpElement != null || replace) {
-            val decoded = mcpElement
-                ?.let { runCatching { json.decodeFromJsonElement<List<McpServerConfig>>(it) }.getOrNull() }
-                .orEmpty()
-            val previousById = previousMcpServers.associateBy { it.id }
-            val imported = decoded.map { raw ->
-                val existing = previousById[raw.id]
-                raw.copy(
-                    headers = if (allowLegacySecrets) raw.headers else existing?.headers.orEmpty(),
-                )
-            }
-            sm.mcp.saveMcpServers(
-                if (replace) imported else mergeById(previousMcpServers, imported) { it.id },
-            )
-        }
-
         restoreProxyAppearanceAndDefaults(
             obj = obj,
             sm = sm,

@@ -266,8 +266,6 @@ class PortableSettingsArchiveTest {
     @Test
     fun invalidCacheArchiveFailsBeforeAnySettingsWrite() = runTest {
         val manager = mockk<SettingsManager>(relaxed = true)
-        every { manager.shellDeviceStore.shellDevices } returns flowOf(emptyList())
-        every { manager.mcp.mcpServers } returns flowOf(emptyList())
         every { manager.search.embeddingModels } returns flowOf(emptyList())
         every { manager.search.activeEmbeddingModelId } returns flowOf("")
         every { manager.appearance.customFontPath } returns flowOf("")

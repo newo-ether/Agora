@@ -27,10 +27,6 @@ internal class SettingsShellDeviceStore(
     val shellDevices: Flow<List<ShellDeviceConfig>> =
         store.data.map { preferences -> decodeEncryptedShellDevices(preferences, json) }
 
-    suspend fun saveShellDevices(devices: List<ShellDeviceConfig>) {
-        store.edit { it[SHELL_DEVICES_JSON] = encryptShellDevices(devices, json) }
-    }
-
     suspend fun add(device: ShellDeviceConfig): Boolean = edit { devices ->
         if (devices.any { it.id == device.id } || !isShellDeviceNameAvailable(device, devices)) return@edit false
         devices.add(device.copy(name = device.name.trim()))

@@ -645,6 +645,7 @@ class DataImporter(
                             allowLegacySecrets = allowLegacySecrets,
                             restoredCustomFont = restoredFont,
                             providerKeys = secrets?.let { ProviderKeyImport(it, replaceKeys) },
+                            toolKeys = secrets?.let { ToolKeyImport(it, replaceKeys) },
                             resolveSystemPromptId = promptImport::resolve,
                         )
                         warnings.forEach { errors += "Settings: $it" }
@@ -705,7 +706,7 @@ class DataImporter(
                             data = secrets,
                             sm = settingsManager,
                             replace = replaceKeys,
-                            providersHandledBySettings = applySettings,
+                            bindingsHandledBySettings = applySettings,
                             archiveSettings = if (applySettings) null else archiveSettings,
                             archiveModels = if (secrets.embeddingApiKeys.isEmpty()) null else try {
                                 archiveSettings?.let(::archiveEmbeddingModels)

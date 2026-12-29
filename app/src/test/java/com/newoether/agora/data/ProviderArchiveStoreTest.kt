@@ -96,7 +96,7 @@ class ProviderArchiveStoreTest {
             assertTrue(commits.all { it == (newUrl to "new-secret") })
             val revision = store.data.first()[PROVIDER_CREDENTIAL_REVISION]
             assertNotNull(revision)
-            NativeBackupSecretsPolicy.restore(incoming, manager, true, providersHandledBySettings = true)
+            NativeBackupSecretsPolicy.restore(incoming, manager, true, bindingsHandledBySettings = true)
             assertEquals(revision, store.data.first()[PROVIDER_CREDENTIAL_REVISION])
             assertEquals(incoming.apiKeys, manager.providerCatalog.read().credentials.keys)
         }

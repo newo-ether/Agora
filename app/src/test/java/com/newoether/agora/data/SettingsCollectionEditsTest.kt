@@ -65,7 +65,7 @@ class SettingsCollectionEditsTest {
     @Test fun separateServersSurviveRapidEditsAndStaleDraftsCannotReviveDisabledTools() = runTest {
         val store = McpPreferences(storage(backgroundScope), Json)
         val original = McpServerConfig(id = "old", headers = mapOf("Test" to "retained"))
-        store.saveMcpServers(listOf(original))
+        assertTrue(store.add(original))
         val page = McpSettings(store, SettingsFlowPublication(backgroundScope), backgroundScope)
         assertTrue(page.servers.value.isEmpty())
         val one = McpServerConfig(id = "one")
@@ -93,7 +93,7 @@ class SettingsCollectionEditsTest {
         val data = storage(backgroundScope)
         val store = McpPreferences(data, Json)
         val server = McpServerConfig(id = "server")
-        store.saveMcpServers(listOf(server))
+        assertTrue(store.add(server))
         val before = data.data.first()
         every { SecretCrypto.encrypt(any()) } answers { firstArg<String>() }
         assertFalse(store.remove(server))

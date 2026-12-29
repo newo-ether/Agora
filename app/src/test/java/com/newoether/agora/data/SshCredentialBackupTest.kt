@@ -2,8 +2,8 @@ package com.newoether.agora.data
 
 import com.newoether.agora.util.SecretCrypto
 import io.mockk.*
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
+import androidx.datastore.preferences.core.edit
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -29,69 +29,72 @@ class SshCredentialBackupTest {
 
     @Test
     fun captureUsesStableIdsAndSecretRestoreHonorsMergeReplaceAndLegacyRecords() = runTest {
-        val devices = MutableStateFlow(listOf(local, local.copy(id = "unmatched", name = "Other")))
-        val manager = manager(devices)
-        val capture = NativeBackupSecretsPolicy.capture(manager)
-        assertEquals("local-key", capture.shellDevices.getValue(local.id).sshPrivateKey)
-        assertFalse(capture.shellDevices.containsKey(local.name))
-        val imported = NativeBackupSecrets(shellDevices = mapOf(
-            local.id to ShellDeviceSecrets(sshPrivateKey = "imported-key", sshKeyPassphrase = "imported-passphrase"),
-            "orphan" to ShellDeviceSecrets(sshPrivateKey = "orphan-key"),
-        ))
-        val warnings = NativeBackupSecretsPolicy.restore(imported, manager, replace = false)
-        assertEquals("imported-key", devices.value.first().sshPrivateKey)
-        assertEquals("imported-passphrase", devices.value.first().sshKeyPassphrase)
-        assertEquals("local-key", devices.value.last().sshPrivateKey)
-        assertTrue(warnings.single().contains("1 shell credential"))
-        assertEquals(2, devices.value.size)
-        val old = json.decodeFromString<NativeBackupSecrets>("""{"shellDevices":{"stable-device":{"sshPassword":"old-password"}}}""")
-        NativeBackupSecretsPolicy.restore(old, manager, replace = false)
-        assertEquals("imported-key", devices.value.first().sshPrivateKey)
-        assertEquals("imported-passphrase", devices.value.first().sshKeyPassphrase)
-        assertEquals("old-password", devices.value.first().sshPassword)
-        NativeBackupSecretsPolicy.restore(old, manager, replace = true)
-        assertEquals("", devices.value.first().sshPrivateKey)
-        assertEquals("", devices.value.first().sshKeyPassphrase)
-        assertEquals("", devices.value.last().sshPrivateKey)
-        devices.value = listOf(local)
-        val legacy = NativeBackupSecrets(shellApiKeys = mapOf(local.name to "legacy-api-key"))
-        NativeBackupSecretsPolicy.restore(legacy, manager, replace = false)
-        assertEquals("local-key", devices.value.single().sshPrivateKey)
-        assertEquals("legacy-api-key", devices.value.single().apiKey)
-        NativeBackupSecretsPolicy.restore(legacy, manager, replace = true)
-        assertEquals("", devices.value.single().sshPrivateKey)
-        assertEquals("", devices.value.single().sshKeyPassphrase)
+        withDevices(listOf(local, local.copy(id = "unmatched", name = "Other"))) { manager ->
+            suspend fun devices() = manager.shellDeviceStore.shellDevices.first()
+            val capture = NativeBackupSecretsPolicy.capture(manager)
+            assertEquals("local-key", capture.shellDevices.getValue(local.id).sshPrivateKey)
+            assertFalse(capture.shellDevices.containsKey(local.name))
+            val imported = NativeBackupSecrets(shellDevices = mapOf(
+                local.id to ShellDeviceSecrets(sshPrivateKey = "imported-key", sshKeyPassphrase = "imported-passphrase"),
+                "orphan" to ShellDeviceSecrets(sshPrivateKey = "orphan-key"),
+            ))
+            val warnings = NativeBackupSecretsPolicy.restore(imported, manager, replace = false)
+            assertEquals("imported-key", devices().first().sshPrivateKey)
+            assertEquals("imported-passphrase", devices().first().sshKeyPassphrase)
+            assertEquals("local-key", devices().last().sshPrivateKey)
+            assertTrue(warnings.single().contains("1 shell credential"))
+            assertEquals(2, devices().size)
+            val old = json.decodeFromString<NativeBackupSecrets>("""{"shellDevices":{"stable-device":{"sshPassword":"old-password"}}}""")
+            NativeBackupSecretsPolicy.restore(old, manager, replace = false)
+            assertEquals("imported-key", devices().first().sshPrivateKey)
+            assertEquals("imported-passphrase", devices().first().sshKeyPassphrase)
+            assertEquals("old-password", devices().first().sshPassword)
+            NativeBackupSecretsPolicy.restore(old, manager, replace = true)
+            assertEquals("", devices().first().sshPrivateKey)
+            assertEquals("", devices().first().sshKeyPassphrase)
+            assertEquals("", devices().last().sshPrivateKey)
+            manager.seed(listOf(local))
+            val legacy = NativeBackupSecrets(shellApiKeys = mapOf(local.name to "legacy-api-key"))
+            NativeBackupSecretsPolicy.restore(legacy, manager, replace = false)
+            assertEquals("local-key", devices().single().sshPrivateKey)
+            assertEquals("legacy-api-key", devices().single().apiKey)
+            NativeBackupSecretsPolicy.restore(legacy, manager, replace = true)
+            assertEquals("", devices().single().sshPrivateKey)
+            assertEquals("", devices().single().sshKeyPassphrase)
+        }
     }
 
     @Test
     fun explicitEmptySecretClearsButAnAbsentFieldPreservesDuringMerge() = runTest {
-        val devices = MutableStateFlow(listOf(local))
-        val manager = manager(devices)
-        NativeBackupSecretsPolicy.restore(
-            NativeBackupSecrets(shellDevices = mapOf(local.id to ShellDeviceSecrets(sshPrivateKey = "", sshKeyPassphrase = ""))),
-            manager, replace = false,
-        )
-        assertEquals("", devices.value.single().sshPrivateKey)
-        assertEquals("", devices.value.single().sshKeyPassphrase)
+        withDevices(listOf(local)) { manager ->
+            suspend fun devices() = manager.shellDeviceStore.shellDevices.first()
+            NativeBackupSecretsPolicy.restore(
+                NativeBackupSecrets(shellDevices = mapOf(local.id to ShellDeviceSecrets(sshPrivateKey = "", sshKeyPassphrase = ""))),
+                manager, replace = false,
+            )
+            assertEquals("", devices().single().sshPrivateKey)
+            assertEquals("", devices().single().sshKeyPassphrase)
+        }
     }
 
     @Test
     fun structuralImportNeverAcceptsPrivateKeyBytesEvenUnderLegacySecretPermission() = runTest {
-        val devices = MutableStateFlow(listOf(local))
-        val manager = manager(devices)
-        val malicious = local.copy(sshPrivateKey = "settings-key", sshKeyPassphrase = "settings-passphrase")
-        val archive = json.parseToJsonElement("""{"shellDevices":${json.encodeToString(listOf(malicious))}}""") as JsonObject
-        for (replace in listOf(false, true)) {
-            for (legacy in listOf(false, true)) {
-                devices.value = listOf(local)
-                PortableSettingsArchive.restoreFromJsonObject(archive, manager, replace, legacy, null) { it }
-                assertEquals("local-key", devices.value.single().sshPrivateKey)
-                assertEquals("local-passphrase", devices.value.single().sshKeyPassphrase)
-                assertEquals(SSH_AUTH_PRIVATE_KEY, devices.value.single().sshAuthMode)
-                devices.value = emptyList()
-                PortableSettingsArchive.restoreFromJsonObject(archive, manager, replace, legacy, null) { it }
-                assertEquals("", devices.value.single().sshPrivateKey)
-                assertEquals("", devices.value.single().sshKeyPassphrase)
+        withDevices(listOf(local)) { manager ->
+            suspend fun devices() = manager.shellDeviceStore.shellDevices.first()
+            val malicious = local.copy(sshPrivateKey = "settings-key", sshKeyPassphrase = "settings-passphrase")
+            val archive = json.parseToJsonElement("""{"shellDevices":${json.encodeToString(listOf(malicious))}}""") as JsonObject
+            for (replace in listOf(false, true)) {
+                for (legacy in listOf(false, true)) {
+                    manager.seed(listOf(local))
+                    PortableSettingsArchive.restoreFromJsonObject(archive, manager, replace, legacy, null) { it }
+                    assertEquals("local-key", devices().single().sshPrivateKey)
+                    assertEquals("local-passphrase", devices().single().sshKeyPassphrase)
+                    assertEquals(SSH_AUTH_PRIVATE_KEY, devices().single().sshAuthMode)
+                    manager.seed(emptyList())
+                    PortableSettingsArchive.restoreFromJsonObject(archive, manager, replace, legacy, null) { it }
+                    assertEquals("", devices().single().sshPrivateKey)
+                    assertEquals("", devices().single().sshKeyPassphrase)
+                }
             }
         }
     }
@@ -114,21 +117,18 @@ class SshCredentialBackupTest {
         }
     }
 
-    private fun manager(devices: MutableStateFlow<List<ShellDeviceConfig>>): SettingsManager {
-        val manager = mockk<SettingsManager>(relaxed = true)
-        every { manager.shellDeviceStore.shellDevices } returns devices
-        coEvery { manager.providerCatalog.archive.capture() } returns
-            ProviderArchiveSnapshot(PortableProviderSettings(ProviderConnections.Unavailable, emptyMap()), ProviderCredentials())
-        coEvery { manager.providerCatalog.archive.restore(any(), any(), any(), any()) } returns
-            PortableSettingsArchive.prepareImportedCustomProviders(emptyList(), emptyList(), false)
-        every { manager.webSearch.webSearchApiKeys } returns flowOf(emptyMap())
-        every { manager.proxy.proxyPassword } returns flowOf("")
-        every { manager.mcp.mcpServers } returns flowOf(emptyList())
-        every { manager.search.embeddingModels } returns flowOf(emptyList())
-        every { manager.search.activeEmbeddingModelId } returns flowOf("")
-        every { manager.appearance.customFontPath } returns flowOf("")
-        every { manager.appearance.customFontName } returns flowOf("")
-        coEvery { manager.shellDeviceStore.saveShellDevices(any()) } answers { devices.value = firstArg() }
-        return manager
+    private suspend fun SettingsManager.seed(devices: List<ShellDeviceConfig>) {
+        context.dataStore.edit { it.writeShellDevices(devices, json) }
+    }
+
+    private suspend fun withDevices(
+        initial: List<ShellDeviceConfig>,
+        block: suspend (SettingsManager) -> Unit,
+    ) = withFileSettings { manager, _ ->
+        every { SecretCrypto.encrypt(any()) } answers { "fixture:" + firstArg<String>() }
+        every { SecretCrypto.decrypt(any()) } answers { firstArg<String>().removePrefix("fixture:") }
+        every { SecretCrypto.isEncrypted(any()) } answers { firstArg<String>().startsWith("fixture:") }
+        manager.seed(initial)
+        block(manager)
     }
 }
