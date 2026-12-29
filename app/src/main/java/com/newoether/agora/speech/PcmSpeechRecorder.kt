@@ -103,7 +103,9 @@ internal class PcmSpeechRecorder(
         private set
 
     @SuppressLint("MissingPermission")
+    @Synchronized
     fun start() {
+        check(record == null)
         val minBuffer = AudioRecord.getMinBufferSize(
             SpeechAudioFormat.SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
@@ -125,77 +127,89 @@ internal class PcmSpeechRecorder(
             releaseRoute()
             throw SpeechRecognitionException(e.message ?: "Microphone is unavailable")
         }
-        if (audio.state != AudioRecord.STATE_INITIALIZED) {
-            audio.release()
-            releaseRoute()
-            throw SpeechRecognitionException("Microphone is unavailable")
-        }
-        route.preferredDevice?.let { device ->
-            val ok = runCatching { audio.setPreferredDevice(device) }.getOrDefault(false)
-            if (!ok) DebugLog.w(TAG, "setPreferredDevice rejected type=${device.type}")
-        }
+        record = audio
         try {
+            if (audio.state != AudioRecord.STATE_INITIALIZED) {
+                throw SpeechRecognitionException("Microphone is unavailable")
+            }
+            route.preferredDevice?.let { device ->
+                val ok = runCatching { audio.setPreferredDevice(device) }.getOrDefault(false)
+                if (!ok) DebugLog.w(TAG, "setPreferredDevice rejected type=${device.type}")
+            }
             audio.startRecording()
+            if (audio.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                throw SpeechRecognitionException("Microphone is busy")
+            }
+            running.set(true)
+            val reader = thread(start = false, name = "agora-speech-capture", isDaemon = true) {
+                capture(audio, frameBytes)
+            }
+            worker = reader
+            reader.start()
         } catch (e: Exception) {
-            audio.release()
-            releaseRoute()
+            shutdown()
+            if (e is SpeechRecognitionException) throw e
             throw SpeechRecognitionException(e.message ?: "Microphone is busy")
         }
-        if (audio.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-            audio.release()
-            releaseRoute()
-            throw SpeechRecognitionException("Microphone is busy")
-        }
-        record = audio
-        running.set(true)
-        worker = thread(name = "agora-speech-capture", isDaemon = true) {
-            val samples = ShortArray(frameBytes / 2)
-            val bytes = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
-            while (running.get()) {
-                val read = audio.read(samples, 0, samples.size)
-                if (read <= 0) {
-                    if (read < 0) break
-                    continue
-                }
-                bytes.clear()
-                for (i in 0 until read) bytes.putShort(samples[i])
-                synchronized(output) {
-                    val room = SpeechAudioFormat.MAX_PCM_BYTES - output.size()
-                    if (room <= 0) {
-                        reachedLimit = true
-                    } else {
-                        output.write(bytes.array(), 0, minOf(read * 2, room))
-                    }
-                }
-                onLevel(pcmFrameLevel(samples, read))
-                if (reachedLimit) break
+    }
+
+    private fun capture(audio: AudioRecord, frameBytes: Int) {
+        val samples = ShortArray(frameBytes / 2)
+        val bytes = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        while (running.get()) {
+            val read = audio.read(samples, 0, samples.size)
+            if (read <= 0) {
+                if (read < 0) break
+                continue
             }
+            bytes.clear()
+            for (i in 0 until read) bytes.putShort(samples[i])
+            synchronized(output) {
+                // Preserve the last frame during a normal join. A read returning after
+                // we gave up waiting no longer owns this buffer.
+                if (worker !== Thread.currentThread()) return
+                val room = SpeechAudioFormat.MAX_PCM_BYTES - output.size()
+                if (room <= 0) {
+                    reachedLimit = true
+                } else {
+                    output.write(bytes.array(), 0, minOf(read * 2, room))
+                }
+            }
+            if (running.get()) onLevel(pcmFrameLevel(samples, read))
+            if (reachedLimit) break
         }
     }
 
     /** Stops capture and returns everything recorded. Safe to call more than once. */
+    @Synchronized
     fun stop(): ByteArray {
         shutdown()
         return synchronized(output) { output.toByteArray() }
     }
 
     /** Stops capture and drops the audio. */
+    @Synchronized
     fun cancel() {
         shutdown()
         synchronized(output) { output.reset() }
     }
 
+    // Finish runs on IO. Main-thread cancellation must wait for the same release
+    // before another capture can start. The reader never takes the lifecycle lock.
     private fun shutdown() {
         running.set(false)
-        val audio = record
+        val audio = record ?: return
         record = null
-        if (audio != null) {
-            runCatching { audio.stop() }
+        runCatching { audio.stop() }
+        try {
             worker?.join(500)
-            worker = null
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } finally {
+            synchronized(output) { worker = null }
             runCatching { audio.release() }
+            releaseRoute()
         }
-        releaseRoute()
     }
 
     private fun releaseRoute() {
@@ -226,6 +240,7 @@ internal class PcmSpeechRecorder(
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun prepareHeadsetRoute(manager: AudioManager): CaptureRoute {
         val inputs = manager.getDevices(AudioManager.GET_DEVICES_INPUTS)
         // Prefer wired/USB headsets when attached: full bandwidth without Bluetooth SCO switching.
@@ -247,42 +262,33 @@ internal class PcmSpeechRecorder(
                         it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
                 }
             if (comm != null) {
-                val switched = runCatching { manager.setCommunicationDevice(comm) }.getOrDefault(false)
-                if (switched) {
-                    val matchingInput = inputs.firstOrNull { it.type == comm.type && it.address == comm.address }
-                        ?: inputs.firstOrNull {
-                            it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-                                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-                        }
-                    return CaptureRoute(
-                        audioSource = MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                        preferredDevice = matchingInput,
-                        cleanup = { runCatching { manager.clearCommunicationDevice() } },
-                    )
+                val matchingInput = inputs.firstOrNull { it.type == comm.type && it.address == comm.address }
+                    ?: inputs.firstOrNull {
+                        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                    }
+                val route = CaptureRoute(MediaRecorder.AudioSource.VOICE_COMMUNICATION, matchingInput)
+                if (runCatching { manager.communicationDevice?.id == comm.id }.getOrDefault(false)) return route
+                if (runCatching { manager.setCommunicationDevice(comm) }.getOrDefault(false)) {
+                    return route.copy(cleanup = {
+                        if (manager.communicationDevice?.id == comm.id) manager.clearCommunicationDevice()
+                    })
                 }
                 DebugLog.w(TAG, "setCommunicationDevice failed for type=${comm.type}")
             }
         } else {
             val scoMic = inputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
             if (scoMic != null) {
-                @Suppress("DEPRECATION")
-                val started = runCatching {
-                    manager.startBluetoothSco()
-                    manager.isBluetoothScoOn = true
-                    true
-                }.getOrDefault(false)
-                if (started) {
-                    return CaptureRoute(
-                        audioSource = MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                        preferredDevice = scoMic,
-                        cleanup = {
-                            @Suppress("DEPRECATION")
-                            runCatching {
-                                manager.isBluetoothScoOn = false
-                                manager.stopBluetoothSco()
-                            }
-                        },
-                    )
+                val route = CaptureRoute(MediaRecorder.AudioSource.VOICE_COMMUNICATION, scoMic)
+                if (runCatching { manager.isBluetoothScoOn }.getOrDefault(false)) return route
+                if (runCatching { manager.startBluetoothSco() }.isSuccess) {
+                    if (runCatching { manager.isBluetoothScoOn = true }.isSuccess) {
+                        return route.copy(cleanup = {
+                            runCatching { manager.isBluetoothScoOn = false }
+                            manager.stopBluetoothSco()
+                        })
+                    }
+                    runCatching { manager.stopBluetoothSco() }
                 }
             }
         }

@@ -115,7 +115,6 @@ class SpeechInputController internal constructor(
     private var tickJob: Job? = null
     private var transcribeJob: Job? = null
     private var focusRequest: AudioFocusRequest? = null
-    private val peak = AtomicReference(0f)
 
     fun setEnabled(enabled: Boolean) {
         scope.launch {
@@ -197,7 +196,8 @@ class SpeechInputController internal constructor(
         sessionId: String? = null,
     ): Boolean {
         if (_state.value != SpeechInputState.Idle) return false
-        peak.set(0f)
+        // A stopped recognizer can deliver levels after the next capture starts.
+        val peak = AtomicReference(0f)
         _levels.value = SpeechLevels()
         _elapsedMs.value = 0L
         val inputDevice = settings.value.inputDevice
@@ -339,7 +339,12 @@ class SpeechInputController internal constructor(
             .setOnAudioFocusChangeListener(focusListener)
             .build()
         // Recording does not depend on focus, so a refused request only gets logged.
-        val granted = manager.requestAudioFocus(request)
+        val granted = try {
+            manager.requestAudioFocus(request)
+        } catch (_: RuntimeException) {
+            DebugLog.w(TAG, "audio focus request failed")
+            return
+        }
         if (granted != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) DebugLog.w(TAG, "audio focus not granted: $granted")
         focusRequest = request
     }
@@ -347,7 +352,11 @@ class SpeechInputController internal constructor(
     private fun abandonFocus() {
         val request = focusRequest ?: return
         focusRequest = null
-        audioManager?.abandonAudioFocusRequest(request)
+        try {
+            audioManager?.abandonAudioFocusRequest(request)
+        } catch (_: RuntimeException) {
+            DebugLog.w(TAG, "abandon audio focus failed")
+        }
     }
 
     private companion object {
