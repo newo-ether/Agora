@@ -40,7 +40,7 @@ internal fun SettingsRepository.validChatModels(
 ): StateFlow<Set<String>?> = flow {
     awaitInitialLoad()
     combine(
-        enabledModels,
+        models.enabled,
         application.developerOptionsEnabled.state,
         application.debugModelEnabled.state,
         ::validChatModels,

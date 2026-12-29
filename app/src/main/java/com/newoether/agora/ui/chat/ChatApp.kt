@@ -127,12 +127,12 @@ fun ChatApp(
         parsed.providerName == com.newoether.agora.util.Constants.PROVIDER_LOCAL &&
             parsed.modelName in localToolIncapableModels
     }
-    val enabledModels by viewModel.settings.enabledModels.collectAsState()
+    val enabledModels by viewModel.settings.models.enabled.collectAsState()
     val developerOptionsEnabled by viewModel.settings.application.developerOptionsEnabled.state.collectAsState()
     val debugModelEnabled by viewModel.settings.application.debugModelEnabled.state.collectAsState()
     val voicePhaseLabelEnabled by viewModel.settings.application.voicePhaseLabelEnabled.state.collectAsState()
-    val modelAliases by viewModel.settings.modelAliases.collectAsState()
-    val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
+    val modelAliases by viewModel.settings.models.aliases.collectAsState()
+    val modelProviderNames by viewModel.settings.models.providerNames.collectAsState()
     val chatEnabledModels = validChatModels(
         enabledModels,
         developerOptionsEnabled,

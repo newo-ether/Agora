@@ -65,11 +65,11 @@ fun SettingsSubagentPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val subagentDeleteEnabled by viewModel.settings.automation.subagentDeleteEnabled.state.collectAsState()
     val subagentMaxTotal by viewModel.settings.automation.subagentMaxTotal.state.collectAsState()
     val subagentMaxConcurrent by viewModel.settings.automation.subagentMaxConcurrent.state.collectAsState()
-    val subagentEnabledModels by viewModel.settings.subagentEnabledModels.collectAsState()
-    val subagentRecommendedModel by viewModel.settings.subagentRecommendedModel.collectAsState()
+    val subagentEnabledModels by viewModel.settings.models.subagentEnabled.collectAsState()
+    val subagentRecommendedModel by viewModel.settings.models.subagentRecommended.collectAsState()
     val capsuleDisplayMode by viewModel.settings.appearance.subagentCapsuleDisplayMode.state.collectAsState()
-    val enabledModels by viewModel.settings.enabledModels.collectAsState()
-    val modelAliases by viewModel.settings.modelAliases.collectAsState()
+    val enabledModels by viewModel.settings.models.enabled.collectAsState()
+    val modelAliases by viewModel.settings.models.aliases.collectAsState()
     val customProviders by viewModel.settings.providers.customProviders.collectAsState()
 
     SettingsSubagentContent(
@@ -80,9 +80,9 @@ fun SettingsSubagentPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         modelAliases = modelAliases,
         customProviders = customProviders,
         onSubagentToolsEnabledChange = viewModel.settings.automation.subagentToolsEnabled::set,
-        onAddModels = viewModel.settings::addSubagentModels,
-        onRemoveModel = viewModel.settings::removeSubagentModel,
-        onRecommendedModelChange = viewModel.settings::setSubagentRecommendedModel,
+        onAddModels = viewModel.settings.models::addSubagentModels,
+        onRemoveModel = viewModel.settings.models::removeSubagentModel,
+        onRecommendedModelChange = viewModel.settings.models::setSubagentRecommendedModel,
         onBack = onBack,
         capsuleDisplayMode = capsuleDisplayMode,
         onCapsuleDisplayModeChange = viewModel.settings.appearance.subagentCapsuleDisplayMode::set,

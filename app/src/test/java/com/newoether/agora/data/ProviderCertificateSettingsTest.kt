@@ -19,7 +19,7 @@ class ProviderCertificateSettingsTest {
     fun legacyGrantNeverExpandsToGlobalPermissionAndAnExplicitChoicePersists() = runTest {
         withFileSettings { manager, context ->
             context.dataStore.edit { it[PROVIDER_USER_CA_HOSTS] = """{"builtin:OpenAI":"gateway.example"}""" }
-            manager.modelPreferenceStore.saveProviderBaseUrl(Constants.PROVIDER_OPENAI, url)
+            manager.context.dataStore.seedAddress(Constants.PROVIDER_OPENAI, url)
             assertFalse(manager.trustUserCertificates.first())
             assertTrue(manager.providerCertificates.first().isEmpty())
             manager.saveTrustUserCertificates(true)
@@ -35,7 +35,7 @@ class ProviderCertificateSettingsTest {
             assertFalse(Constants.PROVIDER_OPENCODE_ACCOUNT in grants)
             for (other in listOf("http://gateway.example", "https://gateway.example@wrong.example", "gateway.example")) {
                 assertNull(providerHttpsHost(other))
-                manager.modelPreferenceStore.saveProviderBaseUrl(Constants.PROVIDER_OPENAI, other)
+                manager.context.dataStore.seedAddress(Constants.PROVIDER_OPENAI, other)
                 assertFalse(Constants.PROVIDER_OPENAI in manager.providerCertificates.first())
             }
         }
@@ -57,7 +57,7 @@ class ProviderCertificateSettingsTest {
             assertFalse(approved.permits(false, host))
             assertFalse(approved.permits(true, "sub.$host"))
             assertFalse(approved.permits(true, "$host.evil"))
-            manager.modelPreferenceStore.saveProviderBaseUrl("First", "https://other.example")
+            manager.context.dataStore.seedAddress("First", "https://other.example")
             grants.value = manager.providerCertificates.first()
             assertFalse(approved.permits(true, host))
             assertTrue(requireNotNull(directory().userCaFor("First")).permits(true, "other.example"))

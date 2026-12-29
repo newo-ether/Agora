@@ -29,6 +29,7 @@ class SubagentManagerTest {
         val summaries = MutableStateFlow<List<SubagentSummary>>(emptyList())
         val dao = mockk<ChatDao>(relaxed = true)
         val settings = mockk<SettingsRepository>(relaxed = true)
+        val models = settings.models
         val transfers = mockk<ConversationSettingsTransferCoordinator>()
         val engine = mockk<TaskExecutionEngine>()
         val registry = ConversationStateRegistry {}
@@ -106,10 +107,10 @@ class SubagentManagerTest {
                     SubagentOutboxRow(it.id, it.title, requireNotNull(it.subagentResultJson), requireNotNull(it.subagentResultId))
                 }
             }
-            every { settings.enabledModels } returns MutableStateFlow(setOf("Provider:model"))
-            every { settings.subagentEnabledModels } returns configuredModels
-            coEvery { settings.getSubagentModelIds() } answers {
-                configuredModels.value.orEmpty().intersect(settings.enabledModels.value)
+            every { settings.models.enabled } returns MutableStateFlow(setOf("Provider:model"))
+            every { settings.models.subagentEnabled } returns configuredModels
+            coEvery { settings.models.allowedSubagents() } answers {
+                configuredModels.value.orEmpty().intersect(settings.models.enabled.value)
             }
             coEvery { settings.automation.getSubagentMaxTotal() } returns 16
             every { settings.conversationSettings } returns MutableStateFlow(emptyMap())
@@ -179,8 +180,8 @@ class SubagentManagerTest {
         assertTrue(runCatching { f.manager.spawn("W", "Provider:model", "Task", onlyOther) }.isFailure)
         assertTrue(runCatching { f.manager.spawn("W", "Provider:model", "Task",
             f.context.copy(grant = f.context.grant.copy(subagentModelIds = emptyList()))) }.isFailure)
-        coVerify(exactly = 0) { f.settings.getSubagentModelIds() }
-        coEvery { f.settings.getSubagentModelIds() } returns emptySet()
+        coVerify(exactly = 0) { f.models.allowedSubagents() }
+        coEvery { f.models.allowedSubagents() } returns emptySet()
         assertTrue(runCatching { f.manager.spawn("W", "Provider:model", "Task", f.context) }.isFailure)
         assertEquals(setOf("parent"), f.children.keys)
         coVerify(exactly = 0) { f.dao.upsertConversation(any()) }
@@ -193,7 +194,7 @@ class SubagentManagerTest {
         val f = Fixture(backgroundScope)
         assertTrue(runCatching { f.manager.spawn("W", "Provider:model", "Task",
             f.context.copy(grant = f.context.grant.copy(subagentModelIds = null))) }.isFailure)
-        coVerify(exactly = 0) { f.settings.getSubagentModelIds() }
+        coVerify(exactly = 0) { f.models.allowedSubagents() }
         f.configuredModels.value = null
         assertTrue(runCatching { f.manager.spawn("W", "Provider:model", "Task", f.context) }.isFailure)
         assertEquals(setOf("parent"), f.children.keys)
@@ -205,16 +206,16 @@ class SubagentManagerTest {
 
     @Test fun liveGlobalRemovalCannotBeBypassedByAnOlderFrozenContext() = runTest {
         val f = Fixture(backgroundScope)
-        every { f.settings.enabledModels } returns MutableStateFlow(emptySet())
+        every { f.settings.models.enabled } returns MutableStateFlow(emptySet())
         assertTrue(runCatching { f.manager.spawn("W", "Provider:model", "Task", f.context) }.isFailure)
         assertEquals(setOf("parent"), f.children.keys)
-        coVerify(exactly = 1) { f.settings.getSubagentModelIds() }
+        coVerify(exactly = 1) { f.models.allowedSubagents() }
     }
 
     @Test fun liveMembershipIsReadFromPersistenceNotStalePublishedModels() = runTest {
         val f = Fixture(backgroundScope)
-        every { f.settings.enabledModels } returns MutableStateFlow(emptySet())
-        coEvery { f.settings.getSubagentModelIds() } returns setOf("Provider:model")
+        every { f.settings.models.enabled } returns MutableStateFlow(emptySet())
+        coEvery { f.models.allowedSubagents() } returns setOf("Provider:model")
         val context = f.context.copy(grant = f.context.grant.copy(subagentModelIds = listOf("Provider:model"),
             subagentRecommendedModel = "Provider:other"))
         val child = f.manager.spawn("W", "Provider:model", "Task", context)
@@ -234,7 +235,7 @@ class SubagentManagerTest {
         val child = f.spawn()
         runCurrent()
         val worker = checkNotNull(f.repository.subagentJobs.value[child])
-        coEvery { f.settings.getSubagentModelIds() } returns emptySet()
+        coEvery { f.models.allowedSubagents() } returns emptySet()
         val context = f.context.copy(grant = f.context.grant.copy(subagentModelIds = emptyList()))
         assertEquals("queued-1", f.manager.send(child, "Follow up", context))
         assertTrue(worker.isActive)
@@ -244,7 +245,7 @@ class SubagentManagerTest {
         runCurrent()
         assertEquals(listOf(child), f.manager.wait(listOf(child), 1L, context).map { it.first })
         coVerify(exactly = 0) { f.engine.stopConversationAndAwait(any()) }
-        coVerify(exactly = 1) { f.settings.getSubagentModelIds() }
+        coVerify(exactly = 1) { f.models.allowedSubagents() }
     }
 
     @Test fun childrenRunWhileParentHoldsLeaseAndCompletionsStaySeparateAfterItsRelease() = runTest {

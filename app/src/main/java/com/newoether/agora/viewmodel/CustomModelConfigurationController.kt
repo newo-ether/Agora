@@ -7,7 +7,8 @@ import com.newoether.agora.data.WelcomeProvider
 import com.newoether.agora.data.ProviderEditorDraft
 import com.newoether.agora.data.ProviderEditorStore
 import com.newoether.agora.data.repository.ConversationRepository
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.SettingsModelPreferenceStore
+import com.newoether.agora.data.repository.ProviderSettings
 import com.newoether.agora.data.repository.replaceConfiguredModelReferences
 import com.newoether.agora.model.ModelId
 import kotlinx.coroutines.CoroutineDispatcher
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -24,7 +26,8 @@ import kotlinx.coroutines.sync.withLock
 internal class CustomModelConfigurationController(
     private val providers: ProviderEditorStore,
     private val conversations: ConversationRepository,
-    private val settings: SettingsRepository,
+    private val models: SettingsModelPreferenceStore,
+    private val providerSettings: ProviderSettings,
     private val scope: CoroutineScope,
     private val onModelReferenceReplaced: (oldModelId: String, newModelId: String?) -> Unit,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -63,32 +66,37 @@ internal class CustomModelConfigurationController(
         showProviderName: Boolean? = null,
         contextEdit: ModelContextEdit? = null,
     ) {
-        val normalizedProvider = settings.providers.stableReference(provider)
+        val normalizedProvider = providerSettings.stableReference(provider)
         val normalizedModelId = modelId.trim()
         if (normalizedProvider.isEmpty() || normalizedModelId.isEmpty()) return
         val newModelId = ModelId(normalizedProvider, normalizedModelId).prefixed
 
-        scope.launch(ioDispatcher) {
-            mutationMutex.withLock {
-                val customModels = settings.customModels.value
-                if (oldModelId !in customModels) return@withLock
-                if (newModelId != oldModelId && newModelId in customModels) return@withLock
-
-                settings.replaceCustomModel(oldModelId, newModelId, alias, showProviderName, contextEdit)
-                conversations.replaceConfiguredModelReferences(oldModelId, newModelId)
-                onModelReferenceReplaced(oldModelId, newModelId)
-            }
-        }
+        replace(oldModelId, newModelId, alias, showProviderName, contextEdit)
     }
 
-    fun deleteModel(modelId: String) {
-        scope.launch(ioDispatcher) {
-            mutationMutex.withLock {
-                if (modelId !in settings.customModels.value) return@withLock
+    fun deleteModel(modelId: String) = replace(modelId, null, "", null, null)
 
-                settings.replaceCustomModel(modelId, null, "")
-                conversations.replaceConfiguredModelReferences(modelId, null)
-                onModelReferenceReplaced(modelId, null)
+    private fun replace(
+        oldId: String,
+        nextId: String?,
+        alias: String,
+        showProviderName: Boolean?,
+        contextEdit: ModelContextEdit?,
+    ) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            ensureActive()
+            mutationMutex.withLock {
+                withContext(ioDispatcher) {
+                    // Only the transaction sees the current model set. A rejected edit must
+                    // never rewrite a conversation or the active chat projection.
+                    if (!models.replaceCustomModel(oldId, nextId, alias, showProviderName, contextEdit)) {
+                        return@withContext
+                    }
+                    if (oldId != nextId) {
+                        conversations.replaceConfiguredModelReferences(oldId, nextId)
+                        onModelReferenceReplaced(oldId, nextId)
+                    }
+                }
             }
         }
     }

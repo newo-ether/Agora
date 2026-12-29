@@ -57,7 +57,7 @@ internal fun effectiveConversationControls(
 @Composable
 internal fun SettingsRepository.modelContextDefault(modelId: String): Int {
     val global by generation.maxContextWindow.state.collectAsState()
-    val overrides by modelContextWindows.collectAsState()
+    val overrides by models.contexts.collectAsState()
     val local by localModels.models.collectAsState()
     return ModelContextDefaults.resolve(modelId, overrides, global, local)
 }

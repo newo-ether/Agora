@@ -150,7 +150,7 @@ internal class WebUiChatSession(
     private val newChatSystemPromptId = MutableStateFlow<String?>(null)
     private val validModels = settings.validChatModels(scope)
     private val modelLabels = combine(
-        validModels, settings.modelAliases, settings.providers.customProviders, settings.modelProviderNames,
+        validModels, settings.models.aliases, settings.providers.customProviders, settings.models.providerNames,
     ) { valid, aliases, providers, showProvider ->
         valid.orEmpty().sortedWith(compareBy(
             { providerDisplayName(ModelId.parse(it).providerName, providers).lowercase() },
@@ -163,7 +163,7 @@ internal class WebUiChatSession(
         val id = opened.conversationId
         val references = if (id == null) combine(newChatModelId, newChatSystemPromptId) { model, prompt -> model to prompt }
         else projection.references(opened)
-        combine(references, settings.selectedModel, validModels) { (referenced, prompt), fallback, valid ->
+        combine(references, settings.models.selected, validModels) { (referenced, prompt), fallback, valid ->
             Choice(opened, if (valid == null) "" else resolveValidModel(referenced, fallback, valid), prompt)
         }
     }.stateIn(scope, SharingStarted.Eagerly, null)
@@ -173,7 +173,7 @@ internal class WebUiChatSession(
         settings.generation.thinkingEnabled.state, settings.generation.thinkingLevel.state, settings.generation.thinkingBudgetEnabled.state, settings.generation.thinkingBudgetTokens.state,
         settings.generation.openAiServiceTierEnabled.state, settings.generation.openAiServiceTier.state, settings.providers.defaults,
         settings.webSearch.webSearchEnabled.state, settings.tools.shellEnabled.state, settings.localModels.lowContextMode.state, settings.generation.maxContextWindow.state,
-        settings.providers.customProviders, settings.tools.sandboxEnabled.state, settings.modelContextWindows, settings.localModels.models,
+        settings.providers.customProviders, settings.tools.sandboxEnabled.state, settings.models.contexts, settings.localModels.models,
         settings.generation.defaultTemperature.state, settings.generation.defaultMaxTokens.state, settings.generation.defaultTopP.state,
         settings.generation.defaultFrequencyPenalty.state, settings.generation.defaultPresencePenalty.state,
         settings.compaction.contextCompactModel.state, settings.compaction.contextCompactPrompt.state, settings.compaction.contextCompactRetainCount.state,

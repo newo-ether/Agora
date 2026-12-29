@@ -172,7 +172,7 @@ class ProviderRegistry(
         }
 
     fun providerForModel(modelId: String): String =
-        resolveModelProvider(modelId, settings.providers.customProviders.value, settings.availableModels.value)
+        resolveModelProvider(modelId, settings.providers.customProviders.value, settings.models.available.value)
 
     fun canonicalModelId(modelId: String): String =
         canonicalCustomModelId(modelId, settings.providers.customProviders.value)

@@ -16,12 +16,12 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 
 internal fun webUiChatSessionSettings(): SettingsRepository = mockk<SettingsRepository> {
-    every { selectedModel } returns MutableStateFlow("default-model")
-    every { enabledModels } returns MutableStateFlow(setOf("default-model", "conversation-model"))
+    every { models.selected } returns MutableStateFlow("default-model")
+    every { models.enabled } returns MutableStateFlow(setOf("default-model", "conversation-model"))
     every { application.developerOptionsEnabled.state } returns MutableStateFlow(false)
     every { application.debugModelEnabled.state } returns MutableStateFlow(false)
-    every { modelAliases } returns MutableStateFlow(emptyMap())
-    every { modelProviderNames } returns MutableStateFlow(emptyMap())
+    every { models.aliases } returns MutableStateFlow(emptyMap())
+    every { models.providerNames } returns MutableStateFlow(emptyMap())
     every { systemPrompts } returns MutableStateFlow(emptyList())
     every { activeSystemPromptId } returns MutableStateFlow(null)
     every { providers.customProviders } returns MutableStateFlow(emptyList())
@@ -40,7 +40,7 @@ internal fun webUiChatSessionSettings(): SettingsRepository = mockk<SettingsRepo
     every { tools.sandboxEnabled.state } returns MutableStateFlow(false)
     every { localModels.lowContextMode.state } returns MutableStateFlow(false)
     every { generation.maxContextWindow.state } returns MutableStateFlow(32768)
-    every { modelContextWindows } returns MutableStateFlow(emptyMap())
+    every { models.contexts } returns MutableStateFlow(emptyMap())
     every { localModels.models } returns MutableStateFlow(emptyList())
     every { generation.defaultTemperature.state } returns MutableStateFlow(null)
     every { generation.defaultMaxTokens.state } returns MutableStateFlow(null)

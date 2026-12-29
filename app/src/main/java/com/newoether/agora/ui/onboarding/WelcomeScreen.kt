@@ -155,8 +155,8 @@ fun WelcomeScreen(
     var apiKeyVisible by remember { mutableStateOf(false) }
     var selectedModelId by remember { mutableStateOf<String?>(null) }
     val autoBackupEnabled by viewModel.settings.autoBackupEnabled.collectAsState()
-    val availableModels by viewModel.settings.availableModels.collectAsState()
-    val modelAliases by viewModel.settings.modelAliases.collectAsState()
+    val availableModels by viewModel.settings.models.available.collectAsState()
+    val modelAliases by viewModel.settings.models.aliases.collectAsState()
     val localChatModels by viewModel.settings.localModels.models.collectAsState()
     val existingApiKeys = connections.credentials.keys
     val existingProviderUrls = connections.urls
@@ -427,8 +427,7 @@ fun WelcomeScreen(
                                     val models = if (selectedProvider == Constants.PROVIDER_LOCAL) lModels else pModels
                                     val applyModel: (String) -> Unit = { id ->
                                         selectedModelId = id
-                                        viewModel.settings.setSelectedModel(id)
-                                        viewModel.settings.setEnabledModels(setOf(id))
+                                        viewModel.settings.models.selectWelcome(id)
                                     }
                                     // Auto-apply the first model whenever the current selection
                                     // isn't in the list (initial load, or after a provider/key change).

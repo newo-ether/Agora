@@ -34,9 +34,9 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val titleGenPrompt by viewModel.settings.titles.titleGenerationPrompt.state.collectAsState()
     val titleGenNotificationsEnabled by
         viewModel.settings.titles.titleGenerationNotificationsEnabled.state.collectAsState()
-    val modelAliases by viewModel.settings.modelAliases.collectAsState()
-    val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
-    val enabledModels by viewModel.settings.enabledModels.collectAsState()
+    val modelAliases by viewModel.settings.models.aliases.collectAsState()
+    val modelProviderNames by viewModel.settings.models.providerNames.collectAsState()
+    val enabledModels by viewModel.settings.models.enabled.collectAsState()
     val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     var showTitleModelDialog by remember { mutableStateOf(false) }
     var showPromptDialog by remember { mutableStateOf(false) }

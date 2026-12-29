@@ -268,25 +268,15 @@ internal object PortableSettingsArchive {
         obj.boolean("anthropicCacheEnabled")?.let { sm.modelPreferenceStore.saveAnthropicCacheEnabled(it) }
         importedCacheTtl?.let { sm.modelPreferenceStore.saveAnthropicCacheTtl(it) }
 
-        obj.string("selectedModel")?.let { sm.modelPreferenceStore.saveSelectedModel(remapModel(it)) }
-
-        obj.decode<Set<String>>("customModels")?.let { imported ->
-            val remapped = imported.mapTo(linkedSetOf(), ::remapModel)
-            val value = if (replace) remapped else sm.modelPreferenceStore.customModels.first() + remapped
-            sm.modelPreferenceStore.saveCustomModels(value)
-        }
-        obj.decode<Set<String>>("enabledModels")?.let { imported ->
-            val remapped = imported.mapTo(linkedSetOf(), ::remapModel)
-            val value = if (replace) remapped else sm.modelPreferenceStore.enabledModels.first() + remapped
-            sm.modelPreferenceStore.saveEnabledModels(value)
-        }
-        obj.decode<Map<String, String>>("modelAliases")?.let { imported ->
-            val remapped = imported.entries.associateTo(linkedMapOf()) { (modelId, alias) ->
-                remapModel(modelId) to alias
-            }
-            val value = if (replace) remapped else sm.modelPreferenceStore.modelAliases.first() + remapped
-            sm.modelPreferenceStore.saveModelAliases(value)
-        }
+        sm.modelPreferenceStore.restoreSelection(
+            replace = replace,
+            selected = obj.string("selectedModel")?.let(::remapModel),
+            custom = obj.decode<Set<String>>("customModels")?.mapTo(linkedSetOf(), ::remapModel),
+            enabled = obj.decode<Set<String>>("enabledModels")?.mapTo(linkedSetOf(), ::remapModel),
+            aliases = obj.decode<Map<String, String>>("modelAliases")?.entries?.associate { (id, alias) ->
+                remapModel(id) to alias
+            },
+        )
         obj.decode<Map<String, Int>>("modelContextWindows")?.let { imported ->
             sm.modelPreferenceStore.saveModelContextWindows(
                 remapModelPreferenceKeys(imported, importedProviderIdentities.modelReferenceRemap),

@@ -46,12 +46,12 @@ class WebUiChatSessionEditorsTest {
     private val edits = mockk<ConversationSettingsEditor>()
     private val settings = mockk<SettingsRepository> {
         every { conversationEdits } returns edits
-        every { selectedModel } returns MutableStateFlow("OpenAI:test")
-        every { enabledModels } returns MutableStateFlow(setOf("OpenAI:test", "OpenAI:compact"))
+        every { models.selected } returns MutableStateFlow("OpenAI:test")
+        every { models.enabled } returns MutableStateFlow(setOf("OpenAI:test", "OpenAI:compact"))
         every { application.developerOptionsEnabled.state } returns MutableStateFlow(false)
         every { application.debugModelEnabled.state } returns MutableStateFlow(false)
-        every { modelAliases } returns MutableStateFlow(emptyMap())
-        every { modelProviderNames } returns MutableStateFlow(emptyMap())
+        every { models.aliases } returns MutableStateFlow(emptyMap())
+        every { models.providerNames } returns MutableStateFlow(emptyMap())
         every { systemPrompts } returns prompts
         every { activeSystemPromptId } returns MutableStateFlow("prompt")
         every { providers.customProviders } returns MutableStateFlow(emptyList())
@@ -70,7 +70,7 @@ class WebUiChatSessionEditorsTest {
         every { tools.sandboxEnabled.state } returns MutableStateFlow(false)
         every { localModels.lowContextMode.state } returns MutableStateFlow(false)
         every { generation.maxContextWindow.state } returns MutableStateFlow(32768)
-        every { modelContextWindows } returns MutableStateFlow(emptyMap())
+        every { models.contexts } returns MutableStateFlow(emptyMap())
         every { localModels.models } returns MutableStateFlow(emptyList())
         every { generation.defaultTemperature.state } returns MutableStateFlow(0.6f)
         every { generation.defaultMaxTokens.state } returns MutableStateFlow(null)
@@ -344,7 +344,7 @@ class WebUiChatSessionEditorsTest {
 
     @Test fun composerUpdatesModelDefaultsWithoutReplacingExplicitChatChoices() = runBlocking {
         val windows = MutableStateFlow(emptyMap<String, Int>())
-        every { settings.modelContextWindows } returns windows
+        every { settings.models.contexts } returns windows
         session.start()
         val initial = ready()
         assertEquals(32_768, initial.generationDefaults.contextWindow)

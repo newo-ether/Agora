@@ -48,10 +48,10 @@ class LocalModelCatalogTest {
 
     @Test fun overlappingEditsCannotLoseModelsAndCannotOverwriteOtherProviders() = runTest {
         val f = Fixture(backgroundScope)
-        f.models.saveEnabledModels(setOf("Cloud:saved"))
-        f.models.saveSelectedModel("Cloud:saved")
-        f.models.saveAvailableModels("Cloud", listOf("Cloud:saved"))
-        f.models.saveModelAliases(mapOf("Cloud:saved" to "External"))
+        f.models.restoreSelection(replace = true, enabled = setOf("Cloud:saved"))
+        f.models.restoreSelection(replace = true, selected = "Cloud:saved")
+        f.data.seedCatalog("Cloud", listOf("Cloud:saved"))
+        f.models.restoreSelection(replace = true, aliases = mapOf("Cloud:saved" to "External"))
         val results = listOf(one, two).map { async { f.local.add(it) } }.awaitAll()
         assertTrue(results.all { it == LocalModelResult.SAVED })
         assertEquals(setOf(one, two), f.local.models.first().toSet())
@@ -78,7 +78,7 @@ class LocalModelCatalogTest {
         val model = one.copy(localFilePath = file(f.files).path)
         f.local.add(model)
         f.local.add(two)
-        f.models.saveSelectedModel("Local:one")
+        f.models.restoreSelection(replace = true, selected = "Local:one")
         f.models.addSubagentModels(setOf("Local:one"))
         f.models.saveSubagentRecommendedModel("Local:one")
         f.data.edit { it[IMAGE_TRANSCRIPTION_ENABLED_MODELS] = setOf("Local:one") }
@@ -103,7 +103,7 @@ class LocalModelCatalogTest {
 
     @Test fun startupRepairsTheDurableListOnceAndAliasOnlyEditsPreserveItsEncoding() = runTest {
         val f = Fixture(backgroundScope)
-        f.models.saveModelAliases(mapOf("Local:old" to "Legacy", "Other:name" to "Remote"))
+        f.models.restoreSelection(replace = true, aliases = mapOf("Local:old" to "Legacy", "Other:name" to "Remote"))
         f.data.edit { it[LOCAL_CHAT_MODELS_JSON] = Json.encodeToString(listOf(one)) }
         f.local.reconcile()
         assertEquals(listOf("Local:one"), f.models.availableModels.first()["Local"])

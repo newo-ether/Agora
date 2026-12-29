@@ -42,8 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.modelAliasDisplayName
-import com.newoether.agora.data.repository.addCustomModel
-import com.newoether.agora.data.repository.updateModelAlias
 import com.newoether.agora.data.modelApiDisplayName
 import com.newoether.agora.data.modelProviderNameShown
 import com.newoether.agora.data.providerDisplayName
@@ -70,15 +68,15 @@ internal val FiveBottom    = RoundedCornerShape(bottomStart = 5.dp, bottomEnd = 
 @Composable
 fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val allowSpatialTransitions = LocalAgoraMotionPolicy.current.allowSpatialTransitions
-    val enabledModels by viewModel.settings.enabledModels.collectAsState()
-    val availableModels by viewModel.settings.availableModels.collectAsState()
-    val customModels by viewModel.settings.customModels.collectAsState()
+    val enabledModels by viewModel.settings.models.enabled.collectAsState()
+    val availableModels by viewModel.settings.models.available.collectAsState()
+    val customModels by viewModel.settings.models.custom.collectAsState()
     val customProviders by viewModel.settings.providers.customProviders.collectAsState()
-    val modelAliases by viewModel.settings.modelAliases.collectAsState()
-    val modelContexts by viewModel.settings.modelContextWindows.collectAsState()
+    val modelAliases by viewModel.settings.models.aliases.collectAsState()
+    val modelContexts by viewModel.settings.models.contexts.collectAsState()
     val globalContext by viewModel.settings.generation.maxContextWindow.state.collectAsState()
-    val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
-    val selectedModel by viewModel.settings.selectedModel.collectAsState()
+    val modelProviderNames by viewModel.settings.models.providerNames.collectAsState()
+    val selectedModel by viewModel.settings.models.selected.collectAsState()
     val isSyncingModels by viewModel.isSyncingModels.collectAsState()
     var showActiveModelDialog by remember { mutableStateOf(false) }
     var showModelAliasDialog by remember { mutableStateOf<String?>(null) }
@@ -283,9 +281,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         showCustomModelDialog = true
                     },
                     onEnabledChange = { model, enabled ->
-                        viewModel.settings.setEnabledModels(
-                            if (enabled) enabledModels + model else enabledModels - model
-                        )
+                        viewModel.settings.models.setEnabled(model, enabled)
                     },
                 )
             }
@@ -439,9 +435,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     onAliasClick = { showModelAliasDialog = it },
                     onDetailsClick = null,
                     onEnabledChange = { model, enabled ->
-                        viewModel.settings.setEnabledModels(
-                            if (enabled) enabledModels + model else enabledModels - model
-                        )
+                        viewModel.settings.models.setEnabled(model, enabled)
                     },
                 )
             }
@@ -485,13 +479,13 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 RadioButton(
                                     selected = model == selectedModel,
                                     onClick = {
-                                        viewModel.settings.setSelectedModel(model)
+                                        viewModel.settings.models.selectDefault(model, selectedModel)
                                         showActiveModelDialog = false
                                     }
                                 )
                             },
                             modifier = Modifier.optionClickable {
-                                viewModel.settings.setSelectedModel(model)
+                                viewModel.settings.models.selectDefault(model, selectedModel)
                                 showActiveModelDialog = false
                             }
                         )
@@ -642,7 +636,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         enabled = canSaveModel,
                         onClick = {
                             if (originalModelId == null) {
-                                viewModel.settings.addCustomModel(
+                                viewModel.settings.models.addCustomModel(
                                     provider = normalizedProvider,
                                     modelName = normalizedModelId,
                                     alias = aliasToPersist,
@@ -754,7 +748,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(enabled = contextDraft.valid, onClick = {
                     val editedAlias = aliasState.text.toString()
-                    viewModel.settings.updateModelAlias(
+                    viewModel.settings.models.updateModelAlias(
                         model,
                         modelAliasToPersist(
                             rawAlias = rawAlias,

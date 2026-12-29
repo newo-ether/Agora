@@ -70,7 +70,7 @@ class ProviderAtomicEditsTest {
         assertEquals(ProviderEditorCommitResult.SAVED, f.editor.onboard(f.catalog.read().welcome(openAi), null, "updated", null).result)
         assertEquals(
             ProviderCredentials(listOf(first, second.copy(key = "updated")), mapOf(openAi to second.id)),
-            f.models.credentials.first(),
+            f.catalog.read().credentials,
         )
     }
 
@@ -112,11 +112,11 @@ class ProviderAtomicEditsTest {
         }.awaitAll()
         assertTrue(results.all { it == ProviderEditorCommitResult.SAVED })
         assertEquals(setOf(openAi, google, "Relay"), f.list.providerList.first().toSet())
-        val saved = f.models.credentials.first()
+        val saved = f.catalog.read().credentials
         assertEquals(3, saved.keys.size)
         assertEquals("key-Relay", saved.activeKey("Relay"))
         assertEquals("key-$google", saved.activeKey(google))
-        assertEquals(url, f.models.providerBaseUrls.first()["Relay"])
+        assertEquals(url, f.catalog.read().urls["Relay"])
         val wrong = saved.copy(activeIds = mapOf(openAi to saved.activeIds.getValue(google)))
         assertEquals(null, wrong.activeKey(openAi))
         assertEquals(null, saved.copy(keys = saved.keys + saved.keys).activeKey(google))
@@ -166,8 +166,8 @@ class ProviderAtomicEditsTest {
         assertEquals(ProviderEditorCommitResult.SAVED, f.editor.onboard(WelcomeProvider(google), null, "independent", null).result)
         assertEquals(ProviderEditorCommitResult.SAVED, f.editor.commit(withKey, blank))
         assertEquals(ProviderEditorCommitResult.FAILED, f.editor.commit(withKey, withKey.copy(baseUrl = url)))
-        assertEquals(null, f.models.credentials.first().activeKey(openAi))
-        assertEquals("independent", f.models.credentials.first().activeKey(google))
+        assertEquals(null, f.catalog.read().credentials.activeKey(openAi))
+        assertEquals("independent", f.catalog.read().credentials.activeKey(google))
         assertEquals(ProviderEditorCommitResult.SAVED, f.editor.commit(blank, blank.copy(baseUrl = url)))
         val before = f.data.data.first()
         assertEquals(ProviderEditorCommitResult.FAILED, f.editor.commit(blank, withKey))
@@ -181,40 +181,65 @@ class ProviderAtomicEditsTest {
         val config = f.models.customProviders.first().single()
         val model = config.providerId + ":v1"
         val other = config.providerId + "x:v1"
-        f.models.saveAvailableModels("Relay", listOf(model))
-        f.models.saveCustomModels(setOf(model, other))
-        f.models.saveModelAliases(mapOf(model to "alias", other to "other"))
-        f.models.saveEnabledModels(setOf(model, other))
+        f.data.seedCatalog("Relay", listOf(model))
+        f.models.restoreSelection(replace = true, custom = setOf(model, other))
+        f.models.restoreSelection(replace = true, aliases = mapOf(model to "alias", other to "other"))
+        f.models.restoreSelection(replace = true, enabled = setOf(model, other))
         f.data.edit { it.remove(PROVIDER_BASE_URLS) }
         f.list.reorder(listOf("Relay", openAi))
         assertEquals(ProviderEditorCommitResult.SAVED, f.editor.rename(config, "Renamed"))
         val renamed = f.models.customProviders.first().single()
         assertEquals(config.copy(name = "Renamed"), renamed)
         assertEquals(listOf("Renamed", openAi), f.list.providerList.first())
-        assertTrue(f.models.providerBaseUrls.first().isEmpty())
+        assertTrue(f.catalog.read().urls.isEmpty())
         assertEquals(mapOf("Renamed" to listOf(model)), f.models.availableModels.first())
-        assertEquals("original", f.models.credentials.first().activeKey("Renamed"))
-        assertEquals(null, f.models.credentials.first().activeKey("Relay"))
+        assertEquals("original", f.catalog.read().credentials.activeKey("Renamed"))
+        assertEquals(null, f.catalog.read().credentials.activeKey("Relay"))
         assertEquals("alias", f.models.modelAliases.first()[model])
         assertEquals(ProviderEditorCommitResult.SAVED, f.editor.delete(renamed))
         assertEquals(listOf(openAi), f.list.providerList.first())
         assertEquals(setOf(other), f.models.enabledModels.first())
         assertEquals(setOf(other), f.models.customModels.first())
         assertEquals(mapOf(other to "other"), f.models.modelAliases.first())
-        assertTrue(f.models.credentials.first().keys.isEmpty())
+        assertTrue(f.catalog.read().credentials.keys.isEmpty())
     }
 
     @Test fun interactiveSelectionRepairsTheCurrentDiskValueWhileBulkRestorePreservesSelection() = runTest {
         val f = Fixture(storage(backgroundScope))
-        f.models.saveSelectedModel("missing")
-        f.models.saveEnabledModels(setOf("one", "two"))
+        f.models.restoreSelection(true, selected = "missing", enabled = setOf("one", "two"))
         assertEquals("missing", f.models.selectedModel.first())
-        f.models.saveEnabledModels(setOf("two", "one"), selectFallback = true)
+        f.models.setEnabled("one", false)
         assertEquals("two", f.models.selectedModel.first())
-        f.models.saveEnabledModels(setOf("one", "two"), selectFallback = true)
-        assertEquals("two", f.models.selectedModel.first())
-        f.models.saveEnabledModels(emptySet(), selectFallback = true)
+        f.models.setEnabled("two", false)
         assertEquals("", f.models.selectedModel.first())
+    }
+
+    @Test fun independentTogglesAndImportsMergeWithTheLatestCatalogAndPreserveOtherEdits() = runTest {
+        val f = Fixture(storage(backgroundScope))
+        val current = (1..16).map { "Relay:$it" }
+        f.models.restoreSelection(true, custom = current.toSet())
+        val tasks = current.map { id -> async { f.models.setEnabled(id, true) } } +
+            current.map { id -> async {
+                f.models.restoreSelection(false, aliases = mapOf(id to "Model $id"), custom = setOf("Other:$id"))
+            } }
+        tasks.awaitAll()
+        assertEquals(current.toSet(), f.models.enabledModels.first())
+        assertEquals(32, f.models.customModels.first().size)
+        assertEquals(current.associateWith { "Model $it" }, f.models.modelAliases.first())
+        val first = f.models.selectedModel.first()
+        val next = current.first { it != first }
+        f.models.selectDefault(next, first)
+        f.models.selectDefault(first, first)
+        assertEquals(next, f.models.selectedModel.first())
+        f.models.setEnabled("removed", true)
+        f.models.selectWelcome("removed")
+        assertEquals(next, f.models.selectedModel.first())
+        assertEquals(current.toSet(), f.models.enabledModels.first())
+        f.models.selectWelcome(first)
+        assertEquals(first, f.models.selectedModel.first())
+        assertEquals(setOf(first), f.models.enabledModels.first())
+        f.models.selectDefault(next, first)
+        assertEquals(first, f.models.selectedModel.first())
     }
 
     @Test fun onlyTheProbedIdentityMayPublishModelsAndAnEffectiveEndpoint() = runTest {
@@ -260,9 +285,9 @@ class ProviderAtomicEditsTest {
         val active = f.catalog.read().endpoint(openAi)
         val model = "$openAi:demo"
         assertTrue(f.catalog.publish(active, listOf(model)) { true })
-        f.models.saveCustomModels(setOf("local:model"))
-        f.models.saveEnabledModels(setOf(model, "local:model"))
-        f.models.saveSelectedModel(model)
+        f.models.restoreSelection(replace = true, custom = setOf("local:model"))
+        f.models.restoreSelection(replace = true, enabled = setOf(model, "local:model"))
+        f.models.restoreSelection(replace = true, selected = model)
         assertEquals(ProviderEditorCommitResult.SAVED, f.editor.commit(withKey, blank))
         val cleared = f.catalog.read().endpoint(openAi)
         assertEquals("", cleared.key)
@@ -270,8 +295,8 @@ class ProviderAtomicEditsTest {
         assertTrue(f.catalog.publish(cleared, emptyList()) { true })
         assertEquals(setOf("local:model"), f.models.enabledModels.first())
         assertEquals("local:model", f.models.selectedModel.first())
-        f.models.saveCustomModels(setOf("local:model", "independent"))
-        f.models.saveEnabledModels(setOf("independent", "local:model", "gone"))
+        f.models.restoreSelection(replace = true, custom = setOf("local:model", "independent"))
+        f.models.restoreSelection(replace = true, enabled = setOf("independent", "local:model", "gone"))
         f.catalog.reconcileEnabled()
         assertEquals(setOf("independent", "local:model"), f.models.enabledModels.first())
         assertEquals("local:model", f.models.selectedModel.first())
@@ -319,7 +344,7 @@ class ProviderAtomicEditsTest {
         assertFalse(admitted.fingerprint.contains(url))
         assertFalse(f.catalog.read().credentials.keys.toString().contains("second"))
         f.catalog.recordAttempt(f.catalog.plan())
-        f.models.saveSelectedModel("unrelated")
+        f.models.restoreSelection(replace = true, selected = "unrelated")
         assertFalse(f.catalog.plan().changed)
     }
 }

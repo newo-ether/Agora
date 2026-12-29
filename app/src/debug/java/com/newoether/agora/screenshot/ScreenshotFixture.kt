@@ -1,5 +1,10 @@
 package com.newoether.agora.screenshot
 
+import androidx.datastore.preferences.core.edit
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import com.newoether.agora.data.dataStore
+import com.newoether.agora.data.AVAILABLE_MODELS_JSON
 import com.newoether.agora.AgoraApplication
 import com.newoether.agora.api.DebugProvider
 import com.newoether.agora.data.ShellDeviceConfig
@@ -30,10 +35,15 @@ object ScreenshotFixture {
         settings.appearance.saveSchemeStyle("TONAL_SPOT")
         settings.appearance.saveDynamicColor(false)
         settings.appearance.saveReduceMotion(true)
-        settings.modelPreferenceStore.saveSelectedModel(MODEL_ID)
-        settings.modelPreferenceStore.saveAvailableModels(DebugProvider.PROVIDER_NAME, listOf(MODEL_ID))
-        settings.modelPreferenceStore.saveEnabledModels(setOf(MODEL_ID))
-        settings.modelPreferenceStore.saveModelAliases(mapOf(MODEL_ID to "GPT 6.2 Sol"))
+        settings.context.dataStore.edit {
+            it[AVAILABLE_MODELS_JSON] = Json.encodeToString(mapOf(DebugProvider.PROVIDER_NAME to listOf(MODEL_ID)))
+        }
+        settings.modelPreferenceStore.restoreSelection(
+            replace = true,
+            selected = MODEL_ID,
+            enabled = setOf(MODEL_ID),
+            aliases = mapOf(MODEL_ID to "GPT 6.2 Sol"),
+        )
         settings.modelPreferenceStore.saveModelProviderNames(mapOf(MODEL_ID to false))
         settings.tools.saveShellEnabled(true)
         settings.shellDeviceStore.saveShellDevices(

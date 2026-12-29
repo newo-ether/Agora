@@ -15,9 +15,9 @@ class GenerationRequestBuilderSubagentModelsTest {
         val enabled = MutableStateFlow(setOf("Z:last", fixture.modelId, "A:first"))
         val configured = MutableStateFlow<Set<String>?>(setOf("Z:last", "A:first", "Disabled:model"))
         val recommendation = MutableStateFlow<String?>("Z:last")
-        every { fixture.settings.enabledModels } returns enabled
-        every { fixture.settings.subagentEnabledModels } returns configured
-        every { fixture.settings.subagentRecommendedModel } returns recommendation
+        every { fixture.settings.models.enabled } returns enabled
+        every { fixture.settings.models.subagentEnabled } returns configured
+        every { fixture.settings.models.subagentRecommended } returns recommendation
         val admitted = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         val projected = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
         for (context in listOf(admitted.context, projected.context)) {
@@ -42,8 +42,8 @@ class GenerationRequestBuilderSubagentModelsTest {
         val fixture = RequestBuilderFixture(Constants.PROVIDER_OPENAI, false)
         val configured = MutableStateFlow<Set<String>?>(null)
         val recommendation = MutableStateFlow<String?>(fixture.modelId)
-        every { fixture.settings.subagentEnabledModels } returns configured
-        every { fixture.settings.subagentRecommendedModel } returns recommendation
+        every { fixture.settings.models.subagentEnabled } returns configured
+        every { fixture.settings.models.subagentRecommended } returns recommendation
         val unconfigured = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         val unconfiguredProjection = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
         for (context in listOf(unconfigured.context, unconfiguredProjection.context)) {
@@ -66,8 +66,8 @@ class GenerationRequestBuilderSubagentModelsTest {
     fun admittedSubagentIdsAreCompleteSortedAndFrozenAtAdmission() = runTest {
         val fixture = RequestBuilderFixture(Constants.PROVIDER_OPENAI, false)
         val models = MutableStateFlow(setOf("Z:last", fixture.modelId, "A:first"))
-        every { fixture.settings.enabledModels } returns models
-        every { fixture.settings.subagentEnabledModels } returns MutableStateFlow(models.value)
+        every { fixture.settings.models.enabled } returns models
+        every { fixture.settings.models.subagentEnabled } returns MutableStateFlow(models.value)
         val admitted = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         models.value = emptySet()
         assertEquals(listOf("A:first", fixture.modelId, "Z:last"), admitted.context.subagents.subagentModelIds)

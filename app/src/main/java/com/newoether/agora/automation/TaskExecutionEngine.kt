@@ -294,7 +294,7 @@ class TaskExecutionEngine(
             ?: return Result.Failure("Conversation not found: $conversationId")
         val effectiveModelId = modelId?.takeIf { it.isNotBlank() }
             ?: conversation.modelId?.takeIf { it.isNotBlank() }
-            ?: settings.selectedModel.value
+            ?: settings.models.selected.value
 
         // If the conversation is open in the foreground, delegate the send to the regular
         // controller path so the loop cycle gets bubble animation, scroll, and haptics.

@@ -517,8 +517,8 @@ class GenerationRequestBuilder(
             presencePenalty = effectiveSettings.presencePenalty,
             phoneMaxScreenshots = phoneConfig.maxScreenshots,
         )
-        val enabledModelIds = settings.enabledModels.value.toSet()
-        val subagentModelIds = settings.subagentEnabledModels.value.orEmpty()
+        val enabledModelIds = settings.models.enabled.value.toSet()
+        val subagentModelIds = settings.models.subagentEnabled.value.orEmpty()
             .intersect(enabledModelIds).sorted()
         val webProvider = normalizeWebSearchProvider(settings.webSearch.webSearchProvider.state.value)
         val webEnabled = effectiveSettings.webSearchEnabled ?: settings.webSearch.webSearchEnabled.state.value
@@ -542,7 +542,7 @@ class GenerationRequestBuilder(
                 subagentToolsEnabled = settings.automation.subagentToolsEnabled.state.value,
                 subagentDeleteEnabled = settings.automation.subagentDeleteEnabled.state.value,
                 subagentModelIds = subagentModelIds,
-                subagentRecommendedModel = settings.subagentRecommendedModel.value?.takeIf { it in subagentModelIds },
+                subagentRecommendedModel = settings.models.subagentRecommended.value?.takeIf { it in subagentModelIds },
             ),
             memory = MemoryAccess(settings.tools.accessSavedMemories.state.value, settings.tools.accessActiveMemory.state.value),
             skills = SkillAccess(skillReadAccess, skillModifyAccess),

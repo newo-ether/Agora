@@ -583,8 +583,8 @@ class WebUiChatSessionTest {
     @Test
     fun thinkingAndTierCommandsUseTheSelectedModelsAcceptedOptions() = runBlocking {
         val model = MutableStateFlow("OpenAI:gpt-6-astra")
-        every { settings.selectedModel } returns model
-        every { settings.enabledModels } returns MutableStateFlow(setOf(model.value, "OpenAI:gpt-5.6-sol", "relay:test"))
+        every { settings.models.selected } returns model
+        every { settings.models.enabled } returns MutableStateFlow(setOf(model.value, "OpenAI:gpt-5.6-sol", "relay:test"))
         every { settings.providers.defaults } returns MutableStateFlow(ProviderRequestDefaults(responsesApi = true))
         session.start()
         withTimeout(TIMEOUT_MS) { session.composerState.first { it.modelId == model.value && it.modelValid } }
@@ -631,8 +631,8 @@ class WebUiChatSessionTest {
         val model = "$providerId:unlisted"
         val custom = MutableStateFlow(listOf(com.newoether.agora.data.CustomProviderConfig(
             name = "Relay", id = providerId, responsesApiEnabled = true)))
-        every { settings.selectedModel } returns MutableStateFlow(model)
-        every { settings.enabledModels } returns MutableStateFlow(setOf(model))
+        every { settings.models.selected } returns MutableStateFlow(model)
+        every { settings.models.enabled } returns MutableStateFlow(setOf(model))
         every { settings.providers.customProviders } returns custom
         session.start()
         withTimeout(TIMEOUT_MS) { session.composerState.first { it.modelValid && it.controls?.openAiWebSearchAvailable == true } }
@@ -646,8 +646,8 @@ class WebUiChatSessionTest {
     @Test
     fun localLowContextModeKeepsWebSearchSwitchableAndKeepsOtherSettings() = runBlocking {
         val model = "${com.newoether.agora.util.Constants.PROVIDER_LOCAL}:test"
-        every { settings.selectedModel } returns MutableStateFlow(model)
-        every { settings.enabledModels } returns MutableStateFlow(setOf(model))
+        every { settings.models.selected } returns MutableStateFlow(model)
+        every { settings.models.enabled } returns MutableStateFlow(setOf(model))
         val lowContext = MutableStateFlow(false)
         every { settings.localModels.lowContextMode.state } returns lowContext
         every { settings.systemPrompts } returns MutableStateFlow(listOf(com.newoether.agora.data.SystemPromptEntry(id = "prompt", title = "Prompt")))
@@ -768,7 +768,7 @@ class WebUiChatSessionTest {
 
     private suspend fun awaitModel() {
         // The active model resolves once settings report their valid models.
-        withTimeout(TIMEOUT_MS) { settings.enabledModels.first { it.isNotEmpty() } }
+        withTimeout(TIMEOUT_MS) { settings.models.enabled.first { it.isNotEmpty() } }
         kotlinx.coroutines.delay(50)
     }
 

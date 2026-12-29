@@ -2,7 +2,6 @@ package com.newoether.agora.data.repository
 
 import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.CustomProviderIdentityMigration
-import com.newoether.agora.data.ModelContextEdit
 import com.newoether.agora.data.PredefinedVariables
 import com.newoether.agora.data.PromptTemplateItem
 import com.newoether.agora.data.SettingsBackupPreferenceStore
@@ -11,7 +10,6 @@ import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.data.SystemPromptEntry
 import com.newoether.agora.data.generationRetries
 import com.newoether.agora.data.resolvedWebSearchKeys
-import com.newoether.agora.util.Constants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -27,7 +25,7 @@ class SettingsRepository(
     touchConversationData: suspend (String) -> Unit = {},
 ) {
     internal val publication = SettingsFlowPublication(scope)
-    private val modelPreferences = settingsManager.modelPreferenceStore
+    internal val modelStore = settingsManager.modelPreferenceStore
 
     /** Workers must await publication before consulting settings on a cold start. */
     suspend fun awaitInitialLoad() {
@@ -46,19 +44,13 @@ class SettingsRepository(
     internal val proxy = ProxySettings(settingsManager.proxy, publication)
     internal val application = ApplicationSettings(settingsManager.application, publication, scope)
 
-    val selectedModel: StateFlow<String> = publication.hot(modelPreferences.selectedModel, Constants.EXAMPLE_MODEL_ID)
     internal val providers = ProviderSettings(
         settingsManager.providerListStore, settingsManager.providerCatalog, publication, scope,
     )
     suspend fun materializeProviderList() = settingsManager.providerListStore.materialize()
     internal val providerCatalog = settingsManager.providerCatalog
     internal val providerEditor = settingsManager.providerEditorStore
-    val availableModels: StateFlow<Map<String, List<String>>> = publication.hot(modelPreferences.availableModels, emptyMap())
-    val customModels: StateFlow<Set<String>> = publication.hot(modelPreferences.customModels, emptySet())
-    val enabledModels: StateFlow<Set<String>> = publication.hot(modelPreferences.enabledModels, emptySet())
-    val modelContextWindows = publication.hot(modelPreferences.modelContextWindows, emptyMap())
-    val modelAliases: StateFlow<Map<String, String>> = publication.hot(modelPreferences.modelAliases, emptyMap())
-    val modelProviderNames: StateFlow<Map<String, Boolean>> = publication.hot(modelPreferences.modelProviderNames, emptyMap())
+    internal val models = ModelSettings(modelStore, providers, publication, scope)
     val systemPrompts: StateFlow<List<SystemPromptEntry>> = publication.hot(settingsManager.systemPromptStore.systemPrompts, emptyList())
     val activeSystemPromptId: StateFlow<String?> = publication.hot(settingsManager.systemPromptStore.activeSystemPromptId, null)
     val attachmentModes = publication.hot(settingsManager.attachmentStore.modes, com.newoether.agora.data.AttachmentModes())
@@ -68,12 +60,6 @@ class SettingsRepository(
         settingsManager.imageQuality.update(mode, customMaxLongEdge, customJpegQuality)
     }
     val plan = PlanSettings(settingsManager.plan, publication, scope)
-    val subagentEnabledModels: StateFlow<Set<String>?> = publication.hot(modelPreferences.subagentEnabledModels, null)
-    val subagentRecommendedModel: StateFlow<String?> = publication.hot(modelPreferences.subagentRecommendedModel, null)
-    fun addSubagentModels(models: Set<String>) = scope.launch { modelPreferences.addSubagentModels(models) }
-    fun removeSubagentModel(model: String) = scope.launch { modelPreferences.removeSubagentModel(model) }
-    fun setSubagentRecommendedModel(model: String?) = scope.launch { modelPreferences.saveSubagentRecommendedModel(model) }
-    suspend fun getSubagentModelIds(): Set<String> = modelPreferences.subagentModelIds.first()
     val shellDevices: StateFlow<List<ShellDeviceConfig>> = publication.hot(settingsManager.shellDeviceStore.shellDevices, emptyList())
     internal val mcp = McpSettings(settingsManager.mcp, publication, scope)
     val sandboxSharedStorageEnabled: StateFlow<Boolean> =
@@ -97,27 +83,6 @@ class SettingsRepository(
     val autoBackupDirectory = publication.hot(backup.autoBackupDirectory, SettingsBackupPreferenceStore.DEFAULT_DIRECTORY)
     val autoDeleteEnabled = publication.hot(backup.autoDeleteEnabled, true)
     val autoBackupMaxCount = publication.hot(backup.autoBackupMaxCount, SettingsBackupPreferenceStore.DEFAULT_MAX_COUNT)
-
-    private val selectionWrites = SettingWrites(scope)
-
-    fun setSelectedModel(model: String) {
-        selectionWrites.enqueue { modelPreferences.saveSelectedModel(model) }
-    }
-
-    fun setEnabledModels(models: Set<String>) {
-        val requested = models.toSet()
-        selectionWrites.enqueue { modelPreferences.saveEnabledModels(requested, selectFallback = true) }
-    }
-
-    suspend fun replaceCustomModel(
-        oldModelId: String,
-        newModelId: String?,
-        alias: String,
-        showProviderName: Boolean? = null,
-        contextEdit: ModelContextEdit? = null,
-    ) = modelPreferences.replaceCustomModel(
-        oldModelId, newModelId, alias, showProviderName, contextEdit,
-    )
 
     // System prompts
     fun addSystemPrompt(
@@ -208,7 +173,7 @@ class SettingsRepository(
     suspend fun getSystemPrompts(): List<SystemPromptEntry> = settingsManager.systemPromptStore.systemPrompts.first()
 
     internal suspend fun normalizeCustomProviderIdentities(): List<CustomProviderIdentityMigration> =
-        modelPreferences.normalizeCustomProviderIdentities()
+        modelStore.normalizeCustomProviderIdentities()
 
     internal suspend fun clearLegacyCustomProviderNames(
         completed: List<CustomProviderIdentityMigration>,

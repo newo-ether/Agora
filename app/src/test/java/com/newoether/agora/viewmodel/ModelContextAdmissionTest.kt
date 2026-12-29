@@ -40,7 +40,7 @@ class ModelContextAdmissionTest {
         val model = "OpenAI:gpt-4o"
         val defaults = MutableStateFlow(mapOf(model to 120_001, "Other:gpt-4o" to 999_999))
         val global = MutableStateFlow(65_536)
-        every { f.settings.modelContextWindows } returns defaults
+        every { f.settings.models.contexts } returns defaults
         every { f.settings.generation.maxContextWindow.state } returns global
         every { f.settings.compaction.contextCompactModel.state } returns MutableStateFlow("OpenAI:gpt-5.4")
         val saved = MutableStateFlow<Map<String, ConversationSettings>>(emptyMap())
@@ -77,7 +77,7 @@ class ModelContextAdmissionTest {
         val model = "OpenAI:gpt-4o"
         val saved = MutableStateFlow(mapOf("parent" to ConversationSettings(contextWindow = 4_096)))
         every { f.settings.conversationSettings } returns saved
-        every { f.settings.modelContextWindows } returns MutableStateFlow(mapOf(model to 140_001))
+        every { f.settings.models.contexts } returns MutableStateFlow(mapOf(model to 140_001))
         coEvery { f.conversations.getConversation("child") } returns
             ChatEntity("child", "Child", parentConversationId = "parent")
         val child = f.builder.captureAdmissionSnapshot("child", "run", model)

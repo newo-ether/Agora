@@ -118,17 +118,12 @@ object ExportExtraSettings {
         obj["automationWakeLockEnabled"]?.jsonPrimitive?.boolean
             ?.let { sm.automation.saveAutomationWakeLockEnabled(it) }
 
-        obj["modelAliases"]?.jsonObject?.let { aliasesObj ->
-            val map = aliasesObj.mapNotNull { (k, v) ->
-                v.jsonPrimitive?.contentOrNull?.let { k to it }
-            }.toMap()
-            if (map.isNotEmpty()) {
-                sm.modelPreferenceStore.saveModelAliases(if (replace) map else sm.modelPreferenceStore.modelAliases.first() + map)
-            }
-        }
-        (obj["customModels"] as? JsonArray)?.let { models ->
-            val imported = models.mapNotNull { it.jsonPrimitive.contentOrNull }.toSet()
-            sm.modelPreferenceStore.saveCustomModels(if (replace) imported else sm.modelPreferenceStore.customModels.first() + imported)
-        }
+        sm.modelPreferenceStore.restoreSelection(
+            replace = replace,
+            custom = (obj["customModels"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }?.toSet(),
+            aliases = obj["modelAliases"]?.jsonObject?.mapNotNull { (id, value) ->
+                value.jsonPrimitive.contentOrNull?.let { id to it }
+            }?.toMap()?.takeIf { it.isNotEmpty() },
+        )
     }
 }

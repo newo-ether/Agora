@@ -65,7 +65,7 @@ class SubagentLimitsSettingsTest {
         withSettings { manager, context, store ->
             assertLimits(manager, 16, 4)
             manager.automation.saveSubagentToolsEnabled(false)
-            manager.modelPreferenceStore.saveEnabledModels(setOf("P:model"))
+            manager.modelPreferenceStore.restoreSelection(replace = true, enabled = setOf("P:model"))
             manager.modelPreferenceStore.saveSubagentEnabledModels(setOf("P:model"))
             manager.modelPreferenceStore.saveSubagentRecommendedModel("P:model")
             manager.appearance.saveSubagentCapsuleDisplayMode("grouped")

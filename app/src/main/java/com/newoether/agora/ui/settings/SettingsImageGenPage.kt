@@ -90,9 +90,9 @@ fun SettingsImageGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val enabled by viewModel.settings.images.imageGenEnabled.state.collectAsState()
     val selectedModel by viewModel.settings.images.imageGenModel.state.collectAsState()
     val size by viewModel.settings.images.imageGenSize.state.collectAsState()
-    val availableModels by viewModel.settings.availableModels.collectAsState()
-    val customModels by viewModel.settings.customModels.collectAsState()
-    val modelAliases by viewModel.settings.modelAliases.collectAsState()
+    val availableModels by viewModel.settings.models.available.collectAsState()
+    val customModels by viewModel.settings.models.custom.collectAsState()
+    val modelAliases by viewModel.settings.models.aliases.collectAsState()
     val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     var showModelDialog by remember { mutableStateOf(false) }
     var showAllModels by remember { mutableStateOf(false) }

@@ -163,9 +163,9 @@ internal fun TaskDetailPage(
     onOpenConversation: (conversationId: String) -> Unit,
 ) {
     val running by viewModel.runningTaskIds.collectAsState()
-    val enabledModels by viewModel.settings.enabledModels.collectAsState()
-    val modelAliases by viewModel.settings.modelAliases.collectAsState()
-    val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
+    val enabledModels by viewModel.settings.models.enabled.collectAsState()
+    val modelAliases by viewModel.settings.models.aliases.collectAsState()
+    val modelProviderNames by viewModel.settings.models.providerNames.collectAsState()
     val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     val systemPrompts by viewModel.settings.systemPrompts.collectAsState()
     val activeSystemPromptId by viewModel.settings.activeSystemPromptId.collectAsState()

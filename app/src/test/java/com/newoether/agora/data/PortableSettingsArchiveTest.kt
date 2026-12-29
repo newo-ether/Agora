@@ -219,12 +219,12 @@ class PortableSettingsArchiveTest {
             every { SecretCrypto.encrypt(any()) } answers { firstArg<String>() }
             every { SecretCrypto.decrypt(any()) } answers { firstArg<String>() }
             val manager = SettingsManager(context)
-            assertTrue(manager.modelPreferenceStore.anthropicCacheEnabled.first())
-            assertEquals("1h", manager.modelPreferenceStore.anthropicCacheTtl.first())
+            assertTrue(manager.providerCatalog.read().defaults.promptCache)
+            assertEquals("1h", manager.providerCatalog.read().defaults.cacheTtl)
             manager.modelPreferenceStore.saveAnthropicCacheEnabled(false)
             manager.modelPreferenceStore.saveAnthropicCacheTtl("5m")
             manager.localInferenceStore.saveLocalLowContextModeEnabled(true)
-            manager.modelPreferenceStore.saveCustomProviders(listOf(CustomProviderConfig(
+            manager.context.dataStore.seedCustomProviders(listOf(CustomProviderConfig(
                 name = "Relay", protocol = CustomEndpointProtocol.ANTHROPIC,
                 anthropicCacheEnabled = false, anthropicCacheTtl = "5m",
             )))
@@ -236,16 +236,16 @@ class PortableSettingsArchiveTest {
             })
             val empty = JsonObject(emptyMap())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, false, false, null) { it }
-            assertFalse(manager.modelPreferenceStore.anthropicCacheEnabled.first())
-            assertEquals("5m", manager.modelPreferenceStore.anthropicCacheTtl.first())
+            assertFalse(manager.providerCatalog.read().defaults.promptCache)
+            assertEquals("5m", manager.providerCatalog.read().defaults.cacheTtl)
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, true, false, null) { it }
-            assertTrue(manager.modelPreferenceStore.anthropicCacheEnabled.first())
-            assertEquals("1h", manager.modelPreferenceStore.anthropicCacheTtl.first())
+            assertTrue(manager.providerCatalog.read().defaults.promptCache)
+            assertEquals("1h", manager.providerCatalog.read().defaults.cacheTtl)
             assertTrue(manager.localInferenceStore.localLowContextModeEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(cacheArchive, manager, true, false, null) { it }
             val reopened = SettingsManager(context)
-            assertFalse(reopened.modelPreferenceStore.anthropicCacheEnabled.first())
-            assertEquals("5m", reopened.modelPreferenceStore.anthropicCacheTtl.first())
+            assertFalse(reopened.providerCatalog.read().defaults.promptCache)
+            assertEquals("5m", reopened.providerCatalog.read().defaults.cacheTtl)
             val custom = reopened.modelPreferenceStore.customProviders.first().single()
             assertFalse(custom.anthropicCacheEnabled)
             assertEquals("5m", custom.anthropicCacheTtl)
@@ -255,8 +255,8 @@ class PortableSettingsArchiveTest {
             assertEquals(custom.providerId, imported.providerId)
             assertTrue(imported.anthropicCacheEnabled)
             assertEquals("1h", imported.anthropicCacheTtl)
-            assertFalse(manager.modelPreferenceStore.anthropicCacheEnabled.first())
-            assertEquals("5m", manager.modelPreferenceStore.anthropicCacheTtl.first())
+            assertFalse(manager.providerCatalog.read().defaults.promptCache)
+            assertEquals("5m", manager.providerCatalog.read().defaults.cacheTtl)
         } finally {
             unmockkObject(SecretCrypto)
             unmockkStatic(movesClass)

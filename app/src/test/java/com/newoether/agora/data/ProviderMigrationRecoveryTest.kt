@@ -95,7 +95,7 @@ class ProviderMigrationRecoveryTest {
 
             val first = settings.customProviders.first().single().copy(name = "Renamed")
             val second = CustomProviderConfig(legacy, id = CustomProviderIdentityPolicy.newId())
-            settings.saveCustomProviders(listOf(first, second))
+            preferences.seedCustomProviders(listOf(first, second))
             assertTrue(settings.normalizeCustomProviderIdentities().isEmpty())
             val configs = settings.customProviders.first()
             assertEquals("${second.id}:new", canonicalCustomModelId("$legacy:new", configs))

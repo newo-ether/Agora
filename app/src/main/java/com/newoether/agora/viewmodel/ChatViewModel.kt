@@ -167,7 +167,8 @@ class ChatViewModel(
     internal val customModelConfiguration = CustomModelConfigurationController(
         providers = settings.providerEditor,
         conversations = convRepo,
-        settings = settings,
+        models = settings.modelStore,
+        providerSettings = settings.providers,
         scope = viewModelScope,
         onModelReferenceReplaced = { oldModelId, newModelId ->
             selectionController.replaceActiveModelReference(oldModelId, newModelId)
@@ -259,7 +260,7 @@ class ChatViewModel(
             scope = viewModelScope,
             conversations = convRepo,
             registry = generationRegistry,
-            defaultModel = settings.selectedModel,
+            defaultModel = settings.models.selected,
             validModels = settings.validChatModels(viewModelScope),
             scrollRequests = scrollRequests,
             renderStore = { renderStore },

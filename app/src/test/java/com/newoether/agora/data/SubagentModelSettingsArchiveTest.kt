@@ -24,7 +24,7 @@ import org.junit.Test
 class SubagentModelSettingsArchiveTest {
     @Test fun actualStorageRoundTripPreservesNullEmptyRemappingAndMergeReplaceRules() = runTest {
         withSettings { manager, context ->
-            manager.modelPreferenceStore.saveEnabledModels(setOf("P:a", "P:b"))
+            manager.modelPreferenceStore.restoreSelection(replace = true, enabled = setOf("P:a", "P:b"))
             var exported = PortableSettingsArchive.toJsonObject(manager, false)
             assertEquals(JsonNull, exported["subagentEnabledModels"])
             assertEquals(JsonNull, exported["subagentRecommendedModel"])
@@ -66,7 +66,7 @@ class SubagentModelSettingsArchiveTest {
             assertEquals(setOf("P:a"), manager.modelPreferenceStore.enabledModels.first())
 
             val id = "custom-provider-00000000-0000-4000-8000-000000000001"
-            manager.modelPreferenceStore.saveCustomProviders(listOf(CustomProviderConfig("Relay", id = id)))
+            manager.context.dataStore.seedCustomProviders(listOf(CustomProviderConfig("Relay", id = id)))
             manager.modelPreferenceStore.saveSubagentEnabledModels(null)
             restore(manager, """{"customProviders":[{"name":"Relay"}],"enabledModels":["Relay:model"],"subagentEnabledModels":["Relay:model"],"subagentRecommendedModel":"Relay:model"}""")
             assertEquals(setOf("$id:model"), manager.modelPreferenceStore.subagentEnabledModels.first())
@@ -84,31 +84,31 @@ class SubagentModelSettingsArchiveTest {
 
     @Test fun repositoryPublishesRawConfigAndAtomicActionsRejectStaleChoicesWithoutCrashing() = runTest {
         withSettings { manager, context ->
-            manager.modelPreferenceStore.saveEnabledModels(setOf("P:a", "P:b", "P:c"))
+            manager.modelPreferenceStore.restoreSelection(replace = true, enabled = setOf("P:a", "P:b", "P:c"))
             val scope = CoroutineScope(backgroundScope.coroutineContext)
             try {
                 val repository = SettingsRepository(manager, scope)
                 repository.awaitInitialLoad()
-                assertNull(repository.subagentEnabledModels.value)
-                assertEquals(emptySet<String>(), repository.getSubagentModelIds())
-                repository.setSubagentRecommendedModel("P:a").join()
+                assertNull(repository.models.subagentEnabled.value)
+                assertEquals(emptySet<String>(), repository.models.allowedSubagents())
+                repository.models.setSubagentRecommendedModel("P:a").join()
                 assertNull(manager.modelPreferenceStore.subagentRecommendedModel.first())
-                repository.addSubagentModels(setOf("P:a")).join()
+                repository.models.addSubagentModels(setOf("P:a")).join()
                 assertEquals(setOf("P:a"), manager.modelPreferenceStore.subagentEnabledModels.first())
-                val first = repository.addSubagentModels(setOf("P:a"))
-                val second = repository.addSubagentModels(setOf("P:b"))
+                val first = repository.models.addSubagentModels(setOf("P:a"))
+                val second = repository.models.addSubagentModels(setOf("P:b"))
                 first.join()
                 second.join()
                 assertEquals(setOf("P:a", "P:b"), manager.modelPreferenceStore.subagentEnabledModels.first())
-                repository.setSubagentRecommendedModel("P:b").join()
-                val remove = repository.removeSubagentModel("P:b")
+                repository.models.setSubagentRecommendedModel("P:b").join()
+                val remove = repository.models.removeSubagentModel("P:b")
                 remove.join()
-                repository.setSubagentRecommendedModel("P:b").join()
+                repository.models.setSubagentRecommendedModel("P:b").join()
                 assertNull(manager.modelPreferenceStore.subagentRecommendedModel.first())
-                manager.modelPreferenceStore.saveEnabledModels(setOf("P:a"))
-                repository.addSubagentModels(setOf("P:c")).join()
-                repository.setSubagentRecommendedModel("P:c").join()
-                assertEquals(setOf("P:a"), repository.getSubagentModelIds())
+                manager.modelPreferenceStore.restoreSelection(replace = true, enabled = setOf("P:a"))
+                repository.models.addSubagentModels(setOf("P:c")).join()
+                repository.models.setSubagentRecommendedModel("P:c").join()
+                assertEquals(setOf("P:a"), repository.models.allowedSubagents())
                 val reopened = SettingsManager(context)
                 assertEquals(setOf("P:a"), reopened.modelPreferenceStore.subagentEnabledModels.first())
                 assertNull(reopened.modelPreferenceStore.subagentRecommendedModel.first())

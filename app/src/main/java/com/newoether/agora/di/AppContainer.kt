@@ -197,7 +197,7 @@ class AppContainer(
                 registry = conversationStateRegistry,
                 scope = appScope,
                 conversationModelId = { id -> conversationRepository.getConversation(id)?.modelId },
-                fallbackModelId = { settingsRepository.selectedModel.value },
+                fallbackModelId = { settingsRepository.models.selected.value },
             ).start()
         }
     }
@@ -354,7 +354,7 @@ class AppContainer(
     internal val subagentCompletionDelivery by lazy {
         com.newoether.agora.viewmodel.SubagentCompletionQueueDelivery(
             conversationRepository, conversationStateRegistry,
-            fallbackModelId = { settingsRepository.selectedModel.value },
+            fallbackModelId = { settingsRepository.models.selected.value },
         )
     }
 
@@ -652,8 +652,8 @@ class AppContainer(
                 context.copy(blurEffectsEnabled = blur, reduceMotion = reduceMotion)
             }.combine(
                 kotlinx.coroutines.flow.combine(
-                    settingsRepository.modelAliases,
-                    settingsRepository.modelProviderNames,
+                    settingsRepository.models.aliases,
+                    settingsRepository.models.providerNames,
                     ::Pair,
                 ),
             ) { context, (aliases, providerNames) ->

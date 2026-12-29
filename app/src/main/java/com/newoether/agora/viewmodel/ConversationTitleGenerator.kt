@@ -222,7 +222,7 @@ class ConversationTitleGenerator(
         val prefixedModelId = configuredTitleModel?.takeIf { it.isNotBlank() }
             ?: conversation.modelId?.takeIf { it.isNotBlank() }
             ?: sourceModel?.takeIf { it.isNotBlank() }
-            ?: settings.selectedModel.value
+            ?: settings.models.selected.value
         if (prefixedModelId.isBlank()) return Result.Failure("No title model selected")
 
         val directory = providers.capture()

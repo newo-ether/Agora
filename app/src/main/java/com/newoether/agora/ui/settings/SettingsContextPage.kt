@@ -41,9 +41,9 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val compactPrompt by viewModel.settings.compaction.contextCompactPrompt.state.collectAsState()
     val preserveSystemPrompt by viewModel.settings.compaction.contextCompactPreserveSystemPrompt.state.collectAsState()
     val retainCount by viewModel.settings.compaction.contextCompactRetainCount.state.collectAsState()
-    val enabledModels by viewModel.settings.enabledModels.collectAsState()
-    val aliases by viewModel.settings.modelAliases.collectAsState()
-    val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
+    val enabledModels by viewModel.settings.models.enabled.collectAsState()
+    val aliases by viewModel.settings.models.aliases.collectAsState()
+    val modelProviderNames by viewModel.settings.models.providerNames.collectAsState()
     val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
     var modelDialog by remember { mutableStateOf(false) }

@@ -25,7 +25,7 @@ class SubagentModelSettingsTest {
     @Test fun unsetAndExplicitEmptySurviveReopenWithoutInheritingGlobalModels() = runTest {
         val data = MemoryDataStore()
         val store = SettingsModelPreferenceStore(data, Json)
-        store.saveEnabledModels(setOf("P:a", "P:b"))
+        store.restoreSelection(replace = true, enabled = setOf("P:a", "P:b"))
         assertNull(store.subagentEnabledModels.first())
         assertEquals(emptySet<String>(), store.subagentModelIds.first())
         store.saveSubagentRecommendedModel("P:a")
@@ -48,7 +48,7 @@ class SubagentModelSettingsTest {
     @Test fun firstAddIncludesOnlySelectedModelsAndPreservesExistingConfigurationOnReopen() = runTest {
         val data = MemoryDataStore()
         val store = SettingsModelPreferenceStore(data, Json)
-        store.saveEnabledModels(setOf("P:a", "P:b", "P:c"))
+        store.restoreSelection(replace = true, enabled = setOf("P:a", "P:b", "P:c"))
         store.addSubagentModels(setOf("P:b"))
         assertEquals(setOf("P:b"), store.subagentEnabledModels.first())
         val reopened = SettingsModelPreferenceStore(MemoryDataStore(data.data.first()), Json)
@@ -66,7 +66,7 @@ class SubagentModelSettingsTest {
     @Test fun removingConfiguredCandidateClearsRecommendationInOneEmission() = runTest {
         val data = MemoryDataStore()
         val store = SettingsModelPreferenceStore(data, Json)
-        store.saveEnabledModels(setOf("P:a", "P:b"))
+        store.restoreSelection(replace = true, enabled = setOf("P:a", "P:b"))
         store.saveSubagentEnabledModels(setOf("P:a", "P:b"))
         store.saveSubagentRecommendedModel("P:a")
         val observed = mutableListOf<Preferences>()
@@ -80,7 +80,7 @@ class SubagentModelSettingsTest {
 
     @Test fun concurrentAddRemoveReadsLatestPersistedSetInsteadOfLosingOtherChanges() = runTest {
         val store = SettingsModelPreferenceStore(MemoryDataStore(), Json)
-        store.saveEnabledModels(setOf("P:a", "P:b", "P:c"))
+        store.restoreSelection(replace = true, enabled = setOf("P:a", "P:b", "P:c"))
         store.saveSubagentEnabledModels(emptySet())
         coroutineScope {
             launch { store.addSubagentModels(setOf("P:a")) }
@@ -99,26 +99,26 @@ class SubagentModelSettingsTest {
 
     @Test fun staleAddIgnoresCurrentlyDisabledModelsAndCannotResurrectThemLater() = runTest {
         val store = SettingsModelPreferenceStore(MemoryDataStore(), Json)
-        store.saveEnabledModels(setOf("P:a"))
+        store.restoreSelection(replace = true, enabled = setOf("P:a"))
         store.addSubagentModels(setOf("P:removed"))
         assertNull(store.subagentEnabledModels.first())
         store.saveSubagentEnabledModels(emptySet())
         store.addSubagentModels(setOf("P:a", "P:removed"))
         assertEquals(setOf("P:a"), store.subagentEnabledModels.first())
-        store.saveEnabledModels(setOf("P:a", "P:removed"))
+        store.restoreSelection(replace = true, enabled = setOf("P:a", "P:removed"))
         assertEquals(setOf("P:a"), store.subagentModelIds.first())
     }
 
     @Test fun staleRecommendedSelectionIsANoOpAndNeverThrowsOrOverwritesAValidChoice() = runTest {
         val data = MemoryDataStore()
         val store = SettingsModelPreferenceStore(data, Json)
-        store.saveEnabledModels(setOf("P:a", "P:b"))
+        store.restoreSelection(replace = true, enabled = setOf("P:a", "P:b"))
         store.saveSubagentEnabledModels(setOf("P:a"))
         store.saveSubagentRecommendedModel("P:a")
         val before = data.data.first()
         assertTrue(runCatching { store.saveSubagentRecommendedModel("P:b") }.isSuccess)
         assertEquals(before, data.data.first())
-        store.saveEnabledModels(setOf("P:b"))
+        store.restoreSelection(replace = true, enabled = setOf("P:b"))
         assertNull(store.subagentRecommendedModel.first())
         assertTrue(runCatching { store.saveSubagentRecommendedModel("P:a") }.isSuccess)
         assertNull(store.subagentRecommendedModel.first())
@@ -128,7 +128,7 @@ class SubagentModelSettingsTest {
 
     @Test fun mergeUsesOnlyConfiguredLocalSetsAndPreservesNullAndUnavailableArchiveRefs() = runTest {
         val store = SettingsModelPreferenceStore(MemoryDataStore(), Json)
-        store.saveEnabledModels(setOf("P:a", "P:b"))
+        store.restoreSelection(replace = true, enabled = setOf("P:a", "P:b"))
         store.saveSubagentEnabledModels(setOf("P:b"), merge = true)
         assertEquals(setOf("P:b"), store.subagentEnabledModels.first())
         store.saveSubagentRecommendedModel("P:b")

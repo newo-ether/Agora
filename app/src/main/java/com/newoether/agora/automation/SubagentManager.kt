@@ -58,7 +58,7 @@ class SubagentManager(
             "model_id must be an allowed enabled model ID from this request"
         }
         settings.awaitInitialLoad()
-        require(modelId in settings.getSubagentModelIds()) {
+        require(modelId in settings.models.allowedSubagents()) {
             "The selected model is no longer enabled or allowed for subagents"
         }
         val parent = checkNotNull(conversations.getConversation(identity.conversationId))
