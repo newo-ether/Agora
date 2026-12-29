@@ -1,7 +1,6 @@
 package com.newoether.agora.data
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -12,7 +11,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -38,15 +36,15 @@ object TtsProtocols {
  */
 @Serializable
 data class TextToSpeechConfig(
-    val id: String = UUID.randomUUID().toString(),
+    override val id: String = UUID.randomUUID().toString(),
     val name: String,
-    val type: SpeechEngineType,
-    val protocol: String = TtsProtocols.OPENAI,
+    override val type: SpeechEngineType,
+    override val protocol: String = TtsProtocols.OPENAI,
     /** Cloud vendor preset id, or on-device model id when [type] is [SpeechEngineType.LOCAL]. */
-    val presetId: String = "",
-    val baseUrl: String = "",
+    override val presetId: String = "",
+    override val baseUrl: String = "",
     val model: String = "",
-    val apiKey: String = "",
+    override val apiKey: String = "",
     /** Cloud voice name/id, system Android voice name, or local numeric speaker id. */
     val voice: String = "",
     /** Optional BCP-47 / ISO-639 hint; blank means auto/default. */
@@ -55,7 +53,9 @@ data class TextToSpeechConfig(
     val speed: Float = 1.0f,
     /** LOCAL only: download host id (see ModelDownloadSource). */
     val downloadSource: String = "",
-)
+) : SpeechProfile {
+    override fun toString() = "TextToSpeechConfig(type=$type)"
+}
 
 data class TextToSpeechSettings(
     val enabled: Boolean = false,
@@ -101,64 +101,42 @@ internal fun TextToSpeechConfig.asPortableConfig(): TextToSpeechConfig? =
 
 /** Publishes one preferences snapshot; every mutation is a single DataStore transaction. */
 class TextToSpeechSettingsStore(private val dataStore: DataStore<Preferences>) {
-    val settings: Flow<TextToSpeechSettings> = dataStore.data.map { prefs ->
-        TextToSpeechSettings(
-            enabled = prefs[TTS_ENABLED] ?: false,
-            configs = decodeTtsConfigs(prefs[TTS_CONFIGS_JSON]),
-            activeId = prefs[TTS_ACTIVE_ID].orEmpty(),
-        )
-    }
+    val settings: Flow<TextToSpeechSettings> = dataStore.data.map(::read)
+
+    internal fun read(prefs: Preferences) = TextToSpeechSettings(
+        enabled = prefs[TTS_ENABLED] ?: false,
+        configs = decodeTtsConfigs(prefs[TTS_CONFIGS_JSON]),
+        activeId = prefs[TTS_ACTIVE_ID].orEmpty(),
+    )
 
     suspend fun setEnabled(enabled: Boolean) {
         dataStore.edit { it[TTS_ENABLED] = enabled }
     }
 
-    suspend fun setActive(id: String) {
-        dataStore.edit { it[TTS_ACTIVE_ID] = id }
-    }
+    private val records = SpeechProfiles(
+        dataStore, TTS_CONFIGS_JSON, TTS_ACTIVE_ID, TextToSpeechConfig.serializer(),
+        ::normalizeTtsConfig,
+    ) { config, key -> config.copy(apiKey = key) }
 
-    /** Inserts or replaces [config] by id. The first configured synthesizer becomes active. */
-    suspend fun upsert(config: TextToSpeechConfig) {
-        dataStore.edit { prefs ->
-            val current = decodeTtsConfigs(prefs[TTS_CONFIGS_JSON])
-            val normalized = normalizeTtsConfig(config)
-            val index = current.indexOfFirst { it.id == normalized.id }
-            val next = if (index >= 0) {
-                current.toMutableList().apply { set(index, normalized) }
-            } else {
-                current + normalized
-            }
-            prefs.writeConfigs(next)
-            val active = prefs[TTS_ACTIVE_ID].orEmpty()
-            if (active.isEmpty() || next.none { it.id == active }) {
-                prefs[TTS_ACTIVE_ID] = normalized.id
-            }
-        }
-    }
-
-    suspend fun delete(id: String) {
-        dataStore.edit { prefs ->
-            val next = decodeTtsConfigs(prefs[TTS_CONFIGS_JSON]).filterNot { it.id == id }
-            prefs.writeConfigs(next)
-            if (prefs[TTS_ACTIVE_ID] == id) {
-                prefs[TTS_ACTIVE_ID] = next.firstOrNull()?.id.orEmpty()
-            }
-        }
-    }
-
-    suspend fun replaceAll(configs: List<TextToSpeechConfig>, activeId: String) {
-        dataStore.edit { prefs ->
-            val normalized = configs.map(::normalizeTtsConfig)
-            prefs.writeConfigs(normalized)
-            prefs[TTS_ACTIVE_ID] = activeId.takeIf { id -> normalized.any { it.id == id } }
-                ?: normalized.firstOrNull()?.id.orEmpty()
-        }
-    }
+    internal val profiles: SpeechProfileEdits<TextToSpeechConfig> = records
 
     suspend fun snapshot(): TextToSpeechSettings = settings.first()
 
-    private fun MutablePreferences.writeConfigs(configs: List<TextToSpeechConfig>) {
-        this[TTS_CONFIGS_JSON] = SecretCrypto.encrypt(ttsJson.encodeToString(configs))
+    internal suspend fun restore(
+        obj: JsonObject?,
+        replace: Boolean?,
+        keys: SpeechKeys? = null,
+        warnings: MutableList<String> = mutableListOf(),
+    ) {
+        records.restore(
+            obj, replace, keys, TextToSpeechPortableSettings.CONFIGS_KEY,
+            TextToSpeechPortableSettings.ACTIVE_KEY, warnings,
+        ) { prefs ->
+            val enabled = (obj?.get(TextToSpeechPortableSettings.ENABLED_KEY) as? JsonPrimitive)
+                ?.takeIf { !it.isString }?.booleanOrNull
+            if (enabled != null) prefs[TTS_ENABLED] = enabled
+            else if (replace == true) prefs.remove(TTS_ENABLED)
+        }
     }
 }
 
@@ -170,8 +148,7 @@ internal object TextToSpeechPortableSettings {
 
     private val listSerializer = ListSerializer(TextToSpeechConfig.serializer())
 
-    suspend fun export(store: TextToSpeechSettingsStore): Map<String, JsonElement> {
-        val current = store.snapshot()
+    fun export(current: TextToSpeechSettings): Map<String, JsonElement> {
         val portable = current.configs.mapNotNull { it.asPortableConfig() }
         val active = current.activeId.takeIf { id -> portable.any { it.id == id } }
         return mapOf(
@@ -179,80 +156,5 @@ internal object TextToSpeechPortableSettings {
             CONFIGS_KEY to ttsJson.encodeToJsonElement(listSerializer, portable),
             ACTIVE_KEY to (active?.let(::JsonPrimitive) ?: JsonNull),
         )
-    }
-
-    /**
-     * Restores only keys present in [obj]. [previous] is captured before a REPLACE reset so imported
-     * configs keep the key of a same-id config; LOCAL configs survive because they are never exported.
-     */
-    suspend fun restore(
-        obj: JsonObject,
-        store: TextToSpeechSettingsStore,
-        previous: TextToSpeechSettings,
-        replace: Boolean,
-    ) {
-        (obj[ENABLED_KEY] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
-            ?.let { store.setEnabled(it) }
-        val element = obj[CONFIGS_KEY] ?: return
-        val imported = runCatching { ttsJson.decodeFromJsonElement(listSerializer, element) }
-            .getOrNull()
-            ?.mapNotNull { it.asPortableConfig() }
-            ?: return
-        val previousById = previous.configs.associateBy { it.id }
-        val restored = imported.map { it.copy(apiKey = previousById[it.id]?.apiKey.orEmpty()) }
-        val local = previous.configs.filter { it.type == SpeechEngineType.LOCAL }
-        val merged = if (replace) {
-            local + restored
-        } else {
-            val byId = LinkedHashMap<String, TextToSpeechConfig>()
-            previous.configs.forEach { byId[it.id] = it }
-            restored.forEach { byId[it.id] = it }
-            byId.values.toList()
-        }
-        val requested = (obj[ACTIVE_KEY] as? JsonPrimitive)
-            ?.takeIf { it.isString }?.content
-        val active = requested?.takeIf { id -> merged.any { it.id == id } }
-            ?: previous.activeId.takeIf { id -> merged.any { it.id == id } }
-            ?: merged.firstOrNull()?.id.orEmpty()
-        store.replaceAll(merged, active)
-    }
-
-    fun clear(prefs: MutablePreferences) {
-        prefs.remove(TTS_ENABLED)
-        // LOCAL configs are device state; keep them while dropping portable entries.
-        val local = decodeTtsConfigs(prefs[TTS_CONFIGS_JSON])
-            .filter { it.type == SpeechEngineType.LOCAL }
-        if (local.isEmpty()) {
-            prefs.remove(TTS_CONFIGS_JSON)
-            prefs.remove(TTS_ACTIVE_ID)
-        } else {
-            prefs[TTS_CONFIGS_JSON] = SecretCrypto.encrypt(ttsJson.encodeToString(local))
-            if (local.none { it.id == prefs[TTS_ACTIVE_ID] }) {
-                prefs[TTS_ACTIVE_ID] = local.first().id
-            }
-        }
-    }
-
-    /** Secrets for native backups, keyed by config id. */
-    suspend fun captureSecrets(store: TextToSpeechSettingsStore): Map<String, String> =
-        store.snapshot().configs.filter { it.apiKey.isNotBlank() }.associate { it.id to it.apiKey }
-
-    suspend fun restoreSecrets(
-        secrets: Map<String, String>,
-        store: TextToSpeechSettingsStore,
-        replace: Boolean,
-    ): Int {
-        val current = store.snapshot()
-        val ids = current.configs.mapTo(mutableSetOf()) { it.id }
-        val next = current.configs.map { config ->
-            val imported = secrets[config.id]
-            when {
-                imported != null -> config.copy(apiKey = imported)
-                replace -> config.copy(apiKey = "")
-                else -> config
-            }
-        }
-        if (next != current.configs) store.replaceAll(next, current.activeId)
-        return secrets.keys.count { it !in ids }
     }
 }

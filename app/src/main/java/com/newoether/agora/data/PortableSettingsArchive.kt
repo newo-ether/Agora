@@ -48,8 +48,9 @@ internal object PortableSettingsArchive {
         embeddingCatalog: EmbeddingCatalog? = null,
         providerSnapshot: PortableProviderSettings? = null,
         toolSettings: PortableToolSettings? = null,
+        speech: SpeechBackup? = null,
     ): JsonObject = buildJsonObject {
-        val tools = toolSettings ?: sm.toolArchive.capture().settings
+        val tools = toolSettings ?: sm.tools.archive.capture().settings
         val providers = providerSnapshot ?: sm.providerCatalog.archive.captureSettings()
         put("selectedModel", JsonPrimitive(sm.modelPreferenceStore.selectedModel.first()))
         putEncoded("customModels", sm.modelPreferenceStore.customModels.first())
@@ -104,16 +105,18 @@ internal object PortableSettingsArchive {
         putNullableString("activeRemoteEmbeddingModelId", activeEmbeddingId)
 
         put("appLanguage", JsonPrimitive(sm.application.appLanguage.first()))
-        put("webSearchEnabled", JsonPrimitive(sm.webSearch.webSearchEnabled.first()))
-        put("webSearchProvider", JsonPrimitive(sm.webSearch.webSearchProvider.first()))
-        put("webSearchNumResults", JsonPrimitive(sm.webSearch.webSearchNumResults.first()))
-        put("webSearchBaseUrl", JsonPrimitive(sm.webSearch.webSearchBaseUrl.first()))
+        val webSearch = sm.webSearch.configuration.first()
+        put("webSearchEnabled", JsonPrimitive(webSearch.enabled))
+        put("webSearchProvider", JsonPrimitive(webSearch.provider))
+        put("webSearchNumResults", JsonPrimitive(webSearch.numResults))
+        put("webSearchBaseUrl", JsonPrimitive(webSearch.baseUrl))
         val imageQuality = sm.imageQuality.settings.first()
         put("imageQualityMode", JsonPrimitive(imageQuality.mode))
         put("imageQualityMaxLongEdge", JsonPrimitive(imageQuality.customMaxLongEdge))
         put("imageQualityJpegQuality", JsonPrimitive(imageQuality.customJpegQuality))
-        SpeechRecognitionPortableSettings.export(sm.speechRecognition).forEach { (key, value) -> put(key, value) }
-        TextToSpeechPortableSettings.export(sm.textToSpeech).forEach { (key, value) -> put(key, value) }
+        val voice = speech ?: SpeechBackup.capture(sm)
+        SpeechRecognitionPortableSettings.export(voice.input).forEach { (key, value) -> put(key, value) }
+        TextToSpeechPortableSettings.export(voice.output).forEach { (key, value) -> put(key, value) }
         put("imageGenEnabled", JsonPrimitive(sm.images.imageGenEnabled.first()))
         putNullableString("imageGenModel", sm.images.imageGenModel.first())
         put("imageGenSize", JsonPrimitive(sm.images.imageGenSize.first()))
@@ -158,7 +161,7 @@ internal object PortableSettingsArchive {
         putEncoded("customProviders", providers.custom)
         putEncoded("providerList", providers.listed)
         putEncoded("hiddenProviderModels", providers.hidden)
-        put("mcpToolsEnabled", JsonPrimitive(sm.mcp.mcpToolsEnabled.first()))
+        put("mcpToolsEnabled", JsonPrimitive(sm.tools.mcp.mcpToolsEnabled.first()))
         putEncoded("mcpServers", tools.servers)
 
         put("proxyEnabled", JsonPrimitive(sm.proxy.proxyEnabled.first()))
@@ -182,7 +185,7 @@ internal object PortableSettingsArchive {
         put("uiFontScalePercent", JsonPrimitive(sm.uiFontScalePercent.first()))
         put("chatFontScalePercent", JsonPrimitive(sm.chatFontScalePercent.first()))
         put("codeBlockFontSizeSp", JsonPrimitive(sm.codeBlockFontSizeSp.first()))
-        put("sidebarWidthDp", JsonPrimitive(sm.sidebarWidthDp.first()))
+        put("sidebarWidthDp", JsonPrimitive(sm.appearance.sidebarWidthDp.first()))
         put("hapticsEnabled", JsonPrimitive(sm.appearance.hapticsEnabled.first()))
         put("detailedTokenUsage", JsonPrimitive(sm.appearance.detailedTokenUsage.first()))
         put("toolCallDisplayMode", JsonPrimitive(sm.appearance.toolCallDisplayMode.first()))
@@ -205,7 +208,7 @@ internal object PortableSettingsArchive {
             put("customFontName", JsonPrimitive(sm.appearance.customFontName.first()))
         }
 
-        put("generationRetries", sm.generationRetries.first().toSettingsJson())
+        put("generationRetries", sm.generation.retries.first().toSettingsJson())
         putNullableFloat("defaultTemperature", sm.generation.defaultTemperature.first())
         putNullableInt("defaultMaxTokens", sm.generation.defaultMaxTokens.first())
         putNullableFloat("defaultTopP", sm.generation.defaultTopP.first())
@@ -228,12 +231,11 @@ internal object PortableSettingsArchive {
         providerKeys: ProviderKeyImport? = null,
         toolKeys: ToolKeyImport? = null,
         embeddingKeys: EmbeddingKeys? = null,
+        speechKeys: SpeechBackupKeys? = null,
         onEmbeddingChange: suspend (EmbeddingChange) -> Unit = {},
         resolveSystemPromptId: (String?) -> String?,
     ): List<String> {
         val warnings = mutableListOf<String>()
-        val previousSpeech = sm.speechRecognition.snapshot()
-        val previousTts = sm.textToSpeech.snapshot()
         val previousFontPath = sm.appearance.customFontPath.first()
         val previousFontName = sm.appearance.customFontName.first()
         val cacheRecords = listOf(obj) + (obj["customProviders"] as? JsonArray)
@@ -262,7 +264,7 @@ internal object PortableSettingsArchive {
         }
         val importedCacheTtl = obj.string("anthropicCacheTtl")
         val importedProviderIdentities = sm.providerCatalog.archive.restore(obj, replace, providerKeys, warnings)
-        sm.toolArchive.restore(obj, replace, allowLegacySecrets, toolKeys, warnings)
+        sm.tools.archive.restore(obj, replace, allowLegacySecrets, toolKeys, warnings)
         if (importedProviderIdentities.rejected.isNotEmpty()) {
             warnings += "skipped ${importedProviderIdentities.rejected.size} invalid custom provider name(s)"
         }
@@ -356,17 +358,19 @@ internal object PortableSettingsArchive {
         }
 
         obj.string("appLanguage")?.let { sm.application.saveAppLanguage(it) }
-        obj.boolean("webSearchEnabled")?.let { sm.webSearch.saveWebSearchEnabled(it) }
-        obj.string("webSearchProvider")?.let { sm.webSearch.saveWebSearchProvider(it) }
-        obj.int("webSearchNumResults")?.let { sm.webSearch.saveWebSearchNumResults(it) }
-        obj.string("webSearchBaseUrl")?.let { sm.webSearch.saveWebSearchBaseUrl(it) }
+        sm.webSearch.saveSettings(
+            enabled = obj.boolean("webSearchEnabled"),
+            provider = obj.string("webSearchProvider"),
+            numResults = obj.int("webSearchNumResults"),
+            baseUrl = obj.string("webSearchBaseUrl"),
+        )
         sm.imageQuality.update(
             mode = obj.string("imageQualityMode"),
             customMaxLongEdge = obj.int("imageQualityMaxLongEdge"),
             customJpegQuality = obj.int("imageQualityJpegQuality"),
         )
-        SpeechRecognitionPortableSettings.restore(obj, sm.speechRecognition, previousSpeech, replace)
-        TextToSpeechPortableSettings.restore(obj, sm.textToSpeech, previousTts, replace)
+        sm.speechRecognition.restore(obj, replace, speechKeys?.input, warnings)
+        sm.textToSpeech.restore(obj, replace, speechKeys?.output, warnings)
         obj.boolean("imageGenEnabled")?.let { sm.images.saveImageGenEnabled(it) }
         if (obj.containsKey("imageGenModel")) {
             sm.images.saveImageGenModel(obj.nullableString("imageGenModel")?.let(::remapModel))
@@ -434,7 +438,7 @@ internal object PortableSettingsArchive {
             replace = replace,
         )
 
-        obj.boolean("mcpToolsEnabled")?.let { sm.mcp.saveMcpToolsEnabled(it) }
+        obj.boolean("mcpToolsEnabled")?.let { sm.tools.mcp.saveMcpToolsEnabled(it) }
         restoreProxyAppearanceAndDefaults(
             obj = obj,
             sm = sm,
@@ -483,14 +487,14 @@ internal object PortableSettingsArchive {
         obj.boolean("dynamicColor")?.let { sm.appearance.saveDynamicColor(it) }
         obj.boolean("blurEffectsEnabled")?.let { sm.appearance.saveBlurEffectsEnabled(it) }
         obj.boolean("reduceMotion")?.let { sm.appearance.saveReduceMotion(it) }
-        obj.boolean("messageNavigation")?.let { sm.saveMessageNavigation(it) }
+        obj.boolean("messageNavigation")?.let { sm.appearance.saveMessageNavigation(it) }
         obj.boolean("stickToBottom")?.let { sm.appearance.saveStickToBottom(it) }
         obj.boolean("parseInlineDollarMath")?.let { sm.appearance.saveParseInlineDollarMath(it) }
         obj.boolean("autoWrapCodeBlocks")?.let { sm.appearance.saveAutoWrapCodeBlocks(it) }
         obj.int("uiFontScalePercent")?.let { sm.saveUiFontScalePercent(it) }
         obj.int("chatFontScalePercent")?.let { sm.saveChatFontScalePercent(it) }
         obj.int("codeBlockFontSizeSp")?.let { sm.saveCodeBlockFontSizeSp(it) }
-        obj.int("sidebarWidthDp")?.let { sm.saveSidebarWidthDp(it) }
+        obj.int("sidebarWidthDp")?.let { sm.appearance.saveSidebarWidthDp(it) }
         obj.boolean("hapticsEnabled")?.let { sm.appearance.saveHapticsEnabled(it) }
         obj.boolean("detailedTokenUsage")?.let { sm.appearance.saveDetailedTokenUsage(it) }
         obj.string("toolCallDisplayMode")?.let { sm.appearance.saveToolCallDisplayMode(it) }
@@ -525,7 +529,7 @@ internal object PortableSettingsArchive {
             }
         }
 
-        sm.restoreGenerationRetries(obj["generationRetries"])
+        sm.generation.restoreRetries(obj["generationRetries"])
         if (obj.containsKey("defaultTemperature")) {
             sm.generation.saveDefaultTemperature(obj.float("defaultTemperature"))
         }

@@ -73,8 +73,8 @@ class SettingsShellDevicePresentationTest {
         every { settings.tools.shellConfirmEnabled.state } returns MutableStateFlow(false)
         every { shell.devices } returns MutableStateFlow(devices)
         every { settings.tools.sandboxEnabled.state } returns MutableStateFlow(false)
-        every { settings.sandboxSharedStorageEnabled } returns MutableStateFlow(false)
-        every { settings.sandboxMirror } returns MutableStateFlow(SandboxMirror.DEFAULT)
+        every { settings.tools.sharedStorage.state } returns MutableStateFlow(false)
+        every { settings.tools.mirror.state } returns MutableStateFlow(SandboxMirror.DEFAULT)
         every { settings.application.showDocumentationFab.state } returns MutableStateFlow(false)
         every { shell.remove(any(), any()) } returns Job().apply { complete() }
         compose.setContent {

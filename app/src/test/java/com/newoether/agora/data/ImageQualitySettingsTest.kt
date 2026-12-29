@@ -137,10 +137,10 @@ class ImageQualitySettingsTest {
             try {
                 val repository = SettingsRepository(manager, CoroutineScope(coroutineContext + job))
                 repository.awaitInitialLoad()
-                assertEquals(ImageQualitySettings("custom", 3584, 92), repository.imageQuality.value)
-                repository.updateImageQuality(mode = "light").join()
+                assertEquals(ImageQualitySettings("custom", 3584, 92), repository.attachments.quality.value)
+                repository.attachments.updateQuality(mode = "light").join()
                 assertEquals(ImageQualitySettings("light", 3584, 92), manager.imageQuality.settings.first())
-                repository.updateImageQuality(customJpegQuality = 87).join()
+                repository.attachments.updateQuality(customJpegQuality = 87).join()
                 assertEquals(ImageQualitySettings("light", 3584, 87), manager.imageQuality.settings.first())
             } finally {
                 job.cancelAndJoin()

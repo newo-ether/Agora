@@ -42,8 +42,8 @@ class ProotDistributionSelectionTest {
         every { context.getString(R.string.sandbox_snackbar_error, "HTTP 503 fetching rootfs") } returns
             "Error: HTTP 503 fetching rootfs"
         val settings = mockk<SettingsRepository>()
-        every { settings.sandboxSharedStorageEnabled } returns MutableStateFlow(false)
-        every { settings.sandboxMirror } returns MutableStateFlow(SandboxMirror.OFFICIAL)
+        every { settings.tools.sharedStorage.state } returns MutableStateFlow(false)
+        every { settings.tools.mirror.state } returns MutableStateFlow(SandboxMirror.OFFICIAL)
         return ProotSandboxManager(context, settings, rootfsInstaller)
     }
 

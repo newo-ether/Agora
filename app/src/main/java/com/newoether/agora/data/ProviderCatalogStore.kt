@@ -112,6 +112,14 @@ internal fun Preferences.providerConnections(
  */
 internal class ProviderCatalogStore(private val data: DataStore<Preferences>, private val json: Json) {
     val archive by lazy { ProviderArchiveStore(data, json) }
+    val trustUserCertificates = data.data.map { it[TRUST_USER_CERTIFICATES] == true }.distinctUntilChanged()
+
+    suspend fun saveTrustUserCertificates(enabled: Boolean) {
+        data.edit {
+            it.remove(PROVIDER_USER_CA_HOSTS)
+            it[TRUST_USER_CERTIFICATES] = enabled
+        }
+    }
 
     suspend fun read(): ProviderConnections = withContext(Dispatchers.Default) {
         val prefs = data.data.first()

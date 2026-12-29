@@ -191,7 +191,7 @@ internal fun RemoteConversation(
     val ime = WindowInsets.ime.getBottom(density)
     val scroll = rememberChatScrollCoordinator(owner, ime)
     val navigation = remember(owner) { MessageNavigation() }
-    val showRail by settings.appearance.messageNavigation.collectAsState()
+    val showRail by settings.appearance.messageNavigation.state.collectAsState()
     val historyOverscroll = rememberRemoteHistoryOverscroll(scroll.listState)
     val focusManager = LocalFocusManager.current
     val searchMessages: suspend (String, List<String>) -> List<com.newoether.agora.model.ChatMessage> =

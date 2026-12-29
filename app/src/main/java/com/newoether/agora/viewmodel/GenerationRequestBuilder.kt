@@ -508,7 +508,7 @@ class GenerationRequestBuilder(
             userPostpend = resolvedUserPostpend,
             lowContextModeEnabled = lowContextModeEnabled,
             replayReasoningInHistory = settings.generation.replayReasoningInHistory.state.value,
-            retries = settings.generationRetries.value,
+            retries = settings.generation.retries.value,
             userCa = directory?.userCaFor(providerName),
             temperature = effectiveSettings.temperature,
             maxTokens = effectiveSettings.maxTokens,
@@ -556,8 +556,8 @@ class GenerationRequestBuilder(
             ),
             web = WebSearchAccess(
                 webEnabled, settings.webSearch.webSearchNumResults.state.value, webProvider,
-                if (preview) "" else settings.webSearch.webSearchBaseUrl.state.value,
-                if (preview || !webEnabled) "" else settings.webSearchApiKeys.value[webProvider].orEmpty(),
+                if (preview) "" else settings.webSearch.baseUrl.value,
+                if (preview || !webEnabled) "" else settings.webSearch.apiKeys.value[webProvider].orEmpty(),
             ),
             ask = AskUserGrant(settings.tools.askUserEnabled.state.value, settings.tools.askUserTimeoutMinutes.state.value),
             image = if (settings.images.imageGenEnabled.state.value && imageGenModel?.contains(":") == true) ImageGenerationSettings(
@@ -582,7 +582,7 @@ class GenerationRequestBuilder(
             shell = ShellGrant(
                 shellEnabled = effectiveSettings.shellEnabled ?: settings.tools.shellEnabled.state.value,
                 sandboxEnabled = settings.tools.sandboxEnabled.state.value,
-                sandboxSharedStorageEnabled = settings.sandboxSharedStorageEnabled.value,
+                sandboxSharedStorageEnabled = settings.tools.sharedStorage.state.value,
                 shellDevices = settings.shell.devices.value.filter { it.enabled },
                 currentShellDevices = { if (settings.tools.shellEnabled.state.value) settings.shell.devices.value else emptyList() },
             ).let { if (preview) it.forPreview() else it },

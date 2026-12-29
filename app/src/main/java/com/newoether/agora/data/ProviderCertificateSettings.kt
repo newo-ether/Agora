@@ -1,13 +1,8 @@
 package com.newoether.agora.data
 
-import androidx.datastore.preferences.core.edit
-import com.newoether.agora.api.ProviderDefaults
 import androidx.datastore.preferences.core.Preferences
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.api.ProviderDefaults
 import com.newoether.agora.util.Constants
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -51,21 +46,3 @@ internal fun Preferences.effectiveApprovals(): Map<String, ProviderCertificateAp
         }
     }
 }
-
-internal val SettingsManager.providerCertificates
-    get() = context.dataStore.data.map { it.effectiveApprovals() }.distinctUntilChanged()
-
-internal val SettingsManager.trustUserCertificates
-    get() = context.dataStore.data.map { it[TRUST_USER_CERTIFICATES] == true }.distinctUntilChanged()
-
-internal suspend fun SettingsManager.saveTrustUserCertificates(enabled: Boolean) {
-    context.dataStore.edit {
-        it.remove(PROVIDER_USER_CA_HOSTS)
-        it[TRUST_USER_CERTIFICATES] = enabled
-    }
-}
-
-internal val SettingsRepository.trustUserCertificates get() = settingsManager.trustUserCertificates
-
-internal fun SettingsRepository.setTrustUserCertificates(enabled: Boolean) =
-    scope.launch { settingsManager.saveTrustUserCertificates(enabled) }

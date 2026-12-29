@@ -49,11 +49,11 @@ class PortableSettingsArchiveTest {
             assertFalse(manager.automation.subagentToolsEnabled.first())
             assertFalse(manager.tools.accessSkills.first())
             assertFalse(manager.tools.accessSkillsModify.first())
-            assertFalse(manager.mcp.mcpToolsEnabled.first())
+            assertFalse(manager.tools.mcp.mcpToolsEnabled.first())
             manager.tools.saveTodoEnabled(false)
             manager.automation.saveSubagentToolsEnabled(true)
             manager.tools.saveAccessSkills(true)
-            manager.mcp.saveMcpToolsEnabled(true)
+            manager.tools.mcp.saveMcpToolsEnabled(true)
             manager.localInferenceStore.saveLocalLowContextModeEnabled(true)
             val conversationSettings = mapOf("conversation" to ConversationSettings(shellEnabled = false))
             manager.conversations.applyImport(conversationSettings, replace = true)
@@ -61,7 +61,7 @@ class PortableSettingsArchiveTest {
             assertFalse(reopened.tools.todoEnabled.first())
             assertTrue(reopened.automation.subagentToolsEnabled.first())
             assertTrue(reopened.tools.accessSkills.first())
-            assertTrue(reopened.mcp.mcpToolsEnabled.first())
+            assertTrue(reopened.tools.mcp.mcpToolsEnabled.first())
             val windows = mapOf("OpenAI:gpt-4o" to 100_001)
             manager.modelPreferenceStore.saveModelContextWindows(windows, replace = true)
             assertEquals(windows, reopened.modelPreferenceStore.modelContextWindows.first())
@@ -82,13 +82,13 @@ class PortableSettingsArchiveTest {
             assertFalse(manager.tools.todoEnabled.first())
             assertTrue(manager.automation.subagentToolsEnabled.first())
             assertTrue(manager.tools.accessSkills.first())
-            assertTrue(manager.mcp.mcpToolsEnabled.first())
+            assertTrue(manager.tools.mcp.mcpToolsEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(
                 JsonObject(mapOf("todoEnabled" to JsonPrimitive(true))), manager, false, false, null,
             ) { it }
             assertTrue(manager.tools.todoEnabled.first())
             assertTrue(manager.automation.subagentToolsEnabled.first())
-            assertTrue(manager.mcp.mcpToolsEnabled.first())
+            assertTrue(manager.tools.mcp.mcpToolsEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(
                 JsonObject(mapOf(
                     "subagentToolsEnabled" to JsonPrimitive(false),
@@ -97,17 +97,17 @@ class PortableSettingsArchiveTest {
             ) { it }
             assertTrue(manager.tools.todoEnabled.first())
             assertFalse(manager.automation.subagentToolsEnabled.first())
-            assertFalse(manager.mcp.mcpToolsEnabled.first())
+            assertFalse(manager.tools.mcp.mcpToolsEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(permissions, manager, false, false, null) { it }
             assertFalse(manager.tools.todoEnabled.first())
             assertTrue(manager.automation.subagentToolsEnabled.first())
             assertTrue(manager.tools.accessSkills.first())
-            assertTrue(manager.mcp.mcpToolsEnabled.first())
+            assertTrue(manager.tools.mcp.mcpToolsEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, true, false, null) { it }
             assertTrue(manager.tools.todoEnabled.first())
             assertFalse(manager.automation.subagentToolsEnabled.first())
             assertFalse(manager.tools.accessSkills.first())
-            assertFalse(manager.mcp.mcpToolsEnabled.first())
+            assertFalse(manager.tools.mcp.mcpToolsEnabled.first())
             assertTrue(manager.localInferenceStore.localLowContextModeEnabled.first())
             assertEquals(conversationSettings, manager.conversations.values.first())
             PortableSettingsArchive.restoreFromJsonObject(permissions, manager, true, false, null) { it }
@@ -120,7 +120,7 @@ class PortableSettingsArchiveTest {
             assertFalse(restored.tools.todoEnabled.first())
             assertTrue(restored.automation.subagentToolsEnabled.first())
             assertTrue(restored.tools.accessSkills.first())
-            assertTrue(restored.mcp.mcpToolsEnabled.first())
+            assertTrue(restored.tools.mcp.mcpToolsEnabled.first())
             assertTrue(restored.localInferenceStore.localLowContextModeEnabled.first())
             assertEquals(conversationSettings, restored.conversations.values.first())
         } finally {
@@ -172,20 +172,20 @@ class PortableSettingsArchiveTest {
     @Test
     fun sidebarWidthRoundTripsAndDefaultsWhenMissingOnReplace() = runTest {
         withFileSettings { manager, context ->
-            assertEquals(360, manager.sidebarWidthDp.first())
-            manager.saveSidebarWidthDp(300)
+            assertEquals(360, manager.appearance.sidebarWidthDp.first())
+            manager.appearance.saveSidebarWidthDp(300)
             val exported = PortableSettingsArchive.toJsonObject(manager, false)
             assertEquals(JsonPrimitive(300), exported["sidebarWidthDp"])
 
             val empty = JsonObject(emptyMap())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, false, false, null) { it }
-            assertEquals(300, manager.sidebarWidthDp.first())
+            assertEquals(300, manager.appearance.sidebarWidthDp.first())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, true, false, null) { it }
-            assertEquals(360, manager.sidebarWidthDp.first())
+            assertEquals(360, manager.appearance.sidebarWidthDp.first())
 
             val sidebarArchive = JsonObject(mapOf("sidebarWidthDp" to exported.getValue("sidebarWidthDp")))
             PortableSettingsArchive.restoreFromJsonObject(sidebarArchive, manager, true, false, null) { it }
-            assertEquals(300, manager.sidebarWidthDp.first())
+            assertEquals(300, manager.appearance.sidebarWidthDp.first())
 
             for ((width, expected) in listOf(249 to 240, 250 to 260, 281 to 280)) {
                 val archive = JsonObject(mapOf("sidebarWidthDp" to JsonPrimitive(width)))
@@ -194,8 +194,8 @@ class PortableSettingsArchiveTest {
             }
             val tooNarrow = JsonObject(mapOf("sidebarWidthDp" to JsonPrimitive(200)))
             PortableSettingsArchive.restoreFromJsonObject(tooNarrow, manager, false, false, null) { it }
-            assertEquals(240, manager.sidebarWidthDp.first())
-            manager.saveSidebarWidthDp(400)
+            assertEquals(240, manager.appearance.sidebarWidthDp.first())
+            manager.appearance.saveSidebarWidthDp(400)
             assertEquals(360, context.dataStore.data.first()[SIDEBAR_WIDTH_DP])
         }
     }

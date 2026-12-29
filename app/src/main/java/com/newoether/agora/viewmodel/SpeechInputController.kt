@@ -123,20 +123,12 @@ class SpeechInputController internal constructor(
         }
     }
 
-    fun setActive(id: String) {
-        scope.launch { store.setActive(id) }
+    internal val profiles by lazy {
+        SpeechProfileActions(store.profiles, scope) { emitSnackbar(appContext.getString(R.string.img_save_failed)) }
     }
 
     fun setInputDevice(device: String) {
         scope.launch { store.setInputDevice(device) }
-    }
-
-    fun upsert(config: SpeechRecognitionConfig) {
-        scope.launch { store.upsert(config) }
-    }
-
-    fun delete(id: String) {
-        scope.launch { store.delete(id) }
     }
 
     internal data class SendDraft(val text: String, val attachmentIds: List<String>)

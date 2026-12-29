@@ -218,7 +218,7 @@ class ProotSandboxManager internal constructor(
                 }
                 deleteSandboxTree(staging)
                 check(staging.mkdirs()) { "Cannot create sandbox staging directory" }
-                rootfsInstaller.install(selected, settings.sandboxMirror.value, staging,
+                rootfsInstaller.install(selected, settings.tools.mirror.state.value, staging,
                     phase = { _rootfsPhase.value = it },
                     progress = { _downloadProgress.value = it },
                     output = { _terminalOutput.value += it })
@@ -438,7 +438,7 @@ class ProotSandboxManager internal constructor(
     }
 
     private fun alpinePackages() = ProotAlpinePackages(
-        rootfs(), context.filesDir, settings.sandboxMirror.value,
+        rootfs(), context.filesDir, settings.tools.mirror.state.value,
     ) { command, timeout, onOutput ->
         executeRaw(command, timeoutMs = timeout, onOutput = onOutput)
     }
@@ -495,7 +495,7 @@ class ProotSandboxManager internal constructor(
     }
 
     private fun sharedStorageHostDir(): File? {
-        if (!settings.sandboxSharedStorageEnabled.value) return null
+        if (!settings.tools.sharedStorage.state.value) return null
         if (!SandboxSharedStorageAccess.isGranted(context)) return null
         return Environment.getExternalStorageDirectory()?.canonicalFile?.takeIf { it.isDirectory && it.canRead() }
     }

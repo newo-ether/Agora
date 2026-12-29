@@ -36,7 +36,7 @@ object ExportExtraSettings {
         obj["imageTranscriptionModel"]?.jsonPrimitive?.contentOrNull?.let { sm.images.saveImageTranscriptionModel(it) }
         obj["imageTranscriptionBatchSize"]?.jsonPrimitive?.int?.let { sm.images.saveImageTranscriptionBatchSize(it) }
         obj["imageTranscriptionPrompt"]?.jsonPrimitive?.contentOrNull?.let { sm.images.saveImageTranscriptionPrompt(it) }
-        obj["webSearchNumResults"]?.jsonPrimitive?.int?.let { sm.webSearch.saveWebSearchNumResults(it) }
+        obj["webSearchNumResults"]?.jsonPrimitive?.int?.let { sm.webSearch.saveSettings(numResults = it) }
         obj["searchContextWindow"]?.jsonPrimitive?.int?.let { sm.search.saveSearchContextWindow(it) }
         obj["searchMatchLimit"]?.jsonPrimitive?.int?.let { sm.search.saveSearchMatchLimit(it) }
         obj["defaultTemperature"]?.jsonPrimitive?.float?.let { sm.generation.saveDefaultTemperature(it) }
@@ -96,7 +96,7 @@ object ExportExtraSettings {
         obj["dynamicColor"]?.jsonPrimitive?.boolean?.let { sm.appearance.saveDynamicColor(it) }
         obj["blurEffectsEnabled"]?.jsonPrimitive?.boolean?.let { sm.appearance.saveBlurEffectsEnabled(it) }
         obj["reduceMotion"]?.jsonPrimitive?.boolean?.let { sm.appearance.saveReduceMotion(it) }
-        obj["messageNavigation"]?.jsonPrimitive?.boolean?.let { sm.saveMessageNavigation(it) }
+        obj["messageNavigation"]?.jsonPrimitive?.boolean?.let { sm.appearance.saveMessageNavigation(it) }
         obj["openAiServiceTierEnabled"]?.jsonPrimitive?.boolean?.let {
             sm.generation.saveOpenAiServiceTierEnabled(it)
         }

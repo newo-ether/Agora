@@ -20,13 +20,13 @@ class ProviderCertificateSettingsTest {
         withFileSettings { manager, context ->
             context.dataStore.edit { it[PROVIDER_USER_CA_HOSTS] = """{"builtin:OpenAI":"gateway.example"}""" }
             manager.context.dataStore.seedAddress(Constants.PROVIDER_OPENAI, url)
-            assertFalse(manager.trustUserCertificates.first())
-            assertTrue(manager.providerCertificates.first().isEmpty())
-            manager.saveTrustUserCertificates(true)
+            assertFalse(manager.providerCatalog.trustUserCertificates.first())
+            assertTrue(manager.providerCatalog.read().approvals.isEmpty())
+            manager.providerCatalog.saveTrustUserCertificates(true)
             val restored = SettingsManager(context)
-            assertTrue(restored.trustUserCertificates.first())
+            assertTrue(restored.providerCatalog.trustUserCertificates.first())
             assertNull(context.dataStore.data.first()[PROVIDER_USER_CA_HOSTS])
-            val grants = restored.providerCertificates.first()
+            val grants = restored.providerCatalog.read().approvals
             assertEquals(host, grants[Constants.PROVIDER_OPENAI]?.host)
             assertEquals("api.deepseek.com", grants[Constants.PROVIDER_DEEPSEEK]?.host)
             assertEquals("api.anthropic.com", grants[Constants.PROVIDER_ANTHROPIC]?.host)
@@ -36,7 +36,7 @@ class ProviderCertificateSettingsTest {
             for (other in listOf("http://gateway.example", "https://gateway.example@wrong.example", "gateway.example")) {
                 assertNull(providerHttpsHost(other))
                 manager.context.dataStore.seedAddress(Constants.PROVIDER_OPENAI, other)
-                assertFalse(Constants.PROVIDER_OPENAI in manager.providerCertificates.first())
+                assertFalse(Constants.PROVIDER_OPENAI in manager.providerCatalog.read().approvals)
             }
         }
     }
@@ -47,9 +47,9 @@ class ProviderCertificateSettingsTest {
             val draft = newProviderEditorDraft("1h").copy(name = "First", baseUrl = url)
             val editor = manager.providerEditorStore
             assertEquals(ProviderEditorCommitResult.SAVED, editor.create(draft))
-            manager.saveTrustUserCertificates(true)
+            manager.providerCatalog.saveTrustUserCertificates(true)
             assertEquals(ProviderEditorCommitResult.SAVED, editor.create(draft.copy(name = "Second")))
-            val grants = MutableStateFlow(manager.providerCertificates.first())
+            val grants = MutableStateFlow(manager.providerCatalog.read().approvals)
             suspend fun directory() = ProviderDirectory(manager.providerCatalog.read(), emptyMap(), grants)
             val approved = requireNotNull(directory().userCaFor("First"))
             val other = requireNotNull(directory().userCaFor("Second"))
@@ -58,12 +58,12 @@ class ProviderCertificateSettingsTest {
             assertFalse(approved.permits(true, "sub.$host"))
             assertFalse(approved.permits(true, "$host.evil"))
             manager.context.dataStore.seedAddress("First", "https://other.example")
-            grants.value = manager.providerCertificates.first()
+            grants.value = manager.providerCatalog.read().approvals
             assertFalse(approved.permits(true, host))
             assertTrue(requireNotNull(directory().userCaFor("First")).permits(true, "other.example"))
             assertTrue(other.permits(true, host))
-            manager.saveTrustUserCertificates(false)
-            grants.value = manager.providerCertificates.first()
+            manager.providerCatalog.saveTrustUserCertificates(false)
+            grants.value = manager.providerCatalog.read().approvals
             assertFalse(other.permits(true, host))
             assertTrue(grants.value.isEmpty())
         }
@@ -72,7 +72,7 @@ class ProviderCertificateSettingsTest {
     @Test
     fun portableDataCannotExportOrEnableTrust() = runTest {
         withFileSettings { manager, _ ->
-            manager.saveTrustUserCertificates(true)
+            manager.providerCatalog.saveTrustUserCertificates(true)
             val archive = PortableSettingsArchive.toJsonObject(manager, false)
             assertFalse(archive.containsKey(TRUST_USER_CERTIFICATES.name))
             assertFalse(archive.containsKey(PROVIDER_USER_CA_HOSTS.name))
@@ -80,8 +80,8 @@ class ProviderCertificateSettingsTest {
                 "provider_user_ca_hosts":{"builtin:OpenAI":"gateway.example"}}""")
             val imported = JsonObject(archive + (untrusted as JsonObject))
             PortableSettingsArchive.restoreFromJsonObject(imported, manager, true, false, null) { it }
-            assertTrue(manager.providerCertificates.first().isEmpty())
-            assertFalse(manager.trustUserCertificates.first())
+            assertTrue(manager.providerCatalog.read().approvals.isEmpty())
+            assertFalse(manager.providerCatalog.trustUserCertificates.first())
         }
     }
 }

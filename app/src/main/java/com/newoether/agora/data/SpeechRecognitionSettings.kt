@@ -1,7 +1,6 @@
 package com.newoether.agora.data
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -12,7 +11,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -58,14 +56,14 @@ object SpeechProtocols {
  */
 @Serializable
 data class SpeechRecognitionConfig(
-    val id: String = UUID.randomUUID().toString(),
+    override val id: String = UUID.randomUUID().toString(),
     val name: String,
-    val type: SpeechEngineType,
-    val protocol: String = SpeechProtocols.OPENAI,
-    val presetId: String = "",
-    val baseUrl: String = "",
+    override val type: SpeechEngineType,
+    override val protocol: String = SpeechProtocols.OPENAI,
+    override val presetId: String = "",
+    override val baseUrl: String = "",
     val model: String = "",
-    val apiKey: String = "",
+    override val apiKey: String = "",
     /** BCP-47 / ISO-639 hint; blank means automatic detection. */
     val language: String = "",
     /** Optional comma or newline separated terms that bias recognition. */
@@ -74,7 +72,9 @@ data class SpeechRecognitionConfig(
     val preferOffline: Boolean = false,
     /** LOCAL only: download host id (see ModelDownloadSource); [presetId] holds the model id. */
     val downloadSource: String = "",
-)
+) : SpeechProfile {
+    override fun toString() = "SpeechRecognitionConfig(type=$type)"
+}
 
 data class SpeechRecognitionSettings(
     val enabled: Boolean = false,
@@ -123,66 +123,51 @@ internal fun SpeechRecognitionConfig.asPortableConfig(): SpeechRecognitionConfig
 
 /** Publishes one preferences snapshot; every mutation is a single DataStore transaction. */
 class SpeechRecognitionSettingsStore(private val dataStore: DataStore<Preferences>) {
-    val settings: Flow<SpeechRecognitionSettings> = dataStore.data.map { prefs ->
-        SpeechRecognitionSettings(
-            enabled = prefs[SPEECH_RECOGNITION_ENABLED] ?: false,
-            configs = decodeSpeechConfigs(prefs[SPEECH_RECOGNITION_CONFIGS_JSON]),
-            activeId = prefs[SPEECH_RECOGNITION_ACTIVE_ID].orEmpty(),
-            inputDevice = SpeechInputDevices.normalize(prefs[SPEECH_RECOGNITION_INPUT_DEVICE]),
-        )
-    }
+    val settings: Flow<SpeechRecognitionSettings> = dataStore.data.map(::read)
+
+    internal fun read(prefs: Preferences) = SpeechRecognitionSettings(
+        enabled = prefs[SPEECH_RECOGNITION_ENABLED] ?: false,
+        configs = decodeSpeechConfigs(prefs[SPEECH_RECOGNITION_CONFIGS_JSON]),
+        activeId = prefs[SPEECH_RECOGNITION_ACTIVE_ID].orEmpty(),
+        inputDevice = SpeechInputDevices.normalize(prefs[SPEECH_RECOGNITION_INPUT_DEVICE]),
+    )
 
     suspend fun setEnabled(enabled: Boolean) {
         dataStore.edit { it[SPEECH_RECOGNITION_ENABLED] = enabled }
     }
 
-    suspend fun setActive(id: String) {
-        dataStore.edit { it[SPEECH_RECOGNITION_ACTIVE_ID] = id }
-    }
+    private val records = SpeechProfiles(
+        dataStore, SPEECH_RECOGNITION_CONFIGS_JSON, SPEECH_RECOGNITION_ACTIVE_ID, SpeechRecognitionConfig.serializer(),
+        ::normalizeSpeechConfig,
+    ) { config, key -> config.copy(apiKey = key) }
 
     suspend fun setInputDevice(device: String) {
         dataStore.edit { it[SPEECH_RECOGNITION_INPUT_DEVICE] = SpeechInputDevices.normalize(device) }
     }
 
-    /** Inserts or replaces [config] by id. The first configured recognizer becomes active. */
-    suspend fun upsert(config: SpeechRecognitionConfig) {
-        dataStore.edit { prefs ->
-            val current = decodeSpeechConfigs(prefs[SPEECH_RECOGNITION_CONFIGS_JSON])
-            val normalized = normalizeSpeechConfig(config)
-            val index = current.indexOfFirst { it.id == normalized.id }
-            val next = if (index >= 0) {
-                current.toMutableList().also { it[index] = normalized }
-            } else {
-                current + normalized
-            }
-            prefs.writeConfigs(next)
-            if (current.none { it.id == prefs[SPEECH_RECOGNITION_ACTIVE_ID] }) {
-                prefs[SPEECH_RECOGNITION_ACTIVE_ID] = normalized.id
-            }
-        }
-    }
-
-    suspend fun delete(id: String) {
-        dataStore.edit { prefs ->
-            val next = decodeSpeechConfigs(prefs[SPEECH_RECOGNITION_CONFIGS_JSON]).filterNot { it.id == id }
-            prefs.writeConfigs(next)
-            if (prefs[SPEECH_RECOGNITION_ACTIVE_ID] == id) {
-                prefs[SPEECH_RECOGNITION_ACTIVE_ID] = next.firstOrNull()?.id.orEmpty()
-            }
-        }
-    }
-
-    suspend fun replaceAll(configs: List<SpeechRecognitionConfig>, activeId: String) {
-        dataStore.edit { prefs ->
-            prefs.writeConfigs(configs.map(::normalizeSpeechConfig))
-            prefs[SPEECH_RECOGNITION_ACTIVE_ID] = activeId
-        }
-    }
+    internal val profiles: SpeechProfileEdits<SpeechRecognitionConfig> = records
 
     suspend fun snapshot(): SpeechRecognitionSettings = settings.first()
 
-    private fun MutablePreferences.writeConfigs(configs: List<SpeechRecognitionConfig>) {
-        this[SPEECH_RECOGNITION_CONFIGS_JSON] = SecretCrypto.encrypt(speechJson.encodeToString(configs))
+    internal suspend fun restore(
+        obj: JsonObject?,
+        replace: Boolean?,
+        keys: SpeechKeys? = null,
+        warnings: MutableList<String> = mutableListOf(),
+    ) {
+        records.restore(
+            obj, replace, keys, SpeechRecognitionPortableSettings.CONFIGS_KEY,
+            SpeechRecognitionPortableSettings.ACTIVE_KEY, warnings,
+        ) { prefs ->
+            val enabled = (obj?.get(SpeechRecognitionPortableSettings.ENABLED_KEY) as? JsonPrimitive)
+                ?.takeIf { !it.isString }?.booleanOrNull
+            if (enabled != null) prefs[SPEECH_RECOGNITION_ENABLED] = enabled
+            else if (replace == true) prefs.remove(SPEECH_RECOGNITION_ENABLED)
+            val device = (obj?.get(SpeechRecognitionPortableSettings.INPUT_DEVICE_KEY) as? JsonPrimitive)
+                ?.takeIf { it.isString }?.content
+            if (device != null) prefs[SPEECH_RECOGNITION_INPUT_DEVICE] = SpeechInputDevices.normalize(device)
+            else if (replace == true) prefs.remove(SPEECH_RECOGNITION_INPUT_DEVICE)
+        }
     }
 }
 
@@ -195,8 +180,7 @@ internal object SpeechRecognitionPortableSettings {
 
     private val listSerializer = ListSerializer(SpeechRecognitionConfig.serializer())
 
-    suspend fun export(store: SpeechRecognitionSettingsStore): Map<String, JsonElement> {
-        val current = store.snapshot()
+    fun export(current: SpeechRecognitionSettings): Map<String, JsonElement> {
         val portable = current.configs.mapNotNull { it.asPortableConfig() }
         val active = current.activeId.takeIf { id -> portable.any { it.id == id } }
         return mapOf(
@@ -205,83 +189,5 @@ internal object SpeechRecognitionPortableSettings {
             ACTIVE_KEY to (active?.let(::JsonPrimitive) ?: JsonNull),
             INPUT_DEVICE_KEY to JsonPrimitive(current.inputDevice),
         )
-    }
-
-    /**
-     * Restores only keys present in [obj]. [previous] is captured before a REPLACE reset so imported
-     * configs keep the key of a same-id config; LOCAL configs survive because they are never exported.
-     */
-    suspend fun restore(
-        obj: JsonObject,
-        store: SpeechRecognitionSettingsStore,
-        previous: SpeechRecognitionSettings,
-        replace: Boolean,
-    ) {
-        (obj[ENABLED_KEY] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
-            ?.let { store.setEnabled(it) }
-        (obj[INPUT_DEVICE_KEY] as? JsonPrimitive)?.takeIf { it.isString }?.content
-            ?.let { store.setInputDevice(it) }
-        val element = obj[CONFIGS_KEY] ?: return
-        val imported = runCatching { speechJson.decodeFromJsonElement(listSerializer, element) }
-            .getOrNull()
-            ?.mapNotNull { it.asPortableConfig() }
-            ?: return
-        val previousById = previous.configs.associateBy { it.id }
-        val restored = imported.map { it.copy(apiKey = previousById[it.id]?.apiKey.orEmpty()) }
-        val local = previous.configs.filter { it.type == SpeechEngineType.LOCAL }
-        val merged = if (replace) {
-            local + restored
-        } else {
-            val byId = LinkedHashMap<String, SpeechRecognitionConfig>()
-            previous.configs.forEach { byId[it.id] = it }
-            restored.forEach { byId[it.id] = it }
-            byId.values.toList()
-        }
-        val requested = (obj[ACTIVE_KEY] as? JsonPrimitive)
-            ?.takeIf { it.isString }?.content
-        val active = requested?.takeIf { id -> merged.any { it.id == id } }
-            ?: previous.activeId.takeIf { id -> merged.any { it.id == id } }
-            ?: merged.firstOrNull()?.id.orEmpty()
-        store.replaceAll(merged, active)
-    }
-
-    fun clear(prefs: MutablePreferences) {
-        prefs.remove(SPEECH_RECOGNITION_ENABLED)
-        prefs.remove(SPEECH_RECOGNITION_INPUT_DEVICE)
-        // LOCAL configs are device state; keep them while dropping portable entries.
-        val local = decodeSpeechConfigs(prefs[SPEECH_RECOGNITION_CONFIGS_JSON])
-            .filter { it.type == SpeechEngineType.LOCAL }
-        if (local.isEmpty()) {
-            prefs.remove(SPEECH_RECOGNITION_CONFIGS_JSON)
-            prefs.remove(SPEECH_RECOGNITION_ACTIVE_ID)
-        } else {
-            prefs[SPEECH_RECOGNITION_CONFIGS_JSON] = SecretCrypto.encrypt(speechJson.encodeToString(local))
-            if (local.none { it.id == prefs[SPEECH_RECOGNITION_ACTIVE_ID] }) {
-                prefs[SPEECH_RECOGNITION_ACTIVE_ID] = local.first().id
-            }
-        }
-    }
-
-    /** Secrets for native backups, keyed by config id. */
-    suspend fun captureSecrets(store: SpeechRecognitionSettingsStore): Map<String, String> =
-        store.snapshot().configs.filter { it.apiKey.isNotBlank() }.associate { it.id to it.apiKey }
-
-    suspend fun restoreSecrets(
-        secrets: Map<String, String>,
-        store: SpeechRecognitionSettingsStore,
-        replace: Boolean,
-    ): Int {
-        val current = store.snapshot()
-        val ids = current.configs.mapTo(mutableSetOf()) { it.id }
-        val next = current.configs.map { config ->
-            val imported = secrets[config.id]
-            when {
-                imported != null -> config.copy(apiKey = imported)
-                replace -> config.copy(apiKey = "")
-                else -> config
-            }
-        }
-        if (next != current.configs) store.replaceAll(next, current.activeId)
-        return secrets.keys.count { it !in ids }
     }
 }

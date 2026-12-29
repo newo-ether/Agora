@@ -12,8 +12,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -103,7 +103,7 @@ fun SettingsTextToSpeechPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     initial = route.initial,
                     isNew = route.isNew,
                     viewModel = viewModel,
-                    onBack = { editorRoute = null },
+                    onBack = { if (editorRoute === route) editorRoute = null },
                 )
             }
         } else {
@@ -171,7 +171,7 @@ fun SettingsTextToSpeechPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             text = { Text(stringResource(R.string.speech_delete_confirm, config.name)) },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.speechOutput.delete(config.id)
+                    viewModel.speechOutput.profiles.delete(config)
                     pendingDelete = null
                 }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
@@ -233,7 +233,7 @@ private fun TextToSpeechList(
                         SettingsItem(
                             headlineContent = { Text(stringResource(R.string.tts_enable)) },
                             supportingContent = { Text(stringResource(R.string.tts_enable_desc)) },
-                            leadingContent = { Icon(Icons.Rounded.VolumeUp, null, tint = MaterialTheme.colorScheme.primary) },
+                            leadingContent = { Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = MaterialTheme.colorScheme.primary) },
                             trailingContent = {
                                 Switch(checked = settings.enabled, onCheckedChange = viewModel.speechOutput::setEnabled)
                             },
@@ -263,7 +263,7 @@ private fun TextToSpeechList(
                                 },
                                 leadingContent = {
                                     Icon(
-                                        Icons.Rounded.VolumeOff,
+                                        Icons.AutoMirrored.Rounded.VolumeOff,
                                         null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                     )
@@ -280,7 +280,7 @@ private fun TextToSpeechList(
                                 leadingContent = {
                                     RadioButton(
                                         selected = config.id == activeId,
-                                        onClick = { viewModel.speechOutput.setActive(config.id) },
+                                        onClick = { viewModel.speechOutput.profiles.select(config) },
                                     )
                                 },
                                 trailingContent = {
@@ -317,7 +317,7 @@ private fun TextToSpeechList(
                                         }
                                     }
                                 },
-                                modifier = Modifier.clickable { viewModel.speechOutput.setActive(config.id) },
+                                modifier = Modifier.clickable { viewModel.speechOutput.profiles.select(config) },
                             )
                         }
                     }

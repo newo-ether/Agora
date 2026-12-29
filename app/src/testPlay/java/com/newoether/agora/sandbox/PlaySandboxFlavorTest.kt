@@ -10,8 +10,6 @@ import com.newoether.agora.data.SettingsManager
 import com.newoether.agora.data.dataStore
 import com.newoether.agora.data.local.ChatDatabase
 import com.newoether.agora.data.repository.SettingsRepository
-import com.newoether.agora.data.repository.sandboxSharedStorageEnabled
-import com.newoether.agora.data.repository.saveSandboxSharedStorageEnabled
 import com.newoether.agora.di.AppContainer
 import com.newoether.agora.ui.chat.bottombar.ChatComposerState
 import com.newoether.agora.util.Constants
@@ -79,7 +77,7 @@ class PlaySandboxFlavorTest {
     fun sharedSandboxReadsAttachmentFilesWithoutDeviceStoragePermission() = runTest {
         val context = RuntimeEnvironment.getApplication()
         val settings = mockk<SettingsRepository>()
-        every { settings.sandboxSharedStorageEnabled } returns MutableStateFlow(true)
+        every { settings.tools.sharedStorage.state } returns MutableStateFlow(true)
         val factory = ProotSandboxManagerFactory(context) { settings }
         val manager = factory.create()
         assertFalse(SandboxSharedStorageAccess.isGranted(context))
@@ -129,11 +127,11 @@ class PlaySandboxFlavorTest {
         val application = RuntimeEnvironment.getApplication()
         application.dataStore.edit { it[SANDBOX_SHARED_STORAGE_ENABLED] = true }
         val settings = SettingsManager(application)
-        assertFalse(settings.sandboxSharedStorageEnabled.first())
+        assertFalse(settings.tools.sharedStorage.first())
         assertFalse(SandboxSharedStorageAccess.isGranted(application))
         assertTrue(SandboxSharedStorageAccess.settingsIntent(application) == null)
         assertTrue(SandboxSharedStorageAccess.legacyPermissions.isEmpty())
-        settings.saveSandboxSharedStorageEnabled(false)
+        settings.tools.saveSharedStorage(false)
         assertTrue(application.dataStore.data.first()[SANDBOX_SHARED_STORAGE_ENABLED] == true)
     }
 

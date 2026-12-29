@@ -4,6 +4,7 @@ import com.newoether.agora.data.AppearancePreferences
 import com.newoether.agora.data.DEFAULT_COLOR_SCHEME
 import com.newoether.agora.data.DEFAULT_DYNAMIC_COLOR
 import com.newoether.agora.data.DEFAULT_SCHEME_STYLE
+import com.newoether.agora.data.DEFAULT_SIDEBAR_WIDTH_DP
 import com.newoether.agora.data.SubagentCapsuleDisplayModes
 import com.newoether.agora.model.ThinkingSegmentDisplayModes
 import com.newoether.agora.model.ToolCallDisplayModes
@@ -20,7 +21,8 @@ internal class AppearanceSettings(
     val blurEffectsEnabled = publication.editable(store.blurEffectsEnabled, true, store::saveBlurEffectsEnabled)
     val reduceMotion = publication.editable(store.reduceMotion, false, store::saveReduceMotion)
     val stickToBottom = publication.editable(store.stickToBottom, true, store::saveStickToBottom)
-    val messageNavigation: StateFlow<Boolean> = publication.hot(store.messageNavigation, false)
+    val messageNavigation = publication.editable(store.messageNavigation, false, store::saveMessageNavigation)
+    val sidebarWidthDp = publication.editable(store.sidebarWidthDp, DEFAULT_SIDEBAR_WIDTH_DP, store::saveSidebarWidthDp)
     val parseInlineDollarMath = publication.editable(
         store.parseInlineDollarMath, false, store::saveParseInlineDollarMath,
     )

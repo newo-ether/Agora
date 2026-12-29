@@ -40,7 +40,7 @@ class ProotSandboxMutationTest {
         every { context.filesDir } returns directory
         every { context.getString(R.string.sandbox_snackbar_reset) } returns "Reset"
         val settings = mockk<SettingsRepository>()
-        every { settings.sandboxMirror } returns MutableStateFlow(SandboxMirror.OFFICIAL)
+        every { settings.tools.mirror.state } returns MutableStateFlow(SandboxMirror.OFFICIAL)
         val downloading = CountDownLatch(1)
         val installer = mockk<ProotRootfsInstaller>()
         coEvery { installer.install(any(), any(), any(), any(), any(), any()) } coAnswers {

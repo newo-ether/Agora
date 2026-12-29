@@ -50,8 +50,8 @@ class GenerationRequestBuilderPreviewTest {
         val settings = fixture.settings
         val embedding = EmbeddingModelConfig("id", "embedding", EmbeddingModelType.REMOTE, remoteApiKey = "embedded-key")
         every { fixture.ragManager.activeEmbeddingModel } returns MutableStateFlow(embedding)
-        every { settings.webSearchApiKeys } returns MutableStateFlow(mapOf("duckduckgo" to "web-key"))
-        every { settings.webSearch.webSearchBaseUrl.state } returns MutableStateFlow("https://search.test/?key=web")
+        every { settings.webSearch.apiKeys } returns MutableStateFlow(mapOf("duckduckgo" to "web-key"))
+        every { settings.webSearch.baseUrl } returns MutableStateFlow("https://search.test/?key=web")
         every { settings.images.imageGenEnabled.state } returns MutableStateFlow(true)
         every { settings.images.imageGenModel.state } returns MutableStateFlow(fixture.modelId)
         every { settings.images.imageTranscriptionEnabled.state } returns MutableStateFlow(true)
@@ -60,6 +60,7 @@ class GenerationRequestBuilderPreviewTest {
         every { fixture.directory.getEffectiveBaseUrl(any()) } returns "https://model.test/?key=model"
 
         val providerSettings = settings.providers
+        val webSearch = settings.webSearch
         val preview = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
         assertTrue(preview.imageTranscriptionEnabled)
         assertEquals("", preview.config.apiKey)
@@ -77,7 +78,8 @@ class GenerationRequestBuilderPreviewTest {
             fixture.directory.activeKey(any())
             fixture.directory.getEffectiveBaseUrl(any())
             fixture.ragManager.activeEmbeddingModel
-            settings.webSearchApiKeys
+            webSearch.apiKeys
+            webSearch.baseUrl
             providerSettings.certificates
             providerSettings.connections
         }

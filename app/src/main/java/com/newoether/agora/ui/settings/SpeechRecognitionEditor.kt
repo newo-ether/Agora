@@ -7,7 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Label
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Spellcheck
@@ -25,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -33,18 +34,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.data.speechBase
+import com.newoether.agora.data.speechKey
 import com.newoether.agora.data.SpeechEngineType
 import com.newoether.agora.data.SpeechRecognitionConfig
 import com.newoether.agora.speech.LocalSpeechModelStatus
 import com.newoether.agora.speech.LocalSpeechModels
 import com.newoether.agora.data.ModelDownloadSource
-import com.newoether.agora.speech.SpeechCloudPreset
 import com.newoether.agora.speech.SpeechCloudPresets
 import com.newoether.agora.speech.SpeechLanguages
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.rememberUnsavedChangesBack
 import com.newoether.agora.viewmodel.ChatViewModel
+import kotlinx.coroutines.launch
 
 /** Everything editable on the page; compared with its start value to guard back navigation. */
 private data class SpeechDraft(
@@ -60,13 +63,6 @@ private data class SpeechDraft(
     val downloadSource: String,
 )
 
-private fun savedKeyFor(viewModel: ChatViewModel, preset: SpeechCloudPreset): String? {
-    val provider = preset.savedKeyProvider ?: return null
-    return viewModel.settings.providers.connections.value.credentials.keys
-        .firstOrNull { it.provider.equals(provider, ignoreCase = true) }
-        ?.key?.takeIf { it.isNotBlank() }
-}
-
 /**
  * Full-page editor for one recognizer. Cloud entries pick a vendor preset, endpoint, key and model;
  * system entries only choose language and the on-device preference; local entries pick and
@@ -81,9 +77,10 @@ internal fun SpeechRecognitionEditor(
 ) {
     val isCloud = initial.type == SpeechEngineType.CLOUD
     val isLocal = initial.type == SpeechEngineType.LOCAL
+    val connections by viewModel.settings.providers.connections.collectAsState()
     val start = remember(initial.id) {
         val preset = SpeechCloudPresets.byId(initial.presetId)
-        val saved = savedKeyFor(viewModel, preset)
+        val saved = connections.speechKey(preset.savedKeyProvider, preset.baseUrl, initial.baseUrl)
         SpeechDraft(
             presetId = if (isLocal) {
                 (LocalSpeechModels.byId(initial.presetId) ?: LocalSpeechModels.all.first()).id
@@ -92,7 +89,7 @@ internal fun SpeechRecognitionEditor(
             },
             baseUrl = initial.baseUrl,
             model = initial.model,
-            useSavedKey = saved != null && (isNew || initial.apiKey == saved),
+            useSavedKey = saved != null && (isNew || initial.apiKey == saved.key),
             apiKey = initial.apiKey,
             name = initial.name,
             language = initial.language,
@@ -108,16 +105,19 @@ internal fun SpeechRecognitionEditor(
     val localInstalled = localModel != null && localStatuses[localModel.id] == LocalSpeechModelStatus.Installed
     val showLanguage = localModel == null || localModel.languages.isNotEmpty()
     val showVocabulary = isCloud || localModel?.supportsVocabulary == true
-    val savedKey = remember(draft.presetId) { savedKeyFor(viewModel, preset) }
+    val savedKey = connections.speechKey(preset.savedKeyProvider, preset.baseUrl, draft.baseUrl)
     val usingSavedKey = savedKey != null && draft.useSavedKey
-    val effectiveKey = if (usingSavedKey) savedKey!! else draft.apiKey.trim()
+    val effectiveKey = if (usingSavedKey) savedKey.key else draft.apiKey.trim()
     val systemName = stringResource(R.string.speech_type_system)
     val defaultName = when {
         isCloud -> preset.configName ?: draft.model.trim().ifBlank { preset.displayName }
         localModel != null -> localModel.displayName
         else -> systemName
     }
-    val canSave = when {
+    val page = rememberCoroutineScope()
+    var expected by remember(initial.id) { mutableStateOf(initial.takeUnless { isNew }) }
+    var saving by remember(initial.id) { mutableStateOf(false) }
+    val canSave = !saving && when {
         isCloud -> draft.baseUrl.isNotBlank() && draft.model.isNotBlank() &&
             (!preset.keyRequired || effectiveKey.isNotBlank())
         isLocal -> localInstalled
@@ -149,8 +149,19 @@ internal fun SpeechRecognitionEditor(
 
     fun save() {
         if (!canSave) return
-        viewModel.speechInput.upsert(buildConfig())
-        onBack()
+        if (saving) return
+        saving = true
+        val submitted = draft
+        val config = buildConfig()
+        val operation = viewModel.speechInput.profiles.save(expected, config, savedKey.takeIf { usingSavedKey })
+        page.launch {
+            val saved = operation.await()
+            saving = false
+            if (saved) {
+                expected = config
+                if (draft == submitted) onBack()
+            }
+        }
     }
 
     CollapsingSettingsScaffold(
@@ -212,7 +223,13 @@ internal fun SpeechRecognitionEditor(
                                 McpLabeledField(
                                     label = stringResource(R.string.speech_base_url),
                                     value = draft.baseUrl,
-                                    onValueChange = { draft = draft.copy(baseUrl = it) },
+                                    onValueChange = { url ->
+                                        draft = if (draft.baseUrl.speechBase() == url.speechBase()) {
+                                            draft.copy(baseUrl = url)
+                                        } else {
+                                            draft.copy(baseUrl = url, apiKey = "", useSavedKey = false)
+                                        }
+                                    },
                                     keyboardType = KeyboardType.Uri,
                                     placeholder = "https://api.example.com/v1",
                                 )
@@ -343,7 +360,7 @@ internal fun SpeechRecognitionEditor(
                         }
                     }
                     add {
-                        SettingsIconContent(icon = Icons.Rounded.Label) {
+                        SettingsIconContent(icon = Icons.AutoMirrored.Rounded.Label) {
                             McpLabeledField(
                                 label = stringResource(R.string.model_name_label),
                                 value = draft.name,

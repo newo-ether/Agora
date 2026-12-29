@@ -49,7 +49,7 @@ internal abstract class RemoteConversationFixture {
         every { settings.appearance.amoledEnabled.state } returns MutableStateFlow(false)
         every { settings.appearance.parseInlineDollarMath.state } returns MutableStateFlow(false)
         every { settings.appearance.stickToBottom.state } returns MutableStateFlow(true)
-        every { settings.appearance.messageNavigation } returns MutableStateFlow(true)
+        every { settings.appearance.messageNavigation.state } returns MutableStateFlow(true)
         every { settings.appearance.autoWrapCodeBlocks.state } returns MutableStateFlow(true)
         every { settings.appearance.toolCallDisplayMode.state } returns MutableStateFlow(ToolCallDisplayModes.DEFAULT)
         every { settings.appearance.thinkingSegmentDisplayMode.state } returns MutableStateFlow(ThinkingSegmentDisplayModes.DEFAULT)

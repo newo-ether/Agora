@@ -32,7 +32,7 @@ internal fun rememberContextProjectionInvalidationKey(
     val subagentRecommendedModel by settings.models.subagentRecommended.collectAsState()
     val phoneUse by settings.phoneUse.collectAsState()
     val sandboxEnabled by settings.tools.sandboxEnabled.state.collectAsState()
-    val sandboxSharedStorageEnabled by settings.sandboxSharedStorageEnabled.collectAsState()
+    val sandboxSharedStorageEnabled by settings.tools.sharedStorage.state.collectAsState()
     val mcpToolsEnabled by settings.mcp.enabled.state.collectAsState()
     val mcpServers by viewModel.mcpServerSnapshots.collectAsState()
     val activeMemoryRevision by viewModel.memoryManager.activeMemoryRevision.collectAsState()

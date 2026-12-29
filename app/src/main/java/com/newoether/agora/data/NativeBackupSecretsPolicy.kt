@@ -9,9 +9,10 @@ internal object NativeBackupSecretsPolicy {
         embeddingModels: List<EmbeddingModelConfig>? = null,
         providerCredentials: ProviderCredentials? = null,
         tools: ToolArchiveSnapshot? = null,
+        speech: SpeechBackup? = null,
     ): NativeBackupSecrets {
         val credentials = providerCredentials ?: sm.providerCatalog.archive.capture().credentials
-        val archiveTools = tools ?: sm.toolArchive.capture()
+        val archiveTools = tools ?: sm.tools.archive.capture()
         val shellSecrets = archiveTools.devices
             .mapNotNull { device ->
                 ShellDeviceSecrets(
@@ -32,15 +33,16 @@ internal object NativeBackupSecretsPolicy {
         val mcpSecrets = archiveTools.servers
             .filter { it.headers.isNotEmpty() }
             .associate { it.id to it.headers }
+        val voice = speech ?: SpeechBackup.capture(sm)
         return NativeBackupSecrets(
             apiKeys = credentials.keys,
             activeApiKeyIds = credentials.activeIds,
-            webSearchApiKeys = sm.webSearch.webSearchApiKeys.first(),
+            webSearchApiKeys = sm.webSearch.captureKeys(),
             proxyPassword = sm.proxy.proxyPassword.first(),
             shellDevices = shellSecrets,
             embeddingApiKeys = embeddingSecrets,
-            speechRecognitionApiKeys = SpeechRecognitionPortableSettings.captureSecrets(sm.speechRecognition),
-            textToSpeechApiKeys = TextToSpeechPortableSettings.captureSecrets(sm.textToSpeech),
+            speechRecognitionApiKeys = voice.input.configs.cloudKeys(),
+            textToSpeechApiKeys = voice.output.configs.cloudKeys(),
             mcpHeaders = mcpSecrets,
         )
     }
@@ -59,15 +61,12 @@ internal object NativeBackupSecretsPolicy {
         }
 
         if (!bindingsHandledBySettings) {
-            sm.toolArchive.restore(archiveSettings, null, false, ToolKeyImport(data, replace), warnings)
+            sm.tools.archive.restore(archiveSettings, null, false, ToolKeyImport(data, replace), warnings)
         }
 
-        val finalWebKeys = if (replace) {
-            data.webSearchApiKeys
-        } else {
-            sm.webSearch.webSearchApiKeys.first() + data.webSearchApiKeys
+        if (!sm.webSearch.restoreKeys(data.webSearchApiKeys, replace)) {
+            warnings += "skipped Web Search key merge because the existing credential record could not be read"
         }
-        sm.webSearch.saveWebSearchApiKeys(finalWebKeys)
 
         if (replace || data.proxyPassword.isNotBlank()) {
             sm.proxy.saveProxyPassword(data.proxyPassword)
@@ -85,22 +84,10 @@ internal object NativeBackupSecretsPolicy {
             )
         }
 
-        val orphanSpeechSecrets = SpeechRecognitionPortableSettings.restoreSecrets(
-            data.speechRecognitionApiKeys,
-            sm.speechRecognition,
-            replace,
-        )
-        if (orphanSpeechSecrets > 0) {
-            warnings += "ignored $orphanSpeechSecrets speech recognition credential record(s) without a matching config"
-        }
-
-        val orphanTtsSecrets = TextToSpeechPortableSettings.restoreSecrets(
-            data.textToSpeechApiKeys,
-            sm.textToSpeech,
-            replace,
-        )
-        if (orphanTtsSecrets > 0) {
-            warnings += "ignored $orphanTtsSecrets text-to-speech credential record(s) without a matching config"
+        if (!bindingsHandledBySettings) {
+            val keys = SpeechBackupKeys(data, replace)
+            sm.speechRecognition.restore(archiveSettings, null, keys.input, warnings)
+            sm.textToSpeech.restore(archiveSettings, null, keys.output, warnings)
         }
 
         return warnings

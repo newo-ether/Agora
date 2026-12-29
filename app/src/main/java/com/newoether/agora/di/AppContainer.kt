@@ -590,7 +590,7 @@ class AppContainer(
                     attachmentPolicy = {
                         val enabled = settingsRepository.tools.sandboxEnabled.state.value
                         com.newoether.agora.viewmodel.AttachmentPolicy(
-                            settingsRepository.attachmentModes.value, enabled,
+                            settingsRepository.attachments.modes.value, enabled,
                             enabled && sandboxManagerFactory.create().let { !it.isInstallingRootfs.value && it.isAvailableSync() },
                         )
                     },

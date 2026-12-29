@@ -67,7 +67,7 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val stickToBottom by viewModel.settings.appearance.stickToBottom.state.collectAsState()
     val parseInlineDollarMath by viewModel.settings.appearance.parseInlineDollarMath.state.collectAsState()
     val autoWrapCodeBlocks by viewModel.settings.appearance.autoWrapCodeBlocks.state.collectAsState()
-    val codeBlockFontSizeSp by viewModel.settings.codeBlockFontSizeSp.collectAsState()
+    val codeBlockFontSizeSp by viewModel.settings.fontScales.codeBlockFontSizeSp.collectAsState()
     val hapticsEnabled by viewModel.settings.appearance.hapticsEnabled.state.collectAsState()
 
     val toolCallDisplayMode by viewModel.settings.appearance.toolCallDisplayMode.state.collectAsState()

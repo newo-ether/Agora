@@ -16,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -44,6 +46,13 @@ class SpeechRecognitionPortableSettingsTest {
     private val system = SpeechRecognitionConfig(id = "system", name = "System", type = SpeechEngineType.SYSTEM)
     private val local = SpeechRecognitionConfig(id = "local", name = "SenseVoice", type = SpeechEngineType.LOCAL)
 
+    private suspend fun DataStore<Preferences>.seed(configs: List<SpeechRecognitionConfig>, active: String) {
+        edit {
+            it[SPEECH_RECOGNITION_CONFIGS_JSON] = Json.encodeToString(configs)
+            it[SPEECH_RECOGNITION_ACTIVE_ID] = active
+        }
+    }
+
     private fun withStore(block: suspend (SpeechRecognitionSettingsStore, DataStore<Preferences>) -> Unit) = runBlocking {
         val directory = Files.createTempDirectory("agora-speech-settings").toFile()
         val job = SupervisorJob()
@@ -66,15 +75,15 @@ class SpeechRecognitionPortableSettingsTest {
     }
 
     @Test
-    fun upsertActivatesFirstAndDeleteFallsBack() = withStore { store, _ ->
-        store.upsert(cloud.copy(baseUrl = "https://api.openai.com/v1/ "))
-        store.upsert(system)
+    fun saveActivatesFirstAndDeleteFallsBack() = withStore { store, _ ->
+        store.profiles.save(null, cloud.copy(baseUrl = "https://api.openai.com/v1/ "))
+        store.profiles.save(null, system)
         var settings = store.snapshot()
         assertEquals("cloud", settings.activeId)
         assertEquals("https://api.openai.com/v1", settings.configs.first().baseUrl)
-        store.upsert(system.copy(name = "Renamed"))
+        store.profiles.save(system, system.copy(name = "Renamed"))
         assertEquals(listOf("OpenAI", "Renamed"), store.snapshot().configs.map { it.name })
-        store.delete("cloud")
+        store.profiles.remove(cloud)
         settings = store.snapshot()
         assertEquals("system", settings.activeId)
         assertFalse(settings.usable)
@@ -83,10 +92,10 @@ class SpeechRecognitionPortableSettingsTest {
     }
 
     @Test
-    fun exportDropsKeysAndLocalConfigs() = withStore { store, _ ->
-        store.replaceAll(listOf(cloud, local, system), "local")
+    fun exportDropsKeysAndLocalConfigs() = withStore { store, dataStore ->
+        dataStore.seed(listOf(cloud, local, system), "local")
         store.setEnabled(true)
-        val exported = SpeechRecognitionPortableSettings.export(store)
+        val exported = SpeechRecognitionPortableSettings.export(store.snapshot())
         assertEquals(JsonPrimitive(true), exported[SpeechRecognitionPortableSettings.ENABLED_KEY])
         val configs = exported[SpeechRecognitionPortableSettings.CONFIGS_KEY]!!.jsonArray
         assertEquals(listOf("cloud", "system"), configs.map { it.jsonObject["id"]!!.jsonPrimitive.content })
@@ -97,11 +106,7 @@ class SpeechRecognitionPortableSettingsTest {
 
     @Test
     fun replaceRestoreKeepsLocalAndSameIdKeys() = withStore { store, dataStore ->
-        store.replaceAll(listOf(cloud, local), "cloud")
-        val previous = store.snapshot()
-        dataStore.edit { SpeechRecognitionPortableSettings.clear(it) }
-        assertEquals(listOf("local"), store.snapshot().configs.map { it.id })
-
+        dataStore.seed(listOf(cloud, local), "cloud")
         val imported = JsonObject(
             mapOf(
                 SpeechRecognitionPortableSettings.ENABLED_KEY to JsonPrimitive(true),
@@ -114,7 +119,7 @@ class SpeechRecognitionPortableSettingsTest {
                 SpeechRecognitionPortableSettings.ACTIVE_KEY to JsonPrimitive("cloud"),
             ),
         )
-        SpeechRecognitionPortableSettings.restore(imported, store, previous, replace = true)
+        store.restore(imported, replace = true)
         val restored = store.snapshot()
         assertTrue(restored.enabled)
         assertEquals(listOf("local", "cloud"), restored.configs.map { it.id })
@@ -125,9 +130,8 @@ class SpeechRecognitionPortableSettingsTest {
     }
 
     @Test
-    fun mergeRestoreKeepsExistingEntries() = withStore { store, _ ->
-        store.replaceAll(listOf(cloud, system), "system")
-        val previous = store.snapshot()
+    fun mergeRestoreKeepsExistingEntries() = withStore { store, dataStore ->
+        dataStore.seed(listOf(cloud, system), "system")
         val imported = JsonObject(
             mapOf(
                 SpeechRecognitionPortableSettings.CONFIGS_KEY to JsonArray(
@@ -136,7 +140,7 @@ class SpeechRecognitionPortableSettingsTest {
                 SpeechRecognitionPortableSettings.ACTIVE_KEY to JsonPrimitive("missing"),
             ),
         )
-        SpeechRecognitionPortableSettings.restore(imported, store, previous, replace = false)
+        store.restore(imported, replace = false)
         val restored = store.snapshot()
         assertEquals(listOf("cloud", "system", "new"), restored.configs.map { it.id })
         assertEquals("system", restored.activeId)
@@ -145,9 +149,9 @@ class SpeechRecognitionPortableSettingsTest {
 
     @Test
     fun clearWithoutLocalRemovesEverything() = withStore { store, dataStore ->
-        store.replaceAll(listOf(cloud), "cloud")
+        dataStore.seed(listOf(cloud), "cloud")
         store.setEnabled(true)
-        dataStore.edit { SpeechRecognitionPortableSettings.clear(it) }
+        store.restore(JsonObject(emptyMap()), replace = true)
         val settings = store.snapshot()
         assertTrue(settings.configs.isEmpty())
         assertEquals("", settings.activeId)
@@ -155,23 +159,22 @@ class SpeechRecognitionPortableSettingsTest {
     }
 
     @Test
-    fun secretsRoundTripAndCountOrphans() = withStore { store, _ ->
-        store.replaceAll(listOf(cloud, system), "cloud")
-        assertEquals(mapOf("cloud" to "sk-cloud"), SpeechRecognitionPortableSettings.captureSecrets(store))
+    fun secretsRoundTripAndCountOrphans() = withStore { store, dataStore ->
+        dataStore.seed(listOf(cloud, system), "cloud")
+        assertEquals(mapOf("cloud" to "sk-cloud"), store.snapshot().configs.cloudKeys())
 
-        store.replaceAll(listOf(cloud.copy(apiKey = "old"), system.copy(apiKey = "stale")), "cloud")
-        val orphans = SpeechRecognitionPortableSettings.restoreSecrets(
-            mapOf("cloud" to "sk-new", "gone" to "x"),
-            store,
-            replace = true,
+        dataStore.seed(listOf(cloud.copy(apiKey = "old"), system.copy(apiKey = "stale")), "cloud")
+        val warnings = mutableListOf<String>()
+        store.restore(
+            null, null, SpeechKeys(mapOf("cloud" to "sk-new", "gone" to "x"), replace = true), warnings,
         )
-        assertEquals(1, orphans)
+        assertTrue(warnings.single().contains("ignored 1"))
         val configs = store.snapshot().configs.associateBy { it.id }
         assertEquals("sk-new", configs.getValue("cloud").apiKey)
         assertEquals("", configs.getValue("system").apiKey)
 
-        store.replaceAll(listOf(cloud.copy(apiKey = "keep"), system.copy(apiKey = "keep2")), "cloud")
-        SpeechRecognitionPortableSettings.restoreSecrets(mapOf("cloud" to "sk-merge"), store, replace = false)
+        dataStore.seed(listOf(cloud.copy(apiKey = "keep"), system.copy(apiKey = "keep2")), "cloud")
+        store.restore(null, null, SpeechKeys(mapOf("cloud" to "sk-merge"), false))
         val merged = store.snapshot().configs.associateBy { it.id }
         assertEquals("sk-merge", merged.getValue("cloud").apiKey)
         assertEquals("keep2", merged.getValue("system").apiKey)
@@ -191,7 +194,7 @@ class SpeechRecognitionPortableSettingsTest {
     }
 
     @Test
-    fun inputDevicePersistsExportsRestoresAndClears() = withStore { store, dataStore ->
+    fun inputDevicePersistsExportsRestoresAndClears() = withStore { store, _ ->
         assertEquals(SpeechInputDevices.AUTO, store.snapshot().inputDevice)
         store.setInputDevice(SpeechInputDevices.HEADSET)
         assertEquals(SpeechInputDevices.HEADSET, store.snapshot().inputDevice)
@@ -199,14 +202,13 @@ class SpeechRecognitionPortableSettingsTest {
         assertEquals(SpeechInputDevices.AUTO, store.snapshot().inputDevice)
 
         store.setInputDevice(SpeechInputDevices.BUILTIN)
-        val exported = SpeechRecognitionPortableSettings.export(store)
+        val exported = SpeechRecognitionPortableSettings.export(store.snapshot())
         assertEquals(
             JsonPrimitive(SpeechInputDevices.BUILTIN),
             exported[SpeechRecognitionPortableSettings.INPUT_DEVICE_KEY],
         )
 
-        val previous = store.snapshot()
-        dataStore.edit { SpeechRecognitionPortableSettings.clear(it) }
+        store.restore(JsonObject(emptyMap()), replace = true)
         assertEquals(SpeechInputDevices.AUTO, store.snapshot().inputDevice)
 
         val imported = JsonObject(
@@ -214,7 +216,7 @@ class SpeechRecognitionPortableSettingsTest {
                 SpeechRecognitionPortableSettings.INPUT_DEVICE_KEY to JsonPrimitive(SpeechInputDevices.HEADSET),
             ),
         )
-        SpeechRecognitionPortableSettings.restore(imported, store, previous, replace = false)
+        store.restore(imported, replace = false)
         assertEquals(SpeechInputDevices.HEADSET, store.snapshot().inputDevice)
     }
 
@@ -224,6 +226,7 @@ class SpeechRecognitionPortableSettingsTest {
             "name" to JsonPrimitive(config.name),
             "type" to JsonPrimitive(config.type.name),
             "apiKey" to JsonPrimitive(config.apiKey),
+            "baseUrl" to JsonPrimitive(config.baseUrl),
         ),
     )
 }

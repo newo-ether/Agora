@@ -19,8 +19,6 @@ class SettingsManager(internal val context: Context) {
     internal val modelPreferenceStore = SettingsModelPreferenceStore(context.dataStore, json)
     internal val backupPreferenceStore = SettingsBackupPreferenceStore(context.dataStore)
     internal val systemPromptStore = SettingsSystemPromptStore(context.dataStore, json)
-    internal val toolArchive = ToolArchiveStore(context.dataStore, json)
-    internal val shellDeviceStore = SettingsShellDeviceStore(context.dataStore, json)
     internal val attachmentStore = SettingsAttachmentStore(context.dataStore)
     internal val localInferenceStore = SettingsLocalInferenceStore(context.dataStore, json) { context.filesDir }
     internal val providerListStore = ProviderListStore(context.dataStore, json)
@@ -33,9 +31,8 @@ class SettingsManager(internal val context: Context) {
     internal val images = ImagesPreferences(context.dataStore)
     internal val search = SearchPreferences(context.dataStore, json) { context.filesDir }
     internal val webSearch = WebSearchPreferences(context.dataStore, json)
-    internal val tools = ToolsPreferences(context.dataStore)
+    internal val tools = ToolsPreferences(context.dataStore, json)
     internal val automation = AutomationPreferences(context.dataStore)
-    internal val mcp = McpPreferences(context.dataStore, json)
     internal val appearance = AppearancePreferences(context.dataStore)
     internal val proxy = ProxyPreferences(context.dataStore)
     internal val application = ApplicationPreferences(context)

@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 internal class ProviderSettings(
     private val list: ProviderListStore,
-    catalog: ProviderCatalogStore,
+    private val catalog: ProviderCatalogStore,
     publication: SettingsFlowPublication,
     scope: CoroutineScope,
 ) {
@@ -33,6 +33,9 @@ internal class ProviderSettings(
     val customProviders = custom.asStateFlow()
     val defaults = request.asStateFlow()
     val certificates = grants.asStateFlow()
+    val trustUserCertificates = catalog.trustUserCertificates
+
+    fun setTrustUserCertificates(enabled: Boolean) = writes.enqueue { catalog.saveTrustUserCertificates(enabled) }
 
     init {
         publication.publish(catalog.changes) { snapshot ->

@@ -3,7 +3,6 @@ package com.newoether.agora.data
 import androidx.datastore.preferences.core.Preferences
 import com.newoether.agora.model.OpenAiServiceTiers
 import com.newoether.agora.util.Constants
-import com.newoether.agora.util.DebugLog
 import com.newoether.agora.util.SecretCrypto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -80,16 +79,6 @@ internal val WEB_SEARCH_PROVIDERS = setOf(
 
 internal fun normalizeWebSearchProvider(provider: String?): String =
     provider?.trim()?.lowercase()?.takeIf(WEB_SEARCH_PROVIDERS::contains) ?: "exa"
-
-internal fun decodeWebSearchApiKeys(preferences: Preferences, json: Json): Map<String, String> {
-    val raw = SecretCrypto.decrypt(preferences[WEB_SEARCH_API_KEYS_JSON] ?: "{}")
-    return try {
-        json.decodeFromString<Map<String, String>>(raw)
-    } catch (error: Exception) {
-        DebugLog.e("SettingsManager", "Failed to decode webSearchApiKeys", error)
-        emptyMap()
-    }
-}
 
 internal fun ConversationSettings.normalizedServiceTier(): ConversationSettings =
     if (openAiServiceTier == null) this

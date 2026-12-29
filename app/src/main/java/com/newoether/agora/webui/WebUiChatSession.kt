@@ -254,7 +254,7 @@ internal class WebUiChatSession(
         val runtime = owner.takeUnless { it == NEW_CHAT_WORKSPACE_ID }?.let(registry::getOrCreate)
         combine(draft, state, editRevision, actionId, choice) { _, _, _, _, _ -> Unit }
             .combine(if (attachmentPolicy == null) flowOf(Unit) else combine(
-                settings.attachmentModes, settings.tools.sandboxEnabled.state, settings.localModels.models,
+                settings.attachments.modes, settings.tools.sandboxEnabled.state, settings.localModels.models,
                 settings.localModels.toolIncapableModels,
             ) { _, _, _, _ -> Unit }) { _, _ -> Unit }
             .combine(modelLabels) { _, _ -> Unit }

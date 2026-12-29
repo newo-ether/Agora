@@ -30,7 +30,7 @@ class SshCredentialBackupTest {
     @Test
     fun captureUsesStableIdsAndSecretRestoreHonorsMergeReplaceAndLegacyRecords() = runTest {
         withDevices(listOf(local, local.copy(id = "unmatched", name = "Other"))) { manager ->
-            suspend fun devices() = manager.shellDeviceStore.shellDevices.first()
+            suspend fun devices() = manager.tools.shell.shellDevices.first()
             val capture = NativeBackupSecretsPolicy.capture(manager)
             assertEquals("local-key", capture.shellDevices.getValue(local.id).sshPrivateKey)
             assertFalse(capture.shellDevices.containsKey(local.name))
@@ -67,7 +67,7 @@ class SshCredentialBackupTest {
     @Test
     fun explicitEmptySecretClearsButAnAbsentFieldPreservesDuringMerge() = runTest {
         withDevices(listOf(local)) { manager ->
-            suspend fun devices() = manager.shellDeviceStore.shellDevices.first()
+            suspend fun devices() = manager.tools.shell.shellDevices.first()
             NativeBackupSecretsPolicy.restore(
                 NativeBackupSecrets(shellDevices = mapOf(local.id to ShellDeviceSecrets(sshPrivateKey = "", sshKeyPassphrase = ""))),
                 manager, replace = false,
@@ -80,7 +80,7 @@ class SshCredentialBackupTest {
     @Test
     fun structuralImportNeverAcceptsPrivateKeyBytesEvenUnderLegacySecretPermission() = runTest {
         withDevices(listOf(local)) { manager ->
-            suspend fun devices() = manager.shellDeviceStore.shellDevices.first()
+            suspend fun devices() = manager.tools.shell.shellDevices.first()
             val malicious = local.copy(sshPrivateKey = "settings-key", sshKeyPassphrase = "settings-passphrase")
             val archive = json.parseToJsonElement("""{"shellDevices":${json.encodeToString(listOf(malicious))}}""") as JsonObject
             for (replace in listOf(false, true)) {

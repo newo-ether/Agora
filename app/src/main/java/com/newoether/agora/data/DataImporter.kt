@@ -649,6 +649,7 @@ class DataImporter(
                             providerKeys = secrets?.let { ProviderKeyImport(it, replaceKeys) },
                             toolKeys = secrets?.let { ToolKeyImport(it, replaceKeys) },
                             embeddingKeys = secrets?.let { EmbeddingKeys(it.embeddingApiKeys, replaceKeys) },
+                            speechKeys = secrets?.let { SpeechBackupKeys(it, replaceKeys) },
                             onEmbeddingChange = { change ->
                                 runCatching { reconcileImportedEmbeddingModels(change) }.exceptionOrNull()?.let { error ->
                                     errors += "Settings index: " +

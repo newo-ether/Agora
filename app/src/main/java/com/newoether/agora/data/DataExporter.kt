@@ -736,7 +736,8 @@ class DataExporter(
             val providers = if (includeSecrets && ExportCategory.SETTINGS in categories) {
                 settingsManager.providerCatalog.archive.capture()
             } else null
-            val tools = if (providers != null) settingsManager.toolArchive.capture() else null
+            val tools = if (providers != null) settingsManager.tools.archive.capture() else null
+            val speech = if (providers != null) SpeechBackup.capture(settingsManager) else null
             // Settings
             if (ExportCategory.SETTINGS in categories) {
                 val fontFile = settingsManager.appearance.customFontPath.first()
@@ -754,6 +755,7 @@ class DataExporter(
                     embeddingCatalog = embeddingCatalog,
                     providerSnapshot = providers?.settings,
                     toolSettings = tools?.settings,
+                    speech = speech,
                 )
                 zip.putArchiveEntry(ZipArchiveEntry(NativeBackupFormat.SETTINGS_ENTRY))
                 Json.encodeToStream(settings, zip)
@@ -763,7 +765,9 @@ class DataExporter(
 
             // API Keys (opt-in)
             if (includeSecrets) {
-                val keys = NativeBackupSecretsPolicy.capture(settingsManager, embeddingCatalog?.models, providers?.credentials, tools)
+                val keys = NativeBackupSecretsPolicy.capture(
+                    settingsManager, embeddingCatalog?.models, providers?.credentials, tools, speech,
+                )
                 zip.putArchiveEntry(ZipArchiveEntry(NativeBackupFormat.SECRETS_ENTRY))
                 Json.encodeToStream(keys, zip)
                 zip.closeArchiveEntry()

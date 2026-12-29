@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.Label
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Save
@@ -24,12 +24,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.data.speechBase
+import com.newoether.agora.data.speechKey
 import com.newoether.agora.data.SpeechEngineType
 import com.newoether.agora.data.TextToSpeechConfig
 import com.newoether.agora.data.TtsProtocols
@@ -38,12 +41,12 @@ import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.speech.LocalTtsModels
 import com.newoether.agora.speech.SpeechLanguages
 import com.newoether.agora.speech.SystemTtsVoiceOption
-import com.newoether.agora.speech.TtsCloudPreset
 import com.newoether.agora.speech.TtsCloudPresets
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.rememberUnsavedChangesBack
 import com.newoether.agora.viewmodel.ChatViewModel
+import kotlinx.coroutines.launch
 
 /** Everything editable on the page; compared with its start value to guard back navigation. */
 private data class TtsDraft(
@@ -58,13 +61,6 @@ private data class TtsDraft(
     val speed: Float,
     val downloadSource: String,
 )
-
-private fun savedKeyForTts(viewModel: ChatViewModel, preset: TtsCloudPreset): String? {
-    val provider = preset.savedKeyProvider ?: return null
-    return viewModel.settings.providers.connections.value.credentials.keys
-        .firstOrNull { it.provider.equals(provider, ignoreCase = true) }
-        ?.key?.takeIf { it.isNotBlank() }
-}
 
 /**
  * Full-page editor for one TTS synthesizer. Cloud entries configure a vendor preset, endpoint,
@@ -81,15 +77,16 @@ internal fun TextToSpeechEditor(
     val isCloud = initial.type == SpeechEngineType.CLOUD
     val isLocal = initial.type == SpeechEngineType.LOCAL
     val isSystem = initial.type == SpeechEngineType.SYSTEM
+    val connections by viewModel.settings.providers.connections.collectAsState()
     val start = remember(initial.id) {
         val preset = TtsCloudPresets.byId(initial.presetId)
-        val saved = savedKeyForTts(viewModel, preset)
+        val saved = connections.speechKey(preset.savedKeyProvider, preset.baseUrl, initial.baseUrl)
         val local = if (isLocal) LocalTtsModels.byId(initial.presetId) ?: LocalTtsModels.all.first() else null
         TtsDraft(
             presetId = local?.id ?: preset.id,
             baseUrl = initial.baseUrl,
             model = initial.model,
-            useSavedKey = saved != null && (isNew || initial.apiKey == saved),
+            useSavedKey = saved != null && (isNew || initial.apiKey == saved.key),
             apiKey = initial.apiKey,
             name = initial.name,
             voice = initial.voice.ifBlank { local?.defaultVoiceId.orEmpty() },
@@ -112,16 +109,19 @@ internal fun TextToSpeechEditor(
     val localInstalled = localModel != null && localStatuses[localModel.id] == LocalSpeechModelStatus.Installed
     val showLanguage = isSystem || (isCloud && preset.supportsLanguageHint) || (localModel?.languages?.isNotEmpty() == true)
     val showSpeed = !isCloud || preset.protocol == TtsProtocols.OPENAI || preset.protocol == TtsProtocols.ELEVENLABS
-    val savedKey = remember(draft.presetId) { savedKeyForTts(viewModel, preset) }
+    val savedKey = connections.speechKey(preset.savedKeyProvider, preset.baseUrl, draft.baseUrl)
     val usingSavedKey = savedKey != null && draft.useSavedKey
-    val effectiveKey = if (usingSavedKey) savedKey!! else draft.apiKey.trim()
+    val effectiveKey = if (usingSavedKey) savedKey.key else draft.apiKey.trim()
     val systemName = stringResource(R.string.tts_type_system)
     val defaultName = when {
         isCloud -> preset.configName ?: draft.model.trim().ifBlank { preset.displayName }
         localModel != null -> localModel.displayName
         else -> systemName
     }
-    val canSave = when {
+    val page = rememberCoroutineScope()
+    var expected by remember(initial.id) { mutableStateOf(initial.takeUnless { isNew }) }
+    var saving by remember(initial.id) { mutableStateOf(false) }
+    val canSave = !saving && when {
         isCloud -> draft.baseUrl.isNotBlank() && draft.model.isNotBlank() &&
             (!preset.keyRequired || effectiveKey.isNotBlank())
         isLocal -> localInstalled
@@ -153,8 +153,19 @@ internal fun TextToSpeechEditor(
 
     fun save() {
         if (!canSave) return
-        viewModel.speechOutput.upsert(buildConfig())
-        onBack()
+        if (saving) return
+        saving = true
+        val submitted = draft
+        val config = buildConfig()
+        val operation = viewModel.speechOutput.profiles.save(expected, config, savedKey.takeIf { usingSavedKey })
+        page.launch {
+            val saved = operation.await()
+            saving = false
+            if (saved) {
+                expected = config
+                if (draft == submitted) onBack()
+            }
+        }
     }
 
     CollapsingSettingsScaffold(
@@ -218,7 +229,13 @@ internal fun TextToSpeechEditor(
                                 McpLabeledField(
                                     label = stringResource(R.string.speech_base_url),
                                     value = draft.baseUrl,
-                                    onValueChange = { draft = draft.copy(baseUrl = it) },
+                                    onValueChange = { url ->
+                                        draft = if (draft.baseUrl.speechBase() == url.speechBase()) {
+                                            draft.copy(baseUrl = url)
+                                        } else {
+                                            draft.copy(baseUrl = url, apiKey = "", useSavedKey = false)
+                                        }
+                                    },
                                     keyboardType = KeyboardType.Uri,
                                     placeholder = "https://api.example.com/v1",
                                 )
@@ -398,7 +415,7 @@ internal fun TextToSpeechEditor(
                         )
                     }
                     add {
-                        SettingsIconContent(icon = Icons.Rounded.Label) {
+                        SettingsIconContent(icon = Icons.AutoMirrored.Rounded.Label) {
                             McpLabeledField(
                                 label = stringResource(R.string.model_name_label),
                                 value = draft.name,

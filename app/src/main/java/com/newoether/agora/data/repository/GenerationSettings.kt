@@ -1,14 +1,22 @@
 package com.newoether.agora.data.repository
 
+import com.newoether.agora.api.GenerationRetries
 import com.newoether.agora.data.GenerationPreferences
 import com.newoether.agora.model.ContextBudget
 import com.newoether.agora.model.OpenAiServiceTiers
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 
 internal class GenerationSettings(
-    store: GenerationPreferences,
+    private val store: GenerationPreferences,
     publication: SettingsFlowPublication,
+    scope: CoroutineScope,
 ) {
+    private val retryWrites = SettingWrites(scope)
+    val retries = publication.hot(store.retries, GenerationRetries())
+    fun updateRetries(change: (GenerationRetries) -> GenerationRetries) =
+        retryWrites.enqueue { store.editRetries(change) }
+
     val maxContextWindow = publication.editable(
         store.maxContextWindow, ContextBudget.DEFAULT_TOKENS, store::saveMaxContextWindow,
     )

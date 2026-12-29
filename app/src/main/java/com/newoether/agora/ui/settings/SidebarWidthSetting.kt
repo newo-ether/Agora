@@ -28,7 +28,6 @@ import com.newoether.agora.R
 import com.newoether.agora.data.DEFAULT_SIDEBAR_WIDTH_DP
 import com.newoether.agora.data.SIDEBAR_WIDTH_PRESETS
 import com.newoether.agora.data.repository.SettingsRepository
-import com.newoether.agora.data.repository.setSidebarWidthDp
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 
@@ -42,7 +41,7 @@ internal fun SidebarWidthSettingsGroup(settings: SettingsRepository) {
 
 @Composable
 private fun SidebarWidthSetting(settings: SettingsRepository) {
-    val sidebarWidthDp by settings.sidebarWidthDp.collectAsState()
+    val sidebarWidthDp by settings.appearance.sidebarWidthDp.state.collectAsState()
     var expanded by remember { mutableStateOf(false) }
     SettingsItem(
         headlineContent = { Text(stringResource(R.string.sidebar_width)) },
@@ -79,7 +78,7 @@ private fun SidebarWidthSetting(settings: SettingsRepository) {
                                 if (isSelected) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
                             },
                             onClick = {
-                                if (!isSelected) settings.setSidebarWidthDp(widthDp)
+                                if (!isSelected) settings.appearance.sidebarWidthDp.set(widthDp)
                                 expanded = false
                             },
                         )

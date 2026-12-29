@@ -109,7 +109,7 @@ fun SettingsSpeechRecognitionPage(viewModel: ChatViewModel, onBack: () -> Unit) 
                     initial = route.initial,
                     isNew = route.isNew,
                     viewModel = viewModel,
-                    onBack = { editorRoute = null },
+                    onBack = { if (editorRoute === route) editorRoute = null },
                 )
             }
         } else {
@@ -177,7 +177,7 @@ fun SettingsSpeechRecognitionPage(viewModel: ChatViewModel, onBack: () -> Unit) 
             text = { Text(stringResource(R.string.speech_delete_confirm, config.name)) },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.speechInput.delete(config.id)
+                    viewModel.speechInput.profiles.delete(config)
                     pendingDelete = null
                 }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
@@ -303,7 +303,7 @@ private fun SpeechRecognitionList(
                                 leadingContent = {
                                     RadioButton(
                                         selected = config.id == activeId,
-                                        onClick = { viewModel.speechInput.setActive(config.id) },
+                                        onClick = { viewModel.speechInput.profiles.select(config) },
                                     )
                                 },
                                 trailingContent = {
@@ -340,7 +340,7 @@ private fun SpeechRecognitionList(
                                         }
                                     }
                                 },
-                                modifier = Modifier.clickable { viewModel.speechInput.setActive(config.id) },
+                                modifier = Modifier.clickable { viewModel.speechInput.profiles.select(config) },
                             )
                         }
                     }

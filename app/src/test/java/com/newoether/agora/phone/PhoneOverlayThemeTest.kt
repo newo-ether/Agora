@@ -56,7 +56,7 @@ class PhoneOverlayThemeTest {
         every { appearance.amoledEnabled.state } returns MutableStateFlow(false)
         every { appearance.fontPreference.state } returns MutableStateFlow("app_default")
         every { appearance.customFontPath.state } returns MutableStateFlow("")
-        every { codeBlockFontSizeSp } returns MutableStateFlow(14)
+        every { fontScales.codeBlockFontSizeSp } returns MutableStateFlow(14)
         every { fontScales.uiFontScalePercent } returns MutableStateFlow(100)
         every { appearance.reduceMotion.state } returns MutableStateFlow(false)
     }

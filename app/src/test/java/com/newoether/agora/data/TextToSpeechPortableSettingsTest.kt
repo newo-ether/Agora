@@ -16,6 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -54,6 +55,13 @@ class TextToSpeechPortableSettingsTest {
         voice = "3",
     )
 
+    private suspend fun DataStore<Preferences>.seed(configs: List<TextToSpeechConfig>, active: String) {
+        edit {
+            it[TTS_CONFIGS_JSON] = Json.encodeToString(configs)
+            it[TTS_ACTIVE_ID] = active
+        }
+    }
+
     private fun withStore(block: suspend (TextToSpeechSettingsStore, DataStore<Preferences>) -> Unit) = runBlocking {
         val directory = Files.createTempDirectory("agora-tts-settings").toFile()
         val job = SupervisorJob()
@@ -78,14 +86,14 @@ class TextToSpeechPortableSettingsTest {
     private fun portable(config: TextToSpeechConfig) = Json.encodeToJsonElement(config)
 
     @Test
-    fun upsertNormalizesSpeedAndActivatesFirst() = withStore { store, _ ->
-        store.upsert(cloud.copy(baseUrl = "https://api.openai.com/v1/ ", speed = 5.0f))
-        store.upsert(system)
+    fun saveNormalizesSpeedAndActivatesFirst() = withStore { store, _ ->
+        store.profiles.save(null, cloud.copy(baseUrl = "https://api.openai.com/v1/ ", speed = 5.0f))
+        store.profiles.save(null, system)
         var settings = store.snapshot()
         assertEquals("cloud", settings.activeId)
         assertEquals("https://api.openai.com/v1", settings.configs.first().baseUrl)
         assertEquals(2.0f, settings.configs.first().speed, 0.001f)
-        store.delete("cloud")
+        store.profiles.remove(settings.configs.first())
         settings = store.snapshot()
         assertEquals("system", settings.activeId)
         assertFalse(settings.usable)
@@ -94,10 +102,10 @@ class TextToSpeechPortableSettingsTest {
     }
 
     @Test
-    fun exportDropsKeysAndLocalConfigs() = withStore { store, _ ->
-        store.replaceAll(listOf(cloud, local, system), "local")
+    fun exportDropsKeysAndLocalConfigs() = withStore { store, dataStore ->
+        dataStore.seed(listOf(cloud, local, system), "local")
         store.setEnabled(true)
-        val exported = TextToSpeechPortableSettings.export(store)
+        val exported = TextToSpeechPortableSettings.export(store.snapshot())
         assertEquals(JsonPrimitive(true), exported[TextToSpeechPortableSettings.ENABLED_KEY])
         val configs = exported[TextToSpeechPortableSettings.CONFIGS_KEY]!!.jsonArray
         assertEquals(listOf("cloud", "system"), configs.map { it.jsonObject["id"]!!.jsonPrimitive.content })
@@ -107,11 +115,7 @@ class TextToSpeechPortableSettingsTest {
 
     @Test
     fun replaceRestoreKeepsLocalAndSameIdKeys() = withStore { store, dataStore ->
-        store.replaceAll(listOf(cloud, local), "cloud")
-        val previous = store.snapshot()
-        dataStore.edit { TextToSpeechPortableSettings.clear(it) }
-        assertEquals(listOf("local"), store.snapshot().configs.map { it.id })
-
+        dataStore.seed(listOf(cloud, local), "cloud")
         val imported = JsonObject(
             mapOf(
                 TextToSpeechPortableSettings.ENABLED_KEY to JsonPrimitive(true),
@@ -124,7 +128,7 @@ class TextToSpeechPortableSettingsTest {
                 TextToSpeechPortableSettings.ACTIVE_KEY to JsonPrimitive("cloud"),
             ),
         )
-        TextToSpeechPortableSettings.restore(imported, store, previous, replace = true)
+        store.restore(imported, replace = true)
         val restored = store.snapshot()
         assertTrue(restored.enabled)
         assertEquals(listOf("local", "cloud"), restored.configs.map { it.id })
@@ -133,18 +137,17 @@ class TextToSpeechPortableSettingsTest {
     }
 
     @Test
-    fun captureAndRestoreSecretsRoundTrip() = withStore { store, _ ->
-        store.replaceAll(listOf(cloud, system), "cloud")
-        val secrets = TextToSpeechPortableSettings.captureSecrets(store)
+    fun captureAndRestoreSecretsRoundTrip() = withStore { store, dataStore ->
+        dataStore.seed(listOf(cloud, system), "cloud")
+        val secrets = store.snapshot().configs.cloudKeys()
         assertEquals(mapOf("cloud" to "sk-tts"), secrets)
 
-        store.replaceAll(listOf(cloud.copy(apiKey = ""), system), "cloud")
-        val missing = TextToSpeechPortableSettings.restoreSecrets(
-            secrets = mapOf("cloud" to "sk-restored", "ghost" to "sk-ignored"),
-            store = store,
-            replace = true,
+        dataStore.seed(listOf(cloud.copy(apiKey = ""), system), "cloud")
+        val warnings = mutableListOf<String>()
+        store.restore(
+            null, null, SpeechKeys(mapOf("cloud" to "sk-restored", "ghost" to "sk-ignored"), true), warnings,
         )
-        assertEquals(1, missing)
+        assertTrue(warnings.single().contains("ignored 1"))
         assertEquals("sk-restored", store.snapshot().configs.first { it.id == "cloud" }.apiKey)
     }
 }

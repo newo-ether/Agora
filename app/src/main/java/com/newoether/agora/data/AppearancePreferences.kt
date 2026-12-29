@@ -57,6 +57,18 @@ internal class AppearancePreferences(private val store: DataStore<Preferences>) 
 
     val messageNavigation: Flow<Boolean> = store.data.map { it[MESSAGE_NAVIGATION] ?: false }
 
+    suspend fun saveMessageNavigation(enabled: Boolean) {
+        store.edit { it[MESSAGE_NAVIGATION] = enabled }
+    }
+
+    val sidebarWidthDp: Flow<Int> = store.data.map {
+        normalizeSidebarWidthDp(it[SIDEBAR_WIDTH_DP] ?: DEFAULT_SIDEBAR_WIDTH_DP)
+    }
+
+    suspend fun saveSidebarWidthDp(widthDp: Int) {
+        store.edit { it[SIDEBAR_WIDTH_DP] = normalizeSidebarWidthDp(widthDp) }
+    }
+
     val parseInlineDollarMath: Flow<Boolean> = store.data.map { it[PARSE_INLINE_DOLLAR_MATH] ?: false }
 
     suspend fun saveParseInlineDollarMath(enabled: Boolean) {

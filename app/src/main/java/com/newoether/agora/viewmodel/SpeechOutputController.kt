@@ -101,16 +101,8 @@ class SpeechOutputController internal constructor(
         }
     }
 
-    fun setActive(id: String) {
-        scope.launch { store.setActive(id) }
-    }
-
-    fun upsert(config: TextToSpeechConfig) {
-        scope.launch { store.upsert(config) }
-    }
-
-    fun delete(id: String) {
-        scope.launch { store.delete(id) }
+    internal val profiles by lazy {
+        SpeechProfileActions(store.profiles, scope) { emitSnackbar(appContext.getString(R.string.img_save_failed)) }
     }
 
     internal suspend fun listSystemVoices(): List<SystemTtsVoiceOption> = systemEngine.listVoices()

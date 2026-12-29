@@ -13,44 +13,44 @@ class GenerationRetrySettingsTest {
     @Test
     fun userChoicesPersistIncludingEmptySelectionAndOldArchivesOnlyResetOnReplace() = runTest {
         withFileSettings { manager, context ->
-            assertEquals(GenerationRetries(), manager.generationRetries.first())
+            assertEquals(GenerationRetries(), manager.generation.retries.first())
             val custom = GenerationRetries(8, 2, setOf(RetryCondition.BAD_GATEWAY, RetryCondition.TIMEOUT))
-            manager.editGenerationRetries { custom }
-            assertEquals(custom, SettingsManager(context).generationRetries.first())
+            manager.generation.editRetries { custom }
+            assertEquals(custom, SettingsManager(context).generation.retries.first())
             val archive = PortableSettingsArchive.toJsonObject(manager, false)
             val empty = JsonObject(emptyMap())
-            manager.editGenerationRetries { it.copy(count = 0, conditions = emptySet()) }
+            manager.generation.editRetries { it.copy(count = 0, conditions = emptySet()) }
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, false, false, null) { it }
-            assertEquals(GenerationRetries(0, 2, emptySet()), manager.generationRetries.first())
+            assertEquals(GenerationRetries(0, 2, emptySet()), manager.generation.retries.first())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, true, false, null) { it }
-            assertEquals(GenerationRetries(), manager.generationRetries.first())
+            assertEquals(GenerationRetries(), manager.generation.retries.first())
             PortableSettingsArchive.restoreFromJsonObject(archive, manager, true, false, null) { it }
-            assertEquals(custom, manager.generationRetries.first())
+            assertEquals(custom, manager.generation.retries.first())
         }
     }
 
     @Test
     fun unlimitedRoundTripsSeparatelyFromDisabledAndMalformedValues() = runTest {
         withFileSettings { manager, _ ->
-            manager.editGenerationRetries { it.copy(count = GenerationRetries.UNLIMITED) }
-            val saved = manager.generationRetries.first().toSettingsJson()
-            manager.editGenerationRetries { it.copy(count = 0) }
-            manager.restoreGenerationRetries(saved)
-            assertEquals(GenerationRetries.UNLIMITED, manager.generationRetries.first().count)
-            manager.restoreGenerationRetries(Json.parseToJsonElement("""{"count":-2}"""))
-            assertEquals(GenerationRetries.DEFAULT_COUNT, manager.generationRetries.first().count)
+            manager.generation.editRetries { it.copy(count = GenerationRetries.UNLIMITED) }
+            val saved = manager.generation.retries.first().toSettingsJson()
+            manager.generation.editRetries { it.copy(count = 0) }
+            manager.generation.restoreRetries(saved)
+            assertEquals(GenerationRetries.UNLIMITED, manager.generation.retries.first().count)
+            manager.generation.restoreRetries(Json.parseToJsonElement("""{"count":-2}"""))
+            assertEquals(GenerationRetries.DEFAULT_COUNT, manager.generation.retries.first().count)
         }
     }
 
     @Test
     fun boundedValuesAndUnknownConditionsAreSafe() = runTest {
         withFileSettings { manager, _ ->
-            manager.restoreGenerationRetries(Json.parseToJsonElement(
+            manager.generation.restoreRetries(Json.parseToJsonElement(
                 """{"count":9999,"cooldownSeconds":-1,"conditions":["future","502","401",null]}""",
             ))
-            assertEquals(GenerationRetries(conditions = setOf(RetryCondition.BAD_GATEWAY)), manager.generationRetries.first())
-            manager.restoreGenerationRetries(Json.parseToJsonElement("""{"conditions":[]}"""))
-            assertEquals(emptySet<RetryCondition>(), manager.generationRetries.first().conditions)
+            assertEquals(GenerationRetries(conditions = setOf(RetryCondition.BAD_GATEWAY)), manager.generation.retries.first())
+            manager.generation.restoreRetries(Json.parseToJsonElement("""{"conditions":[]}"""))
+            assertEquals(emptySet<RetryCondition>(), manager.generation.retries.first().conditions)
         }
     }
 }

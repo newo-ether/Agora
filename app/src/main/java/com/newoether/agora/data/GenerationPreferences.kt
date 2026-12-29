@@ -3,13 +3,33 @@ package com.newoether.agora.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import com.newoether.agora.api.GenerationRetries
 import com.newoether.agora.model.ContextBudget
 import com.newoether.agora.model.OpenAiServiceTiers
 import com.newoether.agora.model.ThinkingLevels
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 internal class GenerationPreferences(private val store: DataStore<Preferences>) {
+    val retries = store.data.map { it.retryOptions() }.distinctUntilChanged()
+
+    /** Apply each gesture to the committed set. A second selection may precede publication of the first. */
+    suspend fun editRetries(change: (GenerationRetries) -> GenerationRetries) {
+        store.edit { prefs ->
+            val options = change(prefs.retryOptions())
+            prefs[GENERATION_RETRY_COUNT] = options.count
+            prefs[GENERATION_RETRY_COOLDOWN] = options.cooldownSeconds
+            prefs[GENERATION_RETRY_CONDITIONS] = options.conditions.mapTo(mutableSetOf()) { it.id }
+        }
+    }
+
+    suspend fun restoreRetries(value: JsonElement?) {
+        if (value is JsonObject) editRetries { it.withArchivedOptions(value) }
+    }
+
     val maxContextWindow: Flow<Int> = store.data.map { preferences ->
         ContextBudget.normalize(preferences[CONTEXT_TOKEN_BUDGET]?.toIntOrNull() ?: preferences[MAX_CONTEXT_WINDOW]?.toIntOrNull())
     }

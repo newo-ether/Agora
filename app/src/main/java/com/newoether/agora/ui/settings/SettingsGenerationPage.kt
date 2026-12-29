@@ -27,7 +27,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.data.updateGenerationRetries
 import com.newoether.agora.util.Constants
 import com.newoether.agora.ui.common.OpenAiServiceTierControlPanel
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
@@ -54,8 +53,8 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val openAiServiceTierEnabled by
         viewModel.settings.generation.openAiServiceTierEnabled.state.collectAsState()
     val openAiServiceTier by viewModel.settings.generation.openAiServiceTier.state.collectAsState()
-    val imageQuality by viewModel.settings.imageQuality.collectAsState()
-    val modes by viewModel.settings.attachmentModes.collectAsState()
+    val imageQuality by viewModel.settings.attachments.quality.collectAsState()
+    val modes by viewModel.settings.attachments.modes.collectAsState()
     val sandboxEnabled by viewModel.settings.tools.sandboxEnabled.state.collectAsState()
     val installing = viewModel.sandboxManager?.isInstallingRootfs?.collectAsState()?.value
     val available by produceState(false, sandboxEnabled, installing) {
@@ -225,18 +224,18 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     )
                 )
 
-                val retries by viewModel.settings.generationRetries.collectAsState()
-                GenerationRetryGroup(retries) { change -> viewModel.settings.updateGenerationRetries(change) }
+                val retries by viewModel.settings.generation.retries.collectAsState()
+                GenerationRetryGroup(retries) { change -> viewModel.settings.generation.updateRetries(change) }
 
                 AttachmentDefaultsGroup(
                     modes, sandboxEnabled, sandboxEnabled && available,
-                ) { type, link -> viewModel.settings.setAttachmentMode(type, link) }
+                ) { type, link -> viewModel.settings.attachments.setMode(type, link) }
 
                 SettingsImageQualityGroup(
                     quality = imageQuality,
-                    onModeChange = { viewModel.settings.updateImageQuality(mode = it) },
-                    onMaxLongEdgeChange = { viewModel.settings.updateImageQuality(customMaxLongEdge = it) },
-                    onJpegQualityChange = { viewModel.settings.updateImageQuality(customJpegQuality = it) },
+                    onModeChange = { viewModel.settings.attachments.updateQuality(mode = it) },
+                    onMaxLongEdgeChange = { viewModel.settings.attachments.updateQuality(customMaxLongEdge = it) },
+                    onJpegQualityChange = { viewModel.settings.attachments.updateQuality(customJpegQuality = it) },
                 )
 
                 SettingsGroup(

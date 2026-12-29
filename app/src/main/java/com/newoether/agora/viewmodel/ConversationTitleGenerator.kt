@@ -244,7 +244,7 @@ class ConversationTitleGenerator(
         val provider = directory.instances[providerName]
             ?: return Result.Failure("Provider not registered: $providerName")
         val config = ProviderConfig(
-            retries = settings.generationRetries.value,
+            retries = settings.generation.retries.value,
             userCa = directory.userCaFor(providerName),
             anthropicCacheEnabled = isAnthropicCacheEnabledForProvider(
                 providerName, directory.defaults.promptCache, directory.customProviders,

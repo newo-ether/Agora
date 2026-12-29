@@ -3,10 +3,17 @@ package com.newoether.agora.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import com.newoether.agora.SHARED_STORAGE_SUPPORTED
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 
-internal class ToolsPreferences(private val store: DataStore<Preferences>) {
+internal class ToolsPreferences(private val store: DataStore<Preferences>, json: Json) {
+    val shell = SettingsShellDeviceStore(store, json)
+    val mcp = McpPreferences(store, json)
+    val archive = ToolArchiveStore(store, json)
+
     val accessPastConversations: Flow<Boolean> = store.data.map { it[ACCESS_PAST_CONVERSATIONS] ?: true }
 
     suspend fun saveAccessPastConversations(enabled: Boolean) {
@@ -73,6 +80,17 @@ internal class ToolsPreferences(private val store: DataStore<Preferences>) {
 
     suspend fun saveSandboxEnabled(enabled: Boolean) {
         store.edit { it[SANDBOX_ENABLED] = enabled }
+    }
+
+    // A Play upgrade can inherit a mount. Ignore it there without changing the saved value.
+    val sharedStorage: Flow<Boolean> = if (SHARED_STORAGE_SUPPORTED) {
+        store.data.map { it[SANDBOX_SHARED_STORAGE_ENABLED] ?: false }
+    } else {
+        flowOf(false)
+    }
+
+    suspend fun saveSharedStorage(enabled: Boolean) {
+        if (SHARED_STORAGE_SUPPORTED) store.edit { it[SANDBOX_SHARED_STORAGE_ENABLED] = enabled }
     }
 
     val sandboxMirror: Flow<String> = store.data.map { it[SANDBOX_MIRROR].orEmpty() }

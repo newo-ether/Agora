@@ -63,7 +63,7 @@ class ConversationTitleGeneratorTest {
         every { directory.activeKey(any()) } returns ""
         every { directory.userCaFor(any()) } returns null
         every { directory.customProviders } answers { settings.providers.customProviders.value }
-        every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
+        every { settings.generation.retries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
         every { settings.titles.titleGenerationPrompt.state } returns MutableStateFlow("Title prompt")
         every { directory.defaults } returns ProviderRequestDefaults(promptCache = true, cacheTtl = "1h")
         every { settings.providers.customProviders } returns MutableStateFlow(listOf(custom))
@@ -109,7 +109,7 @@ class ConversationTitleGeneratorTest {
         every { directory.activeKey(any()) } returns ""
         every { directory.userCaFor(any()) } returns null
         every { directory.customProviders } answers { settings.providers.customProviders.value }
-        every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
+        every { settings.generation.retries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
         every { settings.titles.titleGenerationPrompt.state } returns MutableStateFlow("Title prompt")
         every { directory.defaults } returns ProviderRequestDefaults(promptCache = true, cacheTtl = "1h")
         every { settings.providers.customProviders } returns MutableStateFlow(emptyList())
@@ -299,7 +299,7 @@ class ConversationTitleGeneratorTest {
         every { directory.activeKey(any()) } returns ""
         every { directory.userCaFor(any()) } returns null
         every { directory.customProviders } answers { settings.providers.customProviders.value }
-        every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
+        every { settings.generation.retries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
         every { settings.titles.titleGenerationPrompt.state } returns MutableStateFlow("Title prompt")
         every { directory.defaults } returns ProviderRequestDefaults(promptCache = true, cacheTtl = "1h")
         every { settings.providers.customProviders } returns MutableStateFlow(emptyList())

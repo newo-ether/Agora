@@ -26,8 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.ApiKeyEntry
-import com.newoether.agora.data.trustUserCertificates
-import com.newoether.agora.data.setTrustUserCertificates
 import com.newoether.agora.data.BUILT_IN_REMOTE_PROVIDERS
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.CustomProviderNamePolicy
@@ -199,7 +197,7 @@ private fun ProviderListPage(
     val customProviders = connections.custom
     val localChatModels by viewModel.settings.localModels.models.collectAsState()
     val trustCertificates by remember(viewModel.settings) {
-        viewModel.settings.trustUserCertificates
+        viewModel.settings.providers.trustUserCertificates
     }.collectAsState(false)
 
     val scope = rememberCoroutineScope()
@@ -321,7 +319,7 @@ private fun ProviderListPage(
                 )
             })
             SettingsGroup(title = stringResource(R.string.advanced_settings), items = listOf {
-                ProviderUserCaRow(trustCertificates) { viewModel.settings.setTrustUserCertificates(it) }
+                ProviderUserCaRow(trustCertificates) { viewModel.settings.providers.setTrustUserCertificates(it) }
             })
         }
     }

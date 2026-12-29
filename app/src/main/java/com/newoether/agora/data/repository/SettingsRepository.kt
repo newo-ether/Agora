@@ -3,29 +3,26 @@ package com.newoether.agora.data.repository
 import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.SettingsBackupPreferenceStore
 import com.newoether.agora.data.SettingsManager
-import com.newoether.agora.data.generationRetries
-import com.newoether.agora.data.resolvedWebSearchKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 
 /**
  * Shared settings owner for ChatViewModel and Settings. Eager state flows support both
  * synchronous snapshots and Compose observation. Cold callers await initial publication.
  */
 class SettingsRepository(
-    internal val settingsManager: SettingsManager,
-    internal val scope: CoroutineScope,
+    settingsManager: SettingsManager,
+    scope: CoroutineScope,
     touchConversationData: suspend (String) -> Unit = {},
 ) {
-    internal val publication = SettingsFlowPublication(scope)
+    private val publication = SettingsFlowPublication(scope)
 
     /** Workers must await publication before consulting settings on a cold start. */
     suspend fun awaitInitialLoad() {
         publication.awaitInitialLoad()
     }
 
-    internal val generation = GenerationSettings(settingsManager.generation, publication)
+    internal val generation = GenerationSettings(settingsManager.generation, publication, scope)
     internal val compaction = CompactionSettings(settingsManager.compaction, publication)
     internal val titles = TitlesSettings(settingsManager.titles, publication)
     internal val images = ImagesSettings(settingsManager.images, publication, scope)
@@ -42,35 +39,21 @@ class SettingsRepository(
     )
     internal val models = ModelSettings(settingsManager.modelPreferenceStore, providers, publication, scope)
     internal val prompts = SystemPromptSettings(settingsManager.systemPromptStore, publication, scope)
-    val attachmentModes = publication.hot(settingsManager.attachmentStore.modes, com.newoether.agora.data.AttachmentModes())
-    val webSearchApiKeys: StateFlow<Map<String, String>> = publication.hot(settingsManager.resolvedWebSearchKeys, emptyMap())
-    val imageQuality = publication.hot(settingsManager.imageQuality.settings, com.newoether.agora.data.ImageQualitySettings())
-    fun updateImageQuality(mode: String? = null, customMaxLongEdge: Int? = null, customJpegQuality: Int? = null) = scope.launch {
-        settingsManager.imageQuality.update(mode, customMaxLongEdge, customJpegQuality)
-    }
+    internal val attachments = AttachmentSettings(
+        settingsManager.attachmentStore, settingsManager.imageQuality, publication, scope,
+    )
     val plan = PlanSettings(settingsManager.plan, publication, scope)
-    internal val shell = ShellDeviceSettings(settingsManager.shellDeviceStore, publication, scope)
-    internal val mcp = McpSettings(settingsManager.mcp, publication, scope)
-    val sandboxSharedStorageEnabled: StateFlow<Boolean> =
-        sharedStorageFlow()
-    val sandboxMirror = sandboxMirrorFlow()
-    val generationRetries = publication.hot(settingsManager.generationRetries, com.newoether.agora.api.GenerationRetries())
+    internal val shell = ShellDeviceSettings(settingsManager.tools.shell, publication, scope)
+    internal val mcp = McpSettings(settingsManager.tools.mcp, publication, scope)
     internal val conversationEdits = ConversationSettingsEditor(
         settingsManager.conversations, publication, scope, touchConversationData,
     )
     val conversationSettings: StateFlow<Map<String, ConversationSettings>> = conversationEdits.state
     val fontScales = FontScaleSettings(settingsManager, scope, publication)
-    val codeBlockFontSizeSp: StateFlow<Int> = codeBlockFontSizeSpFlow()
-    val sidebarWidthDp: StateFlow<Int> = sidebarWidthDpFlow()
     internal val notifications = NotificationSettings(settingsManager, scope, publication)
     internal val localModels = LocalModelSettings(settingsManager.localInferenceStore, publication, scope)
 
     internal val backup = publication.hot(settingsManager.backupPreferenceStore.state, SettingsBackupPreferenceStore.defaults)
-
-    // ── Simple setting toggles ────────────────────────────────
-    fun setAttachmentMode(type: String, link: Boolean) = scope.launch { settingsManager.attachmentStore.save(type, link) }
-
-    fun setSandboxSharedStorageEnabled(enabled: Boolean) = saveSharedStorageSetting(enabled)
 
     val phoneUseStore = settingsManager.phoneUse
     val phoneUse = publication.hot(phoneUseStore.values, com.newoether.agora.phone.PhoneUseSettings())

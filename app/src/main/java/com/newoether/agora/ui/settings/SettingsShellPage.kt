@@ -36,7 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.ShellDeviceConfig
-import com.newoether.agora.data.repository.setSandboxMirror
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.viewmodel.ChatViewModel
@@ -50,8 +49,8 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val shellConfirmEnabled by viewModel.settings.tools.shellConfirmEnabled.state.collectAsState()
     val shellDevices by viewModel.settings.shell.devices.collectAsState()
     val sandboxEnabled by viewModel.settings.tools.sandboxEnabled.state.collectAsState()
-    val sandboxSharedStorageEnabled by viewModel.settings.sandboxSharedStorageEnabled.collectAsState()
-    val sandboxMirror by viewModel.settings.sandboxMirror.collectAsState()
+    val sandboxSharedStorageEnabled by viewModel.settings.tools.sharedStorage.state.collectAsState()
+    val sandboxMirror by viewModel.settings.tools.mirror.state.collectAsState()
     val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
     var editorRoute by remember { mutableStateOf<ShellDeviceEditorRoute?>(null) }
     var deleteTarget by remember { mutableStateOf<ShellDeviceConfig?>(null) }
@@ -78,9 +77,9 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         onBack = { showSandboxMgmt = false },
                         showDocFab = showDocFab,
                         sharedStorageEnabled = sandboxSharedStorageEnabled,
-                        onSharedStorageEnabledChange = viewModel.settings::setSandboxSharedStorageEnabled,
+                        onSharedStorageEnabledChange = viewModel.settings.tools.sharedStorage::set,
                         mirror = sandboxMirror,
-                        onMirrorChange = { viewModel.settings.setSandboxMirror(it) },
+                        onMirrorChange = { viewModel.settings.tools.mirror.set(it) },
                         onSnackbar = { viewModel.emitSnackbar(it) },
                     )
                 }

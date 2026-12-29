@@ -154,7 +154,6 @@ fun ChatApp(
     val providerList by viewModel.settings.providers.providerList.collectAsState()
     val displayConversations = remember(conversations, customProviders) { conversations.orEmpty().map { it.forDisplay(customProviders) } }
     val displayMessagesState = remember(messagesState, customProviders) { derivedStateOf { messagesState.value.map { it.forDisplay(customProviders) } } }
-    val webSearchApiKeys by viewModel.settings.webSearchApiKeys.collectAsState()
     val shellDevices by viewModel.settings.shell.devices.collectAsState()
     val amoledEnabled by viewModel.settings.appearance.amoledEnabled.state.collectAsState()
     val toolCallDisplayMode by viewModel.settings.appearance.toolCallDisplayMode.state.collectAsState()
@@ -237,7 +236,7 @@ fun ChatApp(
     val scrollCoordinator = rememberChatScrollCoordinator(currentConversationId, initialImePx)
     val listState = scrollCoordinator.listState
     val navigation = remember(currentConversationId) { MessageNavigation() }
-    val showRail by viewModel.settings.appearance.messageNavigation.collectAsState()
+    val showRail by viewModel.settings.appearance.messageNavigation.state.collectAsState()
     ScreenshotInitialScrollEffect(initialScrollToTop, currentConversationId, loadedMessagesConversationId, listState)
     val absoluteBottomScrollPhase = scrollCoordinator.absoluteBottomScrollPhase
     val isNearAbsoluteBottom = scrollCoordinator.isNearAbsoluteBottom
@@ -276,7 +275,7 @@ fun ChatApp(
     val composer = com.newoether.agora.ui.chat.bottombar.rememberChatComposerState(
         sandboxEnabled = { viewModel.sandboxAttachmentReady },
         isSandboxFlavor = viewModel.isSandboxFlavor,
-        attachmentMode = { if (viewModel.settings.attachmentModes.value.file) Constants.ATTACHMENT_MODE_SANDBOX_LINK
+        attachmentMode = { if (viewModel.settings.attachments.modes.value.file) Constants.ATTACHMENT_MODE_SANDBOX_LINK
             else Constants.ATTACHMENT_MODE_INLINE },
     )
     val inputFocusRequester = remember { FocusRequester() }
@@ -372,7 +371,7 @@ fun ChatApp(
         haptics = haptics,
     )
 
-    val sidebarWidthDp by viewModel.settings.sidebarWidthDp.collectAsState()
+    val sidebarWidthDp by viewModel.settings.appearance.sidebarWidthDp.state.collectAsState()
     CompositionLocalProvider(LocalAgoraHaptics provides haptics) {
     ChatDrawerHost(
         state = drawerState,

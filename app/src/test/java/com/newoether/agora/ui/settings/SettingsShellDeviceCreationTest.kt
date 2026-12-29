@@ -88,8 +88,8 @@ class SettingsShellDeviceCreationTest {
         every { settings.tools.shellConfirmEnabled.state } returns MutableStateFlow(true)
         every { shell.devices } returns devices
         every { settings.tools.sandboxEnabled.state } returns MutableStateFlow(false)
-        every { settings.sandboxSharedStorageEnabled } returns MutableStateFlow(false)
-        every { settings.sandboxMirror } returns MutableStateFlow(SandboxMirror.DEFAULT)
+        every { settings.tools.sharedStorage.state } returns MutableStateFlow(false)
+        every { settings.tools.mirror.state } returns MutableStateFlow(SandboxMirror.DEFAULT)
         every { settings.application.showDocumentationFab.state } returns MutableStateFlow(false)
         every { shell.add(any(), any(), any()) } answers {
             additions += firstArg<ShellDeviceConfig>()

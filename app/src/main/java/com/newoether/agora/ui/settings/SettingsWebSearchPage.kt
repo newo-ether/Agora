@@ -15,8 +15,6 @@ import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import com.newoether.agora.data.WebSearchKeyEditor
-import com.newoether.agora.data.webSearchKeyEditor
-import com.newoether.agora.data.setUseDeepSeekSearchKey
 import com.newoether.agora.util.Constants
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material3.*
@@ -43,9 +41,9 @@ import com.newoether.agora.ui.components.secretVisualTransformation
 fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val webSearchEnabled by viewModel.settings.webSearch.webSearchEnabled.state.collectAsState()
     val webSearchProvider by viewModel.settings.webSearch.webSearchProvider.state.collectAsState()
-    val keys by remember(viewModel.settings) { viewModel.settings.webSearchKeyEditor }.collectAsState(WebSearchKeyEditor())
+    val keys by viewModel.settings.webSearch.keyEditor.collectAsState(WebSearchKeyEditor())
     val webSearchNumResults by viewModel.settings.webSearch.webSearchNumResults.state.collectAsState()
-    val webSearchBaseUrl by viewModel.settings.webSearch.webSearchBaseUrl.state.collectAsState()
+    val webSearchBaseUrl by viewModel.settings.webSearch.baseUrl.collectAsState()
     var showProviderDialog by remember { mutableStateOf(false) }
     var editedKey by remember(webSearchProvider) { mutableStateOf<String?>(null) }
     val apiKeyText = editedKey ?: keys.separate[webSearchProvider].orEmpty()
@@ -105,7 +103,7 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         if (webSearchProvider == "deepseek") {
                             add {
                                 DeepSeekSearchKeyRow(keys.useDeepSeek, keys.hasDeepSeek) {
-                                    viewModel.settings.setUseDeepSeekSearchKey(it)
+                                    viewModel.settings.webSearch.setUseDeepSeekSearchKey(it)
                                 }
                             }
                         }
@@ -135,10 +133,11 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                 ),
                                                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurface
                                             )
-                                            var keyVisible by rememberSecretVisible()
+                                            var keyVisible by key(webSearchProvider) { rememberSecretVisible() }
                                             Box(modifier = Modifier.noOpBringIntoView().padding(top = 8.dp)) {
                                                 OutlinedTextField(
                                                     value = apiKeyText,
+                                                    enabled = keys.readable,
                                                     onValueChange = { editedKey = it; viewModel.settings.webSearch.setWebSearchApiKey(webSearchProvider, it) },
                                                     placeholder = {
                                                         Text(
@@ -178,24 +177,19 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(stringResource(R.string.web_search_searxng_url), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurface)
-                                            // Don't key on webSearchBaseUrl — that causes TextFieldState to be
-                                            // recreated every time the debounced save writes to DataStore.
-                                            val urlState = remember { TextFieldState(webSearchBaseUrl) }
-                                            // Sync external changes (e.g. import) back into the text field.
-                                            LaunchedEffect(webSearchBaseUrl) {
-                                                val cur = urlState.text.toString()
-                                                if (webSearchBaseUrl.isNotEmpty() && webSearchBaseUrl != cur) {
-                                                    urlState.edit { replace(0, length, webSearchBaseUrl) }
-                                                }
-                                            }
-                                            // Save user input with 500ms debounce.
-                                            LaunchedEffect(urlState.text) {
+                                            val search = viewModel.settings.webSearch
+                                            val address = remember(search) { WebSearchAddressDraft(webSearchBaseUrl) }
+                                            LaunchedEffect(webSearchBaseUrl) { address.accept(webSearchBaseUrl) }
+                                            LaunchedEffect(address.input.text) {
                                                 delay(500)
-                                                viewModel.settings.webSearch.webSearchBaseUrl.set(urlState.text.toString())
+                                                address.save(search::setAddress)
+                                            }
+                                            DisposableEffect(address) {
+                                                onDispose { address.save(search::setAddress) }
                                             }
                                             Box(modifier = Modifier.noOpBringIntoView().padding(top = 8.dp)) {
                                                 OutlinedTextField(
-                                                    state = urlState,
+                                                    state = address.input,
                                                     placeholder = { Text(stringResource(R.string.web_search_searxng_url_hint)) },
                                                     shape = RoundedCornerShape(16.dp),
                                                     modifier = Modifier.fillMaxWidth(),
@@ -355,4 +349,31 @@ internal fun DeepSeekSearchKeyRow(checked: Boolean, available: Boolean, onChange
         trailingContent = { Switch(checked = checked, enabled = enabled, onCheckedChange = null) },
         modifier = Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
     )
+}
+
+/** Keep the cursor and any edits typed while a previous save is still being published. */
+internal class WebSearchAddressDraft(initial: String) {
+    val input = TextFieldState(initial)
+    private var persisted = initial
+    private val pending = mutableListOf<String>()
+
+    fun save(write: (String, String) -> Unit) {
+        val expected = pending.lastOrNull() ?: persisted
+        val edited = input.text.toString()
+        if (edited == expected) return
+        pending += edited
+        write(expected, edited)
+    }
+
+    fun accept(address: String) {
+        if (address == persisted) return
+        persisted = address
+        val acknowledged = pending.indexOf(address)
+        if (acknowledged >= 0) {
+            pending.subList(0, acknowledged + 1).clear()
+        } else {
+            pending.clear()
+            if (input.text.toString() != address) input.edit { replace(0, length, address) }
+        }
+    }
 }
