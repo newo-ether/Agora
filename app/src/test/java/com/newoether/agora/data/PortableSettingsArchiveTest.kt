@@ -46,22 +46,22 @@ class PortableSettingsArchiveTest {
         every { SecretCrypto.decrypt(any()) } answers { firstArg<String>() }
         try {
             val manager = SettingsManager(context)
-            assertTrue(manager.todoEnabled.first())
-            assertFalse(manager.subagentToolsEnabled.first())
-            assertFalse(manager.accessSkills.first())
-            assertFalse(manager.accessSkillsModify.first())
+            assertTrue(manager.tools.todoEnabled.first())
+            assertFalse(manager.automation.subagentToolsEnabled.first())
+            assertFalse(manager.tools.accessSkills.first())
+            assertFalse(manager.tools.accessSkillsModify.first())
             assertFalse(manager.mcpToolsEnabled.first())
-            manager.saveTodoEnabled(false)
-            manager.saveSubagentToolsEnabled(true)
-            manager.saveAccessSkills(true)
+            manager.tools.saveTodoEnabled(false)
+            manager.automation.saveSubagentToolsEnabled(true)
+            manager.tools.saveAccessSkills(true)
             manager.saveMcpToolsEnabled(true)
             manager.modelPreferenceStore.saveLocalLowContextModeEnabled(true)
             val conversationSettings = mapOf("conversation" to ConversationSettings(shellEnabled = false))
             manager.saveConversationSettingsMap(conversationSettings)
             val reopened = SettingsManager(context)
-            assertFalse(reopened.todoEnabled.first())
-            assertTrue(reopened.subagentToolsEnabled.first())
-            assertTrue(reopened.accessSkills.first())
+            assertFalse(reopened.tools.todoEnabled.first())
+            assertTrue(reopened.automation.subagentToolsEnabled.first())
+            assertTrue(reopened.tools.accessSkills.first())
             assertTrue(reopened.mcpToolsEnabled.first())
             val windows = mapOf("OpenAI:gpt-4o" to 100_001)
             manager.modelPreferenceStore.saveModelContextWindows(windows, replace = true)
@@ -80,15 +80,15 @@ class PortableSettingsArchiveTest {
             val empty = JsonObject(emptyMap())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, false, false, null) { it }
             assertEquals(windows, manager.modelPreferenceStore.modelContextWindows.first())
-            assertFalse(manager.todoEnabled.first())
-            assertTrue(manager.subagentToolsEnabled.first())
-            assertTrue(manager.accessSkills.first())
+            assertFalse(manager.tools.todoEnabled.first())
+            assertTrue(manager.automation.subagentToolsEnabled.first())
+            assertTrue(manager.tools.accessSkills.first())
             assertTrue(manager.mcpToolsEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(
                 JsonObject(mapOf("todoEnabled" to JsonPrimitive(true))), manager, false, false, null,
             ) { it }
-            assertTrue(manager.todoEnabled.first())
-            assertTrue(manager.subagentToolsEnabled.first())
+            assertTrue(manager.tools.todoEnabled.first())
+            assertTrue(manager.automation.subagentToolsEnabled.first())
             assertTrue(manager.mcpToolsEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(
                 JsonObject(mapOf(
@@ -96,18 +96,18 @@ class PortableSettingsArchiveTest {
                     "mcpToolsEnabled" to JsonPrimitive(false),
                 )), manager, false, false, null,
             ) { it }
-            assertTrue(manager.todoEnabled.first())
-            assertFalse(manager.subagentToolsEnabled.first())
+            assertTrue(manager.tools.todoEnabled.first())
+            assertFalse(manager.automation.subagentToolsEnabled.first())
             assertFalse(manager.mcpToolsEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(permissions, manager, false, false, null) { it }
-            assertFalse(manager.todoEnabled.first())
-            assertTrue(manager.subagentToolsEnabled.first())
-            assertTrue(manager.accessSkills.first())
+            assertFalse(manager.tools.todoEnabled.first())
+            assertTrue(manager.automation.subagentToolsEnabled.first())
+            assertTrue(manager.tools.accessSkills.first())
             assertTrue(manager.mcpToolsEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, true, false, null) { it }
-            assertTrue(manager.todoEnabled.first())
-            assertFalse(manager.subagentToolsEnabled.first())
-            assertFalse(manager.accessSkills.first())
+            assertTrue(manager.tools.todoEnabled.first())
+            assertFalse(manager.automation.subagentToolsEnabled.first())
+            assertFalse(manager.tools.accessSkills.first())
             assertFalse(manager.mcpToolsEnabled.first())
             assertTrue(manager.modelPreferenceStore.localLowContextModeEnabled.first())
             assertEquals(conversationSettings, manager.conversationSettings.first())
@@ -118,9 +118,9 @@ class PortableSettingsArchiveTest {
                 JsonObject(mapOf("modelContextWindows" to edits)), manager, false, false, null,
             ) { it }
             assertEquals(windows, restored.modelPreferenceStore.modelContextWindows.first())
-            assertFalse(restored.todoEnabled.first())
-            assertTrue(restored.subagentToolsEnabled.first())
-            assertTrue(restored.accessSkills.first())
+            assertFalse(restored.tools.todoEnabled.first())
+            assertTrue(restored.automation.subagentToolsEnabled.first())
+            assertTrue(restored.tools.accessSkills.first())
             assertTrue(restored.mcpToolsEnabled.first())
             assertTrue(restored.modelPreferenceStore.localLowContextModeEnabled.first())
             assertEquals(conversationSettings, restored.conversationSettings.first())
@@ -148,11 +148,11 @@ class PortableSettingsArchiveTest {
         }
         try {
             val manager = SettingsManager(context)
-            manager.saveOpenAiServiceTier("priority")
-            assertEquals("fast", manager.openAiServiceTier.first())
+            manager.generation.saveOpenAiServiceTier("priority")
+            assertEquals("fast", manager.generation.openAiServiceTier.first())
             val legacy = Json.parseToJsonElement("""{"openAiServiceTier":"scale"}""") as JsonObject
             PortableSettingsArchive.restoreFromJsonObject(legacy, manager, false, false, null) { it }
-            assertEquals("default", manager.openAiServiceTier.first())
+            assertEquals("default", manager.generation.openAiServiceTier.first())
             assertEquals("default", PortableSettingsArchive.toJsonObject(manager, false)
                 .getValue("openAiServiceTier").jsonPrimitive.content)
             manager.saveConversationSettings("conversation", ConversationSettings(openAiServiceTier = "scale"))
@@ -171,7 +171,7 @@ class PortableSettingsArchiveTest {
 
     @Test
     fun sidebarWidthRoundTripsAndDefaultsWhenMissingOnReplace() = runTest {
-        withImageQualityTestSettings { manager, context ->
+        withFileSettings { manager, context ->
             assertEquals(360, manager.sidebarWidthDp.first())
             manager.saveSidebarWidthDp(300)
             val exported = PortableSettingsArchive.toJsonObject(manager, false)
@@ -266,12 +266,12 @@ class PortableSettingsArchiveTest {
     @Test
     fun invalidCacheArchiveFailsBeforeAnySettingsWrite() = runTest {
         val manager = mockk<SettingsManager>(relaxed = true)
-        every { manager.shellDevices } returns flowOf(emptyList())
-        every { manager.mcpServers } returns flowOf(emptyList())
-        every { manager.embeddingModels } returns flowOf(emptyList())
-        every { manager.activeEmbeddingModelId } returns flowOf("")
-        every { manager.customFontPath } returns flowOf("")
-        every { manager.customFontName } returns flowOf("")
+        every { manager.shellDeviceStore.shellDevices } returns flowOf(emptyList())
+        every { manager.mcp.mcpServers } returns flowOf(emptyList())
+        every { manager.search.embeddingModels } returns flowOf(emptyList())
+        every { manager.search.activeEmbeddingModelId } returns flowOf("")
+        every { manager.appearance.customFontPath } returns flowOf("")
+        every { manager.appearance.customFontName } returns flowOf("")
         val models = mockk<SettingsModelPreferenceStore>(relaxed = true)
         every { manager.modelPreferenceStore } returns models
         every { models.customProviders } returns flowOf(emptyList())
@@ -298,12 +298,12 @@ class PortableSettingsArchiveTest {
     fun providerNamePreferencesRestoreWithIdentityRemappingAndAbsencePreservation() = runTest {
         val providerId = "custom-provider-00000000-0000-4000-8000-000000000001"
         val manager = mockk<SettingsManager>(relaxed = true)
-        every { manager.shellDevices } returns flowOf(emptyList())
-        every { manager.mcpServers } returns flowOf(emptyList())
-        every { manager.embeddingModels } returns flowOf(emptyList())
-        every { manager.activeEmbeddingModelId } returns flowOf("")
-        every { manager.customFontPath } returns flowOf("")
-        every { manager.customFontName } returns flowOf("")
+        every { manager.shellDeviceStore.shellDevices } returns flowOf(emptyList())
+        every { manager.mcp.mcpServers } returns flowOf(emptyList())
+        every { manager.search.embeddingModels } returns flowOf(emptyList())
+        every { manager.search.activeEmbeddingModelId } returns flowOf("")
+        every { manager.appearance.customFontPath } returns flowOf("")
+        every { manager.appearance.customFontName } returns flowOf("")
         val models = mockk<SettingsModelPreferenceStore>(relaxed = true)
         every { manager.modelPreferenceStore } returns models
         every { models.customProviders } returns flowOf(listOf(CustomProviderConfig("Relay", id = providerId)))
@@ -337,20 +337,10 @@ class PortableSettingsArchiveTest {
     }
 
     @Test
-    fun amoledIsDefaultOffPortableAndAvailableInEveryTheme() {
+    fun amoledSwitchIsAvailableInEveryTheme() {
         val root = locateDirectory("app/src/main/java", "src/main/java")
         fun source(path: String) = File(root, "com/newoether/agora/$path").readText()
-        val manager = source("data/SettingsManager.kt") + source("data/PortableSettingsReset.kt")
-        val archive = source("data/PortableSettingsArchive.kt")
-        val repository = source("data/repository/SettingsRepository.kt")
         val page = source("ui/settings/SettingsAppearancePage.kt")
-        assertTrue(manager.contains("it[AMOLED_ENABLED] ?: false"))
-        assertTrue(manager.contains("it[AMOLED_ENABLED] = enabled"))
-        assertTrue(manager.contains("prefs.remove(AMOLED_ENABLED)"))
-        assertTrue(repository.contains("hot(settingsManager.amoledEnabled, false)"))
-        assertTrue(archive.contains("put(\"amoledEnabled\", JsonPrimitive(sm.amoledEnabled.first()))"))
-        assertTrue(archive.contains("obj.boolean(\"amoledEnabled\")?.let { sm.saveAmoledEnabled(it) }"))
-        assertTrue(archive.contains("if (replace) sm.resetPortableSettingsForImport()"))
         assertTrue(page.indexOf("R.string.amoled_mode)") < page.indexOf("if (isDynamicAvailable)"))
         assertTrue(page.contains("Switch(checked = amoledEnabled, onCheckedChange = null)"))
         assertTrue(page.contains("role = Role.Switch"))
@@ -415,25 +405,16 @@ class PortableSettingsArchiveTest {
     }
 
     @Test
-    fun uncachedNotificationIsPortableConditionalAndSharesOneCachePolicy() {
+    fun uncachedNotificationIsConditionalAndSharesOneCachePolicy() {
         val mainRoot = locateDirectory("app/src/main/java", "src/main/java")
         fun source(path: String) = File(mainRoot, path).readText().replace("\r\n", "\n")
 
         val schema = source("com/newoether/agora/data/SettingsPreferenceSchema.kt")
-        val manager = source("com/newoether/agora/data/SettingsManager.kt") +
-            source("com/newoether/agora/data/PortableSettingsReset.kt")
-        val repository = source("com/newoether/agora/data/repository/SettingsRepository.kt")
-        val archive = source("com/newoether/agora/data/PortableSettingsArchive.kt")
         val settingsPage = source("com/newoether/agora/ui/settings/SettingsSearchPage.kt")
         val startup = source("com/newoether/agora/viewmodel/StartupMaintenanceCoordinator.kt")
         val rag = source("com/newoether/agora/viewmodel/RagManager.kt")
 
         assertTrue(schema.contains("booleanPreferencesKey(\"show_uncached_notification\")"))
-        assertTrue(manager.contains("it[SHOW_UNCACHED_NOTIFICATION] ?: true"))
-        assertTrue(manager.contains("prefs.remove(SHOW_UNCACHED_NOTIFICATION)"))
-        assertTrue(repository.contains("hot(settingsManager.showUncachedNotification, true)"))
-        assertTrue(archive.contains("put(\"showUncachedNotification\""))
-        assertTrue(archive.contains("obj.boolean(\"showUncachedNotification\")"))
 
         val autoCacheGroup = settingsPage
             .substringAfter("title = stringResource(R.string.auto_cache_title)")

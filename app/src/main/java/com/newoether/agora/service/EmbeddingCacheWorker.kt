@@ -121,7 +121,7 @@ class EmbeddingCacheWorker(
         sliceExpired: () -> Boolean = { false },
         continueWork: (suspend () -> Unit)? = null,
     ): Result {
-        val model = settingsManager.embeddingModels.first().find { it.id == modelId }
+        val model = settingsManager.search.embeddingModels.first().find { it.id == modelId }
             ?: return Result.success()
         val semanticDao = database.semanticIndexDao()
 

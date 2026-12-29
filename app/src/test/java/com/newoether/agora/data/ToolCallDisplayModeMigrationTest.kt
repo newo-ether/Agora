@@ -25,46 +25,46 @@ import org.junit.Test
 class ToolCallDisplayModeMigrationTest {
     @Test fun legacyStorageMigratesBeforePublicationAndSurvivesReopen() = runTest {
         withSettings { manager, reopen ->
-            manager.saveThinkingSegmentDisplayMode(ThinkingSegmentDisplayModes.BOTTOM_SHEET)
-            manager.saveContextCompactEnabled(false)
-            manager.saveContextCompactPrompt("Keep this summary instruction")
-            manager.saveContextCompactRetainCount(7)
+            manager.appearance.saveThinkingSegmentDisplayMode(ThinkingSegmentDisplayModes.BOTTOM_SHEET)
+            manager.compaction.saveContextCompactEnabled(false)
+            manager.compaction.saveContextCompactPrompt("Keep this summary instruction")
+            manager.compaction.saveContextCompactRetainCount(7)
             manager.contextStoreForTest().edit { it[TOOL_CALL_DISPLAY_MODE] = "compact" }
             val migrated = reopen()
-            assertEquals(ToolCallDisplayModes.GROUPED_TIMELINE, migrated.toolCallDisplayMode.first())
+            assertEquals(ToolCallDisplayModes.GROUPED_TIMELINE, migrated.appearance.toolCallDisplayMode.first())
             assertEquals(ToolCallDisplayModes.GROUPED_TIMELINE,
                 migrated.contextStoreForTest().data.first()[TOOL_CALL_DISPLAY_MODE])
-            assertEquals(ThinkingSegmentDisplayModes.BOTTOM_SHEET, migrated.thinkingSegmentDisplayMode.first())
-            assertFalse(migrated.contextCompactEnabled.first())
-            assertEquals("Keep this summary instruction", migrated.contextCompactPrompt.first())
-            assertEquals(7, migrated.contextCompactRetainCount.first())
+            assertEquals(ThinkingSegmentDisplayModes.BOTTOM_SHEET, migrated.appearance.thinkingSegmentDisplayMode.first())
+            assertFalse(migrated.compaction.contextCompactEnabled.first())
+            assertEquals("Keep this summary instruction", migrated.compaction.contextCompactPrompt.first())
+            assertEquals(7, migrated.compaction.contextCompactRetainCount.first())
             val preferences = migrated.contextStoreForTest().data.first()
             assertFalse(toolCallDisplayModeMigration.shouldMigrate(preferences))
             assertEquals(preferences, toolCallDisplayModeMigration.migrate(preferences))
-            assertEquals(ToolCallDisplayModes.GROUPED_TIMELINE, reopen().toolCallDisplayMode.first())
+            assertEquals(ToolCallDisplayModes.GROUPED_TIMELINE, reopen().appearance.toolCallDisplayMode.first())
         }
     }
 
     @Test fun archiveMergeReplaceAndExportUseOnlyCurrentValues() = runTest {
         withSettings { manager, _ ->
             for (replace in listOf(false, true)) {
-                manager.saveToolCallDisplayMode(ToolCallDisplayModes.TIMELINE)
+                manager.appearance.saveToolCallDisplayMode(ToolCallDisplayModes.TIMELINE)
                 restore(manager, """{"toolCallDisplayMode":"compact"}""", replace)
-                assertEquals(ToolCallDisplayModes.GROUPED_TIMELINE, manager.toolCallDisplayMode.first())
+                assertEquals(ToolCallDisplayModes.GROUPED_TIMELINE, manager.appearance.toolCallDisplayMode.first())
                 assertEquals(ToolCallDisplayModes.GROUPED_TIMELINE,
                     manager.contextStoreForTest().data.first()[TOOL_CALL_DISPLAY_MODE])
                 val exported = PortableSettingsArchive.toJsonObject(manager, false)
                 assertEquals(ToolCallDisplayModes.GROUPED_TIMELINE,
                     exported.getValue("toolCallDisplayMode").jsonPrimitive.content)
             }
-            manager.saveToolCallDisplayMode(ToolCallDisplayModes.TIMELINE)
+            manager.appearance.saveToolCallDisplayMode(ToolCallDisplayModes.TIMELINE)
             restore(manager, "{}", false)
-            assertEquals(ToolCallDisplayModes.TIMELINE, manager.toolCallDisplayMode.first())
+            assertEquals(ToolCallDisplayModes.TIMELINE, manager.appearance.toolCallDisplayMode.first())
             restore(manager, "{}", true)
-            assertEquals(ToolCallDisplayModes.DEFAULT, manager.toolCallDisplayMode.first())
+            assertEquals(ToolCallDisplayModes.DEFAULT, manager.appearance.toolCallDisplayMode.first())
             for (mode in listOf(ToolCallDisplayModes.TIMELINE, ToolCallDisplayModes.GROUPED_TIMELINE)) {
                 restore(manager, """{"toolCallDisplayMode":"$mode"}""", false)
-                assertEquals(mode, manager.toolCallDisplayMode.first())
+                assertEquals(mode, manager.appearance.toolCallDisplayMode.first())
                 val preferences = manager.contextStoreForTest().data.first()
                 assertFalse(toolCallDisplayModeMigration.shouldMigrate(preferences))
                 assertEquals(preferences, toolCallDisplayModeMigration.migrate(preferences))

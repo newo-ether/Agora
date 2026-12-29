@@ -42,63 +42,63 @@ class EmbeddingSettingsArchiveTest {
     @Test
     fun mergeWithoutActiveFieldKeepsSurvivingRemoteSelection() = runTest {
         withSettings { manager ->
-            manager.saveEmbeddingModels(listOf(local, remote))
-            manager.setActiveEmbeddingModelId(remote.id)
+            manager.search.saveEmbeddingModels(listOf(local, remote))
+            manager.search.setActiveEmbeddingModelId(remote.id)
             restore(manager, archive(), replace = false)
-            assertEquals(remote.id, manager.activeEmbeddingModelId.first())
-            assertEquals(listOf(local, remote, incoming), manager.embeddingModels.first())
+            assertEquals(remote.id, manager.search.activeEmbeddingModelId.first())
+            assertEquals(listOf(local, remote, incoming), manager.search.embeddingModels.first())
             restore(manager, archive("activeRemoteEmbeddingModelId" to JsonPrimitive(incoming.id)), false)
-            assertEquals(incoming.id, manager.activeEmbeddingModelId.first())
+            assertEquals(incoming.id, manager.search.activeEmbeddingModelId.first())
             restore(manager, archive("activeRemoteEmbeddingModelId" to JsonNull), false)
-            assertEquals("", manager.activeEmbeddingModelId.first())
+            assertEquals("", manager.search.activeEmbeddingModelId.first())
         }
     }
 
     @Test
     fun mergeAppliesActiveOnlyFieldsWithoutReplacingTheModelList() = runTest {
         withSettings { manager ->
-            manager.saveEmbeddingModels(listOf(local, remote))
-            manager.setActiveEmbeddingModelId(local.id)
+            manager.search.saveEmbeddingModels(listOf(local, remote))
+            manager.search.setActiveEmbeddingModelId(local.id)
             restore(manager, JsonObject(mapOf("activeRemoteEmbeddingModelId" to JsonPrimitive(remote.id))), false)
-            assertEquals(remote.id, manager.activeEmbeddingModelId.first())
+            assertEquals(remote.id, manager.search.activeEmbeddingModelId.first())
             restore(manager, JsonObject(mapOf("activeRemoteEmbeddingModelId" to JsonNull)), false)
-            assertEquals("", manager.activeEmbeddingModelId.first())
+            assertEquals("", manager.search.activeEmbeddingModelId.first())
             restore(manager, JsonObject(mapOf("activeEmbeddingModelId" to JsonPrimitive(remote.id))), false)
-            assertEquals(remote.id, manager.activeEmbeddingModelId.first())
-            assertEquals(listOf(local, remote), manager.embeddingModels.first())
+            assertEquals(remote.id, manager.search.activeEmbeddingModelId.first())
+            assertEquals(listOf(local, remote), manager.search.embeddingModels.first())
         }
     }
 
     @Test
     fun explicitAndLegacyActiveReferencesSelectOnlySurvivingRemoteModels() = runTest {
         withSettings { manager ->
-            manager.saveEmbeddingModels(listOf(local, remote))
-            manager.setActiveEmbeddingModelId(remote.id)
+            manager.search.saveEmbeddingModels(listOf(local, remote))
+            manager.search.setActiveEmbeddingModelId(remote.id)
             restore(manager, archive("activeEmbeddingModelId" to JsonPrimitive(incoming.id)), false)
-            assertEquals(incoming.id, manager.activeEmbeddingModelId.first())
+            assertEquals(incoming.id, manager.search.activeEmbeddingModelId.first())
             restore(manager, archive("activeRemoteEmbeddingModelId" to JsonPrimitive("missing")), false)
-            assertEquals("", manager.activeEmbeddingModelId.first())
+            assertEquals("", manager.search.activeEmbeddingModelId.first())
             restore(manager, archive("activeEmbeddingModelId" to JsonPrimitive(local.id)), false)
-            assertEquals("", manager.activeEmbeddingModelId.first())
+            assertEquals("", manager.search.activeEmbeddingModelId.first())
         }
     }
 
     @Test
     fun replaceWithoutActiveReferenceClearsRemoteSelectionButPreservesLocalRecords() = runTest {
         withSettings { manager ->
-            manager.saveEmbeddingModels(listOf(local, remote))
-            manager.setActiveEmbeddingModelId(remote.id)
+            manager.search.saveEmbeddingModels(listOf(local, remote))
+            manager.search.setActiveEmbeddingModelId(remote.id)
             restore(manager, archive(), replace = true)
-            assertEquals("", manager.activeEmbeddingModelId.first())
-            assertEquals(listOf(local, incoming), manager.embeddingModels.first())
+            assertEquals("", manager.search.activeEmbeddingModelId.first())
+            assertEquals(listOf(local, incoming), manager.search.embeddingModels.first())
         }
     }
 
     @Test
     fun replaceSelectsImportedRemoteButDoesNotTrustStructuralCredentialsOrPaths() = runTest {
         withSettings { manager ->
-            manager.saveEmbeddingModels(listOf(local, remote))
-            manager.setActiveEmbeddingModelId(local.id)
+            manager.search.saveEmbeddingModels(listOf(local, remote))
+            manager.search.setActiveEmbeddingModelId(local.id)
             val imported = remote.copy(name = "Updated", remoteModelName = "new-model",
                 remoteApiKey = "archive-secret", localFilePath = "/archive/hostile.gguf")
             val archive = JsonObject(mapOf(
@@ -106,32 +106,32 @@ class EmbeddingSettingsArchiveTest {
                 "activeRemoteEmbeddingModelId" to JsonPrimitive(remote.id),
             ))
             restore(manager, archive, replace = true)
-            assertEquals(remote.id, manager.activeEmbeddingModelId.first())
+            assertEquals(remote.id, manager.search.activeEmbeddingModelId.first())
             assertEquals(listOf(local, imported.copy(remoteApiKey = remote.remoteApiKey, localFilePath = "")),
-                manager.embeddingModels.first())
+                manager.search.embeddingModels.first())
         }
     }
 
     @Test
     fun localActiveSelectionSurvivesMergeReplaceAndExplicitRemoteClear() = runTest {
         withSettings { manager ->
-            manager.saveEmbeddingModels(listOf(local, remote))
-            manager.setActiveEmbeddingModelId(local.id)
+            manager.search.saveEmbeddingModels(listOf(local, remote))
+            manager.search.setActiveEmbeddingModelId(local.id)
             restore(manager, archive(), replace = false)
-            assertEquals(local.id, manager.activeEmbeddingModelId.first())
+            assertEquals(local.id, manager.search.activeEmbeddingModelId.first())
             restore(manager, archive(), replace = true)
-            assertEquals(local.id, manager.activeEmbeddingModelId.first())
+            assertEquals(local.id, manager.search.activeEmbeddingModelId.first())
             restore(manager, archive("activeRemoteEmbeddingModelId" to JsonNull), true)
-            assertEquals(local.id, manager.activeEmbeddingModelId.first())
-            assertTrue(manager.embeddingModels.first().contains(local))
+            assertEquals(local.id, manager.search.activeEmbeddingModelId.first())
+            assertTrue(manager.search.embeddingModels.first().contains(local))
         }
     }
 
     @Test
     fun structuralExportExcludesLocalPathsSecretsAndConversationMetadata() = runTest {
         withSettings { manager ->
-            manager.saveEmbeddingModels(listOf(local, remote.copy(localFilePath = "/device/stale.gguf")))
-            manager.setActiveEmbeddingModelId(local.id)
+            manager.search.saveEmbeddingModels(listOf(local, remote.copy(localFilePath = "/device/stale.gguf")))
+            manager.search.setActiveEmbeddingModelId(local.id)
             val exported = PortableSettingsArchive.toJsonObject(manager, false)
             assertEquals(JsonNull, exported["activeRemoteEmbeddingModelId"])
             val models = json.decodeFromJsonElement<List<EmbeddingModelConfig>>(

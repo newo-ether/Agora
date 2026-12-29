@@ -50,139 +50,139 @@ internal object PortableSettingsArchive {
         putEncoded("modelAliases", sm.modelPreferenceStore.modelAliases.first())
         putEncoded("modelProviderNames", sm.modelPreferenceStore.modelProviderNames.first())
         putEncoded("modelContextWindows", sm.modelPreferenceStore.modelContextWindows.first())
-        put("contextTokenBudget", JsonPrimitive(sm.maxContextWindow.first()))
-        put("visualizeContextRollout", JsonPrimitive(sm.visualizeContextRollout.first()))
-        put("contextCompactEnabled", JsonPrimitive(sm.contextCompactEnabled.first()))
-        putNullableString("contextCompactModel", sm.contextCompactModel.first())
-        put("contextCompactPrompt", JsonPrimitive(sm.contextCompactPrompt.first()))
-        put("contextCompactRetainCount", JsonPrimitive(sm.contextCompactRetainCount.first()))
+        put("contextTokenBudget", JsonPrimitive(sm.generation.maxContextWindow.first()))
+        put("visualizeContextRollout", JsonPrimitive(sm.generation.visualizeContextRollout.first()))
+        put("contextCompactEnabled", JsonPrimitive(sm.compaction.contextCompactEnabled.first()))
+        putNullableString("contextCompactModel", sm.compaction.contextCompactModel.first())
+        put("contextCompactPrompt", JsonPrimitive(sm.compaction.contextCompactPrompt.first()))
+        put("contextCompactRetainCount", JsonPrimitive(sm.compaction.contextCompactRetainCount.first()))
         put(
             "contextCompactPreserveSystemPrompt",
-            JsonPrimitive(sm.contextCompactPreserveSystemPrompt.first()),
+            JsonPrimitive(sm.compaction.contextCompactPreserveSystemPrompt.first()),
         )
-        put("contextCompactThresholdPercent", JsonPrimitive(sm.contextCompactThresholdPercent.first()))
-        put("codeExecutionEnabled", JsonPrimitive(sm.codeExecutionEnabled.first()))
-        put("googleSearchEnabled", JsonPrimitive(sm.googleSearchEnabled.first()))
-        put("thinkingEnabled", JsonPrimitive(sm.thinkingEnabled.first()))
-        put("thinkingLevel", JsonPrimitive(sm.thinkingLevel.first()))
-        put("thinkingBudgetEnabled", JsonPrimitive(sm.thinkingBudgetEnabled.first()))
-        put("thinkingBudgetTokens", JsonPrimitive(sm.thinkingBudgetTokens.first()))
-        put("openAiServiceTierEnabled", JsonPrimitive(sm.openAiServiceTierEnabled.first()))
-        put("openAiServiceTier", JsonPrimitive(sm.openAiServiceTier.first()))
-        put("openAiResponsesApiEnabled", JsonPrimitive(sm.openAiResponsesApiEnabled.first()))
+        put("contextCompactThresholdPercent", JsonPrimitive(sm.compaction.contextCompactThresholdPercent.first()))
+        put("codeExecutionEnabled", JsonPrimitive(sm.generation.codeExecutionEnabled.first()))
+        put("googleSearchEnabled", JsonPrimitive(sm.generation.googleSearchEnabled.first()))
+        put("thinkingEnabled", JsonPrimitive(sm.generation.thinkingEnabled.first()))
+        put("thinkingLevel", JsonPrimitive(sm.generation.thinkingLevel.first()))
+        put("thinkingBudgetEnabled", JsonPrimitive(sm.generation.thinkingBudgetEnabled.first()))
+        put("thinkingBudgetTokens", JsonPrimitive(sm.generation.thinkingBudgetTokens.first()))
+        put("openAiServiceTierEnabled", JsonPrimitive(sm.generation.openAiServiceTierEnabled.first()))
+        put("openAiServiceTier", JsonPrimitive(sm.generation.openAiServiceTier.first()))
+        put("openAiResponsesApiEnabled", JsonPrimitive(sm.generation.openAiResponsesApiEnabled.first()))
         put("anthropicCacheEnabled", JsonPrimitive(sm.modelPreferenceStore.anthropicCacheEnabled.first()))
         put("anthropicCacheTtl", JsonPrimitive(sm.modelPreferenceStore.anthropicCacheTtl.first()))
         putEncoded("providerBaseUrls", sm.modelPreferenceStore.providerBaseUrls.first())
-        put("titleGenerationEnabled", JsonPrimitive(sm.titleGenerationEnabled.first()))
-        putNullableString("titleGenerationModel", sm.titleGenerationModel.first())
-        put("titleGenerationPrompt", JsonPrimitive(sm.titleGenerationPrompt.first()))
+        put("titleGenerationEnabled", JsonPrimitive(sm.titles.titleGenerationEnabled.first()))
+        putNullableString("titleGenerationModel", sm.titles.titleGenerationModel.first())
+        put("titleGenerationPrompt", JsonPrimitive(sm.titles.titleGenerationPrompt.first()))
         put(
             "titleGenerationNotificationsEnabled",
-            JsonPrimitive(sm.titleGenerationNotificationsEnabled.first()),
+            JsonPrimitive(sm.titles.titleGenerationNotificationsEnabled.first()),
         )
-        put("accessPastConversations", JsonPrimitive(sm.accessPastConversations.first()))
-        put("accessSavedMemories", JsonPrimitive(sm.accessSavedMemories.first()))
-        put("accessActiveMemory", JsonPrimitive(sm.accessActiveMemory.first()))
-        put("accessSkills", JsonPrimitive(sm.accessSkills.first()))
-        put("ragSearchEnabled", JsonPrimitive(sm.ragSearchEnabled.first()))
-        put("modelSearchMethod", JsonPrimitive(sm.modelSearchMethod.first()))
-        put("manualSearchMethod", JsonPrimitive(sm.manualSearchMethod.first()))
+        put("accessPastConversations", JsonPrimitive(sm.tools.accessPastConversations.first()))
+        put("accessSavedMemories", JsonPrimitive(sm.tools.accessSavedMemories.first()))
+        put("accessActiveMemory", JsonPrimitive(sm.tools.accessActiveMemory.first()))
+        put("accessSkills", JsonPrimitive(sm.tools.accessSkills.first()))
+        put("ragSearchEnabled", JsonPrimitive(sm.search.ragSearchEnabled.first()))
+        put("modelSearchMethod", JsonPrimitive(sm.search.modelSearchMethod.first()))
+        put("manualSearchMethod", JsonPrimitive(sm.search.manualSearchMethod.first()))
 
-        val remoteEmbeddingModels = sm.embeddingModels.first()
+        val remoteEmbeddingModels = sm.search.embeddingModels.first()
             .mapNotNull(EmbeddingModelConfig::asPortableRemoteConfig)
         putEncoded("remoteEmbeddingModels", remoteEmbeddingModels)
-        val activeEmbeddingId = sm.activeEmbeddingModelId.first()
+        val activeEmbeddingId = sm.search.activeEmbeddingModelId.first()
             .takeIf { activeId -> remoteEmbeddingModels.any { it.id == activeId } }
         putNullableString("activeRemoteEmbeddingModelId", activeEmbeddingId)
 
-        put("appLanguage", JsonPrimitive(sm.appLanguage.first()))
-        put("webSearchEnabled", JsonPrimitive(sm.webSearchEnabled.first()))
-        put("webSearchProvider", JsonPrimitive(sm.webSearchProvider.first()))
-        put("webSearchNumResults", JsonPrimitive(sm.webSearchNumResults.first()))
-        put("webSearchBaseUrl", JsonPrimitive(sm.webSearchBaseUrl.first()))
+        put("appLanguage", JsonPrimitive(sm.application.appLanguage.first()))
+        put("webSearchEnabled", JsonPrimitive(sm.webSearch.webSearchEnabled.first()))
+        put("webSearchProvider", JsonPrimitive(sm.webSearch.webSearchProvider.first()))
+        put("webSearchNumResults", JsonPrimitive(sm.webSearch.webSearchNumResults.first()))
+        put("webSearchBaseUrl", JsonPrimitive(sm.webSearch.webSearchBaseUrl.first()))
         val imageQuality = sm.imageQuality.settings.first()
         put("imageQualityMode", JsonPrimitive(imageQuality.mode))
         put("imageQualityMaxLongEdge", JsonPrimitive(imageQuality.customMaxLongEdge))
         put("imageQualityJpegQuality", JsonPrimitive(imageQuality.customJpegQuality))
         SpeechRecognitionPortableSettings.export(sm.speechRecognition).forEach { (key, value) -> put(key, value) }
         TextToSpeechPortableSettings.export(sm.textToSpeech).forEach { (key, value) -> put(key, value) }
-        put("imageGenEnabled", JsonPrimitive(sm.imageGenEnabled.first()))
-        putNullableString("imageGenModel", sm.imageGenModel.first())
-        put("imageGenSize", JsonPrimitive(sm.imageGenSize.first()))
-        put("searchContextWindow", JsonPrimitive(sm.searchContextWindow.first()))
-        put("searchMatchLimit", JsonPrimitive(sm.searchMatchLimit.first()))
-        put("ragThreshold", JsonPrimitive(sm.ragThreshold.first()))
-        put("autoCacheEnabled", JsonPrimitive(sm.autoCacheEnabled.first()))
-        put("showUncachedNotification", JsonPrimitive(sm.showUncachedNotification.first()))
-        put("autoUpdateCheck", JsonPrimitive(sm.autoUpdateCheck.first()))
+        put("imageGenEnabled", JsonPrimitive(sm.images.imageGenEnabled.first()))
+        putNullableString("imageGenModel", sm.images.imageGenModel.first())
+        put("imageGenSize", JsonPrimitive(sm.images.imageGenSize.first()))
+        put("searchContextWindow", JsonPrimitive(sm.search.searchContextWindow.first()))
+        put("searchMatchLimit", JsonPrimitive(sm.search.searchMatchLimit.first()))
+        put("ragThreshold", JsonPrimitive(sm.search.ragThreshold.first()))
+        put("autoCacheEnabled", JsonPrimitive(sm.application.autoCacheEnabled.first()))
+        put("showUncachedNotification", JsonPrimitive(sm.application.showUncachedNotification.first()))
+        put("autoUpdateCheck", JsonPrimitive(sm.application.autoUpdateCheck.first()))
 
-        put("imageTranscriptionEnabled", JsonPrimitive(sm.imageTranscriptionEnabled.first()))
+        put("imageTranscriptionEnabled", JsonPrimitive(sm.images.imageTranscriptionEnabled.first()))
         putEncoded(
             "imageTranscriptionEnabledModels",
-            sm.imageTranscriptionEnabledModels.first(),
+            sm.images.imageTranscriptionEnabledModels.first(),
         )
-        putNullableString("imageTranscriptionModel", sm.imageTranscriptionModel.first())
-        put("imageTranscriptionBatchSize", JsonPrimitive(sm.imageTranscriptionBatchSize.first()))
-        put("imageTranscriptionPrompt", JsonPrimitive(sm.imageTranscriptionPrompt.first()))
+        putNullableString("imageTranscriptionModel", sm.images.imageTranscriptionModel.first())
+        put("imageTranscriptionBatchSize", JsonPrimitive(sm.images.imageTranscriptionBatchSize.first()))
+        put("imageTranscriptionPrompt", JsonPrimitive(sm.images.imageTranscriptionPrompt.first()))
 
-        put("shellEnabled", JsonPrimitive(sm.shellEnabled.first()))
-        put("shellConfirmEnabled", JsonPrimitive(sm.shellConfirmEnabled.first()))
-        put("askUserEnabled", JsonPrimitive(sm.askUserEnabled.first()))
-        put("askUserTimeoutMinutes", JsonPrimitive(sm.askUserTimeoutMinutes.first()))
-        put("todoEnabled", JsonPrimitive(sm.todoEnabled.first()))
+        put("shellEnabled", JsonPrimitive(sm.tools.shellEnabled.first()))
+        put("shellConfirmEnabled", JsonPrimitive(sm.tools.shellConfirmEnabled.first()))
+        put("askUserEnabled", JsonPrimitive(sm.tools.askUserEnabled.first()))
+        put("askUserTimeoutMinutes", JsonPrimitive(sm.tools.askUserTimeoutMinutes.first()))
+        put("todoEnabled", JsonPrimitive(sm.tools.todoEnabled.first()))
         put("goalEnabled", JsonPrimitive(sm.plan.goalEnabled.first()))
         put("planAfterCompact", JsonPrimitive(sm.plan.planAfterCompact.first()))
-        put("subagentToolsEnabled", JsonPrimitive(sm.subagentToolsEnabled.first()))
-        put("subagentDeleteEnabled", JsonPrimitive(sm.subagentDeleteEnabled.first()))
-        val subagentMaxTotal = sm.subagentMaxTotal.first()
+        put("subagentToolsEnabled", JsonPrimitive(sm.automation.subagentToolsEnabled.first()))
+        put("subagentDeleteEnabled", JsonPrimitive(sm.automation.subagentDeleteEnabled.first()))
+        val subagentMaxTotal = sm.automation.subagentMaxTotal.first()
         put("subagentMaxTotal", JsonPrimitive(subagentMaxTotal))
         put(
             "subagentMaxConcurrent",
-            JsonPrimitive(normalizeSubagentMaxConcurrent(sm.subagentMaxConcurrent.first(), subagentMaxTotal)),
+            JsonPrimitive(normalizeSubagentMaxConcurrent(sm.automation.subagentMaxConcurrent.first(), subagentMaxTotal)),
         )
-        put("subagentCapsuleDisplayMode", JsonPrimitive(sm.subagentCapsuleDisplayMode.first()))
+        put("subagentCapsuleDisplayMode", JsonPrimitive(sm.appearance.subagentCapsuleDisplayMode.first()))
         putEncoded("subagentEnabledModels", sm.modelPreferenceStore.subagentEnabledModels.first())
         putNullableString("subagentRecommendedModel", sm.modelPreferenceStore.subagentRecommendedModel.first())
-        putEncoded("shellDevices", sm.shellDevices.first().map(ShellDeviceConfig::withoutSecrets))
-        put("automationToolsEnabled", JsonPrimitive(sm.automationToolsEnabled.first()))
-        put("exactExecutionEnabled", JsonPrimitive(sm.exactExecutionEnabled.first()))
-        put("automationWakeLockEnabled", JsonPrimitive(sm.automationWakeLockEnabled.first()))
+        putEncoded("shellDevices", sm.shellDeviceStore.shellDevices.first().map(ShellDeviceConfig::withoutSecrets))
+        put("automationToolsEnabled", JsonPrimitive(sm.automation.automationToolsEnabled.first()))
+        put("exactExecutionEnabled", JsonPrimitive(sm.automation.exactExecutionEnabled.first()))
+        put("automationWakeLockEnabled", JsonPrimitive(sm.automation.automationWakeLockEnabled.first()))
         putEncoded("customProviders", sm.modelPreferenceStore.customProviders.first())
         putEncoded("providerList", sm.providerListStore.providerList.first())
         putEncoded("hiddenProviderModels", sm.providerListStore.hiddenProviderModels.first())
         put("mcpToolsEnabled", JsonPrimitive(sm.mcpToolsEnabled.first()))
-        putEncoded("mcpServers", sm.mcpServers.first().map(McpServerConfig::withoutSecrets))
+        putEncoded("mcpServers", sm.mcp.mcpServers.first().map(McpServerConfig::withoutSecrets))
 
-        put("proxyEnabled", JsonPrimitive(sm.proxyEnabled.first()))
-        put("proxyType", JsonPrimitive(sm.proxyType.first()))
-        put("proxyHost", JsonPrimitive(sm.proxyHost.first()))
-        put("proxyPort", JsonPrimitive(sm.proxyPort.first()))
-        put("proxyUsername", JsonPrimitive(sm.proxyUsername.first()))
-        put("proxyBypass", JsonPrimitive(sm.proxyBypass.first()))
+        put("proxyEnabled", JsonPrimitive(sm.proxy.proxyEnabled.first()))
+        put("proxyType", JsonPrimitive(sm.proxy.proxyType.first()))
+        put("proxyHost", JsonPrimitive(sm.proxy.proxyHost.first()))
+        put("proxyPort", JsonPrimitive(sm.proxy.proxyPort.first()))
+        put("proxyUsername", JsonPrimitive(sm.proxy.proxyUsername.first()))
+        put("proxyBypass", JsonPrimitive(sm.proxy.proxyBypass.first()))
 
-        put("showDocumentationFab", JsonPrimitive(sm.showDocumentationFab.first()))
-        put("themeMode", JsonPrimitive(sm.themeMode.first()))
-        put("amoledEnabled", JsonPrimitive(sm.amoledEnabled.first()))
-        put("colorScheme", JsonPrimitive(sm.colorScheme.first()))
-        put("dynamicColor", JsonPrimitive(sm.dynamicColor.first()))
-        put("blurEffectsEnabled", JsonPrimitive(sm.blurEffectsEnabled.first()))
-        put("reduceMotion", JsonPrimitive(sm.reduceMotion.first()))
-        put("messageNavigation", JsonPrimitive(sm.messageNavigation.first()))
-        put("stickToBottom", JsonPrimitive(sm.stickToBottom.first()))
-        put("parseInlineDollarMath", JsonPrimitive(sm.parseInlineDollarMath.first()))
-        put("autoWrapCodeBlocks", JsonPrimitive(sm.autoWrapCodeBlocks.first()))
+        put("showDocumentationFab", JsonPrimitive(sm.application.showDocumentationFab.first()))
+        put("themeMode", JsonPrimitive(sm.appearance.themeMode.first()))
+        put("amoledEnabled", JsonPrimitive(sm.appearance.amoledEnabled.first()))
+        put("colorScheme", JsonPrimitive(sm.appearance.colorScheme.first()))
+        put("dynamicColor", JsonPrimitive(sm.appearance.dynamicColor.first()))
+        put("blurEffectsEnabled", JsonPrimitive(sm.appearance.blurEffectsEnabled.first()))
+        put("reduceMotion", JsonPrimitive(sm.appearance.reduceMotion.first()))
+        put("messageNavigation", JsonPrimitive(sm.appearance.messageNavigation.first()))
+        put("stickToBottom", JsonPrimitive(sm.appearance.stickToBottom.first()))
+        put("parseInlineDollarMath", JsonPrimitive(sm.appearance.parseInlineDollarMath.first()))
+        put("autoWrapCodeBlocks", JsonPrimitive(sm.appearance.autoWrapCodeBlocks.first()))
         put("uiFontScalePercent", JsonPrimitive(sm.uiFontScalePercent.first()))
         put("chatFontScalePercent", JsonPrimitive(sm.chatFontScalePercent.first()))
         put("codeBlockFontSizeSp", JsonPrimitive(sm.codeBlockFontSizeSp.first()))
         put("sidebarWidthDp", JsonPrimitive(sm.sidebarWidthDp.first()))
-        put("hapticsEnabled", JsonPrimitive(sm.hapticsEnabled.first()))
-        put("detailedTokenUsage", JsonPrimitive(sm.detailedTokenUsage.first()))
-        put("toolCallDisplayMode", JsonPrimitive(sm.toolCallDisplayMode.first()))
-        put("thinkingSegmentDisplayMode", JsonPrimitive(sm.thinkingSegmentDisplayMode.first()))
-        put("autoExpandActiveGroup", JsonPrimitive(sm.autoExpandActiveGroup.first()))
-        put("schemeStyle", JsonPrimitive(sm.schemeStyle.first()))
+        put("hapticsEnabled", JsonPrimitive(sm.appearance.hapticsEnabled.first()))
+        put("detailedTokenUsage", JsonPrimitive(sm.appearance.detailedTokenUsage.first()))
+        put("toolCallDisplayMode", JsonPrimitive(sm.appearance.toolCallDisplayMode.first()))
+        put("thinkingSegmentDisplayMode", JsonPrimitive(sm.appearance.thinkingSegmentDisplayMode.first()))
+        put("autoExpandActiveGroup", JsonPrimitive(sm.appearance.autoExpandActiveGroup.first()))
+        put("schemeStyle", JsonPrimitive(sm.appearance.schemeStyle.first()))
 
-        val fontPreference = sm.fontPreference.first()
+        val fontPreference = sm.appearance.fontPreference.first()
         put(
             "fontPreference",
             JsonPrimitive(
@@ -194,15 +194,15 @@ internal object PortableSettingsArchive {
             ),
         )
         if (customFontIncluded) {
-            put("customFontName", JsonPrimitive(sm.customFontName.first()))
+            put("customFontName", JsonPrimitive(sm.appearance.customFontName.first()))
         }
 
         put("generationRetries", sm.generationRetries.first().toSettingsJson())
-        putNullableFloat("defaultTemperature", sm.defaultTemperature.first())
-        putNullableInt("defaultMaxTokens", sm.defaultMaxTokens.first())
-        putNullableFloat("defaultTopP", sm.defaultTopP.first())
-        putNullableFloat("defaultFrequencyPenalty", sm.defaultFrequencyPenalty.first())
-        putNullableFloat("defaultPresencePenalty", sm.defaultPresencePenalty.first())
+        putNullableFloat("defaultTemperature", sm.generation.defaultTemperature.first())
+        putNullableInt("defaultMaxTokens", sm.generation.defaultMaxTokens.first())
+        putNullableFloat("defaultTopP", sm.generation.defaultTopP.first())
+        putNullableFloat("defaultFrequencyPenalty", sm.generation.defaultFrequencyPenalty.first())
+        putNullableFloat("defaultPresencePenalty", sm.generation.defaultPresencePenalty.first())
         putNullableString("activeSystemPromptId", sm.systemPromptStore.activeSystemPromptId.first())
     }
 
@@ -220,13 +220,13 @@ internal object PortableSettingsArchive {
         resolveSystemPromptId: (String?) -> String?,
     ): List<String> {
         val warnings = mutableListOf<String>()
-        val previousShellDevices = sm.shellDevices.first()
-        val previousMcpServers = sm.mcpServers.first()
-        val previousEmbeddingModels = sm.embeddingModels.first()
+        val previousShellDevices = sm.shellDeviceStore.shellDevices.first()
+        val previousMcpServers = sm.mcp.mcpServers.first()
+        val previousEmbeddingModels = sm.search.embeddingModels.first()
         val previousSpeech = sm.speechRecognition.snapshot()
         val previousTts = sm.textToSpeech.snapshot()
-        val previousFontPath = sm.customFontPath.first()
-        val previousFontName = sm.customFontName.first()
+        val previousFontPath = sm.appearance.customFontPath.first()
+        val previousFontName = sm.appearance.customFontName.first()
         val previousCustomProviders = sm.modelPreferenceStore.customProviders.first()
         val cacheRecords = listOf(obj) + (obj["customProviders"] as? JsonArray)
             .orEmpty().mapNotNull { it as? JsonObject }
@@ -303,41 +303,41 @@ internal object PortableSettingsArchive {
         }
 
         (obj.int("contextTokenBudget") ?: obj.int("maxContextWindow"))
-            ?.let { sm.saveMaxContextWindow(it) }
-        obj.boolean("visualizeContextRollout")?.let { sm.saveVisualizeContextRollout(it) }
-        obj.boolean("contextCompactEnabled")?.let { sm.saveContextCompactEnabled(it) }
+            ?.let { sm.generation.saveMaxContextWindow(it) }
+        obj.boolean("visualizeContextRollout")?.let { sm.generation.saveVisualizeContextRollout(it) }
+        obj.boolean("contextCompactEnabled")?.let { sm.compaction.saveContextCompactEnabled(it) }
         if (obj.containsKey("contextCompactModel")) {
-            sm.saveContextCompactModel(obj.nullableString("contextCompactModel")?.let(::remapModel))
+            sm.compaction.saveContextCompactModel(obj.nullableString("contextCompactModel")?.let(::remapModel))
         }
-        obj.string("contextCompactPrompt")?.let { sm.saveContextCompactPrompt(it) }
-        obj.int("contextCompactRetainCount")?.takeIf { it >= 0 }?.let { sm.saveContextCompactRetainCount(it) }
+        obj.string("contextCompactPrompt")?.let { sm.compaction.saveContextCompactPrompt(it) }
+        obj.int("contextCompactRetainCount")?.takeIf { it >= 0 }?.let { sm.compaction.saveContextCompactRetainCount(it) }
         obj.boolean("contextCompactPreserveSystemPrompt")?.let {
-            sm.saveContextCompactPreserveSystemPrompt(it)
+            sm.compaction.saveContextCompactPreserveSystemPrompt(it)
         }
         importedContextCompactThresholdPercent(
             obj.int("contextCompactThresholdPercent"),
-        )?.let { sm.saveContextCompactThresholdPercent(it) }
-        obj.boolean("codeExecutionEnabled")?.let { sm.saveCodeExecutionEnabled(it) }
-        obj.boolean("googleSearchEnabled")?.let { sm.saveGoogleSearchEnabled(it) }
-        obj.boolean("thinkingEnabled")?.let { sm.saveThinkingEnabled(it) }
+        )?.let { sm.compaction.saveContextCompactThresholdPercent(it) }
+        obj.boolean("codeExecutionEnabled")?.let { sm.generation.saveCodeExecutionEnabled(it) }
+        obj.boolean("googleSearchEnabled")?.let { sm.generation.saveGoogleSearchEnabled(it) }
+        obj.boolean("thinkingEnabled")?.let { sm.generation.saveThinkingEnabled(it) }
         obj.string("thinkingLevel")?.let { level ->
             val legacyBudgetTokens = ThinkingLevels.legacyBudgetTokens(level)
-            sm.saveThinkingLevel(ThinkingLevels.normalize(level))
+            sm.generation.saveThinkingLevel(ThinkingLevels.normalize(level))
             if (!obj.containsKey("thinkingBudgetEnabled") && legacyBudgetTokens != null) {
-                sm.saveThinkingBudgetEnabled(true)
+                sm.generation.saveThinkingBudgetEnabled(true)
             }
             if (!obj.containsKey("thinkingBudgetTokens") && legacyBudgetTokens != null) {
-                sm.saveThinkingBudgetTokens(legacyBudgetTokens)
+                sm.generation.saveThinkingBudgetTokens(legacyBudgetTokens)
             }
         }
-        obj.boolean("thinkingBudgetEnabled")?.let { sm.saveThinkingBudgetEnabled(it) }
-        obj.int("thinkingBudgetTokens")?.let { sm.saveThinkingBudgetTokens(it) }
-        obj.boolean("openAiServiceTierEnabled")?.let { sm.saveOpenAiServiceTierEnabled(it) }
+        obj.boolean("thinkingBudgetEnabled")?.let { sm.generation.saveThinkingBudgetEnabled(it) }
+        obj.int("thinkingBudgetTokens")?.let { sm.generation.saveThinkingBudgetTokens(it) }
+        obj.boolean("openAiServiceTierEnabled")?.let { sm.generation.saveOpenAiServiceTierEnabled(it) }
         obj.string("openAiServiceTier")?.let {
-            sm.saveOpenAiServiceTier(OpenAiServiceTiers.normalize(it))
+            sm.generation.saveOpenAiServiceTier(OpenAiServiceTiers.normalize(it))
         }
         obj.boolean("openAiResponsesApiEnabled")?.let {
-            sm.saveOpenAiResponsesApiEnabled(it)
+            sm.generation.saveOpenAiResponsesApiEnabled(it)
         }
 
         obj.decode<Map<String, String>>("providerBaseUrls")?.let { imported ->
@@ -347,21 +347,21 @@ internal object PortableSettingsArchive {
             val value = if (replace) remapped else sm.modelPreferenceStore.providerBaseUrls.first() + remapped
             sm.modelPreferenceStore.saveProviderBaseUrls(value)
         }
-        obj.boolean("titleGenerationEnabled")?.let { sm.saveTitleGenerationEnabled(it) }
+        obj.boolean("titleGenerationEnabled")?.let { sm.titles.saveTitleGenerationEnabled(it) }
         if (obj.containsKey("titleGenerationModel")) {
-            sm.saveTitleGenerationModel(obj.nullableString("titleGenerationModel")?.let(::remapModel))
+            sm.titles.saveTitleGenerationModel(obj.nullableString("titleGenerationModel")?.let(::remapModel))
         }
-        obj.string("titleGenerationPrompt")?.let { sm.saveTitleGenerationPrompt(it) }
+        obj.string("titleGenerationPrompt")?.let { sm.titles.saveTitleGenerationPrompt(it) }
         obj.boolean("titleGenerationNotificationsEnabled")?.let {
-            sm.saveTitleGenerationNotificationsEnabled(it)
+            sm.titles.saveTitleGenerationNotificationsEnabled(it)
         }
-        obj.boolean("accessPastConversations")?.let { sm.saveAccessPastConversations(it) }
-        obj.boolean("accessSavedMemories")?.let { sm.saveAccessSavedMemories(it) }
-        obj.boolean("accessActiveMemory")?.let { sm.saveAccessActiveMemory(it) }
-        obj.boolean("accessSkills")?.let { sm.saveAccessSkills(it) }
-        obj.boolean("ragSearchEnabled")?.let { sm.saveRagSearchEnabled(it) }
-        obj.string("modelSearchMethod")?.let { sm.saveModelSearchMethod(it) }
-        obj.string("manualSearchMethod")?.let { sm.saveManualSearchMethod(it) }
+        obj.boolean("accessPastConversations")?.let { sm.tools.saveAccessPastConversations(it) }
+        obj.boolean("accessSavedMemories")?.let { sm.tools.saveAccessSavedMemories(it) }
+        obj.boolean("accessActiveMemory")?.let { sm.tools.saveAccessActiveMemory(it) }
+        obj.boolean("accessSkills")?.let { sm.tools.saveAccessSkills(it) }
+        obj.boolean("ragSearchEnabled")?.let { sm.search.saveRagSearchEnabled(it) }
+        obj.string("modelSearchMethod")?.let { sm.search.saveModelSearchMethod(it) }
+        obj.string("manualSearchMethod")?.let { sm.search.saveManualSearchMethod(it) }
 
         val remoteModelsElement = obj["remoteEmbeddingModels"] ?: obj["embeddingModels"]
         val hasActiveReference = obj.containsKey("activeRemoteEmbeddingModelId") ||
@@ -399,7 +399,7 @@ internal object PortableSettingsArchive {
                 ) { it.id }
             }
             val finalModels = existingLocal + finalRemote
-            sm.saveEmbeddingModels(finalModels)
+            sm.search.saveEmbeddingModels(finalModels)
 
             val requestedActive = when {
                 obj.containsKey("activeRemoteEmbeddingModelId") ->
@@ -408,7 +408,7 @@ internal object PortableSettingsArchive {
                 obj.containsKey("activeEmbeddingModelId") -> obj.string("activeEmbeddingModelId")
                 else -> null
             }
-            val previousActive = sm.activeEmbeddingModelId.first()
+            val previousActive = sm.search.activeEmbeddingModelId.first()
             val active = requestedActive
                 ?.takeIf { requested -> finalRemote.any { it.id == requested } }
                 ?: previousActive.takeIf { previous ->
@@ -418,14 +418,14 @@ internal object PortableSettingsArchive {
                     }
                 }
                 .orEmpty()
-            sm.setActiveEmbeddingModelId(active)
+            sm.search.setActiveEmbeddingModelId(active)
         }
 
-        obj.string("appLanguage")?.let { sm.saveAppLanguage(it) }
-        obj.boolean("webSearchEnabled")?.let { sm.saveWebSearchEnabled(it) }
-        obj.string("webSearchProvider")?.let { sm.saveWebSearchProvider(it) }
-        obj.int("webSearchNumResults")?.let { sm.saveWebSearchNumResults(it) }
-        obj.string("webSearchBaseUrl")?.let { sm.saveWebSearchBaseUrl(it) }
+        obj.string("appLanguage")?.let { sm.application.saveAppLanguage(it) }
+        obj.boolean("webSearchEnabled")?.let { sm.webSearch.saveWebSearchEnabled(it) }
+        obj.string("webSearchProvider")?.let { sm.webSearch.saveWebSearchProvider(it) }
+        obj.int("webSearchNumResults")?.let { sm.webSearch.saveWebSearchNumResults(it) }
+        obj.string("webSearchBaseUrl")?.let { sm.webSearch.saveWebSearchBaseUrl(it) }
         sm.imageQuality.update(
             mode = obj.string("imageQualityMode"),
             customMaxLongEdge = obj.int("imageQualityMaxLongEdge"),
@@ -433,49 +433,49 @@ internal object PortableSettingsArchive {
         )
         SpeechRecognitionPortableSettings.restore(obj, sm.speechRecognition, previousSpeech, replace)
         TextToSpeechPortableSettings.restore(obj, sm.textToSpeech, previousTts, replace)
-        obj.boolean("imageGenEnabled")?.let { sm.saveImageGenEnabled(it) }
+        obj.boolean("imageGenEnabled")?.let { sm.images.saveImageGenEnabled(it) }
         if (obj.containsKey("imageGenModel")) {
-            sm.saveImageGenModel(obj.nullableString("imageGenModel")?.let(::remapModel))
+            sm.images.saveImageGenModel(obj.nullableString("imageGenModel")?.let(::remapModel))
         }
-        obj.string("imageGenSize")?.let { sm.saveImageGenSize(it) }
-        obj.int("searchContextWindow")?.let { sm.saveSearchContextWindow(it) }
-        obj.int("searchMatchLimit")?.let { sm.saveSearchMatchLimit(it) }
-        obj.float("ragThreshold")?.let { sm.saveRagThreshold(it) }
-        obj.boolean("autoCacheEnabled")?.let { sm.saveAutoCacheEnabled(it) }
-        obj.boolean("showUncachedNotification")?.let { sm.saveShowUncachedNotification(it) }
-        obj.boolean("autoUpdateCheck")?.let { sm.saveAutoUpdateCheck(it) }
+        obj.string("imageGenSize")?.let { sm.images.saveImageGenSize(it) }
+        obj.int("searchContextWindow")?.let { sm.search.saveSearchContextWindow(it) }
+        obj.int("searchMatchLimit")?.let { sm.search.saveSearchMatchLimit(it) }
+        obj.float("ragThreshold")?.let { sm.search.saveRagThreshold(it) }
+        obj.boolean("autoCacheEnabled")?.let { sm.application.saveAutoCacheEnabled(it) }
+        obj.boolean("showUncachedNotification")?.let { sm.application.saveShowUncachedNotification(it) }
+        obj.boolean("autoUpdateCheck")?.let { sm.application.saveAutoUpdateCheck(it) }
 
-        obj.boolean("imageTranscriptionEnabled")?.let { sm.saveImageTranscriptionEnabled(it) }
+        obj.boolean("imageTranscriptionEnabled")?.let { sm.images.saveImageTranscriptionEnabled(it) }
         obj.decode<Set<String>>("imageTranscriptionEnabledModels")?.let { imported ->
             val remapped = imported.mapTo(linkedSetOf(), ::remapModel)
             val value = if (replace) remapped else {
-                sm.imageTranscriptionEnabledModels.first() + remapped
+                sm.images.imageTranscriptionEnabledModels.first() + remapped
             }
-            sm.saveImageTranscriptionEnabledModels(value)
+            sm.images.saveImageTranscriptionEnabledModels(value)
         }
         if (obj.containsKey("imageTranscriptionModel")) {
-            sm.saveImageTranscriptionModel(
+            sm.images.saveImageTranscriptionModel(
                 obj.nullableString("imageTranscriptionModel")?.let(::remapModel),
             )
         }
-        obj.int("imageTranscriptionBatchSize")?.let { sm.saveImageTranscriptionBatchSize(it) }
-        obj.string("imageTranscriptionPrompt")?.let { sm.saveImageTranscriptionPrompt(it) }
+        obj.int("imageTranscriptionBatchSize")?.let { sm.images.saveImageTranscriptionBatchSize(it) }
+        obj.string("imageTranscriptionPrompt")?.let { sm.images.saveImageTranscriptionPrompt(it) }
 
-        obj.boolean("shellEnabled")?.let { sm.saveShellEnabled(it) }
-        obj.boolean("shellConfirmEnabled")?.let { sm.saveShellConfirmEnabled(it) }
-        obj.boolean("askUserEnabled")?.let { sm.saveAskUserEnabled(it) }
-        obj.int("askUserTimeoutMinutes")?.let { sm.saveAskUserTimeoutMinutes(it) }
-        obj.boolean("todoEnabled")?.let { sm.saveTodoEnabled(it) }
+        obj.boolean("shellEnabled")?.let { sm.tools.saveShellEnabled(it) }
+        obj.boolean("shellConfirmEnabled")?.let { sm.tools.saveShellConfirmEnabled(it) }
+        obj.boolean("askUserEnabled")?.let { sm.tools.saveAskUserEnabled(it) }
+        obj.int("askUserTimeoutMinutes")?.let { sm.tools.saveAskUserTimeoutMinutes(it) }
+        obj.boolean("todoEnabled")?.let { sm.tools.saveTodoEnabled(it) }
         obj.boolean("goalEnabled")?.let { sm.plan.saveGoalEnabled(it) }
         obj.boolean("planAfterCompact")?.let { sm.plan.savePlanAfterCompact(it) }
-        obj.boolean("subagentToolsEnabled")?.let { sm.saveSubagentToolsEnabled(it) }
-        obj.boolean("subagentDeleteEnabled")?.let { sm.saveSubagentDeleteEnabled(it) }
+        obj.boolean("subagentToolsEnabled")?.let { sm.automation.saveSubagentToolsEnabled(it) }
+        obj.boolean("subagentDeleteEnabled")?.let { sm.automation.saveSubagentDeleteEnabled(it) }
         val subagentMaxTotal = obj.int("subagentMaxTotal")
         val subagentMaxConcurrent = obj.int("subagentMaxConcurrent")
         if (subagentMaxTotal != null || subagentMaxConcurrent != null) {
-            sm.saveSubagentLimits(subagentMaxTotal, subagentMaxConcurrent)
+            sm.automation.saveSubagentLimits(subagentMaxTotal, subagentMaxConcurrent)
         }
-        obj.string("subagentCapsuleDisplayMode")?.let { sm.saveSubagentCapsuleDisplayMode(it) }
+        obj.string("subagentCapsuleDisplayMode")?.let { sm.appearance.saveSubagentCapsuleDisplayMode(it) }
         obj.decode<Set<String>>("subagentEnabledModels")?.let { imported ->
             sm.modelPreferenceStore.saveSubagentEnabledModels(imported.mapTo(linkedSetOf(), ::remapModel), merge = !replace)
         }
@@ -505,14 +505,14 @@ internal object PortableSettingsArchive {
                     sshKeyPassphrase = existing?.sshKeyPassphrase.orEmpty(),
                 )
             }
-            sm.saveShellDevices(
+            sm.shellDeviceStore.saveShellDevices(
                 if (replace) imported else mergeById(previousShellDevices, imported) { it.id },
             )
         }
-        obj.boolean("automationToolsEnabled")?.let { sm.saveAutomationToolsEnabled(it) }
-        obj.boolean("exactExecutionEnabled")?.let { sm.saveExactExecutionEnabled(it) }
+        obj.boolean("automationToolsEnabled")?.let { sm.automation.saveAutomationToolsEnabled(it) }
+        obj.boolean("exactExecutionEnabled")?.let { sm.automation.saveExactExecutionEnabled(it) }
         obj.boolean("automationWakeLockEnabled")?.let {
-            sm.saveAutomationWakeLockEnabled(it)
+            sm.automation.saveAutomationWakeLockEnabled(it)
         }
 
         if (obj.containsKey("customProviders")) {
@@ -549,7 +549,7 @@ internal object PortableSettingsArchive {
                     headers = if (allowLegacySecrets) raw.headers else existing?.headers.orEmpty(),
                 )
             }
-            sm.saveMcpServers(
+            sm.mcp.saveMcpServers(
                 if (replace) imported else mergeById(previousMcpServers, imported) { it.id },
             )
         }
@@ -588,56 +588,56 @@ internal object PortableSettingsArchive {
         previousFontPath: String,
         previousFontName: String,
     ) {
-        obj.boolean("proxyEnabled")?.let { sm.saveProxyEnabled(it) }
-        obj.string("proxyType")?.let { sm.saveProxyType(it) }
-        obj.string("proxyHost")?.let { sm.saveProxyHost(it) }
-        obj.string("proxyPort")?.let { sm.saveProxyPort(it) }
-        obj.string("proxyUsername")?.let { sm.saveProxyUsername(it) }
-        obj.string("proxyBypass")?.let { sm.saveProxyBypass(it) }
+        obj.boolean("proxyEnabled")?.let { sm.proxy.saveProxyEnabled(it) }
+        obj.string("proxyType")?.let { sm.proxy.saveProxyType(it) }
+        obj.string("proxyHost")?.let { sm.proxy.saveProxyHost(it) }
+        obj.string("proxyPort")?.let { sm.proxy.saveProxyPort(it) }
+        obj.string("proxyUsername")?.let { sm.proxy.saveProxyUsername(it) }
+        obj.string("proxyBypass")?.let { sm.proxy.saveProxyBypass(it) }
 
-        obj.boolean("showDocumentationFab")?.let { sm.saveShowDocumentationFab(it) }
-        obj.string("themeMode")?.let { sm.saveThemeMode(it) }
-        obj.boolean("amoledEnabled")?.let { sm.saveAmoledEnabled(it) }
-        obj.string("colorScheme")?.let { sm.saveColorScheme(it) }
-        obj.boolean("dynamicColor")?.let { sm.saveDynamicColor(it) }
-        obj.boolean("blurEffectsEnabled")?.let { sm.saveBlurEffectsEnabled(it) }
-        obj.boolean("reduceMotion")?.let { sm.saveReduceMotion(it) }
+        obj.boolean("showDocumentationFab")?.let { sm.application.saveShowDocumentationFab(it) }
+        obj.string("themeMode")?.let { sm.appearance.saveThemeMode(it) }
+        obj.boolean("amoledEnabled")?.let { sm.appearance.saveAmoledEnabled(it) }
+        obj.string("colorScheme")?.let { sm.appearance.saveColorScheme(it) }
+        obj.boolean("dynamicColor")?.let { sm.appearance.saveDynamicColor(it) }
+        obj.boolean("blurEffectsEnabled")?.let { sm.appearance.saveBlurEffectsEnabled(it) }
+        obj.boolean("reduceMotion")?.let { sm.appearance.saveReduceMotion(it) }
         obj.boolean("messageNavigation")?.let { sm.saveMessageNavigation(it) }
-        obj.boolean("stickToBottom")?.let { sm.saveStickToBottom(it) }
-        obj.boolean("parseInlineDollarMath")?.let { sm.saveParseInlineDollarMath(it) }
-        obj.boolean("autoWrapCodeBlocks")?.let { sm.saveAutoWrapCodeBlocks(it) }
+        obj.boolean("stickToBottom")?.let { sm.appearance.saveStickToBottom(it) }
+        obj.boolean("parseInlineDollarMath")?.let { sm.appearance.saveParseInlineDollarMath(it) }
+        obj.boolean("autoWrapCodeBlocks")?.let { sm.appearance.saveAutoWrapCodeBlocks(it) }
         obj.int("uiFontScalePercent")?.let { sm.saveUiFontScalePercent(it) }
         obj.int("chatFontScalePercent")?.let { sm.saveChatFontScalePercent(it) }
         obj.int("codeBlockFontSizeSp")?.let { sm.saveCodeBlockFontSizeSp(it) }
         obj.int("sidebarWidthDp")?.let { sm.saveSidebarWidthDp(it) }
-        obj.boolean("hapticsEnabled")?.let { sm.saveHapticsEnabled(it) }
-        obj.boolean("detailedTokenUsage")?.let { sm.saveDetailedTokenUsage(it) }
-        obj.string("toolCallDisplayMode")?.let { sm.saveToolCallDisplayMode(it) }
-        obj.string("thinkingSegmentDisplayMode")?.let { sm.saveThinkingSegmentDisplayMode(it) }
-        obj.boolean("autoExpandActiveGroup")?.let { sm.saveAutoExpandActiveGroup(it) }
-        obj.string("schemeStyle")?.let { sm.saveSchemeStyle(it) }
+        obj.boolean("hapticsEnabled")?.let { sm.appearance.saveHapticsEnabled(it) }
+        obj.boolean("detailedTokenUsage")?.let { sm.appearance.saveDetailedTokenUsage(it) }
+        obj.string("toolCallDisplayMode")?.let { sm.appearance.saveToolCallDisplayMode(it) }
+        obj.string("thinkingSegmentDisplayMode")?.let { sm.appearance.saveThinkingSegmentDisplayMode(it) }
+        obj.boolean("autoExpandActiveGroup")?.let { sm.appearance.saveAutoExpandActiveGroup(it) }
+        obj.string("schemeStyle")?.let { sm.appearance.saveSchemeStyle(it) }
 
         if (obj.containsKey("fontPreference") || replace) {
             val requestedPreference = obj.string("fontPreference") ?: "app_default"
             when {
                 restoredCustomFont != null -> {
-                    sm.saveCustomFontPath(restoredCustomFont.path)
-                    sm.saveCustomFontName(restoredCustomFont.displayName)
-                    sm.saveFontPreference(requestedPreference)
+                    sm.appearance.saveCustomFontPath(restoredCustomFont.path)
+                    sm.appearance.saveCustomFontName(restoredCustomFont.displayName)
+                    sm.appearance.saveFontPreference(requestedPreference)
                 }
                 requestedPreference == "custom" &&
                     previousFontPath.isNotBlank() &&
                     File(previousFontPath).isFile -> {
-                    sm.saveCustomFontPath(previousFontPath)
-                    sm.saveCustomFontName(previousFontName)
-                    sm.saveFontPreference("custom")
+                    sm.appearance.saveCustomFontPath(previousFontPath)
+                    sm.appearance.saveCustomFontName(previousFontName)
+                    sm.appearance.saveFontPreference("custom")
                 }
                 else -> {
                     if (replace) {
-                        sm.saveCustomFontPath("")
-                        sm.saveCustomFontName("")
+                        sm.appearance.saveCustomFontPath("")
+                        sm.appearance.saveCustomFontName("")
                     }
-                    sm.saveFontPreference(
+                    sm.appearance.saveFontPreference(
                         if (requestedPreference == "custom") "app_default" else requestedPreference,
                     )
                 }
@@ -646,19 +646,19 @@ internal object PortableSettingsArchive {
 
         sm.restoreGenerationRetries(obj["generationRetries"])
         if (obj.containsKey("defaultTemperature")) {
-            sm.saveDefaultTemperature(obj.float("defaultTemperature"))
+            sm.generation.saveDefaultTemperature(obj.float("defaultTemperature"))
         }
         if (obj.containsKey("defaultMaxTokens")) {
-            sm.saveDefaultMaxTokens(obj.int("defaultMaxTokens"))
+            sm.generation.saveDefaultMaxTokens(obj.int("defaultMaxTokens"))
         }
         if (obj.containsKey("defaultTopP")) {
-            sm.saveDefaultTopP(obj.float("defaultTopP"))
+            sm.generation.saveDefaultTopP(obj.float("defaultTopP"))
         }
         if (obj.containsKey("defaultFrequencyPenalty")) {
-            sm.saveDefaultFrequencyPenalty(obj.float("defaultFrequencyPenalty"))
+            sm.generation.saveDefaultFrequencyPenalty(obj.float("defaultFrequencyPenalty"))
         }
         if (obj.containsKey("defaultPresencePenalty")) {
-            sm.saveDefaultPresencePenalty(obj.float("defaultPresencePenalty"))
+            sm.generation.saveDefaultPresencePenalty(obj.float("defaultPresencePenalty"))
         }
     }
 

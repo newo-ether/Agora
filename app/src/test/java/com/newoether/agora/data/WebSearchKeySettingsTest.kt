@@ -13,8 +13,8 @@ class WebSearchKeySettingsTest {
     private val separate = mapOf("deepseek" to "manual", "brave" to "other")
 
     @Test fun followsActiveProviderKeyWithoutOverwritingCustomSearchSecret() = runTest {
-        withImageQualityTestSettings { settings, context ->
-            settings.saveWebSearchApiKeys(separate)
+        withFileSettings { settings, context ->
+            settings.webSearch.saveWebSearchApiKeys(separate)
             settings.modelPreferenceStore.saveApiKeys(listOf(first))
             assertEquals(separate, settings.resolvedWebSearchKeys.first())
             settings.saveUseDeepSeekSearchKey(true)
@@ -24,16 +24,16 @@ class WebSearchKeySettingsTest {
             assertEquals("two", settings.resolvedWebSearchKeys.first()["deepseek"])
             settings.modelPreferenceStore.setActiveApiKeyId(provider, first.id)
             assertEquals("one", settings.resolvedWebSearchKeys.first()["deepseek"])
-            settings.saveWebSearchProvider("brave")
-            assertEquals(separate, settings.webSearchApiKeys.first())
+            settings.webSearch.saveWebSearchProvider("brave")
+            assertEquals(separate, settings.webSearch.webSearchApiKeys.first())
             settings.saveUseDeepSeekSearchKey(false)
             assertEquals(separate, settings.resolvedWebSearchKeys.first())
         }
     }
 
     @Test fun staleWrongProviderEmptyAndAmbiguousKeysCannotFallThroughToManualSecrets() = runTest {
-        withImageQualityTestSettings { settings, _ ->
-            settings.saveWebSearchApiKeys(separate)
+        withFileSettings { settings, _ ->
+            settings.webSearch.saveWebSearchApiKeys(separate)
             settings.saveUseDeepSeekSearchKey(true)
             for (keys in listOf(emptyList(), listOf(first, second), listOf(first.copy(key = " ")),
                 listOf(first.copy(provider = Constants.PROVIDER_DEEPSEEK_ACCOUNT)))) {

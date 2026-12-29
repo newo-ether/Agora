@@ -275,14 +275,14 @@ internal fun MainApplicationDialogs(
 
     LaunchedEffect(Unit) {
         val now = System.currentTimeMillis()
-        val firstLaunch = settingsManager.firstLaunchTime.first()
+        val firstLaunch = settingsManager.application.firstLaunchTime.first()
         if (firstLaunch == null) {
-            settingsManager.saveFirstLaunchTime(now)
+            settingsManager.application.saveFirstLaunchTime(now)
         }
 
-        val submitted = settingsManager.ratingPromptSubmitted.first()
-        val dismissed = settingsManager.ratingPromptDismissed.first()
-        val msgCount = settingsManager.totalMessagesSent.first()
+        val submitted = settingsManager.application.ratingPromptSubmitted.first()
+        val dismissed = settingsManager.application.ratingPromptDismissed.first()
+        val msgCount = settingsManager.application.totalMessagesSent.first()
         if (!submitted && !dismissed && firstLaunch != null && msgCount >= 3) {
             val daysElapsed = (now - firstLaunch) / (1000 * 60 * 60 * 24)
             if (daysElapsed >= 7) {
@@ -296,7 +296,7 @@ internal fun MainApplicationDialogs(
             onDismissRequest = {
                 showRatingPrompt = false
                 ratingScope.launch {
-                    settingsManager.saveRatingPromptDismissed(true)
+                    settingsManager.application.saveRatingPromptDismissed(true)
                 }
             }
         ) {
@@ -313,7 +313,7 @@ internal fun MainApplicationDialogs(
                             submissionMessage = message
                             showRatingPrompt = false
                             ratingScope.launch {
-                                settingsManager.saveRatingPromptSubmitted(true)
+                                settingsManager.application.saveRatingPromptSubmitted(true)
                             }
                         }
                     )

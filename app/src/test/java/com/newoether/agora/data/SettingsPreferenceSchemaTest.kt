@@ -80,11 +80,11 @@ class SettingsPreferenceSchemaTest {
 
     @Test
     fun publicProxyDefaultsRemainCompatible() {
-        assertEquals("127.0.0.1", SettingsManager.DEFAULT_PROXY_HOST)
-        assertEquals("7890", SettingsManager.DEFAULT_PROXY_PORT)
+        assertEquals("127.0.0.1", ProxyPreferences.DEFAULT_PROXY_HOST)
+        assertEquals("7890", ProxyPreferences.DEFAULT_PROXY_PORT)
         assertEquals(
             "localhost\n127.0.0.1\n10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16\n::1",
-            SettingsManager.DEFAULT_PROXY_BYPASS,
+            ProxyPreferences.DEFAULT_PROXY_BYPASS,
         )
     }
 }

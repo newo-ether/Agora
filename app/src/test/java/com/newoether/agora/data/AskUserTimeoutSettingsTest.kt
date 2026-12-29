@@ -47,18 +47,18 @@ class AskUserTimeoutSettingsTest {
     @Test
     fun freshDefaultsAndEverySavedPresetSurviveReloadAndExportAsNumbers() = runTest {
         withSettings { manager, context ->
-            assertTrue(manager.askUserEnabled.first())
-            assertEquals(5, manager.askUserTimeoutMinutes.first())
+            assertTrue(manager.tools.askUserEnabled.first())
+            assertEquals(5, manager.tools.askUserTimeoutMinutes.first())
             var exported = PortableSettingsArchive.toJsonObject(manager, false)
             assertEquals(JsonPrimitive(true), exported["askUserEnabled"])
             assertEquals(JsonPrimitive(5), exported["askUserTimeoutMinutes"])
-            manager.saveAskUserEnabled(false)
+            manager.tools.saveAskUserEnabled(false)
             for (minutes in listOf(1, 2, 5, 10, 15, 30, 60)) {
-                manager.saveAskUserTimeoutMinutes(minutes)
+                manager.tools.saveAskUserTimeoutMinutes(minutes)
                 assertEquals(minutes, context.dataStore.data.first()[ASK_USER_TIMEOUT_MINUTES])
                 val reloaded = SettingsManager(context)
-                assertEquals(minutes, reloaded.askUserTimeoutMinutes.first())
-                assertFalse(reloaded.askUserEnabled.first())
+                assertEquals(minutes, reloaded.tools.askUserTimeoutMinutes.first())
+                assertFalse(reloaded.tools.askUserEnabled.first())
                 exported = PortableSettingsArchive.toJsonObject(reloaded, customFontIncluded = false)
                 assertEquals(JsonPrimitive(minutes), exported["askUserTimeoutMinutes"])
                 assertFalse((exported["askUserTimeoutMinutes"] as JsonPrimitive).isString)
@@ -71,20 +71,20 @@ class AskUserTimeoutSettingsTest {
     @Test
     fun invalidStoredReadsAndExportUseFiveWithoutRepairingStorageUntilSaved() = runTest {
         withSettings { manager, context ->
-            manager.saveAskUserEnabled(false)
+            manager.tools.saveAskUserEnabled(false)
             for (invalid in listOf(Int.MIN_VALUE, 0, 3, 7, 59, 61, Int.MAX_VALUE)) {
                 context.dataStore.edit { it[ASK_USER_TIMEOUT_MINUTES] = invalid }
                 val before = context.dataStore.data.first().asMap()
-                assertEquals(5, manager.askUserTimeoutMinutes.first())
-                assertEquals(5, SettingsManager(context).askUserTimeoutMinutes.first())
+                assertEquals(5, manager.tools.askUserTimeoutMinutes.first())
+                assertEquals(5, SettingsManager(context).tools.askUserTimeoutMinutes.first())
                 assertEquals(
                     JsonPrimitive(5),
                     PortableSettingsArchive.toJsonObject(manager, false)["askUserTimeoutMinutes"],
                 )
                 assertEquals(before, context.dataStore.data.first().asMap())
-                manager.saveAskUserTimeoutMinutes(invalid)
+                manager.tools.saveAskUserTimeoutMinutes(invalid)
                 assertEquals(5, context.dataStore.data.first()[ASK_USER_TIMEOUT_MINUTES])
-                assertFalse(manager.askUserEnabled.first())
+                assertFalse(manager.tools.askUserEnabled.first())
             }
         }
     }
@@ -92,23 +92,23 @@ class AskUserTimeoutSettingsTest {
     @Test
     fun numericArchiveRoundTripRestoresBothFieldsAndNormalizesUnsupportedImports() = runTest {
         withSettings { manager, context ->
-            manager.saveAskUserEnabled(false)
-            manager.saveAskUserTimeoutMinutes(60)
+            manager.tools.saveAskUserEnabled(false)
+            manager.tools.saveAskUserTimeoutMinutes(60)
             val exported = PortableSettingsArchive.toJsonObject(manager, false)
-            manager.saveAskUserEnabled(true)
-            manager.saveAskUserTimeoutMinutes(1)
+            manager.tools.saveAskUserEnabled(true)
+            manager.tools.saveAskUserTimeoutMinutes(1)
             restore(manager, exported, replace = true)
-            assertFalse(SettingsManager(context).askUserEnabled.first())
-            assertEquals(60, SettingsManager(context).askUserTimeoutMinutes.first())
+            assertFalse(SettingsManager(context).tools.askUserEnabled.first())
+            assertEquals(60, SettingsManager(context).tools.askUserTimeoutMinutes.first())
             for (minutes in listOf(1, 2, 5, 10, 15, 30, 60)) {
                 restore(manager, JsonObject(mapOf("askUserTimeoutMinutes" to JsonPrimitive(minutes))))
-                assertEquals(minutes, manager.askUserTimeoutMinutes.first())
+                assertEquals(minutes, manager.tools.askUserTimeoutMinutes.first())
             }
             for (invalid in listOf(-1, 0, 3, 59, 61, Int.MAX_VALUE)) {
                 restore(manager, JsonObject(mapOf("askUserTimeoutMinutes" to JsonPrimitive(invalid))))
-                assertEquals(5, manager.askUserTimeoutMinutes.first())
+                assertEquals(5, manager.tools.askUserTimeoutMinutes.first())
                 assertEquals(5, context.dataStore.data.first()[ASK_USER_TIMEOUT_MINUTES])
-                assertFalse(manager.askUserEnabled.first())
+                assertFalse(manager.tools.askUserEnabled.first())
             }
         }
     }
@@ -116,31 +116,31 @@ class AskUserTimeoutSettingsTest {
     @Test
     fun mergeOfOlderOrPartialArchivesPreservesEachAbsentInteractionField() = runTest {
         withSettings { manager, context ->
-            manager.saveAskUserEnabled(false)
-            manager.saveAskUserTimeoutMinutes(30)
+            manager.tools.saveAskUserEnabled(false)
+            manager.tools.saveAskUserTimeoutMinutes(30)
             val before = context.dataStore.data.first()
             restore(manager, JsonObject(emptyMap()))
             assertEquals(before[ASK_USER_ENABLED], context.dataStore.data.first()[ASK_USER_ENABLED])
             assertEquals(before[ASK_USER_TIMEOUT_MINUTES], context.dataStore.data.first()[ASK_USER_TIMEOUT_MINUTES])
-            assertFalse(manager.askUserEnabled.first())
-            assertEquals(30, manager.askUserTimeoutMinutes.first())
+            assertFalse(manager.tools.askUserEnabled.first())
+            assertEquals(30, manager.tools.askUserTimeoutMinutes.first())
             restore(manager, JsonObject(mapOf("askUserEnabled" to JsonPrimitive(true))))
-            assertTrue(manager.askUserEnabled.first())
-            assertEquals(30, manager.askUserTimeoutMinutes.first())
+            assertTrue(manager.tools.askUserEnabled.first())
+            assertEquals(30, manager.tools.askUserTimeoutMinutes.first())
             restore(manager, JsonObject(mapOf("askUserTimeoutMinutes" to JsonPrimitive(2))))
-            assertTrue(manager.askUserEnabled.first())
-            assertEquals(2, manager.askUserTimeoutMinutes.first())
+            assertTrue(manager.tools.askUserEnabled.first())
+            assertEquals(2, manager.tools.askUserTimeoutMinutes.first())
             restore(manager, JsonObject(mapOf("askUserEnabled" to JsonPrimitive(false))))
-            assertFalse(SettingsManager(context).askUserEnabled.first())
-            assertEquals(2, SettingsManager(context).askUserTimeoutMinutes.first())
+            assertFalse(SettingsManager(context).tools.askUserEnabled.first())
+            assertEquals(2, SettingsManager(context).tools.askUserTimeoutMinutes.first())
         }
     }
 
     @Test
     fun replaceOfOlderArchiveClearsBothKeysAndKeepsDeviceLocalPreferencesAndSecrets() = runTest {
         withSettings { manager, context ->
-            manager.saveAskUserEnabled(false)
-            manager.saveAskUserTimeoutMinutes(60)
+            manager.tools.saveAskUserEnabled(false)
+            manager.tools.saveAskUserTimeoutMinutes(60)
             context.dataStore.edit {
                 it[LOCAL_MODEL_IDLE_RETENTION_MINUTES] = 15
                 it[LOCAL_LOW_CONTEXT_MODE_ENABLED] = true
@@ -157,8 +157,8 @@ class AskUserTimeoutSettingsTest {
             val preferences = context.dataStore.data.first()
             assertNull(preferences[ASK_USER_ENABLED])
             assertNull(preferences[ASK_USER_TIMEOUT_MINUTES])
-            assertTrue(SettingsManager(context).askUserEnabled.first())
-            assertEquals(5, SettingsManager(context).askUserTimeoutMinutes.first())
+            assertTrue(SettingsManager(context).tools.askUserEnabled.first())
+            assertEquals(5, SettingsManager(context).tools.askUserTimeoutMinutes.first())
             assertEquals(localValues, preferences.asMap().filterKeys { it in localKeys })
         }
     }
@@ -166,15 +166,15 @@ class AskUserTimeoutSettingsTest {
     @Test
     fun replaceOfPartialArchiveRestoresPresentFieldAndDefaultsOnlyTheMissingOne() = runTest {
         withSettings { manager, context ->
-            manager.saveAskUserEnabled(false)
-            manager.saveAskUserTimeoutMinutes(60)
+            manager.tools.saveAskUserEnabled(false)
+            manager.tools.saveAskUserTimeoutMinutes(60)
             restore(manager, JsonObject(mapOf("askUserTimeoutMinutes" to JsonPrimitive(15))), replace = true)
-            assertTrue(manager.askUserEnabled.first())
-            assertEquals(15, manager.askUserTimeoutMinutes.first())
+            assertTrue(manager.tools.askUserEnabled.first())
+            assertEquals(15, manager.tools.askUserTimeoutMinutes.first())
             assertNull(context.dataStore.data.first()[ASK_USER_ENABLED])
             restore(manager, JsonObject(mapOf("askUserEnabled" to JsonPrimitive(false))), replace = true)
-            assertFalse(SettingsManager(context).askUserEnabled.first())
-            assertEquals(5, SettingsManager(context).askUserTimeoutMinutes.first())
+            assertFalse(SettingsManager(context).tools.askUserEnabled.first())
+            assertEquals(5, SettingsManager(context).tools.askUserTimeoutMinutes.first())
             assertNull(context.dataStore.data.first()[ASK_USER_TIMEOUT_MINUTES])
         }
     }

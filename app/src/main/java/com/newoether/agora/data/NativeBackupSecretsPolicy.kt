@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.first
 
 internal object NativeBackupSecretsPolicy {
     suspend fun capture(sm: SettingsManager): NativeBackupSecrets {
-        val shellSecrets = sm.shellDevices.first()
+        val shellSecrets = sm.shellDeviceStore.shellDevices.first()
             .mapNotNull { device ->
                 ShellDeviceSecrets(
                     apiKey = device.apiKey,
@@ -18,17 +18,17 @@ internal object NativeBackupSecretsPolicy {
                     ?.let { device.id to it }
             }
             .toMap()
-        val embeddingSecrets = sm.embeddingModels.first()
+        val embeddingSecrets = sm.search.embeddingModels.first()
             .filter { it.type == EmbeddingModelType.REMOTE && it.remoteApiKey.isNotBlank() }
             .associate { it.id to it.remoteApiKey }
-        val mcpSecrets = sm.mcpServers.first()
+        val mcpSecrets = sm.mcp.mcpServers.first()
             .filter { it.headers.isNotEmpty() }
             .associate { it.id to it.headers }
         return NativeBackupSecrets(
             apiKeys = sm.modelPreferenceStore.apiKeys.first(),
             activeApiKeyIds = sm.modelPreferenceStore.activeApiKeyIds.first(),
-            webSearchApiKeys = sm.webSearchApiKeys.first(),
-            proxyPassword = sm.proxyPassword.first(),
+            webSearchApiKeys = sm.webSearch.webSearchApiKeys.first(),
+            proxyPassword = sm.proxy.proxyPassword.first(),
             shellDevices = shellSecrets,
             embeddingApiKeys = embeddingSecrets,
             speechRecognitionApiKeys = SpeechRecognitionPortableSettings.captureSecrets(sm.speechRecognition),
@@ -87,15 +87,15 @@ internal object NativeBackupSecretsPolicy {
         val finalWebKeys = if (replace) {
             data.webSearchApiKeys
         } else {
-            sm.webSearchApiKeys.first() + data.webSearchApiKeys
+            sm.webSearch.webSearchApiKeys.first() + data.webSearchApiKeys
         }
-        sm.saveWebSearchApiKeys(finalWebKeys)
+        sm.webSearch.saveWebSearchApiKeys(finalWebKeys)
 
         if (replace || data.proxyPassword.isNotBlank()) {
-            sm.saveProxyPassword(data.proxyPassword)
+            sm.proxy.saveProxyPassword(data.proxyPassword)
         }
 
-        val shellDevices = sm.shellDevices.first()
+        val shellDevices = sm.shellDeviceStore.shellDevices.first()
         val shellById = data.shellDevices
         var orphanShellSecrets = 0
         val restoredShell = shellDevices.map { device ->
@@ -125,16 +125,16 @@ internal object NativeBackupSecretsPolicy {
         if (orphanShellSecrets > 0) {
             warnings += "ignored $orphanShellSecrets shell credential record(s) without a matching device"
         }
-        sm.saveShellDevices(restoredShell)
+        sm.shellDeviceStore.saveShellDevices(restoredShell)
 
-        val embeddingModels = sm.embeddingModels.first()
+        val embeddingModels = sm.search.embeddingModels.first()
         val embeddingIds = embeddingModels.mapTo(mutableSetOf()) { it.id }
         val orphanEmbeddingSecrets = data.embeddingApiKeys.keys.count { it !in embeddingIds }
         if (orphanEmbeddingSecrets > 0) {
             warnings +=
                 "ignored $orphanEmbeddingSecrets embedding credential record(s) without a matching model"
         }
-        sm.saveEmbeddingModels(
+        sm.search.saveEmbeddingModels(
             embeddingModels.map { model ->
                 if (model.type != EmbeddingModelType.REMOTE) {
                     model
@@ -167,13 +167,13 @@ internal object NativeBackupSecretsPolicy {
             warnings += "ignored $orphanTtsSecrets text-to-speech credential record(s) without a matching config"
         }
 
-        val mcpServers = sm.mcpServers.first()
+        val mcpServers = sm.mcp.mcpServers.first()
         val mcpIds = mcpServers.mapTo(mutableSetOf()) { it.id }
         val orphanMcpSecrets = data.mcpHeaders.keys.count { it !in mcpIds }
         if (orphanMcpSecrets > 0) {
             warnings += "ignored $orphanMcpSecrets MCP header record(s) without a matching server"
         }
-        sm.saveMcpServers(
+        sm.mcp.saveMcpServers(
             mcpServers.map { server ->
                 val imported = data.mcpHeaders[server.id]
                 when {

@@ -19,7 +19,7 @@ class ProviderCertificateSettingsTest {
 
     @Test
     fun legacyGrantNeverExpandsToGlobalPermissionAndAnExplicitChoicePersists() = runTest {
-        withImageQualityTestSettings { manager, context ->
+        withFileSettings { manager, context ->
             context.dataStore.edit { it[PROVIDER_USER_CA_HOSTS] = """{"builtin:OpenAI":"gateway.example"}""" }
             manager.modelPreferenceStore.saveProviderBaseUrl(Constants.PROVIDER_OPENAI, url)
             assertFalse(manager.trustUserCertificates.first())
@@ -45,7 +45,7 @@ class ProviderCertificateSettingsTest {
 
     @Test
     fun sharedHostFollowsGlobalChoiceButHostChangesRevokeAnAdmittedRequest() = runTest {
-        withImageQualityTestSettings { manager, _ ->
+        withFileSettings { manager, _ ->
             val draft = newProviderEditorDraft("1h").copy(name = "First", baseUrl = url)
             val editor = manager.providerEditorStore
             assertEquals(ProviderEditorCommitResult.SAVED, editor.create(draft))
@@ -74,7 +74,7 @@ class ProviderCertificateSettingsTest {
 
     @Test
     fun portableDataCannotExportOrEnableTrust() = runTest {
-        withImageQualityTestSettings { manager, _ ->
+        withFileSettings { manager, _ ->
             manager.saveTrustUserCertificates(true)
             val archive = PortableSettingsArchive.toJsonObject(manager, false)
             assertFalse(archive.containsKey(TRUST_USER_CERTIFICATES.name))

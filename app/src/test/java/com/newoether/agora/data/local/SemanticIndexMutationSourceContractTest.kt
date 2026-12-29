@@ -478,9 +478,9 @@ class SemanticIndexMutationSourceContractTest {
         assertOrdered(
             reconciliation,
             "val previousById =",
-            "val importedModelIds = settingsManager.embeddingModels.first()",
+            "val importedModelIds = settingsManager.search.embeddingModels.first()",
             "EmbeddingCacheLocks.forModel(modelId).withLock",
-            "val current = settingsManager.embeddingModels.first()",
+            "val current = settingsManager.search.embeddingModels.first()",
             "current == null ->",
             "database.deleteSemanticModel(modelId)",
             "embeddingModelSemanticsChanged(previous, current)",
@@ -493,7 +493,7 @@ class SemanticIndexMutationSourceContractTest {
         ).substringBefore("if (keysDecision != null && keysDecision != ImportStrategy.SKIP) {")
         assertOrdered(
             settingsImport,
-            "val previousEmbeddingModels = settingsManager.embeddingModels.first()",
+            "val previousEmbeddingModels = settingsManager.search.embeddingModels.first()",
             "PortableSettingsArchive.restoreFromJsonObject(",
             "finally {",
             "withContext(NonCancellable)",

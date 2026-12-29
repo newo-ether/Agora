@@ -57,7 +57,7 @@ class EmbeddingCachePartialBatchTest {
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext<Application>(), ChatDatabase::class.java,
         ).allowMainThreadQueries().build()
-        every { settings.embeddingModels } returns flowOf(listOf(model))
+        every { settings.search.embeddingModels } returns flowOf(listOf(model))
         mockkObject(EmbeddingClient)
         database.chatDao().upsertConversation(ChatEntity(id = "root", title = "Root", lastUpdated = 1))
         database.chatDao().upsertRun(RunEntity(

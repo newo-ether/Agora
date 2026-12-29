@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
-            if (language.needsReattach(applicationContext, settingsManager.appLanguage)) {
+            if (language.needsReattach(applicationContext, settingsManager.application.appLanguage)) {
                 startupReady = true
                 language.reattachAfterDraw(this@MainActivity)
                 return@launch
@@ -183,7 +183,7 @@ class MainActivity : ComponentActivity() {
                     val onboardingScope = rememberCoroutineScope()
 
                     LaunchedEffect(Unit) {
-                        showOnboarding = !settingsManager.onboardingCompleted.first()
+                        showOnboarding = !settingsManager.application.onboardingCompleted.first()
                     }
 
                     // Create ViewModel via the process-scoped DI container (owned by AgoraApplication),
@@ -200,7 +200,7 @@ class MainActivity : ComponentActivity() {
                             WelcomeScreen(
                                 onComplete = {
                                     onboardingScope.launch {
-                                        settingsManager.saveOnboardingCompleted(true)
+                                        settingsManager.application.saveOnboardingCompleted(true)
                                     }
                                     showOnboarding = false
                                 },

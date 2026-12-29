@@ -21,7 +21,7 @@ import java.io.File
 import java.nio.file.Files
 
 /** Real file storage with a test-owned lifetime; production readers still use context.dataStore. */
-internal suspend fun withImageQualityTestSettings(
+internal suspend fun withFileSettings(
     suppliedContext: Context? = null,
     storageDirectory: File? = null,
     block: suspend (SettingsManager, Context) -> Unit,

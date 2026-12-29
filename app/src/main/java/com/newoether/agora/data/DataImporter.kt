@@ -129,7 +129,7 @@ class DataImporter(
         previousModels: List<EmbeddingModelConfig>,
     ) {
         val previousById = previousModels.associateBy(EmbeddingModelConfig::id)
-        val importedModelIds = settingsManager.embeddingModels.first().map(EmbeddingModelConfig::id)
+        val importedModelIds = settingsManager.search.embeddingModels.first().map(EmbeddingModelConfig::id)
         val affectedModelIds = buildSet {
             addAll(previousById.keys)
             addAll(importedModelIds)
@@ -138,7 +138,7 @@ class DataImporter(
         var invalidated = false
         affectedModelIds.forEach { modelId ->
             EmbeddingCacheLocks.forModel(modelId).withLock {
-                val current = settingsManager.embeddingModels.first()
+                val current = settingsManager.search.embeddingModels.first()
                     .firstOrNull { it.id == modelId }
                 val previous = previousById[modelId]
                 when {
@@ -563,8 +563,8 @@ class DataImporter(
                     var graphCommitted = false
                     try {
                         val semanticSnapshot = semanticModelSnapshot(
-                            activeModelId = settingsManager.activeEmbeddingModelId.first(),
-                            configuredModelIds = settingsManager.embeddingModels.first().map { it.id },
+                            activeModelId = settingsManager.search.activeEmbeddingModelId.first(),
+                            configuredModelIds = settingsManager.search.embeddingModels.first().map { it.id },
                         )
                         val settingsTransferId = conversationGraphImporter.importConversationGraph(
                             graphSource = staged.graphSource,
@@ -681,7 +681,7 @@ class DataImporter(
                 if (settingsDecision != null && settingsDecision != ImportStrategy.SKIP) {
                     var restoredFont: RestoredCustomFont? = null
                     var fontApplied = false
-                    val previousEmbeddingModels = settingsManager.embeddingModels.first()
+                    val previousEmbeddingModels = settingsManager.search.embeddingModels.first()
                     try {
                         val settingsObject = opened[NativeBackupFormat.SETTINGS_ENTRY]
                             ?.decodeToString()
@@ -707,8 +707,8 @@ class DataImporter(
 
                         if (manifest.version < 4) {
                             if (restoredFont != null) {
-                                settingsManager.saveCustomFontPath(restoredFont.path)
-                                settingsManager.saveCustomFontName(restoredFont.displayName)
+                                settingsManager.appearance.saveCustomFontPath(restoredFont.path)
+                                settingsManager.appearance.saveCustomFontName(restoredFont.displayName)
                                 fontApplied = true
                             }
                             opened[NativeBackupFormat.LEGACY_EXTRA_SETTINGS_ENTRY]
@@ -725,15 +725,15 @@ class DataImporter(
                                     )
                                 }
                             if (
-                                settingsManager.fontPreference.first() == "custom" &&
-                                settingsManager.customFontPath.first()
+                                settingsManager.appearance.fontPreference.first() == "custom" &&
+                                settingsManager.appearance.customFontPath.first()
                                     .takeIf(String::isNotBlank)
                                     ?.let(::File)
                                     ?.isFile != true
                             ) {
-                                settingsManager.saveFontPreference("app_default")
-                                settingsManager.saveCustomFontPath("")
-                                settingsManager.saveCustomFontName("")
+                                settingsManager.appearance.saveFontPreference("app_default")
+                                settingsManager.appearance.saveCustomFontPath("")
+                                settingsManager.appearance.saveCustomFontName("")
                             }
                         }
                         settingsImported = true

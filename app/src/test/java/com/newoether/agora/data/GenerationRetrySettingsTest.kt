@@ -12,7 +12,7 @@ import org.junit.Test
 class GenerationRetrySettingsTest {
     @Test
     fun userChoicesPersistIncludingEmptySelectionAndOldArchivesOnlyResetOnReplace() = runTest {
-        withImageQualityTestSettings { manager, context ->
+        withFileSettings { manager, context ->
             assertEquals(GenerationRetries(), manager.generationRetries.first())
             val custom = GenerationRetries(8, 2, setOf(RetryCondition.BAD_GATEWAY, RetryCondition.TIMEOUT))
             manager.editGenerationRetries { custom }
@@ -31,7 +31,7 @@ class GenerationRetrySettingsTest {
 
     @Test
     fun unlimitedRoundTripsSeparatelyFromDisabledAndMalformedValues() = runTest {
-        withImageQualityTestSettings { manager, _ ->
+        withFileSettings { manager, _ ->
             manager.editGenerationRetries { it.copy(count = GenerationRetries.UNLIMITED) }
             val saved = manager.generationRetries.first().toSettingsJson()
             manager.editGenerationRetries { it.copy(count = 0) }
@@ -44,7 +44,7 @@ class GenerationRetrySettingsTest {
 
     @Test
     fun boundedValuesAndUnknownConditionsAreSafe() = runTest {
-        withImageQualityTestSettings { manager, _ ->
+        withFileSettings { manager, _ ->
             manager.restoreGenerationRetries(Json.parseToJsonElement(
                 """{"count":9999,"cooldownSeconds":-1,"conditions":["future","502","401",null]}""",
             ))

@@ -92,13 +92,13 @@ class ActivityLanguageTest {
     @Test
     fun settingsManagerSaveAndResetMirrorAppLanguageForColdStart() = runBlocking {
         val manager = SettingsManager(context)
-        manager.saveAppLanguage("zh")
+        manager.application.saveAppLanguage("zh")
         ActivityLanguage.resetForTest()
 
         val localizedLaunch = ActivityLanguage()
         val localizedContext = localizedLaunch.attach(context)
         assertEquals("zh", localizedContext.resources.configuration.locales[0].language)
-        assertFalse(localizedLaunch.needsReattach(context, manager.appLanguage))
+        assertFalse(localizedLaunch.needsReattach(context, manager.application.appLanguage))
 
         manager.resetPortableSettingsForImport()
         ActivityLanguage.resetForTest()
@@ -106,7 +106,7 @@ class ActivityLanguageTest {
         val resetLaunch = ActivityLanguage()
         resetLaunch.attach(context)
         assertEquals("system", ActivityLanguage.readPersisted(context))
-        assertFalse(resetLaunch.needsReattach(context, manager.appLanguage))
+        assertFalse(resetLaunch.needsReattach(context, manager.application.appLanguage))
     }
 
     @Test

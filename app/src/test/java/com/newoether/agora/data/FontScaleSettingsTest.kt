@@ -27,7 +27,7 @@ class FontScaleSettingsTest {
     @Test
     fun repositoryPublishesIndependentNormalizedScalesAndReloadsThemFromDisk() = runTest {
         val directory = temporaryFolder.newFolder()
-        withImageQualityTestSettings(storageDirectory = directory) { manager, context ->
+        withFileSettings(storageDirectory = directory) { manager, context ->
             val job = Job(coroutineContext[Job])
             try {
                 val repository = SettingsRepository(manager, CoroutineScope(coroutineContext + job))
@@ -54,14 +54,14 @@ class FontScaleSettingsTest {
                 job.cancelAndJoin()
             }
         }
-        withImageQualityTestSettings(storageDirectory = directory) { reloaded, _ ->
+        withFileSettings(storageDirectory = directory) { reloaded, _ ->
             assertScales(reloaded, ui = 120, chat = 150)
         }
     }
 
     @Test
     fun settersPersistInCallOrderEvenWhenInitialDispatchRunsInReverse() = runTest {
-        withImageQualityTestSettings { manager, context ->
+        withFileSettings { manager, context ->
             val caller = Thread.currentThread()
             val delegate = StandardTestDispatcher(testScheduler)
             val queued = ArrayDeque<Pair<CoroutineContext, Runnable>>()
@@ -106,7 +106,7 @@ class FontScaleSettingsTest {
 
     @Test
     fun archiveNormalizesScalesAndTreatsMissingKeysAccordingToImportMode() = runTest {
-        withImageQualityTestSettings { manager, context ->
+        withFileSettings { manager, context ->
             manager.saveUiFontScalePercent(120)
             manager.saveChatFontScalePercent(110)
             val exported = PortableSettingsArchive.toJsonObject(manager, customFontIncluded = false)

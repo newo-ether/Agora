@@ -93,7 +93,7 @@ class SemanticConversationWorkerTest {
                 }
             }, Executor { it.run() })
             .build()
-        every { settings.embeddingModels } returns flowOf(listOf(model))
+        every { settings.search.embeddingModels } returns flowOf(listOf(model))
         every { settings.modelPreferenceStore.customProviders } returns flowOf(emptyList())
         mockkObject(EmbeddingClient)
         coEvery {

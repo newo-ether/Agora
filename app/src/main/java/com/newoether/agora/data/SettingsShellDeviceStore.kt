@@ -4,6 +4,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.newoether.agora.util.SecretCrypto
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -22,6 +24,13 @@ internal class SettingsShellDeviceStore(
     private val store: DataStore<Preferences>,
     private val json: Json,
 ) {
+    val shellDevices: Flow<List<ShellDeviceConfig>> =
+        store.data.map { preferences -> decodeEncryptedShellDevices(preferences, json) }
+
+    suspend fun saveShellDevices(devices: List<ShellDeviceConfig>) {
+        store.edit { it[SHELL_DEVICES_JSON] = encryptShellDevices(devices, json) }
+    }
+
     suspend fun add(device: ShellDeviceConfig): Boolean = save(device, creating = true)
 
     suspend fun update(device: ShellDeviceConfig): Boolean = save(device, creating = false)

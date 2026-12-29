@@ -70,9 +70,9 @@ class SemanticMetadataWorker(
     }
 
     private suspend fun wakeActiveCache(database: ChatDatabase, settings: SettingsManager) {
-        if (!settings.autoCacheEnabled.first()) return
-        val modelId = settings.activeEmbeddingModelId.first()
-        if (modelId.isBlank() || settings.embeddingModels.first().none { it.id == modelId }) return
+        if (!settings.application.autoCacheEnabled.first()) return
+        val modelId = settings.search.activeEmbeddingModelId.first()
+        if (modelId.isBlank() || settings.search.embeddingModels.first().none { it.id == modelId }) return
         val ledger = database.semanticIndexDao().getLedger(modelId) ?: return
         if (ledger.state != SemanticIndexLedgerEntity.STATE_CURRENT) {
             EmbeddingCacheGate.admit(applicationContext, modelId) {

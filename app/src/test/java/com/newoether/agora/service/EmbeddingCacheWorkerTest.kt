@@ -59,7 +59,7 @@ class EmbeddingCacheWorkerTest {
     fun setUp() {
         every { database.semanticIndexDao() } returns dao
         every { database.semanticMetadataDao() } returns metadata
-        every { settings.embeddingModels } returns flowOf(listOf(model))
+        every { settings.search.embeddingModels } returns flowOf(listOf(model))
         every { settings.modelPreferenceStore.customProviders } returns flowOf(emptyList())
         coEvery { dao.getLedger(model.id) } answers { ledger }
         coEvery { dao.getWorkCountThroughRevision(model.id, any()) } returns 0

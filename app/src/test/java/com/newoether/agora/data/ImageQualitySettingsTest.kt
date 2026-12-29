@@ -15,7 +15,7 @@ import java.nio.file.Files
 class ImageQualitySettingsTest {
     @Test
     fun defaultsPresetsAndRetainedCustomValuesSurviveNewSettingsOwners() = runTest {
-        withImageQualityTestSettings { manager, context ->
+        withFileSettings { manager, context ->
             assertEquals(ImageQualitySettings(), manager.imageQuality.settings.first())
             manager.imageQuality.update(ImageQualitySettings.CUSTOM, 3072, 91)
             assertEquals(ImageQualitySettings("custom", 3072, 91), SettingsManager(context).imageQuality.settings.first())
@@ -37,14 +37,14 @@ class ImageQualitySettingsTest {
     fun settingsSurviveClosingAndReopeningTheFileDataStore() = runTest {
         val directory = Files.createTempDirectory("agora-image-quality-reopen").toFile()
         try {
-            withImageQualityTestSettings(storageDirectory = directory) { manager, _ ->
+            withFileSettings(storageDirectory = directory) { manager, _ ->
                 manager.imageQuality.update("custom", 3328, 93)
             }
-            withImageQualityTestSettings(storageDirectory = directory) { manager, _ ->
+            withFileSettings(storageDirectory = directory) { manager, _ ->
                 assertEquals(ImageQualitySettings("custom", 3328, 93), manager.imageQuality.settings.first())
                 manager.imageQuality.update("light")
             }
-            withImageQualityTestSettings(storageDirectory = directory) { manager, _ ->
+            withFileSettings(storageDirectory = directory) { manager, _ ->
                 assertEquals(ImageQualitySettings("light", 3328, 93), manager.imageQuality.settings.first())
             }
         } finally {
@@ -54,7 +54,7 @@ class ImageQualitySettingsTest {
 
     @Test
     fun readsAndWritesNormalizeModeAndClampNumericBoundsWithoutWritingOnRead() = runTest {
-        withImageQualityTestSettings { manager, context ->
+        withFileSettings { manager, context ->
             context.dataStore.edit {
                 it[IMAGE_QUALITY_MODE] = "unknown"
                 it[IMAGE_QUALITY_MAX_LONG_EDGE] = Int.MAX_VALUE
@@ -72,7 +72,7 @@ class ImageQualitySettingsTest {
 
     @Test
     fun exportMergePartialRestoreAndReplaceOlderArchivesRespectFieldOwnership() = runTest {
-        withImageQualityTestSettings { manager, context ->
+        withFileSettings { manager, context ->
             manager.imageQuality.update("high", 3000, 89)
             val exported = PortableSettingsArchive.toJsonObject(manager, false)
             assertEquals(JsonPrimitive("high"), exported["imageQualityMode"])
@@ -100,9 +100,9 @@ class ImageQualitySettingsTest {
 
     @Test
     fun invalidPortableTypesFailBeforeReplaceWritesAndIntegersNormalize() = runTest {
-        withImageQualityTestSettings { manager, context ->
+        withFileSettings { manager, context ->
             manager.imageQuality.update("custom", 3000, 90)
-            manager.saveAppLanguage("fr")
+            manager.application.saveAppLanguage("fr")
             val before = context.dataStore.data.first()
             val invalid = listOf(
                 "imageQualityMode" to JsonPrimitive(1),
@@ -131,7 +131,7 @@ class ImageQualitySettingsTest {
 
     @Test
     fun repositoryInitialLoadPublishesDurableQualityAndPartialSettersKeepCustomValues() = runTest {
-        withImageQualityTestSettings { manager, _ ->
+        withFileSettings { manager, _ ->
             manager.imageQuality.update("custom", 3584, 92)
             val job = SupervisorJob()
             try {

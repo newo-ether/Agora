@@ -8,7 +8,7 @@ import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.media.MediaMetadataRetriever
-import com.newoether.agora.data.withImageQualityTestSettings
+import com.newoether.agora.data.withFileSettings
 import com.newoether.agora.tool.ToolImageStore
 import com.newoether.agora.viewmodel.ImageProcessor
 import com.newoether.agora.viewmodel.VideoSliceConfig
@@ -42,7 +42,7 @@ class ImageQualityProcessingTest {
 
     @Test
     fun longLivedIngressOwnersUseCurrentSettingsAndRemoteKeepsTheOriginalBytes() = runBlocking {
-        withImageQualityTestSettings(app) { manager, _ ->
+        withFileSettings(app) { manager, _ ->
             val directory = files.newFolder("tools")
             val store = ToolImageStore(app, directory)
             val remote = ToolImageStore(app, files.newFolder("remote"), prepareForModel = false)
@@ -76,7 +76,7 @@ class ImageQualityProcessingTest {
 
     @Test
     fun customJpegQualityDoesNotDiscardAlphaOrUpscaleSmallRasters() = runBlocking {
-        withImageQualityTestSettings(app) { manager, _ ->
+        withFileSettings(app) { manager, _ ->
             val store = ToolImageStore(app, files.newFolder("alpha"))
             val image = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888).apply {
                 eraseColor(Color.TRANSPARENT)
@@ -105,7 +105,7 @@ class ImageQualityProcessingTest {
 
     @Test
     fun composerUsesCurrentSettingsAndCompletedHighQualityArtifactsSurviveLoweringThePreset() = runBlocking {
-        withImageQualityTestSettings(app) { manager, _ ->
+        withFileSettings(app) { manager, _ ->
             val source = files.newFile("source.jpg")
             val image = bitmap(2100, 1050)
             source.writeBytes(encoded(image))
@@ -136,7 +136,7 @@ class ImageQualityProcessingTest {
 
     @Test
     fun pdfMixedPagesFreezeTheBatchPresetAndNextBatchUsesTheNewValue() = runBlocking {
-        withImageQualityTestSettings(app) { manager, _ ->
+        withFileSettings(app) { manager, _ ->
             val pdf = createPdf()
             val created = mutableListOf<File>()
             try {
@@ -160,7 +160,7 @@ class ImageQualityProcessingTest {
 
     @Test
     fun pdfCancellationDeletesEveryPagePublishedByThatBatch() = runBlocking {
-        withImageQualityTestSettings(app) { manager, _ ->
+        withFileSettings(app) { manager, _ ->
             manager.imageQuality.update("custom", 128, 80)
             val before = app.filesDir.listFiles().orEmpty().map { it.name }.toSet()
             try {
@@ -176,7 +176,7 @@ class ImageQualityProcessingTest {
 
     @Test
     fun videoMixedFramesFreezeOneSnapshotAndCancellationCleansPublishedFrames() = runBlocking {
-        withImageQualityTestSettings(app) { manager, _ ->
+        withFileSettings(app) { manager, _ ->
             val owner = ImageProcessor(app)
             val created = mutableListOf<File>()
             mockkConstructor(MediaMetadataRetriever::class)

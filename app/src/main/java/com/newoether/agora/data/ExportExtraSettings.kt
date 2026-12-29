@@ -27,23 +27,23 @@ object ExportExtraSettings {
     ) {
         // System prompts are restored standalone from system_prompts.json — NOT duplicated here.
         obj["imageTranscriptionEnabled"]?.jsonPrimitive?.boolean?.let {
-            sm.saveImageTranscriptionEnabled(it)
+            sm.images.saveImageTranscriptionEnabled(it)
         }
         obj["imageTranscriptionEnabledModels"]?.jsonPrimitive?.contentOrNull?.let {
             val set = it.split(",").filter { s -> s.isNotBlank() }.toSet()
-            sm.saveImageTranscriptionEnabledModels(set)
+            sm.images.saveImageTranscriptionEnabledModels(set)
         }
-        obj["imageTranscriptionModel"]?.jsonPrimitive?.contentOrNull?.let { sm.saveImageTranscriptionModel(it) }
-        obj["imageTranscriptionBatchSize"]?.jsonPrimitive?.int?.let { sm.saveImageTranscriptionBatchSize(it) }
-        obj["imageTranscriptionPrompt"]?.jsonPrimitive?.contentOrNull?.let { sm.saveImageTranscriptionPrompt(it) }
-        obj["webSearchNumResults"]?.jsonPrimitive?.int?.let { sm.saveWebSearchNumResults(it) }
-        obj["searchContextWindow"]?.jsonPrimitive?.int?.let { sm.saveSearchContextWindow(it) }
-        obj["searchMatchLimit"]?.jsonPrimitive?.int?.let { sm.saveSearchMatchLimit(it) }
-        obj["defaultTemperature"]?.jsonPrimitive?.float?.let { sm.saveDefaultTemperature(it) }
-        obj["defaultMaxTokens"]?.jsonPrimitive?.int?.let { sm.saveDefaultMaxTokens(it) }
-        obj["defaultTopP"]?.jsonPrimitive?.float?.let { sm.saveDefaultTopP(it) }
-        obj["defaultFrequencyPenalty"]?.jsonPrimitive?.float?.let { sm.saveDefaultFrequencyPenalty(it) }
-        obj["defaultPresencePenalty"]?.jsonPrimitive?.float?.let { sm.saveDefaultPresencePenalty(it) }
+        obj["imageTranscriptionModel"]?.jsonPrimitive?.contentOrNull?.let { sm.images.saveImageTranscriptionModel(it) }
+        obj["imageTranscriptionBatchSize"]?.jsonPrimitive?.int?.let { sm.images.saveImageTranscriptionBatchSize(it) }
+        obj["imageTranscriptionPrompt"]?.jsonPrimitive?.contentOrNull?.let { sm.images.saveImageTranscriptionPrompt(it) }
+        obj["webSearchNumResults"]?.jsonPrimitive?.int?.let { sm.webSearch.saveWebSearchNumResults(it) }
+        obj["searchContextWindow"]?.jsonPrimitive?.int?.let { sm.search.saveSearchContextWindow(it) }
+        obj["searchMatchLimit"]?.jsonPrimitive?.int?.let { sm.search.saveSearchMatchLimit(it) }
+        obj["defaultTemperature"]?.jsonPrimitive?.float?.let { sm.generation.saveDefaultTemperature(it) }
+        obj["defaultMaxTokens"]?.jsonPrimitive?.int?.let { sm.generation.saveDefaultMaxTokens(it) }
+        obj["defaultTopP"]?.jsonPrimitive?.float?.let { sm.generation.saveDefaultTopP(it) }
+        obj["defaultFrequencyPenalty"]?.jsonPrimitive?.float?.let { sm.generation.saveDefaultFrequencyPenalty(it) }
+        obj["defaultPresencePenalty"]?.jsonPrimitive?.float?.let { sm.generation.saveDefaultPresencePenalty(it) }
         obj["conversationSettings"]?.jsonObject?.forEach { (convId, settingsJson) ->
             if (convId !in allowedConversationIds) return@forEach
             val s = settingsJson.jsonObject
@@ -79,44 +79,44 @@ object ExportExtraSettings {
             )
             if (!cs.isAllNull()) sm.saveConversationSettings(convId, cs)
         }
-        obj["showDocumentationFab"]?.jsonPrimitive?.boolean?.let { sm.saveShowDocumentationFab(it) }
-        obj["proxyEnabled"]?.jsonPrimitive?.boolean?.let { sm.saveProxyEnabled(it) }
-        obj["proxyType"]?.jsonPrimitive?.contentOrNull?.let { sm.saveProxyType(it) }
-        obj["proxyHost"]?.jsonPrimitive?.contentOrNull?.let { sm.saveProxyHost(it) }
-        obj["proxyPort"]?.jsonPrimitive?.contentOrNull?.let { sm.saveProxyPort(it) }
-        obj["proxyUsername"]?.jsonPrimitive?.contentOrNull?.let { sm.saveProxyUsername(it) }
+        obj["showDocumentationFab"]?.jsonPrimitive?.boolean?.let { sm.application.saveShowDocumentationFab(it) }
+        obj["proxyEnabled"]?.jsonPrimitive?.boolean?.let { sm.proxy.saveProxyEnabled(it) }
+        obj["proxyType"]?.jsonPrimitive?.contentOrNull?.let { sm.proxy.saveProxyType(it) }
+        obj["proxyHost"]?.jsonPrimitive?.contentOrNull?.let { sm.proxy.saveProxyHost(it) }
+        obj["proxyPort"]?.jsonPrimitive?.contentOrNull?.let { sm.proxy.saveProxyPort(it) }
+        obj["proxyUsername"]?.jsonPrimitive?.contentOrNull?.let { sm.proxy.saveProxyUsername(it) }
         if (allowSecrets) {
             obj["proxyPassword"]?.jsonPrimitive?.contentOrNull?.let {
-                if (it.isNotEmpty()) sm.saveProxyPassword(it)
+                if (it.isNotEmpty()) sm.proxy.saveProxyPassword(it)
             }
         }
-        obj["proxyBypass"]?.jsonPrimitive?.contentOrNull?.let { if (it.isNotEmpty()) sm.saveProxyBypass(it) }
-        obj["themeMode"]?.jsonPrimitive?.contentOrNull?.let { sm.saveThemeMode(it) }
-        obj["colorScheme"]?.jsonPrimitive?.contentOrNull?.let { sm.saveColorScheme(it) }
-        obj["dynamicColor"]?.jsonPrimitive?.boolean?.let { sm.saveDynamicColor(it) }
-        obj["blurEffectsEnabled"]?.jsonPrimitive?.boolean?.let { sm.saveBlurEffectsEnabled(it) }
-        obj["reduceMotion"]?.jsonPrimitive?.boolean?.let { sm.saveReduceMotion(it) }
+        obj["proxyBypass"]?.jsonPrimitive?.contentOrNull?.let { if (it.isNotEmpty()) sm.proxy.saveProxyBypass(it) }
+        obj["themeMode"]?.jsonPrimitive?.contentOrNull?.let { sm.appearance.saveThemeMode(it) }
+        obj["colorScheme"]?.jsonPrimitive?.contentOrNull?.let { sm.appearance.saveColorScheme(it) }
+        obj["dynamicColor"]?.jsonPrimitive?.boolean?.let { sm.appearance.saveDynamicColor(it) }
+        obj["blurEffectsEnabled"]?.jsonPrimitive?.boolean?.let { sm.appearance.saveBlurEffectsEnabled(it) }
+        obj["reduceMotion"]?.jsonPrimitive?.boolean?.let { sm.appearance.saveReduceMotion(it) }
         obj["messageNavigation"]?.jsonPrimitive?.boolean?.let { sm.saveMessageNavigation(it) }
         obj["openAiServiceTierEnabled"]?.jsonPrimitive?.boolean?.let {
-            sm.saveOpenAiServiceTierEnabled(it)
+            sm.generation.saveOpenAiServiceTierEnabled(it)
         }
         obj["openAiServiceTier"]?.jsonPrimitive?.contentOrNull?.let {
-            sm.saveOpenAiServiceTier(OpenAiServiceTiers.normalize(it))
+            sm.generation.saveOpenAiServiceTier(OpenAiServiceTiers.normalize(it))
         }
-        obj["hapticsEnabled"]?.jsonPrimitive?.boolean?.let { sm.saveHapticsEnabled(it) }
+        obj["hapticsEnabled"]?.jsonPrimitive?.boolean?.let { sm.appearance.saveHapticsEnabled(it) }
         obj["detailedTokenUsage"]?.jsonPrimitive?.boolean?.let {
-            sm.saveDetailedTokenUsage(it)
+            sm.appearance.saveDetailedTokenUsage(it)
         }
         obj["autoExpandActiveGroup"]?.jsonPrimitive?.boolean?.let {
-            sm.saveAutoExpandActiveGroup(it)
+            sm.appearance.saveAutoExpandActiveGroup(it)
         }
-        obj["schemeStyle"]?.jsonPrimitive?.contentOrNull?.let { sm.saveSchemeStyle(it) }
-        obj["fontPreference"]?.jsonPrimitive?.contentOrNull?.let { sm.saveFontPreference(it) }
-        obj["autoUpdateCheck"]?.jsonPrimitive?.boolean?.let { sm.saveAutoUpdateCheck(it) }
-        obj["automationToolsEnabled"]?.jsonPrimitive?.boolean?.let { sm.saveAutomationToolsEnabled(it) }
-        obj["exactExecutionEnabled"]?.jsonPrimitive?.boolean?.let { sm.saveExactExecutionEnabled(it) }
+        obj["schemeStyle"]?.jsonPrimitive?.contentOrNull?.let { sm.appearance.saveSchemeStyle(it) }
+        obj["fontPreference"]?.jsonPrimitive?.contentOrNull?.let { sm.appearance.saveFontPreference(it) }
+        obj["autoUpdateCheck"]?.jsonPrimitive?.boolean?.let { sm.application.saveAutoUpdateCheck(it) }
+        obj["automationToolsEnabled"]?.jsonPrimitive?.boolean?.let { sm.automation.saveAutomationToolsEnabled(it) }
+        obj["exactExecutionEnabled"]?.jsonPrimitive?.boolean?.let { sm.automation.saveExactExecutionEnabled(it) }
         obj["automationWakeLockEnabled"]?.jsonPrimitive?.boolean
-            ?.let { sm.saveAutomationWakeLockEnabled(it) }
+            ?.let { sm.automation.saveAutomationWakeLockEnabled(it) }
 
         obj["modelAliases"]?.jsonObject?.let { aliasesObj ->
             val map = aliasesObj.mapNotNull { (k, v) ->

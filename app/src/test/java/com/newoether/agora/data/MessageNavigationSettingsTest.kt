@@ -12,21 +12,21 @@ import org.junit.Test
 class MessageNavigationSettingsTest {
     @Test
     fun buttonsStartHiddenAndRespectExplicitChoicesOnReloadAndRestore() = runTest {
-        withImageQualityTestSettings { manager, context ->
-            assertFalse(manager.messageNavigation.first())
+        withFileSettings { manager, context ->
+            assertFalse(manager.appearance.messageNavigation.first())
             manager.saveMessageNavigation(true)
-            assertTrue(SettingsManager(context).messageNavigation.first())
+            assertTrue(SettingsManager(context).appearance.messageNavigation.first())
             val snapshot = PortableSettingsArchive.toJsonObject(manager, false)
             assertEquals(JsonPrimitive(true), snapshot["messageNavigation"])
             val legacy = JsonObject(emptyMap())
             PortableSettingsArchive.restoreFromJsonObject(legacy, manager, false, false, null) { it }
-            assertTrue(manager.messageNavigation.first())
+            assertTrue(manager.appearance.messageNavigation.first())
             PortableSettingsArchive.restoreFromJsonObject(legacy, manager, true, false, null) { it }
-            assertFalse(manager.messageNavigation.first())
+            assertFalse(manager.appearance.messageNavigation.first())
             PortableSettingsArchive.restoreFromJsonObject(snapshot, manager, false, false, null) { it }
-            assertTrue(manager.messageNavigation.first())
+            assertTrue(manager.appearance.messageNavigation.first())
             manager.saveMessageNavigation(false)
-            assertFalse(SettingsManager(context).messageNavigation.first())
+            assertFalse(SettingsManager(context).appearance.messageNavigation.first())
         }
     }
 }

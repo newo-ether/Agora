@@ -50,33 +50,33 @@ class SubagentCapsuleDisplaySettingsTest {
         every { SecretCrypto.decrypt(any()) } answers { firstArg<String>() }
         try {
             val manager = SettingsManager(context)
-            assertEquals("grouped", manager.subagentCapsuleDisplayMode.first())
-            manager.saveSubagentToolsEnabled(false)
-            manager.saveSubagentCapsuleDisplayMode("individual")
-            assertEquals("individual", SettingsManager(context).subagentCapsuleDisplayMode.first())
-            assertFalse(manager.subagentToolsEnabled.first())
+            assertEquals("grouped", manager.appearance.subagentCapsuleDisplayMode.first())
+            manager.automation.saveSubagentToolsEnabled(false)
+            manager.appearance.saveSubagentCapsuleDisplayMode("individual")
+            assertEquals("individual", SettingsManager(context).appearance.subagentCapsuleDisplayMode.first())
+            assertFalse(manager.automation.subagentToolsEnabled.first())
             val exported = PortableSettingsArchive.toJsonObject(manager, false)
             assertEquals(JsonPrimitive("individual"), exported["subagentCapsuleDisplayMode"])
             val empty = JsonObject(emptyMap())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, false, false, null) { it }
-            assertEquals("individual", manager.subagentCapsuleDisplayMode.first())
+            assertEquals("individual", manager.appearance.subagentCapsuleDisplayMode.first())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, true, false, null) { it }
-            assertEquals("grouped", manager.subagentCapsuleDisplayMode.first())
+            assertEquals("grouped", manager.appearance.subagentCapsuleDisplayMode.first())
             val grouped = JsonObject(mapOf("subagentCapsuleDisplayMode" to JsonPrimitive("grouped")))
             PortableSettingsArchive.restoreFromJsonObject(grouped, manager, false, false, null) { it }
-            assertEquals("grouped", manager.subagentCapsuleDisplayMode.first())
-            manager.saveSubagentCapsuleDisplayMode("future")
-            assertEquals("grouped", manager.subagentCapsuleDisplayMode.first())
+            assertEquals("grouped", manager.appearance.subagentCapsuleDisplayMode.first())
+            manager.appearance.saveSubagentCapsuleDisplayMode("future")
+            assertEquals("grouped", manager.appearance.subagentCapsuleDisplayMode.first())
             PortableSettingsArchive.restoreFromJsonObject(grouped, manager, true, false, null) { it }
-            assertEquals("grouped", SettingsManager(context).subagentCapsuleDisplayMode.first())
+            assertEquals("grouped", SettingsManager(context).appearance.subagentCapsuleDisplayMode.first())
             val individual = JsonObject(mapOf("subagentCapsuleDisplayMode" to JsonPrimitive("individual")))
             PortableSettingsArchive.restoreFromJsonObject(individual, manager, true, false, null) { it }
-            assertEquals("individual", SettingsManager(context).subagentCapsuleDisplayMode.first())
+            assertEquals("individual", SettingsManager(context).appearance.subagentCapsuleDisplayMode.first())
             PortableSettingsArchive.restoreFromJsonObject(
                 JsonObject(mapOf("subagentCapsuleDisplayMode" to JsonPrimitive("future"))),
                 manager, false, false, null,
             ) { it }
-            assertEquals("grouped", manager.subagentCapsuleDisplayMode.first())
+            assertEquals("grouped", manager.appearance.subagentCapsuleDisplayMode.first())
         } finally {
             unmockkObject(SecretCrypto)
             unmockkStatic(movesClass)

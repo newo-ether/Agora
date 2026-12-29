@@ -64,21 +64,21 @@ class SubagentLimitsSettingsTest {
     fun savesBothKeysInOneTransactionAndLoweringTotalRetainsUnrelatedSettings() = runTest {
         withSettings { manager, context, store ->
             assertLimits(manager, 16, 4)
-            manager.saveSubagentToolsEnabled(false)
+            manager.automation.saveSubagentToolsEnabled(false)
             manager.modelPreferenceStore.saveEnabledModels(setOf("P:model"))
             manager.modelPreferenceStore.saveSubagentEnabledModels(setOf("P:model"))
             manager.modelPreferenceStore.saveSubagentRecommendedModel("P:model")
-            manager.saveSubagentCapsuleDisplayMode("grouped")
+            manager.appearance.saveSubagentCapsuleDisplayMode("grouped")
             manager.modelPreferenceStore.saveLocalLowContextModeEnabled(true)
             val unrelated = store.data.first().asMap()
                 .filterKeys { it != SUBAGENT_MAX_TOTAL && it != SUBAGENT_MAX_CONCURRENT }
 
             var writes = store.updateCount
-            manager.saveSubagentMaxConcurrent(99)
+            manager.automation.saveSubagentMaxConcurrent(99)
             assertEquals(writes + 1, store.updateCount)
             assertStoredLimits(store, 16, 16)
             writes = store.updateCount
-            manager.saveSubagentMaxTotal(2)
+            manager.automation.saveSubagentMaxTotal(2)
             assertEquals(writes + 1, store.updateCount)
             assertStoredLimits(store, 2, 2)
             assertEquals(listOf(16 to 16, 2 to 2), store.limitChanges)
@@ -88,11 +88,11 @@ class SubagentLimitsSettingsTest {
             )
             assertLimits(SettingsManager(context), 2, 2)
 
-            manager.saveSubagentMaxTotal(Int.MAX_VALUE)
+            manager.automation.saveSubagentMaxTotal(Int.MAX_VALUE)
             assertStoredLimits(store, 16, 2)
-            manager.saveSubagentMaxConcurrent(Int.MIN_VALUE)
+            manager.automation.saveSubagentMaxConcurrent(Int.MIN_VALUE)
             assertStoredLimits(store, 16, 1)
-            manager.saveSubagentMaxTotal(0)
+            manager.automation.saveSubagentMaxTotal(0)
             assertStoredLimits(store, 1, 1)
         }
     }
@@ -123,7 +123,7 @@ class SubagentLimitsSettingsTest {
             assertEquals(JsonPrimitive(16), exported["subagentMaxConcurrent"])
             assertEquals(writes, store.updateCount)
             assertStoredLimits(store, 64, 64)
-            manager.saveSubagentMaxTotal(64)
+            manager.automation.saveSubagentMaxTotal(64)
             assertStoredLimits(store, 16, 16)
         }
     }
@@ -131,19 +131,19 @@ class SubagentLimitsSettingsTest {
     @Test
     fun archiveRoundTripRestoresBothIntegersTogetherAndClampsLegacyTotal() = runTest {
         withSettings { manager, context, store ->
-            manager.saveSubagentLimits(16, 16)
+            manager.automation.saveSubagentLimits(16, 16)
             val exported = PortableSettingsArchive.toJsonObject(manager, false)
             assertEquals(JsonPrimitive(16), exported["subagentMaxTotal"])
             assertEquals(JsonPrimitive(16), exported["subagentMaxConcurrent"])
             assertFalse(exported.containsKey(SUBAGENT_MAX_TOTAL.name))
             assertFalse(exported.containsKey(SUBAGENT_MAX_CONCURRENT.name))
-            manager.saveSubagentLimits(2, 2)
+            manager.automation.saveSubagentLimits(2, 2)
             val previousChanges = store.limitChanges.size
             restore(manager, """{"subagentMaxTotal":64,"subagentMaxConcurrent":16}""")
             assertEquals(listOf(16 to 16), store.limitChanges.drop(previousChanges))
             assertStoredLimits(store, 16, 16)
 
-            manager.saveSubagentLimits(1, 1)
+            manager.automation.saveSubagentLimits(1, 1)
             PortableSettingsArchive.restoreFromJsonObject(exported, manager, true, false, null) { it }
             assertLimits(SettingsManager(context), 16, 16)
             assertStoredLimits(store, 16, 16)
@@ -153,7 +153,7 @@ class SubagentLimitsSettingsTest {
     @Test
     fun mergePreservesAbsentLimitsAndNormalizesPresentValuesAgainstTheirCounterpart() = runTest {
         withSettings { manager, _, store ->
-            manager.saveSubagentLimits(12, 8)
+            manager.automation.saveSubagentLimits(12, 8)
             val previousChanges = store.limitChanges.size
             restore(manager, "{}")
             assertEquals(previousChanges, store.limitChanges.size)
@@ -174,7 +174,7 @@ class SubagentLimitsSettingsTest {
     @Test
     fun replaceClearsPortableLimitsAndKeepsDeviceLocalAndSecretKeys() = runTest {
         withSettings { manager, context, store ->
-            manager.saveSubagentLimits(12, 12)
+            manager.automation.saveSubagentLimits(12, 12)
             store.edit {
                 it[LOCAL_MODEL_IDLE_RETENTION_MINUTES] = 15
                 it[LOCAL_LOW_CONTEXT_MODE_ENABLED] = true
@@ -204,20 +204,20 @@ class SubagentLimitsSettingsTest {
     @Test
     fun simultaneousIndependentSavesKeepBothUserChangesAndEveryStoredPairValid() = runTest {
         withSettings { manager, _, store ->
-            manager.saveSubagentLimits(8, 4)
+            manager.automation.saveSubagentLimits(8, 4)
             val previousChanges = store.limitChanges.size
             coroutineScope {
                 listOf(
-                    async(Dispatchers.Default) { manager.saveSubagentMaxTotal(16) },
-                    async(Dispatchers.Default) { manager.saveSubagentMaxConcurrent(8) },
+                    async(Dispatchers.Default) { manager.automation.saveSubagentMaxTotal(16) },
+                    async(Dispatchers.Default) { manager.automation.saveSubagentMaxConcurrent(8) },
                 ).awaitAll()
             }
             assertStoredLimits(store, 16, 8)
             assertEquals(2, store.limitChanges.size - previousChanges)
             coroutineScope {
                 listOf(
-                    async(Dispatchers.Default) { manager.saveSubagentMaxTotal(2) },
-                    async(Dispatchers.Default) { manager.saveSubagentMaxConcurrent(16) },
+                    async(Dispatchers.Default) { manager.automation.saveSubagentMaxTotal(2) },
+                    async(Dispatchers.Default) { manager.automation.saveSubagentMaxConcurrent(16) },
                 ).awaitAll()
             }
             assertStoredLimits(store, 2, 2)
@@ -232,7 +232,7 @@ class SubagentLimitsSettingsTest {
     @Test
     fun repositoryReadsFreshLimitsBeforeHotFlowsHaveLoadedAndPersistsActions() = runTest {
         withSettings { manager, _, store ->
-            manager.saveSubagentLimits(3, 2)
+            manager.automation.saveSubagentLimits(3, 2)
             val scope = CoroutineScope(backgroundScope.coroutineContext)
             try {
                 val repository = SettingsRepository(manager, scope)
@@ -253,8 +253,8 @@ class SubagentLimitsSettingsTest {
     }
 
     private suspend fun assertLimits(manager: SettingsManager, total: Int, concurrent: Int) {
-        assertEquals(total, manager.subagentMaxTotal.first())
-        assertEquals(concurrent, manager.subagentMaxConcurrent.first())
+        assertEquals(total, manager.automation.subagentMaxTotal.first())
+        assertEquals(concurrent, manager.automation.subagentMaxConcurrent.first())
     }
 
     private suspend fun assertStoredLimits(store: DataStore<Preferences>, total: Int, concurrent: Int) {

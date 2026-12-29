@@ -433,7 +433,7 @@ class AppContainer(
     /** Scheduled contexts disable this provider; delegated contexts inherit the parent's switch. */
     val automationToolProvider: AutomationToolProvider by lazy {
         AutomationToolProvider(taskManager, loopManager, { settingsManager.systemPromptStore.systemPrompts.first() }) {
-            settingsManager.automationToolsEnabled.first()
+            settingsManager.automation.automationToolsEnabled.first()
         }
     }
 

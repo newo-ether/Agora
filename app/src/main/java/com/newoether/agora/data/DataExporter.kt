@@ -747,7 +747,7 @@ class DataExporter(
 
             // Settings
             if (ExportCategory.SETTINGS in categories) {
-                val fontFile = settingsManager.customFontPath.first()
+                val fontFile = settingsManager.appearance.customFontPath.first()
                     .takeIf(String::isNotBlank)
                     ?.let(::File)
                     ?.takeIf(File::isFile)

@@ -24,17 +24,17 @@ internal fun MainActivityTheme(
     window: Window,
     content: @Composable (isDark: Boolean, fontPreference: String, customFontPath: String) -> Unit,
 ) {
-    val mode by settings.themeMode.collectAsState(initial = ThemeMode.FOLLOW_DEVICE.name)
-    val amoledEnabled by settings.amoledEnabled.collectAsState(initial = false)
-    val colors by settings.colorScheme.collectAsState(initial = DEFAULT_COLOR_SCHEME)
-    val style by settings.schemeStyle.collectAsState(initial = DEFAULT_SCHEME_STYLE)
-    val dynamicColor by settings.dynamicColor.collectAsState(initial = DEFAULT_DYNAMIC_COLOR)
-    val fontPreference by settings.fontPreference.collectAsState(initial = "app_default")
-    val customFontPath by settings.customFontPath.collectAsState(initial = "")
+    val mode by settings.appearance.themeMode.collectAsState(initial = ThemeMode.FOLLOW_DEVICE.name)
+    val amoledEnabled by settings.appearance.amoledEnabled.collectAsState(initial = false)
+    val colors by settings.appearance.colorScheme.collectAsState(initial = DEFAULT_COLOR_SCHEME)
+    val style by settings.appearance.schemeStyle.collectAsState(initial = DEFAULT_SCHEME_STYLE)
+    val dynamicColor by settings.appearance.dynamicColor.collectAsState(initial = DEFAULT_DYNAMIC_COLOR)
+    val fontPreference by settings.appearance.fontPreference.collectAsState(initial = "app_default")
+    val customFontPath by settings.appearance.customFontPath.collectAsState(initial = "")
     val uiFontScalePercent by settings.uiFontScalePercent.collectAsState(initial = DEFAULT_FONT_SCALE_PERCENT)
     val chatFontScalePercent by settings.chatFontScalePercent.collectAsState(initial = DEFAULT_FONT_SCALE_PERCENT)
     val codeBlockFontSizeSp by settings.codeBlockFontSizeSp.collectAsState(initial = DEFAULT_CODE_BLOCK_FONT_SIZE_SP)
-    val reduceMotion by settings.reduceMotion.collectAsState(initial = false)
+    val reduceMotion by settings.appearance.reduceMotion.collectAsState(initial = false)
 
     val themeMode = runCatching { ThemeMode.valueOf(mode) }.getOrDefault(ThemeMode.FOLLOW_DEVICE)
     val colorSchemePreset = runCatching { ColorSchemePreset.valueOf(colors) }.getOrDefault(ColorSchemePreset.FOREST)

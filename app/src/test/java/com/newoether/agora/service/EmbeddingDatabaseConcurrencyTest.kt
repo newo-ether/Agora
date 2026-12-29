@@ -63,7 +63,7 @@ class EmbeddingDatabaseConcurrencyTest {
     fun setUp() = runBlocking<Unit> {
         context = ApplicationProvider.getApplicationContext<Application>()
         database = Room.databaseBuilder(context, ChatDatabase::class.java, name).build()
-        every { settings.embeddingModels } returns flowOf(listOf(model))
+        every { settings.search.embeddingModels } returns flowOf(listOf(model))
         mockkObject(EmbeddingClient)
         val dao = database.chatDao()
         dao.upsertConversation(ChatEntity(id = "root", title = "Root", lastUpdated = 1))
