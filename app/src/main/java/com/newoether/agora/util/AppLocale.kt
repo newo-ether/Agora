@@ -7,19 +7,9 @@ import java.util.Locale
 
 /** The locale for the app-language setting [code], or null for "system". */
 internal fun appLocaleFor(code: String): Locale? = when (code) {
-    "zh" -> Locale("zh", "CN")
-    "en" -> Locale("en")
-    "es" -> Locale("es")
-    "fr" -> Locale("fr")
-    "de" -> Locale("de")
-    "ru" -> Locale("ru")
-    "pt-BR" -> Locale("pt", "BR")
-    "ja" -> Locale("ja")
-    "ko" -> Locale("ko")
-    "ar" -> Locale("ar")
-    "vi" -> Locale("vi")
-    "pl" -> Locale("pl")
-    "zh-Hant" -> Locale.forLanguageTag("zh-Hant")
+    "zh" -> Locale.forLanguageTag("zh-CN")
+    "en", "es", "fr", "de", "ru", "pt-BR", "ja", "ko", "ar", "vi", "pl", "zh-Hant" ->
+        Locale.forLanguageTag(code)
     else -> null
 }
 
