@@ -1,18 +1,16 @@
 package com.newoether.agora.viewmodel
 
-import android.app.Application
-import com.newoether.agora.data.AutoBackupManager
 import com.newoether.agora.data.MemoryManager
 import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
-import com.newoether.agora.service.AutoBackupWorker
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.data.StorageReport
 import com.newoether.agora.data.local.UsageLedgerRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,26 +18,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-internal interface AutoBackupSchedulePort {
-    fun schedule()
-    fun cancel()
-}
-
-internal class AndroidAutoBackupSchedulePort(
-    private val application: Application,
-) : AutoBackupSchedulePort {
-    override fun schedule() = AutoBackupWorker.schedule(application)
-    override fun cancel() = AutoBackupWorker.cancel(application)
-}
-
 /** Owns Data Control counts and the automatic-backup/delete settings lifecycle. */
 class DataControlController internal constructor(
     private val conversations: ConversationRepository,
     private val memory: MemoryManager,
     private val skills: SkillManager,
     private val settings: SettingsRepository,
-    private val backupManager: AutoBackupManager,
-    private val backupSchedule: AutoBackupSchedulePort,
+    val backup: AutoBackupSettings,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val storageReportSource: (suspend () -> StorageReport)? = null,
@@ -53,32 +38,32 @@ class DataControlController internal constructor(
 
     private val _usageRefreshing = MutableStateFlow(false)
     val usageRefreshing: StateFlow<Boolean> = _usageRefreshing.asStateFlow()
-    private var usageJob: Job? = null
-    @Volatile
-    private var usageReloadRequested = false
+    private val usagePending = AtomicBoolean()
 
-    /**
-     * Reloads the usage ledger in the background. A request made while a reload runs is folded
-     * into one more pass, so a ledger write that lands mid-query is never missed.
-     */
+    /** Collapse writes during a ledger read into one more pass, including writes during completion. */
     fun refreshUsage() {
+        if (usageRowsSource == null) return
+        usagePending.set(true)
+        drainUsage()
+    }
+
+    private fun drainUsage() {
         val source = usageRowsSource ?: return
-        usageReloadRequested = true
-        if (usageJob?.isActive == true) return
-        usageJob = scope.launch(ioDispatcher) {
-            _usageRefreshing.value = true
-            try {
-                while (usageReloadRequested) {
-                    usageReloadRequested = false
+        if (!_usageRefreshing.compareAndSet(false, true)) return
+        scope.launch(ioDispatcher) {
+            while (isActive && usagePending.getAndSet(false)) {
+                try {
                     _usageRows.value = source()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    DebugLog.e("DataControl", "Usage query failed", error)
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                DebugLog.e("DataControl", "Usage query failed", error)
-            } finally {
-                _usageRefreshing.value = false
             }
+        }.invokeOnCompletion {
+            _usageRefreshing.value = false
+            // The last loop check and releasing ownership are separate atomic operations.
+            if (scope.isActive && usagePending.get()) drainUsage()
         }
     }
 
@@ -88,14 +73,12 @@ class DataControlController internal constructor(
 
     private val _storageRefreshing = MutableStateFlow(false)
     val storageRefreshing: StateFlow<Boolean> = _storageRefreshing.asStateFlow()
-    private var storageJob: Job? = null
 
     /** Recomputes the Storage report in the background; a running refresh is reused. */
     fun refreshStorage() {
         val source = storageReportSource ?: return
-        if (storageJob?.isActive == true) return
-        storageJob = scope.launch(ioDispatcher) {
-            _storageRefreshing.value = true
+        if (!_storageRefreshing.compareAndSet(false, true)) return
+        scope.launch(ioDispatcher) {
             try {
                 if (_storageReport.value == null) {
                     // The cache reader already treats an unreadable file as no cache.
@@ -108,10 +91,8 @@ class DataControlController internal constructor(
                 throw cancelled
             } catch (error: Exception) {
                 DebugLog.e("DataControl", "Storage report failed", error)
-            } finally {
-                _storageRefreshing.value = false
             }
-        }
+        }.invokeOnCompletion { _storageRefreshing.value = false }
     }
 
     private val _conversationCount = MutableStateFlow(0)
@@ -123,18 +104,6 @@ class DataControlController internal constructor(
     private val _systemPromptCount = MutableStateFlow(0)
     val systemPromptCount: StateFlow<Int> = _systemPromptCount.asStateFlow()
 
-    internal fun startAutoBackup() {
-        try {
-            backupSchedule.schedule()
-        } catch (error: Exception) {
-            DebugLog.e("ChatViewModel", "AutoBackupWorker.schedule failed", error)
-        }
-    }
-
-    internal fun destroy() {
-        backupManager.destroy()
-    }
-
     fun refreshCounts() {
         scope.launch(ioDispatcher) {
             _conversationCount.value = conversations.visibleConversationCount()
@@ -143,44 +112,5 @@ class DataControlController internal constructor(
                 (if (memory.getActiveMemory().isNotEmpty()) 1 else 0)
             _systemPromptCount.value = settings.getSystemPrompts().size
         }
-    }
-
-    fun setAutoBackupEnabled(enabled: Boolean) {
-        scope.launch(ioDispatcher) {
-            settings.saveAutoBackupEnabled(enabled)
-            if (enabled) {
-                try {
-                    backupSchedule.schedule()
-                } catch (_: Exception) {
-                }
-            } else {
-                try {
-                    backupSchedule.cancel()
-                } catch (_: Exception) {
-                }
-            }
-        }
-    }
-
-    fun setAutoBackupPeriodHours(hours: Int) {
-        scope.launch(ioDispatcher) {
-            settings.saveAutoBackupPeriodHours(hours)
-        }
-    }
-
-    fun setAutoBackupCategories(categories: String) {
-        scope.launch(ioDispatcher) { settings.saveAutoBackupCategories(categories) }
-    }
-
-    fun setAutoBackupDirectory(path: String) {
-        scope.launch(ioDispatcher) { settings.saveAutoBackupDirectory(path) }
-    }
-
-    fun setAutoDeleteEnabled(enabled: Boolean) {
-        scope.launch(ioDispatcher) { settings.saveAutoDeleteEnabled(enabled) }
-    }
-
-    fun setAutoBackupMaxCount(count: Int) {
-        if (count > 0) scope.launch(ioDispatcher) { settings.saveAutoBackupMaxCount(count) }
     }
 }

@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.newoether.agora.data.AutoBackupManager
 import com.newoether.agora.data.MemoryManager
 import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.SettingsManager
@@ -29,7 +28,7 @@ class ChatViewModelFactory(
     private val skillManager: SkillManager,
     private val context: Context,
     private val sandboxFactory: SandboxManagerFactory? = null,
-    private val autoBackupManager: AutoBackupManager,
+    private val autoBackupSettings: AutoBackupSettings,
     private val conversationRepository: ConversationRepository,
     private val settingsRepository: SettingsRepository,
     private val conversationSettingsTransfers: ConversationSettingsTransferCoordinator,
@@ -50,7 +49,7 @@ class ChatViewModelFactory(
             @Suppress("UNCHECKED_CAST")
             return ChatViewModel(
                 application, database, chatDao, settingsManager, memoryManager, skillManager, context, sandboxFactory,
-                autoBackupManager, conversationRepository, settingsRepository,
+                autoBackupSettings, conversationRepository, settingsRepository,
                 conversationSettingsTransfers, startProcessServices, providerRegistry,
                 taskManager, loopManager, conversationExecutionCoordinator,
                 automationExecutionGate, conversationStateRegistry, shellConfirmationController,

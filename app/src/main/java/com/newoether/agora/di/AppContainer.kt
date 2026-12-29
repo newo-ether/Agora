@@ -443,6 +443,14 @@ class AppContainer(
 
     // ── Auto Backup ───────────────────────────────────────────
 
+    private val autoBackupSettings by lazy {
+        com.newoether.agora.viewmodel.AutoBackupSettings(
+            settingsManager.backupPreferenceStore,
+            com.newoether.agora.viewmodel.AndroidAutoBackupSchedulePort(application),
+            appScope,
+        )
+    }
+
     val autoBackupManager: AutoBackupManager by lazy {
         AutoBackupManager(appContext, settingsManager, memoryManager, skillManager)
     }
@@ -681,7 +689,7 @@ class AppContainer(
     fun chatViewModelFactory(): ChatViewModelFactory =
         ChatViewModelFactory(
             application, database, chatDao, settingsManager, memoryManager, skillManager, appContext, sandboxManagerFactory,
-            autoBackupManager, conversationRepository, settingsRepository, conversationSettingsTransfers,
+            autoBackupSettings, conversationRepository, settingsRepository, conversationSettingsTransfers,
             ::startProcessServices, providerRegistry,
             taskManager, loopManager, conversationExecutionCoordinator,
             automationExecutionGate, conversationStateRegistry, shellConfirmationController,

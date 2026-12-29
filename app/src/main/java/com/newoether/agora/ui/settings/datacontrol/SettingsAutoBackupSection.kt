@@ -68,9 +68,9 @@ internal fun AutoBackupSection(viewModel: ChatViewModel) {
                     Icon(Icons.Rounded.Schedule, null, tint = MaterialTheme.colorScheme.primary)
                 },
                 trailingContent = {
-                    Switch(checked = autoBackupEnabled, onCheckedChange = { viewModel.dataControl.setAutoBackupEnabled(it) })
+                    Switch(checked = autoBackupEnabled, onCheckedChange = { viewModel.dataControl.backup.setAutoBackupEnabled(it) })
                 },
-                modifier = Modifier.clickable { viewModel.dataControl.setAutoBackupEnabled(!autoBackupEnabled) }
+                modifier = Modifier.clickable { viewModel.dataControl.backup.setAutoBackupEnabled(!autoBackupEnabled) }
             )
         }
 
@@ -79,7 +79,7 @@ internal fun AutoBackupSection(viewModel: ChatViewModel) {
             add {
                 AutoBackupPeriodDropdown(
                     currentHours = autoBackupPeriodHours,
-                    onSelect = { viewModel.dataControl.setAutoBackupPeriodHours(it) }
+                    onSelect = { viewModel.dataControl.backup.setAutoBackupPeriodHours(it) }
                 )
             }
 
@@ -98,16 +98,16 @@ internal fun AutoBackupSection(viewModel: ChatViewModel) {
                         Icon(Icons.Rounded.AutoDelete, null, tint = MaterialTheme.colorScheme.primary)
                     },
                     trailingContent = {
-                        Switch(checked = autoDeleteEnabled, onCheckedChange = { viewModel.dataControl.setAutoDeleteEnabled(it) })
+                        Switch(checked = autoDeleteEnabled, onCheckedChange = { viewModel.dataControl.backup.setAutoDeleteEnabled(it) })
                     },
-                    modifier = Modifier.clickable { viewModel.dataControl.setAutoDeleteEnabled(!autoDeleteEnabled) }
+                    modifier = Modifier.clickable { viewModel.dataControl.backup.setAutoDeleteEnabled(!autoDeleteEnabled) }
                 )
             }
 
             // Count is independent of the schedule.
             if (autoDeleteEnabled) {
                 add {
-                    BackupCountDropdown(autoBackupMaxCount, viewModel.dataControl::setAutoBackupMaxCount)
+                    BackupCountDropdown(autoBackupMaxCount, viewModel.dataControl.backup::setAutoBackupMaxCount)
                 }
             }
         }
@@ -190,7 +190,7 @@ private fun AutoBackupDirectoryItem(viewModel: ChatViewModel) {
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             )
-            viewModel.dataControl.setAutoBackupDirectory(uri.toString())
+            viewModel.dataControl.backup.setAutoBackupDirectory(uri.toString())
         }
     }
 
@@ -233,7 +233,7 @@ private fun AutoBackupCategoriesItem(viewModel: ChatViewModel) {
             selectedKeys = selectedKeys,
             onDismiss = { showDialog = false },
             onConfirm = { newKeys ->
-                viewModel.dataControl.setAutoBackupCategories(newKeys.joinToString(","))
+                viewModel.dataControl.backup.setAutoBackupCategories(newKeys.joinToString(","))
                 showDialog = false
             }
         )

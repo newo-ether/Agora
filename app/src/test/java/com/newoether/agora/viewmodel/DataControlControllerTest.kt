@@ -10,13 +10,14 @@ import com.newoether.agora.util.DebugLog
 import io.mockk.Called
 import io.mockk.Runs
 import io.mockk.coEvery
-import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.newoether.agora.data.SettingsBackupPreferenceStore
+import com.newoether.agora.data.BackupSettingsSnapshot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -34,12 +35,8 @@ class DataControlControllerTest {
         every { settings.backupPreferenceStore } returns store
         coEvery { store.snapshot() } throws cancelled
         val manager = AutoBackupManager(mockk(), settings, mockk(), mockk())
-        try {
-            assertEquals(cancelled, runCatching { manager.isBackupDue() }.exceptionOrNull())
-            assertEquals(cancelled, runCatching { manager.checkAndBackup() }.exceptionOrNull())
-        } finally {
-            manager.destroy()
-        }
+        assertEquals(cancelled, runCatching { manager.isBackupDue() }.exceptionOrNull())
+        assertEquals(cancelled, runCatching { manager.checkAndBackup() }.exceptionOrNull())
     }
 
     @Test
@@ -57,10 +54,9 @@ class DataControlControllerTest {
             assertEquals(error, runCatching { manager.isBackupDue() }.exceptionOrNull())
             assertEquals(BackupResult.FAILED, manager.checkAndBackup())
             verify { context wasNot Called }
-            io.mockk.coVerify(exactly = 0) { settings.saveLastBackupTimestamp(any()) }
+            io.mockk.coVerify(exactly = 0) { store.saveLastBackupTimestamp(any()) }
         } finally {
             io.mockk.unmockkObject(DebugLog)
-            manager.destroy()
         }
     }
 
@@ -70,7 +66,7 @@ class DataControlControllerTest {
             val conversations = mockk<ConversationRepository>()
             val memory = mockk<MemoryManager>()
             val skills = mockk<SkillManager>()
-            val settings = settings()
+            val settings = mockk<SettingsRepository>()
             coEvery { conversations.visibleConversationCount() } returns 2
             every { memory.listFiles() } returns listOf(
                 MemoryManager.MemoryFileInfo("memory.md"),
@@ -91,94 +87,135 @@ class DataControlControllerTest {
         }
 
     @Test
-    fun `backup schedule and retained count change independently`() = runTest {
-        val settings = settings()
-        val controller = controller(settings = settings)
-        controller.setAutoBackupPeriodHours(168)
-        controller.setAutoBackupMaxCount(0)
+    fun settingsAndWorkManagerCompleteInInputOrderAcrossSuspension() = runTest {
+        val events = mutableListOf<String>()
+        val firstWrite = CompletableDeferred<Unit>()
+        val firstSchedule = CompletableDeferred<Unit>()
+        val store = mockk<SettingsBackupPreferenceStore>()
+        coEvery { store.saveAutoBackupEnabled(any()) } coAnswers {
+            val enabled = firstArg<Boolean>()
+            events += "save:$enabled"
+            if (enabled) firstWrite.await()
+        }
+        val backup = AutoBackupSettings(store, object : AutoBackupSchedulePort {
+            override suspend fun schedule() {
+                events += "start"
+                firstSchedule.await()
+            }
+
+            override suspend fun cancel() { events += "stop" }
+        }, this, StandardTestDispatcher(testScheduler))
+        backup.setAutoBackupEnabled(true)
+        backup.setAutoBackupEnabled(false)
         runCurrent()
-        io.mockk.coVerify(exactly = 0) { settings.saveAutoBackupMaxCount(any()) }
-        controller.setAutoBackupMaxCount(1)
+        assertEquals(listOf("save:true"), events)
+        firstWrite.complete(Unit)
         runCurrent()
-        coVerifyOrder {
-            settings.saveAutoBackupPeriodHours(168)
-            settings.saveAutoBackupMaxCount(1)
+        assertEquals(listOf("save:true", "start"), events)
+        firstSchedule.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("save:true", "start", "save:false", "stop"), events)
+    }
+
+    @Test
+    fun failedWriteSkipsSchedulingAndStartupRetriesTheSavedChoiceAfterAnAsyncFailure() = runTest {
+        val store = mockk<SettingsBackupPreferenceStore>()
+        val scheduler = mockk<AutoBackupSchedulePort>()
+        val writeError = java.io.IOException("write")
+        val scheduleError = java.io.IOException("scheduler")
+        coEvery { store.saveAutoBackupEnabled(true) } throws writeError
+        coEvery { store.saveAutoBackupEnabled(false) } just Runs
+        coEvery { scheduler.cancel() } coAnswers {
+            kotlinx.coroutines.yield()
+            throw scheduleError
+        } andThen Unit
+        coEvery { store.snapshot() } returns BackupSettingsSnapshot(false, 24, "", "", true, 2, 0)
+        val backup = AutoBackupSettings(store, scheduler, this, StandardTestDispatcher(testScheduler))
+        io.mockk.mockkObject(DebugLog)
+        try {
+            every { DebugLog.e("AutoBackup", any(), any()) } just Runs
+            backup.setAutoBackupEnabled(true)
+            backup.setAutoBackupEnabled(false)
+            backup.reconcile()
+            runCurrent()
+            verify(exactly = 1) { DebugLog.e("AutoBackup", "Backup preference access failed", match { it is java.io.IOException && it.message == "write" }) }
+            verify(exactly = 1) { DebugLog.e("AutoBackup", "WorkManager update failed (enabled=false)", match { it is java.io.IOException && it.message == "scheduler" }) }
+            io.mockk.coVerify(exactly = 0) { scheduler.schedule() }
+            io.mockk.coVerifyOrder {
+                store.saveAutoBackupEnabled(true)
+                store.saveAutoBackupEnabled(false)
+                scheduler.cancel()
+                store.snapshot()
+                scheduler.cancel()
+            }
+        } finally {
+            io.mockk.unmockkObject(DebugLog)
         }
     }
 
     @Test
-    fun `startup and enabled commands use scheduler while destroy releases backup manager`() =
-        runTest {
-            val settings = settings()
-            val backupManager = mockk<AutoBackupManager>()
-            val schedule = FakeAutoBackupSchedule()
-            coEvery { backupManager.checkAndBackup() } returns BackupResult.NOT_DUE
-            every { backupManager.destroy() } just Runs
-            val controller = controller(
-                settings = settings,
-                backupManager = backupManager,
-                schedule = schedule,
-            )
-
-            controller.startAutoBackup()
-            runCurrent()
-            controller.setAutoBackupEnabled(true)
-            controller.setAutoBackupEnabled(false)
-            runCurrent()
-            controller.destroy()
-
-            assertEquals(2, schedule.scheduleCount)
-            assertEquals(1, schedule.cancelCount)
-            coVerifyOrder {
-                settings.saveAutoBackupEnabled(true)
-                settings.saveAutoBackupEnabled(false)
-            }
-            verify(exactly = 1) { backupManager.destroy() }
-            io.mockk.coVerify(exactly = 0) { backupManager.checkAndBackup() }
+    fun cancellationReleasesTheQueueWithoutSchedulingOrInvalidRetentionWrites() = runTest {
+        val store = mockk<SettingsBackupPreferenceStore>()
+        val scheduler = mockk<AutoBackupSchedulePort>()
+        coEvery { store.saveAutoBackupEnabled(true) } throws kotlinx.coroutines.CancellationException()
+        coEvery { store.saveAutoBackupPeriodHours(any()) } just Runs
+        coEvery { store.saveAutoBackupMaxCount(any()) } just Runs
+        val backup = AutoBackupSettings(store, scheduler, this, StandardTestDispatcher(testScheduler))
+        backup.setAutoBackupEnabled(true)
+        backup.setAutoBackupPeriodHours(168)
+        backup.setAutoBackupMaxCount(0)
+        backup.setAutoBackupMaxCount(1)
+        runCurrent()
+        verify { scheduler wasNot Called }
+        io.mockk.coVerifySequence {
+            store.saveAutoBackupEnabled(true)
+            store.saveAutoBackupPeriodHours(168)
+            store.saveAutoBackupMaxCount(1)
         }
+    }
+
+    @Test
+    fun ledgerReplaysOnePendingReadButStorageSharesTheRunningScan() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val report = mockk<com.newoether.agora.data.StorageReport>()
+        var reads = 0
+        var scans = 0
+        val control = DataControlController(
+            mockk(), mockk(), mockk(), mockk(), mockk(), this, StandardTestDispatcher(testScheduler),
+            storageReportSource = { scans++; release.await(); report },
+            usageRowsSource = { reads++; release.await(); emptyList() },
+        )
+        control.refreshUsage()
+        control.refreshStorage()
+        runCurrent()
+        repeat(20) {
+            control.refreshUsage()
+            control.refreshStorage()
+        }
+        runCurrent()
+        assertEquals(1, reads)
+        assertEquals(1, scans)
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(2, reads)
+        assertEquals(1, scans)
+        assertEquals(report, control.storageReport.value)
+        assertEquals(false, control.usageRefreshing.value)
+        assertEquals(false, control.storageRefreshing.value)
+    }
 
     private fun TestScope.controller(
         conversations: ConversationRepository = mockk(),
         memory: MemoryManager = mockk(),
-        skills: SkillManager = mockk {
-            every { listFiles() } returns emptyList()
-        },
-        settings: SettingsRepository = settings(),
-        backupManager: AutoBackupManager = mockk(relaxed = true),
-        schedule: AutoBackupSchedulePort = FakeAutoBackupSchedule(),
+        skills: SkillManager = mockk(),
+        settings: SettingsRepository = mockk(),
     ) = DataControlController(
         conversations = conversations,
         memory = memory,
         skills = skills,
         settings = settings,
-        backupManager = backupManager,
-        backupSchedule = schedule,
+        backup = mockk(),
         scope = this,
         ioDispatcher = StandardTestDispatcher(testScheduler),
     )
-
-    private fun settings(
-        backupPeriodHours: Int = 24,
-    ): SettingsRepository = mockk<SettingsRepository>().also { settings ->
-        every { settings.autoBackupPeriodHours } returns MutableStateFlow(backupPeriodHours)
-        coEvery { settings.saveAutoBackupEnabled(any()) } returns Unit
-        coEvery { settings.saveAutoBackupPeriodHours(any()) } returns Unit
-        coEvery { settings.saveAutoBackupCategories(any()) } returns Unit
-        coEvery { settings.saveAutoBackupDirectory(any()) } returns Unit
-        coEvery { settings.saveAutoDeleteEnabled(any()) } returns Unit
-        coEvery { settings.saveAutoBackupMaxCount(any()) } returns Unit
-    }
-
-    private class FakeAutoBackupSchedule : AutoBackupSchedulePort {
-        var scheduleCount = 0
-        var cancelCount = 0
-
-        override fun schedule() {
-            scheduleCount++
-        }
-
-        override fun cancel() {
-            cancelCount++
-        }
-    }
 }

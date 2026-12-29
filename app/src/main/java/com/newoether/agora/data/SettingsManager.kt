@@ -15,8 +15,11 @@ import kotlinx.serialization.json.Json
 import java.util.Locale
 import kotlinx.coroutines.flow.map
 
+internal val settingsMigrations = listOf(modelProviderNamesMigration, toolCallDisplayModeMigration, backupCountMigration)
+
 internal val Context.dataStore by preferencesDataStore(
-    name = "settings", produceMigrations = { listOf(modelProviderNamesMigration, toolCallDisplayModeMigration, backupCountMigration) },
+    name = "settings",
+    produceMigrations = { settingsMigrations },
 )
 
 class SettingsManager(internal val context: Context) {
@@ -266,14 +269,6 @@ class SettingsManager(internal val context: Context) {
     val ratingPromptDismissed: Flow<Boolean> = context.dataStore.data.map { it[RATING_PROMPT_DISMISSED] ?: false }
     val totalMessagesSent: Flow<Int> = context.dataStore.data.map { it[TOTAL_MESSAGES_SENT] ?: 0 }
 
-    // ── Auto Backup ───────────────────────────────────────────
-    val autoBackupEnabled: Flow<Boolean> = backupPreferenceStore.autoBackupEnabled
-    val autoBackupPeriodHours: Flow<Int> = backupPreferenceStore.autoBackupPeriodHours
-    val autoBackupCategories: Flow<String> = backupPreferenceStore.autoBackupCategories
-    val autoBackupDirectory: Flow<String> = backupPreferenceStore.autoBackupDirectory
-    val autoDeleteEnabled: Flow<Boolean> = backupPreferenceStore.autoDeleteEnabled
-    val autoBackupMaxCount: Flow<Int> = backupPreferenceStore.autoBackupMaxCount
-    val lastBackupTimestamp: Flow<Long> = backupPreferenceStore.lastBackupTimestamp
     val lastModelsFetchFingerprint: Flow<String> = modelPreferenceStore.lastModelsFetchFingerprint
 
     suspend fun saveProviderBaseUrl(provider: String, url: String) =
@@ -752,14 +747,6 @@ class SettingsManager(internal val context: Context) {
         context.dataStore.edit { it[TOTAL_MESSAGES_SENT] = (it[TOTAL_MESSAGES_SENT] ?: 0) + 1 }
     }
 
-    // ── Auto Backup ───────────────────────────────────────────
-    suspend fun saveAutoBackupEnabled(enabled: Boolean) = backupPreferenceStore.saveAutoBackupEnabled(enabled)
-    suspend fun saveAutoBackupPeriodHours(hours: Int) = backupPreferenceStore.saveAutoBackupPeriodHours(hours)
-    suspend fun saveAutoBackupCategories(categories: String) = backupPreferenceStore.saveAutoBackupCategories(categories)
-    suspend fun saveAutoBackupDirectory(path: String) = backupPreferenceStore.saveAutoBackupDirectory(path)
-    suspend fun saveAutoDeleteEnabled(enabled: Boolean) = backupPreferenceStore.saveAutoDeleteEnabled(enabled)
-    suspend fun saveAutoBackupMaxCount(count: Int) = backupPreferenceStore.saveAutoBackupMaxCount(count)
-    suspend fun saveLastBackupTimestamp(timestamp: Long) = backupPreferenceStore.saveLastBackupTimestamp(timestamp)
     suspend fun saveLastModelsFetchFingerprint(fingerprint: String) =
         modelPreferenceStore.saveLastModelsFetchFingerprint(fingerprint)
 

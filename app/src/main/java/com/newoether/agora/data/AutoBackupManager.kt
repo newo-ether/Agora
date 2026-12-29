@@ -11,10 +11,7 @@ import com.newoether.agora.MainActivity
 import com.newoether.agora.R
 import com.newoether.agora.util.DebugLog
 import androidx.core.app.NotificationCompat
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -32,13 +29,11 @@ class AutoBackupManager(
     private val skillManager: SkillManager,
 ) {
     companion object {
-        /** Cross-instance Mutex — ensures Worker and ChatViewModel instances don't race. */
+        /** Startup and periodic workers must recheck eligibility under the same lock. */
         private val backupMutex = Mutex()
         private const val NOTIFICATION_ID = 1001
         private const val CHANNEL_ID = "auto_backup"
     }
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // ── Public API ────────────────────────────────────────────
 
@@ -59,8 +54,15 @@ class AutoBackupManager(
         val now = System.currentTimeMillis()
         if (!config.due(now)) return BackupResult.NOT_DUE
         val backup = performBackup(config) ?: return BackupResult.FAILED
-        runCatching { settingsManager.saveLastBackupTimestamp(now) }
-            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        try {
+            settingsManager.backupPreferenceStore.saveLastBackupTimestamp(now)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            // The file is already published. Preserve previous backups until a recorded success.
+            DebugLog.e("AutoBackup", "Could not record the completed backup", error)
+            return BackupResult.FAILED
+        }
         if (backup.export.missingResourceCount > 0) {
             sendMissingResourceNotification(backup.export.missingResourceCount)
         } else {
@@ -72,10 +74,6 @@ class AutoBackupManager(
     // Worker preflight only. Read failures propagate so WorkManager can retry.
     suspend fun isBackupDue(): Boolean =
         settingsManager.backupPreferenceStore.snapshot().due(System.currentTimeMillis())
-
-    fun destroy() {
-        scope.cancel()
-    }
 
     // ── Private ───────────────────────────────────────────────
 

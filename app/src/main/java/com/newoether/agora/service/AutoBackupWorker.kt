@@ -1,6 +1,7 @@
 package com.newoether.agora.service
 
 import android.content.Context
+import androidx.work.await
 import androidx.work.Constraints
 import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
@@ -56,9 +57,9 @@ class AutoBackupWorker(
         private const val WORK_NAME = "auto_backup_periodic"
         private const val TAG = "auto_backup"
 
-        fun schedule(context: Context) {
+        suspend fun schedule(context: Context) {
             // Startup checks use the same foreground execution owner as periodic backups.
-            WorkManager.getInstance(context).enqueueUniqueWork(
+            val startup = WorkManager.getInstance(context).enqueueUniqueWork(
                 "auto_backup_startup",
                 ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<AutoBackupWorker>().addTag(TAG).build(),
@@ -77,16 +78,21 @@ class AutoBackupWorker(
                 .addTag(TAG)
                 .build()
 
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            val periodic = WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
                 ExistingPeriodicWorkPolicy.KEEP,
                 request
             )
+            startup.await()
+            periodic.await()
         }
 
-        fun cancel(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork("auto_backup_startup")
-            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        suspend fun cancel(context: Context) {
+            val manager = WorkManager.getInstance(context)
+            val startup = manager.cancelUniqueWork("auto_backup_startup")
+            val periodic = manager.cancelUniqueWork(WORK_NAME)
+            startup.await()
+            periodic.await()
         }
     }
 }

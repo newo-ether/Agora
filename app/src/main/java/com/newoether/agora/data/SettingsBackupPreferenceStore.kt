@@ -33,7 +33,6 @@ internal class SettingsBackupPreferenceStore(private val dataStore: DataStore<Pr
     val autoBackupDirectory: Flow<String> = dataStore.data.map { it[AUTO_BACKUP_DIRECTORY] ?: DEFAULT_DIRECTORY }
     val autoDeleteEnabled: Flow<Boolean> = dataStore.data.map { it[AUTO_DELETE_ENABLED] ?: true }
     val autoBackupMaxCount: Flow<Int> = dataStore.data.map { it[AUTO_BACKUP_MAX_COUNT] ?: DEFAULT_MAX_COUNT }
-    val lastBackupTimestamp: Flow<Long> = dataStore.data.map { it[LAST_BACKUP_TIMESTAMP] ?: 0L }
 
     suspend fun snapshot(): BackupSettingsSnapshot = dataStore.data.first().let { prefs ->
         BackupSettingsSnapshot(

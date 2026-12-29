@@ -12,6 +12,21 @@ import org.junit.Test
 
 class BackupSettingsSnapshotTest {
     @Test
+    fun configuredMigrationsPreserveLegacyPreferencesAndRunOnlyOnce() = runBlocking {
+        var preferences = preferencesOf(
+            AUTO_BACKUP_PERIOD_HOURS to 72, AUTO_DELETE_PERIOD_HOURS to 168,
+            TOOL_CALL_DISPLAY_MODE to "compact", MODEL_ALIASES_JSON to """{"model":"alias"}""",
+        )
+        for (migration in settingsMigrations) {
+            if (migration.shouldMigrate(preferences)) preferences = migration.migrate(preferences)
+        }
+        assertEquals(3, preferences[AUTO_BACKUP_MAX_COUNT])
+        assertEquals(com.newoether.agora.model.ToolCallDisplayModes.GROUPED_TIMELINE, preferences[TOOL_CALL_DISPLAY_MODE])
+        assertEquals("""{"model":false}""", preferences[MODEL_PROVIDER_NAMES_JSON])
+        settingsMigrations.forEach { assertFalse(it.shouldMigrate(preferences)) }
+    }
+
+    @Test
     fun migratesOnceRoundingUpAndKeepingTheCleanupChoice() = runBlocking {
         val migration = backupCountMigration
         assertEquals(7, migration.migrate(preferencesOf())[AUTO_BACKUP_MAX_COUNT])

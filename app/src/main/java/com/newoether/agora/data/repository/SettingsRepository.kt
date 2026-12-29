@@ -28,6 +28,7 @@ import com.newoether.agora.data.LocalChatModelConfig
 import com.newoether.agora.data.PredefinedVariables
 import com.newoether.agora.data.PromptTemplateItem
 import com.newoether.agora.data.ProviderEditorDraft
+import com.newoether.agora.data.SettingsBackupPreferenceStore
 import com.newoether.agora.data.SettingsManager
 import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.data.McpServerConfig
@@ -263,13 +264,13 @@ class SettingsRepository(
     val customProviders: StateFlow<List<CustomProviderConfig>> = publication.hot(settingsManager.customProviders, emptyList())
     val lastModelsFetchFingerprint: StateFlow<String> = publication.hot(settingsManager.lastModelsFetchFingerprint, "")
     // ── Auto Backup ───────────────────────────────────────────
-    val autoBackupEnabled: StateFlow<Boolean> = publication.hot(settingsManager.autoBackupEnabled, true)
-    val autoBackupPeriodHours: StateFlow<Int> = publication.hot(settingsManager.autoBackupPeriodHours, 24)
-    val autoBackupCategories: StateFlow<String> = publication.hot(settingsManager.autoBackupCategories, "conversations,memories,system_prompts,settings")
-    val autoBackupDirectory: StateFlow<String> = publication.hot(settingsManager.autoBackupDirectory, "Download/Agora/Backup")
-    val autoDeleteEnabled: StateFlow<Boolean> = publication.hot(settingsManager.autoDeleteEnabled, true)
-    val autoBackupMaxCount: StateFlow<Int> = publication.hot(settingsManager.autoBackupMaxCount, com.newoether.agora.data.SettingsBackupPreferenceStore.DEFAULT_MAX_COUNT)
-    val lastBackupTimestamp: StateFlow<Long> = publication.hot(settingsManager.lastBackupTimestamp, 0L)
+    private val backup = settingsManager.backupPreferenceStore
+    val autoBackupEnabled = publication.hot(backup.autoBackupEnabled, true)
+    val autoBackupPeriodHours = publication.hot(backup.autoBackupPeriodHours, SettingsBackupPreferenceStore.DEFAULT_PERIOD_HOURS)
+    val autoBackupCategories = publication.hot(backup.autoBackupCategories, SettingsBackupPreferenceStore.DEFAULT_CATEGORIES)
+    val autoBackupDirectory = publication.hot(backup.autoBackupDirectory, SettingsBackupPreferenceStore.DEFAULT_DIRECTORY)
+    val autoDeleteEnabled = publication.hot(backup.autoDeleteEnabled, true)
+    val autoBackupMaxCount = publication.hot(backup.autoBackupMaxCount, SettingsBackupPreferenceStore.DEFAULT_MAX_COUNT)
 
     // ── Write (fire-and-forget; read current state from own StateFlows) ──
     //
@@ -766,12 +767,6 @@ class SettingsRepository(
     fun setLocalKvCacheType(type: String) = scope.launch { settingsManager.saveLocalKvCacheType(type) }
     suspend fun saveEmbeddingModels(models: List<EmbeddingModelConfig>) = settingsManager.saveEmbeddingModels(models)
     suspend fun setActiveEmbeddingModelId(id: String) = settingsManager.setActiveEmbeddingModelId(id)
-    suspend fun saveAutoBackupEnabled(enabled: Boolean) = settingsManager.saveAutoBackupEnabled(enabled)
-    suspend fun saveAutoBackupPeriodHours(hours: Int) = settingsManager.saveAutoBackupPeriodHours(hours)
-    suspend fun saveAutoBackupCategories(categories: String) = settingsManager.saveAutoBackupCategories(categories)
-    suspend fun saveAutoBackupDirectory(path: String) = settingsManager.saveAutoBackupDirectory(path)
-    suspend fun saveAutoDeleteEnabled(enabled: Boolean) = settingsManager.saveAutoDeleteEnabled(enabled)
-    suspend fun saveAutoBackupMaxCount(count: Int) = settingsManager.saveAutoBackupMaxCount(count)
 
     val phoneUseStore = settingsManager.phoneUse
     val phoneUse = publication.hot(phoneUseStore.values, com.newoether.agora.phone.PhoneUseSettings())

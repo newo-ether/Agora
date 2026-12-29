@@ -7,7 +7,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.newoether.agora.R
 import com.newoether.agora.api.LlmProvider
-import com.newoether.agora.data.AutoBackupManager
 import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.DataExporter
 import com.newoether.agora.data.DataImporter
@@ -41,9 +40,7 @@ import java.io.File
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class ChatViewModel(
     application: Application,
-    // [chatDao] and [settingsManager] are retained ONLY to pass to ImportExportManager,
-    // which threads them into DataExporter/DataImporter (bulk data-layer utilities that
-    // genuinely need raw DAO/DataStore). All other managers use repositories uniformly.
+    // Bulk import/export needs the DAO and the settings store.
     private val database: com.newoether.agora.data.local.ChatDatabase,
     private val chatDao: com.newoether.agora.data.local.ChatDao,
     private val settingsManager: com.newoether.agora.data.SettingsManager,
@@ -52,7 +49,7 @@ class ChatViewModel(
     private val appContext: Context,
     private val sandboxFactory: SandboxManagerFactory? = null,
     // All injected via AppContainer/ChatViewModelFactory — the single construction site.
-    autoBackupManager: AutoBackupManager,
+    autoBackupSettings: AutoBackupSettings,
     conversationRepository: ConversationRepository,
     settingsRepository: SettingsRepository,
     conversationSettingsTransfers: ConversationSettingsTransferCoordinator,
@@ -120,8 +117,7 @@ class ChatViewModel(
         memory = memoryManager,
         skills = skillManager,
         settings = settingsRepository,
-        backupManager = autoBackupManager,
-        backupSchedule = AndroidAutoBackupSchedulePort(application),
+        backup = autoBackupSettings,
         scope = viewModelScope,
         storageReportSource = {
             com.newoether.agora.data.StorageUsageCalculator(application, database).compute()
@@ -204,7 +200,7 @@ class ChatViewModel(
             currentVersion = ::getCurrentVersion,
             checkUpdate = UpdateChecker::check,
             onUpdateFound = { _updateDialogData.value = it },
-            startAutoBackup = dataControl::startAutoBackup,
+            startAutoBackup = dataControl.backup::reconcile,
             startSemanticIndex = ragManager::startPostList,
         )
     }
@@ -255,7 +251,6 @@ class ChatViewModel(
         // releases every reference the runtime holds to this ViewModel graph.
         chatRuntime.clients.detach(phoneClient)
         chatRuntime.requestBuilder.extraSystemPromptProvider = null
-        dataControl.destroy()
         voiceChat.release()
         speechOutput.releaseAll()
         shellMarkdownMedia.release()
