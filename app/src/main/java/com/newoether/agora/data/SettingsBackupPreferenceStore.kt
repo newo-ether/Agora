@@ -1,5 +1,6 @@
 package com.newoether.agora.data
 
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -13,7 +14,7 @@ internal data class BackupSettingsSnapshot(
     val categories: String,
     val directory: String,
     val deleteEnabled: Boolean,
-    val deletePeriodHours: Int,
+    val maxCount: Int,
     val lastBackup: Long,
 ) {
     fun due(now: Long) = enabled && now - lastBackup >= periodHours * 3600_000L
@@ -31,7 +32,7 @@ internal class SettingsBackupPreferenceStore(private val dataStore: DataStore<Pr
     val autoBackupCategories: Flow<String> = dataStore.data.map { it[AUTO_BACKUP_CATEGORIES] ?: DEFAULT_CATEGORIES }
     val autoBackupDirectory: Flow<String> = dataStore.data.map { it[AUTO_BACKUP_DIRECTORY] ?: DEFAULT_DIRECTORY }
     val autoDeleteEnabled: Flow<Boolean> = dataStore.data.map { it[AUTO_DELETE_ENABLED] ?: true }
-    val autoDeletePeriodHours: Flow<Int> = dataStore.data.map { it[AUTO_DELETE_PERIOD_HOURS] ?: DEFAULT_DELETE_PERIOD_HOURS }
+    val autoBackupMaxCount: Flow<Int> = dataStore.data.map { it[AUTO_BACKUP_MAX_COUNT] ?: DEFAULT_MAX_COUNT }
     val lastBackupTimestamp: Flow<Long> = dataStore.data.map { it[LAST_BACKUP_TIMESTAMP] ?: 0L }
 
     suspend fun snapshot(): BackupSettingsSnapshot = dataStore.data.first().let { prefs ->
@@ -41,7 +42,7 @@ internal class SettingsBackupPreferenceStore(private val dataStore: DataStore<Pr
             categories = prefs[AUTO_BACKUP_CATEGORIES] ?: DEFAULT_CATEGORIES,
             directory = prefs[AUTO_BACKUP_DIRECTORY] ?: DEFAULT_DIRECTORY,
             deleteEnabled = prefs[AUTO_DELETE_ENABLED] ?: true,
-            deletePeriodHours = prefs[AUTO_DELETE_PERIOD_HOURS] ?: DEFAULT_DELETE_PERIOD_HOURS,
+            maxCount = prefs[AUTO_BACKUP_MAX_COUNT] ?: DEFAULT_MAX_COUNT,
             lastBackup = prefs[LAST_BACKUP_TIMESTAMP] ?: 0L,
         )
     }
@@ -66,8 +67,9 @@ internal class SettingsBackupPreferenceStore(private val dataStore: DataStore<Pr
         dataStore.edit { it[AUTO_DELETE_ENABLED] = enabled }
     }
 
-    suspend fun saveAutoDeletePeriodHours(hours: Int) {
-        dataStore.edit { it[AUTO_DELETE_PERIOD_HOURS] = hours }
+    suspend fun saveAutoBackupMaxCount(count: Int) {
+        require(count > 0)
+        dataStore.edit { it[AUTO_BACKUP_MAX_COUNT] = count }
     }
 
     suspend fun saveLastBackupTimestamp(timestamp: Long) {
@@ -76,8 +78,31 @@ internal class SettingsBackupPreferenceStore(private val dataStore: DataStore<Pr
 
     companion object {
         const val DEFAULT_PERIOD_HOURS = 24
-        const val DEFAULT_DELETE_PERIOD_HOURS = 168
+        const val DEFAULT_MAX_COUNT = 7
         const val DEFAULT_CATEGORIES = "conversations,memories,system_prompts,settings"
         const val DEFAULT_DIRECTORY = "Download/Agora/Backup"
     }
+}
+
+// Convert once, before the worker or the settings page can change the schedule.
+internal val backupCountMigration = object : DataMigration<Preferences> {
+    override suspend fun shouldMigrate(currentData: Preferences) = AUTO_BACKUP_MAX_COUNT !in currentData
+
+    override suspend fun migrate(currentData: Preferences): Preferences {
+        if (!shouldMigrate(currentData)) return currentData
+        val interval = currentData[AUTO_BACKUP_PERIOD_HOURS] ?: SettingsBackupPreferenceStore.DEFAULT_PERIOD_HOURS
+        val retention = currentData[AUTO_DELETE_PERIOD_HOURS] ?: 168
+        return currentData.toMutablePreferences().apply {
+            if (interval > 0 && retention > interval) {
+                this[AUTO_BACKUP_MAX_COUNT] = 1 + (retention - 1) / interval
+            } else {
+                // The old worker refused cleanup for an invalid policy.
+                this[AUTO_BACKUP_MAX_COUNT] = SettingsBackupPreferenceStore.DEFAULT_MAX_COUNT
+                this[AUTO_DELETE_ENABLED] = false
+            }
+            remove(AUTO_DELETE_PERIOD_HOURS)
+        }
+    }
+
+    override suspend fun cleanUp() = Unit
 }

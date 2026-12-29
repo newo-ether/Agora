@@ -332,7 +332,7 @@ class PortableSettingsArchiveTest {
         assertTrue(export.contains("putEncoded(\"modelProviderNames\", sm.modelProviderNames.first())"))
         assertTrue(storage.contains("clearPortableSettings(prefs)"))
         assertTrue(storage.contains("prefs[MODEL_PROVIDER_NAMES_JSON] = \"{}\""))
-        assertTrue(storage.contains("produceMigrations = { listOf(modelProviderNamesMigration, toolCallDisplayModeMigration) }"))
+        assertTrue(storage.contains("produceMigrations = { listOf(modelProviderNamesMigration, toolCallDisplayModeMigration, backupCountMigration) }"))
     }
 
     @Test

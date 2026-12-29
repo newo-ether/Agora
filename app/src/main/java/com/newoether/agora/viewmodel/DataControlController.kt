@@ -165,12 +165,6 @@ class DataControlController internal constructor(
     fun setAutoBackupPeriodHours(hours: Int) {
         scope.launch(ioDispatcher) {
             settings.saveAutoBackupPeriodHours(hours)
-            val deleteHours = settings.autoDeletePeriodHours.value
-            if (deleteHours <= hours) {
-                val nextDelete = AUTO_DELETE_TIERS_HOURS.firstOrNull { it > hours }
-                    ?: AUTO_DELETE_TIERS_HOURS.last()
-                settings.saveAutoDeletePeriodHours(nextDelete)
-            }
         }
     }
 
@@ -186,16 +180,7 @@ class DataControlController internal constructor(
         scope.launch(ioDispatcher) { settings.saveAutoDeleteEnabled(enabled) }
     }
 
-    fun setAutoDeletePeriodHours(hours: Int) {
-        scope.launch(ioDispatcher) {
-            val backupHours = settings.autoBackupPeriodHours.value
-            val minimumValid = AUTO_DELETE_TIERS_HOURS.firstOrNull { it > backupHours }
-                ?: AUTO_DELETE_TIERS_HOURS.last()
-            settings.saveAutoDeletePeriodHours(maxOf(hours, minimumValid))
-        }
-    }
-
-    private companion object {
-        val AUTO_DELETE_TIERS_HOURS = listOf(168, 720, 8760)
+    fun setAutoBackupMaxCount(count: Int) {
+        if (count > 0) scope.launch(ioDispatcher) { settings.saveAutoBackupMaxCount(count) }
     }
 }

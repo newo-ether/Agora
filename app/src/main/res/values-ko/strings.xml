@@ -286,11 +286,8 @@
     <string name="auto_backup_api_key_warning">자격 증명 및 비밀 정보는 백업 파일에 암호화되지 않은 상태로 저장됩니다</string>
     <string name="auto_backup_directory_label">백업 위치</string>
     <string name="auto_delete_title">오래된 백업 자동 삭제</string>
-    <string name="auto_delete_subtitle">지정한 기간보다 오래된 백업 제거</string>
-    <string name="auto_delete_period_label">이보다 오래된 항목 삭제</string>
-    <string name="auto_delete_period_1w">1주</string>
-    <string name="auto_delete_period_1mo">1개월</string>
-    <string name="auto_delete_period_1y">1년</string>
+    <string name="auto_delete_subtitle">백업에 성공하면 최신 자동 백업을 지정한 개수만큼 보관합니다</string>
+    <string name="auto_backup_max_count">최대 백업 보관 개수</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">PDF 페이지 선택</string>
     <string name="pdf_select_subtitle">%1$d 페이지 — 포함할 페이지 선택</string>

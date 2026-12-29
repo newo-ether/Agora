@@ -268,11 +268,8 @@
     <string name="auto_backup_api_key_warning">凭据与秘密将以未加密方式存储在备份文件中</string>
     <string name="auto_backup_directory_label">备份目录</string>
     <string name="auto_delete_title">自动删除旧备份</string>
-    <string name="auto_delete_subtitle">删除超过指定时限的备份文件</string>
-    <string name="auto_delete_period_label">删除时限</string>
-    <string name="auto_delete_period_1w">1 周</string>
-    <string name="auto_delete_period_1mo">1 个月</string>
-    <string name="auto_delete_period_1y">1 年</string>
+    <string name="auto_delete_subtitle">完整备份成功后，保留最新的自动备份，删除超出数量的旧备份</string>
+    <string name="auto_backup_max_count">最多保留的备份数量</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">选择 PDF 页面</string>
     <string name="pdf_select_subtitle">共 %1$d 页 — 选择要包含的页面</string>

@@ -313,11 +313,8 @@
     <string name="auto_backup_api_key_warning">Credentials and secrets will be stored unencrypted in the backup file</string>
     <string name="auto_backup_directory_label">Backup Location</string>
     <string name="auto_delete_title">Auto-Delete Old Backups</string>
-    <string name="auto_delete_subtitle">Remove backups older than the specified period</string>
-    <string name="auto_delete_period_label">Delete Backups Older Than</string>
-    <string name="auto_delete_period_1w">1 week</string>
-    <string name="auto_delete_period_1mo">1 month</string>
-    <string name="auto_delete_period_1y">1 year</string>
+    <string name="auto_delete_subtitle">Keep the newest automatic backups and remove excess copies after a successful backup</string>
+    <string name="auto_backup_max_count">Maximum Backups to Keep</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">Select PDF Pages</string>
     <string name="pdf_select_subtitle">%1$d pages — select pages to include</string>

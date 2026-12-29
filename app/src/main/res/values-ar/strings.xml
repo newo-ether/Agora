@@ -286,11 +286,8 @@
     <string name="auto_backup_api_key_warning">سيتم تخزين بيانات الاعتماد والأسرار بدون تشفير في ملف النسخ الاحتياطي</string>
     <string name="auto_backup_directory_label">موقع النسخ الاحتياطي</string>
     <string name="auto_delete_title">حذف النسخ الاحتياطية القديمة تلقائيًا</string>
-    <string name="auto_delete_subtitle">إزالة النسخ الاحتياطية الأقدم من الفترة المحددة</string>
-    <string name="auto_delete_period_label">حذف الأقدم من</string>
-    <string name="auto_delete_period_1w">أسبوع واحد</string>
-    <string name="auto_delete_period_1mo">شهر واحد</string>
-    <string name="auto_delete_period_1y">سنة واحدة</string>
+    <string name="auto_delete_subtitle">بعد نجاح النسخ الاحتياطي، احتفظ بأحدث النسخ التلقائية فقط</string>
+    <string name="auto_backup_max_count">الحد الأقصى لعدد النسخ الاحتياطية</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">اختيار صفحات PDF</string>
     <string name="pdf_select_subtitle">%1$d صفحة — اختر الصفحات المراد تضمينها</string>

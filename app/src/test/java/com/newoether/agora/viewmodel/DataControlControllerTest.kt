@@ -95,27 +95,20 @@ class DataControlControllerTest {
         }
 
     @Test
-    fun `backup and delete period commands preserve strict tier relationship and write order`() =
-        runTest {
-            val settings = settings(
-                backupPeriodHours = 24,
-                deletePeriodHours = 168,
-            )
-            val controller = controller(settings = settings)
-
-            controller.setAutoBackupPeriodHours(168)
-            runCurrent()
-            coVerifyOrder {
-                settings.saveAutoBackupPeriodHours(168)
-                settings.saveAutoDeletePeriodHours(720)
-            }
-
-            controller.setAutoDeletePeriodHours(1)
-            runCurrent()
-            coVerifyOrder {
-                settings.saveAutoDeletePeriodHours(168)
-            }
+    fun `backup schedule and retained count change independently`() = runTest {
+        val settings = settings()
+        val controller = controller(settings = settings)
+        controller.setAutoBackupPeriodHours(168)
+        controller.setAutoBackupMaxCount(0)
+        runCurrent()
+        io.mockk.coVerify(exactly = 0) { settings.saveAutoBackupMaxCount(any()) }
+        controller.setAutoBackupMaxCount(1)
+        runCurrent()
+        coVerifyOrder {
+            settings.saveAutoBackupPeriodHours(168)
+            settings.saveAutoBackupMaxCount(1)
         }
+    }
 
     @Test
     fun `startup and enabled commands use scheduler while destroy releases backup manager`() =
@@ -170,16 +163,14 @@ class DataControlControllerTest {
 
     private fun settings(
         backupPeriodHours: Int = 24,
-        deletePeriodHours: Int = 168,
     ): SettingsRepository = mockk<SettingsRepository>().also { settings ->
         every { settings.autoBackupPeriodHours } returns MutableStateFlow(backupPeriodHours)
-        every { settings.autoDeletePeriodHours } returns MutableStateFlow(deletePeriodHours)
         coEvery { settings.saveAutoBackupEnabled(any()) } returns Unit
         coEvery { settings.saveAutoBackupPeriodHours(any()) } returns Unit
         coEvery { settings.saveAutoBackupCategories(any()) } returns Unit
         coEvery { settings.saveAutoBackupDirectory(any()) } returns Unit
         coEvery { settings.saveAutoDeleteEnabled(any()) } returns Unit
-        coEvery { settings.saveAutoDeletePeriodHours(any()) } returns Unit
+        coEvery { settings.saveAutoBackupMaxCount(any()) } returns Unit
     }
 
     private class FakeAutoBackupSchedule : AutoBackupSchedulePort {

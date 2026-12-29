@@ -69,6 +69,18 @@ internal fun isBackupArtifactName(name: String): Boolean =
 internal fun newestCompleteBackup(entries: List<BackupEntry>): BackupEntry? =
     entries.filter { isCompleteBackupName(it.name) }.maxByOrNull { it.name }
 
+/** Protect the just-published file even if the device clock moved backwards.
+ * If the provider has not exposed it yet, leave the previous set intact. */
+internal fun backupCleanupCandidates(entries: List<BackupEntry>, published: String, maxCount: Int): List<BackupEntry> {
+    if (maxCount <= 0 || !isCompleteBackupName(published) || entries.count { it.name == published } != 1) {
+        return emptyList()
+    }
+    val older = entries.filter { it.name != published && isCompleteBackupName(it.name) }
+        .sortedByDescending { it.name }.drop(maxCount - 1)
+    // Keep unidentified provider entries even if they exceed the requested limit.
+    return (older + entries.filter { isTemporaryBackupName(it.name) }).filter { it.lastModified != null }
+}
+
 /** A destination addressed by a filesystem path. */
 internal class FileBackupTarget(private val directory: File) : AutoBackupTarget {
     fun prepare(): Boolean = (directory.exists() && directory.canWrite()) || directory.mkdirs()

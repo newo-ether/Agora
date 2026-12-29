@@ -12,6 +12,23 @@ import org.junit.Test
 
 class BackupSettingsSnapshotTest {
     @Test
+    fun migratesOnceRoundingUpAndKeepingTheCleanupChoice() = runBlocking {
+        val migration = backupCountMigration
+        assertEquals(7, migration.migrate(preferencesOf())[AUTO_BACKUP_MAX_COUNT])
+        val legacy = preferencesOf(AUTO_BACKUP_PERIOD_HOURS to 72, AUTO_DELETE_PERIOD_HOURS to 168,
+            AUTO_DELETE_ENABLED to false)
+        val migrated = migration.migrate(legacy)
+        assertEquals(3, migrated[AUTO_BACKUP_MAX_COUNT])
+        assertEquals(false, migrated[AUTO_DELETE_ENABLED])
+        assertFalse(AUTO_DELETE_PERIOD_HOURS in migrated)
+        val rescheduled = migrated.toMutablePreferences().apply { this[AUTO_BACKUP_PERIOD_HOURS] = 24 }
+        assertFalse(migration.shouldMigrate(rescheduled))
+        assertEquals(3, migration.migrate(rescheduled)[AUTO_BACKUP_MAX_COUNT])
+        val invalid = migration.migrate(preferencesOf(AUTO_BACKUP_PERIOD_HOURS to 0))
+        assertEquals(false, invalid[AUTO_DELETE_ENABLED])
+    }
+
+    @Test
     fun readErrorDoesNotGrantPermissionAndNextReadUsesOneSnapshot() = runBlocking {
         var reads = 0
         val store = SettingsBackupPreferenceStore(object : DataStore<Preferences> {

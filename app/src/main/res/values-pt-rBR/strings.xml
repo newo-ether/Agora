@@ -286,11 +286,8 @@
     <string name="auto_backup_api_key_warning">As credenciais e os segredos serão armazenados sem criptografia no arquivo de backup</string>
     <string name="auto_backup_directory_label">Local do backup</string>
     <string name="auto_delete_title">Excluir backups antigos automaticamente</string>
-    <string name="auto_delete_subtitle">Remover backups mais antigos que o período especificado</string>
-    <string name="auto_delete_period_label">Excluir mais antigos que</string>
-    <string name="auto_delete_period_1w">1 semana</string>
-    <string name="auto_delete_period_1mo">1 mês</string>
-    <string name="auto_delete_period_1y">1 ano</string>
+    <string name="auto_delete_subtitle">Após um backup bem-sucedido, manter apenas os backups automáticos mais recentes</string>
+    <string name="auto_backup_max_count">Número máximo de backups</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">Selecionar páginas do PDF</string>
     <string name="pdf_select_subtitle">%1$d páginas — selecione as páginas a incluir</string>

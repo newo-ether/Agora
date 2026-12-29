@@ -16,7 +16,7 @@ import java.util.Locale
 import kotlinx.coroutines.flow.map
 
 internal val Context.dataStore by preferencesDataStore(
-    name = "settings", produceMigrations = { listOf(modelProviderNamesMigration, toolCallDisplayModeMigration) },
+    name = "settings", produceMigrations = { listOf(modelProviderNamesMigration, toolCallDisplayModeMigration, backupCountMigration) },
 )
 
 class SettingsManager(internal val context: Context) {
@@ -272,7 +272,7 @@ class SettingsManager(internal val context: Context) {
     val autoBackupCategories: Flow<String> = backupPreferenceStore.autoBackupCategories
     val autoBackupDirectory: Flow<String> = backupPreferenceStore.autoBackupDirectory
     val autoDeleteEnabled: Flow<Boolean> = backupPreferenceStore.autoDeleteEnabled
-    val autoDeletePeriodHours: Flow<Int> = backupPreferenceStore.autoDeletePeriodHours
+    val autoBackupMaxCount: Flow<Int> = backupPreferenceStore.autoBackupMaxCount
     val lastBackupTimestamp: Flow<Long> = backupPreferenceStore.lastBackupTimestamp
     val lastModelsFetchFingerprint: Flow<String> = modelPreferenceStore.lastModelsFetchFingerprint
 
@@ -758,7 +758,7 @@ class SettingsManager(internal val context: Context) {
     suspend fun saveAutoBackupCategories(categories: String) = backupPreferenceStore.saveAutoBackupCategories(categories)
     suspend fun saveAutoBackupDirectory(path: String) = backupPreferenceStore.saveAutoBackupDirectory(path)
     suspend fun saveAutoDeleteEnabled(enabled: Boolean) = backupPreferenceStore.saveAutoDeleteEnabled(enabled)
-    suspend fun saveAutoDeletePeriodHours(hours: Int) = backupPreferenceStore.saveAutoDeletePeriodHours(hours)
+    suspend fun saveAutoBackupMaxCount(count: Int) = backupPreferenceStore.saveAutoBackupMaxCount(count)
     suspend fun saveLastBackupTimestamp(timestamp: Long) = backupPreferenceStore.saveLastBackupTimestamp(timestamp)
     suspend fun saveLastModelsFetchFingerprint(fingerprint: String) =
         modelPreferenceStore.saveLastModelsFetchFingerprint(fingerprint)

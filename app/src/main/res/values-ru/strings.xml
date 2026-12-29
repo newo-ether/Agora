@@ -286,11 +286,8 @@
     <string name="auto_backup_api_key_warning">Учетные данные и секреты будут сохранены в файле резервной копии без шифрования</string>
     <string name="auto_backup_directory_label">Расположение резервной копии</string>
     <string name="auto_delete_title">Автоматически удалять старые копии</string>
-    <string name="auto_delete_subtitle">Удалять резервные копии старше указанного периода</string>
-    <string name="auto_delete_period_label">Удалять старше</string>
-    <string name="auto_delete_period_1w">1 неделя</string>
-    <string name="auto_delete_period_1mo">1 месяц</string>
-    <string name="auto_delete_period_1y">1 год</string>
+    <string name="auto_delete_subtitle">После успешного копирования оставлять только последние автоматические копии</string>
+    <string name="auto_backup_max_count">Максимальное число копий</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">Выбрать страницы PDF</string>
     <string name="pdf_select_subtitle">%1$d страниц — выберите страницы для включения</string>

@@ -56,7 +56,7 @@ internal fun AutoBackupSection(viewModel: ChatViewModel) {
     val autoBackupEnabled by viewModel.settings.autoBackupEnabled.collectAsState()
     val autoBackupPeriodHours by viewModel.settings.autoBackupPeriodHours.collectAsState()
     val autoDeleteEnabled by viewModel.settings.autoDeleteEnabled.collectAsState()
-    val autoDeletePeriodHours by viewModel.settings.autoDeletePeriodHours.collectAsState()
+    val autoBackupMaxCount by viewModel.settings.autoBackupMaxCount.collectAsState()
 
     SettingsGroup(title = stringResource(R.string.auto_backup_title), items = buildList {
         // Toggle
@@ -104,14 +104,10 @@ internal fun AutoBackupSection(viewModel: ChatViewModel) {
                 )
             }
 
-            // Auto delete period (constrained)
+            // Count is independent of the schedule.
             if (autoDeleteEnabled) {
                 add {
-                    AutoDeletePeriodDropdown(
-                        currentHours = autoDeletePeriodHours,
-                        backupHours = autoBackupPeriodHours,
-                        onSelect = { viewModel.dataControl.setAutoDeletePeriodHours(it) }
-                    )
+                    BackupCountDropdown(autoBackupMaxCount, viewModel.dataControl::setAutoBackupMaxCount)
                 }
             }
         }
@@ -153,19 +149,14 @@ private fun AutoBackupPeriodDropdown(currentHours: Int, onSelect: (Int) -> Unit)
 }
 
 @Composable
-private fun AutoDeletePeriodDropdown(currentHours: Int, backupHours: Int, onSelect: (Int) -> Unit) {
-    val allPeriods = listOf(168 to R.string.auto_delete_period_1w,
-        720 to R.string.auto_delete_period_1mo,
-        8760 to R.string.auto_delete_period_1y)
-    // Only show periods STRICTLY greater than backup period
-    val validPeriods = allPeriods.filter { it.first > backupHours }
+private fun BackupCountDropdown(current: Int, onSelect: (Int) -> Unit) {
+    val counts = (listOf(1, 2, 3, 5, 7, 10, 14, 30, 60, 90, 180, 365) + current).distinct().sorted()
     var expanded by remember { mutableStateOf(false) }
-    val currentLabel = validPeriods.find { it.first == currentHours }?.second ?: validPeriods.firstOrNull()?.second ?: R.string.auto_delete_period_1w
 
     Box {
         SettingsItem(
-            headlineContent = { Text(stringResource(R.string.auto_delete_period_label)) },
-            supportingContent = { Text(stringResource(currentLabel), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            headlineContent = { Text(stringResource(R.string.auto_backup_max_count)) },
+            supportingContent = { Text(current.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant) },
             leadingContent = {
                 Icon(Icons.Rounded.DeleteSweep, null, tint = MaterialTheme.colorScheme.primary)
             },
@@ -175,11 +166,11 @@ private fun AutoDeletePeriodDropdown(currentHours: Int, backupHours: Int, onSele
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
-            validPeriods.forEach { (hours, labelRes) ->
+            counts.forEach { count ->
                 AgoraDropdownMenuItem(
-                    text = { Text(stringResource(labelRes)) },
-                    onClick = { onSelect(hours); expanded = false },
-                    leadingIcon = if (hours == currentHours) {{ Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) }} else {{}}
+                    text = { Text(count.toString()) },
+                    onClick = { onSelect(count); expanded = false },
+                    leadingIcon = if (count == current) {{ Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) }} else {{}}
                 )
             }
         }

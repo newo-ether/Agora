@@ -268,7 +268,7 @@ class SettingsRepository(
     val autoBackupCategories: StateFlow<String> = publication.hot(settingsManager.autoBackupCategories, "conversations,memories,system_prompts,settings")
     val autoBackupDirectory: StateFlow<String> = publication.hot(settingsManager.autoBackupDirectory, "Download/Agora/Backup")
     val autoDeleteEnabled: StateFlow<Boolean> = publication.hot(settingsManager.autoDeleteEnabled, true)
-    val autoDeletePeriodHours: StateFlow<Int> = publication.hot(settingsManager.autoDeletePeriodHours, 168)
+    val autoBackupMaxCount: StateFlow<Int> = publication.hot(settingsManager.autoBackupMaxCount, com.newoether.agora.data.SettingsBackupPreferenceStore.DEFAULT_MAX_COUNT)
     val lastBackupTimestamp: StateFlow<Long> = publication.hot(settingsManager.lastBackupTimestamp, 0L)
 
     // ── Write (fire-and-forget; read current state from own StateFlows) ──
@@ -771,7 +771,7 @@ class SettingsRepository(
     suspend fun saveAutoBackupCategories(categories: String) = settingsManager.saveAutoBackupCategories(categories)
     suspend fun saveAutoBackupDirectory(path: String) = settingsManager.saveAutoBackupDirectory(path)
     suspend fun saveAutoDeleteEnabled(enabled: Boolean) = settingsManager.saveAutoDeleteEnabled(enabled)
-    suspend fun saveAutoDeletePeriodHours(hours: Int) = settingsManager.saveAutoDeletePeriodHours(hours)
+    suspend fun saveAutoBackupMaxCount(count: Int) = settingsManager.saveAutoBackupMaxCount(count)
 
     val phoneUseStore = settingsManager.phoneUse
     val phoneUse = publication.hot(phoneUseStore.values, com.newoether.agora.phone.PhoneUseSettings())

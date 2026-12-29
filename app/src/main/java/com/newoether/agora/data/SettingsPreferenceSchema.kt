@@ -184,6 +184,7 @@ internal val AUTO_BACKUP_PERIOD_HOURS = intPreferencesKey("auto_backup_period_ho
 internal val AUTO_BACKUP_CATEGORIES = stringPreferencesKey("auto_backup_categories")
 internal val AUTO_BACKUP_DIRECTORY = stringPreferencesKey("auto_backup_directory")
 internal val AUTO_DELETE_ENABLED = booleanPreferencesKey("auto_delete_enabled")
+internal val AUTO_BACKUP_MAX_COUNT = intPreferencesKey("auto_backup_max_count")
 internal val AUTO_DELETE_PERIOD_HOURS = intPreferencesKey("auto_delete_period_hours")
 internal val LAST_BACKUP_TIMESTAMP = longPreferencesKey("last_backup_timestamp")
 internal val LAST_MODELS_FETCH_FINGERPRINT = stringPreferencesKey("last_models_fetch_fingerprint")

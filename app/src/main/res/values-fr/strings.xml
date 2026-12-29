@@ -286,11 +286,8 @@
     <string name="auto_backup_api_key_warning">Les identifiants et les secrets seront enregistrés non chiffrés dans le fichier de sauvegarde</string>
     <string name="auto_backup_directory_label">Emplacement de la sauvegarde</string>
     <string name="auto_delete_title">Supprimer automatiquement les anciennes sauvegardes</string>
-    <string name="auto_delete_subtitle">Supprimer les sauvegardes plus anciennes que la période indiquée</string>
-    <string name="auto_delete_period_label">Supprimer les plus anciennes que</string>
-    <string name="auto_delete_period_1w">1 semaine</string>
-    <string name="auto_delete_period_1mo">1 mois</string>
-    <string name="auto_delete_period_1y">1 an</string>
+    <string name="auto_delete_subtitle">Après une sauvegarde réussie, ne conserver que les sauvegardes automatiques les plus récentes</string>
+    <string name="auto_backup_max_count">Nombre maximal de sauvegardes</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">Sélectionner les pages du PDF</string>
     <string name="pdf_select_subtitle">%1$d pages — sélectionnez les pages à inclure</string>

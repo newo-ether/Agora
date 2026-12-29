@@ -286,11 +286,8 @@
     <string name="auto_backup_api_key_warning">Las credenciales y los secretos se guardarán sin cifrar en el archivo de copia de seguridad</string>
     <string name="auto_backup_directory_label">Ubicación de la copia de seguridad</string>
     <string name="auto_delete_title">Eliminar copias antiguas automáticamente</string>
-    <string name="auto_delete_subtitle">Eliminar copias de seguridad más antiguas que el periodo indicado</string>
-    <string name="auto_delete_period_label">Eliminar las anteriores a</string>
-    <string name="auto_delete_period_1w">1 semana</string>
-    <string name="auto_delete_period_1mo">1 mes</string>
-    <string name="auto_delete_period_1y">1 año</string>
+    <string name="auto_delete_subtitle">Tras una copia correcta, conservar solo las copias automáticas más recientes</string>
+    <string name="auto_backup_max_count">Número máximo de copias</string>
     <!-- PDF page selection dialog -->
     <string name="pdf_select_title">Seleccionar páginas del PDF</string>
     <string name="pdf_select_subtitle">%1$d páginas — selecciona las páginas a incluir</string>
