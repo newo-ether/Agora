@@ -108,7 +108,9 @@ class NativeBackupV5BaselineTest {
             }
             // The rebuilt archive is itself a checksummed baseline: reuse needs no inflate, and a
             // damaged stored byte is caught while copying.
-            NativeBackupV5Baseline.openOrNull(resultFile).use { baseline ->
+            NativeBackupV5Baseline.openOrNull(resultFile) {
+                throw AssertionError("Raw checksums must skip legacy inflation")
+            }.use { baseline ->
                 assertTrue(requireNotNull(baseline).canReuse("new", 4L))
             }
             val bytes = resultFile.readBytes()
@@ -145,7 +147,13 @@ class NativeBackupV5BaselineTest {
                 output.putArchiveEntry(ZipArchiveEntry(item).apply { method = ZipEntry.STORED })
                 output.write(payload.encodeToByteArray())
                 output.closeArchiveEntry()
-                val index = NativeConversationIndex(listOf(NativeConversationIndexEntry("same", 1L, item)))
+                val sibling = NativeBackupFormat.conversationEntry("sibling")
+                writeEntry(output, sibling, "payload-sibling")
+                writeEntry(output, MEDIA_ENTRY, "only surviving image")
+                val index = NativeConversationIndex(listOf(
+                    NativeConversationIndexEntry("same", 1L, item),
+                    NativeConversationIndexEntry("sibling", 2L, sibling, listOf(MEDIA_ENTRY)),
+                ))
                 writeEntry(output, NativeBackupFormat.CONVERSATION_INDEX_ENTRY, Json.encodeToString(index))
             }
             NativeBackupV5Baseline.openOrNull(file).use { assertTrue(requireNotNull(it).canReuse("same", 1L)) }
@@ -154,11 +162,45 @@ class NativeBackupV5BaselineTest {
             assertTrue(at >= 0)
             bytes[at] = 'X'.code.toByte()
             file.writeBytes(bytes)
-            NativeBackupV5Baseline.openOrNull(file).use { assertFalse(requireNotNull(it).canReuse("same", 1L)) }
+            var reads = 0
+            requireNotNull(NativeBackupV5Baseline.openOrNull(file) { reads++ }).use { baseline ->
+                val beforeSnapshot = reads
+                assertTrue(beforeSnapshot > 0)
+                assertFalse(baseline.canReuse("same", 1L))
+                assertTrue(baseline.canReuse("sibling", 2L))
+                assertEquals(beforeSnapshot, reads)
+                val rebuilt = File(directory, "rebuilt.agora")
+                ZipArchiveOutputStream(rebuilt).use { output ->
+                    NativeBackupV5Writer.copyConversationFromBaseline(
+                        output, baseline, requireNotNull(baseline.indexEntry("sibling")),
+                        mutableSetOf(), mutableMapOf(),
+                    )
+                }
+                ZipFile.builder().setFile(rebuilt).get().use { archive ->
+                    assertEquals("only surviving image", archive.getInputStream(archive.getEntry(MEDIA_ENTRY))
+                        .bufferedReader().use { it.readText() })
+                }
+            }
         } finally {
             directory.deleteRecursively()
         }
     }
+    @Test fun legacyInflationPropagatesCancellationAndReleasesTheArchive() {
+        val file = Files.createTempFile("legacy-cancel", ".agora").toFile()
+        try {
+            writeBaseline(file)
+            val failure = runCatching {
+                NativeBackupV5Baseline.openOrNull(file) {
+                    throw kotlinx.coroutines.CancellationException("cancel legacy read")
+                }?.close()
+            }.exceptionOrNull()
+            assertTrue(failure is kotlinx.coroutines.CancellationException)
+            assertTrue(file.delete())
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test
     fun backupWithoutIncrementalMarkerIsNotUsedAsBaseline() {
         val directory = Files.createTempDirectory("agora-v5-unmarked").toFile()

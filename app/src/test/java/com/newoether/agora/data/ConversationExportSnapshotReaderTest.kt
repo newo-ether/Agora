@@ -1,6 +1,7 @@
 package com.newoether.agora.data
 
 import android.content.Context
+import android.net.Uri
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.data.local.ChatDatabase
@@ -10,7 +11,10 @@ import com.newoether.agora.data.local.RunEntity
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.RunStatus
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -96,6 +100,25 @@ class ConversationExportSnapshotReaderTest {
                 processDatabase.chatDao().getMessagesByIds(listOf(MESSAGE_ID)).single().text
             },
         )
+    }
+
+    @Test fun firstProgressFailureReleasesTheSnapshotSpoolBeforeOpeningOutput() = runBlocking {
+        processDatabase.chatDao().upsertConversation(conversation())
+        val settings = mockk<SettingsManager>()
+        every { settings.conversations.values } returns flowOf(emptyMap())
+        val exporter = DataExporter(context, settings, mockk(), mockk())
+        fun spools() = context.cacheDir.listFiles().orEmpty()
+            .filter { it.name.startsWith("agora-export-snapshot-") }.toSet()
+        val before = spools()
+        val failure = runCatching {
+            exporter.export(Uri.EMPTY, setOf(DataExporter.ExportCategory.CONVERSATIONS), false) {
+                assertEquals(0f, it, 0f)
+                assertEquals(1, (spools() - before).size)
+                throw IllegalStateException("stop before output")
+            }
+        }.exceptionOrNull()
+        assertEquals("stop before output", failure?.message)
+        assertEquals(before, spools())
     }
 
     @Test

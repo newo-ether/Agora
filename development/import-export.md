@@ -190,7 +190,15 @@ the optional `conv/raw_crc.json` entry. A reused baseline entry that has a recor
 decompressed: its stored bytes are checksummed while they are raw-copied, and a mismatch aborts the
 export, after which the automatic backup rebuilds the whole archive without a baseline. Entries
 without a recorded checksum (archives written before this entry existed) are still fully inflated
-and checked against their ZIP size and CRC before reuse. Item entries are deflated at level 3 into a
+and checked against their ZIP size and CRC before reuse. This legacy check runs when the
+baseline opens, before Room establishes the export snapshot. It covers indexed entries of
+potentially reusable items, including unchanged media shared by multiple conversations. A
+failed legacy check excludes only the affected items. For a deflated entry the reader also
+records a checksum of its stored bytes so a subsequent change is caught during the raw copy.
+A stored entry already has the equivalent ZIP CRC. Cancellation closes the baseline even if
+it occurs during this initial pass. The Room snapshot compares only in-memory metadata.
+
+Item entries are deflated at level 3 into a
 scratch file in the application cache and added as raw entries with known sizes. Media is already
 compressed, so it is added as stored entries: a first read of the source yields the declared size
 and CRC, and the copy is checked against them, failing the export if the source changed in between.
@@ -443,6 +451,11 @@ remain inside the atomic transaction, whose total cost scales with the imported 
 The final transaction still checks MERGE identities and commits graphs, settings-transfer records
 and maintenance debt together. A late batch failure rolls back earlier batches and REPLACE deletions.
 This removes archive/media preparation from writer occupancy without introducing partial imports.
+Each staged import owns its newly allocated media paths until Room returns from the transaction.
+A cancelled caller can abort at each batch and immediately before commit. The transaction return
+and transfer of file ownership are protected together. Once committed, a failure in spool cleanup,
+maintenance scheduling, progress reporting or settings replay must leave those files in place.
+Closing a failed staging scope deletes only its own uncommitted paths.
 
 Native graph import supersedes older per-conversation transfers for each imported settings ID
 inside the graph transaction, regardless of the earlier settings payload. The import record is

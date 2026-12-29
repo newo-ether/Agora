@@ -649,13 +649,12 @@ class DataExporter(
 
         var imagesExportedTotal = 0
         var missingResourceCount = 0
+        deleteStaleSpools()
         val baseline = if (ExportCategory.CONVERSATIONS in categories) {
-            NativeBackupV5Baseline.openOrNull(baselineFile)
+            NativeBackupV5Baseline.openOrNull(baselineFile) { ensureActive() }
         } else {
             null
         }
-        // A killed export leaves its JSONL spool in cacheDir; clear the orphaned ones first.
-        deleteStaleSpools()
         val conversationSpool = try {
             if (ExportCategory.CONVERSATIONS in categories) {
                 captureConversationSnapshot(settingsManager.conversations.values.first(), baseline)
@@ -676,8 +675,8 @@ class DataExporter(
             onProgress((completed.toFloat() / totalUnits).coerceAtMost(1f))
         }
         fun step() = advance()
-        onProgress(0f)
         try {
+            onProgress(0f)
             val rawOutput = context.contentResolver.openOutputStream(uri)
                 ?: throw IOException("Could not open the selected backup destination")
             rawOutput.use { raw ->
@@ -788,8 +787,7 @@ class DataExporter(
                 totalConversations = conversationSpool?.index?.conversations?.size ?: 0,
             )
         } finally {
-            baseline?.close()
-            conversationSpool?.delete()
+            try { baseline?.close() } finally { conversationSpool?.delete() }
         }
     }
 }

@@ -193,6 +193,20 @@ resumed Run against the fresh manifest. A complete dependency graph is
 required for the transaction. Room reads native rows and pinned details
 in batches of 16. Snapshot and graph validation still visit the history.
 
+One Android connection owns the pair's partial files until exchange cleanup finishes. A device
+pause cancels its job and closes the socket promptly. Rapid later restarts wait on the same
+connection mutex, even when an intermediate restart is cancelled. Forget waits for that cleanup
+before pruning transfer files. No database transaction spans the connection.
+
+For outbound chunks, one Room query checks the bound pair, root and lifecycle mode together.
+A missing lifecycle row on a legacy binding remains eligible. A missing binding can only
+enter through incoming grant admission. Recheck authorization before sending a file manifest,
+requesting more bytes, appending a received chunk and confirming a completed transfer.
+A revoked in-flight stream closes without a success receipt. Resume still requires a fresh
+authorized manifest and verification of the retained prefix. Answer downloads share a pending
+request only for matching pair, binding and occurrence, so a replacement grant cannot join an
+older request. Cancelling one waiter keeps the request alive for its other waiters.
+
 ## Historical two-device text prototype
 
 Room schema 53 adds only pair-scoped root bindings and immutable ID

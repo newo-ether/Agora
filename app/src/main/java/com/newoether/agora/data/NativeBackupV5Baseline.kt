@@ -4,8 +4,11 @@ import java.io.BufferedInputStream
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.util.zip.ZipEntry
 import java.util.zip.CRC32
 import java.util.zip.CheckedInputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -25,38 +28,11 @@ internal class NativeBackupV5Baseline private constructor(
 ) : Closeable {
     private val byId = index.conversations.associateBy { it.id }
 
-    private val intactEntries = mutableMapOf<String, Boolean>()
-    /**
-     * True when [id]'s baseline item was written at [dataChangedAt] and its bytes can be trusted.
-     * An entry with a recorded raw checksum is verified by [copyRaw] while it is copied, so nothing
-     * is decompressed here. An entry without one must still decompress to its recorded size and
-     * CRC, which keeps a damaged entry from being carried into every later backup.
-     */
+    /** Metadata-only check during the Room snapshot. Untrusted legacy bytes are checked at open. */
     fun canReuse(id: String, dataChangedAt: Long, settingsDigest: String? = null): Boolean {
         val item = byId[id]?.takeIf { it.dataChangedAt == dataChangedAt } ?: return false
         if (item.missingMedia || item.settingsDigest != settingsDigest) return false
-        return isTrusted(item.entry) && item.mediaEntries.all(::isTrusted)
-    }
-
-    private fun isTrusted(name: String): Boolean =
-        if (name in rawChecksums) zip.getEntry(name) != null else isIntact(name)
-
-    private fun isIntact(name: String): Boolean = intactEntries.getOrPut(name) {
-        val entry = zip.getEntry(name) ?: return@getOrPut false
-        runCatching {
-            val crc = CRC32()
-            val buffer = ByteArray(COPY_BUFFER_BYTES)
-            var total = 0L
-            zip.getInputStream(entry).use { input ->
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    crc.update(buffer, 0, count)
-                    total += count
-                }
-            }
-            total == entry.size && crc.value == entry.crc
-        }.getOrDefault(false)
+        return item.entry in rawChecksums && item.mediaEntries.all(rawChecksums::containsKey)
     }
 
     /**
@@ -65,15 +41,15 @@ internal class NativeBackupV5Baseline private constructor(
      * after the copy; the caller then rebuilds the whole backup without a baseline.
      */
     fun copyRaw(name: String, output: ZipArchiveOutputStream, checksums: MutableMap<String, Long>) {
-        val entry = zip.getEntry(name) ?: throw IOException("Missing baseline entry: $name")
+        val expected = rawChecksums[name] ?: throw BaselineDamagedException(name)
+        val entry = zip.getEntry(name) ?: throw BaselineDamagedException(name)
         val crc = CRC32()
         zip.getRawInputStream(entry).use { raw ->
             CheckedInputStream(BufferedInputStream(raw, COPY_BUFFER_BYTES), crc).use { checked ->
                 output.addRawArchiveEntry(ZipArchiveEntry(entry), checked)
             }
         }
-        val expected = rawChecksums[name]
-        if (expected != null && expected != crc.value) throw BaselineDamagedException(name)
+        if (expected != crc.value) throw BaselineDamagedException(name)
         checksums[name] = crc.value
     }
 
@@ -87,9 +63,9 @@ internal class NativeBackupV5Baseline private constructor(
         // Manifests carry fields such as app_version and exported_at that are not read here.
         private val baselineJson = Json { ignoreUnknownKeys = true }
 
-        fun openOrNull(file: File?): NativeBackupV5Baseline? {
+        fun openOrNull(file: File?, checkActive: () -> Unit = {}): NativeBackupV5Baseline? {
             if (file?.isFile != true) return null
-            return runCatching {
+            return try {
                 val zip = ZipFile.builder().setFile(file).get()
                 try {
                     val manifest = zip.readJson<BaselineManifest>(NativeBackupFormat.MANIFEST_ENTRY)
@@ -117,13 +93,61 @@ internal class NativeBackupV5Baseline private constructor(
                                 ).entries
                             }.getOrNull()
                         }
-                        .orEmpty()
+                        .orEmpty().toMutableMap()
+                    // Before opening a Room snapshot, validate only entries missing raw CRCs.
+                    // Shared media is checked once. A bad legacy entry invalidates just its users.
+                    val rejected = hashSetOf<String>()
+                    val buffer by lazy { ByteArray(COPY_BUFFER_BYTES) }
+                    fun trusted(name: String): Boolean {
+                        if (name in rawChecksums) return true
+                        if (name in rejected) return false
+                        val crc = try {
+                            zip.checkLegacyEntry(name, buffer, checkActive)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            rejected += name
+                            return false
+                        }
+                        rawChecksums[name] = crc
+                        return true
+                    }
+                    for (item in index.conversations) {
+                        if (!item.missingMedia && trusted(item.entry)) item.mediaEntries.all(::trusted)
+                    }
                     NativeBackupV5Baseline(zip, index, rawChecksums)
                 } catch (error: Throwable) {
                     zip.close()
                     throw error
                 }
-            }.getOrNull()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        /** Pin the compressed checksum as well so a change before raw copying still fails closed. */
+        private fun ZipFile.checkLegacyEntry(name: String, buffer: ByteArray, checkActive: () -> Unit): Long {
+            val entry = requireNotNull(getEntry(name))
+            fun checksum(input: InputStream, length: Long): Long = input.use {
+                val crc = CRC32()
+                var total = 0L
+                while (true) {
+                    checkActive()
+                    val count = it.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= length)
+                    crc.update(buffer, 0, count)
+                }
+                require(total == length)
+                crc.value
+            }
+            val raw = if (entry.method == ZipEntry.STORED) entry.crc
+                else checksum(getRawInputStream(entry), entry.compressedSize)
+            require(checksum(getInputStream(entry), entry.size) == entry.crc)
+            return raw
         }
 
         private inline fun <reified T> ZipFile.readJson(name: String): T {

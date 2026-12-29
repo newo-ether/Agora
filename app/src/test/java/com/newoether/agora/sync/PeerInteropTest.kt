@@ -191,7 +191,7 @@ class PeerInteropTest {
                 check(skills.readFile("desktop.md") == "tool\r\n中")
                 // Damage only a synthetic acknowledged blob. The native skill and its revision stay intact.
                 val skillHash = hash("tool\r\n中".toByteArray()).hex()
-                val lost = libraryRoot.walkTopDown().single { it.name == skillHash && it.parentFile.name == "blobs" }
+                val lost = libraryRoot.walkTopDown().single { it.name == skillHash && it.parentFile?.name == "blobs" }
                 check(lost.delete())
                 memory.editFile("paired.md", newName = "renamed.md")
                 send("offline", "ok")
