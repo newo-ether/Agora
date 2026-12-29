@@ -247,7 +247,7 @@ private class StreamableHttpMcpTransport(
                 ?.takeIf(String::isNotBlank)
                 ?.let { sessionId = it }
             if (!expectResponse || response.code == 202) return@readResponse null
-            val body = response.body ?: throw IOException("MCP response body is empty")
+            val body = response.body
             if (response.header("Content-Type").orEmpty().contains("text/event-stream", true)) {
                 parseFiniteSseResponse(body.source(), json)
             } else {
@@ -489,8 +489,7 @@ private class LegacySseMcpTransport(
                 if (!response.header("Content-Type").orEmpty().contains("text/event-stream", true)) {
                     throw IOException("MCP SSE endpoint did not return text/event-stream")
                 }
-                val source = response.body?.source()
-                    ?: throw IOException("MCP SSE response body is empty")
+                val source = response.body.source()
                 val parser = McpSseEventParser()
                 while (!source.exhausted()) {
                     parser.accept(source.readUtf8Line() ?: break)?.let { event ->
@@ -562,7 +561,7 @@ private class LegacySseMcpTransport(
             }
             if (!response.isSuccessful) throw mcpHttpException(response)
             if (response.code == 202) return@readResponse null
-            val body = response.body ?: return@readResponse null
+            val body = response.body
             val contentType = response.header("Content-Type").orEmpty()
             when {
                 contentType.contains("text/event-stream", true) ->
@@ -712,7 +711,7 @@ private fun parseFiniteSseResponse(source: BufferedSource, json: Json): JsonObje
 
 private fun mcpHttpException(response: Response): IOException {
     val body = try {
-        response.body?.string().orEmpty().take(2_048)
+        response.body.string().take(2_048)
     } catch (failure: Exception) {
         com.newoether.agora.util.NetworkRetryPolicy.throwIfCancelled(failure)
         "Response body could not be read"
