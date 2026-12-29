@@ -154,7 +154,7 @@ fun WelcomeScreen(
     var customProtocol by remember { mutableStateOf(CustomEndpointProtocol.OPENAI) }
     var apiKeyVisible by remember { mutableStateOf(false) }
     var selectedModelId by remember { mutableStateOf<String?>(null) }
-    val autoBackupEnabled by viewModel.settings.autoBackupEnabled.collectAsState()
+    val backup by viewModel.settings.backup.collectAsState()
     val availableModels by viewModel.settings.models.available.collectAsState()
     val modelAliases by viewModel.settings.models.aliases.collectAsState()
     val localChatModels by viewModel.settings.localModels.models.collectAsState()
@@ -447,7 +447,7 @@ fun WelcomeScreen(
                                     )
                                 }
                                 PAGE_AUTO_BACKUP -> AutoBackupPage(
-                                    enabled = autoBackupEnabled,
+                                    enabled = backup.enabled,
                                     onToggle = { viewModel.dataControl.backup.setAutoBackupEnabled(it) },
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 36.dp).alpha(contentAlpha)
                                 )

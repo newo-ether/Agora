@@ -64,10 +64,8 @@ private fun resolveDisplayPath(uri: String): String {
 
 @Composable
 internal fun AutoBackupSection(viewModel: ChatViewModel) {
-    val autoBackupEnabled by viewModel.settings.autoBackupEnabled.collectAsState()
-    val autoBackupPeriodHours by viewModel.settings.autoBackupPeriodHours.collectAsState()
-    val autoDeleteEnabled by viewModel.settings.autoDeleteEnabled.collectAsState()
-    val autoBackupMaxCount by viewModel.settings.autoBackupMaxCount.collectAsState()
+    val config by viewModel.settings.backup.collectAsState()
+    val backup = viewModel.dataControl.backup
 
     SettingsGroup(title = stringResource(R.string.auto_backup_title), items = buildList {
         // Toggle
@@ -79,26 +77,26 @@ internal fun AutoBackupSection(viewModel: ChatViewModel) {
                     Icon(Icons.Rounded.Schedule, null, tint = MaterialTheme.colorScheme.primary)
                 },
                 trailingContent = {
-                    Switch(checked = autoBackupEnabled, onCheckedChange = { viewModel.dataControl.backup.setAutoBackupEnabled(it) })
+                    Switch(checked = config.enabled, onCheckedChange = { backup.setAutoBackupEnabled(it) })
                 },
-                modifier = Modifier.clickable { viewModel.dataControl.backup.setAutoBackupEnabled(!autoBackupEnabled) }
+                modifier = Modifier.clickable { backup.setAutoBackupEnabled(!config.enabled) }
             )
         }
 
-        if (autoBackupEnabled) {
+        if (config.enabled) {
             // Backup period
             add {
                 AutoBackupPeriodDropdown(
-                    currentHours = autoBackupPeriodHours,
-                    onSelect = { viewModel.dataControl.backup.setAutoBackupPeriodHours(it) }
+                    currentHours = config.periodHours,
+                    onSelect = { backup.setAutoBackupPeriodHours(it) }
                 )
             }
 
             // Categories
-            add { AutoBackupCategoriesItem(viewModel) }
+            add { AutoBackupCategoriesItem(config.categories, backup::setAutoBackupCategories) }
 
             // Directory
-            add { AutoBackupDirectoryItem(viewModel) }
+            add { AutoBackupDirectoryItem(config.directory, backup::setAutoBackupDirectory) }
 
             // Auto delete toggle
             add {
@@ -109,16 +107,16 @@ internal fun AutoBackupSection(viewModel: ChatViewModel) {
                         Icon(Icons.Rounded.AutoDelete, null, tint = MaterialTheme.colorScheme.primary)
                     },
                     trailingContent = {
-                        Switch(checked = autoDeleteEnabled, onCheckedChange = { viewModel.dataControl.backup.setAutoDeleteEnabled(it) })
+                        Switch(checked = config.deleteEnabled, onCheckedChange = { backup.setAutoDeleteEnabled(it) })
                     },
-                    modifier = Modifier.clickable { viewModel.dataControl.backup.setAutoDeleteEnabled(!autoDeleteEnabled) }
+                    modifier = Modifier.clickable { backup.setAutoDeleteEnabled(!config.deleteEnabled) }
                 )
             }
 
             // Count is independent of the schedule.
-            if (autoDeleteEnabled) {
+            if (config.deleteEnabled) {
                 add {
-                    BackupCountDropdown(autoBackupMaxCount, viewModel.dataControl.backup::setAutoBackupMaxCount)
+                    BackupCountDropdown(config.maxCount, backup::setAutoBackupMaxCount)
                 }
             }
         }
@@ -247,9 +245,8 @@ private fun BackupCountDialog(current: Int, onDismiss: () -> Unit, onSave: (Int)
 }
 
 @Composable
-private fun AutoBackupDirectoryItem(viewModel: ChatViewModel) {
+private fun AutoBackupDirectoryItem(directory: String, onSelect: (String) -> Unit) {
     val context = LocalContext.current
-    val directory by viewModel.settings.autoBackupDirectory.collectAsState()
 
     val dirPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
@@ -259,7 +256,7 @@ private fun AutoBackupDirectoryItem(viewModel: ChatViewModel) {
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             )
-            viewModel.dataControl.backup.setAutoBackupDirectory(uri.toString())
+            onSelect(uri.toString())
         }
     }
 
@@ -277,8 +274,7 @@ private fun AutoBackupDirectoryItem(viewModel: ChatViewModel) {
 }
 
 @Composable
-private fun AutoBackupCategoriesItem(viewModel: ChatViewModel) {
-    val categories by viewModel.settings.autoBackupCategories.collectAsState()
+private fun AutoBackupCategoriesItem(categories: String, onSelect: (String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
 
     val selectedKeys = categories.split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
@@ -302,7 +298,7 @@ private fun AutoBackupCategoriesItem(viewModel: ChatViewModel) {
             selectedKeys = selectedKeys,
             onDismiss = { showDialog = false },
             onConfirm = { newKeys ->
-                viewModel.dataControl.backup.setAutoBackupCategories(newKeys.joinToString(","))
+                onSelect(newKeys.joinToString(","))
                 showDialog = false
             }
         )

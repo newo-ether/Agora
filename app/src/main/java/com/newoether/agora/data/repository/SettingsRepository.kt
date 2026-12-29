@@ -71,13 +71,7 @@ class SettingsRepository(
     internal val notifications = NotificationSettings(settingsManager, scope, publication)
     internal val localModels = LocalModelSettings(settingsManager.localInferenceStore, publication, scope)
 
-    private val backup = settingsManager.backupPreferenceStore
-    val autoBackupEnabled = publication.hot(backup.autoBackupEnabled, true)
-    val autoBackupPeriodHours = publication.hot(backup.autoBackupPeriodHours, SettingsBackupPreferenceStore.DEFAULT_PERIOD_HOURS)
-    val autoBackupCategories = publication.hot(backup.autoBackupCategories, SettingsBackupPreferenceStore.DEFAULT_CATEGORIES)
-    val autoBackupDirectory = publication.hot(backup.autoBackupDirectory, SettingsBackupPreferenceStore.DEFAULT_DIRECTORY)
-    val autoDeleteEnabled = publication.hot(backup.autoDeleteEnabled, true)
-    val autoBackupMaxCount = publication.hot(backup.autoBackupMaxCount, SettingsBackupPreferenceStore.DEFAULT_MAX_COUNT)
+    internal val backup = publication.hot(settingsManager.backupPreferenceStore.state, SettingsBackupPreferenceStore.defaults)
 
     // Shell devices
     fun setShellDeviceEnabled(deviceId: String, enabled: Boolean, onResult: (Boolean) -> Unit) =

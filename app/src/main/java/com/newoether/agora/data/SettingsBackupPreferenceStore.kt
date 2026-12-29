@@ -27,24 +27,19 @@ internal data class BackupSettingsSnapshot(
  * settings facade.
  */
 internal class SettingsBackupPreferenceStore(private val dataStore: DataStore<Preferences>) {
-    val autoBackupEnabled: Flow<Boolean> = dataStore.data.map { it[AUTO_BACKUP_ENABLED] ?: true }
-    val autoBackupPeriodHours: Flow<Int> = dataStore.data.map { it[AUTO_BACKUP_PERIOD_HOURS] ?: DEFAULT_PERIOD_HOURS }
-    val autoBackupCategories: Flow<String> = dataStore.data.map { it[AUTO_BACKUP_CATEGORIES] ?: DEFAULT_CATEGORIES }
-    val autoBackupDirectory: Flow<String> = dataStore.data.map { it[AUTO_BACKUP_DIRECTORY] ?: DEFAULT_DIRECTORY }
-    val autoDeleteEnabled: Flow<Boolean> = dataStore.data.map { it[AUTO_DELETE_ENABLED] ?: true }
-    val autoBackupMaxCount: Flow<Int> = dataStore.data.map { it[AUTO_BACKUP_MAX_COUNT] ?: DEFAULT_MAX_COUNT }
-
-    suspend fun snapshot(): BackupSettingsSnapshot = dataStore.data.first().let { prefs ->
+    val state: Flow<BackupSettingsSnapshot> = dataStore.data.map { prefs ->
         BackupSettingsSnapshot(
-            enabled = prefs[AUTO_BACKUP_ENABLED] ?: true,
-            periodHours = prefs[AUTO_BACKUP_PERIOD_HOURS] ?: DEFAULT_PERIOD_HOURS,
-            categories = prefs[AUTO_BACKUP_CATEGORIES] ?: DEFAULT_CATEGORIES,
-            directory = prefs[AUTO_BACKUP_DIRECTORY] ?: DEFAULT_DIRECTORY,
-            deleteEnabled = prefs[AUTO_DELETE_ENABLED] ?: true,
-            maxCount = prefs[AUTO_BACKUP_MAX_COUNT] ?: DEFAULT_MAX_COUNT,
-            lastBackup = prefs[LAST_BACKUP_TIMESTAMP] ?: 0L,
+            enabled = prefs[AUTO_BACKUP_ENABLED] ?: defaults.enabled,
+            periodHours = prefs[AUTO_BACKUP_PERIOD_HOURS] ?: defaults.periodHours,
+            categories = prefs[AUTO_BACKUP_CATEGORIES] ?: defaults.categories,
+            directory = prefs[AUTO_BACKUP_DIRECTORY] ?: defaults.directory,
+            deleteEnabled = prefs[AUTO_DELETE_ENABLED] ?: defaults.deleteEnabled,
+            maxCount = prefs[AUTO_BACKUP_MAX_COUNT] ?: defaults.maxCount,
+            lastBackup = prefs[LAST_BACKUP_TIMESTAMP] ?: defaults.lastBackup,
         )
     }
+
+    suspend fun snapshot(): BackupSettingsSnapshot = state.first()
 
     suspend fun saveAutoBackupEnabled(enabled: Boolean) {
         dataStore.edit { it[AUTO_BACKUP_ENABLED] = enabled }
@@ -80,6 +75,10 @@ internal class SettingsBackupPreferenceStore(private val dataStore: DataStore<Pr
         const val DEFAULT_MAX_COUNT = 3
         const val DEFAULT_CATEGORIES = "conversations,memories,system_prompts,settings"
         const val DEFAULT_DIRECTORY = "Download/Agora/Backup"
+        val defaults = BackupSettingsSnapshot(
+            enabled = true, periodHours = DEFAULT_PERIOD_HOURS, categories = DEFAULT_CATEGORIES,
+            directory = DEFAULT_DIRECTORY, deleteEnabled = true, maxCount = DEFAULT_MAX_COUNT, lastBackup = 0L,
+        )
     }
 }
 
