@@ -6,9 +6,11 @@ import com.newoether.agora.util.SHELL_WORKDIR_MAX_BYTES
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.channels.FileChannel
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -117,7 +119,7 @@ internal class SandboxJobStore(
                     }
                     val entry = Entry(Record(UUID.randomUUID().toString(), command, description,
                         workdir.ifBlank { "/home/agora" }, timeoutMs, now()), SandboxJobOutput())
-                    persist(entry)
+                    persist(entry, initial = true)
                     entries[entry.record.jobId] = entry
                     admitted = entry
                     val execution = scope.launch(start = CoroutineStart.LAZY) { execute(entry) }
@@ -281,28 +283,46 @@ internal class SandboxJobStore(
 
     private fun find(jobId: String): Entry = entries[jobId] ?: error("Unknown sandbox job: $jobId")
 
-    private fun persist(entry: Entry) {
+    private fun persist(entry: Entry, initial: Boolean = false) {
+        val metadata = File(directory, "${entry.record.jobId}.json")
+        var unpublished: File? = null
         try {
             val output = entry.output
             val published = if (output == null) entry.record else {
                 // Write only the inactive slot. Metadata atomically publishes its bytes and counters.
                 val next = entry.record.copy(outputSlot = 1 - entry.record.outputSlot,
                     outputBytes = output.totalBytes, truncated = output.truncated)
-                writeAtomically(outputFile(next), output.text().toByteArray(Charsets.UTF_8))
+                val slot = outputFile(next)
+                if (initial) {
+                    // Before the first metadata commit this empty slot has no entry to reclaim it.
+                    // Reserve a fresh file, never a slot from another job or a previous process.
+                    check(output.totalBytes == 0L && !metadata.exists() && !outputFile(entry.record).exists())
+                    FileChannel.open(slot.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use {
+                        unpublished = slot
+                        it.force(true)
+                    }
+                } else {
+                    writeAtomically(slot, output.text().toByteArray(Charsets.UTF_8))
+                }
                 next
             }
-            writeAtomically(File(directory, "${published.jobId}.json"), json.encodeToString(published).toByteArray(Charsets.UTF_8))
+            writeAtomically(metadata, json.encodeToString(published).toByteArray(Charsets.UTF_8), exclusive = initial)
+            unpublished = null
             entry.record = published
             entry.persistenceFailure = null
             entry.checkpointNanos = System.nanoTime()
         } catch (error: Exception) {
             entry.persistenceFailure = "Cannot persist sandbox job: ${error.message ?: error.javaClass.simpleName}"
             throw error
+        } finally {
+            unpublished?.let { if (!metadata.exists()) it.delete() }
         }
     }
 
-    private fun writeAtomically(target: File, bytes: ByteArray) {
+    private fun writeAtomically(target: File, bytes: ByteArray, exclusive: Boolean = false) {
         val temporary = File(directory, "${target.name}.tmp")
+        // Reserve the first staging file before entering cleanup. Recovery may reuse its own later checkpoints.
+        if (exclusive && !temporary.createNewFile()) throw IOException("Sandbox job staging file already exists")
         try {
             FileOutputStream(temporary).use { stream ->
                 stream.write(bytes)

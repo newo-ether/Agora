@@ -1,6 +1,10 @@
 package com.newoether.agora.sandbox
 
+import io.mockk.every
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -231,6 +235,46 @@ class SandboxJobStoreTest {
         } finally { store.stop(id) }
     }
 
+    @Test fun failedInitialMetadataLeavesNoOutputSlotOrProcess() {
+        checkInitialFailure(preexistingSlot = false)
+    }
+
+    @Test fun failedInitialMetadataCannotReplaceAnotherOutputSlot() {
+        checkInitialFailure(preexistingSlot = true)
+    }
+
+    @Test fun failedInitialMetadataCannotClaimAnotherTemporaryFile() {
+        checkInitialFailure(preexistingSlot = false, staged = true)
+    }
+
+    private fun checkInitialFailure(preexistingSlot: Boolean, staged: Boolean = false) {
+        val directory = temporary.newFolder()
+        val id = UUID.randomUUID()
+        val slot = File(directory, "$id.output-next")
+        if (preexistingSlot) slot.writeText("existing")
+        val blocked = File(directory, "$id.json.tmp")
+        val sentinel = if (staged) blocked else File(blocked.apply { mkdir() }, "occupied")
+        sentinel.writeText("keep")
+        var started = false
+        val store = SandboxJobStore(directory, Mutex(), { _, _ ->
+            started = true
+            error("No command may run before its first checkpoint")
+        })
+        mockkStatic(UUID::class)
+        try {
+            every { UUID.randomUUID() } returns id
+            val result = runCatching { runBlocking { store.start("synthetic", "", 1000, "") } }
+            assertTrue(result.isFailure)
+        } finally {
+            unmockkStatic(UUID::class)
+        }
+        assertFalse(started)
+        assertFalse(File(directory, "$id.json").exists())
+        assertFalse(File(directory, "$id.output-next.tmp").exists())
+        assertEquals("keep", sentinel.readText())
+        if (preexistingSlot) assertEquals("existing", slot.readText()) else assertFalse(slot.exists())
+    }
+
     @Test fun persistenceFailureStopsTheProcessAndRemainsQueryable() = runBlocking {
         val directory = temporary.newFolder()
         val failCheckpoints = File(temporary.root, "fail-checkpoints")
@@ -296,7 +340,7 @@ class SandboxJobStoreTest {
     }
 
     private fun fixtureBuilder(): (String, String) -> ProcessBuilder = { command, _ ->
-        val windows = System.getProperty("os.name").startsWith("Windows")
+        val windows = System.getProperty("os.name").orEmpty().startsWith("Windows")
         val java = File(System.getProperty("java.home"), if (windows) "bin/java.exe" else "bin/java")
         val source = File(temporary.root, "SandboxJobFixture.java")
         synchronized(this) {
