@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -16,11 +17,14 @@ import com.newoether.agora.AgoraApplication
 import com.newoether.agora.MainActivity
 import com.newoether.agora.R
 import com.newoether.agora.util.DebugLog
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -31,40 +35,78 @@ import kotlinx.coroutines.launch
 class WebUiService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: WebUiController? = null
+    private val stopUri = Uri.fromParts("agora-webui", UUID.randomUUID().toString(), null)
+    private var started = false
+    private var stopping = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onCreate() {
-        super.onCreate()
-        createChannel()
-        // Promote first: the platform requires startForeground() within seconds of the start.
-        ServiceCompat.startForeground(
-            this,
-            NOTIFICATION_ID,
-            notification(getString(R.string.webui_notification_starting)),
-            foregroundServiceType(),
-        )
-        scope.launch {
-            val container = (application as AgoraApplication).awaitContainer()
-            val webUi = container?.webUi
-            if (webUi == null) {
-                stopSelf()
-                return@launch
-            }
-            controller = webUi
-            webUi.startServer()
-            webUi.status.collectLatest(::render)
-        }
-    }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            // The notification's Stop turns the WebUI off, so the next app launch does not
-            // silently restart it.
-            scope.launch { controller?.setEnabled(false) ?: stopSelf() }
+            // A notification can outlive its service. Never turn an action-only delivery into
+            // a request to open the listener, even briefly while the app is starting.
+            if (!started) {
+                stopSelfResult(startId)
+            } else if (intent.data == stopUri && !stopping) {
+                stopping = true
+                // If startup is waiting for the container, that same job applies Stop.
+                controller?.let { webUi -> scope.launch { disable(webUi) } }
+            }
+        } else if (!started) {
+            started = true
+            createChannel()
+            // Promote on the first start command, before waiting for any app or storage work.
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                notification(getString(R.string.webui_notification_starting)),
+                foregroundServiceType(),
+            )
+            scope.launch { startWhenReady() }
         }
-        // Not sticky: after the process dies, the server returns on the next foreground launch.
+        // Not sticky: after process death the next foreground launch rechecks authorization.
         return START_NOT_STICKY
+    }
+
+    private suspend fun startWhenReady() {
+        val webUi = (application as AgoraApplication).awaitContainer()?.webUi
+        if (webUi == null) {
+            stopSelf()
+            return
+        }
+        // Check the switch last. A password can be replaced, but Disable can revoke a
+        // queued start while the password lookup is suspended.
+        val authorized = try {
+            !stopping && webUi.hasPassword.first() && !stopping && webUi.enabled.first()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            DebugLog.w(TAG, "Cannot verify WebUI startup settings", error)
+            false
+        }
+        if (stopping) {
+            disable(webUi)
+            return
+        }
+        if (!authorized) {
+            stopSelf()
+            return
+        }
+        controller = webUi
+        webUi.startServer()
+        webUi.status.collectLatest(::render)
+    }
+
+    private suspend fun disable(webUi: WebUiController) {
+        try {
+            webUi.setEnabled(false)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            // A failed preference write must still stop this listener.
+            DebugLog.w(TAG, "Cannot save WebUI Stop", error)
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
@@ -83,7 +125,7 @@ class WebUiService : Service() {
             is WebUiStatus.Failed -> getString(R.string.webui_notification_failed, status.message)
         }
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
-        if (status is WebUiStatus.Failed) {
+        if (status is WebUiStatus.Failed && !stopping) {
             DebugLog.w(TAG, "WebUI stopped: ${status.message}")
             stopSelf()
         }
@@ -110,8 +152,8 @@ class WebUiService : Service() {
             PendingIntent.getService(
                 this,
                 REQUEST_STOP,
-                Intent(this, WebUiService::class.java).setAction(ACTION_STOP),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                Intent(this, WebUiService::class.java).setAction(ACTION_STOP).setData(stopUri),
+                PendingIntent.FLAG_IMMUTABLE,
             ),
         )
         .build()
