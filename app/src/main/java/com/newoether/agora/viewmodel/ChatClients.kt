@@ -158,7 +158,12 @@ internal class ChatClients {
     fun commitTerminalStreamingMessage(conversationId: String, message: ChatMessage) =
         renderStoresShowing(conversationId).forEach { it.commitTerminalStreamingMessage(message) }
 
-    /** Render stores of every client that has [conversationId] open. */
+    /** The switch cover can still protect the preceding graph after the client changes selection. */
     fun renderStoresShowing(conversationId: String): List<ConversationRenderStore> =
-        attached.filter { it.openConversationId == conversationId }.map { it.renderStore }
+        showing(conversationId).mapNotNull { client ->
+            val store = client.renderStore
+            val bound = store.snapshot.value.owner?.conversationId
+            // A new conversation can accept its first committed rows before Room binds a graph.
+            store.takeIf { bound == null || bound == conversationId }
+        }
 }

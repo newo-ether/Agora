@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+/** Identity changes on every opening, including a later visit to the same conversation. */
+internal class ConversationRenderOwner(val conversationId: String)
+
 /**
  * One atomic render snapshot for the open conversation.
  *
@@ -19,6 +22,7 @@ internal data class ConversationRenderSnapshot(
     val allMessages: List<ChatMessage> = emptyList(),
     val streamingMessage: ChatMessage? = null,
     val selectedChildren: Map<String?, String> = emptyMap(),
+    val owner: ConversationRenderOwner? = null,
 )
 
 internal data class RoomMessageProjectionFence(val id: Long)
@@ -40,6 +44,7 @@ internal class ConversationRenderStore {
         allMessages: List<ChatMessage>,
         selectedChildren: Map<String?, String>,
         streamingMessage: ChatMessage? = null,
+        owner: ConversationRenderOwner? = null,
     ) {
         synchronized(streamingHandoffLock) {
             invalidateRoomProjectionFenceLocked()
@@ -48,6 +53,7 @@ internal class ConversationRenderStore {
                 allMessages = allMessages,
                 streamingMessage = streamingMessage,
                 selectedChildren = selectedChildren.toMap(),
+                owner = owner,
             )
         }
     }

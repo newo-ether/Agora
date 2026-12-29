@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.ui.chat.resolveVisibleMessagePath
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.MessageStatus
@@ -38,7 +39,7 @@ class ConversationRenderStoreTest {
         assertEquals(newUser.id, snapshot.selectedChildren[null])
         assertEquals(
             listOf(newUser.id, placeholder.id),
-            ConversationUiState.resolvePath(
+            resolveVisibleMessagePath(
                 snapshot.allMessages,
                 snapshot.streamingMessage,
                 snapshot.selectedChildren,
@@ -77,7 +78,7 @@ class ConversationRenderStoreTest {
         assertSame(stopped, handedOff.allMessages.single { it.id == stopped.id })
         assertEquals(
             stopped.text,
-            ConversationUiState.resolvePath(
+            resolveVisibleMessagePath(
                 handedOff.allMessages,
                 handedOff.streamingMessage,
                 handedOff.selectedChildren,

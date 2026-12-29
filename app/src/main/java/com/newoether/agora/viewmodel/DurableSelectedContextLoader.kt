@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.model.selectedMessageBranch
 import com.newoether.agora.data.repository.decodeStoredSelections
 import android.content.Context
 import com.newoether.agora.api.util.projectGenerationStatusesForApi
@@ -156,15 +157,10 @@ private object ProviderContextTopologyPlanner {
     ): List<MessageContextTopology> {
         val selections = decodeStoredSelections(snapshot.selectedBranchesJson)
         return try {
-            resolveSelectedPath(
-                allMessages = snapshot.messages,
-                streamingMessage = null,
-                selectedChildren = selections,
-                idOf = MessageContextTopology::id,
-                parentIdOf = MessageContextTopology::parentId,
-                timestampOf = MessageContextTopology::timestamp,
-                isSynthetic = { it.isProtocolRow() },
-            )
+            checkNotNull(selectedMessageBranch(
+                snapshot.messages, selections, compareBy(MessageContextTopology::timestamp),
+                MessageContextTopology::id, MessageContextTopology::parentId,
+            )) { "Selected message path contains a cycle" }.filterNot { it.isSynthetic() }
         } catch (error: IllegalStateException) {
             throw DurableContextLoadException(
                 "Selected Provider context contains a cycle",
@@ -193,8 +189,4 @@ private object ProviderContextTopologyPlanner {
         }
         return path.toList()
     }
-
-    private fun MessageContextTopology.isProtocolRow(): Boolean =
-        id.startsWith(Constants.TOOL_MSG_PREFIX) ||
-            id.startsWith(Constants.RESULT_MSG_PREFIX)
 }

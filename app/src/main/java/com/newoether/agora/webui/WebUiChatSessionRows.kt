@@ -1,5 +1,6 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.ui.chat.resolveVisibleMessagePath
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.model.ChatMessage
@@ -8,7 +9,6 @@ import com.newoether.agora.model.RunUiProjection
 import com.newoether.agora.model.isContextCompact
 import com.newoether.agora.viewmodel.ChatClient
 import com.newoether.agora.viewmodel.ConversationStateRegistry
-import com.newoether.agora.viewmodel.ConversationUiState
 import com.newoether.agora.viewmodel.MessageGenerationController
 import com.newoether.agora.viewmodel.toUiChatMessageStub
 import kotlinx.coroutines.currentCoroutineContext
@@ -65,7 +65,7 @@ internal suspend fun dispatchWebUiRowCommand(
                         val snapshot = conversations.getProviderContextTopologySnapshot(conversationId) ?: return@mutation
                         val all = snapshot.messages.map { it.toUiChatMessageStub() }
                         val selections = WebUiSync.decodeSelectedChildren(snapshot.selectedBranchesJson)
-                        val current = ConversationUiState.resolvePath(all, null, selections)
+                        val current = resolveVisibleMessagePath(all, null, selections)
                         if (current.map { it.id } != path.map { it.id }) return@mutation
                         val branch = RunUiProjection.project(current, all)[messageId] ?: return@mutation
                         if (!branch.showBranchSelector || branch.branchIndex != command.branchIndex ||
@@ -96,7 +96,7 @@ internal suspend fun dispatchWebUiRowCommand(
             currentCoroutineContext().ensureActive()
             val snapshot = conversations.getProviderContextTopologySnapshot(conversationId)
             val all = snapshot?.messages?.map { it.toUiChatMessageStub() }.orEmpty()
-            val current = ConversationUiState.resolvePath(all, null, WebUiSync.decodeSelectedChildren(snapshot?.selectedBranchesJson))
+            val current = resolveVisibleMessagePath(all, null, WebUiSync.decodeSelectedChildren(snapshot?.selectedBranchesJson))
             val branches = RunUiProjection.project(current, all)
             // A receipt names the committed target; the ordinary path subscription still owns display.
             reply(WebSyncEvent.RowAction(conversationId, command.seq, command.actionId,

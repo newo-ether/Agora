@@ -1,14 +1,13 @@
-package com.newoether.agora.viewmodel
+package com.newoether.agora.ui.chat
 
 import com.newoether.agora.model.ChatMessage
-import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
-import com.newoether.agora.util.Constants
+import com.newoether.agora.model.ModelConstants
 import org.junit.Assert.*
 import org.junit.Test
 
-class ConversationUiStateTest {
+class ConversationPathTest {
 
     private val now = System.currentTimeMillis()
 
@@ -22,7 +21,7 @@ class ConversationUiStateTest {
 
     @Test
     fun emptyState_returnsEmptyPath() {
-        val path = ConversationUiState.resolvePath(emptyList(), null, emptyMap())
+        val path = resolveVisibleMessagePath(emptyList(), null, emptyMap())
         assertTrue(path.isEmpty())
     }
 
@@ -34,7 +33,7 @@ class ConversationUiStateTest {
             msg("u2", "m1", "q2"),
             msg("m2", "u2", "a2", Participant.MODEL)
         )
-        val path = ConversationUiState.resolvePath(msgs, null, emptyMap())
+        val path = resolveVisibleMessagePath(msgs, null, emptyMap())
         assertEquals(4, path.size)
         assertEquals("u1", path[0].id)
         assertEquals("m2", path[3].id)
@@ -48,7 +47,7 @@ class ConversationUiStateTest {
             msg("m1b", "u1", "a1b", Participant.MODEL)  // second sibling (regenerated)
         )
         // Select the first sibling
-        val path = ConversationUiState.resolvePath(msgs, null, mapOf("u1" to "m1a"))
+        val path = resolveVisibleMessagePath(msgs, null, mapOf("u1" to "m1a"))
         assertEquals(2, path.size)
         assertEquals("m1a", path[1].id)
     }
@@ -61,7 +60,7 @@ class ConversationUiStateTest {
             msg("m1b", "u1", "a1b", Participant.MODEL)
         )
         // No selection → last sibling
-        val path = ConversationUiState.resolvePath(msgs, null, emptyMap())
+        val path = resolveVisibleMessagePath(msgs, null, emptyMap())
         assertEquals(2, path.size)
         assertEquals("m1b", path[1].id)
     }
@@ -71,10 +70,10 @@ class ConversationUiStateTest {
         val msgs = listOf(
             msg("u1", null, "q1"),
             msg("m1", "u1", "a1", Participant.MODEL),
-            msg(Constants.TOOL_MSG_PREFIX + "t1", "m1", "", Participant.MODEL),
-            msg(Constants.RESULT_MSG_PREFIX + "r1", Constants.TOOL_MSG_PREFIX + "t1", "result", Participant.MODEL)
+            msg(ModelConstants.TOOL_MSG_PREFIX + "t1", "m1", "", Participant.MODEL),
+            msg(ModelConstants.RESULT_MSG_PREFIX + "r1", ModelConstants.TOOL_MSG_PREFIX + "t1", "result", Participant.MODEL)
         )
-        val path = ConversationUiState.resolvePath(msgs, null, emptyMap())
+        val path = resolveVisibleMessagePath(msgs, null, emptyMap())
         assertEquals(2, path.size)
         assertEquals("u1", path[0].id)
         assertEquals("m1", path[1].id)
@@ -90,7 +89,7 @@ class ConversationUiStateTest {
             id = "m1", parentId = "u1", text = "updated stream text",
             participant = Participant.MODEL, status = MessageStatus.SENDING
         )
-        val path = ConversationUiState.resolvePath(dbMsgs, streaming, emptyMap())
+        val path = resolveVisibleMessagePath(dbMsgs, streaming, emptyMap())
         assertEquals(2, path.size)
         assertEquals("updated stream text", path[1].text)
         assertEquals(MessageStatus.SENDING, path[1].status)
@@ -103,72 +102,9 @@ class ConversationUiStateTest {
             id = "m1", parentId = "u1", text = "new response",
             participant = Participant.MODEL, status = MessageStatus.SENDING
         )
-        val path = ConversationUiState.resolvePath(msgs, streaming, emptyMap())
+        val path = resolveVisibleMessagePath(msgs, streaming, emptyMap())
         assertEquals(2, path.size)
         assertEquals("m1", path[1].id)
-    }
-
-    @Test
-    fun latestSnapshotRebindsPayloadBeforeStreamingAndPendingTailRules() {
-        val root = ChatMessage(
-            id = "u1",
-            text = "request",
-            participant = Participant.USER,
-            timestamp = 1L,
-        )
-        val staleTerminal = ChatMessage(
-            id = "m1",
-            parentId = root.id,
-            text = "",
-            participant = Participant.MODEL,
-            status = MessageStatus.STOPPED,
-            timestamp = 2L,
-            runId = "old-run",
-        )
-        val nextUser = ChatMessage(
-            id = "u2",
-            parentId = staleTerminal.id,
-            text = "continue",
-            participant = Participant.USER,
-            timestamp = 3L,
-            runId = "live-run",
-            consumedAtPass = 0,
-        )
-        val activeStub = ChatMessage(
-            id = "m2",
-            parentId = nextUser.id,
-            text = "",
-            participant = Participant.MODEL,
-            status = MessageStatus.SENDING,
-            timestamp = 4L,
-            runId = "live-run",
-        )
-        val pending = ChatMessage(
-            id = "u3",
-            parentId = activeStub.id,
-            text = "queued guidance",
-            participant = Participant.USER,
-            timestamp = 5L,
-            runId = "live-run",
-            consumedAtPass = null,
-        )
-        val fullTerminal = staleTerminal.copy(
-            text = "partial answer",
-            segments = listOf(MessageSegment(type = "thought", content = "complete")),
-        )
-        val streaming = activeStub.copy(text = "latest stream")
-
-        val path = applyRenderSnapshotToResolvedPath(
-            resolvedPath = listOf(root, staleTerminal, nextUser, activeStub, pending),
-            snapshot = ConversationRenderSnapshot(
-                allMessages = listOf(root, fullTerminal, nextUser, activeStub, pending),
-                streamingMessage = streaming,
-            ),
-        )
-
-        assertEquals(listOf("u1", "m1", "u2", "m2"), path.map(ChatMessage::id))
-        assertSame(fullTerminal, path[1])
-        assertSame(streaming, path.last())
     }
 
     @Test
@@ -206,12 +142,12 @@ class ConversationUiStateTest {
             "m1" to "u2",
         )
 
-        val whileQueued = ConversationUiState.resolvePath(
+        val whileQueued = resolveVisibleMessagePath(
             listOf(initial, persistedModel, queued),
             streaming,
             selected,
         )
-        val afterRelease = ConversationUiState.resolvePath(
+        val afterRelease = resolveVisibleMessagePath(
             listOf(initial, persistedModel.copy(status = MessageStatus.SUCCESS), queued),
             null,
             selected,
@@ -277,7 +213,7 @@ class ConversationUiStateTest {
             runSequence = 1,
         )
         val tool = ChatMessage(
-            id = "${Constants.TOOL_MSG_PREFIX}call",
+            id = "${ModelConstants.TOOL_MSG_PREFIX}call",
             parentId = firstModel.id,
             text = "",
             participant = Participant.MODEL,
@@ -285,7 +221,7 @@ class ConversationUiStateTest {
             runSequence = 2,
         )
         val result = ChatMessage(
-            id = "${Constants.RESULT_MSG_PREFIX}call",
+            id = "${ModelConstants.RESULT_MSG_PREFIX}call",
             parentId = tool.id,
             text = "tool result",
             participant = Participant.USER,
@@ -321,7 +257,7 @@ class ConversationUiStateTest {
             runSequence = 1,
         )
 
-        val path = ConversationUiState.resolvePath(
+        val path = resolveVisibleMessagePath(
             allMessages = listOf(initial, firstModel, tool, result, error, nextUser),
             streamingMsg = streaming,
             selectedChildren = emptyMap(),
@@ -378,7 +314,7 @@ class ConversationUiStateTest {
             runSequence = 1,
         )
 
-        val path = ConversationUiState.resolvePath(
+        val path = resolveVisibleMessagePath(
             allMessages = listOf(initial, stopped, acceptedBeforeStop, nextUser, nextPlaceholder),
             streamingMsg = nextPlaceholder,
             selectedChildren = mapOf(
@@ -398,7 +334,7 @@ class ConversationUiStateTest {
         val rootUser = msg("u1")
         val answer = msg("m1", rootUser.id, participant = Participant.MODEL)
         val toolResult = msg(
-            Constants.RESULT_MSG_PREFIX + "r1",
+            ModelConstants.RESULT_MSG_PREFIX + "r1",
             answer.id,
             participant = Participant.USER,
         )
@@ -468,5 +404,18 @@ class ConversationUiStateTest {
                 remainingPath = listOf(rootUser, answer),
             ),
         )
+    }
+
+    @Test fun missingBranchFallsBackWithoutAppendingAnUnrelatedStream() {
+        val root = msg("root")
+        val remaining = msg("remaining", root.id, participant = Participant.MODEL)
+        val detached = msg("live", "removed", participant = Participant.MODEL)
+        assertEquals(listOf(root, remaining), resolveVisibleMessagePath(
+            listOf(root, remaining), detached, mapOf(root.id to "removed"),
+        ))
+        val next = detached.copy(parentId = remaining.id)
+        assertEquals(listOf(root, remaining, next), resolveVisibleMessagePath(
+            listOf(root, remaining), next, mapOf(root.id to "removed"),
+        ))
     }
 }

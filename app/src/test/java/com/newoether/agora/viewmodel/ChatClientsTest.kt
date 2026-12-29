@@ -115,4 +115,26 @@ class ChatClientsTest {
         assertEquals(listOf("m1"), showing.renderStore.allMessages.map { it.id })
         assertTrue(elsewhere.renderStore.allMessages.isEmpty())
     }
+
+    @Test
+    fun switchingClientKeepsItsCoveredGraphWhileTheReadyClientReceivesTheTerminalRow() {
+        val clients = ChatClients()
+        val switching = FakeChatClient(open = "new")
+        val ready = FakeChatClient(open = "new")
+        val old = message("old-user")
+        val current = message("new-user")
+        switching.renderStore.replaceConversation(listOf(old), emptyMap(), owner = ConversationRenderOwner("old"))
+        ready.renderStore.replaceConversation(listOf(current), emptyMap(), owner = ConversationRenderOwner("new"))
+        clients.attach(switching)
+        clients.attach(ready)
+        assertEquals(listOf(ready.renderStore), clients.renderStoresShowing("new"))
+        val terminal = message("answer").copy(parentId = current.id, participant = Participant.MODEL)
+        clients.commitTerminalStreamingMessage("new", terminal)
+        assertEquals(listOf(old), switching.renderStore.allMessages)
+        assertEquals(listOf(current, terminal), ready.renderStore.allMessages)
+        val fresh = FakeChatClient(open = "created")
+        clients.attach(fresh)
+        clients.commitGraph("created", listOf(message("first")), emptyMap(), null)
+        assertEquals(listOf("first"), fresh.renderStore.allMessages.map { it.id })
+    }
 }

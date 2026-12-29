@@ -60,15 +60,11 @@ object MessageGenerationBoundaryResolver {
 
     fun isRealUser(message: ChatMessage): Boolean =
         message.participant == Participant.USER &&
-            !isProtocolRow(message) &&
+            !message.id.isProtocolMessageId() &&
             !message.isContextCompact()
 
     fun isOrdinaryAssistant(message: ChatMessage): Boolean =
         message.participant == Participant.MODEL &&
-            !isProtocolRow(message) &&
+            !message.id.isProtocolMessageId() &&
             !message.isContextCompact()
-
-    private fun isProtocolRow(message: ChatMessage): Boolean =
-        message.id.startsWith(ModelConstants.TOOL_MSG_PREFIX) ||
-            message.id.startsWith(ModelConstants.RESULT_MSG_PREFIX)
 }

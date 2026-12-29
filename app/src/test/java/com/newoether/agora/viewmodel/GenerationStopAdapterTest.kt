@@ -178,6 +178,24 @@ class GenerationStopAdapterTest {
         assertEquals(finished, other.renderStore.allMessages.single { it.id == "sending" })
     }
 
+    @Test
+    fun stopSkipsTheProtectedPreviousGraphEvenIfThatClientSelectedTheNewIdFirst() {
+        val fixture = Fixture()
+        val ready = FakeChatClient(open = "conversation")
+        val old = SENDING_MODEL.copy(id = "previous", runId = "previous-run")
+        fixture.renderStore.replaceConversation(listOf(old), emptyMap(), owner = ConversationRenderOwner("previous"))
+        ready.renderStore.replaceConversation(listOf(USER, SENDING_MODEL), emptyMap(),
+            owner = ConversationRenderOwner("conversation"))
+        fixture.clients.attach(ready)
+        fixture.stubStop(stoppedMessage = null)
+        val captured = slot<List<ChatMessage>>()
+        fixture.stubFinalization(ConversationGenerationState.StopFinalizationOutcome.SETTLED, true, captured)
+        fixture.stop()
+        assertEquals(listOf(SENDING_MODEL.copy(status = MessageStatus.STOPPED)), captured.captured)
+        assertEquals(listOf(old), fixture.renderStore.allMessages)
+        assertEquals(MessageStatus.STOPPED, ready.renderStore.allMessages.last().status)
+    }
+
     private class Fixture(currentConversationId: String? = "conversation") {
         val client = FakeChatClient(open = currentConversationId)
         val clients = ChatClients().also { it.attach(client) }

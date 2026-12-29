@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.ui.chat.resolveVisibleMessagePath
 import com.newoether.agora.api.util.CONTEXT_SUMMARY_CLOSE_TAG
 import com.newoether.agora.api.util.CONTEXT_SUMMARY_OPEN_TAG
 import com.newoether.agora.api.util.contextWindowUsage
@@ -184,7 +185,7 @@ internal fun automaticCompactNeeded(
     costs: ContextCostModel = ContextCostModel.Default,
     phoneMaxScreenshots: Int = com.newoether.agora.phone.PHONE_MAX_SCREENSHOTS_DEFAULT,
 ): Boolean {
-    val selectedPath = ConversationUiState.resolvePath(
+    val selectedPath = resolveVisibleMessagePath(
         allMessages = entities.map { it.toUiChatMessage { text -> text } },
         streamingMsg = null,
         selectedChildren = selectedChildren,

@@ -3,7 +3,8 @@ package com.newoether.agora.viewmodel
 import com.newoether.agora.data.local.MessageContextTopology
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.local.RunEntity
-import com.newoether.agora.util.Constants
+import com.newoether.agora.model.isProtocolMessageId
+import com.newoether.agora.model.selectedMessageBranch
 
 /**
  * A deterministic snapshot of the branch that is actually visible in the conversation UI.
@@ -37,7 +38,10 @@ internal fun resolveConversationBranchPath(
         return ConversationBranchPath(emptyList(), emptyList(), emptyList(), emptyList())
     }
 
-    val structuralPath = resolveStructuralMessagePath(messages, selectedChildren) ?: return null
+    val structuralPath = selectedMessageBranch(
+        messages, selectedChildren, compareBy<MessageEntity> { it.timestamp }.thenBy { it.id },
+        MessageEntity::id, MessageEntity::parentId,
+    ) ?: return null
     val visiblePath = structuralPath.filterNot { it.isSynthetic() }
     val endMessage = throughMessageId?.let { messageId ->
         visiblePath.firstOrNull { it.id == messageId } ?: return null
@@ -121,7 +125,9 @@ internal fun resolveConversationBranchTopology(
     if (messages.isEmpty()) {
         return ConversationBranchTopology(emptyList(), emptyList(), emptyList(), emptyList())
     }
-    val structuralPath = resolveStructuralTopologyPath(messages, selectedChildren) ?: return null
+    val structuralPath = selectedMessageBranch(
+        messages, selectedChildren, topologyMessageOrder, MessageContextTopology::id, MessageContextTopology::parentId,
+    ) ?: return null
     val visiblePath = structuralPath.filterNot { it.isSynthetic() }
     val endMessage = throughMessageId?.let { messageId ->
         visiblePath.firstOrNull { it.id == messageId } ?: return null
@@ -188,74 +194,9 @@ internal fun resolveConversationBranchTopology(
     )
 }
 
-private fun resolveStructuralTopologyPath(
-    messages: List<MessageContextTopology>,
-    selectedChildren: Map<String?, String>,
-): List<MessageContextTopology>? {
-    val messagesByParent = messages
-        .groupBy { it.parentId }
-        .mapValues { (_, siblings) -> siblings.sortedWith(topologyMessageOrder) }
-    val path = mutableListOf<MessageContextTopology>()
-    val visited = mutableSetOf<String>()
-    var cursor: String? = null
-    while (true) {
-        val siblings = messagesByParent[cursor].orEmpty()
-        if (siblings.isEmpty()) break
-        val selectedId = selectedChildren[cursor]
-        val visibleSiblings = siblings.filterNot { it.isSynthetic() }
-        val selected = if (visibleSiblings.isNotEmpty()) {
-            visibleSiblings.firstOrNull { it.id == selectedId } ?: visibleSiblings.last()
-        } else {
-            siblings.firstOrNull { it.id == selectedId } ?: siblings.last()
-        }
-        if (!visited.add(selected.id)) return null
-        path += selected
-        cursor = selected.id
-    }
-    return path
-}
+internal fun MessageEntity.isSynthetic(): Boolean = id.isProtocolMessageId()
 
-/**
- * Mirrors [ConversationUiState.resolvePath], but retains synthetic tool/result rows so a cloned
- * protocol graph can preserve the exact selected edge at every parent.
- */
-private fun resolveStructuralMessagePath(
-    messages: List<MessageEntity>,
-    selectedChildren: Map<String?, String>,
-): List<MessageEntity>? {
-    val messagesByParent = messages
-        .groupBy { it.parentId }
-        .mapValues { (_, siblings) ->
-            siblings.sortedWith(compareBy<MessageEntity> { it.timestamp }.thenBy { it.id })
-        }
-    val path = mutableListOf<MessageEntity>()
-    val visited = mutableSetOf<String>()
-    var cursor: String? = null
-
-    while (true) {
-        val siblings = messagesByParent[cursor].orEmpty()
-        if (siblings.isEmpty()) break
-        val selectedId = selectedChildren[cursor]
-        val visibleSiblings = siblings.filterNot { it.isSynthetic() }
-        val selected = if (visibleSiblings.isNotEmpty()) {
-            visibleSiblings.firstOrNull { it.id == selectedId } ?: visibleSiblings.last()
-        } else {
-            siblings.firstOrNull { it.id == selectedId } ?: siblings.last()
-        }
-        if (!visited.add(selected.id)) return null
-        path += selected
-        cursor = selected.id
-    }
-    return path
-}
-
-internal fun MessageEntity.isSynthetic(): Boolean =
-    id.startsWith(Constants.TOOL_MSG_PREFIX) ||
-        id.startsWith(Constants.RESULT_MSG_PREFIX)
-
-internal fun MessageContextTopology.isSynthetic(): Boolean =
-    id.startsWith(Constants.TOOL_MSG_PREFIX) ||
-        id.startsWith(Constants.RESULT_MSG_PREFIX)
+internal fun MessageContextTopology.isSynthetic(): Boolean = id.isProtocolMessageId()
 
 private val messageOrder =
     compareBy<MessageEntity> { it.runSequence }

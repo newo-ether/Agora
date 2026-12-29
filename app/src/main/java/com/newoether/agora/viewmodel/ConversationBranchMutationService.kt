@@ -1,5 +1,7 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.ui.chat.deleteSettlementTargetMessageId
+import com.newoether.agora.ui.chat.resolveVisibleMessagePath
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.repository.ConversationRepository
@@ -120,7 +122,7 @@ internal class ConversationBranchMutationService(
                             ) { "Message $messageId disappeared during delete" }
                         }
 
-                        val remainingPath = ConversationUiState.resolvePath(
+                        val remainingPath = resolveVisibleMessagePath(
                             allMessages = remainingMessages,
                             streamingMsg = null,
                             selectedChildren = plan.messageSelections,

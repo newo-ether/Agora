@@ -1,5 +1,6 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.ui.chat.resolveVisibleMessagePath
 import com.newoether.agora.viewmodel.canReconfigure
 import com.newoether.agora.viewmodel.canEmbed
 import com.newoether.agora.viewmodel.imageCost
@@ -30,7 +31,6 @@ import com.newoether.agora.util.Constants
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.viewmodel.ConversationMessagePayloadHydration
 import com.newoether.agora.viewmodel.ConversationStateRegistry
-import com.newoether.agora.viewmodel.ConversationUiState
 import com.newoether.agora.viewmodel.toUiChatMessageStub
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -644,7 +644,7 @@ internal class WebUiSync(
         launch {
             combine(stubs, selectedChildren, pathSnapshots) { all, selected, snapshot ->
                 val path = withContext(projectionDispatcher) {
-                    ConversationUiState.resolvePath(all, snapshot.streamingMessage, selected)
+                    resolveVisibleMessagePath(all, snapshot.streamingMessage, selected)
                 }
                 // Row commands resolve the phone's generation boundary inside the path this browser shows.
                 visiblePath.value = path

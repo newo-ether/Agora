@@ -564,7 +564,7 @@ class ConversationGenerationState(
      * Clears a lingering STOPPED streaming snapshot. [stop] deliberately leaves the STOPPED
      * overlay in place until Room has persisted it (see [streamClear]); this is the matching
      * release, invoked once stop-finalization has written the row. Without it the stale overlay
-     * survives indefinitely and [ConversationUiState.resolvePath] can re-append it as a ghost
+     * survives indefinitely and [com.newoether.agora.ui.chat.resolveVisibleMessagePath] can re-append it as a ghost
      * after the persisted message is deleted.
      */
     internal fun clearStoppedOverlay(identity: RunEffectIdentity) {

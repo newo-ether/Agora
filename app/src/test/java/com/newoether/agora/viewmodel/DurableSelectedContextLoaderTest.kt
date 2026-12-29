@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.ui.chat.resolveVisibleMessagePath
 import com.newoether.agora.data.local.ChatProviderContextDao
 import com.newoether.agora.api.util.projectGenerationStatusesForApi
 import com.newoether.agora.data.local.ChatDao
@@ -115,7 +116,7 @@ class DurableSelectedContextLoaderTest {
         val second = message("a-second", root.id, Participant.MODEL, "second", 1, "run-b")
         val entities = listOf(root, first, second)
         val currentSnapshot = snapshot(entities)
-        val oracle = ConversationUiState.resolvePath(
+        val oracle = resolveVisibleMessagePath(
             allMessages = entities.map { it.toUiChatMessage { text -> text } },
             streamingMsg = null,
             selectedChildren = emptyMap(),

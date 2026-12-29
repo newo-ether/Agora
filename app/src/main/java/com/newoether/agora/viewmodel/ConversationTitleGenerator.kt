@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.ui.chat.resolveVisibleMessagePath
 import com.newoether.agora.data.repository.decodeStoredSelections
 import com.newoether.agora.data.userCaFor
 import com.newoether.agora.api.HttpClient
@@ -178,7 +179,7 @@ class ConversationTitleGenerator(
                             row.runSequence == live.runSequence && row.participant == live.participant
                     }
                 }
-            val path = ConversationUiState.resolvePath(
+            val path = resolveVisibleMessagePath(
                 allMessages = topology.map { it.toUiChatMessageStub() },
                 streamingMsg = streaming,
                 selectedChildren = decodeStoredSelections(target.selectedBranchesJson),
