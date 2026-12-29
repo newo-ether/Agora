@@ -108,6 +108,9 @@ internal data class RemoteAdapter(
     val legacy: Boolean get() = id == LEGACY_DESKTOP
     val source: RemoteSource? get() = RemoteSource.find(id)
     val verifiedSource: RemoteSource? get() = source?.takeIf { family == it.family && origin == it.origin }
+    // Only negotiated Codex Desktop routes can change their grant between idle and active turns.
+    // Never apply this to the legacy Desktop presentation or to another Codex client.
+    val usesDesktopTurnGrant: Boolean get() = source == RemoteSource.CODEX_DESKTOP
     val canHostDraft: Boolean get() = origin == "desktop" || source == RemoteSource.DEEPSEEK_SERVICE
     val status: RemoteDeviceStatus get() = remoteNativeStatus(state)
     companion object {

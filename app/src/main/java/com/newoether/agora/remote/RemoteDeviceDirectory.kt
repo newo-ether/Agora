@@ -11,6 +11,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
+// An empty advertised catalog is authoritative. A missing snapshot during a
+// background read can retain the previous rows, but never admits new capabilities.
+internal fun RemoteDevice.withDiscovery(
+    desktop: RemoteDeviceStatus, advertised: List<RemoteAdapter>?, admission: Boolean,
+): RemoteDevice {
+    val multi = advertised != null && (advertised.isEmpty() || advertised.any { !it.legacy })
+    val sources = when {
+        multi -> advertised.orEmpty()
+        !admission && advertised == null -> adapters
+        else -> emptyList()
+    }
+    return copy(
+        status = if (admission) RemoteDeviceStatus.CONNECTED else status,
+        failure = if (admission) null else failure,
+        desktopStatus = desktop, adapters = sources, multiAdapter = multi,
+    )
+}
+
 /** Saved clients and their health jobs share the ViewModel lifetime and its sole page state. */
 internal class RemoteDeviceDirectory(
     private val connections: RemoteConnectionStore,
@@ -38,12 +56,14 @@ internal class RemoteDeviceDirectory(
     private val infoRefreshes = mutableMapOf<String, Job>()
 
     fun admitted(id: String, client: FiloClient, desktop: RemoteDeviceStatus) {
-        val advertised = client.adapters
+        publishDiscovery(id, desktop, client.adapters, admission = true)
+    }
+
+    private fun publishDiscovery(
+        id: String, desktop: RemoteDeviceStatus, advertised: List<RemoteAdapter>?, admission: Boolean,
+    ) {
         val prior = state.value.devices.firstOrNull { it.id == id } ?: return
-        val multi = advertised?.any { !it.legacy } == true || advertised?.isEmpty() == true
-        val sources = if (multi) advertised.orEmpty() else emptyList()
-        updateDevice(id) { it.copy(status = RemoteDeviceStatus.CONNECTED, failure = null,
-            desktopStatus = desktop, adapters = sources, multiAdapter = multi) }
+        updateDevice(id) { it.withDiscovery(desktop, advertised, admission) }
         sourcesChanged(id, prior.adapters, prior.multiAdapter)
     }
 
@@ -187,12 +207,7 @@ internal class RemoteDeviceDirectory(
                 try {
                     val desktop = checkSlots.withPermit { client.connect() }
                     if (generation != observationGeneration || mutableClients[observedId] !== client) return@launch
-                    val advertised = client.adapters
-                    val prior = state.value.devices.firstOrNull { it.id == observedId } ?: return@launch
-                    val multi = advertised?.any { !it.legacy } == true || advertised?.isEmpty() == true
-                    val sources = if (advertised == null) prior.adapters else if (multi) advertised else emptyList()
-                    updateDevice(observedId) { it.copy(desktopStatus = desktop, adapters = sources, multiAdapter = multi) }
-                    sourcesChanged(observedId, prior.adapters, prior.multiAdapter)
+                    publishDiscovery(observedId, desktop, client.adapters, admission = false)
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) {
                     if (generation != observationGeneration || mutableClients[observedId] !== client) return@launch
@@ -209,7 +224,7 @@ internal class RemoteDeviceDirectory(
         if (observedDevice == id) observeDesktop(null)
         checks.remove(id)?.cancel()
         updateDevice(id) { it.copy(status = RemoteDeviceStatus.CONNECTED, failure = null,
-            desktopStatus = if (adapterId == RemoteAdapter.LEGACY_DESKTOP || adapterId == "codex-desktop")
+            desktopStatus = if (RemoteSource.forPresentation(adapterId) == RemoteSource.CODEX_DESKTOP)
                 RemoteDeviceStatus.ERROR else it.desktopStatus,
             adapters = it.adapters.map { source -> if (source.id == adapterId) source.copy(state = "unavailable") else source }) }
         observeDesktop(id)

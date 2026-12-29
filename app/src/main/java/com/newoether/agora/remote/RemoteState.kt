@@ -127,7 +127,7 @@ internal data class RemoteState(
         else models.singleOrNull { it.isDefault }?.id ?: models.singleOrNull()?.id
     } else nextTurnSettings?.model?.takeIf { "model" in capabilities.settings } ?: runtime?.model ?: lastKnownModel
     val settingsModel: RemoteModel? get() = models.firstOrNull { it.id == selectedModel }
-    private val hasNamedEffort: Boolean get() = !isDraft && selectedAdapter.source?.usesClaudeMod == true &&
+    private val hasNamedEffort: Boolean get() = !isDraft && selectedAdapter.verifiedSource?.usesClaudeMod == true &&
         "effort" in capabilities.settings
     val effortChoices: List<String> get() = when {
         settingsModel != null -> settingsModel?.reasoningEfforts.orEmpty()

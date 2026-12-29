@@ -45,7 +45,7 @@ internal class RemoteSubmission(
             idleUserTail = snapshot.messageGroups.lastOrNull()?.takeIf {
                 snapshot.runtime?.isRunning != true && it.nodes.lastOrNull()?.role == "user"
             }?.stub?.id,
-            receiptKind = if (snapshot.selectedAdapter.family == "claude" && !snapshot.isDraft) "submitted_observed" else "")
+            receiptKind = if (snapshot.selectedAdapter.verifiedSource?.usesClaudeMod == true && !snapshot.isDraft) "submitted_observed" else "")
         mutableState.value = snapshot.copy(attempts = snapshot.attempts + (owner to attempt))
         scope.launch {
             var uploadComplete = false
@@ -56,7 +56,8 @@ internal class RemoteSubmission(
                 if (!sameSource(snapshot, client)) throw FiloInputException()
                 var acceptedTurnId: String?
                 val sendReceipt: RemoteSendReceipt?
-                val startsTurn = snapshot.selectedAdapter.id == "codex-desktop" && (snapshot.isDraft || snapshot.capabilities.idleSend && snapshot.runtime?.isRunning != true)
+                val startsTurn = snapshot.selectedAdapter.usesDesktopTurnGrant &&
+                    (snapshot.isDraft || snapshot.capabilities.idleSend && snapshot.runtime?.isRunning != true)
                 if (snapshot.isDraft) {
                     val settings = requireNotNull(snapshot.settingsModel).let {
                         val fields = snapshot.capabilities.settings
@@ -142,7 +143,7 @@ internal class RemoteSubmission(
                     // A transition can still win after the tap. Re-read only the original
                     // selection on conflict. Never replay a write with a replacement grant.
                     if (error is FiloHttpException && error.status == 409 && !snapshot.isDraft &&
-                        snapshot.selectedAdapter.id == "codex-desktop" && selected == selectionEpoch() &&
+                        snapshot.selectedAdapter.usesDesktopTurnGrant && selected == selectionEpoch() &&
                         mutableState.value.accessOwner == snapshot.accessOwner && visible()) refresh()
                 }
             }

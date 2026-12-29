@@ -179,7 +179,7 @@ internal fun ChatMessage.remoteProgress(runtime: RemoteRuntime, activity: String
     if (!runtime.isRunning || runId != turn || status == MessageStatus.ERROR || status == MessageStatus.STOPPED) return null
     if (participant == Participant.USER) return ChatMessage(
         id = "remote-active-$turn", parentId = id, text = "", participant = Participant.MODEL,
-        timestamp = timestamp, modelName = runtime.model ?: "Codex", runId = turn,
+        timestamp = timestamp, modelName = runtime.model, runId = turn,
         status = MessageStatus.SENDING, displayPageId = displayPageId,
     )
     if (participant != Participant.MODEL) return null

@@ -52,7 +52,7 @@ internal suspend fun loadHistoryBatch(cursor: String, batch: Boolean = true, fet
 }
 
 internal suspend fun FiloClient.managementClient(snapshot: RemoteState, id: String): FiloClient {
-    if (snapshot.selectedAdapter.id != "codex-desktop") return this
+    if (!snapshot.selectedAdapter.usesDesktopTurnGrant) return this
     val catalog = snapshot.sessions.first { it.id == id }.access ?: throw FiloInputException()
     val fresh = conversation(id).access ?: throw FiloInputException()
     require(fresh.nativeScopeId == catalog.nativeScopeId && fresh.canonicalSessionRef == catalog.canonicalSessionRef)
