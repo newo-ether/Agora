@@ -1,6 +1,5 @@
 package com.newoether.agora.webui
 
-import com.newoether.agora.ui.chat.resolveVisibleMessagePath
 import com.newoether.agora.viewmodel.canReconfigure
 import com.newoether.agora.viewmodel.canEmbed
 import com.newoether.agora.viewmodel.imageCost
@@ -15,9 +14,7 @@ import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.observeDrawerGeneratingConversationIds
 import com.newoether.agora.ui.chat.observeDrawerInteractions
 import com.newoether.agora.ui.chat.drawerInteraction
-import com.newoether.agora.data.repository.recoverOpenedConversationFamily
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
-import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.MessageStatus
@@ -31,7 +28,6 @@ import com.newoether.agora.util.Constants
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.viewmodel.ConversationMessagePayloadHydration
 import com.newoether.agora.viewmodel.ConversationStateRegistry
-import com.newoether.agora.viewmodel.toUiChatMessageStub
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -161,7 +157,8 @@ internal class WebUiSync(
             launch {
                 list.distinctUntilChanged().collect { outbound.send(it) }
             }
-            val watched = MutableStateFlow<Set<String>>(emptySet())
+            // Legacy watch frames carry only IDs. Bind them to the target at dispatch.
+            val watched = MutableStateFlow<Pair<WebUiChatSession.OpenTarget, Set<String>>?>(null)
             val session = openChatSession(this)
             val contextNewChatPrompt = MutableStateFlow<String?>(null)
             val contextNewChatSettings = MutableStateFlow<ConversationSettings?>(null)
@@ -177,8 +174,6 @@ internal class WebUiSync(
             val searchRevision = MutableStateFlow(0L)
             var searchJob: Job? = null
             val conversationQuery = MutableStateFlow<WebSyncCommand?>(null)
-            // Row commands resolve inside the rows this connection is showing, not the phone's own view.
-            val visiblePath = MutableStateFlow<List<ChatMessage>>(emptyList())
             try {
                 session.start()
                 connections[connectionId] = login to session
@@ -388,7 +383,8 @@ internal class WebUiSync(
                                     }.distinctUntilChanged().collect { outbound.send(it) }
                             }
                             target.conversationId?.let { id ->
-                                openConversation(id, session, watched, contextRevision, displayContext, outbound, connectionId, target.browserSeq, conversationQuery, visiblePath)
+                                val viewport = watched.map { it?.takeIf { binding -> binding.first === target }?.second.orEmpty() }
+                                openConversation(id, target, session.projection, viewport, contextRevision, displayContext, outbound, connectionId, conversationQuery)
                             }
                         }
                     }
@@ -495,10 +491,11 @@ internal class WebUiSync(
                                 if (connectionJob.isActive) launch { outbound.send(event) }
                             }
                         COMMAND_OPEN -> {
-                            watched.value = emptySet()
+                            if (command.seq < session.openTarget.value.browserSeq) continue
+                            watched.value = null
                             session.open(command.conversationId, command.seq)
                         }
-                        COMMAND_WATCH -> watched.value = command.messageIds.toSet()
+                        COMMAND_WATCH -> watched.value = session.openTarget.value to command.messageIds.toSet()
                         COMMAND_DRAFT -> session.edit(command.text.orEmpty(), command.revision, command.seq, command.takeIf { it.syncEnabled != null })
                         COMMAND_SEND -> session.send(command.text.orEmpty(), command.seq, command.actionId, command.takeIf { it.syncEnabled != null })
                         COMMAND_CANCEL_WAITING -> session.cancelWaiting(command.seq, command.actionId)
@@ -507,7 +504,7 @@ internal class WebUiSync(
                         COMMAND_MODEL -> session.selectModel(command.modelId.orEmpty(), command.seq, command.actionId)
                         COMMAND_REMOVE_QUEUED -> session.removeQueued(command.queuedId.orEmpty(), command.seq)
                         COMMAND_SEND_QUEUED -> session.sendQueued(command.seq, command.actionId)
-                        "branch_fade", "branch_scroll", "branch_complete" -> acknowledgeBranchReplacement(session, command, connectionId, visiblePath.value)
+                        "branch_fade", "branch_scroll", "branch_complete" -> acknowledgeBranchReplacement(session, command, connectionId, session.projection.visiblePath)
                         "branch", "delete" -> {
                             if (command.connectionId != connectionId) continue
                             if (command.type == "delete" &&
@@ -518,9 +515,9 @@ internal class WebUiSync(
                                     command.actionId, emptyList(), false))
                                 continue
                             }
-                            launch { session.rowCommand(command, visiblePath.value) { outbound.send(it) } }
+                            launch { session.rowCommand(command, session.projection.visiblePath) { outbound.send(it) } }
                         }
-                        "edit", "regenerate", "recompact" -> launch { session.rowCommand(command, visiblePath.value) }
+                        "edit", "regenerate", "recompact" -> launch { session.rowCommand(command, session.projection.visiblePath) }
                         "session_tools", "session_tool_toggle" ->
                             dispatchWebUiSessionToolsCommand(command, connectionId, session, connectionJob, outbound)
                         "attachment_remove", "attachment_retry", "attachment_pdf", "attachment_video", "attachment_embed", "attachment_link" ->
@@ -538,7 +535,7 @@ internal class WebUiSync(
                             val isCurrent = { connectionJob.isActive && session.openTarget.value == target }
                             val complete: (Boolean, String?) -> Unit = { success, shared ->
                                 if (pendingPageAction.compareAndSet(command, null) && connectionJob.isActive) launch {
-                                    outbound.send(WebSyncEvent.PageAction(command.conversationId!!, command.seq,
+                                    outbound.send(WebSyncEvent.PageAction(command.conversationId, command.seq,
                                         command.actionId, command.type, success, shared))
                                 }
                             }
@@ -571,88 +568,66 @@ internal class WebUiSync(
 
     private suspend fun openConversation(
         id: String,
-        session: WebUiChatSession,
-        watched: StateFlow<Set<String>>,
+        target: WebUiChatSession.OpenTarget,
+        projection: WebUiConversationProjection,
+        watched: Flow<Set<String>>,
         contextRevision: MutableStateFlow<Long>,
         display: Flow<WebDisplayContext>,
         outbound: SendChannel<WebSyncEvent>,
         connectionId: String,
-        seq: Long,
         query: StateFlow<WebSyncCommand?>,
-        visiblePath: MutableStateFlow<List<ChatMessage>>,
     ) {
-        val selected = conversations.observeConversation(id)
-        val row = selected.first()
-        if (row == null || row.taskId != null) {
-            outbound.send(WebSyncEvent.Deleted(id, seq))
-            return
-        }
-        // A failure in any collector ends this conversation only, never the connection.
+        val seq = target.browserSeq
+        val selected = projection.frames.filterNotNull().filter { it.opened === target }
         try {
-            coroutineScope { observeConversation(session, id, selected, visiblePath, watched, contextRevision, display, outbound, connectionId, seq, query) }
-        } catch (error: CancellationException) {
-            throw error
+            coroutineScope {
+                val pages = selected.map { frame ->
+                    when (frame) {
+                        is WebUiConversationProjection.Frame.Ready -> frame
+                        is WebUiConversationProjection.Frame.Unavailable -> {
+                            outbound.send(if (frame.failed) WebSyncEvent.LoadFailed(id, seq) else WebSyncEvent.Deleted(id, seq))
+                            this@coroutineScope.cancel()
+                            throw CancellationException()
+                        }
+                    }
+                }
+                val initial = pages.first()
+                observeConversation(id, seq, initial, pages, watched, contextRevision, display, outbound, connectionId, query)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             DebugLog.e(TAG, "WebUI failed to load a conversation", error)
             outbound.send(WebSyncEvent.LoadFailed(id, seq))
         }
     }
 
-    private suspend fun CoroutineScope.observeConversation(
-        session: WebUiChatSession,
+    private fun CoroutineScope.observeConversation(
         id: String,
-        selected: Flow<ChatConversation?>,
-        visiblePath: MutableStateFlow<List<ChatMessage>>,
-        watched: StateFlow<Set<String>>,
+        seq: Long,
+        initial: WebUiConversationProjection.Frame.Ready,
+        pages: Flow<WebUiConversationProjection.Frame.Ready>,
+        watched: Flow<Set<String>>,
         contextRevision: MutableStateFlow<Long>,
         display: Flow<WebDisplayContext>,
         outbound: SendChannel<WebSyncEvent>,
         connectionId: String,
-        seq: Long,
         query: StateFlow<WebSyncCommand?>,
     ) {
-        conversations.recoverOpenedConversationFamily(id, executionCoordinator)
-        val state = registry.getOrCreate(id)
-        val selectedChildren = selected.map { row ->
-            if (row == null) {
-                outbound.send(WebSyncEvent.Deleted(id, seq))
-                this@observeConversation.cancel()
-            }
-            decodeSelectedChildren(row?.selectedBranchesJson)
-        }.distinctUntilChanged()
-        val payloadRevision = MutableStateFlow(0L)
-        val stubs = conversations.observeMessageTopology(id)
-            .map { topology ->
-                payloadRevision.value += 1
-                topology.map { it.toUiChatMessageStub().copy(tokenCount = 0) }
-            }.distinctUntilChanged()
-        // Text and timing are not branch inputs. Deduplicate before walking the graph.
-        val pathSnapshots = state.generationSnapshot.map { snapshot ->
-            snapshot.copy(streamingMessage = snapshot.streamingMessage?.let { message ->
-                ChatMessage(id = message.id, parentId = message.parentId, text = "",
-                    participant = message.participant, status = message.status, timestamp = message.timestamp,
-                    modelName = message.modelName, runId = message.runId, runSequence = message.runSequence,
-                    consumedAtPass = message.consumedAtPass)
-            })
-        }.distinctUntilChanged()
-        val liveMessageId = state.generationSnapshot.map { snapshot ->
+        val generation = initial.generation
+        val liveMessageId = generation.map { snapshot ->
             snapshot.streamingMessage?.takeUnless { it.status in
                 setOf(MessageStatus.SUCCESS, MessageStatus.STOPPED, MessageStatus.ERROR) }?.id
         }.distinctUntilChanged()
         val pathIds = MutableStateFlow<Set<String>>(emptySet())
         val searchIds = MutableStateFlow<List<String>>(emptyList())
         launch {
-            combine(stubs, selectedChildren, pathSnapshots) { all, selected, snapshot ->
-                val path = withContext(projectionDispatcher) {
-                    resolveVisibleMessagePath(all, snapshot.streamingMessage, selected)
-                }
-                // Row commands resolve the phone's generation boundary inside the path this browser shows.
-                visiblePath.value = path
-                val branches = com.newoether.agora.model.RunUiProjection.project(path, all)
+            pages.map { page ->
+                val branches = com.newoether.agora.model.RunUiProjection.project(page.path, page.all)
                 WebSyncEvent.Path(
                     conversationId = id,
-                    messages = path.map { it.toWebPathEntry(branches[it.id]) },
-                    generating = snapshot.isGenerating,
+                    messages = page.path.map { it.toWebPathEntry(branches[it.id]) },
+                    generating = page.generating,
                     seq = seq,
                 )
             }
@@ -674,7 +649,7 @@ internal class WebUiSync(
             // The frame this browser holds for the in-flight message; later frames of the same
             // message travel as patches against it, so a long reply is not resent whole per snapshot.
             var sentFrame: JsonObject? = null
-            state.generationSnapshot
+            generation
                 .map { it.streamingMessage }
                 .distinctUntilChanged()
                 .combine(display) { message, context -> message to context }
@@ -698,8 +673,8 @@ internal class WebUiSync(
             serveConversationSearch(
                 conversationId = id, seq = seq, connectionId = connectionId,
                 searchIds = searchIds, query = query, customProviders = customProviders,
-                payloadRevision = payloadRevision,
-                streamingMessage = state.generationSnapshot.map { it.streamingMessage },
+                payloadRevision = initial.payloadRevision,
+                streamingMessage = generation.map { it.streamingMessage },
                 loadPage = { page, providers -> hydration.loadMessages(id, page) { it.forDisplay(providers) } },
                 send = { outbound.send(it) },
             )
@@ -709,7 +684,7 @@ internal class WebUiSync(
     /** One Room observer per bounded page batch, with unchanged rows suppressed before sending. */
     private suspend fun servePayloads(
         conversationId: String, seq: Long,
-        watched: StateFlow<Set<String>>,
+        watched: Flow<Set<String>>,
         pathIds: StateFlow<Set<String>>,
         liveMessageId: Flow<String?>,
         display: Flow<WebDisplayContext>,

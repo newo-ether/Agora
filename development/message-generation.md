@@ -174,7 +174,13 @@ using their externally managed WorkManager foreground execution. Process death d
 coroutine or Provider stream. During interactive App startup, orphaned durable Runs remain dormant:
 Agora must not enumerate conversations or Runs, instantiate per-conversation runtime state, or run
 recovery validation. The ordinary orphaned-Run recovery contract begins only after the user explicitly
-opens a conversation. `ConversationOpenRecovery` owns that shared Native/WebUI admission boundary:
+opens a conversation. A client's selection can advance while its previous graph remains under
+the switch cover. Only a matching graph or an unbound new graph may receive a Stop handoff.
+Capture its identity before persistence and verify that identity under the render lock at commit.
+Clearing or reopening the same conversation invalidates the captured identity. Fallback Stop
+reads in-flight rows from the same snapshot it checked for ownership and skips empty clients.
+
+`ConversationOpenRecovery` owns the shared Native/WebUI admission boundary:
 recover the selected owner first, then validate all indexed children of its proven parent family one
 at a time through the same ordinary recovery transaction. Narrow parent and child-ID reads establish
 scope; no child payload mass load or runtime-session creation is permitted. Recheck child membership

@@ -1,5 +1,11 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.automation.ConversationExecutionCoordinator
+import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.viewmodel.ConversationStateRegistry
+import kotlin.coroutines.ContinuationInterceptor
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import com.newoether.agora.data.repository.SettingsRepository
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -45,4 +51,16 @@ internal fun webUiChatSessionSettings(): SettingsRepository = mockk<SettingsRepo
     every { compaction.contextCompactRetainCount.state } returns MutableStateFlow(4)
     every { compaction.contextCompactPreserveSystemPrompt.state } returns MutableStateFlow(false)
     coEvery { awaitInitialLoad() } just Runs
+}
+
+/** Transport fixtures mock commands but run the actual selected graph on their test scheduler. */
+internal fun WebUiChatSession.withProjection(
+    scope: CoroutineScope, conversations: ConversationRepository, registry: ConversationStateRegistry,
+    coordinator: ConversationExecutionCoordinator,
+): WebUiChatSession {
+    val graph = WebUiConversationProjection(openTarget, conversations, registry, coordinator, scope,
+        scope.coroutineContext[ContinuationInterceptor] as CoroutineDispatcher)
+    every { projection } returns graph
+    graph.start()
+    return this
 }

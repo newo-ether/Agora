@@ -111,7 +111,7 @@ class WebUiSyncTest {
         every { activeConversationIds } returns MutableStateFlow(setOf("b"))
         every { getOrCreate("a") } returns state
     }
-    private val hydration = mockk<ConversationMessagePayloadHydration> {
+    internal val hydration = mockk<ConversationMessagePayloadHydration> {
         every { observeMessages(any(), any(), any()) } answers { flowOf(secondArg<List<String>>().mapNotNull(bodies::get)) }
     }
     private val display = MutableStateFlow(
@@ -125,7 +125,7 @@ class WebUiSyncTest {
         ),
     )
 
-    private val openTarget = MutableStateFlow(WebUiChatSession.OpenTarget(null, browserSeq = 0L, movedByServer = false))
+    internal val openTarget = MutableStateFlow(WebUiChatSession.OpenTarget(null, browserSeq = 0L, movedByServer = false))
     private val snackbars = MutableSharedFlow<String>(extraBufferCapacity = 4)
     private val scrollRequests = MutableSharedFlow<WebSyncEvent.ScrollToBottom>(extraBufferCapacity = 4)
     private val composerState = MutableSharedFlow<WebUiComposerState>(extraBufferCapacity = 4)
@@ -780,7 +780,7 @@ class WebUiSyncTest {
         hydration = hydration,
         customProviders = customProviders,
         display = display,
-        openChatSession = { session },
+        openChatSession = { session.withProjection(it, conversations, registry, executionCoordinator) },
         forkShare = forkShare,
         conversationLifecycle = mockk(relaxed = true), generation = mockk(relaxed = true),
         askUser = askUser,

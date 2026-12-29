@@ -579,4 +579,98 @@ class WebUiChatSessionEditorsTest {
             second.cancel()
         }
     }
+
+    @Test fun runtimeProjectionStaysReadyWithoutAnyWebSocketCollector() = runBlocking {
+        val row = com.newoether.agora.data.local.MessageContextTopology(
+            id = "live", conversationId = "a", parentId = null, status = com.newoether.agora.model.MessageStatus.SENDING,
+            participant = com.newoether.agora.model.Participant.MODEL, timestamp = 1, tokenCount = 42,
+            modelName = null, runId = "run", runSequence = 0, consumedAtPass = null,
+        )
+        val topology = MutableStateFlow(listOf(row))
+        every { conversations.observeMessageTopology("a") } returns topology
+        val live = com.newoether.agora.model.ChatMessage(
+            id = row.id, text = "stream", participant = row.participant, status = row.status, runId = row.runId,
+        )
+        snapshot.value = ConversationGenerationSnapshot("a", live, isGenerating = true)
+        session.start()
+        session.open("a", 1)
+        try {
+            withTimeout(5_000) { session.awaitProjectedPath("a", row.id) }
+            assertEquals(42, session.renderStore.allMessages.single().tokenCount)
+            assertEquals(live, session.renderStore.streamingMessage)
+            assertEquals(0, session.projection.visiblePath.single().tokenCount)
+            assertTrue(session.projection.visiblePath.single().text.isEmpty())
+            assertEquals(1, topology.subscriptionCount.value)
+            assertEquals(1, conversation.subscriptionCount.value)
+            coVerify(exactly = 1) { conversations.recoverConversationRuntime("a", any()) }
+            val terminal = live.copy(status = com.newoether.agora.model.MessageStatus.STOPPED)
+            session.renderStore.commitTerminalStreamingMessage(terminal)
+            snapshot.value = snapshot.value.copy(streamingMessage = terminal, isGenerating = false)
+            withTimeout(5_000) {
+                session.projection.frames.first { it is WebUiConversationProjection.Frame.Ready && !it.generating }
+            }
+            assertNull(session.renderStore.streamingMessage)
+            assertEquals(terminal, session.renderStore.allMessages.single())
+        } finally {
+            session.close()
+        }
+        withTimeout(5_000) { topology.subscriptionCount.first { it == 0 } }
+        Unit
+    }
+
+    @Test fun sameIdReopenReleasesOldWaitersAndRejectsLateTopology() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val old = com.newoether.agora.data.local.MessageContextTopology(
+            id = "old", conversationId = "a", parentId = null, status = com.newoether.agora.model.MessageStatus.SUCCESS,
+            participant = com.newoether.agora.model.Participant.USER, timestamp = 1, modelName = null,
+            runId = "old", runSequence = 0, consumedAtPass = 0,
+        )
+        every { conversations.observeMessageTopology("a") } returns kotlinx.coroutines.flow.flow {
+            entered.complete(Unit)
+            withContext(NonCancellable) { release.await() }
+            emit(listOf(old))
+        }
+        session.start()
+        session.open("a", 1)
+        try {
+            withTimeout(5_000) { entered.await() }
+            val waiting = async(start = CoroutineStart.UNDISPATCHED) { session.awaitProjectedPath("a", "missing") }
+            every { conversations.observeMessageTopology("a") } returns flowOf(listOf(old.copy(id = "current")))
+            session.open("a", 2)
+            withTimeout(5_000) { waiting.await() }
+            assertTrue(session.projection.visiblePath.isEmpty())
+            release.complete(Unit)
+            withTimeout(5_000) { session.awaitProjectedPath("a", "current") }
+            assertEquals(listOf("current"), session.projection.visiblePath.map { it.id })
+            assertEquals(listOf("current"), session.renderStore.allMessages.map { it.id })
+        } finally {
+            release.complete(Unit)
+            session.close()
+        }
+    }
+
+    @Test fun committedEditReleasesTheOriginWithoutWaitingForAnotherRoomEmission() = runBlocking {
+        val topology = MutableStateFlow(emptyList<com.newoether.agora.data.local.MessageContextTopology>())
+        every { conversations.observeMessageTopology("a") } returns topology
+        session.start()
+        ready("a", 1)
+        try {
+            withTimeout(5_000) { session.projection.frames.first { it is WebUiConversationProjection.Frame.Ready } }
+            val committed = com.newoether.agora.model.ChatMessage(
+                id = "edited", participant = com.newoether.agora.model.Participant.USER, text = "private body",
+            )
+            val waiting = async(start = CoroutineStart.UNDISPATCHED) {
+                session.awaitProjectedPath("a", committed.id)
+            }
+            session.renderStore.commitGraph(listOf(committed), mapOf(null to committed.id), null)
+            withTimeout(5_000) { waiting.await() }
+            assertTrue(topology.value.isEmpty())
+            assertEquals("edited", session.projection.visiblePath.single().id)
+            assertTrue(session.projection.visiblePath.single().text.isEmpty())
+            assertEquals("private body", session.renderStore.allMessages.single().text)
+        } finally {
+            session.close()
+        }
+    }
 }

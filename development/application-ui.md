@@ -1813,6 +1813,13 @@ Thinking/Tool/Transcription card. Retry, Stop and terminal states keep their can
 The browser selection owner keeps only the previous model/control/context presentation while a new
 selection loads. Its composer sequence stays old, making action targets unavailable until the new
 composer arrives. The matching opened acknowledgement never clears the workspace a second time.
+Each signed-in connection owns one selected conversation graph. The browser session starts
+its projection independently of socket collectors. Model and system prompt share one selected
+metadata observation. Runtime commits and Room rows feed the same render store, so a committed
+edit can release its generation wait before the next Room invalidation. Recover and observe the
+message topology once per accepted opening. The visible path, branch commands and watched
+message IDs belong to that exact browser selection. A stale open cannot clear a newer viewport,
+and server navigation cannot transfer it. Uploads already admitted retain their original composer.
 WebUI synchronization consumes the ordinary generation cadence without changing it. Branch inputs
 contain only structural identity/status, not growing text, timing or token counts, and are deduplicated
 before path resolution. A streamed row has no parallel durable payload subscription until its

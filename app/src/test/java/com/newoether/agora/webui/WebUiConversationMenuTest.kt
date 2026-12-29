@@ -303,11 +303,12 @@ class WebUiConversationMenuTest {
     private fun sync(
         block: suspend TestScope.(send: suspend (String) -> Unit, received: () -> List<JsonObject>) -> Unit,
     ) = runTest {
+        val coordinator = ConversationExecutionCoordinator()
         val sync = WebUiSync(
             peerSync = { peer },
             conversations = conversations,
             registry = registry,
-            executionCoordinator = ConversationExecutionCoordinator(),
+            executionCoordinator = coordinator,
             hydration = mockk(relaxed = true),
             customProviders = MutableStateFlow<List<CustomProviderConfig>>(emptyList()),
             display = MutableStateFlow(
@@ -320,7 +321,7 @@ class WebUiConversationMenuTest {
                     autoWrapCodeBlocks = false,
                 ),
             ),
-            openChatSession = { session },
+            openChatSession = { session.withProjection(it, conversations, registry, coordinator) },
             forkShare = mockk(relaxed = true),
             conversationLifecycle = lifecycle,
             generation = generation,
