@@ -25,8 +25,8 @@ internal object NativeBackupSecretsPolicy {
             .filter { it.headers.isNotEmpty() }
             .associate { it.id to it.headers }
         return NativeBackupSecrets(
-            apiKeys = sm.apiKeys.first(),
-            activeApiKeyIds = sm.activeApiKeyIds.first(),
+            apiKeys = sm.modelPreferenceStore.apiKeys.first(),
+            activeApiKeyIds = sm.modelPreferenceStore.activeApiKeyIds.first(),
             webSearchApiKeys = sm.webSearchApiKeys.first(),
             proxyPassword = sm.proxyPassword.first(),
             shellDevices = shellSecrets,
@@ -48,7 +48,7 @@ internal object NativeBackupSecretsPolicy {
         val finalKeys = if (replace) {
             data.apiKeys
         } else {
-            val merged = sm.apiKeys.first().toMutableList()
+            val merged = sm.modelPreferenceStore.apiKeys.first().toMutableList()
             for (imported in data.apiKeys) {
                 val sameId = merged.indexOfFirst { it.id == imported.id }
                 when {
@@ -72,7 +72,7 @@ internal object NativeBackupSecretsPolicy {
             merged
         }
         if (replace) data.apiKeys.forEach { importedIdMap[it.id] = it.id }
-        sm.saveApiKeys(finalKeys)
+        sm.modelPreferenceStore.saveApiKeys(finalKeys)
 
         val importedActiveIds = data.activeApiKeyIds.mapValues { (_, id) ->
             importedIdMap[id] ?: id
@@ -80,9 +80,9 @@ internal object NativeBackupSecretsPolicy {
         val finalActiveIds = if (replace) {
             importedActiveIds
         } else {
-            sm.activeApiKeyIds.first() + importedActiveIds
+            sm.modelPreferenceStore.activeApiKeyIds.first() + importedActiveIds
         }
-        sm.saveActiveApiKeyIds(finalActiveIds)
+        sm.modelPreferenceStore.saveActiveApiKeyIds(finalActiveIds)
 
         val finalWebKeys = if (replace) {
             data.webSearchApiKeys

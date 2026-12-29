@@ -117,8 +117,8 @@ class SshCredentialBackupTest {
     private fun manager(devices: MutableStateFlow<List<ShellDeviceConfig>>): SettingsManager {
         val manager = mockk<SettingsManager>(relaxed = true)
         every { manager.shellDevices } returns devices
-        every { manager.apiKeys } returns flowOf(emptyList())
-        every { manager.activeApiKeyIds } returns flowOf(emptyMap())
+        every { manager.modelPreferenceStore.apiKeys } returns flowOf(emptyList())
+        every { manager.modelPreferenceStore.activeApiKeyIds } returns flowOf(emptyMap())
         every { manager.webSearchApiKeys } returns flowOf(emptyMap())
         every { manager.proxyPassword } returns flowOf("")
         every { manager.mcpServers } returns flowOf(emptyList())
@@ -126,7 +126,7 @@ class SshCredentialBackupTest {
         every { manager.activeEmbeddingModelId } returns flowOf("")
         every { manager.customFontPath } returns flowOf("")
         every { manager.customFontName } returns flowOf("")
-        every { manager.customProviders } returns flowOf(emptyList())
+        every { manager.modelPreferenceStore.customProviders } returns flowOf(emptyList())
         coEvery { manager.saveShellDevices(any()) } answers { devices.value = firstArg() }
         return manager
     }

@@ -123,12 +123,12 @@ object ExportExtraSettings {
                 v.jsonPrimitive?.contentOrNull?.let { k to it }
             }.toMap()
             if (map.isNotEmpty()) {
-                sm.saveModelAliases(if (replace) map else sm.modelAliases.first() + map)
+                sm.modelPreferenceStore.saveModelAliases(if (replace) map else sm.modelPreferenceStore.modelAliases.first() + map)
             }
         }
         (obj["customModels"] as? JsonArray)?.let { models ->
             val imported = models.mapNotNull { it.jsonPrimitive.contentOrNull }.toSet()
-            sm.saveCustomModels(if (replace) imported else sm.customModels.first() + imported)
+            sm.modelPreferenceStore.saveCustomModels(if (replace) imported else sm.modelPreferenceStore.customModels.first() + imported)
         }
     }
 }

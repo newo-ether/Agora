@@ -61,6 +61,7 @@ class SettingsRepository(
     private val touchConversationData: suspend (String) -> Unit = {},
 ) {
     internal val publication = SettingsFlowPublication(scope)
+    private val modelPreferences = settingsManager.modelPreferenceStore
 
     private val conversationSettingsState = ConversationSettingsState()
     private val conversationSettingsWriteMutex = Mutex()
@@ -71,9 +72,9 @@ class SettingsRepository(
     }
 
     // ── Read StateFlows (eagerly shared) ──────────────────────
-    val selectedModel: StateFlow<String> = publication.hot(settingsManager.selectedModel, Constants.EXAMPLE_MODEL_ID)
-    val anthropicCacheEnabled: StateFlow<Boolean> = publication.hot(settingsManager.anthropicCacheEnabled, true)
-    val anthropicCacheTtl: StateFlow<String> = publication.hot(settingsManager.anthropicCacheTtl, "1h")
+    val selectedModel: StateFlow<String> = publication.hot(modelPreferences.selectedModel, Constants.EXAMPLE_MODEL_ID)
+    val anthropicCacheEnabled: StateFlow<Boolean> = publication.hot(modelPreferences.anthropicCacheEnabled, true)
+    val anthropicCacheTtl: StateFlow<String> = publication.hot(modelPreferences.anthropicCacheTtl, "1h")
     /** Ordered user Provider list (built-in and custom names); Local is not part of it. */
     val providerList: StateFlow<List<String>> =
         publication.hot(settingsManager.providerListStore.providerList, emptyList())
@@ -89,16 +90,16 @@ class SettingsRepository(
     internal suspend fun createProviderFromEditor(draft: ProviderEditorDraft) =
         settingsManager.providerEditorStore.create(draft)
     internal val providerCertificates = publication.hot(settingsManager.providerCertificates, emptyMap())
-    val availableModels: StateFlow<Map<String, List<String>>> = publication.hot(settingsManager.availableModels, emptyMap())
-    val customModels: StateFlow<Set<String>> = publication.hot(settingsManager.customModels, emptySet())
-    val enabledModels: StateFlow<Set<String>> = publication.hot(settingsManager.enabledModels, emptySet())
-    val modelContextWindows = publication.hot(settingsManager.modelContextWindows, emptyMap())
-    val modelAliases: StateFlow<Map<String, String>> = publication.hot(settingsManager.modelAliases, emptyMap())
-    val modelProviderNames: StateFlow<Map<String, Boolean>> = publication.hot(settingsManager.modelProviderNames, emptyMap())
-    val apiKeys: StateFlow<List<ApiKeyEntry>> = publication.hot(settingsManager.apiKeys, emptyList())
-    val activeApiKeyIds: StateFlow<Map<String, String>> = publication.hot(settingsManager.activeApiKeyIds, emptyMap())
-    val systemPrompts: StateFlow<List<SystemPromptEntry>> = publication.hot(settingsManager.systemPrompts, emptyList())
-    val activeSystemPromptId: StateFlow<String?> = publication.hot(settingsManager.activeSystemPromptId, null)
+    val availableModels: StateFlow<Map<String, List<String>>> = publication.hot(modelPreferences.availableModels, emptyMap())
+    val customModels: StateFlow<Set<String>> = publication.hot(modelPreferences.customModels, emptySet())
+    val enabledModels: StateFlow<Set<String>> = publication.hot(modelPreferences.enabledModels, emptySet())
+    val modelContextWindows = publication.hot(modelPreferences.modelContextWindows, emptyMap())
+    val modelAliases: StateFlow<Map<String, String>> = publication.hot(modelPreferences.modelAliases, emptyMap())
+    val modelProviderNames: StateFlow<Map<String, Boolean>> = publication.hot(modelPreferences.modelProviderNames, emptyMap())
+    val apiKeys: StateFlow<List<ApiKeyEntry>> = publication.hot(modelPreferences.apiKeys, emptyList())
+    val activeApiKeyIds: StateFlow<Map<String, String>> = publication.hot(modelPreferences.activeApiKeyIds, emptyMap())
+    val systemPrompts: StateFlow<List<SystemPromptEntry>> = publication.hot(settingsManager.systemPromptStore.systemPrompts, emptyList())
+    val activeSystemPromptId: StateFlow<String?> = publication.hot(settingsManager.systemPromptStore.activeSystemPromptId, null)
     val maxContextWindow: StateFlow<Int> =
         publication.hot(settingsManager.maxContextWindow, ContextBudget.DEFAULT_TOKENS)
     val visualizeContextRollout: StateFlow<Boolean> = publication.hot(settingsManager.visualizeContextRollout, false)
@@ -129,9 +130,9 @@ class SettingsRepository(
     val openAiServiceTier: StateFlow<String> = publication.hot(settingsManager.openAiServiceTier, OpenAiServiceTiers.AUTO)
     val openAiResponsesApiEnabled: StateFlow<Boolean> =
         publication.hot(settingsManager.openAiResponsesApiEnabled, false)
-    val providerBaseUrls: StateFlow<Map<String, String>> = publication.hot(settingsManager.providerBaseUrls, emptyMap())
+    val providerBaseUrls: StateFlow<Map<String, String>> = publication.hot(modelPreferences.providerBaseUrls, emptyMap())
     val customEndpointResolutions: StateFlow<Map<String, CustomEndpointResolution>> =
-        publication.hot(settingsManager.customEndpointResolutions, emptyMap())
+        publication.hot(modelPreferences.customEndpointResolutions, emptyMap())
     val titleGenerationEnabled: StateFlow<Boolean> = publication.hot(settingsManager.titleGenerationEnabled, true)
     val titleGenerationModel: StateFlow<String?> = publication.hot(settingsManager.titleGenerationModel, null)
     val titleGenerationPrompt: StateFlow<String> = publication.hot(settingsManager.titleGenerationPrompt, BuiltInPrompts.TITLE_GENERATION_SYSTEM)
@@ -154,7 +155,7 @@ class SettingsRepository(
     val autoUpdateCheck: StateFlow<Boolean> = publication.hot(settingsManager.autoUpdateCheck, true)
     val lastUpdateCheckTime: StateFlow<Long> = publication.hot(settingsManager.lastUpdateCheckTime, 0L)
     val modelSearchMethod: StateFlow<String> = publication.hot(settingsManager.modelSearchMethod, "keyword")
-    val attachmentModes = publication.hot(settingsManager.attachmentModes, com.newoether.agora.data.AttachmentModes())
+    val attachmentModes = publication.hot(settingsManager.attachmentStore.modes, com.newoether.agora.data.AttachmentModes())
     val manualSearchMethod: StateFlow<String> = publication.hot(settingsManager.manualSearchMethod, "keyword")
     val embeddingModels: StateFlow<List<EmbeddingModelConfig>> = publication.hot(settingsManager.embeddingModels, emptyList())
     val activeEmbeddingModelId: StateFlow<String> = publication.hot(settingsManager.activeEmbeddingModelId, "")
@@ -201,12 +202,12 @@ class SettingsRepository(
     suspend fun getSubagentMaxTotal(): Int = settingsManager.subagentMaxTotal.first()
     suspend fun getSubagentMaxConcurrent(): Int = settingsManager.subagentMaxConcurrent.first()
     val subagentCapsuleDisplayMode: StateFlow<String> = publication.hot(settingsManager.subagentCapsuleDisplayMode, com.newoether.agora.data.SubagentCapsuleDisplayModes.DEFAULT)
-    val subagentEnabledModels: StateFlow<Set<String>?> = publication.hot(settingsManager.subagentEnabledModels, null)
-    val subagentRecommendedModel: StateFlow<String?> = publication.hot(settingsManager.subagentRecommendedModel, null)
-    fun addSubagentModels(models: Set<String>) = scope.launch { settingsManager.addSubagentModels(models) }
-    fun removeSubagentModel(model: String) = scope.launch { settingsManager.removeSubagentModel(model) }
-    fun setSubagentRecommendedModel(model: String?) = scope.launch { settingsManager.saveSubagentRecommendedModel(model) }
-    suspend fun getSubagentModelIds(): Set<String> = settingsManager.subagentModelIds.first()
+    val subagentEnabledModels: StateFlow<Set<String>?> = publication.hot(modelPreferences.subagentEnabledModels, null)
+    val subagentRecommendedModel: StateFlow<String?> = publication.hot(modelPreferences.subagentRecommendedModel, null)
+    fun addSubagentModels(models: Set<String>) = scope.launch { modelPreferences.addSubagentModels(models) }
+    fun removeSubagentModel(model: String) = scope.launch { modelPreferences.removeSubagentModel(model) }
+    fun setSubagentRecommendedModel(model: String?) = scope.launch { modelPreferences.saveSubagentRecommendedModel(model) }
+    suspend fun getSubagentModelIds(): Set<String> = modelPreferences.subagentModelIds.first()
     val shellDevices: StateFlow<List<ShellDeviceConfig>> = publication.hot(settingsManager.shellDevices, emptyList())
     val mcpToolsEnabled: StateFlow<Boolean> = mcpToolsEnabledFlow()
     val mcpServers: StateFlow<List<McpServerConfig>> = publication.hot(settingsManager.mcpServers, emptyList())
@@ -251,18 +252,18 @@ class SettingsRepository(
     val searchContextWindow: StateFlow<Int> = publication.hot(settingsManager.searchContextWindow, 8)
     val searchMatchLimit: StateFlow<Int> = publication.hot(settingsManager.searchMatchLimit, 10)
     val ragThreshold: StateFlow<Float> = publication.hot(settingsManager.ragThreshold, 0.5f)
-    val localChatModels: StateFlow<List<LocalChatModelConfig>> = publication.hot(settingsManager.localChatModels, emptyList())
-    val localModelIdleRetentionMinutes: StateFlow<Int> = publication.hot(settingsManager.localModelIdleRetentionMinutes, DEFAULT_LOCAL_MODEL_IDLE_RETENTION_MINUTES)
-    val localLowContextModeEnabled: StateFlow<Boolean> = publication.hot(settingsManager.localLowContextModeEnabled, DEFAULT_LOCAL_LOW_CONTEXT_MODE_ENABLED)
-    val localInferenceThreads: StateFlow<Int> = publication.hot(settingsManager.localInferenceThreads, DEFAULT_LOCAL_INFERENCE_THREADS)
-    val localKvCacheType: StateFlow<String> = publication.hot(settingsManager.localKvCacheType, DEFAULT_LOCAL_KV_CACHE_TYPE)
-    val localToolIncapableModels: StateFlow<Set<String>> = publication.hot(settingsManager.localToolIncapableModels, emptySet())
+    val localChatModels: StateFlow<List<LocalChatModelConfig>> = publication.hot(modelPreferences.localChatModels, emptyList())
+    val localModelIdleRetentionMinutes: StateFlow<Int> = publication.hot(modelPreferences.localModelIdleRetentionMinutes, DEFAULT_LOCAL_MODEL_IDLE_RETENTION_MINUTES)
+    val localLowContextModeEnabled: StateFlow<Boolean> = publication.hot(modelPreferences.localLowContextModeEnabled, DEFAULT_LOCAL_LOW_CONTEXT_MODE_ENABLED)
+    val localInferenceThreads: StateFlow<Int> = publication.hot(settingsManager.localInferenceStore.inferenceThreads, DEFAULT_LOCAL_INFERENCE_THREADS)
+    val localKvCacheType: StateFlow<String> = publication.hot(settingsManager.localInferenceStore.kvCacheType, DEFAULT_LOCAL_KV_CACHE_TYPE)
+    val localToolIncapableModels: StateFlow<Set<String>> = publication.hot(modelPreferences.localToolIncapableModels, emptySet())
 
     /** Called by the local provider when a template silently drops offered tools. */
     fun markLocalToolIncapableTemplate(modelId: String) =
-        scope.launch { settingsManager.markLocalToolIncapableTemplate(modelId) }
-    val customProviders: StateFlow<List<CustomProviderConfig>> = publication.hot(settingsManager.customProviders, emptyList())
-    val lastModelsFetchFingerprint: StateFlow<String> = publication.hot(settingsManager.lastModelsFetchFingerprint, "")
+        scope.launch { modelPreferences.markLocalToolIncapable(modelId) }
+    val customProviders: StateFlow<List<CustomProviderConfig>> = publication.hot(modelPreferences.customProviders, emptyList())
+    val lastModelsFetchFingerprint: StateFlow<String> = publication.hot(modelPreferences.lastModelsFetchFingerprint, "")
     // ── Auto Backup ───────────────────────────────────────────
     private val backup = settingsManager.backupPreferenceStore
     val autoBackupEnabled = publication.hot(backup.autoBackupEnabled, true)
@@ -280,14 +281,14 @@ class SettingsRepository(
 
     // Model selection
     fun setSelectedModel(model: String) {
-        scope.launch { settingsManager.saveSelectedModel(model) }
+        scope.launch { modelPreferences.saveSelectedModel(model) }
     }
 
     fun setEnabledModels(models: Set<String>) {
         scope.launch {
-            settingsManager.saveEnabledModels(models)
+            modelPreferences.saveEnabledModels(models)
             if (!models.contains(selectedModel.value)) {
-                settingsManager.saveSelectedModel(models.firstOrNull() ?: "")
+                modelPreferences.saveSelectedModel(models.firstOrNull() ?: "")
             }
         }
     }
@@ -298,7 +299,7 @@ class SettingsRepository(
         alias: String,
         showProviderName: Boolean? = null,
         contextEdit: ModelContextEdit? = null,
-    ) = settingsManager.modelPreferenceStore.replaceCustomModel(
+    ) = modelPreferences.replaceCustomModel(
         oldModelId, newModelId, alias, showProviderName, contextEdit,
     )
 
@@ -313,8 +314,8 @@ class SettingsRepository(
             val current = apiKeys.value
             val existing = current.firstOrNull { it.provider == provider }
             val entry = existing?.copy(name = name, key = key) ?: ApiKeyEntry(name = name, key = key, provider = provider)
-            settingsManager.saveApiKeys(current.filter { it.provider != provider } + entry)
-            settingsManager.setActiveApiKeyId(provider, entry.id)
+            modelPreferences.saveApiKeys(current.filter { it.provider != provider } + entry)
+            modelPreferences.setActiveApiKeyId(provider, entry.id)
         }
     }
 
@@ -387,7 +388,7 @@ class SettingsRepository(
     }
 
     fun setActiveSystemPrompt(id: String) {
-        scope.launch { settingsManager.setActiveSystemPromptId(id) }
+        scope.launch { settingsManager.systemPromptStore.setActive(id) }
     }
 
     // Custom provider CRUD. ProviderRegistry owns live instance construction.
@@ -400,8 +401,8 @@ class SettingsRepository(
         ) return
         scope.launch {
             settingsManager.saveCustomEndpointResolution(config.name, null)
-            settingsManager.saveProviderBaseUrl(config.name, baseUrl)
-            settingsManager.saveCustomProviders(customProviders.value + config)
+            modelPreferences.saveProviderBaseUrl(config.name, baseUrl)
+            modelPreferences.saveCustomProviders(customProviders.value + config)
         }
     }
 
@@ -423,15 +424,15 @@ class SettingsRepository(
             val idx = updated.indexOfFirst { it.name == oldName }
             if (idx >= 0) {
                 updated[idx] = updated[idx].copy(name = newName)
-                settingsManager.saveCustomProviders(updated)
-                settingsManager.renameCustomEndpointResolution(oldName, newName)
-                settingsManager.saveProviderBaseUrl(oldName, "")
-                settingsManager.saveProviderBaseUrl(newName, url)
+                modelPreferences.saveCustomProviders(updated)
+                modelPreferences.renameCustomEndpointResolution(oldName, newName)
+                modelPreferences.saveProviderBaseUrl(oldName, "")
+                modelPreferences.saveProviderBaseUrl(newName, url)
                 // The catalog lives behind the Provider key, so it is moved inside the store from the
                 // persisted map. Reading a StateFlow snapshot here could wipe the models whenever
                 // that snapshot had not observed the current catalog yet.
-                settingsManager.renameProviderModelReferences(oldName, newName)
-                settingsManager.renameApiKeyProvider(oldName, newName)
+                modelPreferences.renameProviderModelReferences(oldName, newName)
+                modelPreferences.renameApiKeyProvider(oldName, newName)
                 settingsManager.providerListStore.renameCustom(oldName, newName)
             }
         }
@@ -440,7 +441,7 @@ class SettingsRepository(
     fun setCustomProviderResponsesApiEnabled(name: String, enabled: Boolean) {
         if (!CustomProviderNamePolicy.isAllowed(name)) return
         scope.launch {
-            settingsManager.saveCustomProviders(customProviders.value.map { config ->
+            modelPreferences.saveCustomProviders(customProviders.value.map { config ->
                 if (config.name == name) config.copy(responsesApiEnabled = enabled) else config
             })
         }
@@ -453,7 +454,7 @@ class SettingsRepository(
                 if (config.name == name) config.copy(protocol = protocol) else config
             }
             settingsManager.saveCustomEndpointResolution(name, null)
-            settingsManager.saveCustomProviders(updated)
+            modelPreferences.saveCustomProviders(updated)
         }
     }
 
@@ -463,21 +464,21 @@ class SettingsRepository(
             ?.providerId
             ?: return
         scope.launch {
-            settingsManager.saveCustomProviders(customProviders.value.filter { it.name != name })
+            modelPreferences.saveCustomProviders(customProviders.value.filter { it.name != name })
             settingsManager.saveCustomEndpointResolution(name, null)
-            settingsManager.saveAvailableModels(name, emptyList())
-            settingsManager.saveCustomModels(
+            modelPreferences.saveAvailableModels(name, emptyList())
+            modelPreferences.saveCustomModels(
                 customModels.value.filterTo(linkedSetOf()) {
                     ModelId.parse(it).providerName != providerId
                 }
             )
-            settingsManager.saveEnabledModels(
+            modelPreferences.saveEnabledModels(
                 enabledModels.value.filter { !it.startsWith("$providerId:") }.toSet(),
             )
-            settingsManager.removeModelAliasesForProvider(providerId)
-            settingsManager.saveProviderBaseUrl(name, "")
-            settingsManager.saveApiKeys(apiKeys.value.filter { it.provider != name })
-            settingsManager.setActiveApiKeyId(name, null)
+            modelPreferences.removeModelAliasesForProvider(providerId)
+            modelPreferences.saveProviderBaseUrl(name, "")
+            modelPreferences.saveApiKeys(apiKeys.value.filter { it.provider != name })
+            modelPreferences.setActiveApiKeyId(name, null)
         }
     }
 
@@ -572,7 +573,7 @@ class SettingsRepository(
     fun setVisualizeContextRollout(enabled: Boolean) = scope.launch { settingsManager.saveVisualizeContextRollout(enabled) }
     fun setProviderBaseUrl(provider: String, url: String) = scope.launch {
         settingsManager.saveCustomEndpointResolution(provider, null)
-        settingsManager.saveProviderBaseUrl(provider, url)
+        modelPreferences.saveProviderBaseUrl(provider, url)
     }
     fun setTitleGenerationEnabled(enabled: Boolean) = scope.launch { settingsManager.saveTitleGenerationEnabled(enabled) }
     fun setTitleGenerationNotificationsEnabled(enabled: Boolean) = scope.launch { settingsManager.saveTitleGenerationNotificationsEnabled(enabled) }
@@ -604,7 +605,7 @@ class SettingsRepository(
     fun setAutoUpdateCheck(enabled: Boolean) = scope.launch { settingsManager.saveAutoUpdateCheck(enabled) }
     fun setLastUpdateCheckTime(time: Long) = scope.launch { settingsManager.saveLastUpdateCheckTime(time) }
     fun setModelSearchMethod(method: String) = scope.launch { settingsManager.saveModelSearchMethod(method) }
-    fun setAttachmentMode(type: String, link: Boolean) = scope.launch { settingsManager.saveAttachmentMode(type, link) }
+    fun setAttachmentMode(type: String, link: Boolean) = scope.launch { settingsManager.attachmentStore.save(type, link) }
     fun setManualSearchMethod(method: String) = scope.launch { settingsManager.saveManualSearchMethod(method) }
 
     /**
@@ -720,8 +721,8 @@ class SettingsRepository(
      * considered configured by base-URL alone (custom / OpenAI-compatible / Ollama).
      */
     suspend fun awaitActiveKey(provider: String): String? {
-        val activeIds = settingsManager.activeApiKeyIds.first()
-        val keys = settingsManager.apiKeys.first()
+        val activeIds = modelPreferences.activeApiKeyIds.first()
+        val keys = modelPreferences.apiKeys.first()
         return keys.find { it.id == activeIds[provider] }?.key
     }
 
@@ -731,40 +732,40 @@ class SettingsRepository(
     suspend fun getAutoCacheEnabled(): Boolean = settingsManager.autoCacheEnabled.first()
     suspend fun getShowUncachedNotification(): Boolean = settingsManager.showUncachedNotification.first()
     suspend fun getLastUpdateCheckTime(): Long = settingsManager.lastUpdateCheckTime.first()
-    suspend fun getProviderBaseUrls(): Map<String, String> = settingsManager.providerBaseUrls.first()
+    suspend fun getProviderBaseUrls(): Map<String, String> = modelPreferences.providerBaseUrls.first()
     suspend fun saveCustomEndpointResolution(
         provider: String,
         resolution: CustomEndpointResolution,
     ) = settingsManager.saveCustomEndpointResolution(provider, resolution)
-    suspend fun getAvailableModels(): Map<String, List<String>> = settingsManager.availableModels.first()
-    suspend fun getSystemPrompts(): List<SystemPromptEntry> = settingsManager.systemPrompts.first()
+    suspend fun getAvailableModels(): Map<String, List<String>> = modelPreferences.availableModels.first()
+    suspend fun getSystemPrompts(): List<SystemPromptEntry> = settingsManager.systemPromptStore.systemPrompts.first()
 
     internal suspend fun normalizeCustomProviderIdentities(): List<CustomProviderIdentityMigration> =
-        settingsManager.normalizeCustomProviderIdentities()
+        modelPreferences.normalizeCustomProviderIdentities()
 
     internal suspend fun clearLegacyCustomProviderNames(
         completed: List<CustomProviderIdentityMigration>,
     ) = settingsManager.clearLegacyCustomProviderNames(completed)
 
-    suspend fun saveAvailableModels(provider: String, models: List<String>) = settingsManager.saveAvailableModels(provider, models)
-    suspend fun saveCustomModels(models: Set<String>) = settingsManager.saveCustomModels(models)
-    suspend fun saveModelAliases(aliases: Map<String, String>) = settingsManager.saveModelAliases(aliases)
+    suspend fun saveAvailableModels(provider: String, models: List<String>) = modelPreferences.saveAvailableModels(provider, models)
+    suspend fun saveCustomModels(models: Set<String>) = modelPreferences.saveCustomModels(models)
+    suspend fun saveModelAliases(aliases: Map<String, String>) = modelPreferences.saveModelAliases(aliases)
     suspend fun updateStoredModelAlias(modelId: String, alias: String) =
-        settingsManager.modelPreferenceStore.updateModelAlias(modelId, alias)
+        modelPreferences.updateModelAlias(modelId, alias)
     suspend fun synchronizeLocalModelAliases(aliases: Map<String, String>) =
-        settingsManager.synchronizeLocalModelAliases(aliases)
+        modelPreferences.synchronizeLocalModelAliases(aliases)
     suspend fun saveLastUpdateCheckTime(time: Long) = settingsManager.saveLastUpdateCheckTime(time)
-    suspend fun saveLastModelsFetchFingerprint(fingerprint: String) = settingsManager.saveLastModelsFetchFingerprint(fingerprint)
+    suspend fun saveLastModelsFetchFingerprint(fingerprint: String) = modelPreferences.saveLastModelsFetchFingerprint(fingerprint)
     suspend fun incrementMessagesSent() = settingsManager.incrementMessagesSent()
-    suspend fun saveLocalChatModels(models: List<LocalChatModelConfig>) = settingsManager.saveLocalChatModels(models)
+    suspend fun saveLocalChatModels(models: List<LocalChatModelConfig>) = modelPreferences.saveLocalChatModels(models)
     fun setLocalModelIdleRetentionMinutes(minutes: Int) = scope.launch {
-        settingsManager.saveLocalModelIdleRetentionMinutes(minutes)
+        modelPreferences.saveLocalModelIdleRetentionMinutes(minutes)
     }
     fun setLocalLowContextModeEnabled(enabled: Boolean) = scope.launch {
-        settingsManager.saveLocalLowContextModeEnabled(enabled)
+        modelPreferences.saveLocalLowContextModeEnabled(enabled)
     }
-    fun setLocalInferenceThreads(threads: Int) = scope.launch { settingsManager.saveLocalInferenceThreads(threads) }
-    fun setLocalKvCacheType(type: String) = scope.launch { settingsManager.saveLocalKvCacheType(type) }
+    fun setLocalInferenceThreads(threads: Int) = scope.launch { settingsManager.localInferenceStore.saveInferenceThreads(threads) }
+    fun setLocalKvCacheType(type: String) = scope.launch { settingsManager.localInferenceStore.saveKvCacheType(type) }
     suspend fun saveEmbeddingModels(models: List<EmbeddingModelConfig>) = settingsManager.saveEmbeddingModels(models)
     suspend fun setActiveEmbeddingModelId(id: String) = settingsManager.setActiveEmbeddingModelId(id)
 

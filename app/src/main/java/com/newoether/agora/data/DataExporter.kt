@@ -738,7 +738,7 @@ class DataExporter(
 
             // System Prompts
             if (ExportCategory.SYSTEM_PROMPTS in categories) {
-                val prompts = settingsManager.systemPrompts.first()
+                val prompts = settingsManager.systemPromptStore.systemPrompts.first()
                 zip.putArchiveEntry(ZipArchiveEntry(NativeBackupFormat.SYSTEM_PROMPTS_ENTRY))
                 Json.encodeToStream(prompts, zip)
                 zip.closeArchiveEntry()

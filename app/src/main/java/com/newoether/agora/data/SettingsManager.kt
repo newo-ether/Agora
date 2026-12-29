@@ -40,27 +40,6 @@ class SettingsManager(internal val context: Context) {
             "localhost\n127.0.0.1\n10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16\n::1"
     }
 
-    val selectedModel: Flow<String> = modelPreferenceStore.selectedModel
-    val anthropicCacheEnabled: Flow<Boolean> = modelPreferenceStore.anthropicCacheEnabled
-    val anthropicCacheTtl: Flow<String> = modelPreferenceStore.anthropicCacheTtl
-    suspend fun saveAnthropicCacheEnabled(enabled: Boolean) = modelPreferenceStore.saveAnthropicCacheEnabled(enabled)
-    suspend fun saveAnthropicCacheTtl(ttl: String) = modelPreferenceStore.saveAnthropicCacheTtl(ttl)
-    suspend fun updateCustomProviderCache(providerId: String, enabled: Boolean? = null, ttl: String? = null) =
-        modelPreferenceStore.updateCustomProviderCache(providerId, enabled, ttl)
-    val providerBaseUrls: Flow<Map<String, String>> = modelPreferenceStore.providerBaseUrls
-    val customEndpointResolutions: Flow<Map<String, CustomEndpointResolution>> = modelPreferenceStore.customEndpointResolutions
-    val availableModels: Flow<Map<String, List<String>>> = modelPreferenceStore.availableModels
-    val customModels: Flow<Set<String>> = modelPreferenceStore.customModels
-    val enabledModels: Flow<Set<String>> = modelPreferenceStore.enabledModels
-    val modelContextWindows = modelPreferenceStore.modelContextWindows
-    val modelAliases: Flow<Map<String, String>> = modelPreferenceStore.modelAliases
-    val modelProviderNames: Flow<Map<String, Boolean>> = modelPreferenceStore.modelProviderNames
-    val apiKeys: Flow<List<ApiKeyEntry>> = modelPreferenceStore.apiKeys
-    val activeApiKeyIds: Flow<Map<String, String>> = modelPreferenceStore.activeApiKeyIds
-
-    val systemPrompts: Flow<List<SystemPromptEntry>> = systemPromptStore.systemPrompts
-    val activeSystemPromptId: Flow<String?> = systemPromptStore.activeSystemPromptId
-
     val maxContextWindow: Flow<Int> = context.dataStore.data.map { preferences ->
         ContextBudget.normalize(preferences[CONTEXT_TOKEN_BUDGET]?.toIntOrNull() ?: preferences[MAX_CONTEXT_WINDOW]?.toIntOrNull())
     }
@@ -127,7 +106,6 @@ class SettingsManager(internal val context: Context) {
     }
     val ragSearchEnabled: Flow<Boolean> = context.dataStore.data.map { it[RAG_SEARCH_ENABLED] ?: false }
     val modelSearchMethod: Flow<String> = context.dataStore.data.map { it[MODEL_SEARCH_METHOD] ?: "keyword" }
-    val attachmentModes = attachmentStore.modes
     val manualSearchMethod: Flow<String> = context.dataStore.data.map { it[MANUAL_SEARCH_METHOD] ?: "keyword" }
     val embeddingModels: Flow<List<EmbeddingModelConfig>> = context.dataStore.data.map { pref ->
         val jsonStr = pref[EMBEDDING_MODELS_JSON] ?: "[]"
@@ -167,16 +145,7 @@ class SettingsManager(internal val context: Context) {
     val showUncachedNotification: Flow<Boolean> = context.dataStore.data.map { it[SHOW_UNCACHED_NOTIFICATION] ?: true }
     val autoUpdateCheck: Flow<Boolean> = context.dataStore.data.map { it[AUTO_UPDATE_CHECK] ?: true }
     val lastUpdateCheckTime: Flow<Long> = context.dataStore.data.map { it[LAST_UPDATE_CHECK_TIME] ?: 0L }
-    val localChatModels: Flow<List<LocalChatModelConfig>> = modelPreferenceStore.localChatModels
     val phoneUse = com.newoether.agora.phone.PhoneUseSettingsStore(context.dataStore)
-    val localModelIdleRetentionMinutes: Flow<Int> = modelPreferenceStore.localModelIdleRetentionMinutes
-    val localLowContextModeEnabled: Flow<Boolean> = modelPreferenceStore.localLowContextModeEnabled
-    val localToolIncapableModels: Flow<Set<String>> = modelPreferenceStore.localToolIncapableModels
-    val localInferenceThreads: Flow<Int> = localInferenceStore.inferenceThreads
-    val localKvCacheType: Flow<String> = localInferenceStore.kvCacheType
-    suspend fun markLocalToolIncapableTemplate(modelId: String) =
-        modelPreferenceStore.markLocalToolIncapable(modelId)
-    val customProviders: Flow<List<CustomProviderConfig>> = modelPreferenceStore.customProviders
 
     val showDocumentationFab: Flow<Boolean> = context.dataStore.data.map { it[SHOW_DOCUMENTATION_FAB] ?: true }
     /** Release-build feature gate kept local to this installation. */
@@ -216,14 +185,6 @@ class SettingsManager(internal val context: Context) {
     val subagentCapsuleDisplayMode: Flow<String> = context.dataStore.data.map {
         SubagentCapsuleDisplayModes.normalize(it[SUBAGENT_CAPSULE_DISPLAY_MODE])
     }
-    val subagentEnabledModels: Flow<Set<String>?> = modelPreferenceStore.subagentEnabledModels
-    val subagentRecommendedModel: Flow<String?> = modelPreferenceStore.subagentRecommendedModel
-    val subagentModelIds: Flow<Set<String>> = modelPreferenceStore.subagentModelIds
-    suspend fun addSubagentModels(models: Set<String>) = modelPreferenceStore.addSubagentModels(models)
-    suspend fun removeSubagentModel(model: String) = modelPreferenceStore.removeSubagentModel(model)
-    suspend fun saveSubagentEnabledModels(models: Set<String>?, merge: Boolean = false) =
-        modelPreferenceStore.saveSubagentEnabledModels(models, merge)
-    suspend fun saveSubagentRecommendedModel(model: String?) = modelPreferenceStore.saveSubagentRecommendedModel(model)
     val shellDevices: Flow<List<ShellDeviceConfig>> =
         context.dataStore.data.map { preferences -> decodeEncryptedShellDevices(preferences, json) }
     val mcpServers: Flow<List<McpServerConfig>> = context.dataStore.data.map { pref ->
@@ -269,67 +230,16 @@ class SettingsManager(internal val context: Context) {
     val ratingPromptDismissed: Flow<Boolean> = context.dataStore.data.map { it[RATING_PROMPT_DISMISSED] ?: false }
     val totalMessagesSent: Flow<Int> = context.dataStore.data.map { it[TOTAL_MESSAGES_SENT] ?: 0 }
 
-    val lastModelsFetchFingerprint: Flow<String> = modelPreferenceStore.lastModelsFetchFingerprint
-
-    suspend fun saveProviderBaseUrl(provider: String, url: String) =
-        modelPreferenceStore.saveProviderBaseUrl(provider, url)
-
-    suspend fun saveProviderBaseUrls(urls: Map<String, String>) =
-        modelPreferenceStore.saveProviderBaseUrls(urls)
-
     suspend fun saveCustomEndpointResolution(
         provider: String,
         resolution: CustomEndpointResolution?,
     ) = modelPreferenceStore.saveCustomEndpointResolution(provider, resolution)
 
-    suspend fun renameCustomEndpointResolution(oldName: String, newName: String) =
-        modelPreferenceStore.renameCustomEndpointResolution(oldName, newName)
-
-    suspend fun saveSelectedModel(model: String) =
-        modelPreferenceStore.saveSelectedModel(model)
-
-    suspend fun saveAvailableModels(provider: String, models: List<String>) =
-        modelPreferenceStore.saveAvailableModels(provider, models)
-
-    suspend fun renameProviderModelReferences(oldName: String, newName: String) = modelPreferenceStore.renameProviderModelReferences(oldName, newName)
-
-    suspend fun saveCustomModels(models: Set<String>) =
-        modelPreferenceStore.saveCustomModels(models)
-
-    suspend fun saveEnabledModels(models: Set<String>) =
-        modelPreferenceStore.saveEnabledModels(models)
-
-    suspend fun saveModelAliases(aliases: Map<String, String>) =
-        modelPreferenceStore.saveModelAliases(aliases)
-
-    suspend fun saveModelProviderNames(values: Map<String, Boolean>, replace: Boolean = true) =
-        modelPreferenceStore.saveModelProviderNames(values, replace)
-
-    suspend fun synchronizeLocalModelAliases(aliases: Map<String, String>) =
-        modelPreferenceStore.synchronizeLocalModelAliases(aliases)
-
-    suspend fun removeModelAliasesForProvider(providerId: String) =
-        modelPreferenceStore.removeModelAliasesForProvider(providerId)
-
-    suspend fun saveApiKeys(keys: List<ApiKeyEntry>) =
-        modelPreferenceStore.saveApiKeys(keys)
-
-    suspend fun saveActiveApiKeyIds(ids: Map<String, String>) =
-        modelPreferenceStore.saveActiveApiKeyIds(ids)
-
-    suspend fun setActiveApiKeyId(provider: String, id: String?) =
-        modelPreferenceStore.setActiveApiKeyId(provider, id)
-
-    suspend fun renameApiKeyProvider(oldProvider: String, newProvider: String) =
-        modelPreferenceStore.renameApiKeyProvider(oldProvider, newProvider)
-
-    suspend fun saveSystemPrompts(prompts: List<SystemPromptEntry>) = systemPromptStore.save(prompts)
     suspend fun initializeFirstInstallDefaults(
         locale: Locale = Locale.getDefault(),
         now: Long = System.currentTimeMillis()
     ) = systemPromptStore.initialize(locale, now)
 
-    suspend fun setActiveSystemPromptId(id: String?) = systemPromptStore.setActive(id)
     suspend fun saveMaxContextWindow(window: Int) {
         context.dataStore.edit {
             it[CONTEXT_TOKEN_BUDGET] = ContextBudget.normalize(window).toString()
@@ -404,7 +314,6 @@ class SettingsManager(internal val context: Context) {
         context.dataStore.edit { it[LAST_UPDATE_CHECK_TIME] = time }
     }
     suspend fun saveModelSearchMethod(method: String) { context.dataStore.edit { it[MODEL_SEARCH_METHOD] = method } }
-    suspend fun saveAttachmentMode(type: String, link: Boolean) = attachmentStore.save(type, link)
     suspend fun saveManualSearchMethod(method: String) { context.dataStore.edit { it[MANUAL_SEARCH_METHOD] = method } }
     suspend fun saveEmbeddingModels(models: List<EmbeddingModelConfig>) {
         context.dataStore.edit { it[EMBEDDING_MODELS_JSON] = json.encodeToString(models) }
@@ -515,22 +424,6 @@ class SettingsManager(internal val context: Context) {
             }
         }
     }
-    suspend fun saveLocalChatModels(models: List<LocalChatModelConfig>) =
-        modelPreferenceStore.saveLocalChatModels(models)
-
-    suspend fun saveLocalModelIdleRetentionMinutes(minutes: Int) =
-        modelPreferenceStore.saveLocalModelIdleRetentionMinutes(minutes)
-
-    suspend fun saveLocalLowContextModeEnabled(enabled: Boolean) =
-        modelPreferenceStore.saveLocalLowContextModeEnabled(enabled)
-    suspend fun saveLocalInferenceThreads(threads: Int) = localInferenceStore.saveInferenceThreads(threads)
-    suspend fun saveLocalKvCacheType(type: String) = localInferenceStore.saveKvCacheType(type)
-
-    suspend fun saveCustomProviders(providers: List<CustomProviderConfig>) =
-        modelPreferenceStore.saveCustomProviders(providers)
-
-    internal suspend fun normalizeCustomProviderIdentities(): List<CustomProviderIdentityMigration> =
-        modelPreferenceStore.normalizeCustomProviderIdentities()
 
     internal suspend fun clearLegacyCustomProviderNames(
         completed: List<CustomProviderIdentityMigration>,
@@ -747,9 +640,6 @@ class SettingsManager(internal val context: Context) {
         context.dataStore.edit { it[TOTAL_MESSAGES_SENT] = (it[TOTAL_MESSAGES_SENT] ?: 0) + 1 }
     }
 
-    suspend fun saveLastModelsFetchFingerprint(fingerprint: String) =
-        modelPreferenceStore.saveLastModelsFetchFingerprint(fingerprint)
-
     /**
      * Clears only settings that are portable across devices. Secrets, conversation-scoped
      * overrides, local model files, sandbox state, onboarding/rating metadata, and auto-backup
@@ -765,6 +655,4 @@ class SettingsManager(internal val context: Context) {
             clearPortableSettings(prefs)
         }
     }
-    suspend fun invalidatePortableModelCaches() =
-        modelPreferenceStore.invalidatePortableModelCaches()
 }

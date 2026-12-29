@@ -44,12 +44,12 @@ internal object PortableSettingsArchive {
         sm: SettingsManager,
         customFontIncluded: Boolean,
     ): JsonObject = buildJsonObject {
-        put("selectedModel", JsonPrimitive(sm.selectedModel.first()))
-        putEncoded("customModels", sm.customModels.first())
-        putEncoded("enabledModels", sm.enabledModels.first())
-        putEncoded("modelAliases", sm.modelAliases.first())
-        putEncoded("modelProviderNames", sm.modelProviderNames.first())
-        putEncoded("modelContextWindows", sm.modelContextWindows.first())
+        put("selectedModel", JsonPrimitive(sm.modelPreferenceStore.selectedModel.first()))
+        putEncoded("customModels", sm.modelPreferenceStore.customModels.first())
+        putEncoded("enabledModels", sm.modelPreferenceStore.enabledModels.first())
+        putEncoded("modelAliases", sm.modelPreferenceStore.modelAliases.first())
+        putEncoded("modelProviderNames", sm.modelPreferenceStore.modelProviderNames.first())
+        putEncoded("modelContextWindows", sm.modelPreferenceStore.modelContextWindows.first())
         put("contextTokenBudget", JsonPrimitive(sm.maxContextWindow.first()))
         put("visualizeContextRollout", JsonPrimitive(sm.visualizeContextRollout.first()))
         put("contextCompactEnabled", JsonPrimitive(sm.contextCompactEnabled.first()))
@@ -70,9 +70,9 @@ internal object PortableSettingsArchive {
         put("openAiServiceTierEnabled", JsonPrimitive(sm.openAiServiceTierEnabled.first()))
         put("openAiServiceTier", JsonPrimitive(sm.openAiServiceTier.first()))
         put("openAiResponsesApiEnabled", JsonPrimitive(sm.openAiResponsesApiEnabled.first()))
-        put("anthropicCacheEnabled", JsonPrimitive(sm.anthropicCacheEnabled.first()))
-        put("anthropicCacheTtl", JsonPrimitive(sm.anthropicCacheTtl.first()))
-        putEncoded("providerBaseUrls", sm.providerBaseUrls.first())
+        put("anthropicCacheEnabled", JsonPrimitive(sm.modelPreferenceStore.anthropicCacheEnabled.first()))
+        put("anthropicCacheTtl", JsonPrimitive(sm.modelPreferenceStore.anthropicCacheTtl.first()))
+        putEncoded("providerBaseUrls", sm.modelPreferenceStore.providerBaseUrls.first())
         put("titleGenerationEnabled", JsonPrimitive(sm.titleGenerationEnabled.first()))
         putNullableString("titleGenerationModel", sm.titleGenerationModel.first())
         put("titleGenerationPrompt", JsonPrimitive(sm.titleGenerationPrompt.first()))
@@ -141,13 +141,13 @@ internal object PortableSettingsArchive {
             JsonPrimitive(normalizeSubagentMaxConcurrent(sm.subagentMaxConcurrent.first(), subagentMaxTotal)),
         )
         put("subagentCapsuleDisplayMode", JsonPrimitive(sm.subagentCapsuleDisplayMode.first()))
-        putEncoded("subagentEnabledModels", sm.subagentEnabledModels.first())
-        putNullableString("subagentRecommendedModel", sm.subagentRecommendedModel.first())
+        putEncoded("subagentEnabledModels", sm.modelPreferenceStore.subagentEnabledModels.first())
+        putNullableString("subagentRecommendedModel", sm.modelPreferenceStore.subagentRecommendedModel.first())
         putEncoded("shellDevices", sm.shellDevices.first().map(ShellDeviceConfig::withoutSecrets))
         put("automationToolsEnabled", JsonPrimitive(sm.automationToolsEnabled.first()))
         put("exactExecutionEnabled", JsonPrimitive(sm.exactExecutionEnabled.first()))
         put("automationWakeLockEnabled", JsonPrimitive(sm.automationWakeLockEnabled.first()))
-        putEncoded("customProviders", sm.customProviders.first())
+        putEncoded("customProviders", sm.modelPreferenceStore.customProviders.first())
         putEncoded("providerList", sm.providerListStore.providerList.first())
         putEncoded("hiddenProviderModels", sm.providerListStore.hiddenProviderModels.first())
         put("mcpToolsEnabled", JsonPrimitive(sm.mcpToolsEnabled.first()))
@@ -203,7 +203,7 @@ internal object PortableSettingsArchive {
         putNullableFloat("defaultTopP", sm.defaultTopP.first())
         putNullableFloat("defaultFrequencyPenalty", sm.defaultFrequencyPenalty.first())
         putNullableFloat("defaultPresencePenalty", sm.defaultPresencePenalty.first())
-        putNullableString("activeSystemPromptId", sm.activeSystemPromptId.first())
+        putNullableString("activeSystemPromptId", sm.systemPromptStore.activeSystemPromptId.first())
     }
 
     /**
@@ -227,7 +227,7 @@ internal object PortableSettingsArchive {
         val previousTts = sm.textToSpeech.snapshot()
         val previousFontPath = sm.customFontPath.first()
         val previousFontName = sm.customFontName.first()
-        val previousCustomProviders = sm.customProviders.first()
+        val previousCustomProviders = sm.modelPreferenceStore.customProviders.first()
         val cacheRecords = listOf(obj) + (obj["customProviders"] as? JsonArray)
             .orEmpty().mapNotNull { it as? JsonObject }
         cacheRecords.forEach { record ->
@@ -267,27 +267,27 @@ internal object PortableSettingsArchive {
         )
 
         if (replace) sm.resetPortableSettingsForImport()
-        obj.boolean("anthropicCacheEnabled")?.let { sm.saveAnthropicCacheEnabled(it) }
-        importedCacheTtl?.let { sm.saveAnthropicCacheTtl(it) }
+        obj.boolean("anthropicCacheEnabled")?.let { sm.modelPreferenceStore.saveAnthropicCacheEnabled(it) }
+        importedCacheTtl?.let { sm.modelPreferenceStore.saveAnthropicCacheTtl(it) }
 
-        obj.string("selectedModel")?.let { sm.saveSelectedModel(remapModel(it)) }
+        obj.string("selectedModel")?.let { sm.modelPreferenceStore.saveSelectedModel(remapModel(it)) }
 
         obj.decode<Set<String>>("customModels")?.let { imported ->
             val remapped = imported.mapTo(linkedSetOf(), ::remapModel)
-            val value = if (replace) remapped else sm.customModels.first() + remapped
-            sm.saveCustomModels(value)
+            val value = if (replace) remapped else sm.modelPreferenceStore.customModels.first() + remapped
+            sm.modelPreferenceStore.saveCustomModels(value)
         }
         obj.decode<Set<String>>("enabledModels")?.let { imported ->
             val remapped = imported.mapTo(linkedSetOf(), ::remapModel)
-            val value = if (replace) remapped else sm.enabledModels.first() + remapped
-            sm.saveEnabledModels(value)
+            val value = if (replace) remapped else sm.modelPreferenceStore.enabledModels.first() + remapped
+            sm.modelPreferenceStore.saveEnabledModels(value)
         }
         obj.decode<Map<String, String>>("modelAliases")?.let { imported ->
             val remapped = imported.entries.associateTo(linkedMapOf()) { (modelId, alias) ->
                 remapModel(modelId) to alias
             }
-            val value = if (replace) remapped else sm.modelAliases.first() + remapped
-            sm.saveModelAliases(value)
+            val value = if (replace) remapped else sm.modelPreferenceStore.modelAliases.first() + remapped
+            sm.modelPreferenceStore.saveModelAliases(value)
         }
         obj.decode<Map<String, Int>>("modelContextWindows")?.let { imported ->
             sm.modelPreferenceStore.saveModelContextWindows(
@@ -296,7 +296,7 @@ internal object PortableSettingsArchive {
             )
         }
         obj.decode<Map<String, Boolean>>("modelProviderNames")?.let { imported ->
-            sm.saveModelProviderNames(
+            sm.modelPreferenceStore.saveModelProviderNames(
                 remapModelPreferenceKeys(imported, importedProviderIdentities.modelReferenceRemap),
                 replace = replace,
             )
@@ -344,8 +344,8 @@ internal object PortableSettingsArchive {
             val remapped = imported.entries.associateTo(linkedMapOf()) { (name, url) ->
                 (importedProviderIdentities.providerNameRemap[name] ?: name) to url
             }
-            val value = if (replace) remapped else sm.providerBaseUrls.first() + remapped
-            sm.saveProviderBaseUrls(value)
+            val value = if (replace) remapped else sm.modelPreferenceStore.providerBaseUrls.first() + remapped
+            sm.modelPreferenceStore.saveProviderBaseUrls(value)
         }
         obj.boolean("titleGenerationEnabled")?.let { sm.saveTitleGenerationEnabled(it) }
         if (obj.containsKey("titleGenerationModel")) {
@@ -477,11 +477,11 @@ internal object PortableSettingsArchive {
         }
         obj.string("subagentCapsuleDisplayMode")?.let { sm.saveSubagentCapsuleDisplayMode(it) }
         obj.decode<Set<String>>("subagentEnabledModels")?.let { imported ->
-            sm.saveSubagentEnabledModels(imported.mapTo(linkedSetOf(), ::remapModel), merge = !replace)
+            sm.modelPreferenceStore.saveSubagentEnabledModels(imported.mapTo(linkedSetOf(), ::remapModel), merge = !replace)
         }
         obj.nullableString("subagentRecommendedModel")?.let(::remapModel)?.let { recommended ->
-            if (recommended in sm.subagentModelIds.first()) {
-                sm.saveSubagentRecommendedModel(recommended)
+            if (recommended in sm.modelPreferenceStore.subagentModelIds.first()) {
+                sm.modelPreferenceStore.saveSubagentRecommendedModel(recommended)
             }
         }
         val shellElement = obj["shellDevices"]
@@ -524,7 +524,7 @@ internal object PortableSettingsArchive {
                     importedProviderIdentities.providers,
                 ) { it.providerId }
             }
-            sm.saveCustomProviders(value)
+            sm.modelPreferenceStore.saveCustomProviders(value)
         }
         // After custom Providers, URLs and enabled models, so derivation and parking see them.
         sm.providerListStore.restoreImported(
@@ -569,14 +569,14 @@ internal object PortableSettingsArchive {
             else -> null
         }
         if (activePromptKey != null) {
-            sm.setActiveSystemPromptId(
+            sm.systemPromptStore.setActive(
                 resolveSystemPromptId(obj.nullableString(activePromptKey)),
             )
         } else if (replace) {
-            sm.setActiveSystemPromptId(null)
+            sm.systemPromptStore.setActive(null)
         }
 
-        sm.invalidatePortableModelCaches()
+        sm.modelPreferenceStore.invalidatePortableModelCaches()
         return warnings
     }
 

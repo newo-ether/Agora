@@ -15,14 +15,14 @@ class WebSearchKeySettingsTest {
     @Test fun followsActiveProviderKeyWithoutOverwritingCustomSearchSecret() = runTest {
         withImageQualityTestSettings { settings, context ->
             settings.saveWebSearchApiKeys(separate)
-            settings.saveApiKeys(listOf(first))
+            settings.modelPreferenceStore.saveApiKeys(listOf(first))
             assertEquals(separate, settings.resolvedWebSearchKeys.first())
             settings.saveUseDeepSeekSearchKey(true)
             assertEquals(separate + ("deepseek" to "one"), SettingsManager(context).resolvedWebSearchKeys.first())
-            settings.saveApiKeys(listOf(first, second))
-            settings.setActiveApiKeyId(provider, second.id)
+            settings.modelPreferenceStore.saveApiKeys(listOf(first, second))
+            settings.modelPreferenceStore.setActiveApiKeyId(provider, second.id)
             assertEquals("two", settings.resolvedWebSearchKeys.first()["deepseek"])
-            settings.setActiveApiKeyId(provider, first.id)
+            settings.modelPreferenceStore.setActiveApiKeyId(provider, first.id)
             assertEquals("one", settings.resolvedWebSearchKeys.first()["deepseek"])
             settings.saveWebSearchProvider("brave")
             assertEquals(separate, settings.webSearchApiKeys.first())
@@ -37,13 +37,13 @@ class WebSearchKeySettingsTest {
             settings.saveUseDeepSeekSearchKey(true)
             for (keys in listOf(emptyList(), listOf(first, second), listOf(first.copy(key = " ")),
                 listOf(first.copy(provider = Constants.PROVIDER_DEEPSEEK_ACCOUNT)))) {
-                settings.saveApiKeys(keys)
+                settings.modelPreferenceStore.saveApiKeys(keys)
                 assertEquals(separate - "deepseek", settings.resolvedWebSearchKeys.first())
             }
-            settings.saveApiKeys(listOf(first, second.copy(provider = Constants.PROVIDER_OPENAI)))
-            settings.setActiveApiKeyId(provider, second.id)
+            settings.modelPreferenceStore.saveApiKeys(listOf(first, second.copy(provider = Constants.PROVIDER_OPENAI)))
+            settings.modelPreferenceStore.setActiveApiKeyId(provider, second.id)
             assertEquals(separate - "deepseek", settings.resolvedWebSearchKeys.first())
-            settings.saveApiKeys(listOf(first))
+            settings.modelPreferenceStore.saveApiKeys(listOf(first))
             assertEquals(separate - "deepseek", settings.resolvedWebSearchKeys.first())
         }
     }

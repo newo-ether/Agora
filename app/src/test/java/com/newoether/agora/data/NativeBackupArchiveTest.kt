@@ -335,7 +335,7 @@ class NativeBackupArchiveTest {
         val importBody = importer.substringAfter("suspend fun import(")
         val preflight = importBody.indexOf("opened.preflightImportResources(")
         val staging = importBody.indexOf("stageConversationGraph(\n                            archive = opened,")
-        val promptMutation = importBody.indexOf("settingsManager.saveSystemPrompts(promptPlan.prompts)")
+        val promptMutation = importBody.indexOf("settingsManager.systemPromptStore.save(promptPlan.prompts)")
         val graphMutation = importBody.indexOf("conversationGraphImporter.importConversationGraph(")
         assertTrue(preflight >= 0)
         // The whole conversation graph is staged and verified before the first write.

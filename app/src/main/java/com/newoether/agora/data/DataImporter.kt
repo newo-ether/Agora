@@ -288,7 +288,7 @@ class DataImporter(
             )
         }
 
-        val merged = settingsManager.systemPrompts.first().toMutableList()
+        val merged = settingsManager.systemPromptStore.systemPrompts.first().toMutableList()
         val usedTitles = merged.mapTo(mutableSetOf()) { it.title }
         val idMap = mutableMapOf<String, String>()
         for (prompt in imported) {
@@ -517,7 +517,7 @@ class DataImporter(
                     null
                 }
                 val promptImport = promptPlan?.result ?: PromptImportResult(
-                    availableIds = settingsManager.systemPrompts.first()
+                    availableIds = settingsManager.systemPromptStore.systemPrompts.first()
                         .mapTo(mutableSetOf()) { it.id },
                 )
                 // Every conversation input is staged before the first write, so a damaged archive
@@ -544,7 +544,7 @@ class DataImporter(
                 if (promptPlan != null) {
                     try {
                         retireLibraryGrants(context, 1..1)
-                        settingsManager.saveSystemPrompts(promptPlan.prompts)
+                        settingsManager.systemPromptStore.save(promptPlan.prompts)
                         systemPromptsImported = promptPlan.result.importedCount
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         staged?.discard()

@@ -30,11 +30,11 @@ object ScreenshotFixture {
         settings.saveSchemeStyle("TONAL_SPOT")
         settings.saveDynamicColor(false)
         settings.saveReduceMotion(true)
-        settings.saveSelectedModel(MODEL_ID)
-        settings.saveAvailableModels(DebugProvider.PROVIDER_NAME, listOf(MODEL_ID))
-        settings.saveEnabledModels(setOf(MODEL_ID))
-        settings.saveModelAliases(mapOf(MODEL_ID to "GPT 6.2 Sol"))
-        settings.saveModelProviderNames(mapOf(MODEL_ID to false))
+        settings.modelPreferenceStore.saveSelectedModel(MODEL_ID)
+        settings.modelPreferenceStore.saveAvailableModels(DebugProvider.PROVIDER_NAME, listOf(MODEL_ID))
+        settings.modelPreferenceStore.saveEnabledModels(setOf(MODEL_ID))
+        settings.modelPreferenceStore.saveModelAliases(mapOf(MODEL_ID to "GPT 6.2 Sol"))
+        settings.modelPreferenceStore.saveModelProviderNames(mapOf(MODEL_ID to false))
         settings.saveShellEnabled(true)
         settings.saveShellDevices(
             listOf(

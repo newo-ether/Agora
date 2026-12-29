@@ -60,7 +60,7 @@ class EmbeddingCacheWorkerTest {
         every { database.semanticIndexDao() } returns dao
         every { database.semanticMetadataDao() } returns metadata
         every { settings.embeddingModels } returns flowOf(listOf(model))
-        every { settings.customProviders } returns flowOf(emptyList())
+        every { settings.modelPreferenceStore.customProviders } returns flowOf(emptyList())
         coEvery { dao.getLedger(model.id) } answers { ledger }
         coEvery { dao.getWorkCountThroughRevision(model.id, any()) } returns 0
         coEvery { dao.markCurrentAfterExactWork(model.id, any(), any()) } returns 0
@@ -214,7 +214,7 @@ class EmbeddingCacheWorkerTest {
     @Test
     fun unavailableProviderDoesNotCompleteRequiredEmbeddings() = runTest {
         rows = cachedRows(1).map { it.copy(embeddingId = null) }
-        every { settings.apiKeys } returns flowOf(emptyList())
+        every { settings.modelPreferenceStore.apiKeys } returns flowOf(emptyList())
         assertTrue(worker().cacheModel(model.id, database, settings) is Result.Failure)
         assertNull(indexedRevision)
         coVerify(exactly = 0) { dao.completeReconcile(any(), any(), any()) }

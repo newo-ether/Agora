@@ -65,11 +65,11 @@ class SubagentLimitsSettingsTest {
         withSettings { manager, context, store ->
             assertLimits(manager, 16, 4)
             manager.saveSubagentToolsEnabled(false)
-            manager.saveEnabledModels(setOf("P:model"))
-            manager.saveSubagentEnabledModels(setOf("P:model"))
-            manager.saveSubagentRecommendedModel("P:model")
+            manager.modelPreferenceStore.saveEnabledModels(setOf("P:model"))
+            manager.modelPreferenceStore.saveSubagentEnabledModels(setOf("P:model"))
+            manager.modelPreferenceStore.saveSubagentRecommendedModel("P:model")
             manager.saveSubagentCapsuleDisplayMode("grouped")
-            manager.saveLocalLowContextModeEnabled(true)
+            manager.modelPreferenceStore.saveLocalLowContextModeEnabled(true)
             val unrelated = store.data.first().asMap()
                 .filterKeys { it != SUBAGENT_MAX_TOTAL && it != SUBAGENT_MAX_CONCURRENT }
 

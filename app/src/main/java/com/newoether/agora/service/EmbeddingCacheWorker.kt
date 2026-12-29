@@ -171,7 +171,7 @@ class EmbeddingCacheWorker(
             DebugLog.e(TAG, "Cache worker failed", error)
             val displayError = replaceCustomProviderIdsForDisplay(
                 error.localizedMessage ?: "Unknown error",
-                settingsManager.customProviders.first(),
+                settingsManager.modelPreferenceStore.customProviders.first(),
             )
             Result.failure(workDataOf(KEY_ERROR to displayError))
         }
@@ -535,13 +535,13 @@ class EmbeddingCacheWorker(
     }
 
     private suspend fun resolveApiKey(settingsManager: SettingsManager): String? {
-        val keys = settingsManager.apiKeys.first()
+        val keys = settingsManager.modelPreferenceStore.apiKeys.first()
         return keys.firstOrNull { ProviderDefaults.isOpenAiCompatibleEmbedding(it.provider) }?.key
             ?: keys.firstOrNull()?.key
     }
 
     private suspend fun resolveBaseUrl(settingsManager: SettingsManager): String =
-        ProviderDefaults.openAiCompatibleBaseUrl(settingsManager.providerBaseUrls.first())
+        ProviderDefaults.openAiCompatibleBaseUrl(settingsManager.modelPreferenceStore.providerBaseUrls.first())
 
     companion object {
         const val KEY_MODEL_ID = "model_id"
