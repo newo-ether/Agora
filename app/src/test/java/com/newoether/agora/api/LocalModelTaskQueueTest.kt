@@ -1,6 +1,13 @@
 package com.newoether.agora.api
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
@@ -216,5 +223,54 @@ class LocalModelTaskQueueTest {
             LocalModelIdentity.Chat(path, 2048, 4, "q8_0") as LocalModelIdentity,
             LocalModelIdentity.Embedding(path),
         )
+    }
+
+    @Test fun inFlightStopDrainsBeforeNextAdmissionAndIdleUnload() = runBlocking {
+        withTimeout(5_000) {
+            val queue = LocalModelTaskQueue()
+            val active = CompletableDeferred<LocalChatCancellation>()
+            val entered = CompletableDeferred<Unit>()
+            val retiring = CompletableDeferred<Unit>()
+            val proceed = CountDownLatch(1)
+            val events = mutableListOf<String>()
+            val cancelled = AtomicBoolean()
+            val first = launch(Dispatchers.IO) {
+                queue.run {
+                    val handle = LocalChatCancellation {
+                        entered.complete(Unit)
+                        check(proceed.await(4, TimeUnit.SECONDS))
+                        cancelled.set(true)
+                        events += "cancel"
+                    }
+                    active.complete(handle)
+                    entered.await()
+                    retiring.complete(Unit)
+                    handle.retire()
+                    events += "retire"
+                }
+            }
+            val stale = active.await()
+            val stop = launch(Dispatchers.IO) { stale.cancel() }
+            val next = try {
+                retiring.await()
+                assertFalse(first.isCompleted)
+                assertFalse(stop.isCompleted)
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    queue.run {
+                        assertTrue(cancelled.getAndSet(false))
+                        stale.cancel()
+                        assertFalse(cancelled.get())
+                        events += "next"
+                    }
+                }
+            } finally {
+                proceed.countDown()
+            }
+            first.join()
+            stop.join()
+            next.join()
+            assertTrue(queue.runIfIdle { events += "unload" })
+            assertEquals(listOf("cancel", "retire", "next", "unload"), events)
+        }
     }
 }

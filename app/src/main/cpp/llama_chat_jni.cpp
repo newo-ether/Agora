@@ -163,7 +163,9 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
         env, callback, callbacks, "Model is not loaded", 0, 0
     );
 
-    handle->cancelled.store(false, std::memory_order_relaxed);
+    if (handle->cancelled.load(std::memory_order_relaxed)) {
+        return report_done(env, callback, callbacks, "cancelled", 0, 0);
+    }
     const auto request_started = std::chrono::steady_clock::now();
 
     TemplateSamplingMetadata metadata;
@@ -440,6 +442,17 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatFreeModel(
 
     LOGD("Chat model freed");
     delete handle;
+}
+
+// Called under the process FIFO before any cancellation handle for this turn is visible.
+// Stop can run before the asynchronous generator enters JNI, so neither entry may reset it.
+JNIEXPORT void JNICALL
+Java_com_newoether_agora_api_LlamaChatEngine_nativeChatBegin(
+    JNIEnv * /*env*/, jobject /*self*/, jlong handle_ptr) {
+
+    if (!handle_ptr) return;
+    ChatHandle * handle = reinterpret_cast<ChatHandle *>(handle_ptr);
+    handle->cancelled.store(false, std::memory_order_relaxed);
 }
 
 JNIEXPORT void JNICALL

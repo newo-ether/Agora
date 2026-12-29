@@ -140,6 +140,14 @@ Registrations during cancellation belong to the next batch. Each `runChat` publi
 for an in-flight native cancellation. A late callback cannot cancel a successor using the same
 resident engine. A cancelled caller cannot bypass admission by taking an uncontended permit.
 
+After selecting or loading the resident, the FIFO owner calls `nativeChatBegin` under the engine
+write lock before publishing this turn's cancellation handle. This is the only reset of the
+native stop flag. Both generators check for a pending Stop before template processing. A Stop
+between registration and asynchronous JNI entry therefore survives dispatch. Vision also
+checks between image loads and reports a cancelled prefill before treating a decoder return
+code as failure. A completed generation's callback flow and any detached cancellation drain
+before the next owner can reset the flag or unload the handle.
+
 A replacement loader publishes only a complete resident. If loading returns no model or wrapping
 the native handle throws, `loadLocalResident` releases the candidate while the queue still owns
 the permit. `LocalModelTaskQueueTest` exercises failure, injected allocation error and retry.

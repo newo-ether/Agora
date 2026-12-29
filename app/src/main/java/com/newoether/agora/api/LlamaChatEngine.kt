@@ -146,6 +146,7 @@ class LlamaChatEngine(
     ): Int
     private external fun nativeChatCountTokens(handle: Long, text: String): Int
     private external fun nativeChatFreeModel(handle: Long)
+    private external fun nativeChatBegin(handle: Long)
     private external fun nativeChatCancel(handle: Long)
 
     fun isLoaded(): Boolean = nativeHandle != 0L
@@ -500,6 +501,17 @@ class LlamaChatEngine(
             } finally {
                 lock.readLock().unlock()
             }
+        }
+    }
+
+    /** Only LocalModelRuntime may open a turn, after the previous generator and Stop have drained. */
+    internal fun beginTurn() {
+        lock.writeLock().lock()
+        try {
+            check(nativeHandle != 0L)
+            nativeChatBegin(nativeHandle)
+        } finally {
+            lock.writeLock().unlock()
         }
     }
 

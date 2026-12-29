@@ -635,4 +635,32 @@ class LocalLlamaOwnershipSourceContractTest {
         }
         error("Unable to locate the main $kind source directory")
     }
+
+    @Test
+    fun stopRemainsLatchedAcrossTextAndVisionJniEntryUntilTheNextFifoAdmission() {
+        val runtime = mainSource("com/newoether/agora/api/LocalModelRuntime.kt")
+        val task = runtime.substringAfter("suspend fun runChat(").substringBefore("suspend fun <T> runEmbedding(")
+        val begin = task.indexOf("engine.beginTurn()")
+        val publish = task.indexOf("activeChat = cancellation")
+        val run = task.indexOf("block(engine, cancellation)")
+        val retire = task.indexOf("cancellation.retire()")
+        assertTrue(begin >= 0 && begin < publish && publish < run && run < retire)
+        val engine = mainSource("com/newoether/agora/api/LlamaChatEngine.kt")
+        val open = functionSection(engine, "beginTurn")
+        assertTrue(open.contains("lock.writeLock().lock()"))
+        assertTrue(open.contains("nativeChatBegin(nativeHandle)"))
+        val native = chatJniSources()
+        assertEquals(1, native.split("cancelled.store(false").size - 1)
+        assertTrue(nativeFunctionSection(native, "nativeChatBegin").contains("cancelled.store(false"))
+        for (name in listOf("nativeChatGenerate", "nativeChatGenerateWithImages")) {
+            val call = nativeFunctionSection(native, name)
+            val stop = call.indexOf("handle->cancelled.load")
+            assertTrue(stop >= 0 && stop < call.indexOf("read_template_metadata("))
+            assertFalse(call.contains("cancelled.store(false"))
+        }
+        val vision = nativeFunctionSection(native, "nativeChatGenerateWithImages")
+        assertTrue(vision.substringAfter("if (eval_ret != 0)").contains("Multimodal prefill failed"))
+        assertTrue(vision.substringAfter("mtmd_helper_eval_chunks(")
+            .substringBefore("if (eval_ret != 0)").contains("handle->cancelled.load"))
+    }
 }

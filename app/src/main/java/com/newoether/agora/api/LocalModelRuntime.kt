@@ -194,6 +194,8 @@ internal object LocalModelRuntime {
             loaded
         }
 
+        // Never clear a Stop delivered between stream registration and asynchronous JNI entry.
+        engine.beginTurn()
         val cancellation = LocalChatCancellation(engine::cancel)
         activeChat = cancellation
         try {

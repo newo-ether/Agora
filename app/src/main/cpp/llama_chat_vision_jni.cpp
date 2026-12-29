@@ -119,7 +119,9 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerateWithImages(
         );
     }
 
-    handle->cancelled.store(false, std::memory_order_relaxed);
+    if (handle->cancelled.load(std::memory_order_relaxed)) {
+        return report_done(env, callback, callbacks, "cancelled", 0, 0);
+    }
     const auto request_started = std::chrono::steady_clock::now();
 
     TemplateSamplingMetadata metadata;
@@ -144,6 +146,10 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerateWithImages(
     const mtmd_helper_init_opt init_opt = mtmd_helper_init_opt_default();
 
     for (jint i = 0; i < n_images; i++) {
+        if (handle->cancelled.load(std::memory_order_relaxed)) {
+            for (auto & b : bitmaps) if (b) mtmd_bitmap_free(b);
+            return report_done(env, callback, callbacks, "cancelled", 0, 0);
+        }
         jstring jpath = (jstring)env->GetObjectArrayElement(image_paths, i);
         if (!jpath) {
             if (env->ExceptionCheck()) env->ExceptionClear();
@@ -225,18 +231,18 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerateWithImages(
     for (auto & b : bitmaps) if (b) mtmd_bitmap_free(b);
     mtmd_input_chunks_free(chunks);
 
+    if (handle->cancelled.load(std::memory_order_relaxed)) {
+        clear_text_cache(handle);
+        return report_done(
+            env, callback, callbacks, "cancelled", static_cast<int32_t>(n_past), 0
+        );
+    }
     if (eval_ret != 0) {
         LOGE("mtmd_helper_eval_chunks failed with code %d", eval_ret);
         clear_text_cache(handle);
         return report_error(
             env, callback, callbacks, "Multimodal prefill failed.",
             static_cast<int32_t>(n_past), 0
-        );
-    }
-    if (handle->cancelled.load(std::memory_order_relaxed)) {
-        clear_text_cache(handle);
-        return report_done(
-            env, callback, callbacks, "cancelled", static_cast<int32_t>(n_past), 0
         );
     }
 
