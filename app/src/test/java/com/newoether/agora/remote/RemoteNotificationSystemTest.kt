@@ -11,7 +11,11 @@ import com.newoether.agora.data.NotificationCategory
 import com.newoether.agora.data.notificationOptions
 import com.newoether.agora.data.saveNotification
 import kotlinx.coroutines.*
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.flow.first
 import android.app.Notification
 import android.app.NotificationManager
@@ -160,5 +164,59 @@ class RemoteNotificationSystemTest {
         assertEquals(1, active().size)
         clearDisabledCompletions(context, NotificationOptions(remote = false))
         assertTrue(active().isEmpty())
+    }
+
+    @Test fun retiredPauseCannotTurnOffTheReplacementMonitor() = runBlocking {
+        val old = Robolectric.buildService(RemoteNotificationService::class.java).create()
+        val prior = try {
+            shadowOf(old.get()).lastForegroundNotification.actions.single().actionIntent
+        } finally {
+            old.destroy()
+        }
+        val replacement = Robolectric.buildService(RemoteNotificationService::class.java).create()
+        try {
+            val live = replacement.get()
+            val current = shadowOf(live).lastForegroundNotification.actions.single().actionIntent
+            assertNotEquals(prior, current)
+            live.onStartCommand(shadowOf(prior).savedIntent, 0, 3)
+            assertEquals(3, shadowOf(live).stopSelfResultId)
+            assertTrue(SettingsManager(context).notificationOptions.first().remote)
+        } finally {
+            replacement.destroy()
+        }
+    }
+
+    @Test fun revokedOldCredentialCannotDismissAnAlertForTheSameRepairedAddress() = runBlocking {
+        shadowOf(manager).setNotificationsEnabled(true)
+        val driver = Robolectric.buildService(RemoteNotificationService::class.java).create()
+        val address = "http://fixture.invalid:7435/"
+        val item = REMOTE_TARGET + remoteAlertHash(address) + "/session"
+        val cancelled = mutableListOf<String>()
+        val ledger = RemoteAlertLedger({ _, _, _, _ -> true }, { cancelled += it }, mapOf(item to "event"))
+        val client = mockk<FiloClient>()
+        every { client.address } returns address
+        try {
+            for (status in listOf(401, 403)) {
+                var current = true
+                coEvery { client.interactions() } coAnswers {
+                    current = false
+                    throw FiloHttpException(status)
+                }
+                withTimeout(2_000) { driver.get().monitor(client, ledger, Semaphore(1)) { current } }
+                assertFalse(current)
+                assertTrue(cancelled.isEmpty())
+            }
+            coEvery { client.interactions() } throws FiloHttpException(403)
+            val poll = launch(start = CoroutineStart.UNDISPATCHED) {
+                driver.get().monitor(client, ledger, Semaphore(1)) { true }
+            }
+            try {
+                assertEquals(listOf(item), cancelled)
+            } finally {
+                poll.cancelAndJoin()
+            }
+        } finally {
+            driver.destroy()
+        }
     }
 }

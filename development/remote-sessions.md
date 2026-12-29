@@ -1012,6 +1012,13 @@ a single send behind settings on the original binding, turn and draft.
 On foreground entry, pairing, or notification permission grant, monitor all paired devices
 when Remote notifications are enabled. Start the connected-device foreground service while
 resumed, after initial settings publication. Its silent status has a persistent Pause action.
+The Pause intent carries the issuing service's identity. A delivery from a retired monitor
+cannot disable its successor. Pause cancels the current listener and persists only the Remote
+notification toggle. Check the pairing revision and enabled state before publishing results.
+Apply the same checks to authorization failures. An old request returning 401 or 403 after
+pairing changes cannot dismiss the new pairing's alerts at the same address. Exercise both
+the retired and current cases with `RemoteNotificationSystemTest`.
+
 Keep polling after the user leaves Remote or backgrounds the app. Stop on disable, permission
 loss or last unpair. A force-stopped app resumes monitoring on the next eligible foreground entry.
 

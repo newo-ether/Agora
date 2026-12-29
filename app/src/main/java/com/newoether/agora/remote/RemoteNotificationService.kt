@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -20,6 +21,7 @@ import com.newoether.agora.data.SettingsManager
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.data.saveNotification
 import com.newoether.agora.util.DebugLog
+import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +58,7 @@ internal object RemoteMonitorBinding {
             val granted = gate.first
             val devices = if (enabled && granted) connections.paired() else emptyList()
             currentCoroutineContext().ensureActive()
+            if (connections.revision.value != gate.second) return@collectLatest
             RemoteAlertPublisher(context).retainDevices(devices.map { it.address })
             val paired = devices.isNotEmpty()
             val service = Intent(context, RemoteNotificationService::class.java)
@@ -92,6 +95,8 @@ private suspend fun RemoteConnectionStore.paired(): List<RemoteConnection> = try
 internal class RemoteNotificationService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var listener: Job? = null
+    private val pauseUri = Uri.fromParts("agora-monitor", UUID.randomUUID().toString(), null)
+    private var pausing = false
 
     override fun onCreate() {
         super.onCreate()
@@ -104,8 +109,8 @@ internal class RemoteNotificationService : Service() {
             }
         )
         val pause = PendingIntent.getService(this, 0,
-            Intent(this, RemoteNotificationService::class.java).setAction(PAUSE),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            Intent(this, RemoteNotificationService::class.java).setAction(PAUSE).setData(pauseUri),
+            PendingIntent.FLAG_IMMUTABLE)
         val status = NotificationCompat.Builder(this, MONITOR_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.alerts_remote_monitor))
@@ -122,7 +127,15 @@ internal class RemoteNotificationService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // A notification can outlive the service it was issued for. While a current Pause
+        // is being saved, duplicate deliveries cannot restart the cancelled listener.
+        if (pausing) return START_NOT_STICKY
         if (intent?.action == PAUSE) {
+            if (intent.data != pauseUri) {
+                if (listener == null) stopSelfResult(startId)
+                return START_NOT_STICKY
+            }
+            pausing = true
             listener?.cancel()
             scope.launch {
                 try {
@@ -130,8 +143,11 @@ internal class RemoteNotificationService : Service() {
                 } catch (_: java.io.IOException) {
                     DebugLog.w("RemoteMonitor", "Could not persist pause, stopping this listener")
                 } finally {
-                    RemoteAlertPublisher(this@RemoteNotificationService).retainDevices(emptyList())
-                    stopSelf(startId)
+                    // A cancelled write may unwind after a replacement monitor has published.
+                    if (scope.isActive) {
+                        RemoteAlertPublisher(this@RemoteNotificationService).retainDevices(emptyList())
+                        stopSelf()
+                    }
                 }
             }
             return START_NOT_STICKY
@@ -151,6 +167,10 @@ internal class RemoteNotificationService : Service() {
             combine(settings.notifications.options.map { it.remote }, store.revision, ::Pair)
                 .distinctUntilChanged().collectLatest { (enabled, version) ->
                     val paired = if (enabled && canNotify()) store.paired() else emptyList()
+                    currentCoroutineContext().ensureActive()
+                    if (store.revision.value != version || settings.notifications.options.value.remote != enabled) {
+                        return@collectLatest
+                    }
                     names = paired.associate { remoteAlertHash(it.address) to remoteDeviceName(it.name) }
                     ledger.retainDevices(paired.map { it.address })
                     if (paired.isEmpty()) {
@@ -160,8 +180,13 @@ internal class RemoteNotificationService : Service() {
                     val slots = Semaphore(4)
                     coroutineScope {
                         paired.forEach { connection ->
-                            launch {
-                                monitor(connection, ledger, slots) {
+                            launch monitorDevice@{
+                                val client = try {
+                                    FiloClient(connection.address, connection.token)
+                                } catch (_: FiloConfigurationException) {
+                                    return@monitorDevice
+                                }
+                                monitor(client, ledger, slots) {
                                     store.revision.value == version && settings.notifications.options.value.remote
                                 }
                             }
@@ -172,11 +197,9 @@ internal class RemoteNotificationService : Service() {
         return START_STICKY
     }
 
-    private suspend fun monitor(
-        connection: RemoteConnection, ledger: RemoteAlertLedger, slots: Semaphore, current: () -> Boolean,
+    internal suspend fun monitor(
+        client: FiloClient, ledger: RemoteAlertLedger, slots: Semaphore, current: () -> Boolean,
     ) {
-        val client = try { FiloClient(connection.address, connection.token) }
-            catch (_: FiloConfigurationException) { return }
         val reader = RemoteInteractionReader(client)
         var retry = 5_000L
         while (currentCoroutineContext().isActive && current()) {
@@ -199,6 +222,9 @@ internal class RemoteNotificationService : Service() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
+                // Revocation is authoritative only for the connection that made the request.
+                currentCoroutineContext().ensureActive()
+                if (!current()) return
                 if (e is FiloHttpException && e.status in setOf(401, 403)) {
                     ledger.apply(client.address, RemoteInteractionFeed(emptyList()), null)
                 }
