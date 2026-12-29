@@ -10,14 +10,17 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 internal fun decodeSelectionMap(raw: String?): MutableMap<String?, String> =
+    decodeSelectionMapOrNull(raw) ?: mutableMapOf()
+
+internal fun decodeSelectionMapOrNull(raw: String?): MutableMap<String?, String>? =
     raw?.let {
         runCatching {
             Json.decodeFromString<Map<String, String>>(it)
                 .mapKeysTo(mutableMapOf()) { entry ->
                     if (entry.key == "null") null else entry.key
                 }
-        }.getOrDefault(mutableMapOf())
-    } ?: mutableMapOf()
+        }.getOrNull()
+    }
 
 internal fun encodeSelectionMap(selections: Map<String?, String>): String =
     Json.encodeToString(selections.mapKeys { it.key ?: "null" })
@@ -32,6 +35,7 @@ data class DrawerConversationRow(
 
 @Dao
 interface ChatDao :
+    RunBranchSelectionDao,
     SyncEditDao,
     ChatProviderIdentityDao,
     ChatContextCompactDao,

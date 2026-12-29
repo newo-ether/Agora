@@ -8,7 +8,6 @@ import com.newoether.agora.model.RunRecoveryPolicy
 import com.newoether.agora.model.RunRecoverySnapshot
 import com.newoether.agora.model.RunState
 import com.newoether.agora.model.RunStatus
-import kotlinx.serialization.json.Json
 
 /** Body of [ChatDao.recoverConversationRuntime]; Room's @Transaction on the DAO method wraps this extension, so every DAO call joins the same transaction. */
 internal suspend fun ChatDao.executeRuntimeRecovery(
@@ -96,15 +95,9 @@ internal suspend fun ChatDao.executeRuntimeRecovery(
     }
 
     conversation.selectedRunBranchesJson?.let { raw ->
-        val decoded = runCatching {
-            Json.decodeFromString<Map<String, String>>(raw)
-                .mapKeys { if (it.key == "null") null else it.key }
-        }.getOrNull()
+        val decoded = decodeSelectionMapOrNull(raw)
         if (decoded != null) {
-            val repaired = RunBranchSelectionIntegrity.retainValidEdges(
-                selections = decoded,
-                runs = getRunsForConversationSnapshot(conversationId),
-            )
+            val repaired = retainValidRunEdges(conversationId, decoded)
             if (repaired != decoded) {
                 changedRows += compareAndSetRunBranchSelections(
                     conversationId = conversationId,

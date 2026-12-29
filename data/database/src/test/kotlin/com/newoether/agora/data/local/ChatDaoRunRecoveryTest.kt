@@ -80,7 +80,7 @@ class ChatDaoRunRecoveryTest {
             selectedRunBranchesJson = "{\"null\":\"missing\"}",
         )
         coEvery { dao.getLiveRun(CONVERSATION_ID) } returns null
-        coEvery { dao.getRunsForConversationSnapshot(CONVERSATION_ID) } returns emptyList()
+        coEvery { dao.getRunBranchEdges(CONVERSATION_ID, listOf("missing")) } returns emptyList()
         coEvery {
             dao.compareAndSetRunBranchSelections(
                 CONVERSATION_ID,
@@ -93,7 +93,8 @@ class ChatDaoRunRecoveryTest {
 
         assertEquals(3, dao.recoverConversationRuntime(CONVERSATION_ID, 99L))
 
-        coVerify(exactly = 1) { dao.getRunsForConversationSnapshot(CONVERSATION_ID) }
+        coVerify(exactly = 1) { dao.getRunBranchEdges(CONVERSATION_ID, listOf("missing")) }
+        coVerify(exactly = 0) { dao.getRunsForConversationSnapshot(any()) }
         coVerify(exactly = 0) { dao.getConversation(OTHER_CONVERSATION_ID) }
         coVerify(exactly = 0) { dao.getRecoveryRunSelections(OTHER_CONVERSATION_ID) }
         coVerify(exactly = 0) { dao.getLiveRun(OTHER_CONVERSATION_ID) }

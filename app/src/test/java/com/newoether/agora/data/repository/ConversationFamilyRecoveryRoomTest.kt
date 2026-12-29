@@ -22,6 +22,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -103,6 +105,37 @@ class ConversationFamilyRecoveryRoomTest {
         assertTrue(dao.pendingSubagentResults("parent").isEmpty())
         assertEquals(unrelated, dao.getConversation("unrelated"))
         assertEquals(RunStatus.ACTIVE, dao.getRun("unrelated-run")?.status)
+    }
+
+    @Test fun recoveryAndMaintenanceShareBoundedOwnerReadsAndKeepDistinctMalformedPolicies() = runTest {
+        val valid = linkedMapOf("null" to "root", "root" to "child")
+        val choices = valid + (0..1_000).associate { "missing-$it" to "child" } + ("outside" to "foreign-child")
+        val raw = Json.encodeToString(choices)
+        val selected = Json.encodeToString(valid)
+        val root = terminalRun("owner", "root", 1L, RunStatus.COMPLETED, RunEndReason.MODEL_COMPLETED)
+        val owner = ChatEntity("owner", "title", selectedRunBranchesJson = raw, draftText = "keep")
+        database.withTransaction {
+            dao.upsertConversation(owner)
+            dao.upsertConversation(ChatEntity("other", "other"))
+            dao.insertRun(root)
+            dao.insertRun(root.copy(id = "child", parentRunId = "root"))
+            dao.insertRun(root.copy(id = "outside", conversationId = "other"))
+            dao.insertRun(root.copy(id = "foreign-child", parentRunId = "outside"))
+        }
+        val maintenance = database.maintenanceDebtDao()
+        assertEquals(1, dao.recoverConversationRuntime("owner", 10L))
+        assertEquals(selected, dao.getConversation("owner")?.selectedRunBranchesJson)
+        dao.upsertConversation(owner)
+        assertTrue(maintenance.repairRunBranches("owner"))
+        assertEquals(selected, dao.getConversation("owner")?.selectedRunBranchesJson)
+        assertEquals(false, maintenance.repairRunBranches("owner"))
+        dao.upsertConversation(owner.copy(selectedRunBranchesJson = "[broken"))
+        assertEquals(0, dao.recoverConversationRuntime("owner", 11L))
+        assertEquals("[broken", dao.getConversation("owner")?.selectedRunBranchesJson)
+        assertTrue(maintenance.repairRunBranches("owner"))
+        assertEquals("{}", dao.getConversation("owner")?.selectedRunBranchesJson)
+        assertEquals("keep", dao.getConversation("owner")?.draftText)
+        assertEquals("outside", dao.getRun("foreign-child")?.parentRunId)
     }
 
     @Test fun largeHistoryAndManyChildrenSkipActiveDelegationAndUnrelatedFamilies() = runTest {

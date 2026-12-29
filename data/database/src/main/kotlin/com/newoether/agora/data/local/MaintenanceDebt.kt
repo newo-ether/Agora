@@ -7,17 +7,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-
-private fun decodeMaintenanceRunSelections(raw: String): Map<String?, String>? =
-    runCatching {
-        Json.decodeFromString<Map<String, String>>(raw)
-            .mapKeys { if (it.key == "null") null else it.key }
-    }.getOrNull()
-
-private fun encodeMaintenanceRunSelections(selections: Map<String?, String>): String =
-    Json.encodeToString(selections.mapKeys { it.key ?: "null" })
 
 @Entity(
     tableName = "maintenance_debt",
@@ -68,7 +57,7 @@ private fun requireClaim(claim: MaintenanceDebtEntity) {
 }
 
 @Dao
-interface MaintenanceDebtDao {
+interface MaintenanceDebtDao : RunBranchSelectionDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertDebt(debt: MaintenanceDebtEntity): Long
 
@@ -169,9 +158,6 @@ interface MaintenanceDebtDao {
 
     @Query("SELECT selectedRunBranchesJson FROM conversations WHERE id = :conversationId")
     suspend fun getMaintenanceRunSelections(conversationId: String): String?
-
-    @Query("SELECT * FROM runs WHERE conversationId = :conversationId")
-    suspend fun getMaintenanceRuns(conversationId: String): List<RunEntity>
 
     @Query(
         """
@@ -281,18 +267,13 @@ interface MaintenanceDebtDao {
     suspend fun repairRunBranches(conversationId: String): Boolean {
         require(conversationId.isNotBlank())
         val raw = getMaintenanceRunSelections(conversationId) ?: return false
-        val decoded = decodeMaintenanceRunSelections(raw)
-        val repaired = decoded?.let { selections ->
-            RunBranchSelectionIntegrity.retainValidEdges(
-                selections = selections,
-                runs = getMaintenanceRuns(conversationId),
-            )
-        }.orEmpty()
+        val decoded = decodeSelectionMapOrNull(raw)
+        val repaired = decoded?.let { retainValidRunEdges(conversationId, it) }.orEmpty()
         if (decoded != null && repaired == decoded) return false
         return compareAndSetMaintenanceRunBranches(
             conversationId = conversationId,
             expected = raw,
-            replacement = encodeMaintenanceRunSelections(repaired),
+            replacement = encodeSelectionMap(repaired),
             at = System.currentTimeMillis(),
         ) == 1
     }
