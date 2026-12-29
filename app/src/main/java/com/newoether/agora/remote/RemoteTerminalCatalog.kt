@@ -25,7 +25,24 @@ private fun RemoteState.presentSection(): TerminalSection? = otherTerminals?.tak
         terminalSources.any { it.route(section.route.device) == section.route && it.status == RemoteDeviceStatus.CONNECTED }
 }
 
-internal fun RemoteState.catalogSessions(): List<RemoteSession> {
+private const val NATIVE_NEW_CHAT = "New Chat"
+private val titleSpaces = Regex("[\\s\\p{Z}]+")
+
+/**
+ * The shared browsing boundary for all sources, including cached pages and both terminal
+ * routes. A native draft can have an ID for a title, or an explicit placeholder even when
+ * the server has no draft flag. Keep the original rows for receipts, agents and direct links.
+ */
+internal fun RemoteState.catalogSessions(localizedNewChat: String = NATIVE_NEW_CHAT): List<RemoteSession> =
+    routedSessions().filter { session ->
+        if (!session.parentId.isNullOrBlank()) return@filter false
+        val title = session.title.filterNot { it.category == CharCategory.FORMAT }.trim()
+        if (title.isEmpty() || title == session.id) return@filter false
+        val display = titleSpaces.replace(title, " ")
+        !display.equals(NATIVE_NEW_CHAT, ignoreCase = true) && !display.equals(localizedNewChat, ignoreCase = true)
+    }
+
+private fun RemoteState.routedSessions(): List<RemoteSession> {
     val device = deviceId ?: return sessions
     if (!selectedAdapter.isOpenCodeTerminal) return sessions
     val source = selectedAdapter.route(device)

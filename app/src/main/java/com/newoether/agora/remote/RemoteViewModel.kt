@@ -669,8 +669,7 @@ internal class RemoteViewModel(
                 if (snapshot.session != null) {
                     prependPage(client, snapshot.session.id, generation, cursor)
                 } else {
-                    val page = client.sessions(cursor)
-                    require(page.nextCursor != cursor) { "Filo session cursor did not advance" }
+                    val page = client.nextSessionPage(cursor, snapshot.sessions)
                     if (generation == epoch) {
                         val sessions = (state.value.sessions + page.sessions).distinctBy { it.id }
                         mutableState.value = state.value.copy(

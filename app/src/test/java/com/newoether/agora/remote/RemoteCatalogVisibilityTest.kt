@@ -1,0 +1,86 @@
+package com.newoether.agora.remote
+
+import com.newoether.agora.ui.remote.conversationAgents
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RemoteCatalogVisibilityTest {
+    private val named = RemoteSession("first", "Fix New Chat visibility", "/workspace", 1)
+    private val blank = RemoteSession("blank", "", "/workspace", 4)
+    private val child = RemoteSession("child", "", "", 3, parentId = named.id, agentName = "Worker")
+    private val rows = listOf(
+        blank, named, child, blank.copy(id = "only-id", title = " only-id "),
+        blank.copy(id = "fallback", title = "New Chat"),
+        blank.copy(id = "active", title = " \tneW\u00a0 ChAt\n", status = "active"),
+        blank.copy(id = "zero-width", title = "\u200b\ufeff "),
+        blank.copy(id = "later", title = "New Chat checklist", listCursor = "next"),
+    )
+
+    @Test fun everySourceFiltersOnlyTopLevelPlaceholdersWhileRetainingAgentsAndRawRows() {
+        val adapters = RemoteSource.entries.map { RemoteAdapter(it.id, it.family, it.origin, "connected") }
+        val device = RemoteDevice("device", "Desktop", "http://localhost", multiAdapter = true, adapters = adapters)
+        for (adapter in adapters + RemoteAdapter.legacy(RemoteDeviceStatus.CONNECTED)) {
+            val state = RemoteState(
+                deviceId = device.id, devices = listOf(device.copy(multiAdapter = !adapter.legacy)),
+                adapterSelections = mapOf(device.id to adapter.id), sessions = rows, session = named,
+            )
+            assertEquals(adapter.id, listOf("first", "later"), state.catalogSessions().map { it.id })
+            assertEquals(adapter.id, rows, state.sessions)
+            assertEquals(adapter.id, child.id, state.conversationAgents().single().id)
+        }
+    }
+
+    @Test fun localPlaceholderAndOtherTerminalAreFilteredWithoutChangingTheBinding() {
+        val adapters = listOf("opencode", "opencode-admin").map {
+            RemoteAdapter(it, "opencode", "cli", "connected", nativeScopeId = it)
+        }
+        val device = RemoteDevice("pc", "Desktop", "http://localhost", multiAdapter = true, adapters = adapters)
+        val admin = TerminalRoute(device.id, adapters.last().id, adapters.last().nativeScopeId)
+        val state = RemoteState(
+            deviceId = device.id, devices = listOf(device), sessions = listOf(blank.copy(title = "新对话")),
+            otherTerminals = TerminalSection(admin, listOf(blank.copy(title = "New Chat"), named)),
+        )
+        val only = state.catalogSessions("新对话").single()
+        assertEquals(named.id, only.id)
+        assertEquals(admin, only.terminalRoute)
+        assertEquals(admin.source, state.forCatalogRow(only)?.selectedAdapter?.id)
+    }
+
+    @Test fun cacheRefreshAndPageReplacementNeverShowFallbackTitles() {
+        val adapter = RemoteAdapter.legacy(RemoteDeviceStatus.CONNECTED)
+        val device = RemoteDevice("pc", "Desktop", "http://localhost")
+        val cache = SessionCatalogCaches()
+        cache.put(device.id, adapter, rows, "next")
+        val cached = requireNotNull(cache.get(device.id, adapter, listOf(device)))
+        assertEquals("next", cached.cursor)
+        assertEquals(listOf("first", "later"), RemoteState(sessions = cached.sessions).catalogSessions().map { it.id })
+        val firstPage = cached.sessions.replaceCatalogPage(null, RemoteSessionPage(listOf(blank), "next"))
+        assertEquals(listOf("later"), RemoteState(sessions = firstPage).catalogSessions().map { it.id })
+        val promoted = firstPage.replaceCatalogPage(null, RemoteSessionPage(listOf(blank.copy(title = "Has content")), "next"))
+        assertEquals(listOf("blank", "later"), RemoteState(sessions = promoted).catalogSessions().map { it.id })
+        assertTrue(RemoteState(sessions = listOf(blank, blank.copy(title = "New Chat"))).catalogSessions().isEmpty())
+    }
+
+    @Test fun codexDesktopLeadingEncodedSpaceIsShownAfterTheLineBreakEvenAcrossFragments() {
+        val row = RemoteMessage("a", "turn", null, "user", "健康工程基线再停。\n&#x", 1, nativeId = "same", textContinues = true)
+        val next = row.copy(id = "b", text = "20;告诉我目前的进展。", textContinues = false, textOffset = row.text.length)
+        val shown = projectRemoteMessages(listOf(row, next), adapterId = "codex-desktop").single()
+        assertEquals("健康工程基线再停。\n 告诉我目前的进展。", shown.text)
+        assertEquals("健康工程基线再停。\n&#x", row.text)
+    }
+
+    @Test fun literalExamplesCodeOtherSourcesAndOutgoingTextRemainVerbatim() {
+        val raw = "问：&#x20; 是空格吗？\n```html\n&#x20;example\n```\n`&#x20;`\n&#x20;\n&#x20\n&#x20; "
+        val row = RemoteMessage("row", "turn", null, "user", raw, 1)
+        assertEquals(raw, projectRemoteMessages(listOf(row), adapterId = "codex-desktop").single().text)
+        val literal = "Heading\n&#x20;body"
+        val other = row.copy(text = literal)
+        for (source in RemoteSource.entries.filterNot { it == RemoteSource.CODEX_DESKTOP }) {
+            assertEquals(source.id, literal, projectRemoteMessages(listOf(other), adapterId = source.id).single().text)
+        }
+        for (message in listOf(other.copy(role = "assistant"), other.copy(clientId = "sent"))) {
+            assertEquals(literal, projectRemoteMessages(listOf(message), adapterId = "codex-desktop").single().text)
+        }
+    }
+}

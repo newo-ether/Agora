@@ -10,7 +10,6 @@ import com.newoether.agora.ui.chat.resolveMessagePayloadForRender
 import com.newoether.agora.ui.chat.message.CompactSegmentIcon
 import com.newoether.agora.ui.chat.message.compactSegmentIcon
 import com.newoether.agora.ui.chat.message.visualizationHtml
-import com.newoether.agora.ui.remote.catalogRoots
 import com.newoether.agora.ui.remote.conversationAgents
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -249,8 +248,8 @@ class RemoteParityTest {
         val root = RemoteSession("parent", "task", "", 0)
         val child = RemoteSession("child", "", "", 0, parentId = root.id, agentName = "Worker")
         assertEquals("Worker", child.displayTitle("New Chat"))
-        assertEquals(listOf(root), listOf(child, root).catalogRoots())
-        assertTrue(listOf(child).catalogRoots().isEmpty())
+        assertEquals(listOf(root), RemoteState(sessions = listOf(child, root)).catalogSessions())
+        assertTrue(RemoteState(sessions = listOf(child)).catalogSessions().isEmpty())
         val parent = RemoteState(session = root, sessions = listOf(child, root))
         assertEquals(child.id, parent.conversationAgents().single().id)
         val agents = List(94) { RemoteChildAgent("agent-$it", "Worker $it") }

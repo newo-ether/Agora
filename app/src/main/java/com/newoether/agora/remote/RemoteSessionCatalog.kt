@@ -1,5 +1,8 @@
 package com.newoether.agora.remote
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
 /**
  * The last catalog one device+adapter pair served; returning to a tab repaints from it and a
  * background refresh replaces it silently.
@@ -54,4 +57,21 @@ internal suspend fun FiloClient.refreshSessionCatalog(previous: List<RemoteSessi
         if (cursor == null) return RemoteSessionPage(rows.distinctBy { it.id }, null, statuses)
     }
     return RemoteSessionPage(rows.distinctBy { it.id }, cursor, statuses)
+}
+
+/** Empty server pages and duplicate rows carry no list anchor. Advance under one cancellable
+ * read so a cycle cannot trap a screen whose previous pages were all hidden. */
+internal suspend fun FiloClient.nextSessionPage(cursor: String, previous: List<RemoteSession>): RemoteSessionPage {
+    val known = previous.mapTo(hashSetOf()) { it.id }
+    val visited = previous.mapNotNullTo(hashSetOf()) { it.listCursor }
+    var current = cursor
+    while (true) {
+        currentCoroutineContext().ensureActive()
+        require(visited.add(current)) { "Filo session cursor did not advance" }
+        val page = sessions(current)
+        val next = page.nextCursor ?: return page
+        require(next !in visited) { "Filo session cursor did not advance" }
+        if (page.sessions.any { it.id !in known }) return page
+        current = next
+    }
 }

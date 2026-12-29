@@ -129,7 +129,12 @@ internal fun projectRemoteMessages(
             },
             images = userImages,
             source = reply,
-            text = if (segments == null) reply?.askUserReadableText() ?: userText else answerText.toString(),
+            text = when {
+                segments != null -> answerText.toString()
+                reply != null -> reply.askUserReadableText()
+                source == RemoteSource.CODEX_DESKTOP && first.clientId == null -> codexDesktopUserText(userText)
+                else -> userText
+            },
             participant = if (first.role == "user") Participant.USER else Participant.MODEL,
             timestamp = first.timestamp ?: 0L, modelName = nativeLabel, modelNameIsLabel = true, runId = first.turnId,
             tokenUsage = usage, tokenCount = usage?.totalTokenCount ?: 0,
@@ -146,6 +151,18 @@ internal fun projectRemoteMessages(
 }
 
 internal fun RemoteMessage.displayText(): String = if (textContinues) text else text.trimEnd('\r', '\n')
+
+// The desktop rich-text composer can encode an indented continuation as a literal space
+// reference. Decode this one layout artifact on assembled prose only. No HTML parsing.
+private const val ENCODED_SPACE = "&#x20;"
+private val continuationIndent = Regex("\\n(?:$ENCODED_SPACE)++(?=[\\p{L}\\p{N}])")
+
+private fun codexDesktopUserText(raw: String): String {
+    if ("\n$ENCODED_SPACE" !in raw || '`' in raw || "~~~" in raw || "<pre" in raw || "<code" in raw) return raw
+    return continuationIndent.replace(raw) { match ->
+        "\n" + " ".repeat((match.value.length - 1) / ENCODED_SPACE.length)
+    }
+}
 
 /** Only unwrap a complete native reply. Pasted examples and malformed payloads stay readable verbatim. */
 private fun codexQuestionReply(raw: String): MessageSource? {

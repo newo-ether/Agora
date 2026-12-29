@@ -37,8 +37,12 @@ class RemoteSessionCatalogTest {
         return vm
     }
 
-    @Test fun returnUsesAllCachedPagesImmediatelyAndRefreshesWithoutTruncating() = runTest(dispatcher) {
+    private fun catalogTest(check: suspend TestScope.(RemoteViewModel) -> Unit) = runTest(dispatcher) {
         val vm = open()
+        try { check(vm) } finally { vm.setVisible(false) }
+    }
+
+    @Test fun returnUsesAllCachedPagesImmediatelyAndRefreshesWithoutTruncating() = catalogTest { vm ->
         vm.loadMore(); runCurrent()
         val cached = vm.state.value.sessions
         assertEquals(listOf("first", "later"), cached.map { it.id })
@@ -54,21 +58,17 @@ class RemoteSessionCatalogTest {
         assertEquals(listOf("fresh", "later"), vm.state.value.sessions.map { it.id })
         assertNull(vm.state.value.sessionCursor)
         assertFalse(vm.state.value.loading)
-        vm.setVisible(false)
     }
 
-    @Test fun nativeArchiveDisappearsFromVisiblePageWithoutErasingOtherPages() = runTest(dispatcher) {
-        val vm = open()
+    @Test fun nativeArchiveDisappearsFromVisiblePageWithoutErasingOtherPages() = catalogTest { vm ->
         vm.loadMore(); runCurrent()
         coEvery { client.sessions(null) } returns RemoteSessionPage(emptyList(), "next")
         vm.observeSessions("http://fixture/", listOf("first"))
         runCurrent(); advanceTimeBy(3000); runCurrent()
         assertEquals(listOf("later"), vm.state.value.sessions.map { it.id })
-        vm.setVisible(false)
     }
 
-    @Test fun failedBackgroundRefreshRetainsEntireCachedCatalog() = runTest(dispatcher) {
-        val vm = open()
+    @Test fun failedBackgroundRefreshRetainsEntireCachedCatalog() = catalogTest { vm ->
         vm.loadMore(); runCurrent()
         val cached = vm.state.value.sessions
         vm.selectSession(cached.first()); runCurrent()
@@ -77,7 +77,45 @@ class RemoteSessionCatalogTest {
         assertEquals(cached, vm.state.value.sessions)
         assertFalse(vm.state.value.loading)
         assertNotNull(vm.state.value.failure)
-        vm.setVisible(false)
+    }
+
+    @Test fun blankAndDuplicatePagesDoNotHideTheNextNamedSession() = catalogTest { vm ->
+        assertTrue(vm.state.value.catalogSessions().isEmpty())
+        coEvery { client.sessions("next") } returns RemoteSessionPage(emptyList(), "duplicate")
+        coEvery { client.sessions("duplicate") } returns RemoteSessionPage(listOf(row("first", "duplicate")), "real")
+        val named = row("second", "real").copy(title = "Named session")
+        coEvery { client.sessions("real") } returns RemoteSessionPage(listOf(named), null)
+        vm.loadMore()
+        runCurrent()
+        assertEquals(listOf(named), vm.state.value.catalogSessions())
+        assertNull(vm.state.value.sessionCursor)
+        assertFalse(vm.state.value.loadingMore)
+    }
+
+    @Test fun cyclicContinuationStopsWithThePreviousPageAndClearsBusyState() = catalogTest { vm ->
+        val original = vm.state.value.sessions
+        coEvery { client.sessions("next") } returns RemoteSessionPage(emptyList(), "other")
+        coEvery { client.sessions("other") } returns RemoteSessionPage(emptyList(), "next")
+        vm.loadMore()
+        runCurrent()
+        assertNotNull(vm.state.value.failure)
+        assertEquals(original, vm.state.value.sessions)
+        assertFalse(vm.state.value.loadingMore)
+        coVerify(exactly = 1) { client.sessions("next") }
+    }
+
+    @Test fun switchingDevicesCancelsOutstandingHiddenPageReads() = catalogTest { vm ->
+        val gate = CompletableDeferred<RemoteSessionPage>()
+        coEvery { client.sessions("next") } returns RemoteSessionPage(emptyList(), "slow")
+        coEvery { client.sessions("slow") } coAnswers { gate.await() }
+        vm.loadMore()
+        runCurrent()
+        coVerify(exactly = 1) { client.sessions("slow") }
+        vm.selectDevice(null)
+        gate.complete(RemoteSessionPage(listOf(row("obsolete", "slow").copy(title = "Obsolete")), null))
+        runCurrent()
+        assertTrue(vm.state.value.catalogSessions().isEmpty())
+        assertFalse(vm.state.value.loadingMore)
     }
 
     @Test fun repeatedCursorFailsInsteadOfPublishingPartialRefresh() = runTest(dispatcher) {

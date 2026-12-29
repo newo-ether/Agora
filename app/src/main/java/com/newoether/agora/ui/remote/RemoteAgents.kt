@@ -21,8 +21,6 @@ internal fun RemoteState.agentSummary(row: RemoteSession): SubagentSummary {
         sessionKey(requireNotNull(row.parentId)), status)
 }
 
-internal fun List<RemoteSession>.catalogRoots() = filter { it.parentId.isNullOrBlank() }
-
 /** Resolve only direct children. A selected child obtains its own access on open. */
 internal fun RemoteState.conversationAgents(parent: RemoteSession? = session): List<RemoteSession> {
     parent ?: return emptyList()

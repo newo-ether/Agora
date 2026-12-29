@@ -202,8 +202,9 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                     ) { listState = rememberSettingsLazyListState() }
                 }
                 val visibleRows = remember(displayed.deviceId, displayed.confirmationPath) { mutableStateMapOf<String, Boolean>() }
-                val roots = remember(displayed.sessions, displayed.otherTerminals, displayed.selectedAdapter, displayed.devices) {
-                    displayed.catalogSessions().catalogRoots()
+                val newChatLabel = stringResource(R.string.new_chat)
+                val roots = remember(displayed.sessions, displayed.otherTerminals, displayed.selectedAdapter, displayed.devices, newChatLabel) {
+                    displayed.catalogSessions(newChatLabel)
                 }
                 // Remember the previous catalog size so a cold tab can sketch the same number of skeleton rows.
                 var lastSessionRowCount by remember(displayed.deviceId) { mutableStateOf(0) }
@@ -213,7 +214,10 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                     snapshotFlow { roots.map { it.id }.filter { visibleRows[it] == true } }
                         .collect { vm.observeSessions(page.first!!, it, displayed.confirmationPath) }
                 }
-                LaunchedEffect(current, active, displayed.sessionCursor, displayed.loading, displayed.loadingMore, displayed.error) {
+                LaunchedEffect(
+                    current, active, listState, roots.isEmpty(), displayed.sessionCursor,
+                    displayed.loading, displayed.loadingMore, displayed.error,
+                ) {
                     if (!current || !active || displayed.sessionCursor == null ||
                         displayed.loading || displayed.loadingMore || displayed.error) return@LaunchedEffect
                     snapshotFlow {

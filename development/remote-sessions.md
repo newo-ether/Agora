@@ -578,8 +578,18 @@ formatter on explicitly selected, loaded groups, in display order. Hydrate in bo
 batches. Reject changed row revisions, reordered selections and owner changes. Exclude
 native prompts, compact markers, thought and tool bodies. No automatic sharing.
 
-Absent/ID titles
-display New Chat. Remote title subtitle uses the shared Devices status dot beside Online, Offline or Connecting
+All remote sources use one Sessions list projection, including cached, refreshed, paged and
+merged terminal results. Omit roots with blank or ID-only titles and exact New Chat labels
+(native or localized, ignoring case and surrounding whitespace). A meaningful title containing
+those words stays visible. Keep the native catalog intact for status, pending requests, direct
+navigation and child bindings. Empty visible pages continue from the native cursor. The creation
+button and the title of an already open untitled chat still use New Chat.
+
+For Codex Desktop user prose, join native fragments before displaying a line-leading encoded
+space on a continuation. Keep the original wire text. Never decode arbitrary HTML, code samples,
+assistant output or text with an outgoing client ID.
+
+Remote title subtitle uses the shared Devices status dot beside Online, Offline or Connecting
 from the selected device's actual Codex Desktop state. Gateway Connecting/Offline overrides a stale
 Desktop snapshot; only authenticated native `connected` establishes Online. It replaces context
 usage there. Render the Remote composer context indicator and its menu only
