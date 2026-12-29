@@ -52,7 +52,9 @@ class MaintenanceDebtRecoveryTest {
                 embedding = ByteArray(4), dimension = 1, chunkText = "source")
             dao.insertEmbeddings((0 until 138).map { vector("stale-$it") })
             db.invalidateSemanticModel("model", 2)
-            val running = async(Dispatchers.IO) { worker(db, context).doWork() }
+            val requestId = UUID.randomUUID()
+            val stale = db.maintenanceDebtDao().claim(requestId.toString(), 1L, 0L, 1).single()
+            val running = async(Dispatchers.IO) { worker(db, context, requestId).doWork() }
             try {
                 assertTrue(entered.await(10, TimeUnit.SECONDS))
                 withTimeout(5_000) { dao.updateConversationTitle("owner", "Foreground progressed", 3) }
@@ -61,10 +63,18 @@ class MaintenanceDebtRecoveryTest {
             running.cancelAndJoin()
             val abandoned = requireNotNull(db.maintenanceDebtDao().getDebt(KIND, "model"))
             assertEquals(MaintenanceDebtEntity.STATE_CLAIMED, abandoned.state)
+            assertEquals(stale.revision, abandoned.revision)
+            assertNotEquals(stale.claimId, abandoned.claimId)
+            assertFalse(db.maintenanceDebtDao().complete(stale))
+            assertFalse(db.maintenanceDebtDao().release(stale, 5))
             assertEquals(74, storedRows(db))
             db.close()
             db = ChatDatabase.build(context)
             val maintenance = db.maintenanceDebtDao()
+            // A restart before lease expiry should back off without replaying any work.
+            assertEquals(ListenableWorker.Result.retry(), worker(db, context, requestId).doWork())
+            assertEquals(abandoned, maintenance.getDebt(KIND, "model"))
+            assertEquals(74, storedRows(db))
             val claimedAt = requireNotNull(abandoned.claimedAt)
             assertTrue(maintenance.claim("too-early", claimedAt + 1, claimedAt - 1, 1).isEmpty())
             val replacementClaim = maintenance.claim("new-lease", claimedAt + 1, claimedAt, 1).single()
@@ -89,7 +99,11 @@ class MaintenanceDebtRecoveryTest {
         }
     }
 
-    private fun worker(database: ChatDatabase, context: Application): MaintenanceDebtWorker {
+    private fun worker(
+        database: ChatDatabase,
+        context: Application,
+        requestId: UUID = UUID.randomUUID(),
+    ): MaintenanceDebtWorker {
         val app = mockk<AgoraApplication>()
         val container = mockk<AppContainer>()
         every { app.applicationContext } returns app
@@ -97,7 +111,7 @@ class MaintenanceDebtRecoveryTest {
         every { container.database } returns database
         coEvery { app.awaitContainer() } returns container
         val params = mockk<WorkerParameters>(relaxed = true)
-        every { params.id } returns UUID.randomUUID()
+        every { params.id } returns requestId
         every { params.workerContext } returns Dispatchers.Unconfined
         return MaintenanceDebtWorker(app, params)
     }
