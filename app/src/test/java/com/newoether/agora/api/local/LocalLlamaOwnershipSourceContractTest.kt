@@ -490,7 +490,7 @@ class LocalLlamaOwnershipSourceContractTest {
             Regex.escape("LocalModelRuntime.bindIdleRetention(").toRegex()
                 .findAll(appContainer).count(),
         )
-        assertTrue(appContainer.contains("it.localModelIdleRetentionMinutes, appScope"))
+        assertTrue(appContainer.contains("it.localModels.idleRetention.state, appScope"))
         assertTrue(localModelsGroup >= 0 && advancedGroup > localModelsGroup)
         val slider = mainSource(
             "com/newoether/agora/ui/settings/LocalModelIdleRetentionSlider.kt",
@@ -580,10 +580,13 @@ class LocalLlamaOwnershipSourceContractTest {
         assertEquals("4096", legacyDraft.maxTokens)
         assertEquals(LocalChatModelDraftError.OUTPUT_EXCEEDS_CONTEXT, legacyDraft.validate { false })
         assertTrue(settings.contains("draft.validate { id ->"))
-        assertTrue(settings.indexOf("draft.validate { id ->") < settings.indexOf("addLocalChatModel(config)"))
-        assertTrue(settings.indexOf("draft.validate { id ->") < settings.indexOf("updateLocalChatModel("))
-        assertTrue(onboarding.contains("nCtx = 8192"))
-        assertTrue(onboarding.contains("maxTokens = 4096"))
+        assertTrue(settings.indexOf("draft.validate { id ->") < settings.indexOf("catalog.add(config)"))
+        assertTrue(settings.indexOf("draft.validate { id ->") < settings.indexOf("catalog.update(initial, config)"))
+        assertTrue(onboarding.contains("LocalChatModelDraft("))
+        assertTrue(onboarding.contains(").toConfig(null)"))
+        val onboardingDefaults = draft.toConfig(null)
+        assertEquals(8192, onboardingDefaults.nCtx)
+        assertEquals(4096, onboardingDefaults.maxTokens)
         assertTrue(provider.contains(
             "minOf(config.maxContextWindow, modelConfig.nCtx).coerceAtLeast(1)"
         ))

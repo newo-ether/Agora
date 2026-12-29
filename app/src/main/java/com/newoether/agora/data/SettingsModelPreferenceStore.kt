@@ -36,26 +36,6 @@ internal class SettingsModelPreferenceStore(
     private val dataStore: DataStore<Preferences>,
     private val json: Json,
 ) {
-    val localModelIdleRetentionMinutes: Flow<Int> = dataStore.data.map {
-        normalizeLocalModelIdleRetentionMinutes(it[LOCAL_MODEL_IDLE_RETENTION_MINUTES])
-    }
-    val localLowContextModeEnabled: Flow<Boolean> = dataStore.data.map {
-        it[LOCAL_LOW_CONTEXT_MODE_ENABLED] ?: DEFAULT_LOCAL_LOW_CONTEXT_MODE_ENABLED
-    }
-    suspend fun saveLocalModelIdleRetentionMinutes(minutes: Int) {
-        dataStore.edit { it[LOCAL_MODEL_IDLE_RETENTION_MINUTES] = normalizeLocalModelIdleRetentionMinutes(minutes) }
-    }
-    suspend fun saveLocalLowContextModeEnabled(enabled: Boolean) {
-        dataStore.edit { it[LOCAL_LOW_CONTEXT_MODE_ENABLED] = enabled }
-    }
-
-    val localToolIncapableModels: Flow<Set<String>> = dataStore.data.map { it[LOCAL_TOOL_INCAPABLE_MODELS] ?: emptySet() }
-
-    /** Recorded the first time a model's template drops offered tools; template updates stay manual. */
-    suspend fun markLocalToolIncapable(modelId: String) {
-        if (modelId.isBlank()) return
-        dataStore.edit { it[LOCAL_TOOL_INCAPABLE_MODELS] = (it[LOCAL_TOOL_INCAPABLE_MODELS] ?: emptySet()) + modelId }
-    }
     val selectedModel: Flow<String> = dataStore.data.map { it[SELECTED_MODEL] ?: Constants.EXAMPLE_MODEL_ID }
     val anthropicCacheEnabled: Flow<Boolean> = dataStore.data.map { it[ANTHROPIC_CACHE_ENABLED] ?: true }
     val anthropicCacheTtl: Flow<String> = dataStore.data.map { it[ANTHROPIC_CACHE_TTL] ?: "1h" }
@@ -168,11 +148,6 @@ internal class SettingsModelPreferenceStore(
 
     val credentials = dataStore.data.map { prefs ->
         ProviderCredentials(prefs.modelApiKeys(json), prefs.modelActiveKeyIds(json))
-    }
-
-    val localChatModels: Flow<List<LocalChatModelConfig>> = dataStore.data.map { pref ->
-        val jsonStr = pref[LOCAL_CHAT_MODELS_JSON] ?: "[]"
-        try { json.decodeFromString<List<LocalChatModelConfig>>(jsonStr) } catch (e: Exception) { emptyList() }
     }
 
     val customProviders: Flow<List<CustomProviderConfig>> = dataStore.data.map { pref ->
@@ -335,31 +310,7 @@ internal class SettingsModelPreferenceStore(
                     newModelId ?: updatedEnabled.firstOrNull().orEmpty()
             }
 
-            val updatedTranscriptionTargets =
-                (prefs[IMAGE_TRANSCRIPTION_ENABLED_MODELS] ?: emptySet())
-                    .replaceModelReference(oldModelId, newModelId)
-            prefs[IMAGE_TRANSCRIPTION_ENABLED_MODELS] = updatedTranscriptionTargets
-            prefs[SUBAGENT_ENABLED_MODELS]?.let {
-                prefs[SUBAGENT_ENABLED_MODELS] = it.replaceModelReference(oldModelId, newModelId)
-            }
-
-            fun replaceNullableReference(key: androidx.datastore.preferences.core.Preferences.Key<String>) {
-                when (
-                    val updated = prefs[key].replaceModelReference(
-                        oldModelId,
-                        newModelId,
-                    )
-                ) {
-                    null -> prefs.remove(key)
-                    else -> prefs[key] = updated
-                }
-            }
-
-            replaceNullableReference(TITLE_GENERATION_MODEL)
-            replaceNullableReference(IMAGE_TRANSCRIPTION_MODEL)
-            replaceNullableReference(IMAGE_GEN_MODEL)
-            replaceNullableReference(CONTEXT_COMPACT_MODEL)
-            replaceNullableReference(SUBAGENT_RECOMMENDED_MODEL)
+            prefs.replaceModelDependents(oldModelId, newModelId)
         }
     }
 
@@ -414,25 +365,6 @@ internal class SettingsModelPreferenceStore(
                 prefs[MODEL_PROVIDER_NAMES_JSON] ?: "{}",
             )
             prefs[MODEL_PROVIDER_NAMES_JSON] = json.encodeToString(current + values)
-        }
-    }
-
-    /**
-     * Merges the currently configured Local-provider aliases without touching any other alias.
-     * Deleting a local model has its own explicit key-removal path; startup synchronization must
-     * not reinterpret an absent/stale local configuration as authorization to erase durable
-     * alias data. The read and write occur in one DataStore transaction so this cannot overwrite
-     * a concurrent custom-provider identity migration with a stale whole-map snapshot.
-     */
-    suspend fun synchronizeLocalModelAliases(localAliases: Map<String, String>) {
-        val localPrefix = "${Constants.PROVIDER_LOCAL}:"
-        val normalized = localAliases
-            .filterKeys { it.startsWith(localPrefix) }
-            .mapValues { (_, alias) -> alias.trim() }
-        dataStore.edit { prefs ->
-            val aliases = prefs.mutableModelAliasesOrNull() ?: return@edit
-            aliases.putAll(normalized)
-            prefs[MODEL_ALIASES_JSON] = json.encodeToString(aliases)
         }
     }
 
@@ -630,27 +562,6 @@ internal class SettingsModelPreferenceStore(
         }
     }
 
-    suspend fun saveLocalChatModels(models: List<LocalChatModelConfig>) {
-        dataStore.edit { prefs ->
-            val previous = json.decodeFromString<List<LocalChatModelConfig>>(
-                prefs[LOCAL_CHAT_MODELS_JSON] ?: "[]",
-            )
-            val visibility = json.decodeFromString<MutableMap<String, Boolean>>(
-                prefs[MODEL_PROVIDER_NAMES_JSON] ?: "{}",
-            )
-            val byId = models.associateBy(LocalChatModelConfig::id)
-            previous.forEach { old ->
-                val replacement = byId[old.id]
-                if (replacement?.modelId != old.modelId) {
-                    val oldModelId = "Local:${old.modelId}"
-                    val showProviderName = visibility.remove(oldModelId) ?: providerNameShownByDefault(oldModelId)
-                    if (replacement != null) visibility["Local:${replacement.modelId}"] = showProviderName
-                }
-            }
-            prefs[LOCAL_CHAT_MODELS_JSON] = json.encodeToString(models)
-            prefs[MODEL_PROVIDER_NAMES_JSON] = json.encodeToString(visibility)
-        }
-    }
     suspend fun saveCustomProviders(providers: List<CustomProviderConfig>) {
         val normalized = CustomProviderIdentityPolicy.normalize(
             providers,

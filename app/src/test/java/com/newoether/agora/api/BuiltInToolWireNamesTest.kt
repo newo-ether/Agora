@@ -7,7 +7,7 @@ import com.newoether.agora.api.local.LocalProvider
 import com.newoether.agora.api.ollama.OllamaProvider
 import com.newoether.agora.api.openai.CustomOpenAiProvider
 import com.newoether.agora.api.util.prepareMessages
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.LocalModelSettings
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.Participant
@@ -109,7 +109,7 @@ class BuiltInToolWireNamesTest {
             ProviderRequestInput(messages, "fixed")
         })
         val resolved = config.resolveRequest(history)
-        val provider = LocalProvider(mockk<Context>(), mockk<SettingsRepository>())
+        val provider = LocalProvider(mockk<Context>(), mockk<LocalModelSettings>())
         val method = LocalProvider::class.java.getDeclaredMethod(
             "buildTemplateMessages", List::class.java, String::class.java, MutableList::class.java,
         ).apply { isAccessible = true }

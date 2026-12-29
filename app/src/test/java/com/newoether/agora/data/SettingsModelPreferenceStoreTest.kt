@@ -243,13 +243,16 @@ class SettingsModelPreferenceStoreTest {
 
     @Test
     fun localModelIdentityChangesCarryVisibilityAndDeletionRestoresNewModelDefault() = runTest {
-        val store = SettingsModelPreferenceStore(InMemoryPreferencesDataStore(), testJson)
+        val dataStore = InMemoryPreferencesDataStore()
+        val store = SettingsModelPreferenceStore(dataStore, testJson)
+        val local = LocalModelCatalog(dataStore, testJson) { error("no files") }
         val model = LocalChatModelConfig(id = "device-model", modelId = "old", alias = "Local alias")
-        store.saveLocalChatModels(listOf(model))
+        local.add(model)
         store.saveModelProviderNames(mapOf("Local:old" to false, "OpenAI:keep" to false))
-        store.saveLocalChatModels(listOf(model.copy(modelId = "new")))
+        val new = model.copy(modelId = "new")
+        local.update(model, new)
         assertEquals(mapOf("Local:new" to false, "OpenAI:keep" to false), store.modelProviderNames.first())
-        store.saveLocalChatModels(emptyList())
+        local.remove(new)
         assertEquals(mapOf("OpenAI:keep" to false), store.modelProviderNames.first())
     }
 
@@ -459,7 +462,9 @@ class SettingsModelPreferenceStoreTest {
             ),
         )
 
-        store.synchronizeLocalModelAliases(mapOf("Local:new" to "New local alias"))
+        val local = LocalModelCatalog(dataStore, testJson) { error("no files") }
+        local.add(LocalChatModelConfig(modelId = "new", alias = "New local alias"))
+        local.reconcile()
 
         assertEquals(
             mapOf(
@@ -524,7 +529,9 @@ class SettingsModelPreferenceStoreTest {
             )
             store.addCustomModel("$providerId:model", "My alias")
 
-            store.synchronizeLocalModelAliases(mapOf("Local:device" to "On device"))
+            val local = LocalModelCatalog(dataStore, testJson) { error("no files") }
+            local.add(LocalChatModelConfig(modelId = "device", alias = "On device"))
+            local.reconcile()
             store.normalizeCustomProviderIdentities()
             store.saveCustomProviders(
                 listOf(CustomProviderConfig(name = "Renamed relay", id = providerId)),

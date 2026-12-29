@@ -100,7 +100,7 @@ class GenerationRequestBuilder(
         markStage("validate-provider")
         if (selectedProvider == Constants.PROVIDER_LOCAL) {
             val localModelId = target.modelId.substringAfter("${Constants.PROVIDER_LOCAL}:")
-            val localConfig = settings.localChatModels.value.find { it.modelId == localModelId }
+            val localConfig = settings.localModels.models.value.find { it.modelId == localModelId }
             if (localConfig == null || !java.io.File(localConfig.localFilePath).exists()) {
                 report(validationContext.getString(R.string.local_model_not_found))
                 return null
@@ -186,7 +186,7 @@ class GenerationRequestBuilder(
             webSearchEnabled = if (settings.webSearch.webSearchEnabled.state.value) (overrides.webSearchEnabled ?: true) else false,
             shellEnabled = if (settings.tools.shellEnabled.state.value) (overrides.shellEnabled ?: true) else false,
             lowContextModeEnabled =
-                overrides.lowContextModeEnabled ?: settings.localLowContextModeEnabled.value,
+                overrides.lowContextModeEnabled ?: settings.localModels.lowContextMode.state.value,
             disabledToolGroups = overrides.disabledToolGroups,
         )
     }

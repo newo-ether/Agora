@@ -3,7 +3,10 @@ package com.newoether.agora.ui.settings
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.newoether.agora.data.LocalChatModelConfig
+import com.newoether.agora.data.LocalModelResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -34,6 +37,32 @@ internal class LocalChatModelImports(
     @Synchronized
     fun transfer(vararg paths: String) {
         paths.forEach { owned.remove(File(it)) }
+    }
+
+    /**
+     * Reserve just this draft's copies before the first suspension. Disposal may run while
+     * storage is busy. Finish an accepted save, then either hand off the files or return them
+     * to the still-open draft. Existing files were never owned by this editor.
+     */
+    suspend fun commit(
+        config: LocalChatModelConfig,
+        save: suspend () -> LocalModelResult,
+    ): LocalModelResult {
+        currentCoroutineContext().ensureActive()
+        val reserved = synchronized(this) {
+            if (!active) return LocalModelResult.STALE
+            setOf(File(config.localFilePath), File(config.mmprojPath)).filter { owned.remove(it) }
+        }
+        return withContext(NonCancellable) {
+            var committed = false
+            try {
+                save().also { committed = it == LocalModelResult.SAVED }
+            } finally {
+                if (!committed) synchronized(this@LocalChatModelImports) {
+                    if (active) owned += reserved else reserved.forEach(delete)
+                }
+            }
+        }
     }
 
     @Synchronized

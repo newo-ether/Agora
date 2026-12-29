@@ -164,8 +164,6 @@ class ChatViewModel(
         resumeAutomationScheduling = taskManager::refreshSchedulingAfterImport,
     )
 
-    /** Local (on-device) chat-model configuration CRUD. */
-    val modelManager = ModelManager(settings, viewModelScope)
     internal val customModelConfiguration = CustomModelConfigurationController(
         providers = settings.providerEditor,
         conversations = convRepo,
@@ -189,10 +187,6 @@ class ChatViewModel(
         scope = viewModelScope,
         apply = com.newoether.agora.api.HttpClient::setProxy,
     )
-    private val localModelCatalogSynchronizer = LocalModelCatalogSynchronizer(
-        settings = settings,
-        scope = viewModelScope,
-    )
     private val startupMaintenance by lazy {
         StartupMaintenanceCoordinator(
             settings = settings,
@@ -211,7 +205,7 @@ class ChatViewModel(
             startProcessServices()
             proxySettingsSynchronizer.start()
             startupMaintenance.start()
-            localModelCatalogSynchronizer.start()
+            settings.localModels.catalog.reconcile()
         }
     }
 

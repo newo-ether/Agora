@@ -6,7 +6,7 @@ import com.newoether.agora.api.ChatTemplateMessage
 import com.newoether.agora.api.util.ImageWireTestRunner
 import com.newoether.agora.api.util.projectAssistantImagesToLatestUserMessage
 import com.newoether.agora.api.util.projectToolResultImagesToUserMessage
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.LocalModelSettings
 import com.newoether.agora.model.AttachmentItem
 import com.newoether.agora.model.AttachmentMeta
 import com.newoether.agora.model.ChatMessage
@@ -171,7 +171,7 @@ class LocalProviderImageRequestTest {
     )
 
     private fun build(messages: List<ChatMessage>, paths: MutableList<String>): List<ChatTemplateMessage> {
-        val provider = LocalProvider(mockk<Context>(), mockk<SettingsRepository>())
+        val provider = LocalProvider(mockk<Context>(), mockk<LocalModelSettings>())
         val method = LocalProvider::class.java.getDeclaredMethod(
             "buildTemplateMessages", List::class.java, String::class.java, MutableList::class.java,
         ).apply { isAccessible = true }

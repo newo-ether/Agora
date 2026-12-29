@@ -37,10 +37,10 @@ internal data class AttachmentPolicy(
     fun forModel(settings: SettingsRepository, model: String): AttachmentPolicy {
         val id = ModelId.parse(model)
         if (id.providerName != Constants.PROVIDER_LOCAL) return copy(modelId = model)
-        val local = settings.localChatModels.value.firstOrNull { it.modelId == id.modelName }
+        val local = settings.localModels.models.value.firstOrNull { it.modelId == id.modelName }
         return copy(
             modelId = model,
-            tools = id.modelName !in settings.localToolIncapableModels.value,
+            tools = id.modelName !in settings.localModels.toolIncapableModels.value,
             vision = local == null || local.mmprojPath.isNotBlank(),
         )
     }
@@ -77,7 +77,7 @@ internal fun ChatViewModel.activeAttachmentPolicy() = AttachmentPolicy(
 internal fun ChatViewModel.attachmentPolicyFlow() =
     combine(
         settings.attachmentModes, settings.tools.sandboxEnabled.state, currentActiveModel,
-        settings.localToolIncapableModels, settings.localChatModels,
+        settings.localModels.toolIncapableModels, settings.localModels.models,
     ) { _, _, _, _, _ -> Unit }.combine(sandboxManager?.isInstallingRootfs ?: flowOf(false)) { _, _ ->
         activeAttachmentPolicy()
     }.flowOn(kotlinx.coroutines.Dispatchers.IO).distinctUntilChanged()

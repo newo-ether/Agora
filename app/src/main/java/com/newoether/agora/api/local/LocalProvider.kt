@@ -9,7 +9,7 @@ import com.newoether.agora.api.util.readableImageArtifactFile
 import android.content.Context
 import com.newoether.agora.R
 import com.newoether.agora.util.DebugLog
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.LocalModelSettings
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.ThinkingResolution
 import com.newoether.agora.model.ThinkingProviderFamily
@@ -20,7 +20,6 @@ import com.newoether.agora.model.TokenUsage
 import com.newoether.agora.util.Constants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
@@ -50,9 +49,9 @@ private fun localGenerationFailure(
     },
 )
 
-class LocalProvider(
+class LocalProvider internal constructor(
     private val context: Context,
-    private val settings: SettingsRepository
+    private val settings: LocalModelSettings
 ) : LlmProvider {
 
     companion object {
@@ -71,7 +70,7 @@ class LocalProvider(
         messages: List<ChatMessage>,
         config: ProviderConfig
     ): Flow<StreamEvent> = flow {
-        val chatModels = settings.localChatModels.first()
+        val chatModels = settings.models.value
         val modelConfig = chatModels.find { it.modelId == config.modelId }
         if (modelConfig == null) {
             emit(StreamEvent.Error(GenerationError.LocalModel("Local model not found: ${config.modelId}")))
@@ -83,8 +82,8 @@ class LocalProvider(
         val executed = LocalModelRuntime.runChat(
             modelPath = modelConfig.localFilePath,
             nCtx = modelConfig.nCtx,
-            nThreads = settings.localInferenceThreads.first(),
-            kvCacheType = settings.localKvCacheType.first(),
+            nThreads = settings.inferenceThreads.state.value,
+            kvCacheType = settings.kvCacheType.state.value,
         ) { engine, nativeCancel ->
 
         // Build template messages, collecting images per-message with <__media__> markers
@@ -168,7 +167,7 @@ class LocalProvider(
             // express them should still answer a plain chat instead of failing every message (#218).
             // The model is remembered so the composer greys its tool switches from now on.
             DebugLog.w(TAG, "Chat template of ${config.modelId} cannot express tools; answering without them")
-            settings.markLocalToolIncapableTemplate(config.modelId)
+            settings.markToolIncapable(modelConfig)
             template = engine.applyTemplate(
                 messages = templateMessages,
                 tools = emptyList(),
@@ -462,7 +461,7 @@ class LocalProvider(
         baseUrl: String?,
         userCa: com.newoether.agora.api.ProviderUserCa?,
     ): List<String> {
-        return settings.localChatModels.first().map { it.modelId }
+        return settings.models.value.map { it.modelId }
     }
 
 }

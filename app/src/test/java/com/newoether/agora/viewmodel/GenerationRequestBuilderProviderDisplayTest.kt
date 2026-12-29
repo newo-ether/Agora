@@ -378,7 +378,7 @@ class GenerationRequestBuilderProviderDisplayTest {
         every { settings.tools.shellEnabled.state } returns MutableStateFlow(true)
         every { settings.tools.askUserEnabled.state } returns MutableStateFlow(true)
         every { settings.tools.askUserTimeoutMinutes.state } returns MutableStateFlow(5)
-        every { settings.localLowContextModeEnabled } returns MutableStateFlow(true)
+        every { settings.localModels.lowContextMode.state } returns MutableStateFlow(true)
         val builder = GenerationRequestBuilder(
             settings = settings,
             convRepo = mockk<ConversationRepository>(),

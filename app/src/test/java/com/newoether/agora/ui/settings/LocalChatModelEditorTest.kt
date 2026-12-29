@@ -1,6 +1,10 @@
 package com.newoether.agora.ui.settings
 
 import com.newoether.agora.data.LocalChatModelConfig
+import com.newoether.agora.data.LocalModelResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,6 +23,43 @@ class LocalChatModelEditorTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
 
     private val valid = LocalChatModelDraft(modelId = "model-1.0_q4", modelPath = "/model.gguf")
+
+    @Test fun disposalDuringSaveReleasesOnlyRejectedDrafts() = runTest {
+        for (result in listOf(LocalModelResult.SAVED, LocalModelResult.FAILED)) {
+            val file = temporaryFolder.newFile()
+            val imports = LocalChatModelImports()
+            imports.accept(file)
+            val gated = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val write = async {
+                imports.commit(valid.copy(modelPath = file.path).toConfig(null)) {
+                    gated.complete(Unit)
+                    release.await()
+                    result
+                }
+            }
+            gated.await()
+            imports.close()
+            write.cancel()
+            assertTrue(file.exists())
+            release.complete(Unit)
+            write.join()
+            assertEquals(result == LocalModelResult.SAVED, file.exists())
+        }
+    }
+
+    @Test fun rejectedSaveKeepsOpenDraftForRetry() = runTest {
+        val file = temporaryFolder.newFile()
+        val imports = LocalChatModelImports()
+        imports.accept(file)
+        val model = valid.copy(modelPath = file.path).toConfig(null)
+        assertEquals(LocalModelResult.DUPLICATE, imports.commit(model) { LocalModelResult.DUPLICATE })
+        assertTrue(file.exists())
+        assertEquals(LocalModelResult.SAVED, imports.commit(model) { LocalModelResult.SAVED })
+        imports.close()
+        assertTrue(file.exists())
+        assertEquals(LocalModelResult.STALE, imports.commit(model) { error("no save after disposal") })
+    }
 
     @Test
     fun `new defaults fit context without changing serialized legacy defaults`() {

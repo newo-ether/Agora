@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.LocalChatModelConfig
+import com.newoether.agora.data.LocalModelResult
+import kotlinx.coroutines.launch
 import com.newoether.agora.util.Constants
 import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.ui.components.AgoraDropdownMenu
@@ -81,13 +83,15 @@ private fun LocalProviderSettingsList(
     onAddModel: () -> Unit,
     onEditModel: (LocalChatModelConfig) -> Unit,
 ) {
-    val localChatModels by viewModel.settings.localChatModels.collectAsState()
+    val scope = rememberCoroutineScope()
+    val saveFailed = stringResource(R.string.provider_save_failed)
+    val localChatModels by viewModel.settings.localModels.models.collectAsState()
     val localModelIdleRetentionMinutes by
-        viewModel.settings.localModelIdleRetentionMinutes.collectAsState()
+        viewModel.settings.localModels.idleRetention.state.collectAsState()
     val localLowContextModeEnabled by
-        viewModel.settings.localLowContextModeEnabled.collectAsState()
-    val localInferenceThreads by viewModel.settings.localInferenceThreads.collectAsState()
-    val localKvCacheType by viewModel.settings.localKvCacheType.collectAsState()
+        viewModel.settings.localModels.lowContextMode.state.collectAsState()
+    val localInferenceThreads by viewModel.settings.localModels.inferenceThreads.state.collectAsState()
+    val localKvCacheType by viewModel.settings.localModels.kvCacheType.state.collectAsState()
     val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
 
     var showDeleteModelConfirm by remember { mutableStateOf<LocalChatModelConfig?>(null) }
@@ -196,7 +200,7 @@ private fun LocalProviderSettingsList(
                                 modifier = Modifier.toggleable(
                                     value = localLowContextModeEnabled,
                                     onValueChange =
-                                        viewModel.settings::setLocalLowContextModeEnabled,
+                                        { viewModel.settings.localModels.lowContextMode.set(it) },
                                 ),
                                 headlineContent = {
                                     Text(stringResource(R.string.low_context_mode))
@@ -223,19 +227,19 @@ private fun LocalProviderSettingsList(
                             LocalModelIdleRetentionSlider(
                                 value = localModelIdleRetentionMinutes,
                                 onValueChange =
-                                    viewModel.settings::setLocalModelIdleRetentionMinutes,
+                                    { viewModel.settings.localModels.idleRetention.set(it) },
                             )
                         },
                         {
                             LocalInferenceThreadsSlider(
                                 value = localInferenceThreads,
-                                onValueChange = viewModel.settings::setLocalInferenceThreads,
+                                onValueChange = { viewModel.settings.localModels.inferenceThreads.set(it) },
                             )
                         },
                         {
                             LocalKvCacheTypeItem(
                                 value = localKvCacheType,
-                                onValueChange = viewModel.settings::setLocalKvCacheType,
+                                onValueChange = { viewModel.settings.localModels.kvCacheType.set(it) },
                             )
                         },
                     ),
@@ -245,6 +249,26 @@ private fun LocalProviderSettingsList(
     }
 
     showDeleteModelConfirm?.let { model ->
-        AlertDialog(containerColor = MaterialTheme.colorScheme.surfaceContainer, onDismissRequest = { showDeleteModelConfirm = null }, title = { Text(stringResource(R.string.local_chat_delete_title), fontWeight = FontWeight.Bold) }, text = { Text(stringResource(R.string.local_chat_delete_text, model.alias)) }, confirmButton = { TextButton(onClick = { viewModel.modelManager.deleteLocalChatModel(model.id); showDeleteModelConfirm = null }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.delete)) } }, dismissButton = { TextButton(onClick = { showDeleteModelConfirm = null }) { Text(stringResource(R.string.cancel)) } })
+        AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            onDismissRequest = { showDeleteModelConfirm = null },
+            title = { Text(stringResource(R.string.local_chat_delete_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.local_chat_delete_text, model.alias)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteModelConfirm = null
+                        scope.launch {
+                            val result = viewModel.settings.localModels.catalog.remove(model)
+                            if (result != LocalModelResult.SAVED) viewModel.emitSnackbar(saveFailed)
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteModelConfirm = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }

@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import com.newoether.agora.ui.icons.LocalModelIcon
 import androidx.compose.material.icons.rounded.Tag
-import androidx.compose.material.icons.rounded.Label
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Tune
@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.LocalChatModelConfig
+import com.newoether.agora.data.LocalModelResult
 import com.newoether.agora.ui.components.rememberUnsavedChangesBack
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.viewmodel.ChatViewModel
@@ -58,7 +59,8 @@ internal fun LocalChatModelEditor(
     var error by remember { mutableStateOf<LocalChatModelDraftError?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val busy = pickingProjector != null || importingProjector != null
+    var saving by remember(initial?.id) { mutableStateOf(false) }
+    val busy = saving || pickingProjector != null || importingProjector != null
 
     DisposableEffect(imports) {
         onDispose {
@@ -113,35 +115,35 @@ internal fun LocalChatModelEditor(
         if (!closed && projector != null && uri != null) importFile(uri, projector)
     }
     fun pick(projector: Boolean) {
-        if (closed || pickingProjector != null || importingProjector != null) return
+        if (closed || busy) return
         pickingProjector = projector
         picker.launch(arrayOf("*/*"))
     }
 
     fun save() {
-        if (closed || pickingProjector != null || importingProjector != null) return
+        if (closed || busy) return
         error = draft.validate { id ->
-            viewModel.modelManager.isLocalModelIdTaken(id, excludeId = initial?.id)
+            viewModel.settings.localModels.idTaken(id, excludeId = initial?.id)
         }
         if (error != null) return
         val config = draft.toConfig(initial)
-        if (initial == null) {
-            viewModel.modelManager.addLocalChatModel(config)
-        } else {
-            viewModel.modelManager.updateLocalChatModel(
-                uuid = initial.id,
-                newModelId = config.modelId,
-                newAlias = config.alias,
-                nCtx = config.nCtx,
-                temperature = config.temperature,
-                topP = config.topP,
-                maxTokens = config.maxTokens,
-                mmprojPath = config.mmprojPath,
-            )
+        val catalog = viewModel.settings.localModels.catalog
+        saving = true
+        scope.launch {
+            try {
+                val result = imports.commit(config) {
+                    if (initial == null) catalog.add(config) else catalog.update(initial, config)
+                }
+                if (closed) return@launch
+                when (result) {
+                    LocalModelResult.SAVED -> leave()
+                    LocalModelResult.DUPLICATE -> error = LocalChatModelDraftError.ID_TAKEN
+                    else -> viewModel.emitSnackbar(context.getString(R.string.provider_save_failed))
+                }
+            } finally {
+                if (!closed) saving = false
+            }
         }
-        // ModelManager now owns these paths; disposal must never unlink a saved model.
-        imports.transfer(config.localFilePath, config.mmprojPath)
-        leave()
     }
 
     val errorText = error?.let { stringResource(it.messageResource()) }
@@ -151,6 +153,7 @@ internal fun LocalChatModelEditor(
         LocalChatModelDraftError.ID_TAKEN,
     )
     fun update(next: LocalChatModelDraft) {
+        if (saving || closed) return
         draft = next
         error = null
     }
@@ -210,7 +213,7 @@ internal fun LocalChatModelEditor(
                         }
                     }
                     add {
-                        SettingsIconContent(icon = Icons.Rounded.Label) {
+                        SettingsIconContent(icon = Icons.AutoMirrored.Rounded.Label) {
                             McpLabeledField(
                                 label = stringResource(R.string.model_alias_label),
                                 value = draft.alias,

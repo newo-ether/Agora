@@ -120,7 +120,7 @@ fun ChatApp(
     val generationSnapshot by viewModel.generationSnapshot.collectAsState()
     val selectedConversationGenerationSnapshot by viewModel.selectedConversationGenerationSnapshot.collectAsState()
     val selectedModel by viewModel.currentActiveModel.collectAsState()
-    val localToolIncapableModels by viewModel.settings.localToolIncapableModels.collectAsState()
+    val localToolIncapableModels by viewModel.settings.localModels.toolIncapableModels.collectAsState()
     // A local model whose template dropped tools gets its composer tool switches greyed (#218).
     val selectedModelToolIncapable = remember(selectedModel, localToolIncapableModels) {
         val parsed = com.newoether.agora.model.ModelId.parse(selectedModel)

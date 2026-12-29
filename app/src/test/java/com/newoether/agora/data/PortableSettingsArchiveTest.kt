@@ -3,7 +3,6 @@ package com.newoether.agora.data
 import com.newoether.agora.readLocaleStringResourceSources
 import java.io.File
 import com.newoether.agora.util.SecretCrypto
-import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -55,7 +54,7 @@ class PortableSettingsArchiveTest {
             manager.automation.saveSubagentToolsEnabled(true)
             manager.tools.saveAccessSkills(true)
             manager.mcp.saveMcpToolsEnabled(true)
-            manager.modelPreferenceStore.saveLocalLowContextModeEnabled(true)
+            manager.localInferenceStore.saveLocalLowContextModeEnabled(true)
             val conversationSettings = mapOf("conversation" to ConversationSettings(shellEnabled = false))
             manager.conversations.applyImport(conversationSettings, replace = true)
             val reopened = SettingsManager(context)
@@ -109,7 +108,7 @@ class PortableSettingsArchiveTest {
             assertFalse(manager.automation.subagentToolsEnabled.first())
             assertFalse(manager.tools.accessSkills.first())
             assertFalse(manager.mcp.mcpToolsEnabled.first())
-            assertTrue(manager.modelPreferenceStore.localLowContextModeEnabled.first())
+            assertTrue(manager.localInferenceStore.localLowContextModeEnabled.first())
             assertEquals(conversationSettings, manager.conversations.values.first())
             PortableSettingsArchive.restoreFromJsonObject(permissions, manager, true, false, null) { it }
             val restored = SettingsManager(context)
@@ -122,7 +121,7 @@ class PortableSettingsArchiveTest {
             assertTrue(restored.automation.subagentToolsEnabled.first())
             assertTrue(restored.tools.accessSkills.first())
             assertTrue(restored.mcp.mcpToolsEnabled.first())
-            assertTrue(restored.modelPreferenceStore.localLowContextModeEnabled.first())
+            assertTrue(restored.localInferenceStore.localLowContextModeEnabled.first())
             assertEquals(conversationSettings, restored.conversations.values.first())
         } finally {
             unmockkObject(SecretCrypto)
@@ -224,7 +223,7 @@ class PortableSettingsArchiveTest {
             assertEquals("1h", manager.modelPreferenceStore.anthropicCacheTtl.first())
             manager.modelPreferenceStore.saveAnthropicCacheEnabled(false)
             manager.modelPreferenceStore.saveAnthropicCacheTtl("5m")
-            manager.modelPreferenceStore.saveLocalLowContextModeEnabled(true)
+            manager.localInferenceStore.saveLocalLowContextModeEnabled(true)
             manager.modelPreferenceStore.saveCustomProviders(listOf(CustomProviderConfig(
                 name = "Relay", protocol = CustomEndpointProtocol.ANTHROPIC,
                 anthropicCacheEnabled = false, anthropicCacheTtl = "5m",
@@ -242,7 +241,7 @@ class PortableSettingsArchiveTest {
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, true, false, null) { it }
             assertTrue(manager.modelPreferenceStore.anthropicCacheEnabled.first())
             assertEquals("1h", manager.modelPreferenceStore.anthropicCacheTtl.first())
-            assertTrue(manager.modelPreferenceStore.localLowContextModeEnabled.first())
+            assertTrue(manager.localInferenceStore.localLowContextModeEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(cacheArchive, manager, true, false, null) { it }
             val reopened = SettingsManager(context)
             assertFalse(reopened.modelPreferenceStore.anthropicCacheEnabled.first())
@@ -275,7 +274,6 @@ class PortableSettingsArchiveTest {
         every { manager.appearance.customFontName } returns flowOf("")
         val models = mockk<SettingsModelPreferenceStore>(relaxed = true)
         every { manager.modelPreferenceStore } returns models
-        every { models.customProviders } returns flowOf(emptyList())
         for (field in listOf("anthropicCacheTtl", "anthropicCacheEnabled")) {
             for (invalid in listOf(JsonNull, JsonObject(emptyMap()), JsonArray(emptyList()), JsonPrimitive(7), JsonPrimitive("invalid"))) {
                 val record = JsonObject(mapOf("name" to JsonPrimitive("Relay"), field to invalid))
@@ -293,41 +291,33 @@ class PortableSettingsArchiveTest {
         coVerify(exactly = 0) { manager.resetPortableSettingsForImport() }
         coVerify(exactly = 0) { models.saveAnthropicCacheEnabled(any()) }
         coVerify(exactly = 0) { models.saveAnthropicCacheTtl(any()) }
-        coVerify(exactly = 0) { models.saveCustomProviders(any()) }
+        coVerify(exactly = 0) { manager.providerCatalog.archive.restore(any(), any(), any(), any()) }
     }
     @Test
     fun providerNamePreferencesRestoreWithIdentityRemappingAndAbsencePreservation() = runTest {
         val providerId = "custom-provider-00000000-0000-4000-8000-000000000001"
-        val manager = mockk<SettingsManager>(relaxed = true)
-        every { manager.shellDeviceStore.shellDevices } returns flowOf(emptyList())
-        every { manager.mcp.mcpServers } returns flowOf(emptyList())
-        every { manager.search.embeddingModels } returns flowOf(emptyList())
-        every { manager.search.activeEmbeddingModelId } returns flowOf("")
-        every { manager.appearance.customFontPath } returns flowOf("")
-        every { manager.appearance.customFontName } returns flowOf("")
-        val models = mockk<SettingsModelPreferenceStore>(relaxed = true)
-        every { manager.modelPreferenceStore } returns models
-        every { models.customProviders } returns flowOf(listOf(CustomProviderConfig("Relay", id = providerId)))
-        val writes = mutableListOf<Pair<Map<String, Boolean>, Boolean>>()
-        coEvery { models.saveModelProviderNames(any(), any()) } answers {
-            writes += firstArg<Map<String, Boolean>>() to secondArg<Boolean>()
+        withFileSettings { manager, _ ->
+            val models = manager.modelPreferenceStore
+            val initial = Json.parseToJsonElement(
+                """{"customProviders":[{"name":"Relay","id":"$providerId"}]}""",
+            ) as JsonObject
+            PortableSettingsArchive.restoreFromJsonObject(initial, manager, false, false, null) { it }
+            val archive = Json.parseToJsonElement(
+                """{"customProviders":[{"name":"Relay"}],"modelProviderNames":{"Relay:a":false,"OpenAI:b":true},"modelContextWindows":{"Relay:a":100001}}""",
+            ) as JsonObject
+            PortableSettingsArchive.restoreFromJsonObject(archive, manager, false, false, null) { it }
+            assertEquals(mapOf("$providerId:a" to false, "OpenAI:b" to true), models.modelProviderNames.first())
+            assertEquals(mapOf("$providerId:a" to 100_001), models.modelContextWindows.first())
+            PortableSettingsArchive.restoreFromJsonObject(archive, manager, true, false, null) { it }
+            val restoredId = manager.providerCatalog.read().custom.single().providerId
+            val expected = mapOf("$restoredId:a" to false, "OpenAI:b" to true)
+            assertEquals(expected, models.modelProviderNames.first())
+            val empty = JsonObject(emptyMap())
+            PortableSettingsArchive.restoreFromJsonObject(empty, manager, false, false, null) { it }
+            assertEquals(expected, models.modelProviderNames.first())
+            PortableSettingsArchive.restoreFromJsonObject(empty, manager, true, false, null) { it }
+            assertTrue(models.modelProviderNames.first().isEmpty())
         }
-        val archive = Json.parseToJsonElement(
-            """{"customProviders":[{"name":"Relay"}],"modelProviderNames":{"Relay:a":false,"OpenAI:b":true},"modelContextWindows":{"Relay:a":100001}}""",
-        ) as kotlinx.serialization.json.JsonObject
-        PortableSettingsArchive.restoreFromJsonObject(archive, manager, false, false, null) { it }
-        assertEquals(listOf(mapOf("$providerId:a" to false, "OpenAI:b" to true) to false), writes)
-        coVerify(exactly = 1) { models.saveModelContextWindows(mapOf("$providerId:a" to 100_001), false) }
-        PortableSettingsArchive.restoreFromJsonObject(archive, manager, true, false, null) { it }
-        assertEquals(true, writes.last().second)
-        assertEquals(false, writes.last().first.entries.single { it.key.endsWith(":a") }.value)
-        assertEquals(true, writes.last().first["OpenAI:b"])
-        val empty = kotlinx.serialization.json.JsonObject(emptyMap())
-        PortableSettingsArchive.restoreFromJsonObject(empty, manager, false, false, null) { it }
-        assertEquals(2, writes.size)
-        PortableSettingsArchive.restoreFromJsonObject(empty, manager, true, false, null) { it }
-        assertEquals(2, writes.size)
-        coVerify(exactly = 2) { manager.resetPortableSettingsForImport() }
         val root = locateDirectory("app/src/main/java", "src/main/java")
         val export = File(root, "com/newoether/agora/data/PortableSettingsArchive.kt").readText()
         val storage = File(root, "com/newoether/agora/data/SettingsManager.kt").readText() +

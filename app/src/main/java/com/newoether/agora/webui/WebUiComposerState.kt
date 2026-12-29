@@ -54,7 +54,7 @@ internal fun webComposerControls(
         googleSearchEnabled = settings.generation.googleSearchEnabled.value, thinkingEnabled = settings.generation.thinkingEnabled.state.value,
         thinkingLevel = settings.generation.thinkingLevel.state.value, thinkingBudgetEnabled = settings.generation.thinkingBudgetEnabled.state.value,
         thinkingBudgetTokens = settings.generation.thinkingBudgetTokens.state.value, webSearchEnabled = settings.webSearch.webSearchEnabled.state.value,
-        shellEnabled = settings.tools.shellEnabled.state.value, lowContextModeEnabled = settings.localLowContextModeEnabled.value,
+        shellEnabled = settings.tools.shellEnabled.state.value, lowContextModeEnabled = settings.localModels.lowContextMode.state.value,
         openAiServiceTierEnabled = settings.generation.openAiServiceTierEnabled.state.value, openAiServiceTier = settings.generation.openAiServiceTier.state.value,
     ),
     provider,

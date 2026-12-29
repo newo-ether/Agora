@@ -48,9 +48,20 @@ Chat and Embedding are different identities even when their canonical model path
 sampling values such as temperature, top P, frequency/presence penalties, and maximum output tokens
 do not construct the native context and therefore do not change identity.
 
-New Local Chat model records created through Settings or onboarding default to `nCtx=16384` and
-`maxTokens=1024`. Existing records are not migrated: the serialized `LocalChatModelConfig` fallback
+New Local Chat model records created through Settings or onboarding use the same draft defaults of
+`nCtx=8192`, `maxTokens=4096`, temperature 1.0 and top P 0.95 (10bedf27c). Existing records are not migrated: the serialized `LocalChatModelConfig` fallback
 for a missing legacy `nCtx` remains 2048, and an explicitly stored context size remains unchanged.
+
+Only LocalModelCatalog can add, replace or remove a chat model. The editor submits the full
+record it opened. A later edit or deletion wins over stale UI. Catalog IDs, aliases, provider
+visibility, affected selections and the local record change in a single preferences edit.
+Startup rebuilds derived IDs from durable records inside that edit. A missing local row during
+startup does not authorize deletion of an alias or file.
+
+Settings and welcome share the GGUF validator, draft defaults and copy ownership. Saving reserves
+the new copies before storage can suspend. A rejected save returns them to a live editor or
+discards them after disposal. An accepted save retires replaced files only after persistence
+and only for generated app-private paths unused by other chat or embedding records.
 
 A task requesting the current identity reuses its resident model. Reused Chat identity also retains
 the native context's proven text KV prefix. Reused Embedding identity clears per-input context memory

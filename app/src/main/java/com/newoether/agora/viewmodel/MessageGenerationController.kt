@@ -504,7 +504,7 @@ internal class MessageGenerationController(
             val providerName = requestBuilder.awaitConfiguredProvider(modelId, report) ?: return null
             if (providerName == Constants.PROVIDER_LOCAL) {
                 val localModelId = modelId.substringAfter("${Constants.PROVIDER_LOCAL}:")
-                val config = settings.localChatModels.value.find { it.modelId == localModelId }
+                val config = settings.localModels.models.value.find { it.modelId == localModelId }
                 if (config == null || !java.io.File(config.localFilePath).exists()) {
                     report(application.getString(R.string.local_model_not_found))
                     return null

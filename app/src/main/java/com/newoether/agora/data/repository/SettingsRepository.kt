@@ -2,11 +2,6 @@ package com.newoether.agora.data.repository
 
 import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.CustomProviderIdentityMigration
-import com.newoether.agora.data.DEFAULT_LOCAL_INFERENCE_THREADS
-import com.newoether.agora.data.DEFAULT_LOCAL_KV_CACHE_TYPE
-import com.newoether.agora.data.DEFAULT_LOCAL_LOW_CONTEXT_MODE_ENABLED
-import com.newoether.agora.data.DEFAULT_LOCAL_MODEL_IDLE_RETENTION_MINUTES
-import com.newoether.agora.data.LocalChatModelConfig
 import com.newoether.agora.data.ModelContextEdit
 import com.newoether.agora.data.PredefinedVariables
 import com.newoether.agora.data.PromptTemplateItem
@@ -93,17 +88,8 @@ class SettingsRepository(
     val codeBlockFontSizeSp: StateFlow<Int> = codeBlockFontSizeSpFlow()
     val sidebarWidthDp: StateFlow<Int> = sidebarWidthDpFlow()
     internal val notifications = NotificationSettings(settingsManager, scope, publication)
-    val localChatModels: StateFlow<List<LocalChatModelConfig>> = publication.hot(modelPreferences.localChatModels, emptyList())
-    val localModelIdleRetentionMinutes: StateFlow<Int> = publication.hot(modelPreferences.localModelIdleRetentionMinutes, DEFAULT_LOCAL_MODEL_IDLE_RETENTION_MINUTES)
-    val localLowContextModeEnabled: StateFlow<Boolean> = publication.hot(modelPreferences.localLowContextModeEnabled, DEFAULT_LOCAL_LOW_CONTEXT_MODE_ENABLED)
-    val localInferenceThreads: StateFlow<Int> = publication.hot(settingsManager.localInferenceStore.inferenceThreads, DEFAULT_LOCAL_INFERENCE_THREADS)
-    val localKvCacheType: StateFlow<String> = publication.hot(settingsManager.localInferenceStore.kvCacheType, DEFAULT_LOCAL_KV_CACHE_TYPE)
-    val localToolIncapableModels: StateFlow<Set<String>> = publication.hot(modelPreferences.localToolIncapableModels, emptySet())
+    internal val localModels = LocalModelSettings(settingsManager.localInferenceStore, publication, scope)
 
-    /** Called by the local provider when a template silently drops offered tools. */
-    fun markLocalToolIncapableTemplate(modelId: String) =
-        scope.launch { modelPreferences.markLocalToolIncapable(modelId) }
-    // ── Auto Backup ───────────────────────────────────────────
     private val backup = settingsManager.backupPreferenceStore
     val autoBackupEnabled = publication.hot(backup.autoBackupEnabled, true)
     val autoBackupPeriodHours = publication.hot(backup.autoBackupPeriodHours, SettingsBackupPreferenceStore.DEFAULT_PERIOD_HOURS)
@@ -227,21 +213,6 @@ class SettingsRepository(
     internal suspend fun clearLegacyCustomProviderNames(
         completed: List<CustomProviderIdentityMigration>,
     ) = settingsManager.modelPreferenceStore.clearLegacyCustomProviderNames(completed)
-
-    suspend fun saveAvailableModels(provider: String, models: List<String>) = modelPreferences.saveAvailableModels(provider, models)
-    suspend fun updateStoredModelAlias(modelId: String, alias: String) =
-        modelPreferences.updateModelAlias(modelId, alias)
-    suspend fun synchronizeLocalModelAliases(aliases: Map<String, String>) =
-        modelPreferences.synchronizeLocalModelAliases(aliases)
-    suspend fun saveLocalChatModels(models: List<LocalChatModelConfig>) = modelPreferences.saveLocalChatModels(models)
-    fun setLocalModelIdleRetentionMinutes(minutes: Int) = scope.launch {
-        modelPreferences.saveLocalModelIdleRetentionMinutes(minutes)
-    }
-    fun setLocalLowContextModeEnabled(enabled: Boolean) = scope.launch {
-        modelPreferences.saveLocalLowContextModeEnabled(enabled)
-    }
-    fun setLocalInferenceThreads(threads: Int) = scope.launch { settingsManager.localInferenceStore.saveInferenceThreads(threads) }
-    fun setLocalKvCacheType(type: String) = scope.launch { settingsManager.localInferenceStore.saveKvCacheType(type) }
 
     val phoneUseStore = settingsManager.phoneUse
     val phoneUse = publication.hot(phoneUseStore.values, com.newoether.agora.phone.PhoneUseSettings())

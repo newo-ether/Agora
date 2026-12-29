@@ -176,7 +176,7 @@ class AppContainer(
                 conversationRepository.touchConversationData(conversationId)
             },
         ).also {
-            LocalModelRuntime.bindIdleRetention(it.localModelIdleRetentionMinutes, appScope)
+            LocalModelRuntime.bindIdleRetention(it.localModels.idleRetention.state, appScope)
         }
     }
     val conversationSettingsTransfers: ConversationSettingsTransferCoordinator by lazy {
@@ -217,7 +217,7 @@ class AppContainer(
     // lifecycle. [providerRegistry] holds the live provider map the
     // generation pipeline reads and runs the long-lived credential/model sync jobs.
 
-    val localProvider: LocalProvider by lazy { LocalProvider(appContext, settingsRepository) }
+    val localProvider: LocalProvider by lazy { LocalProvider(appContext, settingsRepository.localModels) }
 
     /** Account sign-ins backing account-based providers. */
     val chatGptAccount: com.newoether.agora.auth.ChatGptAccount by lazy {

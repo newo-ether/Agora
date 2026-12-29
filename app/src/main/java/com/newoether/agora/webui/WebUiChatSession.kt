@@ -172,8 +172,8 @@ internal class WebUiChatSession(
         settings.conversationSettings, newChatSettings, settings.generation.codeExecutionEnabled, settings.generation.googleSearchEnabled,
         settings.generation.thinkingEnabled.state, settings.generation.thinkingLevel.state, settings.generation.thinkingBudgetEnabled.state, settings.generation.thinkingBudgetTokens.state,
         settings.generation.openAiServiceTierEnabled.state, settings.generation.openAiServiceTier.state, settings.providers.defaults,
-        settings.webSearch.webSearchEnabled.state, settings.tools.shellEnabled.state, settings.localLowContextModeEnabled, settings.generation.maxContextWindow.state,
-        settings.providers.customProviders, settings.tools.sandboxEnabled.state, settings.modelContextWindows, settings.localChatModels,
+        settings.webSearch.webSearchEnabled.state, settings.tools.shellEnabled.state, settings.localModels.lowContextMode.state, settings.generation.maxContextWindow.state,
+        settings.providers.customProviders, settings.tools.sandboxEnabled.state, settings.modelContextWindows, settings.localModels.models,
         settings.generation.defaultTemperature.state, settings.generation.defaultMaxTokens.state, settings.generation.defaultTopP.state,
         settings.generation.defaultFrequencyPenalty.state, settings.generation.defaultPresencePenalty.state,
         settings.compaction.contextCompactModel.state, settings.compaction.contextCompactPrompt.state, settings.compaction.contextCompactRetainCount.state,
@@ -254,8 +254,8 @@ internal class WebUiChatSession(
         val runtime = owner.takeUnless { it == NEW_CHAT_WORKSPACE_ID }?.let(registry::getOrCreate)
         combine(draft, state, editRevision, actionId, choice) { _, _, _, _, _ -> Unit }
             .combine(if (attachmentPolicy == null) flowOf(Unit) else combine(
-                settings.attachmentModes, settings.tools.sandboxEnabled.state, settings.localChatModels,
-                settings.localToolIncapableModels,
+                settings.attachmentModes, settings.tools.sandboxEnabled.state, settings.localModels.models,
+                settings.localModels.toolIncapableModels,
             ) { _, _, _, _ -> Unit }) { _, _ -> Unit }
             .combine(modelLabels) { _, _ -> Unit }
             .combine(peerDraft?.state ?: flowOf(null)) { _, _ -> Unit }

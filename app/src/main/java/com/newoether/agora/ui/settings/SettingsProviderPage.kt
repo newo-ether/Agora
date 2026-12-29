@@ -197,7 +197,7 @@ private fun ProviderListPage(
     val credentials = connections.credentials
     val providerBaseUrls = connections.urls
     val customProviders = connections.custom
-    val localChatModels by viewModel.settings.localChatModels.collectAsState()
+    val localChatModels by viewModel.settings.localModels.models.collectAsState()
     val trustCertificates by remember(viewModel.settings) {
         viewModel.settings.trustUserCertificates
     }.collectAsState(false)

@@ -21,7 +21,7 @@ class SettingsManager(internal val context: Context) {
     internal val systemPromptStore = SettingsSystemPromptStore(context.dataStore, json)
     internal val shellDeviceStore = SettingsShellDeviceStore(context.dataStore, json)
     internal val attachmentStore = SettingsAttachmentStore(context.dataStore)
-    internal val localInferenceStore = SettingsLocalInferenceStore(context.dataStore)
+    internal val localInferenceStore = SettingsLocalInferenceStore(context.dataStore, json) { context.filesDir }
     internal val providerListStore = ProviderListStore(context.dataStore, json)
     internal val providerCatalog = ProviderCatalogStore(context.dataStore, json)
     internal val providerEditorStore = ProviderEditorStore(context.dataStore, json, providerListStore)

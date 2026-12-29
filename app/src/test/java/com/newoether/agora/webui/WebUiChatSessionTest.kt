@@ -649,7 +649,7 @@ class WebUiChatSessionTest {
         every { settings.selectedModel } returns MutableStateFlow(model)
         every { settings.enabledModels } returns MutableStateFlow(setOf(model))
         val lowContext = MutableStateFlow(false)
-        every { settings.localLowContextModeEnabled } returns lowContext
+        every { settings.localModels.lowContextMode.state } returns lowContext
         every { settings.systemPrompts } returns MutableStateFlow(listOf(com.newoether.agora.data.SystemPromptEntry(id = "prompt", title = "Prompt")))
         session.start()
         withTimeout(TIMEOUT_MS) { session.composerState.first { it.modelValid && it.controls?.showLowContextMode == true } }

@@ -32,7 +32,7 @@ internal fun effectiveConversationControls(
     val globalThinkingBudgetEnabled by viewModel.settings.generation.thinkingBudgetEnabled.state.collectAsState()
     val globalThinkingBudgetTokens by viewModel.settings.generation.thinkingBudgetTokens.state.collectAsState()
     val globalLocalLowContextModeEnabled by
-        viewModel.settings.localLowContextModeEnabled.collectAsState()
+        viewModel.settings.localModels.lowContextMode.state.collectAsState()
     val defaults by viewModel.settings.providers.defaults.collectAsState()
     val globalWebSearch by viewModel.settings.webSearch.webSearchEnabled.state.collectAsState()
     val globalShell by viewModel.settings.tools.shellEnabled.state.collectAsState()
@@ -58,6 +58,6 @@ internal fun effectiveConversationControls(
 internal fun SettingsRepository.modelContextDefault(modelId: String): Int {
     val global by generation.maxContextWindow.state.collectAsState()
     val overrides by modelContextWindows.collectAsState()
-    val local by localChatModels.collectAsState()
+    val local by localModels.models.collectAsState()
     return ModelContextDefaults.resolve(modelId, overrides, global, local)
 }

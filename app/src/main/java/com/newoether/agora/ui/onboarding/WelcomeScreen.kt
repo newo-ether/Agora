@@ -86,7 +86,10 @@ import com.newoether.agora.data.WelcomeSave
 import com.newoether.agora.data.welcome
 import com.newoether.agora.data.CustomEndpointProtocol
 import com.newoether.agora.data.CustomProviderConfig
-import com.newoether.agora.data.LocalChatModelConfig
+import com.newoether.agora.data.LocalModelResult
+import com.newoether.agora.ui.settings.LocalChatModelDraft
+import com.newoether.agora.ui.settings.LocalChatModelImports
+import com.newoether.agora.ui.settings.importLocalChatGguf
 import com.newoether.agora.data.modelAliasDisplayName
 import com.newoether.agora.ui.components.TypewriterMode
 import com.newoether.agora.ui.components.TypewriterText
@@ -97,12 +100,9 @@ import com.newoether.agora.viewmodel.ChatViewModel
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.UUID
 
 data class WelcomePage(
     val title: String,
@@ -157,7 +157,7 @@ fun WelcomeScreen(
     val autoBackupEnabled by viewModel.settings.autoBackupEnabled.collectAsState()
     val availableModels by viewModel.settings.availableModels.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
-    val localChatModels by viewModel.settings.localChatModels.collectAsState()
+    val localChatModels by viewModel.settings.localModels.models.collectAsState()
     val existingApiKeys = connections.credentials.keys
     val existingProviderUrls = connections.urls
 
@@ -184,66 +184,25 @@ fun WelcomeScreen(
             isImportingGGUF = true
             scope.launch {
                 try {
-                    val imported = withContext(Dispatchers.IO) {
-                        val dest = File(context.filesDir, "chat_model_${UUID.randomUUID()}.gguf")
-                        try {
-                            val aliasName =
-                                com.newoether.agora.util.FileValidator.resolveFileName(context, uri)
-                                    ?.let {
-                                        if (
-                                            it.substringAfterLast('.', "")
-                                                .equals("gguf", ignoreCase = true)
-                                        ) {
-                                            it.substringBeforeLast('.')
-                                        } else {
-                                            it
-                                        }
-                                    }
-                                    ?.trim()
-                                    ?.ifBlank { null }
-                                    ?: dest.nameWithoutExtension
-                            val copied = context.contentResolver.openInputStream(uri)?.use { input ->
-                                dest.outputStream().use { output -> input.copyTo(output) }
-                                true
-                            } == true
-                            if (!copied) {
-                                dest.delete()
-                                return@withContext null
-                            }
-                            val magic = ByteArray(4)
-                            val bytesRead = dest.inputStream().use { it.read(magic) }
-                            val valid = bytesRead == magic.size &&
-                                magic[0] == 'G'.code.toByte() &&
-                                magic[1] == 'G'.code.toByte() &&
-                                magic[2] == 'U'.code.toByte() &&
-                                magic[3] == 'F'.code.toByte()
-                            if (valid) {
-                                Triple(dest.nameWithoutExtension, aliasName, dest.absolutePath)
-                            } else {
-                                dest.delete()
-                                null
-                            }
-                        } catch (error: Exception) {
-                            dest.delete()
-                            throw error
+                    LocalChatModelImports().use { imports ->
+                        val imported = importLocalChatGguf(context, uri, projector = false, imports = imports)
+                        if (imported == null) {
+                            showGgufError = true
+                            return@launch
+                        }
+                        val id = File(imported.path).nameWithoutExtension
+                        val name = imported.displayName
+                        val alias = if (name.endsWith(".gguf", ignoreCase = true)) name.dropLast(5) else name
+                        val model = LocalChatModelDraft(
+                            modelId = id, alias = alias.trim().ifBlank { id }, modelPath = imported.path,
+                        ).toConfig(null)
+                        val result = imports.commit(model) { viewModel.settings.localModels.catalog.add(model) }
+                        if (result != LocalModelResult.SAVED) {
+                            viewModel.emitSnackbar(context.getString(R.string.provider_save_failed))
                         }
                     }
-                    if (imported == null) {
-                        showGgufError = true
-                    } else {
-                        val (modelId, aliasName, path) = imported
-                        viewModel.modelManager.addLocalChatModel(
-                            LocalChatModelConfig(
-                                modelId = modelId,
-                                alias = aliasName,
-                                localFilePath = path,
-                                nCtx = 8192,
-                                temperature = 1.0f,
-                                topP = 0.95f,
-                                maxTokens = 4096,
-                            )
-                        )
-                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     showGgufError = true
                 } finally {
