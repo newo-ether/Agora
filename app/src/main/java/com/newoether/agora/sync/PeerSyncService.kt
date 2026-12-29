@@ -13,7 +13,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,7 +93,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
     val desktopAddress: String? get() = profile?.host
     val phoneTag: String? get() = profile?.keys?.id?.hex()?.take(8)?.uppercase()
     private var job: Job? = null
-    private var socket: Socket? = null
+    private val connection = PeerConnection()
     private var version = 0L
 
     init {
@@ -177,7 +176,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
             if (current == null) {
                 try {
                     val invite = Invitation.parse(checkNotNull(invitation))
-                    val enrolled = open(generation) { raw ->
+                    val enrolled = connection.open(125000L) { raw ->
                         PeerTransport.enroll(raw, invite) { code ->
                             publish(generation, PeerSyncState(true, false, "Verify code", code))
                         }
@@ -212,7 +211,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
             var backoff = 2000L
             while (isActive) {
                 try {
-                    val complete = open(generation) { raw -> exchange(raw, active, inventory, generation) }
+                    val complete = connection.open(120000L) { raw -> exchange(raw, active, inventory, generation) }
                     publish(generation, PeerSyncState(true, true, if (complete) "Synced" else "Some chats pending"))
                     backoff = 2000L
                     progress.waitForChanges()
@@ -225,26 +224,6 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                     progress.waitForRetry(backoff + kotlin.random.Random.nextLong(500L))
                     backoff = minOf(backoff * 2, 30000L)
                 }
-            }
-        }
-    }
-
-    private suspend fun <T> open(generation: Long, work: suspend (Socket) -> T): T {
-        val raw = Socket()
-        return raw.use {
-            synchronized(this) {
-                check(generation == version)
-                socket = raw
-            }
-            val timeout = scope.launch(Dispatchers.IO) {
-                delay(if (profile == null) 125000L else 120000L)
-                raw.close()
-            }
-            try {
-                work(raw)
-            } finally {
-                timeout.cancel()
-                synchronized(this) { if (socket === raw) socket = null }
             }
         }
     }
@@ -305,7 +284,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
             }
             val allowed: suspend (String) -> Boolean = { root ->
                 currentCoroutineContext().ensureActive()
-                lifecycle.canSyncRoot(pair, root) && store.isShared(pair, root)
+                store.isShared(pair, root)
             }
             val sent = protocol.sendRoots(pending.keys, { root ->
                 store.exportRoot(pair, root, allowPendingMedia = true) { failures[root] = it }
@@ -348,8 +327,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
         progress.network("Paused")
         job?.cancel()
         job = null
-        runCatching { socket?.close() }
-        socket = null
+        connection.close()
         pauseGeneration++
         setting.edit().putBoolean("enabled", false).putLong("pauseGeneration", pauseGeneration).apply()
         mutableState.value = PeerSyncState(false, profile != null, if (profile != null) "Paused" else "Off")
@@ -368,11 +346,14 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
         scope.launch(Dispatchers.IO) {
             try {
                 previous?.join()
+                connection.awaitClosed()
                 grants.withLock {
                     if (old != null) {
                         libraries.forget(old.pair)
                         store.forget(old.pair, clearLocalTrash = true)
-                        pruneIncoming(File(incoming, old.pair))
+                        val directory = File(incoming, old.pair)
+                        pruneIncoming(directory)
+                        pruneIncoming(File(directory, "answers"))
                     } else store.forgetLostIdentity()
                     file.delete()
                     check(!file.baseFile.exists())

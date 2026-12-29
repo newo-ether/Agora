@@ -65,17 +65,23 @@ class RoomSyncStoreTest {
             repeat(2) {
                 assertEquals(root, life.setChatSync(pair, x, false))
                 assertNull(a.exportRoot(pair, root))
+                assertFalse(a.isShared(pair, root))
                 assertEquals(root, life.setChatSync(pair, x, true))
+                assertTrue(a.isShared(pair, root))
                 b.apply(pair, a.export(pair).single())
             }
             a.unshare(pair, x)
             assertTrue(a.shared(pair).isEmpty())
             val next = life.setChatSync(pair, x, true)
             assertNotEquals(root, next)
+            assertFalse(a.isShared(pair, root))
+            assertTrue(a.isShared(pair, next))
             val once = a.export(pair).single()
             a.unshare(pair, x)
             val later = a.share(pair, x)
             val incoming = a.export(pair).single()
+            assertFalse(a.isShared(pair, next))
+            assertTrue(a.isShared(pair, later))
             PeerLifecycle(right).setChatSync(pair, y, false)
             assertFalse(b.canReceiveFull(pair, later))
             assertTrue(runCatching { b.apply(pair, incoming) }.isFailure)
@@ -96,6 +102,28 @@ class RoomSyncStoreTest {
             assertEquals(listOf(y), right.chatDao().getAllConversationIds().toList())
             assertEquals(first.messages.map { it.id }.toSet(), a.export(pair).single().messages.map { it.id }.toSet())
         } }
+    }
+
+    @Test fun chunkAuthorizationRequiresOneBoundPairAndTheCurrentLifecycleMode() = runBlocking {
+        database().use { db ->
+            val store = RoomSyncStore(db)
+            assertFalse(store.isShared(pair, root))
+            assertTrue(store.canReceiveFull(pair, root))
+            store.apply(pair, history().copy(full = true))
+            val dao = db.syncHistoryDao()
+            val state = requireNotNull(dao.state(root))
+            for (mode in listOf("active", "paused", "empty", "reopening", "removed", "trash", "recovery", "purged")) {
+                dao.saveState(state.copy(mode = mode))
+                assertEquals(mode, mode in listOf("active", "reopening"), store.isShared(pair, root))
+                assertFalse(store.isShared(other, root))
+            }
+            dao.saveState(state.copy(pair = other))
+            assertFalse(store.isShared(pair, root))
+            assertFalse(store.isShared(other, root))
+            dao.clearState(root)
+            assertTrue(store.isShared(pair, root))
+            assertFalse(store.isShared(other, root))
+        }
     }
 
     @Test fun pairAgainRecognizesOldCopyEvenOnReplay() = runBlocking {

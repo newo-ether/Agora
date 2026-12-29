@@ -85,6 +85,10 @@ internal class PeerProtocol(
             val scopeId = hash(pack(scopeRecord))
             val edit = profile.record(3, root, scopeId, empty, 3, pack(listOf(hash(payload), payload.size)))
             val id = hash(pack(edit))
+            if (!allowed(key)) {
+                complete = false
+                continue
+            }
             output.packet(listOf(5, 1, root, listOf(scopeId)))
             output.packet(listOf(5, 3, root, listOf(id)))
             var response = input.packet()
@@ -116,6 +120,10 @@ internal class PeerProtocol(
             }
             expect(fields(response, 2)[0], 7)
             expect(profile.read(fields(response[1], 2)), listOf(5, local, id, 1))
+            if (!allowed(key)) {
+                complete = false
+                continue
+            }
             journal.confirm(checkpoint, id)
             if (offer != null && chat.blobs.all { it.path.isNotEmpty() }) acknowledged[key] = hash(payload).hex()
             progress(key, "Synced")
@@ -188,7 +196,9 @@ internal class PeerProtocol(
                 expect(edit, listOf(3, root, scopeId, empty, 3, body))
                 val data = media.receiveTree(id, body)
                 try {
-                    if (!confirmedEcho(key, id, data) && !media.receiveChanges(root, id, data, apply)) {
+                    if (!confirmedEcho(key, id, data) &&
+                        !media.receiveChanges(root, id, data, apply) { canReceiveFull(key) }
+                    ) {
                         progress(key, "Missing attachment")
                         output.packet(listOf(9, 3, id))
                         complete = false
@@ -207,8 +217,10 @@ internal class PeerProtocol(
                     complete = false
                     continue
                 }
-                applied[key] = id.hex()
             }
+            // An ACK or a remembered edit cannot stand in for a live root grant.
+            requirePeerAccess { canReceiveFull(key) }
+            applied[key] = id.hex()
             output.packet(listOf(7, profile.record(5, remote, id, 1)))
             progress(key, "Received")
         }

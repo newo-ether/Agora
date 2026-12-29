@@ -10,7 +10,8 @@ import com.newoether.agora.model.sync.SyncBlob
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -44,13 +45,20 @@ internal class AnswerTransfers(
         }
     }
 
-    data class Pending(
+    class Pending(
         val owner: AnswerBinding, val kind: Int, val slot: String,
-        val done: CompletableDeferred<File?> = CompletableDeferred(),
-    )
+    ) {
+        val done = CompletableDeferred<File?>()
+        var waiters = 0
+    }
 
-    private val requests = ConcurrentHashMap<String, Pending>()
-    fun page() = requests.values.toList().sortedByDescending { it.kind }.take(8)
+    private data class Request(val pair: String, val owner: AnswerBinding, val slot: String)
+
+    private val requests = mutableMapOf<Request, Pending>()
+    fun page() = synchronized(requests) {
+        requests.values.filterNot { it.done.isCompleted }.sortedByDescending { it.kind }.take(8)
+    }
+
     private val receipts = File(context.noBackupFilesDir, "answer-bindings")
     private val pictures = File(context.filesDir, "markdown-media")
     private val videos = File(context.cacheDir, "markdown-video")
@@ -114,11 +122,24 @@ internal class AnswerTransfers(
             val imported = owner.runId.startsWith("peer_")
             if (!imported && !fallback) return@withContext null
             if (imported && fallback && kind == PICTURE) return@withContext null // already attempted
-            if (requests.size >= 64 || !allowed(pair, owner)) return@withContext null
-            val key = "$id:$slot"
-            val item = requests.computeIfAbsent(key) { Pending(owner, kind, slot) }
-            try { withTimeoutOrNull(if (kind == VIDEO) 180000L else 24000L) { item.done.await() } }
-            finally { requests.remove(key, item) }
+            if (!allowed(pair, owner)) return@withContext null
+            val key = Request(pair, owner, slot)
+            val item = synchronized(requests) {
+                if (key !in requests && requests.size >= 64) return@withContext null
+                requests.getOrPut(key) { Pending(owner, kind, slot) }.also { it.waiters++ }
+            }
+            try {
+                withTimeoutOrNull(if (kind == VIDEO) 180000L else 24000L) { item.done.await() }
+            } finally {
+                synchronized(requests) {
+                    if (--item.waiters == 0) requests.remove(key, item)
+                }
+            }
+        }
+
+    suspend fun allowed(pair: String, item: Pending): Boolean =
+        allowed(pair, item.owner) && synchronized(requests) {
+            !item.done.isCompleted && requests[Request(pair, item.owner, item.slot)] === item
         }
 
     suspend fun allowed(pair: String, owner: AnswerBinding): Boolean =
@@ -158,27 +179,40 @@ internal class AnswerTransfers(
             historical ?: read(owner.localId, slot, kind, false) ?: return null
         }
         if (!safe(file, kind)) return null
+        return try {
+            owner to (measure(file, kind) ?: return null)
+        } catch (_: IOException) { null }
+    }
+
+    // Hash exactly the bytes that would become the display copy. A later second read
+    // could race replacement of the source after validation.
+    private suspend fun measure(file: File, kind: Int, copy: File? = null): SyncBlob? {
         val digest = MessageDigest.getInstance("SHA-256")
-        try {
-            file.inputStream().use { input ->
-                val buf = ByteArray(262144)
-                var total = 0L
+        var total = 0L
+        file.inputStream().use { input ->
+            copy?.outputStream().use { output ->
+                val buffer = ByteArray(262144)
                 while (true) {
-                    val count = input.read(buf)
+                    currentCoroutineContext().ensureActive()
+                    val count = input.read(buffer)
                     if (count < 0) break
                     total += count
                     if (total > limit(kind)) return null
-                    digest.update(buf, 0, count)
+                    digest.update(buffer, 0, count)
+                    output?.write(buffer, 0, count)
                 }
             }
-        } catch (_: IOException) { return null }
-        return owner to SyncBlob(digest.digest().hex(), file.length(), file.path)
+        }
+        if (total == 0L || total != file.length()) return null
+        return SyncBlob(digest.digest().hex(), total, file.path)
     }
 
     private fun target(kind: Int, digest: String) =
         File(if (kind == PICTURE) pictures else videos, "received-" + digest + if (kind == VIDEO) ".mp4" else ".img")
 
-    fun reuse(work: Pending, digest: String, length: Long): File? {
+    suspend fun reuse(
+        work: Pending, digest: String, length: Long, allowed: suspend () -> Boolean,
+    ): File? {
         val output = target(work.kind, digest)
         val file = if (safe(output, work.kind)) output else {
             val hint = store.recentMedia(work.owner.root, digest) ?: return null
@@ -187,24 +221,17 @@ internal class AnswerTransfers(
             source
         }
         if (file.length() != length) return null
-        val hash = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(262144)
-            while (true) {
-                val size = input.read(buffer)
-                if (size < 0) break
-                hash.update(buffer, 0, size)
-            }
-        }
-        if (hash.digest().hex() != digest) return null
-        if (output != file) {
-            // Keep display lifetime independent from the original attachment.
+        val tmp = if (output == file) null else {
             output.parentFile!!.mkdirs()
-            val tmp = File.createTempFile("reuse-", ".tmp", output.parentFile)
-            try {
-                file.copyTo(tmp, overwrite = true)
-                if (!tmp.renameTo(output)) return null
-            } finally { tmp.delete() }
+            File.createTempFile("reuse-", ".tmp", output.parentFile)
+        }
+        try {
+            val verified = measure(file, work.kind, tmp) ?: return null
+            if (verified.hash != digest || verified.size != length) return null
+            requirePeerAccess(allowed)
+            if (tmp != null && !tmp.renameTo(output)) return null
+        } finally {
+            tmp?.delete()
         }
         save(work.owner.localId, work.slot, work.kind, output, true)
         return output

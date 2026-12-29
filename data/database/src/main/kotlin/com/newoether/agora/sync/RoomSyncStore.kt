@@ -190,10 +190,7 @@ class RoomSyncStore(private val database: ChatDatabase, private val context: Con
     // Revalidate a single grant rather than loading every root before each file chunk.
     suspend fun isShared(pair: String, root: String): Boolean {
         require(validId(pair) && validId(root))
-        if (sync.state(root)?.mode == "empty") return false
-        if (!PeerLifecycle(database).canSyncRoot(pair, root)) return false
-        val grant = sync.binding(root) ?: return false
-        return grant.pair == pair && grant.conversationId != null
+        return sync.canSendRoot(pair, root)
     }
 
     suspend fun export(pair: String): List<SyncChat> {

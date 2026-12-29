@@ -197,6 +197,17 @@ interface SyncHistoryDao : SyncLifecycleDao {
     @Query("UPDATE sync_roots SET full = 1 WHERE pair = :pair AND conversationId IS NOT NULL AND full = 0")
     suspend fun includeSharedHistory(pair: String): Int
 
+    // Single authorization snapshot for outbound inventory and each media chunk.
+    // Legacy bindings may have no lifecycle row. Empty roots only accept inbound recovery.
+    @Query("""
+        SELECT EXISTS(
+            SELECT 1 FROM sync_roots r LEFT JOIN sync_lifecycle s ON s.root = r.root
+            WHERE r.root = :root AND r.pair = :pair AND r.conversationId IS NOT NULL
+                AND (s.root IS NULL OR (s.pair = :pair AND s.mode IN ('active', 'reopening')))
+        )
+    """)
+    suspend fun canSendRoot(pair: String, root: String): Boolean
+
     @Query("SELECT * FROM sync_roots WHERE root = :root")
     suspend fun binding(root: String): SyncRoot?
 

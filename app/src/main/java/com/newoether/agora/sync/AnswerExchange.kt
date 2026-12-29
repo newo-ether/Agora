@@ -21,7 +21,7 @@ internal class AnswerExchange(
             var result: File? = null
             try {
                 val owner = item.owner
-                if (!files.allowed(pair, owner)) continue
+                if (!files.allowed(pair, item)) continue
                 val request = listOf(30, owner.root.binary(), owner.wireId.binary(), item.kind, item.slot.binary())
                 output.packet(request)
                 val packet = input.packet()
@@ -34,16 +34,24 @@ internal class AnswerExchange(
                 val digest = bytes(content[2])
                 expect(content, listOf(31, hash(pack(request)), digest, length))
                 val edit = hash(pack(signed))
-                if (files.allowed(pair, owner)) result = files.reuse(item, digest.hex(), length)
-                if (result != null) {
+                val allowed: suspend () -> Boolean = { files.allowed(pair, item) }
+                requirePeerAccess(allowed)
+                val reused = files.reuse(item, digest.hex(), length, allowed)
+                if (reused != null) {
+                    requirePeerAccess(allowed)
+                    result = reused
                     output.packet(listOf(32, edit))
                     continue
                 }
                 val tree = SyncChat(owner.root, "", emptyList(), emptyList(), true, listOf(SyncBlob(digest.hex(), length, "")))
-                val file = media.fetchFiles(tree, edit, answers = true).blobs.single()
-                output.packet(listOf(32, edit))
-                if (files.allowed(pair, owner)) result = files.accept(item, file)
-                else File(file.path).delete()
+                val file = media.fetchFiles(tree, edit, answers = true, allowed).blobs.single()
+                try {
+                    requirePeerAccess(allowed)
+                    result = files.accept(item, file)
+                    output.packet(listOf(32, edit))
+                } finally {
+                    File(file.path).delete()
+                }
             } finally {
                 item.done.complete(result)
             }
