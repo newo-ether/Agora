@@ -1,7 +1,6 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.data.ProviderConnections
-import com.newoether.agora.data.repository.renameConfiguredProviderModelReferences
 
 import com.newoether.agora.api.DebugProvider
 import com.newoether.agora.api.LlmProvider
@@ -25,7 +24,8 @@ import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.CustomProviderIdentityPolicy
 import com.newoether.agora.data.CustomProviderNamePolicy
 import com.newoether.agora.data.canonicalCustomModelId
-import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.ProviderCatalogStore
+import com.newoether.agora.data.repository.ProviderStartup
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.util.Constants
 import kotlinx.coroutines.CancellationException
@@ -129,9 +129,10 @@ internal fun providerConfigurationIsValid(
  * credential reconciliation) and model discovery live in one cohesive place. Each published
  * map is complete. A generation holding a previous map can finish on that same revision.
  */
-class ProviderRegistry(
+class ProviderRegistry internal constructor(
     private val settings: SettingsRepository,
-    private val conversations: ConversationRepository,
+    private val startup: ProviderStartup,
+    private val catalog: ProviderCatalogStore,
     localProvider: LocalProvider,
     private val scope: CoroutineScope,
     appVersion: String = "?",
@@ -198,7 +199,7 @@ class ProviderRegistry(
 
     internal suspend fun capture(): ProviderDirectory {
         awaitInitialSync()
-        return directory(settings.providerCatalog.read())
+        return directory(catalog.read())
     }
 
     /** A single-provider refresh may overlap a full refresh. Only the newest attempt can publish. */
@@ -208,7 +209,6 @@ class ProviderRegistry(
         val ticket = Any()
         latest[name] = ticket
         try {
-            val catalog = settings.providerCatalog
             val connections = catalog.read()
             val endpoint = connections.endpoint(name)
             if (!endpoint.listed) return emptyList()
@@ -260,31 +260,7 @@ class ProviderRegistry(
         if (syncStarted) return
         syncStarted = true
         scope.launch {
-            val pending = settings.normalizeCustomProviderIdentities()
-            val migrationResults = pending.map { migration ->
-                migration to runCatching {
-                    conversations.renameConfiguredProviderModelReferences(
-                        migration.legacyReference,
-                        migration.providerId,
-                    )
-                }
-            }
-            settings.clearLegacyCustomProviderNames(
-                migrationResults.filter { (_, result) -> result.isSuccess }.map { it.first },
-            )
-            migrationResults.firstOrNull { (_, result) -> result.isFailure }
-                ?.second
-                ?.getOrThrow()
-            settings.awaitInitialLoad()
-            // Freeze the legacy-derived Provider list once, so later credential edits can no
-            // longer change which built-ins are listed.
-            // A failed write only defers this; the derived list stays readable.
-            try {
-                settings.materializeProviderList()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-            }
+            startup.prepare()
             settings.providers.customProviders.first { custom ->
                 custom.all { CustomProviderIdentityPolicy.isStableId(it.id) }
             }
@@ -322,7 +298,7 @@ class ProviderRegistry(
                 if (name !in connections.listed) continue
                 val account = state.instances[name] as? OAuthBackedProvider
                 try {
-                    settings.providerCatalog.publish(connections.endpoint(name), emptyList()) {
+                    catalog.publish(connections.endpoint(name), emptyList()) {
                         account?.loginCurrent != false && !state.isConfigured(name)
                     }
                 } catch (error: CancellationException) {

@@ -1,7 +1,6 @@
 package com.newoether.agora.data.repository
 
 import com.newoether.agora.data.ConversationSettings
-import com.newoether.agora.data.CustomProviderIdentityMigration
 import com.newoether.agora.data.SettingsBackupPreferenceStore
 import com.newoether.agora.data.SettingsManager
 import com.newoether.agora.data.generationRetries
@@ -20,7 +19,6 @@ class SettingsRepository(
     touchConversationData: suspend (String) -> Unit = {},
 ) {
     internal val publication = SettingsFlowPublication(scope)
-    internal val modelStore = settingsManager.modelPreferenceStore
 
     /** Workers must await publication before consulting settings on a cold start. */
     suspend fun awaitInitialLoad() {
@@ -42,10 +40,7 @@ class SettingsRepository(
     internal val providers = ProviderSettings(
         settingsManager.providerListStore, settingsManager.providerCatalog, publication, scope,
     )
-    suspend fun materializeProviderList() = settingsManager.providerListStore.materialize()
-    internal val providerCatalog = settingsManager.providerCatalog
-    internal val providerEditor = settingsManager.providerEditorStore
-    internal val models = ModelSettings(modelStore, providers, publication, scope)
+    internal val models = ModelSettings(settingsManager.modelPreferenceStore, providers, publication, scope)
     internal val prompts = SystemPromptSettings(settingsManager.systemPromptStore, publication, scope)
     val attachmentModes = publication.hot(settingsManager.attachmentStore.modes, com.newoether.agora.data.AttachmentModes())
     val webSearchApiKeys: StateFlow<Map<String, String>> = publication.hot(settingsManager.resolvedWebSearchKeys, emptyMap())
@@ -76,12 +71,6 @@ class SettingsRepository(
     fun setAttachmentMode(type: String, link: Boolean) = scope.launch { settingsManager.attachmentStore.save(type, link) }
 
     fun setSandboxSharedStorageEnabled(enabled: Boolean) = saveSharedStorageSetting(enabled)
-    internal suspend fun normalizeCustomProviderIdentities(): List<CustomProviderIdentityMigration> =
-        modelStore.normalizeCustomProviderIdentities()
-
-    internal suspend fun clearLegacyCustomProviderNames(
-        completed: List<CustomProviderIdentityMigration>,
-    ) = settingsManager.modelPreferenceStore.clearLegacyCustomProviderNames(completed)
 
     val phoneUseStore = settingsManager.phoneUse
     val phoneUse = publication.hot(phoneUseStore.values, com.newoether.agora.phone.PhoneUseSettings())

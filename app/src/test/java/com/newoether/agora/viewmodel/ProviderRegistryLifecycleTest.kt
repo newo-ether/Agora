@@ -9,6 +9,9 @@ import com.newoether.agora.api.local.LocalProvider
 import com.newoether.agora.util.Constants
 import com.newoether.agora.data.ProviderCredentials
 import com.newoether.agora.data.ProviderCatalogStore
+import com.newoether.agora.data.SettingsModelPreferenceStore
+import com.newoether.agora.data.ProviderListStore
+import com.newoether.agora.data.repository.ProviderStartup
 import com.newoether.agora.data.ProviderConnections
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.CustomProviderIdentityMigration
@@ -45,7 +48,7 @@ class ProviderRegistryLifecycleTest {
         val fixture = Fixture(this)
         val loadGate = CompletableDeferred<Unit>()
         val migration = CustomProviderIdentityMigration("Relay X", fixture.providerId)
-        coEvery { fixture.settings.normalizeCustomProviderIdentities() } answers {
+        coEvery { fixture.models.normalizeCustomProviderIdentities() } answers {
             fixture.events += "normalize"
             listOf(migration)
         }
@@ -54,7 +57,7 @@ class ProviderRegistryLifecycleTest {
         } answers {
             fixture.events += "migrate"
         }
-        coEvery { fixture.settings.clearLegacyCustomProviderNames(listOf(migration)) } answers {
+        coEvery { fixture.models.clearLegacyCustomProviderNames(listOf(migration)) } answers {
             fixture.events += "clear"
         }
         coEvery { fixture.settings.awaitInitialLoad() } coAnswers {
@@ -94,7 +97,7 @@ class ProviderRegistryLifecycleTest {
             fixture.events,
         )
         assertNotNull(fixture.registry.getInstanceOrNull("Relay X"))
-        coVerify(exactly = 1) { fixture.settings.normalizeCustomProviderIdentities() }
+        coVerify(exactly = 1) { fixture.models.normalizeCustomProviderIdentities() }
         fixture.close()
     }
 
@@ -104,14 +107,14 @@ class ProviderRegistryLifecycleTest {
         val first = CustomProviderIdentityMigration("Relay A", fixture.providerId)
         val second = CustomProviderIdentityMigration("Relay B", fixture.secondProviderId)
         var cleared = emptyList<CustomProviderIdentityMigration>()
-        coEvery { fixture.settings.normalizeCustomProviderIdentities() } returns listOf(first, second)
+        coEvery { fixture.models.normalizeCustomProviderIdentities() } returns listOf(first, second)
         coEvery {
             fixture.conversations.renameConfiguredProviderModelReferences("Relay A", fixture.providerId)
         } just Runs
         coEvery {
             fixture.conversations.renameConfiguredProviderModelReferences("Relay B", fixture.secondProviderId)
         } throws IllegalStateException("room migration failed")
-        coEvery { fixture.settings.clearLegacyCustomProviderNames(any()) } answers {
+        coEvery { fixture.models.clearLegacyCustomProviderNames(any()) } answers {
             cleared = firstArg()
         }
 
@@ -126,6 +129,36 @@ class ProviderRegistryLifecycleTest {
         assertFalse("base-urls" in fixture.events)
         assertTrue(fixture.uncaught.any { it.message == "room migration failed" })
         fixture.close()
+    }
+
+    @Test fun cancellationDuringMigrationStopsBeforeTheNextProviderOrMarkerCleanup() = runTest {
+        val f = Fixture(this, aliases = listOf("Relay A", "Relay B"))
+        val pending = listOf(
+            CustomProviderIdentityMigration("Relay A", f.providerId),
+            CustomProviderIdentityMigration("Relay B", f.secondProviderId),
+        )
+        val dao = mockk<com.newoether.agora.data.local.ChatDao>()
+        every { f.conversations.chatDao } returns dao
+        coEvery { f.models.normalizeCustomProviderIdentities() } returns pending
+        coEvery {
+            dao.renameConfiguredProviderModelReferences("Relay A", f.providerId)
+        } throws kotlinx.coroutines.CancellationException("owner ended")
+        coEvery {
+            dao.renameConfiguredProviderModelReferences("Relay B", f.secondProviderId)
+        } just Runs
+
+        try {
+            val result = async { runCatching { f.registry.awaitInitialSync() } }
+            runCurrent()
+            assertTrue(result.await().exceptionOrNull() is kotlinx.coroutines.CancellationException)
+            coVerify(exactly = 0) {
+                dao.renameConfiguredProviderModelReferences("Relay B", f.secondProviderId)
+                f.models.clearLegacyCustomProviderNames(any())
+                f.settings.awaitInitialLoad()
+            }
+        } finally {
+            f.close()
+        }
     }
 
     @Test fun alreadyCancelledRegistryNeverStrandsAStartupWaiter() = runTest {
@@ -197,6 +230,8 @@ class ProviderRegistryLifecycleTest {
         val uncaught = mutableListOf<Throwable>()
         val settings = mockk<SettingsRepository>()
         val conversations = mockk<ConversationRepository>()
+        val models = mockk<SettingsModelPreferenceStore>()
+        val list = mockk<ProviderListStore>()
         private val dispatcher = StandardTestDispatcher(testScope.testScheduler)
         private val scope = CoroutineScope(
             SupervisorJob() + dispatcher + CoroutineExceptionHandler { _, error -> uncaught += error },
@@ -218,7 +253,6 @@ class ProviderRegistryLifecycleTest {
         init {
             every { settings.providers.customProviders } returns customProviders
             val catalog = mockk<ProviderCatalogStore>()
-            every { settings.providerCatalog } returns catalog
             every { settings.providers.certificates } returns MutableStateFlow(emptyMap())
             val source = mockk<OAuthTokenSource>()
             val unbound = mockk<LlmProvider>(moreInterfaces = arrayOf(OAuthBackedProvider::class))
@@ -228,8 +262,8 @@ class ProviderRegistryLifecycleTest {
             every { source.login } returns login
             every { source.signedIn } returns true
             every { settings.application.developerOptionsEnabled.state } returns MutableStateFlow(false)
-            coEvery { settings.normalizeCustomProviderIdentities() } returns emptyList()
-            coEvery { settings.clearLegacyCustomProviderNames(any()) } just Runs
+            coEvery { models.normalizeCustomProviderIdentities() } returns emptyList()
+            coEvery { models.clearLegacyCustomProviderNames(any()) } just Runs
             coEvery { settings.awaitInitialLoad() } just Runs
             val connections = ProviderConnections(
                 customProviders.value, mapOf("Relay X" to "https://relay.invalid/v1", accountName to "https://other.invalid"),
@@ -245,10 +279,11 @@ class ProviderRegistryLifecycleTest {
                 events += "base-urls"
                 MutableStateFlow(connections)
             }
-            coEvery { settings.materializeProviderList() } just Runs
+            coEvery { list.materialize() } just Runs
             registry = ProviderRegistry(
                 settings = settings,
-                conversations = conversations,
+                startup = ProviderStartup(models, conversations, list, settings::awaitInitialLoad),
+                catalog = catalog,
                 localProvider = mockk<LocalProvider>(),
                 accountProviders = mapOf(accountName to unbound),
                 scope = scope,

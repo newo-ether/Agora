@@ -165,9 +165,9 @@ class ChatViewModel(
     )
 
     internal val customModelConfiguration = CustomModelConfigurationController(
-        providers = settings.providerEditor,
+        providers = settingsManager.providerEditorStore,
         conversations = convRepo,
-        models = settings.modelStore,
+        models = settingsManager.modelPreferenceStore,
         providerSettings = settings.providers,
         scope = viewModelScope,
         onModelReferenceReplaced = { oldModelId, newModelId ->
@@ -428,7 +428,7 @@ class ChatViewModel(
 
     private val providerModelSync = ProviderModelSyncController(
         providers = providerRegistry,
-        catalog = settings.providerCatalog,
+        catalog = settingsManager.providerCatalog,
         scope = viewModelScope,
     )
     private val providerModelSyncUi by lazy {

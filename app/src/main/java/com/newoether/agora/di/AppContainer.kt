@@ -252,7 +252,11 @@ class AppContainer(
     val providerRegistry: ProviderRegistry by lazy {
         ProviderRegistry(
             settingsRepository,
-            conversationRepository,
+            com.newoether.agora.data.repository.ProviderStartup(
+                settingsManager.modelPreferenceStore, conversationRepository,
+                settingsManager.providerListStore, settingsRepository::awaitInitialLoad,
+            ),
+            settingsManager.providerCatalog,
             localProvider,
             appScope,
             currentAppVersion(),
