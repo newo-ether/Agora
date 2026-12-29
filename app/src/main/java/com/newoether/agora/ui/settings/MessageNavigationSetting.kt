@@ -13,7 +13,7 @@ import com.newoether.agora.data.setMessageNavigation
 
 @Composable
 internal fun MessageNavigationSetting(settings: SettingsRepository) {
-    val enabled by settings.messageNavigation.collectAsState()
+    val enabled by settings.appearance.messageNavigation.collectAsState()
     SettingsItem(
         headlineContent = { Text(stringResource(R.string.message_navigation_rail)) },
         supportingContent = { Text(stringResource(R.string.message_navigation_rail_desc)) },

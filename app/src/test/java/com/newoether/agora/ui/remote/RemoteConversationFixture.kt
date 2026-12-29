@@ -45,16 +45,16 @@ internal abstract class RemoteConversationFixture {
         every { vm.branchSwitches } returns branches
         every { vm.animatedScrollRequest } returns scrolls.request
         every { vm.completeAnimatedScroll(any()) } answers { scrolls.complete(firstArg()) }
-        every { settings.blurEffectsEnabled } returns MutableStateFlow(false)
-        every { settings.amoledEnabled } returns MutableStateFlow(false)
-        every { settings.parseInlineDollarMath } returns MutableStateFlow(false)
-        every { settings.stickToBottom } returns MutableStateFlow(true)
-        every { settings.messageNavigation } returns MutableStateFlow(true)
-        every { settings.autoWrapCodeBlocks } returns MutableStateFlow(true)
-        every { settings.toolCallDisplayMode } returns MutableStateFlow(ToolCallDisplayModes.DEFAULT)
-        every { settings.thinkingSegmentDisplayMode } returns MutableStateFlow(ThinkingSegmentDisplayModes.DEFAULT)
-        every { settings.autoExpandActiveGroup } returns MutableStateFlow(true)
-        every { settings.subagentCapsuleDisplayMode } returns capsuleMode
+        every { settings.appearance.blurEffectsEnabled.state } returns MutableStateFlow(false)
+        every { settings.appearance.amoledEnabled.state } returns MutableStateFlow(false)
+        every { settings.appearance.parseInlineDollarMath.state } returns MutableStateFlow(false)
+        every { settings.appearance.stickToBottom.state } returns MutableStateFlow(true)
+        every { settings.appearance.messageNavigation } returns MutableStateFlow(true)
+        every { settings.appearance.autoWrapCodeBlocks.state } returns MutableStateFlow(true)
+        every { settings.appearance.toolCallDisplayMode.state } returns MutableStateFlow(ToolCallDisplayModes.DEFAULT)
+        every { settings.appearance.thinkingSegmentDisplayMode.state } returns MutableStateFlow(ThinkingSegmentDisplayModes.DEFAULT)
+        every { settings.appearance.autoExpandActiveGroup.state } returns MutableStateFlow(true)
+        every { settings.appearance.subagentCapsuleDisplayMode.state } returns capsuleMode
         compose.setContent {
             MaterialTheme {
                 androidx.compose.runtime.CompositionLocalProvider(LocalAgoraHaptics provides feedback) {

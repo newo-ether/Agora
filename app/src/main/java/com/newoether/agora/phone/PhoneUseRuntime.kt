@@ -115,7 +115,7 @@ internal class PhoneUseRuntime(
                     if (overlayEpoch != held.epoch) {
                         // Main-thread replacement is synchronous: an old exit never overlaps fresh windows.
                         if (overlayEpoch != null || exitingOverlay != null) clearResources(animate = false)
-                        val next = PhoneOverlay(context.withAppLocale(settings.appLanguage.value), this@PhoneUseRuntime, held.epoch)
+                        val next = PhoneOverlay(context.withAppLocale(settings.application.appLanguage.value), this@PhoneUseRuntime, held.epoch)
                         val phoneUse = settings.phoneUse.value
                         val inBackground = mode == "shizuku" && phoneUse.backgroundActive
                         try { next.show(mode, effectOnPhone = !inBackground) } catch (error: Exception) { next.remove(); throw error }
@@ -131,7 +131,7 @@ internal class PhoneUseRuntime(
                                 }
                             }
                             virtual = screen
-                            preview = PhoneBackgroundPreview(context.withAppLocale(settings.appLanguage.value), screen, this@PhoneUseRuntime)
+                            preview = PhoneBackgroundPreview(context.withAppLocale(settings.application.appLanguage.value), screen, this@PhoneUseRuntime)
                                 .also { it.show() }
                         }
                     }
@@ -150,7 +150,7 @@ internal class PhoneUseRuntime(
             }
         },
         approve = { identity, title ->
-            val res = context.appLanguageResources(settings.appLanguage.value)
+            val res = context.appLanguageResources(settings.application.appLanguage.value)
             val summary = if (title.isBlank()) res.getString(R.string.phone_claim_request_untitled)
                 else res.getString(R.string.phone_claim_request, title)
             confirmation.confirmPhone(res.getString(R.string.phone_title), summary, identity.conversationId)
@@ -183,7 +183,7 @@ internal class PhoneUseRuntime(
                 val state = registry.get(owner.conversationId) ?: throw PhoneFailure("stale_identity")
                 val activity = PhoneActionStatus.activity(
                     state.streamingMessage.value, owner.runId,
-                    context.appLanguageResources(settings.appLanguage.value), name,
+                    context.appLanguageResources(settings.application.appLanguage.value), name,
                 )
                     ?.takeIf { it.running }
                     ?: throw PhoneFailure("stale_identity")
@@ -214,12 +214,12 @@ internal class PhoneUseRuntime(
                     val (_, owner) = ownership ?: return@collectLatest
                     val state = registry.get(owner.conversationId) ?: return@collectLatest
                     // Notifications may contain old values; only live snapshots own the display.
-                    combine(state.streamingMessage, state.generating, settings.appLanguage) { _, _, _ -> Unit }.collect {
+                    combine(state.streamingMessage, state.generating, settings.application.appLanguage) { _, _, _ -> Unit }.collect {
                         if (syncActionStatus() == ownership) {
                             actionStatus.present(if (state.generating.value) {
                                 PhoneActionStatus.activity(
                                     state.streamingMessage.value, owner.runId,
-                                    context.appLanguageResources(settings.appLanguage.value),
+                                    context.appLanguageResources(settings.application.appLanguage.value),
                                 )
                             } else null)
                         }
@@ -317,7 +317,7 @@ internal class PhoneUseRuntime(
         val screen = virtual ?: return
         if (preview != null) return
         previewClosed.value = false
-        preview = PhoneBackgroundPreview(context.withAppLocale(settings.appLanguage.value), screen, this)
+        preview = PhoneBackgroundPreview(context.withAppLocale(settings.application.appLanguage.value), screen, this)
             .also { it.show() }
     }
 

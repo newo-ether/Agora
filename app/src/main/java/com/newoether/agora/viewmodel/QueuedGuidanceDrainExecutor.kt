@@ -279,7 +279,7 @@ internal class QueuedGuidanceDrainExecutor(
                                 }
                         }
                         try {
-                            settings.incrementMessagesSent()
+                            settings.application.incrementMessagesSent()
                         } catch (error: Exception) {
                             DebugLog.w(
                                 "MessageGenerationController",

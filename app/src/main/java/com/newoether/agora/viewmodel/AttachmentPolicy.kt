@@ -71,12 +71,12 @@ internal fun AttachmentPolicy.imageCost(item: SelectedAttachment?, count: Int): 
 }
 
 internal fun ChatViewModel.activeAttachmentPolicy() = AttachmentPolicy(
-    settings.attachmentModes.value, settings.sandboxEnabled.value, sandboxAttachmentReady,
+    settings.attachmentModes.value, settings.tools.sandboxEnabled.state.value, sandboxAttachmentReady,
 ).forModel(settings, currentActiveModel.value)
 
 internal fun ChatViewModel.attachmentPolicyFlow() =
     combine(
-        settings.attachmentModes, settings.sandboxEnabled, currentActiveModel,
+        settings.attachmentModes, settings.tools.sandboxEnabled.state, currentActiveModel,
         settings.localToolIncapableModels, settings.localChatModels,
     ) { _, _, _, _, _ -> Unit }.combine(sandboxManager?.isInstallingRootfs ?: flowOf(false)) { _, _ ->
         activeAttachmentPolicy()

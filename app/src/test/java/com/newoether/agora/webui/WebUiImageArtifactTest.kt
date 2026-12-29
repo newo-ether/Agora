@@ -325,7 +325,7 @@ class WebUiImageArtifactTest {
         val bytes = "private staged video".toByteArray()
         val scope = CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
         val settings = webUiChatSessionSettings().apply {
-            every { sandboxEnabled } returns MutableStateFlow(true)
+            every { tools.sandboxEnabled.state } returns MutableStateFlow(true)
         }
         val conversations = mockk<com.newoether.agora.data.repository.ConversationRepository>(relaxed = true) {
             every { observeConversation(any()) } returns flowOf(null)

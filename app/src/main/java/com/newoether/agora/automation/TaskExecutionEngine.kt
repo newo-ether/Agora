@@ -257,7 +257,7 @@ class TaskExecutionEngine(
         contextOverride: com.newoether.agora.viewmodel.GenerationContext? = null,
     ): Result = executionCoordinator.withGenerationAdmission(conversationId) {
         settings.awaitInitialLoad()
-        automationWakeLockOwner.whileHeld(settings.automationWakeLockEnabled.value) {
+        automationWakeLockOwner.whileHeld(settings.automation.automationWakeLockEnabled.state.value) {
             com.newoether.agora.service.NotificationOrigins.during(conversationId, requestKind) {
                 runOnceLocked(
                     conversationId = conversationId,

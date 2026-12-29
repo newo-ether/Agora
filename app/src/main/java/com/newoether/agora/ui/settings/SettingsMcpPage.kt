@@ -97,7 +97,7 @@ fun SettingsMcpPage(
     val mcpToolsEnabled by viewModel.settings.mcpToolsEnabled.collectAsState()
     val servers by viewModel.settings.mcpServers.collectAsState()
     val snapshots by viewModel.mcpServerSnapshots.collectAsState()
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
     var editorRoute by remember { mutableStateOf<McpEditorRoute?>(null) }
     var deleteId by remember { mutableStateOf<String?>(null) }
 

@@ -56,7 +56,7 @@ class SubagentQueueHandoffTest {
             coEvery { conversations.createRunWithMessages(any(), any(), any(), any(), any(), any()) } answers {
                 RunGraphCommit(secondArg(), thirdArg(), emptyMap())
             }
-            coEvery { settings.incrementMessagesSent() } just Runs
+            coEvery { settings.application.incrementMessagesSent() } just Runs
             coEvery { boundLauncher.launch(any(), any()) } coAnswers {
                 val request = firstArg<BoundRunGenerationRequest>()
                 val effect = checkNotNull(state.commands.requestRunFinalization(

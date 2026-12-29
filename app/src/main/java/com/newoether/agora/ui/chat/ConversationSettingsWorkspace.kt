@@ -25,21 +25,21 @@ internal fun effectiveConversationControls(
     val settingsOwnerId = conversationSettingsOwnerId(isNewChatMode, currentConversationId)
     val conversationOverride: ConversationSettings? =
         if (isNewChatMode) pendingSettings else settingsOwnerId?.let(conversationSettings::get)
-    val globalCodeExecution by viewModel.settings.codeExecutionEnabled.collectAsState()
-    val globalGoogleSearch by viewModel.settings.googleSearchEnabled.collectAsState()
-    val globalThinkingEnabled by viewModel.settings.thinkingEnabled.collectAsState()
-    val globalThinkingLevel by viewModel.settings.thinkingLevel.collectAsState()
-    val globalThinkingBudgetEnabled by viewModel.settings.thinkingBudgetEnabled.collectAsState()
-    val globalThinkingBudgetTokens by viewModel.settings.thinkingBudgetTokens.collectAsState()
+    val globalCodeExecution by viewModel.settings.generation.codeExecutionEnabled.collectAsState()
+    val globalGoogleSearch by viewModel.settings.generation.googleSearchEnabled.collectAsState()
+    val globalThinkingEnabled by viewModel.settings.generation.thinkingEnabled.state.collectAsState()
+    val globalThinkingLevel by viewModel.settings.generation.thinkingLevel.state.collectAsState()
+    val globalThinkingBudgetEnabled by viewModel.settings.generation.thinkingBudgetEnabled.state.collectAsState()
+    val globalThinkingBudgetTokens by viewModel.settings.generation.thinkingBudgetTokens.state.collectAsState()
     val globalLocalLowContextModeEnabled by
         viewModel.settings.localLowContextModeEnabled.collectAsState()
-    val openAiResponsesApiEnabled by viewModel.settings.openAiResponsesApiEnabled.collectAsState()
-    val globalWebSearch by viewModel.settings.webSearchEnabled.collectAsState()
-    val globalShell by viewModel.settings.shellEnabled.collectAsState()
+    val openAiResponsesApiEnabled by viewModel.settings.generation.openAiResponsesApiEnabled.collectAsState()
+    val globalWebSearch by viewModel.settings.webSearch.webSearchEnabled.state.collectAsState()
+    val globalShell by viewModel.settings.tools.shellEnabled.state.collectAsState()
     val defaultContext = viewModel.settings.modelContextDefault(selectedModel)
     val selectedProviderName = viewModel.getProviderForModel(selectedModel)
-    val globalTierEnabled by viewModel.settings.openAiServiceTierEnabled.collectAsState()
-    val globalTier by viewModel.settings.openAiServiceTier.collectAsState()
+    val globalTierEnabled by viewModel.settings.generation.openAiServiceTierEnabled.state.collectAsState()
+    val globalTier by viewModel.settings.generation.openAiServiceTier.state.collectAsState()
     return resolveEffectiveConversationControls(
         settingsOwnerId, conversationOverride,
         ConversationSettings(
@@ -56,7 +56,7 @@ internal fun effectiveConversationControls(
 
 @Composable
 internal fun SettingsRepository.modelContextDefault(modelId: String): Int {
-    val global by maxContextWindow.collectAsState()
+    val global by generation.maxContextWindow.state.collectAsState()
     val overrides by modelContextWindows.collectAsState()
     val local by localChatModels.collectAsState()
     return ModelContextDefaults.resolve(modelId, overrides, global, local)

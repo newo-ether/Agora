@@ -49,16 +49,16 @@ class PhoneOverlayThemeTest {
     private val mode = MutableStateFlow("DARK")
     private val preset = MutableStateFlow("FOREST")
     private val settings = mockk<SettingsRepository> {
-        every { themeMode } returns mode
-        every { colorScheme } returns preset
-        every { schemeStyle } returns MutableStateFlow("TONAL_SPOT")
-        every { dynamicColor } returns MutableStateFlow(false)
-        every { amoledEnabled } returns MutableStateFlow(false)
-        every { fontPreference } returns MutableStateFlow("app_default")
-        every { customFontPath } returns MutableStateFlow("")
+        every { appearance.themeMode.state } returns mode
+        every { appearance.colorScheme.state } returns preset
+        every { appearance.schemeStyle.state } returns MutableStateFlow("TONAL_SPOT")
+        every { appearance.dynamicColor.state } returns MutableStateFlow(false)
+        every { appearance.amoledEnabled.state } returns MutableStateFlow(false)
+        every { appearance.fontPreference.state } returns MutableStateFlow("app_default")
+        every { appearance.customFontPath.state } returns MutableStateFlow("")
         every { codeBlockFontSizeSp } returns MutableStateFlow(14)
         every { fontScales.uiFontScalePercent } returns MutableStateFlow(100)
-        every { reduceMotion } returns MutableStateFlow(false)
+        every { appearance.reduceMotion.state } returns MutableStateFlow(false)
     }
 
     @Test fun transparentOverlayInheritsTheSameContentColorAndIndicationAsTheActivitySurface() {

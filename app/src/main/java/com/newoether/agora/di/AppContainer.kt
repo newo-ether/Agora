@@ -119,8 +119,8 @@ class AppContainer(
             semanticModelSnapshotProvider = {
                 settingsRepository.awaitInitialLoad()
                 semanticModelSnapshot(
-                    activeModelId = settingsRepository.activeEmbeddingModelId.value,
-                    configuredModelIds = settingsRepository.embeddingModels.value.map { it.id },
+                    activeModelId = settingsRepository.search.activeEmbeddingModelId.value,
+                    configuredModelIds = settingsRepository.search.embeddingModels.value.map { it.id },
                 )
             },
         )
@@ -289,7 +289,7 @@ class AppContainer(
                     settingsRepository.awaitInitialLoad()
                 }
             },
-            subagentMaxConcurrent = settingsRepository.subagentMaxConcurrent,
+            subagentMaxConcurrent = settingsRepository.automation.subagentMaxConcurrent.state,
         )
     }
 
@@ -518,7 +518,7 @@ class AppContainer(
         val previewMedia = com.newoether.agora.ui.chat.message.ShellMarkdownMedia(
             context = appContext,
             devices = { settingsRepository.shellDevices.value },
-            sandboxEnabled = { settingsRepository.sandboxEnabled.value },
+            sandboxEnabled = { settingsRepository.tools.sandboxEnabled.state.value },
             sandbox = { sandboxManagerFactory.create() },
             scope = appScope,
         )
@@ -561,7 +561,7 @@ class AppContainer(
             markdownVideos = com.newoether.agora.webui.WebUiMarkdownVideos(
                 context = appContext,
                 devices = { settingsRepository.shellDevices.value },
-                sandboxEnabled = { settingsRepository.sandboxEnabled.value },
+                sandboxEnabled = { settingsRepository.tools.sandboxEnabled.state.value },
                 sandbox = { sandboxManagerFactory.create() },
                 loadMessage = loadWebUiMessage,
             ),
@@ -597,7 +597,7 @@ class AppContainer(
                     compactFailureMessage = { com.newoether.agora.viewmodel.compactFailureMessage(appContext, it) },
                     onConversationOpened = chatRuntime.onConversationOpened,
                     attachmentPolicy = {
-                        val enabled = settingsRepository.sandboxEnabled.value
+                        val enabled = settingsRepository.tools.sandboxEnabled.state.value
                         com.newoether.agora.viewmodel.AttachmentPolicy(
                             settingsRepository.attachmentModes.value, enabled,
                             enabled && sandboxManagerFactory.create().let { !it.isInstallingRootfs.value && it.isAvailableSync() },
@@ -619,13 +619,13 @@ class AppContainer(
                 generationErrorFormatter = { raw ->
                     com.newoether.agora.viewmodel.normalizePersistedGenerationErrorText(appContext, raw)
                 },
-                compactThresholdPercent = settingsRepository.contextCompactThresholdPercent,
-                compactEnabled = settingsRepository.contextCompactEnabled,
+                compactThresholdPercent = settingsRepository.compaction.contextCompactThresholdPercent.state,
+                compactEnabled = settingsRepository.compaction.contextCompactEnabled.state,
             ),
             search = { query ->
                 // A stored semantic method may outlive its embedding model; only use it while a
                 // model is actually active, otherwise the drawer falls back to keyword results.
-                val semantic = settingsRepository.manualSearchMethod.value ==
+                val semantic = settingsRepository.search.manualSearchMethod.state.value ==
                     com.newoether.agora.util.Constants.SEARCH_METHOD_RAG &&
                     chatRuntime.ragManager.activeEmbeddingModel.value != null
                 if (semantic) {
@@ -638,14 +638,14 @@ class AppContainer(
                 } else conversationRepository.searchMessages(query, 20).map { it to 0f }
             },
             display = kotlinx.coroutines.flow.combine(
-                settingsRepository.appLanguage,
-                settingsRepository.toolCallDisplayMode,
-                settingsRepository.thinkingSegmentDisplayMode,
-                settingsRepository.autoExpandActiveGroup,
+                settingsRepository.application.appLanguage,
+                settingsRepository.appearance.toolCallDisplayMode.state,
+                settingsRepository.appearance.thinkingSegmentDisplayMode.state,
+                settingsRepository.appearance.autoExpandActiveGroup.state,
                 // combine takes at most five typed flows, so the two Markdown switches travel as a pair.
                 kotlinx.coroutines.flow.combine(
-                    settingsRepository.parseInlineDollarMath,
-                    settingsRepository.autoWrapCodeBlocks,
+                    settingsRepository.appearance.parseInlineDollarMath.state,
+                    settingsRepository.appearance.autoWrapCodeBlocks.state,
                     ::Pair,
                 ),
             ) { language, toolMode, thinkingMode, autoExpand, (inlineMath, autoWrap) ->
@@ -659,8 +659,8 @@ class AppContainer(
                 )
             }.combine(
                 kotlinx.coroutines.flow.combine(
-                    settingsRepository.blurEffectsEnabled,
-                    settingsRepository.reduceMotion,
+                    settingsRepository.appearance.blurEffectsEnabled.state,
+                    settingsRepository.appearance.reduceMotion.state,
                     ::Pair,
                 ),
             ) { context, (blur, reduceMotion) ->
@@ -674,11 +674,11 @@ class AppContainer(
             ) { context, (aliases, providerNames) ->
                 context.copy(modelAliases = aliases, modelProviderNames = providerNames)
             }.combine(
-                settingsRepository.subagentCapsuleDisplayMode,
+                settingsRepository.appearance.subagentCapsuleDisplayMode.state,
             ) { context, capsuleDisplayMode ->
                 context.copy(subagentCapsuleDisplayMode = capsuleDisplayMode)
             }.combine(
-                settingsRepository.stickToBottom,
+                settingsRepository.appearance.stickToBottom.state,
             ) { context, stickToBottom ->
                 context.copy(stickToBottom = stickToBottom)
             },

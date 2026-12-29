@@ -71,7 +71,7 @@ class AutomationScheduler(
             combine(
                 taskRepository.getAllTasks(),
                 taskRepository.observeActiveLoops(),
-                settings.exactExecutionEnabled,
+                settings.automation.exactExecutionEnabled.state,
                 AppForegroundTracker.foreground,
             ) { tasks, loops, exact, foreground -> Snapshot(tasks, loops, exact, foreground) }
                 .collect(::reschedule)
@@ -118,7 +118,7 @@ class AutomationScheduler(
             Snapshot(
                 tasks = tasks,
                 loops = loops,
-                exactRequested = settings.exactExecutionEnabled.value,
+                exactRequested = settings.automation.exactExecutionEnabled.state.value,
                 appInForeground = AppForegroundTracker.isInForeground,
             )
         )

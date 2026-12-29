@@ -72,7 +72,7 @@ class SubagentManager(
             conversations.createSubagent(
                 identity, child,
                 settings.conversationSettings.value[parent.id]?.let { Json.encodeToString(it) },
-                maxSubagents = settings.getSubagentMaxTotal(),
+                maxSubagents = settings.automation.getSubagentMaxTotal(),
             )
             currentCoroutineContext().ensureActive()
             launch(child, task, ctx, releaseAdmission)

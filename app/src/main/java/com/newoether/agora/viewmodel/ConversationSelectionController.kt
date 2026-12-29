@@ -41,8 +41,8 @@ internal fun SettingsRepository.validChatModels(
     awaitInitialLoad()
     combine(
         enabledModels,
-        developerOptionsEnabled,
-        debugModelEnabled,
+        application.developerOptionsEnabled.state,
+        application.debugModelEnabled.state,
         ::validChatModels,
     ).collect { emit(it) }
 }.stateIn(scope, SharingStarted.Eagerly, null)

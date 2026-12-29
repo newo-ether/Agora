@@ -101,12 +101,12 @@ fun ChatApp(
     val allMessagesState = viewModel.allMessages.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val isCompacting by viewModel.compactUi.isCompacting.collectAsState()
-    val compactModel by viewModel.settings.contextCompactModel.collectAsState()
-    val compactPreserveContext by viewModel.settings.contextCompactPreserveSystemPrompt.collectAsState()
-    val compactPrompt by viewModel.settings.contextCompactPrompt.collectAsState()
-    val compactRetainCount by viewModel.settings.contextCompactRetainCount.collectAsState()
-    val compactThresholdPercent by viewModel.settings.contextCompactThresholdPercent.collectAsState()
-    val compactEnabled by viewModel.settings.contextCompactEnabled.collectAsState()
+    val compactModel by viewModel.settings.compaction.contextCompactModel.state.collectAsState()
+    val compactPreserveContext by viewModel.settings.compaction.contextCompactPreserveSystemPrompt.state.collectAsState()
+    val compactPrompt by viewModel.settings.compaction.contextCompactPrompt.state.collectAsState()
+    val compactRetainCount by viewModel.settings.compaction.contextCompactRetainCount.state.collectAsState()
+    val compactThresholdPercent by viewModel.settings.compaction.contextCompactThresholdPercent.state.collectAsState()
+    val compactEnabled by viewModel.settings.compaction.contextCompactEnabled.state.collectAsState()
     val manualCompactDialogVisible = rememberSaveable { mutableStateOf(false) }
     val dialogState = rememberChatAppDialogState(manualCompactDialogVisible)
     val queuedSends by viewModel.queuedSends.collectAsState()
@@ -128,9 +128,9 @@ fun ChatApp(
             parsed.modelName in localToolIncapableModels
     }
     val enabledModels by viewModel.settings.enabledModels.collectAsState()
-    val developerOptionsEnabled by viewModel.settings.developerOptionsEnabled.collectAsState()
-    val debugModelEnabled by viewModel.settings.debugModelEnabled.collectAsState()
-    val voicePhaseLabelEnabled by viewModel.settings.voicePhaseLabelEnabled.collectAsState()
+    val developerOptionsEnabled by viewModel.settings.application.developerOptionsEnabled.state.collectAsState()
+    val debugModelEnabled by viewModel.settings.application.debugModelEnabled.state.collectAsState()
+    val voicePhaseLabelEnabled by viewModel.settings.application.voicePhaseLabelEnabled.state.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
     val chatEnabledModels = validChatModels(
@@ -149,20 +149,20 @@ fun ChatApp(
     val isSwitching by viewModel.isSwitching.collectAsState()
     val regenerationTransition by viewModel.regenerationTransitions.request.collectAsState()
     val isTransitioningToNewChat by viewModel.isTransitioningToNewChat.collectAsState()
-    val visualizeContextRollout by viewModel.settings.visualizeContextRollout.collectAsState()
+    val visualizeContextRollout by viewModel.settings.generation.visualizeContextRollout.state.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val providerList by viewModel.settings.providerList.collectAsState()
     val displayConversations = remember(conversations, customProviders) { conversations.orEmpty().map { it.forDisplay(customProviders) } }
     val displayMessagesState = remember(messagesState, customProviders) { derivedStateOf { messagesState.value.map { it.forDisplay(customProviders) } } }
     val webSearchApiKeys by viewModel.settings.webSearchApiKeys.collectAsState()
     val shellDevices by viewModel.settings.shellDevices.collectAsState()
-    val amoledEnabled by viewModel.settings.amoledEnabled.collectAsState()
-    val toolCallDisplayMode by viewModel.settings.toolCallDisplayMode.collectAsState()
-    val thinkingSegmentDisplayMode by viewModel.settings.thinkingSegmentDisplayMode.collectAsState()
-    val autoExpandActiveGroup by viewModel.settings.autoExpandActiveGroup.collectAsState()
+    val amoledEnabled by viewModel.settings.appearance.amoledEnabled.state.collectAsState()
+    val toolCallDisplayMode by viewModel.settings.appearance.toolCallDisplayMode.state.collectAsState()
+    val thinkingSegmentDisplayMode by viewModel.settings.appearance.thinkingSegmentDisplayMode.state.collectAsState()
+    val autoExpandActiveGroup by viewModel.settings.appearance.autoExpandActiveGroup.state.collectAsState()
 
-    val parseInlineDollarMath by viewModel.settings.parseInlineDollarMath.collectAsState()
-    val autoWrapCodeBlocks by viewModel.settings.autoWrapCodeBlocks.collectAsState()
+    val parseInlineDollarMath by viewModel.settings.appearance.parseInlineDollarMath.state.collectAsState()
+    val autoWrapCodeBlocks by viewModel.settings.appearance.autoWrapCodeBlocks.state.collectAsState()
     val conversationControls = effectiveConversationControls(
         viewModel = viewModel,
         isNewChatMode = isNewChatMode,
@@ -190,10 +190,10 @@ fun ChatApp(
     }
     val contextProjectionReady = contextProjection.completed && !contextProjection.loading && !contextProjection.failed && contextProjection.conversationId == currentConversationId && contextProjection.selectedBranchesJson == currentConversation?.selectedBranchesJson
     val contextUsage = contextProjection.usage ?: com.newoether.agora.api.util.ContextWindowUsage(0, conversationControls.contextWindow, 0, false)
-    val blurEffectsEnabled by viewModel.settings.blurEffectsEnabled.collectAsState()
-    val stickToBottom by viewModel.settings.stickToBottom.collectAsState()
+    val blurEffectsEnabled by viewModel.settings.appearance.blurEffectsEnabled.state.collectAsState()
+    val stickToBottom by viewModel.settings.appearance.stickToBottom.state.collectAsState()
     val reduceMotion = motionPolicy.reduceMotion
-    val hapticsEnabled by viewModel.settings.hapticsEnabled.collectAsState()
+    val hapticsEnabled by viewModel.settings.appearance.hapticsEnabled.state.collectAsState()
     val haptics = rememberAgoraHaptics(hapticsEnabled && topLevelPresentation == TopLevelPresentation.CHAT)
     val chatWindow = LocalWindowInfo.current
     val chatHapticActive = topLevelPresentation == TopLevelPresentation.CHAT &&
@@ -237,7 +237,7 @@ fun ChatApp(
     val scrollCoordinator = rememberChatScrollCoordinator(currentConversationId, initialImePx)
     val listState = scrollCoordinator.listState
     val navigation = remember(currentConversationId) { MessageNavigation() }
-    val showRail by viewModel.settings.messageNavigation.collectAsState()
+    val showRail by viewModel.settings.appearance.messageNavigation.collectAsState()
     ScreenshotInitialScrollEffect(initialScrollToTop, currentConversationId, loadedMessagesConversationId, listState)
     val absoluteBottomScrollPhase = scrollCoordinator.absoluteBottomScrollPhase
     val isNearAbsoluteBottom = scrollCoordinator.isNearAbsoluteBottom

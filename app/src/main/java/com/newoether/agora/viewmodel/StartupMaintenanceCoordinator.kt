@@ -26,10 +26,10 @@ internal class StartupMaintenanceCoordinator(
     }
 
     private suspend fun checkForUpdateIfDue() {
-        if (!settings.getAutoUpdateCheck()) return
+        if (!settings.application.getAutoUpdateCheck()) return
         val checkedAt = now()
-        if (checkedAt - settings.getLastUpdateCheckTime() <= UPDATE_INTERVAL_MS) return
-        settings.saveLastUpdateCheckTime(checkedAt)
+        if (checkedAt - settings.application.getLastUpdateCheckTime() <= UPDATE_INTERVAL_MS) return
+        settings.application.saveLastUpdateCheckTime(checkedAt)
         checkUpdate(currentVersion())?.let(onUpdateFound)
     }
 

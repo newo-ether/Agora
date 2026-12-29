@@ -182,14 +182,14 @@ internal class WebUiChatSession(
         }
     }.stateIn(scope, SharingStarted.Eagerly, null)
     private val controlChanges = combine(listOf(
-        settings.conversationSettings, newChatSettings, settings.codeExecutionEnabled, settings.googleSearchEnabled,
-        settings.thinkingEnabled, settings.thinkingLevel, settings.thinkingBudgetEnabled, settings.thinkingBudgetTokens,
-        settings.openAiServiceTierEnabled, settings.openAiServiceTier, settings.openAiResponsesApiEnabled,
-        settings.webSearchEnabled, settings.shellEnabled, settings.localLowContextModeEnabled, settings.maxContextWindow,
-        settings.customProviders, settings.sandboxEnabled, settings.modelContextWindows, settings.localChatModels,
-        settings.defaultTemperature, settings.defaultMaxTokens, settings.defaultTopP,
-        settings.defaultFrequencyPenalty, settings.defaultPresencePenalty,
-        settings.contextCompactModel, settings.contextCompactPrompt, settings.contextCompactRetainCount,
+        settings.conversationSettings, newChatSettings, settings.generation.codeExecutionEnabled, settings.generation.googleSearchEnabled,
+        settings.generation.thinkingEnabled.state, settings.generation.thinkingLevel.state, settings.generation.thinkingBudgetEnabled.state, settings.generation.thinkingBudgetTokens.state,
+        settings.generation.openAiServiceTierEnabled.state, settings.generation.openAiServiceTier.state, settings.generation.openAiResponsesApiEnabled,
+        settings.webSearch.webSearchEnabled.state, settings.tools.shellEnabled.state, settings.localLowContextModeEnabled, settings.generation.maxContextWindow.state,
+        settings.customProviders, settings.tools.sandboxEnabled.state, settings.modelContextWindows, settings.localChatModels,
+        settings.generation.defaultTemperature.state, settings.generation.defaultMaxTokens.state, settings.generation.defaultTopP.state,
+        settings.generation.defaultFrequencyPenalty.state, settings.generation.defaultPresencePenalty.state,
+        settings.compaction.contextCompactModel.state, settings.compaction.contextCompactPrompt.state, settings.compaction.contextCompactRetainCount.state,
         selectedSystemPrompt, settings.systemPrompts, settings.activeSystemPromptId,
     )) { Unit }
     private fun selectedProvider(id: String?): String {
@@ -272,7 +272,7 @@ internal class WebUiChatSession(
         val runtime = owner.takeUnless { it == NEW_CHAT_WORKSPACE_ID }?.let(registry::getOrCreate)
         combine(draft, state, editRevision, actionId, activeModel) { _, _, _, _, _ -> Unit }
             .combine(if (attachmentPolicy == null) flowOf(Unit) else combine(
-                settings.attachmentModes, settings.sandboxEnabled, settings.localChatModels,
+                settings.attachmentModes, settings.tools.sandboxEnabled.state, settings.localChatModels,
                 settings.localToolIncapableModels,
             ) { _, _, _, _ -> Unit }) { _, _ -> Unit }
             .combine(modelLabels) { _, _ -> Unit }
@@ -462,11 +462,11 @@ internal class WebUiChatSession(
             if (command.type !in listOf("compact", "recompact")) return@withLock null
             val id = openId.value
             val request = if (command.type == "recompact") command.messageId?.let { CompactRequest(
-                settings.contextCompactModel.value?.takeIf(String::isNotBlank) ?: activeModel.value?.takeIf { it.first == id }?.second.orEmpty(),
-                settings.contextCompactPrompt.value, settings.contextCompactRetainCount.value, replaceMessageId = it,
-                preserveSystemPrompt = settings.contextCompactPreserveSystemPrompt.value,
+                settings.compaction.contextCompactModel.state.value?.takeIf(String::isNotBlank) ?: activeModel.value?.takeIf { it.first == id }?.second.orEmpty(),
+                settings.compaction.contextCompactPrompt.state.value, settings.compaction.contextCompactRetainCount.state.value, replaceMessageId = it,
+                preserveSystemPrompt = settings.compaction.contextCompactPreserveSystemPrompt.state.value,
             ) } else command.retainCount?.let { CompactRequest(command.modelId.orEmpty(), command.text.orEmpty(), it,
-                preserveSystemPrompt = settings.contextCompactPreserveSystemPrompt.value) }
+                preserveSystemPrompt = settings.compaction.contextCompactPreserveSystemPrompt.state.value) }
             if (id == null || request == null || request.model !in validModels.value.orEmpty() || request.prompt.isBlank() ||
                 request.retainLogicalMessages < 0 || registry.getOrCreate(id).stopping.value ||
                 registry.getOrCreate(id).streamingMessage.value?.isContextCompact() == true) {

@@ -38,8 +38,8 @@ import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val accessSavedMemories by viewModel.settings.accessSavedMemories.collectAsState()
-    val accessActiveMemory by viewModel.settings.accessActiveMemory.collectAsState()
+    val accessSavedMemories by viewModel.settings.tools.accessSavedMemories.state.collectAsState()
+    val accessActiveMemory by viewModel.settings.tools.accessActiveMemory.state.collectAsState()
     val catalogRevision by viewModel.memoryManager.catalogRevision.collectAsState()
     val activeMemoryRevision by viewModel.memoryManager.activeMemoryRevision.collectAsState()
     val scope = rememberCoroutineScope()
@@ -76,7 +76,7 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         }
         memoryLoaded = true
     }
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
 
     CollapsingSettingsScaffold(
         title = stringResource(R.string.memory_title),
@@ -93,9 +93,9 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 supportingContent = { Text(stringResource(R.string.memory_access_saved_desc)) },
                                 leadingContent = { Icon(Icons.Rounded.Description, null, tint = MaterialTheme.colorScheme.primary) },
                                 trailingContent = {
-                                    Switch(checked = accessSavedMemories, onCheckedChange = { viewModel.settings.setAccessSavedMemories(it) })
+                                    Switch(checked = accessSavedMemories, onCheckedChange = { viewModel.settings.tools.accessSavedMemories.set(it) })
                                 },
-                                modifier = Modifier.clickable { viewModel.settings.setAccessSavedMemories(!accessSavedMemories) }
+                                modifier = Modifier.clickable { viewModel.settings.tools.accessSavedMemories.set(!accessSavedMemories) }
                             )
                         },
                         {
@@ -104,9 +104,9 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 supportingContent = { Text(stringResource(R.string.memory_access_active_desc)) },
                                 leadingContent = { Icon(Icons.Rounded.Memory, null, tint = MaterialTheme.colorScheme.primary) },
                                 trailingContent = {
-                                    Switch(checked = accessActiveMemory, onCheckedChange = { viewModel.settings.setAccessActiveMemory(it) })
+                                    Switch(checked = accessActiveMemory, onCheckedChange = { viewModel.settings.tools.accessActiveMemory.set(it) })
                                 },
-                                modifier = Modifier.clickable { viewModel.settings.setAccessActiveMemory(!accessActiveMemory) }
+                                modifier = Modifier.clickable { viewModel.settings.tools.accessActiveMemory.set(!accessActiveMemory) }
                             )
                         }
                     )

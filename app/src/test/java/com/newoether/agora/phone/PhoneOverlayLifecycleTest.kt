@@ -72,7 +72,7 @@ class PhoneOverlayLifecycleTest {
     @Test fun actualWindowAttachmentRequestsHardwareRenderingAndPreservesInputFlags() = runTest(dispatcher) {
         val attached = mutableListOf<WindowManager.LayoutParams>()
         val settings = mockk<SettingsRepository> {
-            every { appLanguage } returns MutableStateFlow("system")
+            every { application.appLanguage } returns MutableStateFlow("system")
         }
         every { runtime.settings } returns settings
         every { runtime.lease } returns PhoneControlLease { 0L }
@@ -109,7 +109,7 @@ class PhoneOverlayLifecycleTest {
 
     @Test fun backgroundQuestionNeverRaisesThePhoneWindowOrTakesItsTouches() = runTest(dispatcher) {
         val settings = mockk<SettingsRepository> {
-            every { appLanguage } returns MutableStateFlow("system")
+            every { application.appLanguage } returns MutableStateFlow("system")
         }
         val lease = PhoneControlLease { 0L }
         lease.claim(RunEffectIdentity("a", 1, "run", 0, "batch"), "A")

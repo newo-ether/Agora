@@ -439,14 +439,14 @@ class PortableSettingsArchiveTest {
         val admissionPolicy = rag
             .substringAfter("private suspend fun admitActiveModel(")
             .substringBefore("private suspend fun schedulePendingMetadata(")
-        assertTrue(admissionPolicy.contains("settings.getAutoCacheEnabled()"))
+        assertTrue(admissionPolicy.contains("settings.application.getAutoCacheEnabled()"))
         assertTrue(admissionPolicy.contains("scheduleCacheWork(modelId)"))
         assertTrue(admissionPolicy.contains("emitUncachedReminder(modelId, it)"))
         val reminderPolicy = rag
             .substringAfter("private suspend fun emitUncachedReminder(")
             .substringBefore("// -- Embedding-model CRUD")
-        assertTrue(reminderPolicy.contains("settings.getShowUncachedNotification()"))
-        assertTrue(reminderPolicy.contains("!settings.getAutoCacheEnabled()"))
+        assertTrue(reminderPolicy.contains("settings.application.getShowUncachedNotification()"))
+        assertTrue(reminderPolicy.contains("!settings.application.getAutoCacheEnabled()"))
         assertTrue(reminderPolicy.contains("STATE_CURRENT"))
         assertTrue(reminderPolicy.contains("if (shouldNotify)"))
         assertTrue(reminderPolicy.contains("emitSnackbar("))

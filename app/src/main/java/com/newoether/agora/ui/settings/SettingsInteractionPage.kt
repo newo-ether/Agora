@@ -21,13 +21,13 @@ import com.newoether.agora.viewmodel.ChatViewModel
  */
 @Composable
 fun SettingsInteractionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val askUserEnabled by viewModel.settings.askUserEnabled.collectAsState()
-    val timeoutMinutes by viewModel.settings.askUserTimeoutMinutes.collectAsState()
+    val askUserEnabled by viewModel.settings.tools.askUserEnabled.state.collectAsState()
+    val timeoutMinutes by viewModel.settings.tools.askUserTimeoutMinutes.state.collectAsState()
     SettingsInteractionContent(
         askUserEnabled = askUserEnabled,
         timeoutMinutes = timeoutMinutes,
-        onEnabledChange = viewModel.settings::setAskUserEnabled,
-        onTimeoutChange = viewModel.settings::setAskUserTimeoutMinutes,
+        onEnabledChange = viewModel.settings.tools.askUserEnabled::set,
+        onTimeoutChange = viewModel.settings.tools.askUserTimeoutMinutes::set,
         onBack = onBack,
     )
 }

@@ -32,20 +32,20 @@ import com.newoether.agora.viewmodel.ChatViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val window by viewModel.settings.maxContextWindow.collectAsState()
-    val visualize by viewModel.settings.visualizeContextRollout.collectAsState()
-    val compact by viewModel.settings.contextCompactEnabled.collectAsState()
+    val window by viewModel.settings.generation.maxContextWindow.state.collectAsState()
+    val visualize by viewModel.settings.generation.visualizeContextRollout.state.collectAsState()
+    val compact by viewModel.settings.compaction.contextCompactEnabled.state.collectAsState()
     val thresholdPercent by
-        viewModel.settings.contextCompactThresholdPercent.collectAsState()
-    val compactModel by viewModel.settings.contextCompactModel.collectAsState()
-    val compactPrompt by viewModel.settings.contextCompactPrompt.collectAsState()
-    val preserveSystemPrompt by viewModel.settings.contextCompactPreserveSystemPrompt.collectAsState()
-    val retainCount by viewModel.settings.contextCompactRetainCount.collectAsState()
+        viewModel.settings.compaction.contextCompactThresholdPercent.state.collectAsState()
+    val compactModel by viewModel.settings.compaction.contextCompactModel.state.collectAsState()
+    val compactPrompt by viewModel.settings.compaction.contextCompactPrompt.state.collectAsState()
+    val preserveSystemPrompt by viewModel.settings.compaction.contextCompactPreserveSystemPrompt.state.collectAsState()
+    val retainCount by viewModel.settings.compaction.contextCompactRetainCount.state.collectAsState()
     val enabledModels by viewModel.settings.enabledModels.collectAsState()
     val aliases by viewModel.settings.modelAliases.collectAsState()
     val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
     var modelDialog by remember { mutableStateOf(false) }
     var promptDialog by remember { mutableStateOf(false) }
 
@@ -86,7 +86,7 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             onValueChangeFinished = {
                                 if (draft != window) {
                                     sliderGate.expectPersisted(draft, draftIndex)
-                                    viewModel.settings.setMaxContextWindow(draft)
+                                    viewModel.settings.generation.maxContextWindow.set(draft)
                                 } else {
                                     sliderGate.settleWithoutWrite(window, draftIndex)
                                 }
@@ -107,11 +107,11 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             trailingContent = {
                                 Switch(
                                     checked = visualize,
-                                    onCheckedChange = viewModel.settings::setVisualizeContextRollout,
+                                    onCheckedChange = viewModel.settings.generation.visualizeContextRollout::set,
                                 )
                             },
                             modifier = Modifier.clickable {
-                                viewModel.settings.setVisualizeContextRollout(!visualize)
+                                viewModel.settings.generation.visualizeContextRollout.set(!visualize)
                             },
                         )
                     },
@@ -166,11 +166,11 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             trailingContent = {
                                 Switch(
                                     checked = compact,
-                                    onCheckedChange = viewModel.settings::setContextCompactEnabled,
+                                    onCheckedChange = viewModel.settings.compaction.contextCompactEnabled::set,
                                 )
                             },
                             modifier = Modifier.clickable {
-                                viewModel.settings.setContextCompactEnabled(!compact)
+                                viewModel.settings.compaction.contextCompactEnabled.set(!compact)
                             },
                         )
                     }
@@ -205,7 +205,7 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                             committed.toFloat(),
                                         )
                                         viewModel.settings
-                                            .setContextCompactThresholdPercent(committed)
+                                            .compaction.contextCompactThresholdPercent.set(committed)
                                     } else {
                                         sliderGate.settleWithoutWrite(
                                             thresholdPercent,
@@ -238,7 +238,7 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 val committed = draft.toInt()
                                 if (committed != retainCount) {
                                     sliderGate.expectPersisted(committed, committed.toFloat())
-                                    viewModel.settings.setContextCompactRetainCount(committed)
+                                    viewModel.settings.compaction.contextCompactRetainCount.set(committed)
                                 } else {
                                     sliderGate.settleWithoutWrite(retainCount, committed.toFloat())
                                 }
@@ -263,12 +263,12 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             trailingContent = {
                                 Switch(
                                     checked = preserveSystemPrompt,
-                                    onCheckedChange = viewModel.settings::setContextCompactPreserveSystemPrompt,
+                                    onCheckedChange = viewModel.settings.compaction.contextCompactPreserveSystemPrompt::set,
                                 )
                             },
                             modifier = Modifier.clickable {
                                 viewModel.settings
-                                    .setContextCompactPreserveSystemPrompt(!preserveSystemPrompt)
+                                    .compaction.contextCompactPreserveSystemPrompt.set(!preserveSystemPrompt)
                             },
                         )
                     }
@@ -304,7 +304,7 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             provider = null,
                             selected = compactModel == null,
                             onClick = {
-                                viewModel.settings.setContextCompactModel(null)
+                                viewModel.settings.compaction.contextCompactModel.set(null)
                                 modelDialog = false
                             },
                         )
@@ -320,7 +320,7 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             provider = providerDisplayName(parsed.providerName, customProviders),
                             selected = compactModel == model,
                             onClick = {
-                                viewModel.settings.setContextCompactModel(model)
+                                viewModel.settings.compaction.contextCompactModel.set(model)
                                 modelDialog = false
                             },
                         )
@@ -339,7 +339,7 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             title = stringResource(R.string.context_compact_prompt),
             initialPrompt = compactPrompt,
             onDismiss = { promptDialog = false },
-            onSave = viewModel.settings::setContextCompactPrompt,
+            onSave = viewModel.settings.compaction.contextCompactPrompt::set,
         )
     }
 }

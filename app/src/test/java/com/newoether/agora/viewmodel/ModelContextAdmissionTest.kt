@@ -41,8 +41,8 @@ class ModelContextAdmissionTest {
         val defaults = MutableStateFlow(mapOf(model to 120_001, "Other:gpt-4o" to 999_999))
         val global = MutableStateFlow(65_536)
         every { f.settings.modelContextWindows } returns defaults
-        every { f.settings.maxContextWindow } returns global
-        every { f.settings.contextCompactModel } returns MutableStateFlow("OpenAI:gpt-5.4")
+        every { f.settings.generation.maxContextWindow.state } returns global
+        every { f.settings.compaction.contextCompactModel.state } returns MutableStateFlow("OpenAI:gpt-5.4")
         val saved = MutableStateFlow<Map<String, ConversationSettings>>(emptyMap())
         every { f.settings.conversationSettings } returns saved
         val normal = f.builder.captureAdmissionSnapshot("conversation", "first", model)

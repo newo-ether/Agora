@@ -140,7 +140,7 @@ class QueuedGuidanceDrainExecutorTest {
         assertEquals(listOf("indexed:guidance-1:one", "indexed:guidance-2:two", "scroll:guidance-2"), fixture.events)
         coVerify(exactly = 1) { fixture.conversations.createRunWithMessages(any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 1) { fixture.boundLauncher.launch(any(), state) }
-        coVerify(exactly = 2) { fixture.settings.incrementMessagesSent() }
+        coVerify(exactly = 2) { fixture.settings.application.incrementMessagesSent() }
         assertTrue(state.queuedSends.value.isEmpty())
         assertFalse(state.settleGuidanceClaim(lease.id, durable = false))
         state.dispose()
@@ -319,7 +319,7 @@ class QueuedGuidanceDrainExecutorTest {
             coEvery { conversations.createRunWithMessages(any(), any(), any(), any(), any(), any()) } answers {
                 RunGraphCommit(secondArg(), thirdArg(), emptyMap())
             }
-            coEvery { settings.incrementMessagesSent() } just Runs
+            coEvery { settings.application.incrementMessagesSent() } just Runs
             coEvery { boundLauncher.launch(any(), any()) } coAnswers {
                 launched.complete(firstArg())
                 Unit

@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
 internal class RemoteConversationPresentationTest : RemoteConversationFixture() {
     @Test fun feedbackRequiresBothTheLiveSettingAndRemotePresentation() {
         val enabled = MutableStateFlow(false)
-        every { settings.hapticsEnabled } returns enabled
+        every { settings.appearance.hapticsEnabled.state } returns enabled
         var presented by mutableStateOf(true)
         var current: AgoraHaptics? = null
         compose.setContent { current = rememberRemoteHaptics(settings, presented) }

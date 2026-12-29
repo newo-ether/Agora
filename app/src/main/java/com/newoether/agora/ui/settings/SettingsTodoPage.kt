@@ -21,7 +21,7 @@ import com.newoether.agora.viewmodel.ChatViewModel
 
 @Composable
 fun SettingsTodoPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val todoEnabled by viewModel.settings.todoEnabled.collectAsState()
+    val todoEnabled by viewModel.settings.tools.todoEnabled.state.collectAsState()
     val goal by viewModel.settings.plan.goalEnabled.collectAsState()
     val inject by viewModel.settings.plan.planAfterCompact.collectAsState()
     CollapsingSettingsScaffold(
@@ -34,7 +34,7 @@ fun SettingsTodoPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 title = stringResource(R.string.settings_todo),
                 items = listOf(
                     { PlanSetting(Icons.Rounded.Checklist, R.string.todo_enable, R.string.todo_enable_desc,
-                        todoEnabled, viewModel.settings::setTodoEnabled) },
+                        todoEnabled, viewModel.settings.tools.todoEnabled::set) },
                     { PlanSetting(Icons.Rounded.Flag, R.string.goal_enable, R.string.goal_enable_desc,
                         goal, viewModel.settings.plan::setGoalEnabled) },
                     { PlanSetting(Icons.Rounded.NoteAdd, R.string.plan_inject, R.string.plan_inject_desc,

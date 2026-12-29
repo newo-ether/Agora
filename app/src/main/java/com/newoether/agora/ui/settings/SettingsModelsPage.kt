@@ -76,7 +76,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val modelContexts by viewModel.settings.modelContextWindows.collectAsState()
-    val globalContext by viewModel.settings.maxContextWindow.collectAsState()
+    val globalContext by viewModel.settings.generation.maxContextWindow.state.collectAsState()
     val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
     val selectedModel by viewModel.settings.selectedModel.collectAsState()
     val isSyncingModels by viewModel.isSyncingModels.collectAsState()
@@ -94,7 +94,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val expandedProviders = remember { mutableStateMapOf<String, MutableTransitionState<Boolean>>() }
     val modelBlockHeights = remember { mutableStateMapOf<String, Float>() }
 
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
     val lastFingerprint by viewModel.settings.lastModelsFetchFingerprint.collectAsState()
     val providerList by viewModel.settings.providerList.collectAsState()
     // Groups and choices follow the user's Provider list order; removed built-ins are hidden.

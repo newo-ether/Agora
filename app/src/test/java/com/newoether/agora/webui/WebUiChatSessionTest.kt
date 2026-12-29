@@ -582,7 +582,7 @@ class WebUiChatSessionTest {
         val model = MutableStateFlow("OpenAI:gpt-6-astra")
         every { settings.selectedModel } returns model
         every { settings.enabledModels } returns MutableStateFlow(setOf(model.value, "OpenAI:gpt-5.6-sol", "relay:test"))
-        every { settings.openAiResponsesApiEnabled } returns MutableStateFlow(true)
+        every { settings.generation.openAiResponsesApiEnabled } returns MutableStateFlow(true)
         session.start()
         withTimeout(TIMEOUT_MS) { session.composerState.first { it.modelId == model.value && it.modelValid } }
         session.settingCommand(WebSyncCommand("setting", setting = "thinkingEnabled", enabled = false))

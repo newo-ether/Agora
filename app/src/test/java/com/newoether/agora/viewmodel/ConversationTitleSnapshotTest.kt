@@ -337,10 +337,10 @@ class ConversationTitleSnapshotTest {
                     0
                 }
             }
-            every { settings.titleGenerationModel } returns MutableStateFlow(null)
+            every { settings.titles.titleGenerationModel.state } returns MutableStateFlow(null)
             every { settings.providerCertificates } returns MutableStateFlow(emptyMap())
             every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
-            every { settings.titleGenerationPrompt } returns MutableStateFlow("Title prompt")
+            every { settings.titles.titleGenerationPrompt.state } returns MutableStateFlow("Title prompt")
             every { settings.anthropicCacheEnabled } returns MutableStateFlow(false)
             every { settings.anthropicCacheTtl } returns MutableStateFlow("5m")
             every { settings.customProviders } returns MutableStateFlow(emptyList())

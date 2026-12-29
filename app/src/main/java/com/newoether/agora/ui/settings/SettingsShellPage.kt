@@ -46,13 +46,13 @@ internal class ShellDeviceEditorRoute(val initial: ShellDeviceConfig, val isNew:
 
 @Composable
 fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val shellEnabled by viewModel.settings.shellEnabled.collectAsState()
-    val shellConfirmEnabled by viewModel.settings.shellConfirmEnabled.collectAsState()
+    val shellEnabled by viewModel.settings.tools.shellEnabled.state.collectAsState()
+    val shellConfirmEnabled by viewModel.settings.tools.shellConfirmEnabled.state.collectAsState()
     val shellDevices by viewModel.settings.shellDevices.collectAsState()
-    val sandboxEnabled by viewModel.settings.sandboxEnabled.collectAsState()
+    val sandboxEnabled by viewModel.settings.tools.sandboxEnabled.state.collectAsState()
     val sandboxSharedStorageEnabled by viewModel.settings.sandboxSharedStorageEnabled.collectAsState()
     val sandboxMirror by viewModel.settings.sandboxMirror.collectAsState()
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
     var editorRoute by remember { mutableStateOf<ShellDeviceEditorRoute?>(null) }
     var deleteTarget by remember { mutableStateOf<ShellDeviceConfig?>(null) }
     var showSandboxMgmt by remember { mutableStateOf(false) }
@@ -120,9 +120,9 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                 Icon(Icons.Rounded.Terminal, null, tint = MaterialTheme.colorScheme.primary)
                                             },
                                             trailingContent = {
-                                                Switch(shellEnabled, onCheckedChange = viewModel.settings::setShellEnabled)
+                                                Switch(shellEnabled, onCheckedChange = viewModel.settings.tools.shellEnabled::set)
                                             },
-                                            modifier = Modifier.clickable { viewModel.settings.setShellEnabled(!shellEnabled) },
+                                            modifier = Modifier.clickable { viewModel.settings.tools.shellEnabled.set(!shellEnabled) },
                                         )
                                     }
                                     if (shellEnabled) {
@@ -338,9 +338,9 @@ private fun SandboxSection(viewModel: ChatViewModel, sandboxEnabled: Boolean, on
                 supportingContent = { Text(stringResource(R.string.sandbox_enable_desc)) },
                 leadingContent = { Icon(Icons.Rounded.Terminal, null, tint = MaterialTheme.colorScheme.primary) },
                 trailingContent = {
-                    Switch(checked = sandboxEnabled, onCheckedChange = viewModel.settings::setSandboxEnabled)
+                    Switch(checked = sandboxEnabled, onCheckedChange = viewModel.settings.tools.sandboxEnabled::set)
                 },
-                modifier = Modifier.clickable { viewModel.settings.setSandboxEnabled(!sandboxEnabled) },
+                modifier = Modifier.clickable { viewModel.settings.tools.sandboxEnabled.set(!sandboxEnabled) },
             )
         }
         if (sandboxEnabled) {

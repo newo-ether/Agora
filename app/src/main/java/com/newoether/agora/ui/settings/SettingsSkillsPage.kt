@@ -67,9 +67,9 @@ fun SettingsSkillsPage(
     viewModel: ChatViewModel,
     onBack: () -> Unit,
 ) {
-    val accessSkills by viewModel.settings.accessSkills.collectAsState()
+    val accessSkills by viewModel.settings.tools.accessSkills.state.collectAsState()
     val catalogRevision by viewModel.skillManager.catalogRevision.collectAsState()
-    val showDocumentationFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocumentationFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val motionPolicy = LocalAgoraMotionPolicy.current
@@ -191,11 +191,11 @@ fun SettingsSkillsPage(
                             trailingContent = {
                                 Switch(
                                     checked = accessSkills,
-                                    onCheckedChange = viewModel.settings::setAccessSkills,
+                                    onCheckedChange = viewModel.settings.tools.accessSkills::set,
                                 )
                             },
                             modifier = Modifier.clickable {
-                                viewModel.settings.setAccessSkills(!accessSkills)
+                                viewModel.settings.tools.accessSkills.set(!accessSkills)
                             },
                         )
                     },

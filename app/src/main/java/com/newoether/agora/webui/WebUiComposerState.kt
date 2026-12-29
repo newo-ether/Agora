@@ -50,34 +50,34 @@ internal fun webComposerControls(
 ): EffectiveConversationControls = resolveEffectiveConversationControls(
     id, if (id == null) newChatSettings else settings.conversationSettings.value[id],
     ConversationSettings(
-        contextWindow = settings.defaultContextFor(model), codeExecutionEnabled = settings.codeExecutionEnabled.value,
-        googleSearchEnabled = settings.googleSearchEnabled.value, thinkingEnabled = settings.thinkingEnabled.value,
-        thinkingLevel = settings.thinkingLevel.value, thinkingBudgetEnabled = settings.thinkingBudgetEnabled.value,
-        thinkingBudgetTokens = settings.thinkingBudgetTokens.value, webSearchEnabled = settings.webSearchEnabled.value,
-        shellEnabled = settings.shellEnabled.value, lowContextModeEnabled = settings.localLowContextModeEnabled.value,
-        openAiServiceTierEnabled = settings.openAiServiceTierEnabled.value, openAiServiceTier = settings.openAiServiceTier.value,
+        contextWindow = settings.defaultContextFor(model), codeExecutionEnabled = settings.generation.codeExecutionEnabled.value,
+        googleSearchEnabled = settings.generation.googleSearchEnabled.value, thinkingEnabled = settings.generation.thinkingEnabled.state.value,
+        thinkingLevel = settings.generation.thinkingLevel.state.value, thinkingBudgetEnabled = settings.generation.thinkingBudgetEnabled.state.value,
+        thinkingBudgetTokens = settings.generation.thinkingBudgetTokens.state.value, webSearchEnabled = settings.webSearch.webSearchEnabled.state.value,
+        shellEnabled = settings.tools.shellEnabled.state.value, lowContextModeEnabled = settings.localLowContextModeEnabled.value,
+        openAiServiceTierEnabled = settings.generation.openAiServiceTierEnabled.state.value, openAiServiceTier = settings.generation.openAiServiceTier.state.value,
     ),
     provider,
-    settings.openAiResponsesApiEnabled.value, settings.customProviders.value,
+    settings.generation.openAiResponsesApiEnabled.value, settings.customProviders.value,
     selectedModel = model,
 )
 
 internal fun SettingsRepository.webGenerationDefaults(model: String) = ConversationSettings(
     contextWindow = defaultContextFor(model),
-    temperature = defaultTemperature.value,
-    maxTokens = defaultMaxTokens.value,
-    topP = defaultTopP.value,
-    frequencyPenalty = defaultFrequencyPenalty.value,
-    presencePenalty = defaultPresencePenalty.value,
+    temperature = generation.defaultTemperature.state.value,
+    maxTokens = generation.defaultMaxTokens.state.value,
+    topP = generation.defaultTopP.state.value,
+    frequencyPenalty = generation.defaultFrequencyPenalty.state.value,
+    presencePenalty = generation.defaultPresencePenalty.state.value,
 )
 
 /** Preserve Context pins the compact model to the conversation model, matching ChatManualCompactDialog. */
 internal fun SettingsRepository.webCompactDefaults(model: String): CompactRequest {
-    val preserve = contextCompactPreserveSystemPrompt.value
+    val preserve = compaction.contextCompactPreserveSystemPrompt.state.value
     return CompactRequest(
-        if (preserve) model else contextCompactModel.value ?: model,
-        contextCompactPrompt.value,
-        contextCompactRetainCount.value,
+        if (preserve) model else compaction.contextCompactModel.state.value ?: model,
+        compaction.contextCompactPrompt.state.value,
+        compaction.contextCompactRetainCount.state.value,
         preserveSystemPrompt = preserve,
     )
 }

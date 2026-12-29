@@ -41,27 +41,27 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val defaultTemperature by viewModel.settings.defaultTemperature.collectAsState()
-    val defaultMaxTokens by viewModel.settings.defaultMaxTokens.collectAsState()
-    val defaultTopP by viewModel.settings.defaultTopP.collectAsState()
-    val defaultFrequencyPenalty by viewModel.settings.defaultFrequencyPenalty.collectAsState()
-    val defaultPresencePenalty by viewModel.settings.defaultPresencePenalty.collectAsState()
-    val thinkingEnabled by viewModel.settings.thinkingEnabled.collectAsState()
-    val thinkingLevel by viewModel.settings.thinkingLevel.collectAsState()
-    val thinkingBudgetEnabled by viewModel.settings.thinkingBudgetEnabled.collectAsState()
-    val thinkingBudgetTokens by viewModel.settings.thinkingBudgetTokens.collectAsState()
-    val replayReasoningInHistory by viewModel.settings.replayReasoningInHistory.collectAsState()
+    val defaultTemperature by viewModel.settings.generation.defaultTemperature.state.collectAsState()
+    val defaultMaxTokens by viewModel.settings.generation.defaultMaxTokens.state.collectAsState()
+    val defaultTopP by viewModel.settings.generation.defaultTopP.state.collectAsState()
+    val defaultFrequencyPenalty by viewModel.settings.generation.defaultFrequencyPenalty.state.collectAsState()
+    val defaultPresencePenalty by viewModel.settings.generation.defaultPresencePenalty.state.collectAsState()
+    val thinkingEnabled by viewModel.settings.generation.thinkingEnabled.state.collectAsState()
+    val thinkingLevel by viewModel.settings.generation.thinkingLevel.state.collectAsState()
+    val thinkingBudgetEnabled by viewModel.settings.generation.thinkingBudgetEnabled.state.collectAsState()
+    val thinkingBudgetTokens by viewModel.settings.generation.thinkingBudgetTokens.state.collectAsState()
+    val replayReasoningInHistory by viewModel.settings.generation.replayReasoningInHistory.state.collectAsState()
     val openAiServiceTierEnabled by
-        viewModel.settings.openAiServiceTierEnabled.collectAsState()
-    val openAiServiceTier by viewModel.settings.openAiServiceTier.collectAsState()
+        viewModel.settings.generation.openAiServiceTierEnabled.state.collectAsState()
+    val openAiServiceTier by viewModel.settings.generation.openAiServiceTier.state.collectAsState()
     val imageQuality by viewModel.settings.imageQuality.collectAsState()
     val modes by viewModel.settings.attachmentModes.collectAsState()
-    val sandboxEnabled by viewModel.settings.sandboxEnabled.collectAsState()
+    val sandboxEnabled by viewModel.settings.tools.sandboxEnabled.state.collectAsState()
     val installing = viewModel.sandboxManager?.isInstallingRootfs?.collectAsState()?.value
     val available by produceState(false, sandboxEnabled, installing) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { viewModel.sandboxAttachmentReady }
     }
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
 
     CollapsingSettingsScaffold(
         title = stringResource(R.string.generation_title),
@@ -83,9 +83,9 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                     Icon(painterResource(id = R.drawable.neurology_24), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 },
                                 trailingContent = {
-                                    Switch(checked = thinkingEnabled, onCheckedChange = { viewModel.settings.setThinkingEnabled(it) })
+                                    Switch(checked = thinkingEnabled, onCheckedChange = { viewModel.settings.generation.thinkingEnabled.set(it) })
                                 },
-                                modifier = Modifier.clickable { viewModel.settings.setThinkingEnabled(!thinkingEnabled) }
+                                modifier = Modifier.clickable { viewModel.settings.generation.thinkingEnabled.set(!thinkingEnabled) }
                             )
                         },
                         {
@@ -94,10 +94,10 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 level = thinkingLevel,
                                 budgetEnabled = thinkingBudgetEnabled,
                                 budgetTokens = thinkingBudgetTokens,
-                                onEnabledChange = { viewModel.settings.setThinkingEnabled(it) },
-                                onLevelChange = { viewModel.settings.setThinkingLevel(it) },
-                                onBudgetEnabledChange = { viewModel.settings.setThinkingBudgetEnabled(it) },
-                                onBudgetTokensChange = { viewModel.settings.setThinkingBudgetTokens(it) },
+                                onEnabledChange = { viewModel.settings.generation.thinkingEnabled.set(it) },
+                                onLevelChange = { viewModel.settings.generation.thinkingLevel.set(it) },
+                                onBudgetEnabledChange = { viewModel.settings.generation.thinkingBudgetEnabled.set(it) },
+                                onBudgetTokensChange = { viewModel.settings.generation.thinkingBudgetTokens.set(it) },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
                                 showHeader = false,
                                 animateSections = true
@@ -134,11 +134,11 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                     Switch(
                                         checked = openAiServiceTierEnabled,
                                         onCheckedChange =
-                                            viewModel.settings::setOpenAiServiceTierEnabled,
+                                            viewModel.settings.generation.openAiServiceTierEnabled::set,
                                     )
                                 },
                                 modifier = Modifier.clickable {
-                                    viewModel.settings.setOpenAiServiceTierEnabled(
+                                    viewModel.settings.generation.openAiServiceTierEnabled.set(
                                         !openAiServiceTierEnabled,
                                     )
                                 },
@@ -149,8 +149,8 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 enabled = openAiServiceTierEnabled,
                                 tier = openAiServiceTier,
                                 onEnabledChange =
-                                    viewModel.settings::setOpenAiServiceTierEnabled,
-                                onTierChange = viewModel.settings::setOpenAiServiceTier,
+                                    viewModel.settings.generation.openAiServiceTierEnabled::set,
+                                onTierChange = viewModel.settings.generation.openAiServiceTier::set,
                                 modifier = Modifier.padding(
                                     horizontal = 16.dp,
                                     vertical = 16.dp,
@@ -172,8 +172,8 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 value = defaultTemperature,
                                 valueRange = 0f..2f,
                                 format = { v -> String.format(Locale.US, "%.2f", v) },
-                                onValueChange = { viewModel.settings.setDefaultTemperature(it) },
-                                onReset = { viewModel.settings.setDefaultTemperature(null) }
+                                onValueChange = { viewModel.settings.generation.defaultTemperature.set(it) },
+                                onReset = { viewModel.settings.generation.defaultTemperature.set(null) }
                             )
                         },
                         {
@@ -185,8 +185,8 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 value = defaultMaxTokens,
                                 presets = maxTokensPresets,
                                 format = { it.toString() },
-                                onValueChange = { viewModel.settings.setDefaultMaxTokens(it) },
-                                onReset = { viewModel.settings.setDefaultMaxTokens(null) }
+                                onValueChange = { viewModel.settings.generation.defaultMaxTokens.set(it) },
+                                onReset = { viewModel.settings.generation.defaultMaxTokens.set(null) }
                             )
                         },
                         {
@@ -196,8 +196,8 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 value = defaultTopP,
                                 valueRange = 0f..1f,
                                 format = { v -> String.format(Locale.US, "%.2f", v) },
-                                onValueChange = { viewModel.settings.setDefaultTopP(it) },
-                                onReset = { viewModel.settings.setDefaultTopP(null) }
+                                onValueChange = { viewModel.settings.generation.defaultTopP.set(it) },
+                                onReset = { viewModel.settings.generation.defaultTopP.set(null) }
                             )
                         },
                         {
@@ -207,8 +207,8 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 value = defaultFrequencyPenalty,
                                 valueRange = -2f..2f,
                                 format = { v -> String.format(Locale.US, "%.2f", v) },
-                                onValueChange = { viewModel.settings.setDefaultFrequencyPenalty(it) },
-                                onReset = { viewModel.settings.setDefaultFrequencyPenalty(null) }
+                                onValueChange = { viewModel.settings.generation.defaultFrequencyPenalty.set(it) },
+                                onReset = { viewModel.settings.generation.defaultFrequencyPenalty.set(null) }
                             )
                         },
                         {
@@ -218,8 +218,8 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 value = defaultPresencePenalty,
                                 valueRange = -2f..2f,
                                 format = { v -> String.format(Locale.US, "%.2f", v) },
-                                onValueChange = { viewModel.settings.setDefaultPresencePenalty(it) },
-                                onReset = { viewModel.settings.setDefaultPresencePenalty(null) }
+                                onValueChange = { viewModel.settings.generation.defaultPresencePenalty.set(it) },
+                                onReset = { viewModel.settings.generation.defaultPresencePenalty.set(null) }
                             )
                         }
                     )
@@ -260,11 +260,11 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 trailingContent = {
                                     Switch(
                                         checked = replayReasoningInHistory,
-                                        onCheckedChange = { viewModel.settings.setReplayReasoningInHistory(it) }
+                                        onCheckedChange = { viewModel.settings.generation.replayReasoningInHistory.set(it) }
                                     )
                                 },
                                 modifier = Modifier.clickable {
-                                    viewModel.settings.setReplayReasoningInHistory(!replayReasoningInHistory)
+                                    viewModel.settings.generation.replayReasoningInHistory.set(!replayReasoningInHistory)
                                 }
                             )
                         }

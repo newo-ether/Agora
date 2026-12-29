@@ -69,7 +69,7 @@ fun SettingsVoiceCallPage(
     val settings by prefs.settings.collectAsState()
     val sttSettings by viewModel.speechInput.settings.collectAsState()
     val ttsSettings by viewModel.speechOutput.settings.collectAsState()
-    val appLanguage by viewModel.settings.appLanguage.collectAsState()
+    val appLanguage by viewModel.settings.application.appLanguage.collectAsState()
     val sttReady = viewModel.speechInput.isReady(sttSettings)
     val ttsReady = viewModel.speechOutput.isReady(ttsSettings)
     // Same resolution the live call uses, so pre-generated lines carry the signature it looks up.

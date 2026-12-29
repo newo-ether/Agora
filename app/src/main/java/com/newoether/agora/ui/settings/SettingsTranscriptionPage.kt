@@ -34,11 +34,11 @@ import com.newoether.agora.ui.components.optionClickable
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val imageTranscriptionEnabled by viewModel.settings.imageTranscriptionEnabled.collectAsState()
-    val transcriptionEnabledModels by viewModel.settings.imageTranscriptionEnabledModels.collectAsState()
-    val transcriptionModel by viewModel.settings.imageTranscriptionModel.collectAsState()
-    val batchSize by viewModel.settings.imageTranscriptionBatchSize.collectAsState()
-    val transcriptionPrompt by viewModel.settings.imageTranscriptionPrompt.collectAsState()
+    val imageTranscriptionEnabled by viewModel.settings.images.imageTranscriptionEnabled.state.collectAsState()
+    val transcriptionEnabledModels by viewModel.settings.images.imageTranscriptionEnabledModels.collectAsState()
+    val transcriptionModel by viewModel.settings.images.imageTranscriptionModel.state.collectAsState()
+    val batchSize by viewModel.settings.images.imageTranscriptionBatchSize.state.collectAsState()
+    val transcriptionPrompt by viewModel.settings.images.imageTranscriptionPrompt.state.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val enabledModels by viewModel.settings.enabledModels.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
@@ -53,7 +53,7 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         )
     }
     LaunchedEffect(batchSize) { batchSizeGate.reconcile(batchSize) }
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
 
     val availableToAdd = remember(enabledModels, transcriptionEnabledModels) {
         enabledModels.filter { it !in transcriptionEnabledModels }.sortedBy { it }
@@ -86,11 +86,11 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 Switch(
                                     checked = imageTranscriptionEnabled,
                                     onCheckedChange =
-                                        viewModel.settings::setImageTranscriptionEnabled,
+                                        viewModel.settings.images.imageTranscriptionEnabled::set,
                                 )
                             },
                             modifier = Modifier.clickable {
-                                viewModel.settings.setImageTranscriptionEnabled(
+                                viewModel.settings.images.imageTranscriptionEnabled.set(
                                     !imageTranscriptionEnabled
                                 )
                             },
@@ -190,7 +190,7 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                     leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
                                                     onClick = {
                                                         showMenuForModel = null
-                                                        viewModel.settings.removeImageTranscriptionModel(model)
+                                                        viewModel.settings.images.removeImageTranscriptionModel(model)
                                                     }
                                                 )
                                             }
@@ -278,7 +278,7 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                     committed.toFloat(),
                                                 )
                                                 viewModel.settings
-                                                    .setImageTranscriptionBatchSize(committed)
+                                                    .images.imageTranscriptionBatchSize.set(committed)
                                             }
                                         },
                                         valueRange = 1f..10f,
@@ -316,12 +316,12 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             supportingContent = { Text(providerDisplayName(dialogParsed.providerName, customProviders), style = MaterialTheme.typography.bodySmall) },
                             leadingContent = {
                                 RadioButton(selected = transcriptionModel == model, onClick = {
-                                    viewModel.settings.setImageTranscriptionModel(model)
+                                    viewModel.settings.images.imageTranscriptionModel.set(model)
                                     showModelDialog = false
                                 })
                             },
                             modifier = Modifier.optionClickable {
-                                viewModel.settings.setImageTranscriptionModel(model)
+                                viewModel.settings.images.imageTranscriptionModel.set(model)
                                 showModelDialog = false
                             }
                         )
@@ -366,7 +366,7 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.settings.addImageTranscriptionModels(selected)
+                    viewModel.settings.images.addImageTranscriptionModels(selected)
                     showAddDialog = false
                 }) { Text(stringResource(R.string.provider_add)) }
             },
@@ -381,7 +381,7 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             title = stringResource(R.string.transcription_prompt),
             initialPrompt = transcriptionPrompt,
             onDismiss = { showPromptDialog = false },
-            onSave = { viewModel.settings.setImageTranscriptionPrompt(it) }
+            onSave = { viewModel.settings.images.imageTranscriptionPrompt.set(it) }
         )
     }
 }

@@ -60,7 +60,7 @@ class RagManager(
     private val emitSnackbar: suspend (SnackbarEvent) -> Unit,
 ) {
     val activeEmbeddingModel: StateFlow<EmbeddingModelConfig?> =
-        combine(settings.embeddingModels, settings.activeEmbeddingModelId, settings.providerBaseUrls) { models, id, urls ->
+        combine(settings.search.embeddingModels, settings.search.activeEmbeddingModelId, settings.providerBaseUrls) { models, id, urls ->
             val model = models.find { it.id == id } ?: return@combine null
             if (model.type == EmbeddingModelType.REMOTE && model.remoteBaseUrl.isBlank()) {
                 model.copy(remoteBaseUrl = ProviderDefaults.openAiCompatibleBaseUrl(urls))
@@ -92,9 +92,9 @@ class RagManager(
         scope.launch(Dispatchers.IO) {
             settings.awaitInitialLoad()
             schedulePendingMetadata()
-            if (settings.getAutoCacheEnabled()) repairDelayedCacheWork()
-            val activeId = settings.activeEmbeddingModelId.value
-            if (settings.embeddingModels.value.any { it.id == activeId }) {
+            if (settings.application.getAutoCacheEnabled()) repairDelayedCacheWork()
+            val activeId = settings.search.activeEmbeddingModelId.value
+            if (settings.search.embeddingModels.value.any { it.id == activeId }) {
                 admitActiveModel(activeId)
             }
         }
@@ -102,7 +102,7 @@ class RagManager(
         // barrier, so the empty default of the hot flow can never settle a stored selection.
         scope.launch(Dispatchers.IO) {
             settings.awaitInitialLoad()
-            settings.embeddingModels
+            settings.search.embeddingModels
                 .map { it.isEmpty() }
                 .distinctUntilChanged()
                 .collect { empty -> if (empty) settleSearchMethods() }
@@ -121,7 +121,7 @@ class RagManager(
 
     private suspend fun settleSearchMethods() {
         try {
-            settings.settleSearchMethodsWithoutEmbeddingModel()
+            settings.search.settleSearchMethodsWithoutEmbeddingModel()
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             DebugLog.e("RagManager", "Failed to settle conversation search methods", error)
@@ -157,7 +157,7 @@ class RagManager(
             settings.awaitInitialLoad()
             synchronized(this@RagManager) {
                 if (cachePresentationSubscribers.isEmpty()) return@launch
-                val models = settings.embeddingModels.value
+                val models = settings.search.embeddingModels.value
                 observeCacheWork(models.mapTo(linkedSetOf(), EmbeddingModelConfig::id))
                 requestCacheCountRefresh(models = models, dataChanged = false, retryFailed = true)
             }
@@ -166,7 +166,7 @@ class RagManager(
     }
 
     private suspend fun repairDelayedCacheWork() {
-        settings.embeddingModels.value.forEach { model ->
+        settings.search.embeddingModels.value.forEach { model ->
             runCatching {
                 EmbeddingCacheGate.admit(appContext, model.id) {
                     EmbeddingCacheWorker.repairLegacyChain(model.id, workManager)
@@ -184,12 +184,12 @@ class RagManager(
 
     @Synchronized
     private fun requestCacheCountRefresh(
-        models: List<EmbeddingModelConfig> = settings.embeddingModels.value,
+        models: List<EmbeddingModelConfig> = settings.search.embeddingModels.value,
         dataChanged: Boolean = true,
         retryFailed: Boolean = false,
     ) {
         if (cachePresentationSubscribers.isEmpty()) return
-        val configuredIds = settings.embeddingModels.value.mapTo(linkedSetOf(), EmbeddingModelConfig::id)
+        val configuredIds = settings.search.embeddingModels.value.mapTo(linkedSetOf(), EmbeddingModelConfig::id)
         pruneRemovedModels(configuredIds)
         if (configuredIds.isEmpty()) {
             pendingRefreshModels = null
@@ -267,7 +267,7 @@ class RagManager(
 
     private suspend fun refreshCachePresentation(models: List<EmbeddingModelConfig>) {
         val requestedModelIds = models.map(EmbeddingModelConfig::id).toSet()
-        val configuredIds = settings.embeddingModels.value
+        val configuredIds = settings.search.embeddingModels.value
             .mapTo(linkedSetOf(), EmbeddingModelConfig::id)
             .intersect(requestedModelIds)
         if (configuredIds.isEmpty()) {
@@ -282,7 +282,7 @@ class RagManager(
             check(snapshot.complete) { "Semantic metadata is not ready after bootstrap completion" }
         }
         val total = snapshot.total
-        val stillConfigured = settings.embeddingModels.value
+        val stillConfigured = settings.search.embeddingModels.value
             .mapTo(linkedSetOf(), EmbeddingModelConfig::id)
             .intersect(configuredIds)
         val counts = stillConfigured.associateWith { modelId ->
@@ -304,7 +304,7 @@ class RagManager(
     }
 
     private fun markCacheCountFailure(modelIds: Set<String>) {
-        val configuredIds = settings.embeddingModels.value
+        val configuredIds = settings.search.embeddingModels.value
             .mapTo(linkedSetOf(), EmbeddingModelConfig::id)
         _cacheRows.update { current ->
             (modelIds intersect configuredIds).fold(current) { rows, modelId ->
@@ -350,7 +350,7 @@ class RagManager(
                             var chainIdle = false
                             synchronized(this@RagManager) {
                                 if (cachePresentationSubscribers.isEmpty() || !active ||
-                                    settings.embeddingModels.value.none { it.id == modelId }) {
+                                    settings.search.embeddingModels.value.none { it.id == modelId }) {
                                     return@collect
                                 }
                                 val unfinished = infos.filter { !it.state.isFinished }
@@ -416,10 +416,10 @@ class RagManager(
 
     private suspend fun emitUncachedReminder(modelId: String, ledgerState: String?) {
         val shouldNotify = EmbeddingCacheLocks.forModel(modelId).withLock {
-            settings.embeddingModels.value.any { it.id == modelId } &&
+            settings.search.embeddingModels.value.any { it.id == modelId } &&
                 ledgerState != null && ledgerState != SemanticIndexLedgerEntity.STATE_CURRENT &&
-                settings.activeEmbeddingModelId.value == modelId &&
-                !settings.getAutoCacheEnabled() && settings.getShowUncachedNotification()
+                settings.search.activeEmbeddingModelId.value == modelId &&
+                !settings.application.getAutoCacheEnabled() && settings.application.getShowUncachedNotification()
         }
         if (shouldNotify) {
             emitSnackbar(SnackbarEvent(
@@ -433,21 +433,21 @@ class RagManager(
     fun addEmbeddingModel(config: EmbeddingModelConfig) {
         scope.launch(Dispatchers.IO) {
             settings.awaitInitialLoad()
-            val wasEmpty = settings.embeddingModels.value.isEmpty() &&
+            val wasEmpty = settings.search.embeddingModels.value.isEmpty() &&
                 com.newoether.agora.data.recommendedEmbedding(config.localFilePath) == null
-            val models = settings.embeddingModels.value + config
-            settings.saveEmbeddingModels(models)
+            val models = settings.search.embeddingModels.value + config
+            settings.search.saveEmbeddingModels(models)
             var added = false
             EmbeddingCacheLocks.forModel(config.id).withLock {
-                if (settings.embeddingModels.value.any { it.id == config.id }) {
+                if (settings.search.embeddingModels.value.any { it.id == config.id }) {
                     conversations.invalidateSemanticModel(config.id)
-                    if (wasEmpty) settings.setActiveEmbeddingModelId(config.id)
+                    if (wasEmpty) settings.search.setActiveEmbeddingModelId(config.id)
                     added = true
                 }
             }
             if (!added) return@launch
             if (wasEmpty) admitActiveModel(config.id)
-            val currentModels = settings.embeddingModels.value
+            val currentModels = settings.search.embeddingModels.value
             observeCacheWork(currentModels.mapTo(linkedSetOf(), EmbeddingModelConfig::id))
             requestCacheCountRefresh(models = currentModels)
         }
@@ -463,16 +463,16 @@ class RagManager(
             }
             var nextActiveModelId: String? = null
             val remainingModels = EmbeddingCacheLocks.forModel(id).withLock {
-                val model = settings.embeddingModels.value.find { it.id == id }
+                val model = settings.search.embeddingModels.value.find { it.id == id }
                 if (model?.type == EmbeddingModelType.LOCAL && model.localFilePath.isNotBlank()) {
                     java.io.File(model.localFilePath).delete()
                 }
                 conversations.deleteSemanticModel(id)
-                val models = settings.embeddingModels.value.filter { it.id != id }
-                settings.saveEmbeddingModels(models)
-                if (settings.activeEmbeddingModelId.value == id && models.isNotEmpty()) {
+                val models = settings.search.embeddingModels.value.filter { it.id != id }
+                settings.search.saveEmbeddingModels(models)
+                if (settings.search.activeEmbeddingModelId.value == id && models.isNotEmpty()) {
                     nextActiveModelId = models.first().id
-                    settings.setActiveEmbeddingModelId(models.first().id)
+                    settings.search.setActiveEmbeddingModelId(models.first().id)
                 }
                 models
             }
@@ -490,7 +490,7 @@ class RagManager(
     fun updateEmbeddingModel(id: String, newName: String, batchSize: Int? = null, remoteApiKey: String? = null) {
         scope.launch(Dispatchers.IO) {
             EmbeddingCacheLocks.forModel(id).withLock {
-                val models = settings.embeddingModels.value.map {
+                val models = settings.search.embeddingModels.value.map {
                     if (it.id == id) {
                         it.copy(
                             name = newName,
@@ -501,29 +501,29 @@ class RagManager(
                         it
                     }
                 }
-                settings.saveEmbeddingModels(models)
+                settings.search.saveEmbeddingModels(models)
             }
         }
     }
 
     fun setActiveEmbeddingModel(id: String) {
-        if (id == settings.activeEmbeddingModelId.value) return
+        if (id == settings.search.activeEmbeddingModelId.value) return
         scope.launch(Dispatchers.IO) {
             EmbeddingCacheLocks.forModel(id).withLock {
-                if (settings.embeddingModels.value.none { it.id == id }) return@withLock
-                settings.setActiveEmbeddingModelId(id)
+                if (settings.search.embeddingModels.value.none { it.id == id }) return@withLock
+                settings.search.setActiveEmbeddingModelId(id)
             }
             admitActiveModel(id)
         }
     }
 
     fun setAutoCacheEnabled(enabled: Boolean) {
-        settings.setAutoCacheEnabled(enabled)
+        settings.application.autoCacheEnabled.set(enabled)
         if (!enabled) return
         scope.launch(Dispatchers.IO) {
             settings.awaitInitialLoad()
-            val activeId = settings.activeEmbeddingModelId.value
-            if (settings.embeddingModels.value.any { it.id == activeId }) {
+            val activeId = settings.search.activeEmbeddingModelId.value
+            if (settings.search.embeddingModels.value.any { it.id == activeId }) {
                 admitActiveModel(activeId, autoCacheOverride = true)
             }
         }
@@ -532,7 +532,7 @@ class RagManager(
     fun stopCache(modelId: String) {
         scope.launch(Dispatchers.IO) {
             settings.awaitInitialLoad()
-            if (settings.embeddingModels.value.none { it.id == modelId }) return@launch
+            if (settings.search.embeddingModels.value.none { it.id == modelId }) return@launch
             try {
                 EmbeddingCacheGate.stop(appContext, modelId, workManager)
                 scheduledCacheWorkIds.remove(modelId)
@@ -555,7 +555,7 @@ class RagManager(
         scope.launch(Dispatchers.IO) {
             settings.awaitInitialLoad()
             val needsWork = EmbeddingCacheLocks.forModel(modelId).withLock {
-                if (settings.embeddingModels.value.none { it.id == modelId }) return@withLock false
+                if (settings.search.embeddingModels.value.none { it.id == modelId }) return@withLock false
                 if (recache) conversations.invalidateSemanticModel(modelId)
                 val state = conversations.getOrAdmitSemanticLedgerState(modelId)
                 recache || state != SemanticIndexLedgerEntity.STATE_CURRENT
@@ -565,7 +565,7 @@ class RagManager(
                 return@launch
             }
             if (!scheduleCacheWork(modelId, manual = true)) return@launch
-            val models = settings.embeddingModels.value
+            val models = settings.search.embeddingModels.value
             observeCacheWork(models.mapTo(linkedSetOf(), EmbeddingModelConfig::id))
             requestCacheCountRefresh(models = models)
         }
@@ -577,10 +577,10 @@ class RagManager(
     ) {
         var reminderState: String? = null
         val shouldSchedule = EmbeddingCacheLocks.forModel(modelId).withLock {
-            if (settings.embeddingModels.value.none { it.id == modelId }) return@withLock false
+            if (settings.search.embeddingModels.value.none { it.id == modelId }) return@withLock false
             val state = conversations.getOrAdmitSemanticLedgerState(modelId)
             if (state == SemanticIndexLedgerEntity.STATE_CURRENT) return@withLock false
-            if (autoCacheOverride ?: settings.getAutoCacheEnabled()) {
+            if (autoCacheOverride ?: settings.application.getAutoCacheEnabled()) {
                 true
             } else {
                 reminderState = state
@@ -599,8 +599,8 @@ class RagManager(
      */
     private suspend fun schedulePendingCacheModels() {
         runCatching {
-            if (!settings.getAutoCacheEnabled()) return
-            val configured = settings.embeddingModels.value
+            if (!settings.application.getAutoCacheEnabled()) return
+            val configured = settings.search.embeddingModels.value
                 .mapTo(linkedSetOf(), EmbeddingModelConfig::id)
             if (configured.isEmpty()) return
             val ledgers = conversations.getSemanticLedgers(configured.toList())
@@ -632,19 +632,19 @@ class RagManager(
 
     private suspend fun scheduleCacheWork(modelId: String, manual: Boolean = false): Boolean {
         return runCatching {
-            if (settings.embeddingModels.value.none { it.id == modelId }) return false
+            if (settings.search.embeddingModels.value.none { it.id == modelId }) return false
             if (conversations.getSemanticLedgers(listOf(modelId)).none { it.modelId == modelId }) return false
             schedulePendingMetadata()
-            if (settings.embeddingModels.value.none { it.id == modelId }) return false
+            if (settings.search.embeddingModels.value.none { it.id == modelId }) return false
             val admitted = EmbeddingCacheGate.admit(appContext, modelId, manual) {
                 EmbeddingCacheWorker.schedule(modelId, workManager) {
-                    if (settings.embeddingModels.value.any { model -> model.id == modelId }) {
+                    if (settings.search.embeddingModels.value.any { model -> model.id == modelId }) {
                         scheduledCacheWorkIds[modelId] = it
                     }
                 }
             }
             if (!admitted) return false
-            if (settings.embeddingModels.value.none { it.id == modelId }) {
+            if (settings.search.embeddingModels.value.none { it.id == modelId }) {
                 scheduledCacheWorkIds.remove(modelId)
                 return false
             }
@@ -661,12 +661,12 @@ class RagManager(
      * This callback only wakes the one durable consumer when Auto Cache is enabled.
      */
     fun indexMessageForRag(messageId: String, @Suppress("UNUSED_PARAMETER") text: String) {
-        if (!isEmbeddingMessageIdEligible(messageId) || !settings.autoCacheEnabled.value) return
+        if (!isEmbeddingMessageIdEligible(messageId) || !settings.application.autoCacheEnabled.state.value) return
         activeEmbeddingModel.value?.id?.let { modelId ->
             scope.launch(Dispatchers.IO) {
                 if (
-                    settings.autoCacheEnabled.value &&
-                    settings.embeddingModels.value.any { it.id == modelId }
+                    settings.application.autoCacheEnabled.state.value &&
+                    settings.search.embeddingModels.value.any { it.id == modelId }
                 ) {
                     // Enqueueing is a wake-up, not a cache mutation, and must never wait behind
                     // remote/JNI embedding work.

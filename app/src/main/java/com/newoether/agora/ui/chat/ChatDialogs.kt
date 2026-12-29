@@ -308,11 +308,11 @@ internal fun ChatAdvancedSettingsDialog(
     val conversationSettings by viewModel.settings.conversationSettings.collectAsState()
     val pendingConversationSettings by viewModel.pendingConversationSettings.collectAsState()
     val defaultContext = viewModel.settings.modelContextDefault(selectedModel)
-    val defaultTemperature by viewModel.settings.defaultTemperature.collectAsState()
-    val defaultMaxTokens by viewModel.settings.defaultMaxTokens.collectAsState()
-    val defaultTopP by viewModel.settings.defaultTopP.collectAsState()
-    val defaultFrequencyPenalty by viewModel.settings.defaultFrequencyPenalty.collectAsState()
-    val defaultPresencePenalty by viewModel.settings.defaultPresencePenalty.collectAsState()
+    val defaultTemperature by viewModel.settings.generation.defaultTemperature.state.collectAsState()
+    val defaultMaxTokens by viewModel.settings.generation.defaultMaxTokens.state.collectAsState()
+    val defaultTopP by viewModel.settings.generation.defaultTopP.state.collectAsState()
+    val defaultFrequencyPenalty by viewModel.settings.generation.defaultFrequencyPenalty.state.collectAsState()
+    val defaultPresencePenalty by viewModel.settings.generation.defaultPresencePenalty.state.collectAsState()
 
     val currentId = conversationSettingsOwnerId(isNewChatMode, currentConversationId)
     val overrides = if (isNewChatMode) {

@@ -17,7 +17,7 @@ class GenerationRequestBuilderImageTest {
         val selected = "${Constants.PROVIDER_GOOGLE}:image-model"
         val provider = mockk<LlmProvider>()
         every { provider.defaultBaseUrl } returns "https://generativelanguage.googleapis.com"
-        every { fixture.settings.imageGenModel } returns MutableStateFlow<String?>(selected)
+        every { fixture.settings.images.imageGenModel.state } returns MutableStateFlow<String?>(selected)
         every { fixture.providerRegistry.providerForModel(selected) } returns Constants.PROVIDER_GOOGLE
         every { fixture.providerRegistry.getInstanceOrNull(Constants.PROVIDER_GOOGLE) } returns provider
 
@@ -37,7 +37,7 @@ class GenerationRequestBuilderImageTest {
         val selected = "${custom.id}:image-model"
         val providers = MutableStateFlow(listOf(custom))
         every { fixture.settings.customProviders } returns providers
-        every { fixture.settings.imageGenModel } returns MutableStateFlow<String?>(selected)
+        every { fixture.settings.images.imageGenModel.state } returns MutableStateFlow<String?>(selected)
         every { fixture.providerRegistry.providerForModel(selected) } returns custom.id
         every { fixture.providerRegistry.getEffectiveBaseUrl(custom.id) } returns "https://example.test/gemini"
         every { fixture.settings.resolveActiveKey(custom.id) } returns "image-key"
@@ -63,7 +63,7 @@ class GenerationRequestBuilderImageTest {
         )
         val selected = "${custom.id}:Qwen/Qwen-Image-2.1"
         every { fixture.settings.customProviders } returns MutableStateFlow(listOf(custom))
-        every { fixture.settings.imageGenModel } returns MutableStateFlow<String?>(selected)
+        every { fixture.settings.images.imageGenModel.state } returns MutableStateFlow<String?>(selected)
         every { fixture.providerRegistry.providerForModel(selected) } returns custom.id
         every { fixture.providerRegistry.getEffectiveBaseUrl(custom.id) } returns "http://192.168.1.2:8000/v1"
         every { fixture.settings.resolveActiveKey(custom.id) } returns null

@@ -39,7 +39,7 @@ class AutomationSchedulerTest {
         every { observeActiveLoops() } returns loops
     }
     private val settings = mockk<SettingsRepository> {
-        every { exactExecutionEnabled } returns MutableStateFlow(true)
+        every { automation.exactExecutionEnabled.state } returns MutableStateFlow(true)
     }
 
     @Test

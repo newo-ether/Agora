@@ -28,14 +28,14 @@ import com.newoether.agora.ui.components.secretVisualTransformation
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val enabled by viewModel.settings.proxyEnabled.collectAsState()
-    val type by viewModel.settings.proxyType.collectAsState()
-    val host by viewModel.settings.proxyHost.collectAsState()
-    val port by viewModel.settings.proxyPort.collectAsState()
-    val username by viewModel.settings.proxyUsername.collectAsState()
-    val password by viewModel.settings.proxyPassword.collectAsState()
-    val bypass by viewModel.settings.proxyBypass.collectAsState()
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val enabled by viewModel.settings.proxy.proxyEnabled.state.collectAsState()
+    val type by viewModel.settings.proxy.proxyType.state.collectAsState()
+    val host by viewModel.settings.proxy.proxyHost.state.collectAsState()
+    val port by viewModel.settings.proxy.proxyPort.state.collectAsState()
+    val username by viewModel.settings.proxy.proxyUsername.state.collectAsState()
+    val password by viewModel.settings.proxy.proxyPassword.state.collectAsState()
+    val bypass by viewModel.settings.proxy.proxyBypass.state.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
 
     val proxyTypes = listOf("http" to "HTTP", "https" to "HTTPS", "socks5" to "SOCKS5")
 
@@ -54,9 +54,9 @@ fun SettingsProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             supportingContent = { Text(stringResource(R.string.proxy_enable_desc)) },
                             leadingContent = { Icon(Icons.Rounded.Lan, null, tint = MaterialTheme.colorScheme.primary) },
                             trailingContent = {
-                                Switch(checked = enabled, onCheckedChange = { viewModel.settings.setProxyEnabled(it) })
+                                Switch(checked = enabled, onCheckedChange = { viewModel.settings.proxy.proxyEnabled.set(it) })
                             },
-                            modifier = Modifier.clickable { viewModel.settings.setProxyEnabled(!enabled) }
+                            modifier = Modifier.clickable { viewModel.settings.proxy.proxyEnabled.set(!enabled) }
                         )
                     }
                     if (enabled) {
@@ -72,7 +72,7 @@ fun SettingsProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 PillTabSwitcher(
                                     tabs = proxyTypes.map { it.second },
                                     selectedIndex = proxyTypes.indexOfFirst { it.first == type }.coerceAtLeast(0),
-                                    onSelect = { viewModel.settings.setProxyType(proxyTypes[it].first) },
+                                    onSelect = { viewModel.settings.proxy.proxyType.set(proxyTypes[it].first) },
                                 )
                             }
                         }
@@ -86,14 +86,14 @@ fun SettingsProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                     ProxyLabeledField(
                                         label = stringResource(R.string.proxy_host),
                                         value = host,
-                                        onChange = { viewModel.settings.setProxyHost(it) },
+                                        onChange = { viewModel.settings.proxy.proxyHost.set(it) },
                                         placeholder = "127.0.0.1",
                                         modifier = Modifier.weight(2f)
                                     )
                                     ProxyLabeledField(
                                         label = stringResource(R.string.proxy_port),
                                         value = port,
-                                        onChange = { viewModel.settings.setProxyPort(it.filter { c -> c.isDigit() }) },
+                                        onChange = { viewModel.settings.proxy.proxyPort.set(it.filter { c -> c.isDigit() }) },
                                         placeholder = "7890",
                                         keyboard = KeyboardType.Number,
                                         modifier = Modifier.weight(1f)
@@ -107,13 +107,13 @@ fun SettingsProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 ProxyLabeledField(
                                     label = stringResource(R.string.proxy_username),
                                     value = username,
-                                    onChange = { viewModel.settings.setProxyUsername(it) }
+                                    onChange = { viewModel.settings.proxy.proxyUsername.set(it) }
                                 )
                                 Spacer(Modifier.height(16.dp))
                                 ProxyLabeledField(
                                     label = stringResource(R.string.proxy_password),
                                     value = password,
-                                    onChange = { viewModel.settings.setProxyPassword(it) },
+                                    onChange = { viewModel.settings.proxy.proxyPassword.set(it) },
                                     password = true
                                 )
                             }
@@ -130,7 +130,7 @@ fun SettingsProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 label = stringResource(R.string.proxy_bypass),
                                 description = stringResource(R.string.proxy_bypass_desc),
                                 value = bypass,
-                                onChange = { viewModel.settings.setProxyBypass(it) },
+                                onChange = { viewModel.settings.proxy.proxyBypass.set(it) },
                                 singleLine = false
                             )
                         }

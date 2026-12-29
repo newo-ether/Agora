@@ -25,7 +25,7 @@ internal class SemanticSearchService(
         val context = SemanticSearchInput(
             activeEmbeddingConfig = activeEmbeddingConfig(),
             embeddingApiKey = resolveEmbeddingApiKey().orEmpty(),
-            ragThreshold = settings.ragThreshold.value,
+            ragThreshold = settings.search.ragThreshold.state.value,
         )
         return search(query, limit, context)
     }

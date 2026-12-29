@@ -44,7 +44,7 @@ class GenerationRequestBuilderProviderDisplayTest {
     fun askUserTimeoutIsFrozenForTheAdmittedContextAndChangesForTheNextRun() = runTest {
         val fixture = RequestBuilderFixture(Constants.PROVIDER_OPENAI, false)
         val timeoutMinutes = MutableStateFlow(1)
-        every { fixture.settings.askUserTimeoutMinutes } returns timeoutMinutes
+        every { fixture.settings.tools.askUserTimeoutMinutes.state } returns timeoutMinutes
         val first = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         assertEquals(1, first.context.askUserTimeoutMinutes)
 
@@ -60,8 +60,8 @@ class GenerationRequestBuilderProviderDisplayTest {
         val fixture = RequestBuilderFixture(Constants.PROVIDER_OPENAI, false)
         val todoEnabled = MutableStateFlow(true)
         val subagentEnabled = MutableStateFlow(true)
-        every { fixture.settings.todoEnabled } returns todoEnabled
-        every { fixture.settings.subagentToolsEnabled } returns subagentEnabled
+        every { fixture.settings.tools.todoEnabled.state } returns todoEnabled
+        every { fixture.settings.automation.subagentToolsEnabled.state } returns subagentEnabled
         val todoTools = com.newoether.agora.tool.TodoToolProvider(fixture.conversations)
         val subagentTools = com.newoether.agora.tool.SubagentToolProvider(mockk())
         for (todo in listOf(false, true)) {
@@ -87,8 +87,8 @@ class GenerationRequestBuilderProviderDisplayTest {
         val fixture = RequestBuilderFixture(Constants.PROVIDER_OPENAI, false)
         val todoEnabled = MutableStateFlow(true)
         val subagentEnabled = MutableStateFlow(true)
-        every { fixture.settings.todoEnabled } returns todoEnabled
-        every { fixture.settings.subagentToolsEnabled } returns subagentEnabled
+        every { fixture.settings.tools.todoEnabled.state } returns todoEnabled
+        every { fixture.settings.automation.subagentToolsEnabled.state } returns subagentEnabled
         val admitted = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         todoEnabled.value = false
         subagentEnabled.value = false
@@ -111,8 +111,8 @@ class GenerationRequestBuilderProviderDisplayTest {
         val fixture = RequestBuilderFixture(Constants.PROVIDER_OPENAI, false)
         val todoEnabled = MutableStateFlow(true)
         val subagentEnabled = MutableStateFlow(true)
-        every { fixture.settings.todoEnabled } returns todoEnabled
-        every { fixture.settings.subagentToolsEnabled } returns subagentEnabled
+        every { fixture.settings.tools.todoEnabled.state } returns todoEnabled
+        every { fixture.settings.automation.subagentToolsEnabled.state } returns subagentEnabled
         coEvery { fixture.conversations.getConversation("conversation") } returns
             ChatEntity("conversation", "Child", parentConversationId = "parent")
         for (todo in listOf(false, true)) {
@@ -256,10 +256,10 @@ class GenerationRequestBuilderProviderDisplayTest {
     fun serviceTierSnapshotUsesEachActualModelAndKeepsSavedSelection() = runTest {
         val fixture = RequestBuilderFixture(Constants.PROVIDER_OPENAI, false)
         val saved = MutableStateFlow("ultrafast")
-        every { fixture.settings.openAiServiceTierEnabled } returns MutableStateFlow(true)
-        every { fixture.settings.openAiServiceTier } returns saved
-        every { fixture.settings.openAiResponsesApiEnabled } returns MutableStateFlow(true)
-        every { fixture.settings.contextCompactModel } returns
+        every { fixture.settings.generation.openAiServiceTierEnabled.state } returns MutableStateFlow(true)
+        every { fixture.settings.generation.openAiServiceTier.state } returns saved
+        every { fixture.settings.generation.openAiResponsesApiEnabled } returns MutableStateFlow(true)
+        every { fixture.settings.compaction.contextCompactModel.state } returns
             MutableStateFlow("${Constants.PROVIDER_OPENAI}:gpt-5.6-sol")
 
         val snapshot = fixture.builder.captureAdmissionSnapshot(
@@ -290,8 +290,8 @@ class GenerationRequestBuilderProviderDisplayTest {
         )
         val providers = MutableStateFlow(listOf(custom))
         every { fixture.settings.customProviders } returns providers
-        every { fixture.settings.contextCompactModel } returns MutableStateFlow("${custom.providerId}:model")
-        every { fixture.settings.imageTranscriptionModel } returns MutableStateFlow("${custom.providerId}:vision")
+        every { fixture.settings.compaction.contextCompactModel.state } returns MutableStateFlow("${custom.providerId}:model")
+        every { fixture.settings.images.imageTranscriptionModel.state } returns MutableStateFlow("${custom.providerId}:vision")
         every { fixture.providerRegistry.providerForModel(any()) } answers { firstArg<String>().substringBefore(':') }
         val snapshot = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         providers.value = listOf(custom.copy(anthropicCacheEnabled = true, anthropicCacheTtl = "1h"))
@@ -309,7 +309,7 @@ class GenerationRequestBuilderProviderDisplayTest {
         val ttl = MutableStateFlow("5m")
         every { fixture.settings.anthropicCacheEnabled } returns enabled
         every { fixture.settings.anthropicCacheTtl } returns ttl
-        every { fixture.settings.imageTranscriptionModel } returns MutableStateFlow(fixture.modelId)
+        every { fixture.settings.images.imageTranscriptionModel.state } returns MutableStateFlow(fixture.modelId)
         val snapshot = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         enabled.value = true
         ttl.value = "1h"
@@ -371,20 +371,20 @@ class GenerationRequestBuilderProviderDisplayTest {
                 )
             )
         )
-        every { settings.maxContextWindow } returns MutableStateFlow(128_000)
-        every { settings.defaultTemperature } returns MutableStateFlow(null)
-        every { settings.defaultMaxTokens } returns MutableStateFlow(null)
-        every { settings.defaultTopP } returns MutableStateFlow(null)
-        every { settings.defaultFrequencyPenalty } returns MutableStateFlow(null)
-        every { settings.defaultPresencePenalty } returns MutableStateFlow(null)
-        every { settings.codeExecutionEnabled } returns MutableStateFlow(false)
-        every { settings.googleSearchEnabled } returns MutableStateFlow(false)
+        every { settings.generation.maxContextWindow.state } returns MutableStateFlow(128_000)
+        every { settings.generation.defaultTemperature.state } returns MutableStateFlow(null)
+        every { settings.generation.defaultMaxTokens.state } returns MutableStateFlow(null)
+        every { settings.generation.defaultTopP.state } returns MutableStateFlow(null)
+        every { settings.generation.defaultFrequencyPenalty.state } returns MutableStateFlow(null)
+        every { settings.generation.defaultPresencePenalty.state } returns MutableStateFlow(null)
+        every { settings.generation.codeExecutionEnabled } returns MutableStateFlow(false)
+        every { settings.generation.googleSearchEnabled } returns MutableStateFlow(false)
         mockGenerationPreferences(settings)
-        every { settings.webSearchEnabled } returns MutableStateFlow(true)
+        every { settings.webSearch.webSearchEnabled.state } returns MutableStateFlow(true)
         every { settings.phoneUse } returns MutableStateFlow(com.newoether.agora.phone.PhoneUseSettings())
-        every { settings.shellEnabled } returns MutableStateFlow(true)
-        every { settings.askUserEnabled } returns MutableStateFlow(true)
-        every { settings.askUserTimeoutMinutes } returns MutableStateFlow(5)
+        every { settings.tools.shellEnabled.state } returns MutableStateFlow(true)
+        every { settings.tools.askUserEnabled.state } returns MutableStateFlow(true)
+        every { settings.tools.askUserTimeoutMinutes.state } returns MutableStateFlow(5)
         every { settings.localLowContextModeEnabled } returns MutableStateFlow(true)
         val builder = GenerationRequestBuilder(
             settings = settings,
@@ -696,65 +696,65 @@ internal class RequestBuilderFixture(
         every { settings.enabledModels } returns MutableStateFlow(setOf(modelId))
         every { settings.subagentEnabledModels } returns MutableStateFlow(setOf(modelId))
         every { settings.subagentRecommendedModel } returns MutableStateFlow(null)
-        every { settings.maxContextWindow } returns MutableStateFlow(32_768)
+        every { settings.generation.maxContextWindow.state } returns MutableStateFlow(32_768)
         every { settings.modelContextWindows } returns MutableStateFlow(emptyMap())
         every { settings.localChatModels } returns MutableStateFlow(emptyList())
-        every { settings.defaultTemperature } returns MutableStateFlow(null)
-        every { settings.defaultMaxTokens } returns MutableStateFlow(null)
-        every { settings.defaultTopP } returns MutableStateFlow(null)
-        every { settings.defaultFrequencyPenalty } returns MutableStateFlow(null)
-        every { settings.defaultPresencePenalty } returns MutableStateFlow(null)
-        every { settings.codeExecutionEnabled } returns MutableStateFlow(true)
-        every { settings.googleSearchEnabled } returns MutableStateFlow(true)
+        every { settings.generation.defaultTemperature.state } returns MutableStateFlow(null)
+        every { settings.generation.defaultMaxTokens.state } returns MutableStateFlow(null)
+        every { settings.generation.defaultTopP.state } returns MutableStateFlow(null)
+        every { settings.generation.defaultFrequencyPenalty.state } returns MutableStateFlow(null)
+        every { settings.generation.defaultPresencePenalty.state } returns MutableStateFlow(null)
+        every { settings.generation.codeExecutionEnabled } returns MutableStateFlow(true)
+        every { settings.generation.googleSearchEnabled } returns MutableStateFlow(true)
         mockGenerationPreferences(settings)
-        every { settings.webSearchEnabled } returns MutableStateFlow(true)
+        every { settings.webSearch.webSearchEnabled.state } returns MutableStateFlow(true)
         every { settings.phoneUse } returns MutableStateFlow(com.newoether.agora.phone.PhoneUseSettings())
-        every { settings.shellEnabled } returns MutableStateFlow(true)
+        every { settings.tools.shellEnabled.state } returns MutableStateFlow(true)
         every { settings.mcpToolsEnabled } returns MutableStateFlow(false)
-        every { settings.askUserEnabled } returns MutableStateFlow(true)
-        every { settings.askUserTimeoutMinutes } returns MutableStateFlow(5)
-        every { settings.todoEnabled } returns MutableStateFlow(true)
+        every { settings.tools.askUserEnabled.state } returns MutableStateFlow(true)
+        every { settings.tools.askUserTimeoutMinutes.state } returns MutableStateFlow(5)
+        every { settings.tools.todoEnabled.state } returns MutableStateFlow(true)
         stubPlan()
-        every { settings.subagentToolsEnabled } returns MutableStateFlow(true)
-        every { settings.subagentDeleteEnabled } returns MutableStateFlow(false)
+        every { settings.automation.subagentToolsEnabled.state } returns MutableStateFlow(true)
+        every { settings.automation.subagentDeleteEnabled.state } returns MutableStateFlow(false)
         every { settings.localLowContextModeEnabled } returns MutableStateFlow(false)
-        every { settings.contextCompactModel } returns MutableStateFlow(null)
-        every { settings.contextCompactPrompt } returns MutableStateFlow(COMPACT_PROMPT)
-        every { settings.contextCompactEnabled } returns MutableStateFlow(true)
-        every { settings.contextCompactThresholdPercent } returns MutableStateFlow(80)
-        every { settings.contextCompactRetainCount } returns MutableStateFlow(8)
-        every { settings.contextCompactPreserveSystemPrompt } returns
+        every { settings.compaction.contextCompactModel.state } returns MutableStateFlow(null)
+        every { settings.compaction.contextCompactPrompt.state } returns MutableStateFlow(COMPACT_PROMPT)
+        every { settings.compaction.contextCompactEnabled.state } returns MutableStateFlow(true)
+        every { settings.compaction.contextCompactThresholdPercent.state } returns MutableStateFlow(80)
+        every { settings.compaction.contextCompactRetainCount.state } returns MutableStateFlow(8)
+        every { settings.compaction.contextCompactPreserveSystemPrompt.state } returns
             MutableStateFlow(compactPreserveSystemPrompt)
-        every { settings.openAiResponsesApiEnabled } returns MutableStateFlow(false)
+        every { settings.generation.openAiResponsesApiEnabled } returns MutableStateFlow(false)
         every { settings.anthropicCacheEnabled } returns MutableStateFlow(true)
         every { settings.anthropicCacheTtl } returns MutableStateFlow("1h")
         every { settings.customProviders } returns MutableStateFlow(emptyList())
-        every { settings.titleGenerationEnabled } returns MutableStateFlow(true)
-        every { settings.imageGenModel } returns MutableStateFlow(null)
-        every { settings.imageTranscriptionModel } returns MutableStateFlow(null)
-        every { settings.accessSkills } returns MutableStateFlow(true)
-        every { settings.accessSkillsModify } returns MutableStateFlow(true)
-        every { settings.accessSavedMemories } returns MutableStateFlow(true)
-        every { settings.accessActiveMemory } returns MutableStateFlow(accessActiveMemory)
-        every { settings.accessPastConversations } returns MutableStateFlow(true)
-        every { settings.modelSearchMethod } returns MutableStateFlow("keyword")
-        every { settings.ragThreshold } returns MutableStateFlow(0.5f)
-        every { settings.searchMatchLimit } returns MutableStateFlow(10)
-        every { settings.searchContextWindow } returns MutableStateFlow(8)
+        every { settings.titles.titleGenerationEnabled.state } returns MutableStateFlow(true)
+        every { settings.images.imageGenModel.state } returns MutableStateFlow(null)
+        every { settings.images.imageTranscriptionModel.state } returns MutableStateFlow(null)
+        every { settings.tools.accessSkills.state } returns MutableStateFlow(true)
+        every { settings.tools.accessSkillsModify } returns MutableStateFlow(true)
+        every { settings.tools.accessSavedMemories.state } returns MutableStateFlow(true)
+        every { settings.tools.accessActiveMemory.state } returns MutableStateFlow(accessActiveMemory)
+        every { settings.tools.accessPastConversations.state } returns MutableStateFlow(true)
+        every { settings.search.modelSearchMethod.state } returns MutableStateFlow("keyword")
+        every { settings.search.ragThreshold.state } returns MutableStateFlow(0.5f)
+        every { settings.search.searchMatchLimit.state } returns MutableStateFlow(10)
+        every { settings.search.searchContextWindow.state } returns MutableStateFlow(8)
         every { settings.webSearchApiKeys } returns MutableStateFlow(emptyMap())
-        every { settings.webSearchProvider } returns MutableStateFlow("duckduckgo")
-        every { settings.webSearchNumResults } returns MutableStateFlow(5)
-        every { settings.webSearchBaseUrl } returns MutableStateFlow("")
-        every { settings.imageGenEnabled } returns MutableStateFlow(false)
-        every { settings.imageGenSize } returns MutableStateFlow("1024x1024")
-        every { settings.automationToolsEnabled } returns MutableStateFlow(true)
+        every { settings.webSearch.webSearchProvider.state } returns MutableStateFlow("duckduckgo")
+        every { settings.webSearch.webSearchNumResults.state } returns MutableStateFlow(5)
+        every { settings.webSearch.webSearchBaseUrl.state } returns MutableStateFlow("")
+        every { settings.images.imageGenEnabled.state } returns MutableStateFlow(false)
+        every { settings.images.imageGenSize.state } returns MutableStateFlow("1024x1024")
+        every { settings.automation.automationToolsEnabled.state } returns MutableStateFlow(true)
         every { settings.shellDevices } returns MutableStateFlow(emptyList())
-        every { settings.sandboxEnabled } returns MutableStateFlow(true)
+        every { settings.tools.sandboxEnabled.state } returns MutableStateFlow(true)
         every { settings.sandboxSharedStorageEnabled } returns MutableStateFlow(true)
-        every { settings.imageTranscriptionEnabled } returns MutableStateFlow(false)
-        every { settings.imageTranscriptionEnabledModels } returns MutableStateFlow(emptySet())
-        every { settings.imageTranscriptionBatchSize } returns MutableStateFlow(3)
-        every { settings.imageTranscriptionPrompt } returns MutableStateFlow("transcribe")
+        every { settings.images.imageTranscriptionEnabled.state } returns MutableStateFlow(false)
+        every { settings.images.imageTranscriptionEnabledModels } returns MutableStateFlow(emptySet())
+        every { settings.images.imageTranscriptionBatchSize.state } returns MutableStateFlow(3)
+        every { settings.images.imageTranscriptionPrompt.state } returns MutableStateFlow("transcribe")
         every { settings.activeSystemPromptId } returns MutableStateFlow(PROMPT_ID)
         every { settings.systemPrompts } returns MutableStateFlow(listOf(prompt))
         coEvery { settings.awaitActiveKey(any()) } returns "key"
@@ -788,13 +788,13 @@ internal class RequestBuilderFixture(
 }
 
 private fun mockGenerationPreferences(settings: SettingsRepository) {
-    every { settings.thinkingEnabled } returns MutableStateFlow(true)
+    every { settings.generation.thinkingEnabled.state } returns MutableStateFlow(true)
     every { settings.providerCertificates } returns MutableStateFlow(emptyMap())
     every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
-    every { settings.replayReasoningInHistory } returns MutableStateFlow(false)
-    every { settings.thinkingLevel } returns MutableStateFlow("medium")
-    every { settings.thinkingBudgetEnabled } returns MutableStateFlow(false)
-    every { settings.thinkingBudgetTokens } returns MutableStateFlow(4096)
-    every { settings.openAiServiceTierEnabled } returns MutableStateFlow(false)
-    every { settings.openAiServiceTier } returns MutableStateFlow("auto")
+    every { settings.generation.replayReasoningInHistory.state } returns MutableStateFlow(false)
+    every { settings.generation.thinkingLevel.state } returns MutableStateFlow("medium")
+    every { settings.generation.thinkingBudgetEnabled.state } returns MutableStateFlow(false)
+    every { settings.generation.thinkingBudgetTokens.state } returns MutableStateFlow(4096)
+    every { settings.generation.openAiServiceTierEnabled.state } returns MutableStateFlow(false)
+    every { settings.generation.openAiServiceTier.state } returns MutableStateFlow("auto")
 }

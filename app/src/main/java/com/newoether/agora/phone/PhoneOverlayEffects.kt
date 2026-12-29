@@ -36,16 +36,16 @@ import kotlin.math.*
 
 @Composable
 internal fun PhoneOverlayTheme(settings: SettingsRepository, content: @Composable () -> Unit) {
-    val mode by settings.themeMode.collectAsState()
-    val preset by settings.colorScheme.collectAsState()
-    val style by settings.schemeStyle.collectAsState()
-    val dynamic by settings.dynamicColor.collectAsState()
-    val amoled by settings.amoledEnabled.collectAsState()
-    val font by settings.fontPreference.collectAsState()
-    val fontPath by settings.customFontPath.collectAsState()
+    val mode by settings.appearance.themeMode.state.collectAsState()
+    val preset by settings.appearance.colorScheme.state.collectAsState()
+    val style by settings.appearance.schemeStyle.state.collectAsState()
+    val dynamic by settings.appearance.dynamicColor.state.collectAsState()
+    val amoled by settings.appearance.amoledEnabled.state.collectAsState()
+    val font by settings.appearance.fontPreference.state.collectAsState()
+    val fontPath by settings.appearance.customFontPath.state.collectAsState()
     val uiFontScalePercent by settings.fontScales.uiFontScalePercent.collectAsState()
     val codeBlockFontSizeSp by settings.codeBlockFontSizeSp.collectAsState()
-    val reduce by settings.reduceMotion.collectAsState()
+    val reduce by settings.appearance.reduceMotion.state.collectAsState()
     AgoraTheme(
         themeMode = runCatching { ThemeMode.valueOf(mode) }.getOrDefault(ThemeMode.FOLLOW_DEVICE),
         colorSchemePreset = runCatching { ColorSchemePreset.valueOf(preset) }.getOrDefault(ColorSchemePreset.FOREST),

@@ -66,8 +66,8 @@ class RagManagerCacheSchedulingTest {
         mockkObject(WorkManager.Companion)
         every { WorkManager.getInstance(any()) } returns workManager
         every { workManager.getWorkInfosForUniqueWorkFlow(any()) } returns work
-        every { settings.embeddingModels } returns models
-        every { settings.activeEmbeddingModelId } returns MutableStateFlow(model.id)
+        every { settings.search.embeddingModels } returns models
+        every { settings.search.activeEmbeddingModelId } returns MutableStateFlow(model.id)
         every { settings.providerBaseUrls } returns MutableStateFlow(emptyMap())
         coEvery { settings.awaitInitialLoad() } returns Unit
         every { repository.database } returns null
@@ -114,7 +114,7 @@ class RagManagerCacheSchedulingTest {
         coEvery { EmbeddingCacheWorker.repairLegacyChain(any(), any()) } returns Unit
         val scheduled = CompletableDeferred<Unit>()
         coEvery { EmbeddingCacheWorker.schedule(any(), any(), any()) } coAnswers { scheduled.complete(Unit) }
-        coEvery { settings.getAutoCacheEnabled() } returns true
+        coEvery { settings.application.getAutoCacheEnabled() } returns true
         coEvery { repository.getOrAdmitSemanticLedgerState(model.id) } returns
             SemanticIndexLedgerEntity.STATE_CURRENT
         coEvery { repository.getSemanticLedgers(any()) } returns listOf(
@@ -133,7 +133,7 @@ class RagManagerCacheSchedulingTest {
         coEvery { EmbeddingCacheWorker.repairLegacyChain(any(), any()) } returns Unit
         val scheduled = CompletableDeferred<Unit>()
         coEvery { EmbeddingCacheWorker.schedule(any(), any(), any()) } coAnswers { scheduled.complete(Unit) }
-        coEvery { settings.getAutoCacheEnabled() } returns true
+        coEvery { settings.application.getAutoCacheEnabled() } returns true
         coEvery { repository.getSemanticLedgers(any()) } returns listOf(
             SemanticIndexLedgerEntity(model.id, state = SemanticIndexLedgerEntity.STATE_PENDING, updatedAt = 0),
         )
@@ -151,7 +151,7 @@ class RagManagerCacheSchedulingTest {
         mockkObject(EmbeddingCacheWorker.Companion)
         coEvery { EmbeddingCacheWorker.repairLegacyChain(any(), any()) } returns Unit
         coEvery { EmbeddingCacheWorker.schedule(any(), any(), any()) } returns Unit
-        coEvery { settings.getAutoCacheEnabled() } returns true
+        coEvery { settings.application.getAutoCacheEnabled() } returns true
         coEvery { repository.getSemanticLedgers(any()) } returns listOf(
             SemanticIndexLedgerEntity(model.id, state = SemanticIndexLedgerEntity.STATE_PENDING, updatedAt = 0),
         )

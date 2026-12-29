@@ -68,13 +68,13 @@ class SettingsShellDevicePresentationTest {
     ) {
         every { viewModel.settings } returns settings
         every { viewModel.isSandboxFlavor } returns false
-        every { settings.shellEnabled } returns MutableStateFlow(true)
-        every { settings.shellConfirmEnabled } returns MutableStateFlow(false)
+        every { settings.tools.shellEnabled.state } returns MutableStateFlow(true)
+        every { settings.tools.shellConfirmEnabled.state } returns MutableStateFlow(false)
         every { settings.shellDevices } returns MutableStateFlow(devices)
-        every { settings.sandboxEnabled } returns MutableStateFlow(false)
+        every { settings.tools.sandboxEnabled.state } returns MutableStateFlow(false)
         every { settings.sandboxSharedStorageEnabled } returns MutableStateFlow(false)
         every { settings.sandboxMirror } returns MutableStateFlow(SandboxMirror.DEFAULT)
-        every { settings.showDocumentationFab } returns MutableStateFlow(false)
+        every { settings.application.showDocumentationFab.state } returns MutableStateFlow(false)
         every { settings.removeShellDevice(any()) } returns Job().apply { complete() }
         compose.setContent {
             drawingView = LocalView.current

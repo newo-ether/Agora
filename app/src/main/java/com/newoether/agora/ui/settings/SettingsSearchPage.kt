@@ -52,9 +52,9 @@ private val searchMethods = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val embeddingModels by viewModel.settings.embeddingModels.collectAsState()
+    val embeddingModels by viewModel.settings.search.embeddingModels.collectAsState()
     val cacheRows by viewModel.ragManager.cacheRows.collectAsState()
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
     val embeddingModelIds = remember(embeddingModels) { embeddingModels.map(EmbeddingModelConfig::id) }
     LaunchedEffect(viewModel.ragManager, embeddingModelIds) {
         viewModel.ragManager.observeCachePresentation()
@@ -226,17 +226,17 @@ private fun SearchSettingsList(
     onDeleteModel: (String) -> Unit,
     onRecacheModel: (String) -> Unit,
 ) {
-    val accessPastConversations by viewModel.settings.accessPastConversations.collectAsState()
-    val autoCacheEnabled by viewModel.settings.autoCacheEnabled.collectAsState()
-    val showUncachedNotification by viewModel.settings.showUncachedNotification.collectAsState()
-    val modelSearchMethod by viewModel.settings.modelSearchMethod.collectAsState()
-    val manualSearchMethod by viewModel.settings.manualSearchMethod.collectAsState()
-    val embeddingModels by viewModel.settings.embeddingModels.collectAsState()
-    val activeEmbeddingModelId by viewModel.settings.activeEmbeddingModelId.collectAsState()
+    val accessPastConversations by viewModel.settings.tools.accessPastConversations.state.collectAsState()
+    val autoCacheEnabled by viewModel.settings.application.autoCacheEnabled.state.collectAsState()
+    val showUncachedNotification by viewModel.settings.application.showUncachedNotification.state.collectAsState()
+    val modelSearchMethod by viewModel.settings.search.modelSearchMethod.state.collectAsState()
+    val manualSearchMethod by viewModel.settings.search.manualSearchMethod.state.collectAsState()
+    val embeddingModels by viewModel.settings.search.embeddingModels.collectAsState()
+    val activeEmbeddingModelId by viewModel.settings.search.activeEmbeddingModelId.collectAsState()
     val cacheRows by viewModel.ragManager.cacheRows.collectAsState()
-    val searchContextWindow by viewModel.settings.searchContextWindow.collectAsState()
-    val searchMatchLimit by viewModel.settings.searchMatchLimit.collectAsState()
-    val ragThreshold by viewModel.settings.ragThreshold.collectAsState()
+    val searchContextWindow by viewModel.settings.search.searchContextWindow.state.collectAsState()
+    val searchMatchLimit by viewModel.settings.search.searchMatchLimit.state.collectAsState()
+    val ragThreshold by viewModel.settings.search.ragThreshold.state.collectAsState()
     var showMenuForModel by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(embeddingModels.size) { showMenuForModel = null }
     // Semantic retrieval cannot run without an embedding model; present keyword until one exists.
@@ -281,11 +281,11 @@ private fun SearchSettingsList(
                         trailingContent = {
                             Switch(
                                 checked = accessPastConversations,
-                                onCheckedChange = { viewModel.settings.setAccessPastConversations(it) },
+                                onCheckedChange = { viewModel.settings.tools.accessPastConversations.set(it) },
                             )
                         },
                         modifier = Modifier.clickable {
-                            viewModel.settings.setAccessPastConversations(!accessPastConversations)
+                            viewModel.settings.tools.accessPastConversations.set(!accessPastConversations)
                         }
                     )
                 }
@@ -319,11 +319,11 @@ private fun SearchSettingsList(
                                 trailingContent = {
                                     Switch(
                                         checked = showUncachedNotification,
-                                        onCheckedChange = viewModel.settings::setShowUncachedNotification,
+                                        onCheckedChange = viewModel.settings.application.showUncachedNotification::set,
                                     )
                                 },
                                 modifier = Modifier.clickable {
-                                    viewModel.settings.setShowUncachedNotification(!showUncachedNotification)
+                                    viewModel.settings.application.showUncachedNotification.set(!showUncachedNotification)
                                 }
                             )
                         }
@@ -341,7 +341,7 @@ private fun SearchSettingsList(
                             icon = ModelSearchIcon,
                             selected = settledSearchMethod(modelSearchMethod, ragAvailable),
                             ragAvailable = ragAvailable,
-                            onSelect = viewModel.settings::setModelSearchMethod,
+                            onSelect = viewModel.settings.search.modelSearchMethod::set,
                         )
                     },
                     {
@@ -351,7 +351,7 @@ private fun SearchSettingsList(
                             icon = Icons.Rounded.ManageSearch,
                             selected = settledSearchMethod(manualSearchMethod, ragAvailable),
                             ragAvailable = ragAvailable,
-                            onSelect = viewModel.settings::setManualSearchMethod,
+                            onSelect = viewModel.settings.search.manualSearchMethod::set,
                         )
                     },
                 )
@@ -479,9 +479,9 @@ private fun SearchSettingsList(
                 searchContextGate = searchContextGate,
                 searchMatchGate = searchMatchGate,
                 ragThresholdGate = ragThresholdGate,
-                onSearchContextWindowChange = viewModel.settings::setSearchContextWindow,
-                onSearchMatchLimitChange = viewModel.settings::setSearchMatchLimit,
-                onRagThresholdChange = viewModel.settings::setRagThreshold,
+                onSearchContextWindowChange = viewModel.settings.search.searchContextWindow::set,
+                onSearchMatchLimitChange = viewModel.settings.search.searchMatchLimit::set,
+                onRagThresholdChange = viewModel.settings.search.ragThreshold::set,
             )
         }
         if (showDocFab) { Spacer(modifier = Modifier.height(80.dp)) }

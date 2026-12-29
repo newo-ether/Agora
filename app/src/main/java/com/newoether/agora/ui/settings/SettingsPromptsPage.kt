@@ -48,7 +48,7 @@ private const val DUPLICATE_TITLE_TOKEN = "__AGORA_PROMPT_TITLE__"
 fun SettingsPromptsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val systemPrompts by viewModel.settings.systemPrompts.collectAsState()
     val activeSystemPromptId by viewModel.settings.activeSystemPromptId.collectAsState()
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
     var editingEntry by remember { mutableStateOf<SystemPromptEntry?>(null) }
     var showDeletePromptConfirm by remember { mutableStateOf<SystemPromptEntry?>(null) }
     var showTemplatePicker by remember { mutableStateOf(false) }

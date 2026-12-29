@@ -54,7 +54,7 @@ internal fun SystemPromptPickerDialog(
 ) {
     val systemPrompts by settings.systemPrompts.collectAsState()
     val activeSystemPromptId by settings.activeSystemPromptId.collectAsState()
-    val showDocFab by settings.showDocumentationFab.collectAsState()
+    val showDocFab by settings.application.showDocumentationFab.state.collectAsState()
     var promptDraft by remember { mutableStateOf<SystemPromptEntry?>(null) }
     var pendingCreatedPromptId by remember { mutableStateOf<String?>(null) }
     var savingPromptDraft by remember { mutableStateOf(false) }

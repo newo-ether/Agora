@@ -90,7 +90,7 @@ class ChatViewModel(
     internal val shellMarkdownMedia = com.newoether.agora.ui.chat.message.ShellMarkdownMedia(
         context = appContext,
         devices = { settingsRepository.shellDevices.value },
-        sandboxEnabled = { settingsRepository.sandboxEnabled.value },
+        sandboxEnabled = { settingsRepository.tools.sandboxEnabled.state.value },
         sandbox = { sandboxFactory?.takeIf { it.isAvailable() }?.create() },
         scope = viewModelScope,
     )
@@ -235,7 +235,7 @@ class ChatViewModel(
 
     /** Local Sandbox attachments need the toggle on and a rootfs that is actually installed. */
     val sandboxAttachmentReady: Boolean
-        get() = settings.sandboxEnabled.value && sandboxManager?.let {
+        get() = settings.tools.sandboxEnabled.state.value && sandboxManager?.let {
             !it.isInstallingRootfs.value && it.isAvailableSync()
         } == true
     val mcpServerSnapshots: StateFlow<Map<String, com.newoether.agora.mcp.McpServerSnapshot>>
@@ -530,11 +530,11 @@ class ChatViewModel(
         currentConversationId = currentConversationId,
         registry = generationRegistry,
         scope = viewModelScope,
-        configuredModel = { settings.contextCompactModel.value },
+        configuredModel = { settings.compaction.contextCompactModel.state.value },
         currentModel = { currentActiveModel.value },
-        configuredPrompt = { settings.contextCompactPrompt.value },
-        configuredRetainCount = { settings.contextCompactRetainCount.value },
-        configuredPreserveSystemPrompt = { settings.contextCompactPreserveSystemPrompt.value },
+        configuredPrompt = { settings.compaction.contextCompactPrompt.state.value },
+        configuredRetainCount = { settings.compaction.contextCompactRetainCount.state.value },
+        configuredPreserveSystemPrompt = { settings.compaction.contextCompactPreserveSystemPrompt.state.value },
         compactManual = { request ->
             generationController.compactManual(currentConversationId.value, request)
         },
@@ -653,7 +653,7 @@ class ChatViewModel(
             stopGeneration = ::stopGeneration,
             emitSnackbar = { emitSnackbar(it) },
             callPreferences = VoiceCallPreferences(com.newoether.agora.data.VoiceCallSettingsStore(appContext.dataStore), viewModelScope),
-            appLanguage = { settings.appLanguage.value },
+            appLanguage = { settings.application.appLanguage.value },
         )
     }
 

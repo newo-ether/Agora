@@ -61,7 +61,7 @@ internal class DrawerSearchState(
 @Composable
 internal fun rememberDrawerSearchState(viewModel: ChatViewModel): DrawerSearchState {
     val state = remember(viewModel) { DrawerSearchState(viewModel) }
-    val manualSearchMethod by viewModel.settings.manualSearchMethod.collectAsState()
+    val manualSearchMethod by viewModel.settings.search.manualSearchMethod.state.collectAsState()
     val activeEmbeddingModel by viewModel.ragManager.activeEmbeddingModel.collectAsState()
     LaunchedEffect(state.query) {
         // A stored semantic selection outlives its embedding model; settle it the same way the

@@ -76,8 +76,8 @@ class RagManagerTest {
         mockkObject(WorkManager.Companion)
         every { WorkManager.getInstance(any()) } returns workManager
         every { workManager.getWorkInfosForUniqueWorkFlow(any()) } returns work
-        every { settings.embeddingModels } returns models
-        every { settings.activeEmbeddingModelId } returns MutableStateFlow(model.id)
+        every { settings.search.embeddingModels } returns models
+        every { settings.search.activeEmbeddingModelId } returns MutableStateFlow(model.id)
         every { settings.providerBaseUrls } returns MutableStateFlow(
             mapOf(com.newoether.agora.util.Constants.PROVIDER_OPENAI to "https://fallback.invalid/v1"),
         )
@@ -342,7 +342,7 @@ class RagManagerTest {
         coEvery { repository.getOrAdmitSemanticLedgerState(model.id) } returns SemanticIndexLedgerEntity.STATE_PENDING
         coEvery { repository.deleteSemanticModel(model.id) } returns Unit
         val deleted = CompletableDeferred<Unit>()
-        coEvery { settings.saveEmbeddingModels(any()) } coAnswers {
+        coEvery { settings.search.saveEmbeddingModels(any()) } coAnswers {
             models.value = firstArg()
             deleted.complete(Unit)
         }
@@ -371,7 +371,7 @@ class RagManagerTest {
             awaitCancellation()
         }
         coEvery { repository.getOrAdmitSemanticLedgerState(model.id) } returns SemanticIndexLedgerEntity.STATE_PENDING
-        coEvery { settings.getAutoCacheEnabled() } returns true
+        coEvery { settings.application.getAutoCacheEnabled() } returns true
         manager.startPostList()
         withTimeout(5_000) { scheduled.await() }
         withTimeout(5_000) { EmbeddingCacheLocks.forModel(model.id).withLock {} }
@@ -587,8 +587,8 @@ class RagManagerTest {
     @Test
     fun disabledAutoCacheReminderUsesLedgerWithoutPresentationCount() = runBlocking {
         coEvery { repository.getOrAdmitSemanticLedgerState(model.id) } returns SemanticIndexLedgerEntity.STATE_PENDING
-        coEvery { settings.getAutoCacheEnabled() } returns false
-        coEvery { settings.getShowUncachedNotification() } returns true
+        coEvery { settings.application.getAutoCacheEnabled() } returns false
+        coEvery { settings.application.getShowUncachedNotification() } returns true
         val before = ownerJob.children.toSet()
         manager.startPostList()
         withTimeout(5_000) { reminders.receive() }

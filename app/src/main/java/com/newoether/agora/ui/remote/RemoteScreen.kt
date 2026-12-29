@@ -153,7 +153,7 @@ internal fun RemoteOverlay(
 
 @Composable
 internal fun rememberRemoteHaptics(settings: SettingsRepository, presented: Boolean): AgoraHaptics {
-    val preference by settings.hapticsEnabled.collectAsState()
+    val preference by settings.appearance.hapticsEnabled.state.collectAsState()
     val enabled = preference && presented
     val haptics = rememberAgoraHaptics(enabled)
     // Changing the provided instance also disposes any active answer texture immediately.

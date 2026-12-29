@@ -41,11 +41,11 @@ import com.newoether.agora.ui.components.secretVisualTransformation
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val webSearchEnabled by viewModel.settings.webSearchEnabled.collectAsState()
-    val webSearchProvider by viewModel.settings.webSearchProvider.collectAsState()
+    val webSearchEnabled by viewModel.settings.webSearch.webSearchEnabled.state.collectAsState()
+    val webSearchProvider by viewModel.settings.webSearch.webSearchProvider.state.collectAsState()
     val keys by remember(viewModel.settings) { viewModel.settings.webSearchKeyEditor }.collectAsState(WebSearchKeyEditor())
-    val webSearchNumResults by viewModel.settings.webSearchNumResults.collectAsState()
-    val webSearchBaseUrl by viewModel.settings.webSearchBaseUrl.collectAsState()
+    val webSearchNumResults by viewModel.settings.webSearch.webSearchNumResults.state.collectAsState()
+    val webSearchBaseUrl by viewModel.settings.webSearch.webSearchBaseUrl.state.collectAsState()
     var showProviderDialog by remember { mutableStateOf(false) }
     var editedKey by remember(webSearchProvider) { mutableStateOf<String?>(null) }
     val apiKeyText = editedKey ?: keys.separate[webSearchProvider].orEmpty()
@@ -58,7 +58,7 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     LaunchedEffect(webSearchNumResults) { resultCountGate.reconcile(webSearchNumResults) }
 
     // No-op bring-into-view to prevent auto-scrolling on text field focus
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
 
     CollapsingSettingsScaffold(
         title = stringResource(R.string.web_search_title),
@@ -73,9 +73,9 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             supportingContent = { Text(stringResource(R.string.web_search_enable_desc)) },
                             leadingContent = { Icon(Icons.Rounded.Language, null, tint = MaterialTheme.colorScheme.primary) },
                             trailingContent = {
-                                Switch(checked = webSearchEnabled, onCheckedChange = { viewModel.settings.setWebSearchEnabled(it) })
+                                Switch(checked = webSearchEnabled, onCheckedChange = { viewModel.settings.webSearch.webSearchEnabled.set(it) })
                             },
-                            modifier = Modifier.clickable { viewModel.settings.setWebSearchEnabled(!webSearchEnabled) }
+                            modifier = Modifier.clickable { viewModel.settings.webSearch.webSearchEnabled.set(!webSearchEnabled) }
                         )
                     }
 
@@ -139,7 +139,7 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                             Box(modifier = Modifier.noOpBringIntoView().padding(top = 8.dp)) {
                                                 OutlinedTextField(
                                                     value = apiKeyText,
-                                                    onValueChange = { editedKey = it; viewModel.settings.setWebSearchApiKey(webSearchProvider, it) },
+                                                    onValueChange = { editedKey = it; viewModel.settings.webSearch.setWebSearchApiKey(webSearchProvider, it) },
                                                     placeholder = {
                                                         Text(
                                                             stringResource(
@@ -191,7 +191,7 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                             // Save user input with 500ms debounce.
                                             LaunchedEffect(urlState.text) {
                                                 delay(500)
-                                                viewModel.settings.setWebSearchBaseUrl(urlState.text.toString())
+                                                viewModel.settings.webSearch.webSearchBaseUrl.set(urlState.text.toString())
                                             }
                                             Box(modifier = Modifier.noOpBringIntoView().padding(top = 8.dp)) {
                                                 OutlinedTextField(
@@ -261,7 +261,7 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                         committed.toFloat(),
                                                     )
                                                     viewModel.settings
-                                                        .setWebSearchNumResults(committed)
+                                                        .webSearch.webSearchNumResults.set(committed)
                                                 }
                                             },
                                             valueRange = 1f..10f,
@@ -325,13 +325,13 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 RadioButton(
                                     selected = webSearchProvider == key,
                                     onClick = {
-                                        viewModel.settings.setWebSearchProvider(key)
+                                        viewModel.settings.webSearch.webSearchProvider.set(key)
                                         showProviderDialog = false
                                     }
                                 )
                             },
                             modifier = Modifier.optionClickable {
-                                viewModel.settings.setWebSearchProvider(key)
+                                viewModel.settings.webSearch.webSearchProvider.set(key)
                                 showProviderDialog = false
                             }
                         )

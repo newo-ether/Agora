@@ -46,14 +46,14 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         else it.versionCode.toLong()
     } ?: 0L
     val upToDateStatus = stringResource(R.string.about_up_to_date, versionName)
-    val developerOptionsEnabled by viewModel.settings.developerOptionsEnabled.collectAsState()
+    val developerOptionsEnabled by viewModel.settings.application.developerOptionsEnabled.state.collectAsState()
     var developerTapCount by rememberSaveable { mutableIntStateOf(0) }
     val haptics = LocalAgoraHaptics.current
     val developerTapsRemainingFormat = stringResource(R.string.developer_options_taps_remaining)
     val developerEnabledMessage = stringResource(R.string.developer_options_enabled_message)
     val developerAlreadyEnabledMessage = stringResource(R.string.developer_options_already_enabled_message)
 
-    val autoUpdateCheck by viewModel.settings.autoUpdateCheck.collectAsState()
+    val autoUpdateCheck by viewModel.settings.application.autoUpdateCheck.state.collectAsState()
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var isChecking by remember { mutableStateOf(false) }
     var showLicenseDialog by remember { mutableStateOf(false) }
@@ -81,7 +81,7 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             }
             DeveloperUnlockFeedback.ENABLED -> {
                 haptics.confirm()
-                viewModel.settings.setDeveloperOptionsEnabled(true)
+                viewModel.settings.application.developerOptionsEnabled.set(true)
                 viewModel.emitSnackbar(developerEnabledMessage)
             }
             DeveloperUnlockFeedback.ALREADY_ENABLED -> {
@@ -177,24 +177,24 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         supportingContent = { Text(stringResource(R.string.about_auto_update_desc)) },
                         leadingContent = { Icon(Icons.Rounded.Sync, null, tint = MaterialTheme.colorScheme.primary) },
                         trailingContent = {
-                            Switch(checked = autoUpdateCheck, onCheckedChange = { viewModel.settings.setAutoUpdateCheck(it) })
+                            Switch(checked = autoUpdateCheck, onCheckedChange = { viewModel.settings.application.autoUpdateCheck.set(it) })
                         },
-                        modifier = Modifier.clickable { viewModel.settings.setAutoUpdateCheck(!autoUpdateCheck) }
+                        modifier = Modifier.clickable { viewModel.settings.application.autoUpdateCheck.set(!autoUpdateCheck) }
                     )
                 }
             })
 
             // -- Documentation --
-            val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+            val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
             SettingsGroup(title = stringResource(R.string.documentation), items = listOf({
                 SettingsItem(
                     headlineContent = { Text(stringResource(R.string.show_documentation_links)) },
                     supportingContent = { Text(stringResource(R.string.show_documentation_links_desc)) },
                     leadingContent = { Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary) },
                     trailingContent = {
-                        Switch(checked = showDocFab, onCheckedChange = { viewModel.settings.setShowDocumentationFab(it) })
+                        Switch(checked = showDocFab, onCheckedChange = { viewModel.settings.application.showDocumentationFab.set(it) })
                     },
-                    modifier = Modifier.clickable { viewModel.settings.setShowDocumentationFab(!showDocFab) }
+                    modifier = Modifier.clickable { viewModel.settings.application.showDocumentationFab.set(!showDocFab) }
                 )
             }))
 

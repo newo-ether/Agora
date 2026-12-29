@@ -267,7 +267,7 @@ class SemanticIndexMutationSourceContractTest {
             "// -- Embedding-model CRUD",
         )
         assertOrdered(reminder, "val shouldNotify = EmbeddingCacheLocks.forModel(modelId).withLock",
-            "settings.embeddingModels.value.any { it.id == modelId }",
+            "settings.search.embeddingModels.value.any { it.id == modelId }",
             "ledgerState != SemanticIndexLedgerEntity.STATE_CURRENT", "if (shouldNotify) {", "emitSnackbar(")
         assertTrue(reminder.contains("\n        }\n        if (shouldNotify) {"))
         assertFalse(reminder.contains("getEmbeddingCacheCounts("))
@@ -280,7 +280,7 @@ class SemanticIndexMutationSourceContractTest {
         assertOrdered(
             manualCache,
             "EmbeddingCacheLocks.forModel(modelId).withLock",
-            "settings.embeddingModels.value.none { it.id == modelId }",
+            "settings.search.embeddingModels.value.none { it.id == modelId }",
             "conversations.getOrAdmitSemanticLedgerState(modelId)",
             "scheduleCacheWork(modelId, manual = true)",
         )
@@ -291,7 +291,7 @@ class SemanticIndexMutationSourceContractTest {
         assertOrdered(
             admission,
             "EmbeddingCacheLocks.forModel(modelId).withLock",
-            "settings.embeddingModels.value.none { it.id == modelId }",
+            "settings.search.embeddingModels.value.none { it.id == modelId }",
             "conversations.getOrAdmitSemanticLedgerState(modelId)",
             "scheduleCacheWork(modelId)",
         )

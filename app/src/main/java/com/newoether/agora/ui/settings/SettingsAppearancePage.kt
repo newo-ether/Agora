@@ -57,26 +57,26 @@ import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val themeMode by viewModel.settings.themeMode.collectAsState()
-    val amoledEnabled by viewModel.settings.amoledEnabled.collectAsState()
-    val colorSchemeName by viewModel.settings.colorScheme.collectAsState()
-    val schemeStyleName by viewModel.settings.schemeStyle.collectAsState()
-    val dynamicColor by viewModel.settings.dynamicColor.collectAsState()
-    val blurEffectsEnabled by viewModel.settings.blurEffectsEnabled.collectAsState()
-    val reduceMotion by viewModel.settings.reduceMotion.collectAsState()
-    val stickToBottom by viewModel.settings.stickToBottom.collectAsState()
-    val parseInlineDollarMath by viewModel.settings.parseInlineDollarMath.collectAsState()
-    val autoWrapCodeBlocks by viewModel.settings.autoWrapCodeBlocks.collectAsState()
+    val themeMode by viewModel.settings.appearance.themeMode.state.collectAsState()
+    val amoledEnabled by viewModel.settings.appearance.amoledEnabled.state.collectAsState()
+    val colorSchemeName by viewModel.settings.appearance.colorScheme.state.collectAsState()
+    val schemeStyleName by viewModel.settings.appearance.schemeStyle.state.collectAsState()
+    val dynamicColor by viewModel.settings.appearance.dynamicColor.state.collectAsState()
+    val blurEffectsEnabled by viewModel.settings.appearance.blurEffectsEnabled.state.collectAsState()
+    val reduceMotion by viewModel.settings.appearance.reduceMotion.state.collectAsState()
+    val stickToBottom by viewModel.settings.appearance.stickToBottom.state.collectAsState()
+    val parseInlineDollarMath by viewModel.settings.appearance.parseInlineDollarMath.state.collectAsState()
+    val autoWrapCodeBlocks by viewModel.settings.appearance.autoWrapCodeBlocks.state.collectAsState()
     val codeBlockFontSizeSp by viewModel.settings.codeBlockFontSizeSp.collectAsState()
-    val hapticsEnabled by viewModel.settings.hapticsEnabled.collectAsState()
+    val hapticsEnabled by viewModel.settings.appearance.hapticsEnabled.state.collectAsState()
 
-    val toolCallDisplayMode by viewModel.settings.toolCallDisplayMode.collectAsState()
-    val thinkingSegmentDisplayMode by viewModel.settings.thinkingSegmentDisplayMode.collectAsState()
-    val autoExpandActiveGroup by viewModel.settings.autoExpandActiveGroup.collectAsState()
-    val fontPreference by viewModel.settings.fontPreference.collectAsState()
-    val customFontPath by viewModel.settings.customFontPath.collectAsState()
-    val customFontName by viewModel.settings.customFontName.collectAsState()
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val toolCallDisplayMode by viewModel.settings.appearance.toolCallDisplayMode.state.collectAsState()
+    val thinkingSegmentDisplayMode by viewModel.settings.appearance.thinkingSegmentDisplayMode.state.collectAsState()
+    val autoExpandActiveGroup by viewModel.settings.appearance.autoExpandActiveGroup.state.collectAsState()
+    val fontPreference by viewModel.settings.appearance.fontPreference.state.collectAsState()
+    val customFontPath by viewModel.settings.appearance.customFontPath.state.collectAsState()
+    val customFontName by viewModel.settings.appearance.customFontName.state.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val invalidFontMessage = stringResource(R.string.font_invalid_file)
@@ -88,8 +88,8 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
     LaunchedEffect(fontPreference) {
         if (fontPreference != "custom" && customFontPath.isNotBlank()) {
             withContext(Dispatchers.IO) { File(customFontPath).delete() }
-            viewModel.settings.setCustomFontPath("")
-            viewModel.settings.setCustomFontName("")
+            viewModel.settings.appearance.customFontPath.set("")
+            viewModel.settings.appearance.customFontName.set("")
         }
     }
 
@@ -122,8 +122,8 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     }
                     val fontName = readFontName(dest)
                     withContext(Dispatchers.Main) {
-                        viewModel.settings.setCustomFontPath(dest.absolutePath)
-                        viewModel.settings.setCustomFontName(fontName)
+                        viewModel.settings.appearance.customFontPath.set(dest.absolutePath)
+                        viewModel.settings.appearance.customFontName.set(fontName)
                     }
                 } catch (_: Exception) {}
             }
@@ -203,7 +203,7 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                         if (isSelected) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
                                                     },
                                                     trailingIcon = { Icon(icon, null) },
-                                                    onClick = { viewModel.settings.setThemeMode(mode); expanded = false }
+                                                    onClick = { viewModel.settings.appearance.themeMode.set(mode); expanded = false }
                                                 )
                                             }
                                         }
@@ -228,7 +228,7 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             modifier = Modifier.toggleable(
                                 value = amoledEnabled,
                                 role = Role.Switch,
-                                onValueChange = viewModel.settings::setAmoledEnabled,
+                                onValueChange = viewModel.settings.appearance.amoledEnabled::set,
                             ),
                         )
                     }
@@ -248,11 +248,11 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 trailingContent = {
                                     Switch(
                                         checked = dynamicColor,
-                                        onCheckedChange = { viewModel.settings.setDynamicColor(it) },
+                                        onCheckedChange = { viewModel.settings.appearance.dynamicColor.set(it) },
                                     )
                                 },
                                 modifier = Modifier.clickable {
-                                    viewModel.settings.setDynamicColor(!dynamicColor)
+                                    viewModel.settings.appearance.dynamicColor.set(!dynamicColor)
                                 },
                             )
                         }
@@ -303,7 +303,7 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                 trailingIcon = {
                                                     Box(modifier = Modifier.size(20.dp).clip(CircleShape).background(presetPrimary))
                                                 },
-                                                onClick = { viewModel.settings.setColorScheme(preset.name); expanded = false }
+                                                onClick = { viewModel.settings.appearance.colorScheme.set(preset.name); expanded = false }
                                             )
                                         }
                                     }
@@ -349,7 +349,7 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                 leadingIcon = {
                                                     if (style == currentStyle) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
                                                 },
-                                                onClick = { viewModel.settings.setSchemeStyle(style.name); expanded = false }
+                                                onClick = { viewModel.settings.appearance.schemeStyle.set(style.name); expanded = false }
                                             )
                                         }
                                     }
@@ -382,11 +382,11 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 trailingContent = {
                                     Switch(
                                         checked = reduceMotion,
-                                        onCheckedChange = { viewModel.settings.setReduceMotion(it) }
+                                        onCheckedChange = { viewModel.settings.appearance.reduceMotion.set(it) }
                                     )
                                 },
                                 modifier = Modifier.clickable {
-                                    viewModel.settings.setReduceMotion(!reduceMotion)
+                                    viewModel.settings.appearance.reduceMotion.set(!reduceMotion)
                                 }
                             )
                         }
@@ -405,11 +405,11 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 trailingContent = {
                                     Switch(
                                         checked = hapticsEnabled,
-                                        onCheckedChange = { viewModel.settings.setHapticsEnabled(it) }
+                                        onCheckedChange = { viewModel.settings.appearance.hapticsEnabled.set(it) }
                                     )
                                 },
                                 modifier = Modifier.clickable {
-                                    viewModel.settings.setHapticsEnabled(!hapticsEnabled)
+                                    viewModel.settings.appearance.hapticsEnabled.set(!hapticsEnabled)
                                 }
                             )
                         }
@@ -435,11 +435,11 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 trailingContent = {
                                     Switch(
                                         checked = stickToBottom,
-                                        onCheckedChange = viewModel.settings::setStickToBottom,
+                                        onCheckedChange = viewModel.settings.appearance.stickToBottom::set,
                                     )
                                 },
                                 modifier = Modifier.clickable {
-                                    viewModel.settings.setStickToBottom(!stickToBottom)
+                                    viewModel.settings.appearance.stickToBottom.set(!stickToBottom)
                                 },
                             )
                         }
@@ -459,10 +459,10 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 trailingContent = {
                                     Switch(
                                         checked = blurEffectsEnabled,
-                                        onCheckedChange = { viewModel.settings.setBlurEffectsEnabled(it) }
+                                        onCheckedChange = { viewModel.settings.appearance.blurEffectsEnabled.set(it) }
                                     )
                                 },
-                                modifier = Modifier.clickable { viewModel.settings.setBlurEffectsEnabled(!blurEffectsEnabled) }
+                                modifier = Modifier.clickable { viewModel.settings.appearance.blurEffectsEnabled.set(!blurEffectsEnabled) }
                             )
                         }
                         add {
@@ -480,11 +480,11 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 trailingContent = {
                                     Switch(
                                         checked = parseInlineDollarMath,
-                                        onCheckedChange = viewModel.settings::setParseInlineDollarMath,
+                                        onCheckedChange = viewModel.settings.appearance.parseInlineDollarMath::set,
                                     )
                                 },
                                 modifier = Modifier.clickable {
-                                    viewModel.settings.setParseInlineDollarMath(!parseInlineDollarMath)
+                                    viewModel.settings.appearance.parseInlineDollarMath.set(!parseInlineDollarMath)
                                 },
                             )
                         }
@@ -494,9 +494,9 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 supportingContent = { Text(stringResource(R.string.auto_wrap_code_blocks_desc)) },
                                 leadingContent = { Icon(Icons.AutoMirrored.Rounded.WrapText, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
                                 trailingContent = {
-                                    Switch(checked = autoWrapCodeBlocks, onCheckedChange = viewModel.settings::setAutoWrapCodeBlocks)
+                                    Switch(checked = autoWrapCodeBlocks, onCheckedChange = viewModel.settings.appearance.autoWrapCodeBlocks::set)
                                 },
-                                modifier = Modifier.clickable { viewModel.settings.setAutoWrapCodeBlocks(!autoWrapCodeBlocks) },
+                                modifier = Modifier.clickable { viewModel.settings.appearance.autoWrapCodeBlocks.set(!autoWrapCodeBlocks) },
                             )
                         }
                         add {
@@ -550,7 +550,7 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                         }
                                                     },
                                                     onClick = {
-                                                        viewModel.settings.setToolCallDisplayMode(mode)
+                                                        viewModel.settings.appearance.toolCallDisplayMode.set(mode)
                                                         expanded = false
                                                     }
                                                 )
@@ -624,7 +624,7 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                         },
                                                         onClick = {
                                                             viewModel.settings
-                                                                .setThinkingSegmentDisplayMode(mode)
+                                                                .appearance.thinkingSegmentDisplayMode.set(mode)
                                                             expanded = false
                                                         },
                                                     )
@@ -668,12 +668,12 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                         Switch(
                                             checked = autoExpandActiveGroup,
                                             onCheckedChange = {
-                                                viewModel.settings.setAutoExpandActiveGroup(it)
+                                                viewModel.settings.appearance.autoExpandActiveGroup.set(it)
                                             },
                                         )
                                     },
                                     modifier = Modifier.clickable {
-                                        viewModel.settings.setAutoExpandActiveGroup(
+                                        viewModel.settings.appearance.autoExpandActiveGroup.set(
                                             !autoExpandActiveGroup
                                         )
                                     },
@@ -742,7 +742,7 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                     leadingIcon = {
                                                         if (fontPreference == value) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
                                                     },
-                                                    onClick = { viewModel.settings.setFontPreference(value); expanded = false }
+                                                    onClick = { viewModel.settings.appearance.fontPreference.set(value); expanded = false }
                                                 )
                                             }
                                         }

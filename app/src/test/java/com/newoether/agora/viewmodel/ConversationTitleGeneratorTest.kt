@@ -59,7 +59,7 @@ class ConversationTitleGeneratorTest {
         coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any()) } returns 1
         every { settings.providerCertificates } returns MutableStateFlow(emptyMap())
         every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
-        every { settings.titleGenerationPrompt } returns MutableStateFlow("Title prompt")
+        every { settings.titles.titleGenerationPrompt.state } returns MutableStateFlow("Title prompt")
         every { settings.anthropicCacheEnabled } returns MutableStateFlow(true)
         every { settings.anthropicCacheTtl } returns MutableStateFlow("1h")
         every { settings.customProviders } returns MutableStateFlow(listOf(custom))
@@ -70,7 +70,7 @@ class ConversationTitleGeneratorTest {
         every { provider.generateResponse(any(), capture(captured)) } returns flowOf(StreamEvent.TextChunk("Title"))
         val generator = ConversationTitleGenerator(conversations, settings, registry)
         for (name in listOf("Anthropic", custom.providerId)) {
-            every { settings.titleGenerationModel } returns MutableStateFlow("$name:model")
+            every { settings.titles.titleGenerationModel.state } returns MutableStateFlow("$name:model")
             every { registry.providerForModel("$name:model") } returns name
             assertEquals(ConversationTitleGenerator.Result.Success("Title"), generator.generateAndPersist("conversation"))
         }
@@ -99,10 +99,10 @@ class ConversationTitleGeneratorTest {
         )
         coEvery { dao.getMessage("user") } returns user
         coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any()) } returns 1
-        every { settings.titleGenerationModel } returns MutableStateFlow("Anthropic:model")
+        every { settings.titles.titleGenerationModel.state } returns MutableStateFlow("Anthropic:model")
         every { settings.providerCertificates } returns MutableStateFlow(emptyMap())
         every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
-        every { settings.titleGenerationPrompt } returns MutableStateFlow("Title prompt")
+        every { settings.titles.titleGenerationPrompt.state } returns MutableStateFlow("Title prompt")
         every { settings.anthropicCacheEnabled } returns MutableStateFlow(true)
         every { settings.anthropicCacheTtl } returns MutableStateFlow("1h")
         every { settings.customProviders } returns MutableStateFlow(emptyList())
@@ -286,10 +286,10 @@ class ConversationTitleGeneratorTest {
         coEvery { dao.getMessage("user") } returns user
         coEvery { dao.getMessage("reply") } returns reply
         coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any()) } returns 1
-        every { settings.titleGenerationModel } returns MutableStateFlow("Anthropic:model")
+        every { settings.titles.titleGenerationModel.state } returns MutableStateFlow("Anthropic:model")
         every { settings.providerCertificates } returns MutableStateFlow(emptyMap())
         every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
-        every { settings.titleGenerationPrompt } returns MutableStateFlow("Title prompt")
+        every { settings.titles.titleGenerationPrompt.state } returns MutableStateFlow("Title prompt")
         every { settings.anthropicCacheEnabled } returns MutableStateFlow(true)
         every { settings.anthropicCacheTtl } returns MutableStateFlow("1h")
         every { settings.customProviders } returns MutableStateFlow(emptyList())

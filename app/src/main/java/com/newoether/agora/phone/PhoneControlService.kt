@@ -85,7 +85,7 @@ class PhoneControlService : Service() {
         action: String? = null,
         previewClosed: Boolean = false,
     ): android.app.Notification {
-        val resources = appLanguageResources(runtime?.settings?.appLanguage?.value ?: "system")
+        val resources = appLanguageResources(runtime?.settings?.application?.appLanguage?.value ?: "system")
         val status = action ?: resources.getString(R.string.phone_thinking)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_phone_use)

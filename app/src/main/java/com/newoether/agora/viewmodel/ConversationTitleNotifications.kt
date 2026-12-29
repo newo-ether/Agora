@@ -14,17 +14,17 @@ internal suspend fun ConversationTitleGenerator.generateWithNotifications(
     onSnackbarSuspend: suspend (String) -> Unit,
 ) {
     when (generateAndPersist(conversationId, runtimeSnapshot, includeReply = includeReply) {
-        if (settings.titleGenerationNotificationsEnabled.value) {
+        if (settings.titles.titleGenerationNotificationsEnabled.state.value) {
             onSnackbarSuspend(appContext.getString(R.string.snackbar_generating_title))
         }
     }) {
         is ConversationTitleGenerator.Result.Success -> {
-            if (settings.titleGenerationNotificationsEnabled.value) {
+            if (settings.titles.titleGenerationNotificationsEnabled.state.value) {
                 onSnackbarSuspend(appContext.getString(R.string.snackbar_title_generated))
             }
         }
         is ConversationTitleGenerator.Result.Failure -> {
-            if (settings.titleGenerationNotificationsEnabled.value) {
+            if (settings.titles.titleGenerationNotificationsEnabled.state.value) {
                 onSnackbarSuspend(appContext.getString(R.string.snackbar_title_error))
             }
         }

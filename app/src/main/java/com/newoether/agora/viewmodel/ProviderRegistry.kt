@@ -176,7 +176,7 @@ class ProviderRegistry(
         }
 
     private fun isDebugProviderEnabled(): Boolean =
-        settings.developerOptionsEnabled.value && settings.debugModelEnabled.value
+        settings.application.developerOptionsEnabled.state.value && settings.application.debugModelEnabled.state.value
 
     fun isBuiltIn(name: String): Boolean =
         name == DebugProvider.PROVIDER_NAME || name in builtInProviders

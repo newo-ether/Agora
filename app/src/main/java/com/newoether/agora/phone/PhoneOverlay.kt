@@ -139,7 +139,7 @@ internal class PhoneOverlay(
                     displayContext.createWindowContext(effectType, null)
                 } else displayContext
                 addEffect(windowContext.getSystemService(WindowManager::class.java),
-                    windowContext.withAppLocale(runtime.settings.appLanguage.value),
+                    windowContext.withAppLocale(runtime.settings.application.appLanguage.value),
                     keepScreenOn = false)
             }.isSuccess
             if (placed) {
@@ -176,7 +176,7 @@ internal class PhoneOverlay(
         val windowContext = if (mode == "accessibility") PhoneAccessibilityService.instance
             ?: throw PhoneFailure("permission_lost:accessibility_unavailable") else context
         val windows = windowContext.getSystemService(WindowManager::class.java)
-        val localizedContext = windowContext.withAppLocale(runtime.settings.appLanguage.value)
+        val localizedContext = windowContext.withAppLocale(runtime.settings.application.appLanguage.value)
         manager = windows
         mainContext = localizedContext
         val type = if (mode == "accessibility") WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY

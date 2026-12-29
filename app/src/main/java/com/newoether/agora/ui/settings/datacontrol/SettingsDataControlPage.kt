@@ -175,7 +175,7 @@ private fun DataControlRootPage(viewModel: ChatViewModel, onBack: () -> Unit, on
     }
     val isThirdPartyImporting = isClaudeImporting || isGptImporting
 
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
     Box(modifier = Modifier.fillMaxSize()) {
         CollapsingSettingsScaffold(
             title = stringResource(R.string.settings_data_control),

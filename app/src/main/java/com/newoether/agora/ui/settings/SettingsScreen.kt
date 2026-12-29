@@ -337,7 +337,7 @@ fun SettingsScreen(
     LaunchedEffect(initialCategory) {
         if (initialCategory != null) selectedCategory = initialCategory
     }
-    val developerOptionsEnabled by viewModel.settings.developerOptionsEnabled.collectAsState()
+    val developerOptionsEnabled by viewModel.settings.application.developerOptionsEnabled.state.collectAsState()
     val settingsGroups = remember(developerOptionsEnabled) {
         buildList {
             addAll(baseSettingsGroups.map { group ->

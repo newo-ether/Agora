@@ -410,8 +410,8 @@ fun MainNavigation(
         // A rejected-only share has nothing to attach; the composer reports it in place.
         if (shareRequest?.hasContent == true) presentIngressConversation()
     }
-    val hapticsEnabled by viewModel.settings.hapticsEnabled.collectAsState()
-    val autoWrapCodeBlocks by viewModel.settings.autoWrapCodeBlocks.collectAsState()
+    val hapticsEnabled by viewModel.settings.appearance.hapticsEnabled.state.collectAsState()
+    val autoWrapCodeBlocks by viewModel.settings.appearance.autoWrapCodeBlocks.state.collectAsState()
     val pdfPages by viewModel.mediaPreview.pdfPages.collectAsState()
     val textPreviewOpen = viewModel.mediaPreview.fileContent.collectAsState().value != null
     val snackbarHostState = remember { SnackbarHostState() }

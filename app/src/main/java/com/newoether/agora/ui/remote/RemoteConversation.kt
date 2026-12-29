@@ -81,14 +81,14 @@ internal fun RemoteConversation(
     val motion = LocalAgoraMotionPolicy.current
     val haptics = LocalAgoraHaptics.current
     val chatWindow = androidx.compose.ui.platform.LocalWindowInfo.current
-    val blur by settings.blurEffectsEnabled.collectAsState(initial = false)
-    val amoled by settings.amoledEnabled.collectAsState(initial = false)
-    val inlineMath by settings.parseInlineDollarMath.collectAsState(initial = false)
-    val stickToBottom by settings.stickToBottom.collectAsState(initial = true)
-    val autoWrapCodeBlocks by settings.autoWrapCodeBlocks.collectAsState(initial = true)
-    val toolCallDisplayMode by settings.toolCallDisplayMode.collectAsState()
-    val thinkingSegmentDisplayMode by settings.thinkingSegmentDisplayMode.collectAsState()
-    val autoExpandActiveGroup by settings.autoExpandActiveGroup.collectAsState()
+    val blur by settings.appearance.blurEffectsEnabled.state.collectAsState(initial = false)
+    val amoled by settings.appearance.amoledEnabled.state.collectAsState(initial = false)
+    val inlineMath by settings.appearance.parseInlineDollarMath.state.collectAsState(initial = false)
+    val stickToBottom by settings.appearance.stickToBottom.state.collectAsState(initial = true)
+    val autoWrapCodeBlocks by settings.appearance.autoWrapCodeBlocks.state.collectAsState(initial = true)
+    val toolCallDisplayMode by settings.appearance.toolCallDisplayMode.state.collectAsState()
+    val thinkingSegmentDisplayMode by settings.appearance.thinkingSegmentDisplayMode.state.collectAsState()
+    val autoExpandActiveGroup by settings.appearance.autoExpandActiveGroup.state.collectAsState()
     var expanded by remember(owner) { mutableStateOf(false) }
     BackHandler(active && expanded) { expanded = false }
     val spacer = rememberComposerSpacerAnimation(expanded, motion.allowSpatialTransitions, with(density) { 44.dp.toPx() })
@@ -189,7 +189,7 @@ internal fun RemoteConversation(
     val ime = WindowInsets.ime.getBottom(density)
     val scroll = rememberChatScrollCoordinator(owner, ime)
     val navigation = remember(owner) { MessageNavigation() }
-    val showRail by settings.messageNavigation.collectAsState()
+    val showRail by settings.appearance.messageNavigation.collectAsState()
     val historyOverscroll = rememberRemoteHistoryOverscroll(scroll.listState)
     val focusManager = LocalFocusManager.current
     val searchMessages: suspend (String, List<String>) -> List<com.newoether.agora.model.ChatMessage> =
@@ -509,7 +509,7 @@ internal fun RemoteConversation(
             if (vm.state.value.owner == owner) vm.send()
         }
         if (toolsOwner != null) {
-            val capsuleDisplayMode by settings.subagentCapsuleDisplayMode.collectAsState()
+            val capsuleDisplayMode by settings.appearance.subagentCapsuleDisplayMode.state.collectAsState()
             RemoteConversationTools(
                 state, vm, Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight)
                     .then(if (active) Modifier else exitingContent),

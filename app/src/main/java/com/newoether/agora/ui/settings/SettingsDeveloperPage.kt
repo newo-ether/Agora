@@ -33,9 +33,9 @@ fun SettingsDeveloperPage(
     onDisabled: () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val developerModeEnabled by viewModel.settings.developerOptionsEnabled.collectAsState()
-    val debugModelEnabled by viewModel.settings.debugModelEnabled.collectAsState()
-    val voicePhaseLabelEnabled by viewModel.settings.voicePhaseLabelEnabled.collectAsState()
+    val developerModeEnabled by viewModel.settings.application.developerOptionsEnabled.state.collectAsState()
+    val debugModelEnabled by viewModel.settings.application.debugModelEnabled.state.collectAsState()
+    val voicePhaseLabelEnabled by viewModel.settings.application.voicePhaseLabelEnabled.state.collectAsState()
     var showCapturePage by rememberSaveable { mutableStateOf(false) }
     var showDisableDialog by rememberSaveable { mutableStateOf(false) }
     val exportFailedMessage = stringResource(R.string.developer_options_export_failed)
@@ -57,7 +57,7 @@ fun SettingsDeveloperPage(
                         coroutineScope.launch {
                             DeveloperDiagnostics.disableAndClear()
                             viewModel.settings
-                                .setDeveloperOptionsEnabled(false)
+                                .application.developerOptionsEnabled.set(false)
                                 .join()
                             onDisabled()
                         }
@@ -147,7 +147,7 @@ fun SettingsDeveloperPage(
                             {
                                 SettingsItem(
                                     modifier = Modifier.clickable(enabled = developerModeEnabled) {
-                                        viewModel.settings.setDebugModelEnabled(!debugModelEnabled)
+                                        viewModel.settings.application.debugModelEnabled.set(!debugModelEnabled)
                                     },
                                     headlineContent = {
                                         Text(
@@ -170,7 +170,7 @@ fun SettingsDeveloperPage(
                                         Switch(
                                             checked = debugModelEnabled,
                                             enabled = developerModeEnabled,
-                                            onCheckedChange = viewModel.settings::setDebugModelEnabled,
+                                            onCheckedChange = viewModel.settings.application.debugModelEnabled::set,
                                         )
                                     },
                                 )
@@ -178,7 +178,7 @@ fun SettingsDeveloperPage(
                             {
                                 SettingsItem(
                                     modifier = Modifier.clickable(enabled = developerModeEnabled) {
-                                        viewModel.settings.setVoicePhaseLabelEnabled(!voicePhaseLabelEnabled)
+                                        viewModel.settings.application.voicePhaseLabelEnabled.set(!voicePhaseLabelEnabled)
                                     },
                                     headlineContent = {
                                         Text(
@@ -201,7 +201,7 @@ fun SettingsDeveloperPage(
                                         Switch(
                                             checked = voicePhaseLabelEnabled,
                                             enabled = developerModeEnabled,
-                                            onCheckedChange = viewModel.settings::setVoicePhaseLabelEnabled,
+                                            onCheckedChange = viewModel.settings.application.voicePhaseLabelEnabled::set,
                                         )
                                     },
                                 )

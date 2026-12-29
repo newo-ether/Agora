@@ -130,13 +130,13 @@ class StartupSettingsSynchronizerTest {
         val bypass = MutableStateFlow(bypass)
 
         init {
-            every { settings.proxyEnabled } returns this.enabled
-            every { settings.proxyType } returns this.type
-            every { settings.proxyHost } returns this.host
-            every { settings.proxyPort } returns this.port
-            every { settings.proxyUsername } returns this.username
-            every { settings.proxyPassword } returns this.password
-            every { settings.proxyBypass } returns this.bypass
+            every { settings.proxy.proxyEnabled.state } returns this.enabled
+            every { settings.proxy.proxyType.state } returns this.type
+            every { settings.proxy.proxyHost.state } returns this.host
+            every { settings.proxy.proxyPort.state } returns this.port
+            every { settings.proxy.proxyUsername.state } returns this.username
+            every { settings.proxy.proxyPassword.state } returns this.password
+            every { settings.proxy.proxyBypass.state } returns this.bypass
         }
     }
 

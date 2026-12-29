@@ -114,7 +114,7 @@ class ConversationTitleGenerator(
     internal suspend fun updateTaskTitle(conversationId: String, response: String) {
         settings.awaitInitialLoad()
         providers.awaitInitialSync()
-        if (settings.titleGenerationEnabled.value) {
+        if (settings.titles.titleGenerationEnabled.state.value) {
             when (generateAndPersist(conversationId)) {
                 is Result.Success -> return
                 is Result.Failure -> DebugLog.w("ConversationTitleGenerator", "Using task response title fallback")
@@ -220,7 +220,7 @@ class ConversationTitleGenerator(
 
         settings.awaitInitialLoad()
         providers.awaitInitialSync()
-        val configuredTitleModel = settings.titleGenerationModel.value
+        val configuredTitleModel = settings.titles.titleGenerationModel.state.value
         val prefixedModelId = configuredTitleModel?.takeIf { it.isNotBlank() }
             ?: conversation.modelId?.takeIf { it.isNotBlank() }
             ?: sourceModel?.takeIf { it.isNotBlank() }
@@ -257,7 +257,7 @@ class ConversationTitleGenerator(
             ),
             apiKey = activeKey,
             modelId = modelId,
-            systemPrompt = settings.titleGenerationPrompt.value.ifBlank {
+            systemPrompt = settings.titles.titleGenerationPrompt.state.value.ifBlank {
                 BuiltInPrompts.TITLE_GENERATION_SYSTEM
             },
             maxContextWindow = com.newoether.agora.model.ContextBudget.MIN_TOKENS,

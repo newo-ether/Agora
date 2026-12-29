@@ -87,16 +87,16 @@ private fun isLikelyImageModel(modelId: String): Boolean {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsImageGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val enabled by viewModel.settings.imageGenEnabled.collectAsState()
-    val selectedModel by viewModel.settings.imageGenModel.collectAsState()
-    val size by viewModel.settings.imageGenSize.collectAsState()
+    val enabled by viewModel.settings.images.imageGenEnabled.state.collectAsState()
+    val selectedModel by viewModel.settings.images.imageGenModel.state.collectAsState()
+    val size by viewModel.settings.images.imageGenSize.state.collectAsState()
     val availableModels by viewModel.settings.availableModels.collectAsState()
     val customModels by viewModel.settings.customModels.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
     var showModelDialog by remember { mutableStateOf(false) }
     var showAllModels by remember { mutableStateOf(false) }
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
 
     // Source from ALL synced models plus the manually added ones (image models needn't be enabled
     // for chat). Default to the image-likely subset so the list stays short; "show all" is the escape
@@ -121,9 +121,9 @@ fun SettingsImageGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         supportingContent = { Text(stringResource(R.string.image_gen_enable_desc)) },
                         leadingContent = { Icon(Icons.Rounded.AddPhotoAlternate, null, tint = MaterialTheme.colorScheme.primary) },
                         trailingContent = {
-                            Switch(checked = enabled, onCheckedChange = { viewModel.settings.setImageGenEnabled(it) })
+                            Switch(checked = enabled, onCheckedChange = { viewModel.settings.images.imageGenEnabled.set(it) })
                         },
-                        modifier = Modifier.clickable { viewModel.settings.setImageGenEnabled(!enabled) }
+                        modifier = Modifier.clickable { viewModel.settings.images.imageGenEnabled.set(!enabled) }
                     )
                 }))
 
@@ -174,7 +174,7 @@ fun SettingsImageGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                         delay(500)
                                         val w = wState.text.toString().trim()
                                         val h = hState.text.toString().trim()
-                                        if (w.isNotEmpty() && h.isNotEmpty()) viewModel.settings.setImageGenSize("${w}x${h}")
+                                        if (w.isNotEmpty() && h.isNotEmpty()) viewModel.settings.images.imageGenSize.set("${w}x${h}")
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp).noOpBringIntoView(),
@@ -240,11 +240,11 @@ fun SettingsImageGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 supportingContent = { Text(providerDisplayName(parsed.providerName, customProviders), style = MaterialTheme.typography.bodySmall) },
                                 leadingContent = {
                                     RadioButton(selected = selectedModel == model, onClick = {
-                                        viewModel.settings.setImageGenModel(model); showModelDialog = false
+                                        viewModel.settings.images.imageGenModel.set(model); showModelDialog = false
                                     })
                                 },
                                 modifier = Modifier.optionClickable {
-                                    viewModel.settings.setImageGenModel(model); showModelDialog = false
+                                    viewModel.settings.images.imageGenModel.set(model); showModelDialog = false
                                 }
                             )
                         }

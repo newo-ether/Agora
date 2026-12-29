@@ -19,8 +19,8 @@ internal fun openAiConversationServiceTierState(
     builtInOpenAiResponsesEnabled: Boolean,
     customProviders: List<CustomProviderConfig>,
 ): OpenAiConversationServiceTierState {
-    val globalEnabled by viewModel.settings.openAiServiceTierEnabled.collectAsState()
-    val globalTier by viewModel.settings.openAiServiceTier.collectAsState()
+    val globalEnabled by viewModel.settings.generation.openAiServiceTierEnabled.state.collectAsState()
+    val globalTier by viewModel.settings.generation.openAiServiceTier.state.collectAsState()
     return resolveOpenAiConversationServiceTier(
         globalEnabled = globalEnabled,
         globalTier = globalTier,

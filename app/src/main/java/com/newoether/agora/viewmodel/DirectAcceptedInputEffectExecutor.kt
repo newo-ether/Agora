@@ -431,7 +431,7 @@ internal class DirectAcceptedInputEffectExecutor(
                 }
         }
         try {
-            settings.incrementMessagesSent()
+            settings.application.incrementMessagesSent()
         } catch (error: Exception) {
             DebugLog.w(
                 "AcceptedInputExecutor",

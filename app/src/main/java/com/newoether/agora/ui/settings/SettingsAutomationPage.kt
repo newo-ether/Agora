@@ -43,10 +43,10 @@ import com.newoether.agora.viewmodel.ChatViewModel
 fun SettingsAutomationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val toolsEnabled by viewModel.settings.automationToolsEnabled.collectAsState()
-    val exactEnabled by viewModel.settings.exactExecutionEnabled.collectAsState()
-    val wakeLockEnabled by viewModel.settings.automationWakeLockEnabled.collectAsState()
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val toolsEnabled by viewModel.settings.automation.automationToolsEnabled.state.collectAsState()
+    val exactEnabled by viewModel.settings.automation.exactExecutionEnabled.state.collectAsState()
+    val wakeLockEnabled by viewModel.settings.automation.automationWakeLockEnabled.state.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
     val alarmManager = remember {
         context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     }
@@ -70,12 +70,12 @@ fun SettingsAutomationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 val granted = canScheduleExactAlarms(alarmManager)
                 exactPermissionGranted = granted
                 if (awaitingExactPermission) {
-                    viewModel.settings.setExactExecutionEnabled(granted)
+                    viewModel.settings.automation.exactExecutionEnabled.set(granted)
                     awaitingExactPermission = false
                 } else if (exactEnabled && !granted) {
                     // Special access can be revoked outside the app. Keep persisted intent
                     // honest; the scheduler independently fails safe to inexact alarms.
-                    viewModel.settings.setExactExecutionEnabled(false)
+                    viewModel.settings.automation.exactExecutionEnabled.set(false)
                 }
             }
         }
@@ -110,12 +110,12 @@ fun SettingsAutomationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     fun setExactEnabled(enabled: Boolean) {
         if (!enabled) {
             awaitingExactPermission = false
-            viewModel.settings.setExactExecutionEnabled(false)
+            viewModel.settings.automation.exactExecutionEnabled.set(false)
             return
         }
         if (canScheduleExactAlarms(alarmManager)) {
             exactPermissionGranted = true
-            viewModel.settings.setExactExecutionEnabled(true)
+            viewModel.settings.automation.exactExecutionEnabled.set(true)
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -128,7 +128,7 @@ fun SettingsAutomationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 )
             }.onFailure {
                 awaitingExactPermission = false
-                viewModel.settings.setExactExecutionEnabled(false)
+                viewModel.settings.automation.exactExecutionEnabled.set(false)
             }
         }
     }
@@ -151,11 +151,11 @@ fun SettingsAutomationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         trailingContent = {
                             Switch(
                                 checked = toolsEnabled,
-                                onCheckedChange = viewModel.settings::setAutomationToolsEnabled,
+                                onCheckedChange = viewModel.settings.automation.automationToolsEnabled::set,
                             )
                         },
                         modifier = Modifier.clickable {
-                            viewModel.settings.setAutomationToolsEnabled(!toolsEnabled)
+                            viewModel.settings.automation.automationToolsEnabled.set(!toolsEnabled)
                         },
                     )
                 }),
@@ -212,11 +212,11 @@ fun SettingsAutomationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 Switch(
                                     checked = wakeLockEnabled,
                                     onCheckedChange =
-                                        viewModel.settings::setAutomationWakeLockEnabled,
+                                        viewModel.settings.automation.automationWakeLockEnabled::set,
                                 )
                             },
                             modifier = Modifier.clickable {
-                                viewModel.settings.setAutomationWakeLockEnabled(!wakeLockEnabled)
+                                viewModel.settings.automation.automationWakeLockEnabled.set(!wakeLockEnabled)
                             },
                         )
                     },

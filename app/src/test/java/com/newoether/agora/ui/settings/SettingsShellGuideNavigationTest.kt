@@ -51,13 +51,13 @@ class SettingsShellGuideNavigationTest {
         devices.value = existing
         every { viewModel.settings } returns settings
         every { viewModel.isSandboxFlavor } returns false
-        every { settings.shellEnabled } returns MutableStateFlow(true)
-        every { settings.shellConfirmEnabled } returns MutableStateFlow(true)
+        every { settings.tools.shellEnabled.state } returns MutableStateFlow(true)
+        every { settings.tools.shellConfirmEnabled.state } returns MutableStateFlow(true)
         every { settings.shellDevices } returns devices
-        every { settings.sandboxEnabled } returns MutableStateFlow(false)
+        every { settings.tools.sandboxEnabled.state } returns MutableStateFlow(false)
         every { settings.sandboxSharedStorageEnabled } returns MutableStateFlow(false)
         every { settings.sandboxMirror } returns MutableStateFlow(SandboxMirror.DEFAULT)
-        every { settings.showDocumentationFab } returns MutableStateFlow(true)
+        every { settings.application.showDocumentationFab.state } returns MutableStateFlow(true)
         every { settings.addShellDevice(any(), any(), any()) } answers {
             additions += firstArg<ShellDeviceConfig>()
             results += secondArg<(Boolean) -> Unit>()

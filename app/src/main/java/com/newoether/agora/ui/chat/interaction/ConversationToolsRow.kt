@@ -66,7 +66,7 @@ internal fun BoxScope.ChatConversationToolsOverlay(
 ) {
     val plan by viewModel.currentPlan.collectAsState()
     val family by viewModel.currentSubagentFamily.collectAsState()
-    val capsuleDisplayMode by viewModel.settings.subagentCapsuleDisplayMode.collectAsState()
+    val capsuleDisplayMode by viewModel.settings.appearance.subagentCapsuleDisplayMode.state.collectAsState()
     val loaded by viewModel.loadedMessagesConversationId.collectAsState()
     val subagents = family.forSelection(conversationId)
     val scope = rememberCoroutineScope()

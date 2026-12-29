@@ -80,8 +80,8 @@ class ShellConfirmationController internal constructor(
     val notificationSessionId: String = java.util.UUID.randomUUID().toString()
 
     constructor(settings: SettingsRepository) : this(
-        confirmEnabled = settings.shellConfirmEnabled,
-        persistEnabled = { enabled -> settings.setShellConfirmEnabled(enabled) },
+        confirmEnabled = settings.tools.shellConfirmEnabled.state,
+        persistEnabled = { enabled -> settings.tools.shellConfirmEnabled.set(enabled) },
         devices = settings.shellDevices,
     )
 

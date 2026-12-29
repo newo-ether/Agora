@@ -29,18 +29,18 @@ import com.newoether.agora.ui.components.optionClickable
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val titleGenEnabled by viewModel.settings.titleGenerationEnabled.collectAsState()
-    val titleGenModel by viewModel.settings.titleGenerationModel.collectAsState()
-    val titleGenPrompt by viewModel.settings.titleGenerationPrompt.collectAsState()
+    val titleGenEnabled by viewModel.settings.titles.titleGenerationEnabled.state.collectAsState()
+    val titleGenModel by viewModel.settings.titles.titleGenerationModel.state.collectAsState()
+    val titleGenPrompt by viewModel.settings.titles.titleGenerationPrompt.state.collectAsState()
     val titleGenNotificationsEnabled by
-        viewModel.settings.titleGenerationNotificationsEnabled.collectAsState()
+        viewModel.settings.titles.titleGenerationNotificationsEnabled.state.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
     val enabledModels by viewModel.settings.enabledModels.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
     var showTitleModelDialog by remember { mutableStateOf(false) }
     var showPromptDialog by remember { mutableStateOf(false) }
-    val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
+    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
 
     CollapsingSettingsScaffold(
         title = stringResource(R.string.settings_title_gen),
@@ -57,9 +57,9 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 supportingContent = { Text(stringResource(R.string.title_gen_auto_desc)) },
                                 leadingContent = { Icon(Icons.Rounded.Edit, null, tint = MaterialTheme.colorScheme.primary) },
                                 trailingContent = {
-                                    Switch(checked = titleGenEnabled, onCheckedChange = { viewModel.settings.setTitleGenerationEnabled(it) })
+                                    Switch(checked = titleGenEnabled, onCheckedChange = { viewModel.settings.titles.titleGenerationEnabled.set(it) })
                                 },
-                                modifier = Modifier.clickable { viewModel.settings.setTitleGenerationEnabled(!titleGenEnabled) }
+                                modifier = Modifier.clickable { viewModel.settings.titles.titleGenerationEnabled.set(!titleGenEnabled) }
                             )
                         }
                         if (titleGenEnabled) {
@@ -96,11 +96,11 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                     Switch(
                                         checked = titleGenNotificationsEnabled,
                                         onCheckedChange =
-                                            viewModel.settings::setTitleGenerationNotificationsEnabled,
+                                            viewModel.settings.titles.titleGenerationNotificationsEnabled::set,
                                     )
                                 },
                                 modifier = Modifier.clickable {
-                                    viewModel.settings.setTitleGenerationNotificationsEnabled(
+                                    viewModel.settings.titles.titleGenerationNotificationsEnabled.set(
                                         !titleGenNotificationsEnabled,
                                     )
                                 },
@@ -136,12 +136,12 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             headlineContent = { Text(stringResource(R.string.title_gen_current_model), fontWeight = if (titleGenModel == null) FontWeight.Bold else FontWeight.Normal) },
                             leadingContent = {
                                 RadioButton(selected = titleGenModel == null, onClick = {
-                                    viewModel.settings.setTitleGenerationModel(null)
+                                    viewModel.settings.titles.titleGenerationModel.set(null)
                                     showTitleModelDialog = false
                                 })
                             },
                             modifier = Modifier.optionClickable {
-                                viewModel.settings.setTitleGenerationModel(null)
+                                viewModel.settings.titles.titleGenerationModel.set(null)
                                 showTitleModelDialog = false
                             }
                         )
@@ -158,12 +158,12 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             supportingContent = { Text(providerDisplayName(titleParsed.providerName, customProviders), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
                             leadingContent = {
                                 RadioButton(selected = titleGenModel == model, onClick = {
-                                    viewModel.settings.setTitleGenerationModel(model)
+                                    viewModel.settings.titles.titleGenerationModel.set(model)
                                     showTitleModelDialog = false
                                 })
                             },
                             modifier = Modifier.optionClickable {
-                                viewModel.settings.setTitleGenerationModel(model)
+                                viewModel.settings.titles.titleGenerationModel.set(model)
                                 showTitleModelDialog = false
                             }
                         )
@@ -179,7 +179,7 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             title = stringResource(R.string.title_gen_prompt),
             initialPrompt = titleGenPrompt,
             onDismiss = { showPromptDialog = false },
-            onSave = { viewModel.settings.setTitleGenerationPrompt(it) }
+            onSave = { viewModel.settings.titles.titleGenerationPrompt.set(it) }
         )
     }
 }

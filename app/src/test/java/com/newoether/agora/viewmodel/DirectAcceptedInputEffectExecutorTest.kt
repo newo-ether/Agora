@@ -468,7 +468,7 @@ class DirectAcceptedInputEffectExecutorTest {
         val clients = ChatClients()
 
         init {
-            coEvery { settings.incrementMessagesSent() } just Runs
+            coEvery { settings.application.incrementMessagesSent() } just Runs
             coEvery {
                 requestBuilder.captureAdmissionSnapshot(
                     any(), any(), any(), any(), any(), any(),

@@ -15,7 +15,7 @@ class SemanticSearchServiceTest {
     fun searchReadsOnlyEmbeddingConfigurationAndThreshold() = runTest {
         val settings = mockk<SettingsRepository>()
         // Strict mock: reading Web keys, memory permissions or tool-only limits must fail.
-        every { settings.ragThreshold } returns MutableStateFlow(0.75f)
+        every { settings.search.ragThreshold.state } returns MutableStateFlow(0.75f)
         val embedding = EmbeddingModelConfig(
             id = "embedding",
             name = "Embedding",

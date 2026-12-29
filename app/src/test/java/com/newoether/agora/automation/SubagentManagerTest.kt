@@ -104,7 +104,7 @@ class SubagentManagerTest {
             coEvery { settings.getSubagentModelIds() } answers {
                 configuredModels.value.orEmpty().intersect(settings.enabledModels.value)
             }
-            coEvery { settings.getSubagentMaxTotal() } returns 16
+            coEvery { settings.automation.getSubagentMaxTotal() } returns 16
             every { settings.conversationSettings } returns MutableStateFlow(emptyMap())
             coEvery { transfers.complete(any()) } returns true
             coEvery { engine.stopConversationAndAwait(any()) } returns Unit
@@ -146,7 +146,7 @@ class SubagentManagerTest {
 
     @Test fun liveTotalLimitRejectsCreationWithoutStoppingOrRewritingExistingChildren() = runTest {
         val f = Fixture(backgroundScope)
-        coEvery { f.settings.getSubagentMaxTotal() } returns 1
+        coEvery { f.settings.automation.getSubagentMaxTotal() } returns 1
         val first = f.spawn("First")
         runCurrent()
         val before = checkNotNull(f.children[first])
@@ -157,7 +157,7 @@ class SubagentManagerTest {
         coVerify(exactly = 1) { f.dao.upsertConversation(any()) }
         coVerify(exactly = 1) { f.dao.upsertConversationSettingsTransfer(any()) }
         coVerify(exactly = 0) { f.engine.stopConversationAndAwait(any()) }
-        coEvery { f.settings.getSubagentMaxTotal() } returns 2
+        coEvery { f.settings.automation.getSubagentMaxTotal() } returns 2
         val second = f.spawn("Second")
         assertNotEquals(first, second)
         assertEquals(3, f.children.size)
