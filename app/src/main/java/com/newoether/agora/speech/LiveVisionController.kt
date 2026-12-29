@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.atomic.AtomicReference
+import java.util.UUID
 
 /** Active live visual sharing channel during Voice Chat. */
 enum class LiveVisionMode {
@@ -17,6 +17,12 @@ enum class LiveVisionMode {
     CAMERA,
     SCREEN,
 }
+
+internal data class VisionSource(
+    val mode: LiveVisionMode = LiveVisionMode.OFF,
+    val front: Boolean = false,
+    val id: String = UUID.randomUUID().toString(),
+)
 
 /**
  * Coordinates live camera and screen frame capture for Voice Chat.
@@ -26,60 +32,54 @@ enum class LiveVisionMode {
  */
 internal class LiveVisionController(context: Context) {
     private val appContext = context.applicationContext
-    private val _mode = MutableStateFlow(LiveVisionMode.OFF)
-    val mode: StateFlow<LiveVisionMode> = _mode.asStateFlow()
-
-    private val _cameraFacingFront = MutableStateFlow(false)
-    val cameraFacingFront: StateFlow<Boolean> = _cameraFacingFront.asStateFlow()
-
-    val screenPreview: StateFlow<Bitmap?> get() = VoiceScreenCaptureService.previewBitmap
-
-    private val latestCameraJpeg = AtomicReference<ByteArray?>(null)
+    private val selected = MutableStateFlow(VisionSource())
+    val source: StateFlow<VisionSource> = selected.asStateFlow()
+    private val cameraFrames = ScreenFrameStore<ByteArray>()
 
     fun enableCamera(front: Boolean = false) {
-        if (_mode.value == LiveVisionMode.SCREEN) {
-            VoiceScreenCaptureService.stop(appContext)
-        }
-        latestCameraJpeg.set(null)
-        _cameraFacingFront.value = front
-        _mode.value = LiveVisionMode.CAMERA
+        val previous = selected.value
+        val camera = VisionSource(LiveVisionMode.CAMERA, front)
+        cameraFrames.begin(camera)
+        selected.value = camera
+        if (previous.mode == LiveVisionMode.SCREEN) VoiceScreenCaptureService.stop(appContext, previous.id)
     }
 
     fun toggleCameraFacing() {
-        if (_mode.value != LiveVisionMode.CAMERA) return
-        latestCameraJpeg.set(null)
-        _cameraFacingFront.value = !_cameraFacingFront.value
+        val camera = selected.value
+        if (camera.mode == LiveVisionMode.CAMERA) enableCamera(!camera.front)
     }
 
     fun startScreenShare(resultCode: Int, data: Intent) {
-        latestCameraJpeg.set(null)
-        VoiceScreenCaptureService.start(appContext, resultCode, data)
-        _mode.value = LiveVisionMode.SCREEN
-    }
-
-    fun syncScreenShareStopped() {
-        if (_mode.value == LiveVisionMode.SCREEN &&
-            !VoiceScreenCaptureService.active.value &&
-            !VoiceScreenCaptureService.pending.value
-        ) {
-            _mode.value = LiveVisionMode.OFF
-        }
+        val previous = selected.value
+        cameraFrames.end(previous)
+        val screen = VisionSource(LiveVisionMode.SCREEN)
+        VoiceScreenCaptureService.start(appContext, screen.id, resultCode, data)
+        selected.value = screen
     }
 
     fun stop() {
-        if (_mode.value == LiveVisionMode.SCREEN) {
-            VoiceScreenCaptureService.stop(appContext)
+        val previous = selected.value
+        when (previous.mode) {
+            LiveVisionMode.SCREEN -> VoiceScreenCaptureService.stop(appContext, previous.id)
+            LiveVisionMode.CAMERA -> cameraFrames.end(previous)
+            LiveVisionMode.OFF -> return
         }
-        latestCameraJpeg.set(null)
-        _mode.value = LiveVisionMode.OFF
+        selected.value = VisionSource()
     }
 
-    /**
-     * Called by CameraX's `ImageAnalysis` analyzer on a background executor to keep the latest
-     * properly oriented camera frame ready for instant attachment on utterance completion.
-     */
-    fun updateCameraFrame(image: ImageProxy) {
-        if (_mode.value != LiveVisionMode.CAMERA) {
+    /** A revoked screen grant can end before the service posts another frame. */
+    fun currentSource(): VisionSource {
+        val current = selected.value
+        if (current.mode == LiveVisionMode.SCREEN && VoiceScreenCaptureService.requested.value != current.id) {
+            selected.compareAndSet(current, VisionSource())
+        }
+        return selected.value
+    }
+
+    /** Each CameraX analyzer keeps the identity of the lens binding that created it. */
+    fun updateCameraFrame(cameraId: String?, image: ImageProxy) {
+        val camera = selected.value
+        if (camera.mode != LiveVisionMode.CAMERA || camera.id != cameraId) {
             image.close()
             return
         }
@@ -100,7 +100,7 @@ internal class LiveVisionController(context: Context) {
             }
             if (scaled !== oriented) scaled.recycle()
             oriented.recycle()
-            latestCameraJpeg.set(jpeg)
+            cameraFrames.publish(camera, jpeg, null)
         } catch (_: Throwable) {
             // Skip malformed frame; the next frame arrives within ~100 ms.
         } finally {
@@ -109,10 +109,13 @@ internal class LiveVisionController(context: Context) {
     }
 
     /** Captures the latest live camera or screen frame as JPEG bytes, or null when vision is off. */
-    fun captureLatestFrameJpeg(): ByteArray? = when (_mode.value) {
-        LiveVisionMode.OFF -> null
-        LiveVisionMode.CAMERA -> latestCameraJpeg.get()
-        LiveVisionMode.SCREEN -> VoiceScreenCaptureService.captureLatestJpeg()
+    fun captureLatestFrameJpeg(): ByteArray? {
+        val current = selected.value
+        return when (current.mode) {
+            LiveVisionMode.OFF -> null
+            LiveVisionMode.CAMERA -> cameraFrames.read { it }.takeIf { selected.value === current }
+            LiveVisionMode.SCREEN -> VoiceScreenCaptureService.captureLatestJpeg(current.id)
+        }
     }
 
     private fun scaleDownIfNeeded(src: Bitmap, maxEdge: Int): Bitmap {

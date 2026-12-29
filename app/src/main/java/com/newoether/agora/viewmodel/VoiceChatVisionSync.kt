@@ -21,22 +21,18 @@ internal fun startVoiceVisionSync(
     uiState: MutableStateFlow<VoiceChatUiState>,
 ): Job = scope.launch {
     combine(
-        liveVision.mode,
-        liveVision.cameraFacingFront,
-        liveVision.screenPreview,
-        VoiceScreenCaptureService.active,
-        VoiceScreenCaptureService.pending,
-    ) { mode, front, preview, screenActive, screenPending ->
-        if (mode == LiveVisionMode.SCREEN && !screenActive && !screenPending) {
-            liveVision.syncScreenShareStopped()
-        }
-        Triple(liveVision.mode.value, front, preview)
-    }.collect { (mode, front, preview) ->
+        liveVision.source,
+        VoiceScreenCaptureService.requested,
+        VoiceScreenCaptureService.previewBitmap,
+    ) { _, _, _ -> liveVision.currentSource() }.collect { source ->
         uiState.update {
             it.copy(
-                liveVisionMode = mode,
-                cameraFacingFront = front,
-                screenPreview = if (mode == LiveVisionMode.SCREEN) preview else null,
+                liveVisionMode = source.mode,
+                cameraFacingFront = source.front,
+                cameraId = source.id.takeIf { source.mode == LiveVisionMode.CAMERA },
+                screenPreview = if (source.mode == LiveVisionMode.SCREEN &&
+                    VoiceScreenCaptureService.requested.value == source.id
+                ) VoiceScreenCaptureService.previewBitmap.value else null,
             )
         }
     }

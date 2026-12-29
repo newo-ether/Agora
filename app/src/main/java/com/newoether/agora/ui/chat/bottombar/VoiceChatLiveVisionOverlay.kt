@@ -40,7 +40,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -235,7 +234,7 @@ internal fun VoiceChatComposerBackdrop(
                         onToggleCameraFacing = { voiceChat?.toggleCameraFacing() },
                         onStopVision = { voiceChat?.stopLiveVision() },
                         onCameraFrame = { image ->
-                            if (voiceChat != null) voiceChat.onCameraAnalysisFrame(image) else image.close()
+                            if (voiceChat != null) voiceChat.onCameraAnalysisFrame(state.cameraId, image) else image.close()
                         },
                     )
                 }
@@ -287,6 +286,7 @@ internal fun VoiceChatLiveVisionOverlay(
         LiveVisionMode.OFF -> Unit
         LiveVisionMode.CAMERA -> {
             LiveCameraPreviewCard(
+                cameraId = state.cameraId,
                 facingFront = state.cameraFacingFront,
                 onToggleFacing = onToggleCameraFacing,
                 onClose = onStopVision,
@@ -306,6 +306,7 @@ internal fun VoiceChatLiveVisionOverlay(
 
 @Composable
 private fun LiveCameraPreviewCard(
+    cameraId: String?,
     facingFront: Boolean,
     onToggleFacing: () -> Unit,
     onClose: () -> Unit,
@@ -314,7 +315,6 @@ private fun LiveCameraPreviewCard(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val latestOnFrame by rememberUpdatedState(onFrame)
     val previewView = remember {
         PreviewView(context).apply {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -326,15 +326,23 @@ private fun LiveCameraPreviewCard(
             Thread(r, "agora-voice-camera").apply { isDaemon = true }
         }
     }
-    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var cameraProvider by remember(context) { mutableStateOf<ProcessCameraProvider?>(null) }
 
-    LaunchedEffect(facingFront, lifecycleOwner, previewView) {
-        val provider = runCatching {
-            withContext(Dispatchers.IO) {
-                ProcessCameraProvider.getInstance(context).get(10L, TimeUnit.SECONDS)
-            }
-        }.getOrNull() ?: return@LaunchedEffect
-        cameraProvider = provider
+    LaunchedEffect(context, cameraId) {
+        if (cameraProvider == null) {
+            cameraProvider = runCatching {
+                withContext(Dispatchers.IO) {
+                    ProcessCameraProvider.getInstance(context).get(10L, TimeUnit.SECONDS)
+                }
+            }.getOrNull()
+        }
+    }
+
+    DisposableEffect(analysisExecutor) {
+        onDispose { analysisExecutor.shutdown() }
+    }
+    val provider = cameraProvider
+    if (provider != null) DisposableEffect(provider, cameraId, facingFront, lifecycleOwner, previewView) {
         val selector = if (facingFront) {
             CameraSelector.DEFAULT_FRONT_CAMERA
         } else {
@@ -348,19 +356,14 @@ private fun LiveCameraPreviewCard(
             .build()
             .also {
                 it.setAnalyzer(analysisExecutor) { image ->
-                    latestOnFrame(image)
+                    // Keep this analyzer bound to its original camera through a lens switch.
+                    onFrame(image)
                 }
             }
-        runCatching {
-            provider.unbindAll()
-            provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
-        }
-    }
-
-    DisposableEffect(Unit) {
+        runCatching { provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis) }
         onDispose {
-            runCatching { cameraProvider?.unbindAll() }
-            analysisExecutor.shutdown()
+            analysis.clearAnalyzer()
+            runCatching { provider.unbind(preview, analysis) }
         }
     }
 

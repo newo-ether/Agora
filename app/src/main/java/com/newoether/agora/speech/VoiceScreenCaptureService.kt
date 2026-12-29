@@ -39,6 +39,7 @@ import java.io.ByteArrayOutputStream
  * throttled preview thumbnail for the compact live-vision card above the voice capsule.
  */
 class VoiceScreenCaptureService : Service() {
+    private var captureId: String? = null
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
@@ -48,17 +49,30 @@ class VoiceScreenCaptureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
+        // The caller revokes frame ownership before posting Stop. An older Stop or grant
+        // delivered after a replacement must never tear down the requested capture.
+        val id = requested.value
+        if (id == null) {
+            // A foreground start still owes Android promotion when the user cancels before
+            // delivery. Satisfy the start without ever opening the revoked projection.
+            if (intent?.hasExtra(EXTRA_CAPTURE) == true && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                runCatching { promoteForeground() }
+                    .onFailure { DebugLog.w(TAG, "Unable to promote a cancelled capture start", it) }
+            }
             stopSelfCleanly()
             return START_NOT_STICKY
         }
-        val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
-            ?: Activity.RESULT_CANCELED
+        if (intent?.action == ACTION_STOP || intent?.getStringExtra(EXTRA_CAPTURE) != id ||
+            captureId == id
+        ) return START_NOT_STICKY
+        teardownProjection()
+        captureId = id
+        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
         @Suppress("DEPRECATION")
         val data: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+            intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
         } else {
-            intent?.getParcelableExtra(EXTRA_RESULT_DATA)
+            intent.getParcelableExtra(EXTRA_RESULT_DATA)
         }
         if (resultCode != Activity.RESULT_OK || data == null) {
             stopSelfCleanly()
@@ -67,7 +81,7 @@ class VoiceScreenCaptureService : Service() {
 
         try {
             promoteForeground()
-            startProjection(resultCode, data)
+            startProjection(id, resultCode, data)
         } catch (failure: Exception) {
             DebugLog.w(TAG, "Failed to initialize screen capture", failure)
             stopSelfCleanly()
@@ -110,8 +124,7 @@ class VoiceScreenCaptureService : Service() {
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
     }
 
-    private fun startProjection(resultCode: Int, data: Intent) {
-        teardownProjection()
+    private fun startProjection(id: String, resultCode: Int, data: Intent) {
         val mgr = getSystemService(MediaProjectionManager::class.java) ?: run {
             stopSelfCleanly()
             return
@@ -121,7 +134,6 @@ class VoiceScreenCaptureService : Service() {
             return
         }
         projection = mp
-        frames.begin(mp)
         val (w, h, densityDpi) = resolveCaptureMetrics()
         val thread = HandlerThread("agora-screen-capture").apply { start() }
         val hnd = Handler(thread.looper)
@@ -166,7 +178,7 @@ class VoiceScreenCaptureService : Service() {
                         true,
                     )
                 } else null
-                frames.publish(mp, cropped, thumb)
+                frames.publish(id, cropped, thumb)
             } catch (t: Throwable) {
                 DebugLog.w(TAG, "Failed to read screen capture frame", t)
             } finally {
@@ -192,8 +204,6 @@ class VoiceScreenCaptureService : Service() {
             return
         }
         virtualDisplay = vd
-        _active.value = true
-        _pending.value = false
     }
 
     @Suppress("DEPRECATION")
@@ -219,8 +229,11 @@ class VoiceScreenCaptureService : Service() {
     private fun teardownProjection() {
         val previous = projection
         projection = null
-        if (previous != null) frames.end(previous)
-        _active.value = false
+        captureId?.let { id ->
+            frames.end(id)
+            requestedId.compareAndSet(id, null)
+        }
+        captureId = null
         runCatching { virtualDisplay?.release() }
         virtualDisplay = null
         val reader = imageReader
@@ -243,7 +256,7 @@ class VoiceScreenCaptureService : Service() {
 
     private fun stopSelfCleanly() {
         teardownProjection()
-        _pending.value = false
+        if (requested.value != null) return
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         stopSelf()
     }
@@ -259,27 +272,26 @@ class VoiceScreenCaptureService : Service() {
         private const val NOTIFICATION_ID = 49021
         private const val EXTRA_RESULT_CODE = "result_code"
         private const val EXTRA_RESULT_DATA = "result_data"
+        private const val EXTRA_CAPTURE = "capture_id"
         private const val ACTION_STOP = "com.newoether.agora.action.STOP_SCREEN_SHARE"
         private const val MAX_CAPTURE_LONG_EDGE = 1280
         private const val PREVIEW_THROTTLE_MS = 450L
 
         private val frames = ScreenFrameStore<Bitmap>()
-        private val _active = MutableStateFlow(false)
-        val active: StateFlow<Boolean> = _active.asStateFlow()
+        // One identity covers the pending grant and the running projection. Revocation is
+        // immediate even when delivery of the corresponding Android command is delayed.
+        private val requestedId = MutableStateFlow<String?>(null)
+        internal val requested: StateFlow<String?> = requestedId.asStateFlow()
+        internal val previewBitmap: StateFlow<Bitmap?> = frames.preview
 
-        // True from start() until the projection is either running or has failed. Without it,
-        // observers see active=false right after the user grants consent and cancel the share.
-        private val _pending = MutableStateFlow(false)
-        val pending: StateFlow<Boolean> = _pending.asStateFlow()
-
-        val previewBitmap: StateFlow<Bitmap?> = frames.preview
-
-        fun start(context: Context, resultCode: Int, data: Intent) {
+        internal fun start(context: Context, id: String, resultCode: Int, data: Intent) {
             val intent = Intent(context, VoiceScreenCaptureService::class.java).apply {
+                putExtra(EXTRA_CAPTURE, id)
                 putExtra(EXTRA_RESULT_CODE, resultCode)
                 putExtra(EXTRA_RESULT_DATA, data)
             }
-            _pending.value = true
+            frames.begin(id)
+            requestedId.value = id
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
@@ -287,21 +299,25 @@ class VoiceScreenCaptureService : Service() {
                     context.startService(intent)
                 }
             }.onFailure { t ->
-                _pending.value = false
+                frames.end(id)
+                if (requestedId.compareAndSet(id, null)) runCatching { context.stopService(intent) }
                 DebugLog.w(TAG, "Failed to start screen capture service", t)
             }
         }
 
-        fun stop(context: Context) {
-            if (!_active.value && !_pending.value) return
+        internal fun stop(context: Context, id: String) {
+            if (!requestedId.compareAndSet(id, null)) return
+            frames.end(id)
             val intent = Intent(context, VoiceScreenCaptureService::class.java).apply {
                 action = ACTION_STOP
             }
             runCatching { context.startService(intent) }
+                .onFailure { runCatching { context.stopService(intent) } }
         }
 
         /** Compresses the latest captured screen frame into a JPEG byte array, or null if none yet. */
-        fun captureLatestJpeg(quality: Int = 84): ByteArray? = frames.read { bmp ->
+        internal fun captureLatestJpeg(id: String, quality: Int = 84): ByteArray? = frames.read { bmp ->
+            if (requested.value != id) return@read null
             if (bmp.isRecycled) return@read null
             runCatching {
                 ByteArrayOutputStream().use { out ->

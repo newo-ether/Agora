@@ -292,11 +292,19 @@ internal fun rememberVoiceChatLaunchers(
     val context = LocalContext.current
     val latestOwnerId by rememberUpdatedState(ownerId)
     val latestVoiceChat by rememberUpdatedState(voiceChat)
+    var audioRequestOwner by rememberSaveable { mutableStateOf<String?>(null) }
+    var cameraRequestCall by rememberSaveable { mutableStateOf<String?>(null) }
+    var screenRequestCall by rememberSaveable { mutableStateOf<String?>(null) }
 
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
+        val requestedBy = audioRequestOwner
+        audioRequestOwner = null
         val controller = latestVoiceChat ?: return@rememberLauncherForActivityResult
+        if (requestedBy != latestOwnerId || controller.uiState.value.isSessionOpen) {
+            return@rememberLauncherForActivityResult
+        }
         if (granted) {
             controller.start(latestOwnerId)
         } else {
@@ -307,7 +315,10 @@ internal fun rememberVoiceChatLaunchers(
     val liveCameraPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
+        val requestedBy = cameraRequestCall
+        cameraRequestCall = null
         val controller = latestVoiceChat ?: return@rememberLauncherForActivityResult
+        if (!controller.uiState.value.ownsVisionPermission(requestedBy)) return@rememberLauncherForActivityResult
         if (granted) {
             controller.enableLiveCamera(front = false)
         } else {
@@ -318,9 +329,13 @@ internal fun rememberVoiceChatLaunchers(
     val screenCaptureLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
+        val requestedBy = screenRequestCall
+        screenRequestCall = null
+        val controller = latestVoiceChat ?: return@rememberLauncherForActivityResult
+        if (!controller.uiState.value.ownsVisionPermission(requestedBy)) return@rememberLauncherForActivityResult
         val data = result.data
         if (result.resultCode == Activity.RESULT_OK && data != null) {
-            latestVoiceChat?.startScreenShare(result.resultCode, data)
+            controller.startScreenShare(result.resultCode, data)
         }
     }
 
@@ -334,7 +349,8 @@ internal fun rememberVoiceChatLaunchers(
                 ) == PackageManager.PERMISSION_GRANTED
                 if (granted) {
                     controller.start(latestOwnerId)
-                } else {
+                } else if (audioRequestOwner == null) {
+                    audioRequestOwner = latestOwnerId
                     audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 }
             },
@@ -346,16 +362,19 @@ internal fun rememberVoiceChatLaunchers(
                 ) == PackageManager.PERMISSION_GRANTED
                 if (granted) {
                     controller.enableLiveCamera(front = false)
-                } else {
+                } else if (cameraRequestCall == null) {
+                    cameraRequestCall = controller.uiState.value.callId ?: return@VoiceChatActionLaunchers
                     liveCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 }
             },
             startScreenShare = {
                 val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
                     ?: return@VoiceChatActionLaunchers
+                if (screenRequestCall != null) return@VoiceChatActionLaunchers
+                screenRequestCall = latestVoiceChat?.uiState?.value?.callId ?: return@VoiceChatActionLaunchers
                 runCatching {
                     screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
-                }
+                }.onFailure { screenRequestCall = null }
             },
         )
     }

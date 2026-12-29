@@ -12,6 +12,15 @@
 | Voice call | `VoiceCallAudioRouter` owns only the communication route and mode it changed. `DuplexVoiceEngine` owns focus and recorder resources. `VoiceEngineSlot` serializes opening with pending teardown. | Disconnect refreshes available routes. Hang-up detaches the engine and schedules release outside the UI scope. The next opener waits for all prior releases, including startup that lost its owner. Barge-in uses the existing hold, resume and commit policy. |
 | Screen sharing | `VoiceScreenCaptureService` owns the projection, virtual display, reader and capture thread. `LiveVisionController` selects camera, screen or off. | A platform stop checks the projection identity on Main. Teardown invalidates the frame and preview before releasing resources. Reader close follows outstanding pixel copies. `ScreenFrameStore` checks the owner again after JPEG encoding. A new grant cannot receive an old frame. |
 
+Bind the microphone permission result to the composer that requested it. Bind camera and
+screen consent to the open call, including when the same conversation reopens. Each CameraX
+analyzer retains its original lens binding through conversion. On disposal unbind only the
+preview and analysis that this card installed. A lens switch invalidates the preceding frame.
+A screen grant keeps the same ID from request through projection. Replacing or stopping the
+request immediately clears the cached preview and frame. A delayed Android command cannot
+adopt an old grant or stop its replacement. Test permission delivery through Compose in
+`VoiceVisionPermissionTest` and frame ownership with synthetic images in `LiveVisionOwnershipTest`.
+
 Each live voice turn owns its channel, worker and playback sink. Only the current turn may publish
 speaking state or feed the echo reference. Reversible hold and resume remain on the same active
 sink. Streaming synthesis and fallback downloads cancel their individual HTTP calls while blocked
