@@ -417,7 +417,7 @@ internal class FiloClient(
                 val receipt = RemoteSendReceipt(it.turnId, it.clientId, it.kind, it.state, it.messageId).validated(clientId)
                 RemoteSession(it.id, it.title, it.cwd, it.updatedAt, it.status,
                     acceptedTurnId = receipt.turnId.takeIf(String::isNotBlank), access = it.access,
-                    creationReceipt = receipt.takeIf { ack -> ack.kind.isNotEmpty() })
+                    creationReceipt = receipt.takeIf { ack -> ack.kind.isNotEmpty() || ack.messageId.isNotBlank() })
             }
     }
 

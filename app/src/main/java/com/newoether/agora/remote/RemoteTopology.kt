@@ -23,6 +23,7 @@ internal data class RemoteMessageNode(
     val modelName: String? = null,
     val generationStatus: String? = null,
     val retry: RemoteRetry? = null,
+    val askUserReply: Boolean = false,
     @kotlinx.serialization.Transient val displayPageId: String? = null,
     @kotlinx.serialization.Transient val displayGroupId: String? = null,
     @kotlinx.serialization.Transient val pageCursor: String? = null,
@@ -114,6 +115,22 @@ internal fun ScrollRequestCoordinator.followRemoteCompact(previous: RemoteState,
     requestAbsoluteBottomAfter(current.owner ?: return, tail.id, attachedOnly = true)
 }
 
+// Match main chat's committed Ask User bubble, never a prompt dismissal or history opening.
+internal fun ScrollRequestCoordinator.followRemoteQuestionReply(
+    previous: RemoteState, current: RemoteState, hydration: RemoteMessageHydration,
+) {
+    if (!previous.hydrationEnabled || !current.hydrationEnabled || !current.verifiedSessionAccess ||
+        previous.owner != current.owner) return
+    val reply = current.messageGroups.lastOrNull { it.stub.participant == Participant.USER } ?: return
+    if (previous.messageGroups.any { it.stub.id == reply.stub.id }) return
+    val isReply = when (current.selectedAdapter.family) {
+        "agora" -> reply.nodes.any { it.role == "user" && it.askUserReply }
+        "codex" -> !hydration.cachedMessage(current.payloadOwner ?: return, reply)?.source?.askUser.isNullOrEmpty()
+        else -> false
+    }
+    if (isReply) requestAbsoluteBottomAfter(current.owner ?: return, reply.stub.id)
+}
+
 /** Admitted page structure stays resident. Payload loading never changes its IDs or positions. */
 internal fun projectRemoteTopology(nodes: List<RemoteMessageNode>, runtime: RemoteRuntime?): List<RemoteMessageGroup> =
     projectTimeline(displayRemoteRows(nodes), runtime)
@@ -125,6 +142,16 @@ internal fun RemoteState.projectRemoteSnapshot(
     rows: List<RemoteMessageNode>, latest: RemoteRuntime?,
 ): List<RemoteMessageGroup> {
     val groups = projectRemoteTopology(rows, latest)
+    // Older OpenCode owners can re-tag the previous user row when Busy starts.
+    // Keep an existing live turn visible during steering, but never attach a new
+    // progress indicator to the idle user tail captured at send time.
+    val attempt = attempts[owner]
+    if (attempt?.idleUserTail != null && attempt.accessKey == confirmationPath &&
+        (attempt.delivery == RemoteDelivery.SUBMITTING || attempt.delivery == RemoteDelivery.ACCEPTED)) {
+        val progress = groups.lastOrNull()
+        if (progress != null && progress.timeline.isEmpty() && progress.stub.status == MessageStatus.SENDING &&
+            progress.stub.parentId == attempt.idleUserTail) return groups.dropLast(1)
+    }
     val turn = latest?.completedTurnId?.takeIf { it.isNotBlank() } ?: return groups
     if (latest.compacting || latest.activeTurnId != null || !verifiedSessionAccess || owner == null) return groups
     val tail = messageGroups.lastOrNull()?.stub ?: return groups
@@ -201,11 +228,13 @@ private fun projectTimeline(nodes: List<RemoteMessageNode>, runtime: RemoteRunti
                 else -> MessageStatus.SENDING
             }
             set(lastIndex, tail.copy(stub = tail.stub.copy(status = status, modelName = tail.stub.modelName ?: runtime.model)))
-        } else add(RemoteMessageGroup(ChatMessage(id = "remote-active-${runtime.activeTurnId}",
-            parentId = tail?.stub?.id, text = "", participant = Participant.MODEL,
-            timestamp = tail?.stub?.timestamp ?: 0, modelName = runtime.model ?: "Codex",
-            runId = runtime.activeTurnId, status = MessageStatus.SENDING,
-            displayPageId = tail?.stub?.displayPageId), emptyList()))
+        } else if (tail?.stub?.canShowRemoteProgressAfter(runtime.activeTurnId) == true) {
+            add(RemoteMessageGroup(ChatMessage(id = "remote-active-${runtime.activeTurnId}",
+                parentId = tail.stub.id, text = "", participant = Participant.MODEL,
+                timestamp = tail.stub.timestamp, modelName = runtime.model ?: "Codex",
+                runId = runtime.activeTurnId, status = MessageStatus.SENDING,
+                displayPageId = tail.stub.displayPageId), emptyList()))
+        }
     }
 }
 

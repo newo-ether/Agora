@@ -492,7 +492,7 @@ internal class RemoteViewModel(
         controlReady: Boolean = true, confirmedSettings: Boolean = false,
     ) {
         if (generation != epoch || state.value.session?.id != sessionId) return
-        val admittedOwner = state.value.withPageAccess(page.access).owner ?: return
+        if (state.value.withPageAccess(page.access).owner == null) return
         val settingsVersion = settingsMutation.snapshotVersion()
         val owner = state.value.owner ?: return
         val window = liveHistoryWindow(state.value.nodes, cachePage(payloadOwner(owner), page, live = true),
@@ -526,7 +526,7 @@ internal class RemoteViewModel(
                 permission = previousRuntime?.permission, pendingPermission = previousRuntime?.pendingPermission,
             )
             if (acceptsSettings && !confirmedSettings) settingsMutation.observeRuntime(admitted, nativeRuntime)
-            mutableState.value = admitted.copy(
+            submission.publishPage(admitted.copy(
                 nodes = nodes, messageGroups = groups, hydrationEnabled = visible,
                 historyCursor = if (window.replace) window.pages.last().nextCursor else state.value.historyCursor,
                 queued = page.queued, loading = false, failure = null,
@@ -536,12 +536,14 @@ internal class RemoteViewModel(
                 },
                 runtime = nativeRuntime.takeIf { controlReady },
                 lastKnownModel = nativeRuntime?.model ?: state.value.lastKnownModel,
-            )
+            ), page.inputReceipts)
             scrollRequests.followRemoteCompact(admitted, state.value)
+            if (branchSwitches.request.value?.conversationId != owner) {
+                scrollRequests.followRemoteQuestionReply(admitted, state.value, hydration)
+            }
         }
         state.value.deviceId?.let { id -> updateDevice(id) { it.copy(status = RemoteDeviceStatus.CONNECTED, failure = null) } }
         deviceDirectory.observeDesktop(state.value.deviceId.takeIf { visible })
-        state.value.attempts[admittedOwner]?.let { submission.confirm(admittedOwner, it, page.inputReceipts) }
         controls.settle(page.runtime)
         page.runtime?.takeIf { it.status in setOf("idle", "active", "running", "ready") || it.completedTurnId != null }?.let { runtime ->
             val key = state.value.sessionKey(sessionId)
@@ -761,10 +763,9 @@ internal class RemoteViewModel(
             val groups = state.value.projectRemoteSnapshot(nodes, state.value.runtime)
             hydration.accept(payload, page, groups, live = false)
             if (generation != epoch) return
-            mutableState.value = state.value.copy(nodes = nodes, messageGroups = groups,
-                historyCursor = page.nextCursor, failure = null)
+            submission.publishPage(state.value.copy(nodes = nodes, messageGroups = groups,
+                historyCursor = page.nextCursor, failure = null), page.inputReceipts)
         }
-        state.value.attempts[owner]?.let { submission.confirm(owner, it, page.inputReceipts) }
     }
     fun searchHistory(query: String): kotlinx.coroutines.flow.Flow<List<com.newoether.agora.ui.chat.ConversationSearchMatch>> {
         val snapshot = state.value

@@ -50,6 +50,9 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         state = state.copy(devices = state.devices.map { it.copy(adapters = listOf(adapter), multiAdapter = true) },
             adapterSelections = mapOf("device" to adapter.id), session = session, draftSessionId = null,
             hydrationEnabled = true, messageGroups = old, runtime = RemoteRuntime("idle"))
+        val owner = requireNotNull(state.owner)
+        val pending = RemoteAttempt("client", "Message sent", RemoteDelivery.ACCEPTED)
+        state = state.copy(drafts = mapOf(owner to pending.text))
         show()
         compose.mainClock.advanceTimeBy(1000)
         val list = compose.onNode(hasScrollToIndexAction())
@@ -57,8 +60,14 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         compose.mainClock.autoAdvance = false
         val axis = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
         val start = axis.value()
-        scrolls.requestAbsoluteBottomAfter(state.owner!!, "sent")
-        change(state.copy(messageGroups = old + sent), 96)
+        change(state.copy(attempts = mapOf(owner to pending)), 32)
+        fun composerText() = compose.onNode(hasSetTextAction()).fetchSemanticsNode()
+            .config[SemanticsProperties.EditableText].text
+        assertEquals(pending.text, composerText())
+        scrolls.requestAbsoluteBottomAfter(owner, "sent")
+        change(state.copy(messageGroups = old + sent, drafts = emptyMap(),
+            attempts = mapOf(owner to pending.copy(delivery = RemoteDelivery.DELIVERED))), 96)
+        assertEquals("", composerText())
         val mid = axis.value()
         change(state, 1200)
         org.junit.Assert.assertTrue("scroll $start -> $mid -> ${axis.value()}", start < mid && mid < axis.value())

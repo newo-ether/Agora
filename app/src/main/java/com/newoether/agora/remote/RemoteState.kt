@@ -21,6 +21,7 @@ internal data class RemoteAttempt(
     val clientId: String, val text: String, val delivery: RemoteDelivery, val turnId: String? = null,
     val accessKey: String? = null, val receiptKind: String = "",
     val scrollSelection: Long? = null, val observedMessageId: String? = null,
+    val idleUserTail: String? = null,
 )
 internal data class RemoteState(
     val devices: List<RemoteDevice> = emptyList(), val deviceId: String? = null,

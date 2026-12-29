@@ -65,7 +65,7 @@ internal fun projectRemoteMessages(
                 // describe the same message and must not be summed.
                 current.tokenUsage?.let { reported = it }
                 current.modelName?.let { nativeLabel = it }
-                current.imageLinks.forEach { link ->
+                if (current.activity?.type != "tool") current.imageLinks.forEach { link ->
                     inlineImages[link] = current.inlineImages[link] ?: com.newoether.agora.model.MarkdownImage()
                 }
                 val activity = current.activity
@@ -111,7 +111,8 @@ internal fun projectRemoteMessages(
         val retry = last?.retry?.takeIf { terminal == null && it.attempt > 0 && (it.maximum == -1 || it.maximum > 0) }
         if (segments != null && segments.isEmpty() && terminal == null && retry == null) continue
         val usage = reported?.toUsage()
-        val reply = if (first.role == "user") codexQuestionReply(userText) else null
+        val reply = if (first.role == "user" && (adapterId == null || adapterId == RemoteAdapter.LEGACY_DESKTOP ||
+            RemoteSource.find(adapterId)?.family == "codex")) codexQuestionReply(userText) else null
         add(ChatMessage(
             id = first.groupId ?: first.nativeId ?: first.id, parentId = lastOrNull()?.id,
             attachmentMeta = first.attachmentNames.takeIf { first.role == "user" && it.isNotEmpty() }?.let { names ->
@@ -153,11 +154,9 @@ internal fun projectRemoteMessages(
                 else -> MessageStatus.SENDING
             }
             set(lastIndex, tail.copy(status = status, modelName = tail.modelName ?: runtime.model))
-        } else {
-            // Display-only empty assistant uses the existing initial-generation indicator.
-            // Its authority is the real native active turn, not an inferred local request.
-            add(ChatMessage(id = "remote-active-$turn", parentId = tail?.id, text = "",
-                participant = Participant.MODEL, timestamp = tail?.timestamp ?: 0,
+        } else if (tail?.canShowRemoteProgressAfter(turn) == true) {
+            add(ChatMessage(id = "remote-active-$turn", parentId = tail.id, text = "",
+                participant = Participant.MODEL, timestamp = tail.timestamp,
                 modelName = runtime.model ?: "Codex", runId = turn, status = MessageStatus.SENDING))
         }
     }
@@ -189,6 +188,11 @@ private fun codexQuestionReply(raw: String): MessageSource? {
         null
     }
 }
+
+// Runtime can precede the user row. Only attach a synthetic progress indicator to
+// its projected user bubble. Real streamed replies can still span a page boundary.
+internal fun ChatMessage.canShowRemoteProgressAfter(turn: String) =
+    participant == Participant.USER && runId == turn && !status.isRemoteTerminalFailure()
 
 internal fun RemoteRuntime?.hasVisibleGeneration(messages: List<RemoteMessage>): Boolean =
     this?.isRunning == true && activeTurnId != null && (activeTurnHasUserMessage ||

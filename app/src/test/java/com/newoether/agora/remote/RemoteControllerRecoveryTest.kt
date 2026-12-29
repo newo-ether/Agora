@@ -55,6 +55,36 @@ internal class RemoteControllerRecoveryTest : RemoteViewModelFixture() {
         vm.setVisible(false)
     }
 
+    @Test fun newAskUserBubbleScrollsOnceEvenWithAnAssistantTail() = runTest(dispatcher) {
+        val events = MutableSharedFlow<RemoteConversationPage>()
+        val vm = open(events)
+        val old = RemoteMessage("prompt", "turn", null, "assistant", "question", 1)
+        val reply = RemoteMessage("reply", "turn", null, "user", """<send_user_message_question_reply>[{"questionItemId":"[\"request_user_input_async\",\"call_a\",0]","question":"Release?","answer":"2.3.6"}]</send_user_message_question_reply>""", 2)
+        val tail = old.copy(id = "tail", text = "continuing")
+        events.emit(bodyPage(listOf(old), null, emptyList(), RemoteRuntime("idle")))
+        runCurrent()
+        assertNull(vm.animatedScrollRequest.value)
+        val page = bodyPage(listOf(old, reply, tail), null, emptyList(), RemoteRuntime("idle"))
+        events.emit(page)
+        vm.state.first { it.nodes.lastOrNull()?.id == "tail" }
+        runCurrent()
+        val request = requireNotNull(vm.animatedScrollRequest.value)
+        assertEquals("reply", request.targetMessageId)
+        assertEquals(vm.state.value.owner, request.conversationId)
+        assertFalse(request.attachedOnly)
+        vm.completeAnimatedScroll(request.id)
+        events.emit(page)
+        runCurrent()
+        assertNull(vm.animatedScrollRequest.value)
+        vm.setVisible(false)
+        vm.setVisible(true)
+        runCurrent()
+        events.emit(page)
+        runCurrent()
+        assertNull(vm.animatedScrollRequest.value)
+        vm.setVisible(false)
+    }
+
     @Test fun loadedUserProofMustMatchTheAcceptedTurn() = runTest(dispatcher) {
         val events = MutableSharedFlow<RemoteConversationPage>()
         coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers { RemoteSendReceipt("accepted-turn", thirdArg()) }
@@ -82,9 +112,15 @@ internal class RemoteControllerRecoveryTest : RemoteViewModelFixture() {
         events.emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("idle"))
             .copy(inputReceipts = listOf(RemoteInputReceipt(id, "turn", "user"))))
         runCurrent()
-        assertEquals(RemoteDelivery.DELIVERED, vm.state.value.attempts[owner]?.delivery)
-        assertNull(vm.state.value.drafts[owner])
+        assertEquals(RemoteDelivery.ACCEPTED, vm.state.value.attempts[owner]?.delivery)
+        assertEquals("sent", vm.state.value.drafts[owner])
         receipt.completeExceptionally(IOException("Lost receipt")); runCurrent()
+        assertNull(vm.animatedScrollRequest.value)
+        events.emit(bodyPage(listOf(RemoteMessage("user", "turn", null, "user", "sent", 1)),
+            null, emptyList(), RemoteRuntime("idle")))
+        runCurrent()
+        assertNull(vm.state.value.drafts[owner])
+        assertEquals("user", vm.animatedScrollRequest.value?.targetMessageId)
         assertEquals(RemoteDelivery.DELIVERED, vm.state.value.attempts[owner]?.delivery)
         coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
         vm.setVisible(false)

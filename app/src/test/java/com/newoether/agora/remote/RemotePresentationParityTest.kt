@@ -19,6 +19,13 @@ class RemotePresentationParityTest {
         assertNull(skip.source!!.askUser.single().answer)
     }
 
+    @Test fun codexAnswerMarkupIsOnlyRecognizedOnCodex() {
+        for (source in RemoteSource.entries) {
+            val row = projectRemoteMessages(listOf(message), adapterId = source.id).single()
+            assertEquals(source.id, source.family == "codex", !row.source?.askUser.isNullOrEmpty())
+        }
+    }
+
     @Test fun malformedOrQuotedPayloadStaysVerbatim() {
         for (raw in listOf(reply.replace("call_a", ""), reply.replace("[{", "{"), "example: $reply")) {
             val result = projectRemoteMessages(listOf(message.copy(text = raw))).single()

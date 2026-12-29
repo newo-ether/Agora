@@ -81,9 +81,8 @@ class RemoteObservedInputTest {
             submission.send()
             runCurrent()
             coVerify(exactly = 1) { client.sendReceipt("session", "original input", any(), emptyList()) }
-            // The native queue accepted the prompt like a terminal Enter press.
-            assertEquals(RemoteDelivery.DELIVERED, state.value.attempts[owner]?.delivery)
-            assertNull(state.value.drafts[owner])
+            assertEquals(RemoteDelivery.ACCEPTED, state.value.attempts[owner]?.delivery)
+            assertEquals("original input", state.value.drafts[owner])
             assertEquals(runtime, state.value.runtime)
         }
     }
@@ -118,9 +117,9 @@ class RemoteObservedInputTest {
                 adapterSelections = mapOf("device" to adapter.id), nodes = listOf(old),
                 messageGroups = projectRemoteTopology(listOf(old), null)))
             val client = mockk<FiloClient>()
-            val queued = source.family == "claude"
+            val queued = source.family in setOf("claude", "deepseek", "opencode")
             coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers {
-                if (queued) RemoteSendReceipt(clientId = thirdArg(), kind = "submitted_observed", state = "submitted")
+                if (queued) RemoteSendReceipt("old", thirdArg(), "submitted_observed", "submitted", "previous")
                 else RemoteSendReceipt("new", thirdArg(), messageId = "native")
             }
             val scroll = ScrollRequestCoordinator()
@@ -130,16 +129,28 @@ class RemoteObservedInputTest {
             submission.send()
             runCurrent()
             val attempt = state.value.attempts.getValue(owner)
-            assertEquals(source.id, RemoteDelivery.DELIVERED, attempt.delivery)
+            assertEquals(source.id, RemoteDelivery.ACCEPTED, attempt.delivery)
+            assertEquals("original input", state.value.drafts[owner])
+            submission.send()
+            runCurrent()
+            coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
             assertNull(source.id, scroll.request.value)
             state.value = state.value.copy(drafts = mapOf(owner to "later"))
             val observed = RemoteInputReceipt(attempt.clientId, "new", "native", "submitted_observed", "observed")
-            if (queued) submission.confirm(owner, attempt, listOf(observed))
+            val running = RemoteRuntime("active", "new", activeTurnHasUserMessage = true)
+            val early = state.value.copy(runtime = running, historyCursor = "older",
+                messageGroups = projectRemoteTopology(listOf(old), running))
+            submission.publishPage(early, if (queued) listOf(observed) else emptyList())
+            assertEquals(source.id, listOf("previous"), state.value.messageGroups.map { it.stub.id })
+            assertEquals(source.id, RemoteDelivery.ACCEPTED, state.value.attempts[owner]?.delivery)
             assertNull(source.id, scroll.request.value)
             val nodes = listOf(old, RemoteMessageNode("packet", "new", null, "user", 2, "r2", 9,
                 nativeId = "native", displayGroupId = "rendered"))
-            state.value = state.value.copy(nodes = nodes, messageGroups = projectRemoteTopology(nodes, null))
-            submission.confirm(owner, attempt)
+            submission.publishPage(state.value.copy(nodes = nodes, messageGroups = projectRemoteTopology(nodes, running)), emptyList())
+            val visible = state.value.messageGroups.map { it.stub }
+            assertEquals(source.id, listOf("previous", "rendered", "remote-active-new"), visible.map { it.id })
+            assertEquals(source.id, "rendered", visible.last().parentId)
+            assertEquals(source.id, RemoteDelivery.DELIVERED, state.value.attempts[owner]?.delivery)
             val request = requireNotNull(scroll.request.value) { source.id }
             assertEquals("rendered", request.targetMessageId)
             assertEquals(owner, request.conversationId)
@@ -148,6 +159,40 @@ class RemoteObservedInputTest {
             submission.confirm(owner, attempt, listOf(observed))
             assertNull(source.id, scroll.request.value)
         }
+    }
+
+    @Test fun busyCannotReassignTheIdleUserTailToTheNewSend() = runTest {
+        val old = RemoteMessageNode("prior-user", "old", null, "user", 1, "r1", 1)
+        val state = MutableStateFlow(initial().copy(nodes = listOf(old), messageGroups = projectRemoteTopology(listOf(old), null)))
+        val client = mockk<FiloClient>()
+        val submission = RemoteSubmission(backgroundScope, state, { client }, { _, _ -> true }, { 1 },
+            { true }, {}, null, ScrollRequestCoordinator(), { _, _, _ -> null }, {}, { false })
+        submission.send()
+        val busy = RemoteRuntime("active", "new", activeTurnHasUserMessage = true)
+        val retagged = listOf(old.copy(turnId = "new"))
+        assertEquals("prior-user", state.value.projectRemoteSnapshot(retagged, busy).single().stub.id)
+        val current = old.copy(id = "current-user", turnId = "new")
+        assertEquals("current-user", state.value.projectRemoteSnapshot(retagged + current, busy).last().stub.parentId)
+    }
+
+    @Test fun onlyNewAgoraRepliesUseTheNativeAskUserMarker() {
+        val base = initial()
+        val adapter = base.selectedAdapter.copy(id = "agora-desktop", family = "agora", origin = "desktop")
+        val before = base.copy(devices = listOf(base.devices.single().copy(adapters = listOf(adapter))),
+            adapterSelections = mapOf("device" to adapter.id), hydrationEnabled = true)
+        val node = RemoteMessageNode("reply", "turn", null, "user", 1, "r1", 8)
+        val scroll = ScrollRequestCoordinator()
+        val hydration = mockk<RemoteMessageHydration>()
+        val plain = before.copy(messageGroups = projectRemoteTopology(listOf(node), null))
+        scroll.followRemoteQuestionReply(before, plain, hydration)
+        assertNull(scroll.request.value)
+        val reply = before.copy(messageGroups = projectRemoteTopology(listOf(node.copy(askUserReply = true)), null))
+        scroll.followRemoteQuestionReply(before, reply, hydration)
+        val request = requireNotNull(scroll.request.value)
+        assertEquals("reply", request.targetMessageId)
+        scroll.complete(request.id)
+        scroll.followRemoteQuestionReply(reply, reply, hydration)
+        assertNull(scroll.request.value)
     }
 
     @Test fun navigationCancelsDelayedSendMotionEvenWhenReturningToSameOwner() = runTest {
@@ -172,7 +217,7 @@ class RemoteObservedInputTest {
         assertEquals(RemoteDelivery.DELIVERED, state.value.attempts.getValue(owner).delivery)
     }
 
-    @Test fun submittedSettlesAsDeliveredAndClearsOnlyTheUnchangedDraft() = runTest {
+    @Test fun onlyProjectedObservationClearsTheUnchangedDraft() = runTest {
         for (editDraft in listOf(false, true)) {
             val state = MutableStateFlow(initial())
             val client = mockk<FiloClient>()
@@ -185,10 +230,14 @@ class RemoteObservedInputTest {
             submission.send()
             runCurrent()
             val queued = state.value.attempts[owner]!!
-            assertEquals(RemoteDelivery.DELIVERED, queued.delivery)
+            assertEquals(RemoteDelivery.ACCEPTED, queued.delivery)
             if (editDraft) state.value = state.value.copy(drafts = mapOf(owner to "later edit"))
             submission.confirm(owner, queued, listOf(RemoteInputReceipt(queued.clientId,
                 messageId = "native-user", kind = "submitted_observed", state = "observed")))
+            assertEquals(RemoteDelivery.ACCEPTED, state.value.attempts[owner]?.delivery)
+            assertEquals(if (editDraft) "later edit" else "original input", state.value.drafts[owner])
+            val nodes = listOf(RemoteMessageNode("native-user", "turn", null, "user", 1, "revision", 14))
+            submission.publishPage(state.value.copy(nodes = nodes, messageGroups = projectRemoteTopology(nodes, null)), emptyList())
             assertEquals(RemoteDelivery.DELIVERED, state.value.attempts[owner]?.delivery)
             assertEquals(if (editDraft) "later edit" else null, state.value.drafts[owner])
             val settled = state.value
@@ -226,7 +275,7 @@ class RemoteObservedInputTest {
         assertEquals(settled, state.value)
     }
 
-    @Test fun lateNativeQueueReceiptSettlesAnUncertainSendAsDelivered() = runTest {
+    @Test fun lateNativeQueueReceiptKeepsDraftThroughUnconfirmedOutcome() = runTest {
         val state = MutableStateFlow(initial())
         val client = mockk<FiloClient>()
         coEvery { client.sendReceipt(any(), any(), any(), any()) } throws IOException("response lost")
@@ -237,15 +286,14 @@ class RemoteObservedInputTest {
         runCurrent()
         val unknown = state.value.attempts[owner]!!
         assertEquals(RemoteDelivery.UNKNOWN, unknown.delivery)
-        // Polling evidence that the prompt sits in the native queue is delivery.
         submission.confirm(owner, unknown, listOf(RemoteInputReceipt(unknown.clientId,
             kind = "submitted_observed", state = "submitted")))
-        assertEquals(RemoteDelivery.DELIVERED, state.value.attempts[owner]?.delivery)
-        assertNull(state.value.drafts[owner])
-        val settled = state.value
+        assertEquals(RemoteDelivery.ACCEPTED, state.value.attempts[owner]?.delivery)
+        assertEquals("original input", state.value.drafts[owner])
         submission.confirm(owner, unknown, listOf(RemoteInputReceipt(unknown.clientId,
             kind = "submitted_observed", state = "unconfirmed")))
-        assertEquals(settled, state.value)
+        assertEquals(RemoteDelivery.UNKNOWN, state.value.attempts[owner]?.delivery)
+        assertEquals("original input", state.value.drafts[owner])
     }
 
     @Test fun encryptedTransportErrorsKeepSubmissionUnknownAndNeverResendOnTheirOwn() = runTest {

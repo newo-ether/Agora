@@ -36,14 +36,20 @@ internal fun remoteConnectionStatusLabel(status: McpConnectionStatus): Int = whe
 @Composable
 internal fun RemoteState.conversationStatusText(connection: McpConnectionStatus): String {
     val label = stringResource(remoteConnectionStatusLabel(connection))
-    if (connection != McpConnectionStatus.CONNECTED || isDraft || selectedAdapter.legacy ||
-        !verifiedSessionAccess || session == null) return label
+    return if (connection == McpConnectionStatus.CONNECTED && showsReadOnly())
+        "$label · ${stringResource(R.string.remote_read_only)}" else label
+}
+
+internal fun RemoteState.showsReadOnly(): Boolean {
+    // Catalog access can be narrower than the opening page, particularly on Desktop.
+    if (session == null || isDraft || selectedAdapter.legacy || !verifiedSessionAccess ||
+        loading || !hydrationEnabled) return false
     // Use the grant for this conversation. An empty draft, compaction or a busy
     // owner can temporarily disable Send on a writable session.
     val access = capabilities
-    val readOnly = access.history && !access.idleSend && access.activeSend == "unsupported" &&
-        !access.stop && access.settings.isEmpty() && !controls.answer
-    return if (readOnly) "$label · ${stringResource(R.string.remote_read_only)}" else label
+    // Dormant history may retain Stop, Rename and Archive without a live input path.
+    return access.history && !access.idleSend && access.activeSend == "unsupported" &&
+        !controls.answer && (!access.live || !access.stop && access.settings.isEmpty())
 }
 
 /** Display native Desktop availability; gateway failure can only remove readiness. */

@@ -24,6 +24,11 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.intellij.markdown.ast.ASTNode
 
+// Agora publishes one managed original per View Image via the indexed attachment route.
+// Other native tool previews use Filo's unindexed activity image route.
+private fun RemoteMessageNode.indexedToolImage(adapter: RemoteAdapter) =
+    adapter.id == RemoteSource.AGORA.id && activity?.type == "tool" && imageCount == 1
+
 /** Page bodies prime the original payload cache before their stable list positions are published. */
 internal class RemoteMessageHydration(
     private val state: StateFlow<RemoteState>,
@@ -140,9 +145,10 @@ internal class RemoteMessageHydration(
     private suspend fun project(owner: String, group: RemoteMessageGroup, messages: List<RemoteMessage>): ChatMessage {
         val message = projector.project {
             val details = group.nodes.zip(messages).filter { it.second.activity?.deferred == true }.associate { it.first.id to it.first.revision }
-            val imageKeys = group.nodes.filter { it.activity?.hasImage == true }.associate { it.id to it.revision }
             val display = group.displayMessages(messages)
             val adapter = state.value.takeIf { it.payloadOwner == owner }?.selectedAdapter ?: throw CancellationException()
+            val imageKeys = group.nodes.filter { it.activity?.hasImage == true || it.indexedToolImage(adapter) }
+                .associate { it.id to it.revision }
             val projected = projectRemoteMessages(display, adapterId = adapter.id, formatRetry = formatRetry).firstOrNull()
                 ?.copy(id = group.stub.id, parentId = group.stub.parentId, status = group.stub.status,
                     displayPageId = group.stub.displayPageId) ?: group.stub
@@ -247,9 +253,10 @@ internal class RemoteMessageHydration(
             val cached = cachedMessage(owner, group)
             if (cached != null) send(cached)
             try {
-                val needsImages = group.nodes.any { it.imageCount > 0 } &&
+                val inlineCount = group.nodes.sumOf { if (it.activity?.type == "tool") 0 else it.imageCount }
+                val needsImages = inlineCount > 0 &&
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        (group.nodes.sumOf { it.imageCount } > cached?.markdownImages.orEmpty().size) ||
+                        (inlineCount > cached?.markdownImages.orEmpty().size) ||
                             cached?.markdownImages.orEmpty().values.any { it.attachment?.path?.let { path -> java.io.File(path).isFile } != true }
                     }
                 if (cached != null && !needsImages) return@collectLatest
@@ -276,7 +283,7 @@ internal class RemoteMessageHydration(
                 if (image == null) return@collectLatest
                 for (position in fresh.indices) {
                     val message = fresh[position]
-                    if (message.imageLinks.isEmpty()) continue
+                    if (message.imageLinks.isEmpty() || message.activity?.type == "tool") continue
                     // Both record loaders return the native node order, even across wire pages.
                     val node = group.nodes[position]
                     check(node.id == message.id)
@@ -301,16 +308,20 @@ internal class RemoteMessageHydration(
 
     /** Only an expanded preview admits image bytes; topology and text observation never do. */
     suspend fun loadToolImage(owner: String, id: String, revision: String): com.newoether.agora.model.ToolImageAttachment {
-        fun validate() {
+        fun validate(): RemotePayloadRequest {
             val snapshot = state.value
-            if (snapshot.payloadOwner != owner || !snapshot.hydrationEnabled || snapshot.messageGroups.none { group ->
-                group.nodes.any { it.id == id && it.revision == revision && it.activity?.hasImage == true }
-            }) throw CancellationException()
+            if (snapshot.payloadOwner != owner || !snapshot.hydrationEnabled) throw CancellationException()
+            val node = snapshot.messageGroups.firstNotNullOfOrNull { group ->
+                group.nodes.firstOrNull { it.id == id && it.revision == revision }
+            } ?: throw CancellationException()
+            val indexed = node.indexedToolImage(snapshot.selectedAdapter)
+            if (!indexed && node.activity?.hasImage != true) throw CancellationException()
+            return RemotePayloadRequest(id, revision, imageIndex = if (indexed) 0 else null)
         }
         currentCoroutineContext().ensureActive()
-        validate()
+        val request = validate()
         val attachment = try {
-            image?.invoke(owner, RemotePayloadRequest(id, revision))
+            image?.invoke(owner, request)
                 ?: throw java.io.IOException("Image storage is unavailable")
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) {

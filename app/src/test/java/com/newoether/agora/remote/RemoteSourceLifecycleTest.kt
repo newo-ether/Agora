@@ -79,6 +79,11 @@ class RemoteSourceLifecycleTest {
         assertEquals("hello", mutable.value.drafts[owner])
         mutable.value = admitted
         submission.confirm(owner, accepted, listOf(RemoteInputReceipt(accepted.clientId, "native-turn", "user")))
+        assertEquals(RemoteDelivery.ACCEPTED, mutable.value.attempts[owner]?.delivery)
+        assertEquals("hello", mutable.value.drafts[owner])
+        val nodes = listOf(RemoteMessageNode("user", "native-turn", null, "user", 1, "r", 5))
+        submission.publishPage(admitted.copy(nodes = nodes, messageGroups = projectRemoteTopology(nodes, null)),
+            listOf(RemoteInputReceipt(accepted.clientId, "native-turn", "user")))
         assertEquals(RemoteDelivery.DELIVERED, mutable.value.attempts[owner]?.delivery)
         assertNull(mutable.value.drafts[owner])
         coVerify(exactly = 1) { client.sendReceipt("session", "hello", accepted.clientId, emptyList()) }

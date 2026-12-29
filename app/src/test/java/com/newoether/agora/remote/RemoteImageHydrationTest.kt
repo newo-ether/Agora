@@ -36,6 +36,7 @@ class RemoteImageHydrationTest {
             val hydration = RemoteMessageHydration(state, { _, _ -> RemoteConversationPage(listOf(record), null, emptyList(), nodes = state.value.messageGroups.single().nodes) }, { throw it },
                 { owner, request ->
                     assertEquals(state.value.owner, owner); assertEquals("image", request.id)
+                    assertNull(request.imageIndex)
                     imageReads++; attachment
                 })
             val before = state.value.messageGroups
@@ -61,6 +62,35 @@ class RemoteImageHydrationTest {
             assertEquals("a".repeat(64), cached.toolImageRequestKey)
             assertEquals(1, imageReads)
         } finally { file.delete() }
+    }
+
+    @Test fun agoraToolImageIsIndexedOnlyWhenOpeningTheCurrentDetail() = runTest {
+        val base = snapshot()
+        val adapter = RemoteAdapter(RemoteSource.AGORA.id, "agora", "desktop", "connected", nativeScopeId = "scope")
+        val node = base.messageGroups.single().nodes.single().copy(activity = RemoteNodeActivity("tool"), imageCount = 1)
+        val state = MutableStateFlow(base.copy(devices = listOf(RemoteDevice("device", "PC", "address",
+            RemoteDeviceStatus.CONNECTED, adapters = listOf(adapter), multiAdapter = true)),
+            adapterSelections = mapOf("device" to adapter.id), messageGroups = projectRemoteTopology(listOf(node), null)))
+        val owner = state.value.payloadOwner!!
+        val message = record.copy(activity = RemoteActivity("tool", "file_view_image", deferred = true),
+            imageLinks = listOf("attachment:tool:opaque"))
+        val reads = mutableListOf<RemotePayloadRequest>()
+        val original = ToolImageAttachment("/private/tool.png", "image/png", 128)
+        val hydration = RemoteMessageHydration(state,
+            { _, _ -> RemoteConversationPage(listOf(message), null, emptyList(), nodes = listOf(node)) },
+            { throw it }, { _, request -> reads += request; original })
+        val shown = hydration.observeMessage(owner, "group").filterNotNull().first()
+        assertTrue(shown.markdownImages.isEmpty())
+        val segment = shown.segments!!.single()
+        assertEquals(node.revision, segment.remoteDetailRevision)
+        assertEquals(node.revision, segment.toolImageRequestKey)
+        assertTrue(reads.isEmpty())
+        assertEquals(original, hydration.loadToolImage(owner, node.id, node.revision))
+        assertEquals(listOf(RemotePayloadRequest(node.id, node.revision, imageIndex = 0)), reads)
+        state.value = state.value.copy(messageGroups = projectRemoteTopology(listOf(node.copy(revision = "new")), null))
+        assertTrue(runCatching { hydration.loadToolImage(owner, node.id, node.revision) }
+            .exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        assertEquals(1, reads.size)
     }
 
     @Test fun collapsedToolObservationDoesNotDownloadItsImage() = runTest {

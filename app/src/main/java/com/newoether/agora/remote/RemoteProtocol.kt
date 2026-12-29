@@ -119,7 +119,7 @@ internal data class RemoteModel(
     val composer: RemoteComposer? = null,
 ) {
     fun displayName(family: String): String = name.takeIf(String::isNotBlank)?.let {
-        if (family == "codex") it.replace('-', ' ') else it
+        if (family == "codex" || family == "deepseek") it.replace('-', ' ') else it
     } ?: inferModelAlias(id)
 }
 private val modelVersion = Regex("""(\d+)(?:\.(\d+))?""")

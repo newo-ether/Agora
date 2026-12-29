@@ -357,13 +357,18 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         verify(exactly = 1) { vm.setThinkingLevel("low") }
     }
 
-    @Test fun modelLabelFormattingKeepsClaudeNativeNamesAndBothRawIds() {
+    @Test fun modelLabelFormattingKeepsClaudeNativeNamesAndRawIds() {
         val codex = RemoteModel("gpt-6.1-sol", "GPT-6.1-Sol")
         val claude = RemoteModel("opus", "deepseek-v4-pro[1m]")
         assertEquals("GPT 6.1 Sol", codex.displayName("codex"))
         assertEquals("gpt-6.1-sol", codex.id)
         assertEquals("deepseek-v4-pro[1m]", claude.displayName("claude"))
         assertEquals("opus", claude.id)
+        val deepseek = RemoteModel("group/deepseek-v4.1-flash", "DeepSeek-V4.1-Flash")
+        for (source in RemoteSource.entries.filter { it.family == "deepseek" }) {
+            assertEquals("DeepSeek V4.1 Flash", deepseek.displayName(source.family))
+            assertEquals("group/deepseek-v4.1-flash", deepseek.id)
+        }
     }
 
     @Test fun blankNativeNameUsesTheSharedFallbackInSelectorAndMenuWithoutChangingIdentity() {

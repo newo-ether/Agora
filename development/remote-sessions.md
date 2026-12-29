@@ -1,5 +1,13 @@
 # Remote Sessions
 
+A running flag can precede the first user record. Only append synthetic progress after
+the projected user bubble for that turn. Neither a progress placeholder nor a compact
+marker confirms a send, including on paged histories.
+
+An arriving Ask User row scrolls once while its conversation is open. Codex uses
+its validated answer envelope. Agora Desktop uses the optional askUserReply node
+flag derived from the stored source. Other user text is never parsed as a receipt.
+
 ## Native session acceptance (2026-12-26)
 
 Target Codex Desktop, Codex CLI, Claude Code, Claude Desktop Code, Agora Desktop,
@@ -505,6 +513,9 @@ report a Snackbar. No base64 image data enters topology/SSE and no arbitrary pat
 exposed. Opening another session or changing the exact message revision cancels old hydration and
 rejects stale results. Collapsed cards, body observation, paging and Search never download Tool
 images; reopening an expanded preview reuses the private image cache.
+Agora Desktop View Image supplies one opaque indexed reference on the visible tool part.
+Only its expanded detail requests index zero, after checking the payload owner and revision.
+Other native tool images retain their unindexed activity route.
 Tool progress/results and genuine timing retain native semantics. Trim only terminal CR/LF
 in presentation text, not interior whitespace, tool payloads or original cached records.
 Supported native tool formats from all sources reuse the shared detail components through
@@ -559,7 +570,11 @@ Zero is a measured count. Every source follows the same rule for a draft or
 an existing session. The ring opens the used / total token display. If either
 value is missing or invalid, omit the entire indicator, including any separate
 count, placeholder, accessibility label and touch target. Dismiss the menu on
-sample loss so it stays closed on recovery.
+sample loss so it stays closed on recovery. The same admitted session and model can keep
+their last complete sample during a transport reattach until the next page arrives. Animate
+presence changes and discard the sample when a new page omits either measurement.
+Show Read Only after the first conversation page confirms history-only access. Dormant
+management operations such as Stop and Rename do not grant conversation input.
 Use the original ChatApp breakdown and Compact reserve calculation for a complete,
 consistent native context sample (budget, total, system, tools, messages and Compact policy).
 For aggregate-only telemetry show only Used in the theme's primary color. Never infer
@@ -622,7 +637,10 @@ unrelated receipt or an off-page text match cannot acknowledge a send. Native
 submitted text, after the original Busy acknowledgement, and emits one original animated
 scroll. Queue admission alone never targets a previous answer. Wait for the matching
 projected user row, or a bounded page ending in that confirmed turn when the user
-row is already off-page. Navigation and repeated reconciliation cannot duplicate it.
+row is already off-page. Queue admission and off-page evidence without a target keep Busy,
+text and attachments until projection. Publish settlement with the projected page. A new
+Ask User answer bubble also requests one bottom scroll using its display ID, like main chat.
+Navigation, opening history and repeated reconciliation cannot duplicate it.
 
 ## New Chat, models and settings
 
@@ -760,7 +778,7 @@ raw mismatch values, or other diagnostic markers. Confirmation remains internal;
 use the existing Snackbar. Other sources keep Send behind outstanding native application.
 Draft choices remain local until first Send. Unknown tier
 is distinct from confirmed Default (`serviceTierKnown:true` with null/default).
-Native model catalogs define model IDs. For Codex, Remote displays the nonblank native model
+Native model catalogs define model IDs. For Codex and DeepSeek, Remote displays the nonblank native model
 name with hyphens replaced by spaces in both the selector and its menu (`GPT-6.1-Sol` becomes
 `GPT 6.1 Sol`). Other families retain their native names. A missing catalog entry or blank native
 name uses the shared model-alias display fallback; neither path changes the model ID sent to Filo.

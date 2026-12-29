@@ -134,10 +134,7 @@ internal fun RemoteConversation(
     val uncovered = active && chatWindow.isWindowFocused && activeMenu == null && !showPermissions && !panels.visible
     val visibleHaptics by rememberUpdatedState(haptics.takeIf { uncovered })
     val draftEstimate = editor?.let { remoteComposerPreview(it, active, panels) }
-    val usage = (if (state.isDraft) draftEstimate else state.runtime)?.takeIf {
-        it.contextTokens != null && it.contextTokens >= 0 && it.contextWindow != null && it.contextWindow > 0
-    }
-    val breakdown = usage?.breakdown()
+    val usage = rememberRemoteContext(state, draftEstimate)
     LaunchedEffect(usage != null) {
         if (usage == null && activeMenu == "context") activeMenu = null
     }
@@ -159,10 +156,12 @@ internal fun RemoteConversation(
         mutableStateOf(attempt?.takeIf { it.delivery == RemoteDelivery.DELIVERED }?.clientId)
     }
     var shownBusyAttempt by remember(owner) { mutableStateOf(clearedAttempt) }
-    val acceptedPendingClear = attempt?.delivery == RemoteDelivery.DELIVERED && clearedAttempt != attempt.clientId
-    val submitting = attempt?.delivery in setOf(RemoteDelivery.SUBMITTING, RemoteDelivery.ACCEPTED) || acceptedPendingClear
-    LaunchedEffect(attempt, shownBusyAttempt) {
-        if (attempt?.delivery == RemoteDelivery.DELIVERED && clearedAttempt != attempt.clientId && shownBusyAttempt == attempt.clientId) {
+    // A fast receipt can beat the Busy icon animation. Finish the animation independently
+    // so the composer clears on the same publication as the user row and its scroll.
+    val awaitingBusyFrame = attempt?.delivery == RemoteDelivery.DELIVERED && shownBusyAttempt != attempt.clientId
+    val submitting = attempt?.delivery in setOf(RemoteDelivery.SUBMITTING, RemoteDelivery.ACCEPTED) || awaitingBusyFrame
+    LaunchedEffect(owner, attempt) {
+        if (attempt?.delivery == RemoteDelivery.DELIVERED && clearedAttempt != attempt.clientId) {
             clearedAttempt = attempt.clientId
             if (state.drafts[owner].isNullOrEmpty() && field.text.toString() == attempt.text) {
                 field.edit { replace(0, length, "") }
@@ -612,13 +611,7 @@ internal fun RemoteConversation(
                                     }
                                 },
                             )
-                            if (usage != null) ComposerContextIndicator(
-                                estimatedTokens = usage.contextTokens, tokenBudget = usage.contextWindow,
-                                systemPromptTokens = breakdown?.systemTokens ?: 0,
-                                toolTokens = breakdown?.toolTokens ?: 0,
-                                compactEnabled = breakdown?.compactEnabled ?: true,
-                                compactThresholdPercent = breakdown?.compactThresholdPercent ?: 90,
-                                showBreakdown = breakdown != null,
+                            RemoteContextIndicator(state.accessOwner, usage,
                                 expanded = activeMenu == "context",
                                 onClick = {
                                     val now = System.currentTimeMillis()

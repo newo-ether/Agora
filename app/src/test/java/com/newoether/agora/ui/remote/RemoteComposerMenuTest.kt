@@ -236,6 +236,7 @@ internal class RemoteComposerMenuTest : RemoteConversationFixture() {
 
     @Test fun onlyAConfirmedReadOnlySessionAddsTheStatusToTheConnectedHeader() {
         setupChat(active = true)
+        state = state.copy(hydrationEnabled = true)
         val writable = requireNotNull(state.session)
         val access = requireNotNull(writable.access)
         val observing = access.copy(capabilities = RemoteCapabilities(history = true, live = true))
@@ -248,6 +249,44 @@ internal class RemoteComposerMenuTest : RemoteConversationFixture() {
         compose.onNodeWithText(label).assertDoesNotExist()
         compose.runOnIdle { state = state.copy(session = writable) }
         compose.onNodeWithText(label).assertDoesNotExist()
+    }
+
+    @Test fun allSourcesWaitForAdmittedAccessAndDormantManagementIsNotConversationInput() {
+        setupChat()
+        val dormant = RemoteCapabilities(history = true, stop = true, rename = true, archive = true)
+        for (client in RemoteSource.entries) {
+            val ceiling = caps.copy(stop = true, rename = true, archive = true, activeSend = "native-steer")
+            val adapter = source.copy(id = client.id, family = client.family, origin = client.origin, capabilities = ceiling)
+            fun page(grant: RemoteCapabilities) = state.copy(
+                devices = state.devices.map { it.copy(adapters = listOf(adapter)) },
+                adapterSelections = mapOf("device" to client.id), hydrationEnabled = true, runtime = null,
+                session = state.session!!.copy(access = state.session!!.access!!.copy(capabilities = grant)))
+            val history = page(dormant)
+            assertFalse(client.id, history.copy(loading = true).showsReadOnly())
+            assertFalse(client.id, history.copy(hydrationEnabled = false).showsReadOnly())
+            assertTrue(client.id, history.showsReadOnly())
+            assertFalse(client.id, page(ceiling).showsReadOnly())
+            assertFalse(client.id, page(dormant.copy(live = true)).showsReadOnly())
+            assertFalse(client.id, page(dormant.copy(idleSend = true)).showsReadOnly())
+            assertFalse(client.id, page(dormant.copy(activeSend = "native-steer")).showsReadOnly())
+        }
+    }
+
+    @Test fun contextSurvivesSameModelReattachButNeverTransfersAcrossSessions() {
+        setupChat()
+        val complete = state.runtime!!
+        state = state.copy(hydrationEnabled = true, lastKnownModel = complete.model)
+        show()
+        val anchor = compose.onNodeWithContentDescription(text(R.string.context_title))
+        anchor.assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(runtime = null, hydrationEnabled = false, loading = true) }
+        anchor.assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(session = state.session!!.copy(id = "different")) }
+        anchor.assertDoesNotExist()
+        compose.runOnIdle { state = state.copy(runtime = complete, hydrationEnabled = true, loading = false) }
+        anchor.assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(runtime = complete.copy(contextTokens = null)) }
+        anchor.assertDoesNotExist()
     }
 
     @Test fun usageWithoutWindowHidesTheCountUntilTheFullGaugeIsAvailable() {
