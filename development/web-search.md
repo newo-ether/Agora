@@ -59,6 +59,10 @@ using the active DeepSeek API key from Provider settings, or its sole key when t
 no active ID. Resolve this at request admission. Never use DeepSeek Account credentials,
 an unrelated provider, another base URL or a service tier. Preserve the dedicated key
 when reuse is on. A missing or ambiguous selection must not silently switch credentials.
+Read the opt-in flag, Provider address, active ID and keys from one preferences revision.
+An unset address uses the built-in default. An explicit address must resolve to the official
+HTTPS base `https://api.deepseek.com` or its `/v1` form. Reject a relay address or unreadable
+selection data even when there is only one stored key.
 
 OpenAI must not appear in the generic provider set, provider dialog, API-key settings surface,
 localized provider resources, or `WebSearchToolProvider` transport/normalization branches.
@@ -78,7 +82,15 @@ this product boundary or provider order requires explicit user confirmation and 
 ## 4. Ownership
 
 - `SettingsContracts.kt` owns supported-value normalization and the default.
+- `WebSearchPreferences` owns persisted choices and dedicated credentials. `WebSearchSettings`
+  publishes `apiKeys` through the existing initial-load barrier. A preview reads neither this
+  key map nor the SearXNG address. A real request captures only the selected key.
 - `SettingsWebSearchPage.kt` owns generic provider presentation and exact visible order.
+  Collect the dedicated key editor only while the page is active. A provider change resets
+  the secret field to masked. Revealing one provider's key never reveals another's.
+- The SearXNG address editor saves typing after 500 ms and flushes pending input on disposal.
+  A write checks the persisted address inside the edit. An imported or cleared address takes
+  precedence over an older pending draft. Acknowledgments preserve newer typing and selection.
 - `WebSearchToolProvider.kt` owns generic provider execution, including the standalone DeepSeek
   Search API request and normalization path.
 - Provider configuration, OpenAI-native search availability, `BaseOpenAiProvider`, and
@@ -147,7 +159,8 @@ No owner may infer the other capability from a matching company name or legacy s
   Exa accepts an optional API key and falls back to its keyless public MCP endpoint when blank.
 - Unsupported values fail closed through normalization to Exa; they must not silently call
   an official OpenAI endpoint.
-- Generic search must never reuse a model-provider key, URL, or service-tier setting.
+- The explicit DeepSeek choice in section 2 is the sole exception to separate generic search
+  credentials. Generic search never reuses a model URL or service-tier setting.
 - Native search must use the selected conversation provider's established configuration and
   transport, not a hidden generic-search credential.
 
@@ -169,6 +182,9 @@ Changes touching this subsystem must verify:
    without local execution;
 9. Gemini grounding metadata renders one `Google Search` display-only block with normalized sources
    and retained full metadata, without generic-search execution or credentials;
-10. relevant resource contracts, focused tests, the complete scoped diff, and the project full build.
+10. provider changes remask credentials, SearXNG edits preserve newer input and restored addresses,
+    and opted-in DeepSeek credentials cannot cross a relay boundary or fall back to a manual key
+    after an unreadable selection record.
+11. relevant resource contracts, focused tests, the complete scoped diff, and the project full build.
 
 Compilation alone is not proof of visible order or correct capability ownership.

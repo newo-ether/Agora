@@ -210,6 +210,33 @@ store and explicit persistence completion semantics. Keep backup preference writ
 schedule changes on AutoBackupSettings. A screen needing just a count should use the
 visible-count projection, never the export query.
 
+### Settings ownership
+
+`SettingsManager` assembles durable stores. Read and change a complete record in its
+own preferences transaction. Preserve all unknown fields and related keys within
+the record's documented scope. Share a snapshot for related structural values and
+credentials during [backup and restore](import-export.md). Use a dedicated comparison
+when a form survives a network request, service switch or archive restore.
+
+`SettingsRepository` assembles the published settings for application consumers.
+Workers call `awaitInitialLoad()` before using eager defaults. Each owner registers
+its initial signal during construction and publishes the value before signaling.
+`EditableSetting` writes simple values in gesture order. Use `SettingWrites` per
+record for partial edits, retaining a completion result when the UI needs it.
+The store remains the publication source. Never expose the manager, publication
+barrier or coroutine scope to page code. Read the selected model, protocol and
+permissions at [generation admission](message-generation.md).
+
+| Consumer | Responsibility |
+|---|---|
+| Attachments | `AttachmentSettings` separates routing from encoding writes. |
+| Appearance | `AppearanceSettings` owns message navigation and sidebar width. `FontScaleSettings` orders the three font controls. |
+| Tools | `ToolsPreferences` composes shell, MCP and archive stores. Shared storage stays disabled on Play without modifying inherited data. |
+| Providers | `ProviderSettings` publishes connections, certificates and metadata. The trust toggle stays a cold flow. |
+| Generation | `GenerationSettings` applies retry gestures to the latest committed selection. |
+| Search | [Web Search](web-search.md) separates dedicated keys from the allowed provider key. The credentials editor is cold. |
+| Speech | [Speech profile edits](platform-resources.md#speech-profile-edits) validate the profile and credential source before commit. |
+
 
 The 2026-09-11 owner requirement prohibits TypeScript in Agora, Filo and Conch.
 Agora remains Kotlin; Filo moves fully to Go with no Node.js runtime dependency.

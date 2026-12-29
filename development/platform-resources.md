@@ -32,6 +32,16 @@ Image dimensions, ordering, unavailable occurrences and the exact files used for
 requests follow [image processing](image-processing.md). Embedded inference shares a single
 [local model queue](local-model-runtime.md).
 
+## Speech profile edits
+
+Recognition and synthesis use separate stores and share the record comparison in
+`SpeechProfiles`. Serialize gestures for each controller. Selection, deletion and editing
+must still target the record observed by the editor at commit. When reusing a provider
+key, the selected provider, protocol and endpoint must still match the saved source.
+A default provider can use its registered speech preset. A custom endpoint must
+match the configured address. An editor leaves on success and retains its draft
+on a rejected write. See [portable archives](import-export.md#speech-recognition-and-synthesis).
+
 ## Foreground service commands
 
 For [message generation](message-generation.md), the requesting generation records a successful

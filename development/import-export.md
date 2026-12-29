@@ -384,13 +384,43 @@ derived portable model caches so stale discovery results cannot masquerade as im
 The secret payload contains Provider API-key records and active IDs, Web Search API keys, proxy
 password, Shell API keys, SSH passwords, private-key content and key passphrases keyed by stable
 device ID, remote Embedding API keys keyed
-by model ID, and MCP headers keyed by server ID. Version 1-3 name-keyed Shell API keys are accepted
+by model ID, speech recognition and synthesis credentials keyed by profile ID in separate maps,
+and MCP headers keyed by server ID. Version 1-3 name-keyed Shell API keys are accepted
 only for legacy compatibility.
 
 `api_keys.json` is plain JSON inside the ZIP; Android Keystore envelopes are not portable. It is
 therefore emitted only after explicit include-secrets selection. Structural Settings payloads always
 strip those values. Secret restore ignores orphan records that have no matching structural owner and
 reports warnings rather than inventing devices, models, or servers.
+
+### Speech recognition and synthesis
+
+Take one preferences snapshot for both catalogs and the selected profiles. Export the
+secret maps only when requested. Recognition and synthesis never share an identity
+namespace. A portable profile cannot replace a local model of the same ID.
+
+Merge each catalog, its selection and its optional credentials in a single preferences
+edit against the current records. For a matching ID, a key may follow its normalized
+protocol, engine type and full base URL. A settings-only replacement or an incomplete
+merge that would retarget a saved credential preserves the old binding and reports
+the conflict. An explicit keys replacement can clear missing keys. For key-only
+imports, use the supplied structure as a constraint whenever present. Older archives
+without a structural list can address an unambiguous existing cloud profile by ID.
+Keep unrecognized local fields for the same target. Reject ambiguous IDs or an
+unreadable local catalog without silently substituting an empty list.
+
+### Generic Web Search
+
+Capture the four portable Web Search choices from a single preferences revision. Restore
+the fields supplied by the archive together. The SearXNG address belongs solely to its
+keyless provider. The model-key reuse switch is outside the portable settings allowlist.
+
+Only the explicit secret category carries the dedicated `webSearchApiKeys` map. A resolved
+DeepSeek model key must never be copied into this field. Merge against the latest dedicated
+credentials in one edit, preserving unrelated entries and inert legacy keys. An empty merge
+does nothing. If that local record is unreadable, skip a non-empty merge with a sanitized
+warning and fail a requested secret export. An explicit credential replacement may recover
+or clear the map. Do not log the decrypted record or the parser exception.
 
 ### Provider addresses, identities and credentials
 
