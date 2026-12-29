@@ -40,7 +40,7 @@ class LoopWorker(
             val container = (applicationContext as AgoraApplication)
                 .awaitContainer()
                 ?: return Result.failure(workDataOf(KEY_ERROR to "Database unavailable"))
-            customProviders = container.settingsRepository.customProviders.value
+            customProviders = container.settingsRepository.providers.customProviders.value
             // A model-level Failure is a completed attempt: LoopManager counts it and schedules
             // the next cycle. Retrying it here could append a duplicate turn to the conversation.
             when (val outcome = container.loopManager.executeByConversationId(conversationId, scheduledAt)) {
@@ -67,7 +67,7 @@ class LoopWorker(
                 runCatching {
                     val container = (applicationContext as AgoraApplication).awaitContainer()
                         ?: return@runCatching
-                    customProviders = container.settingsRepository.customProviders.value
+                    customProviders = container.settingsRepository.providers.customProviders.value
                     container.loopManager.deferAfterInfrastructureFailure(conversationId)
                 }.onFailure { repairError ->
                     DebugLog.e("LoopWorker", "Failed to defer loop=$conversationId", repairError)

@@ -2,7 +2,6 @@ package com.newoether.agora.tool
 
 import com.newoether.agora.api.EmbeddingClient
 import com.newoether.agora.api.LlamaEngine
-import com.newoether.agora.api.ProviderDefaults
 import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.api.ToolFunction
 import com.newoether.agora.api.ToolParameters
@@ -518,17 +517,15 @@ internal class RagToolProvider(
             }
             LlamaEngine.computeEmbedding(query, config.localFilePath)
         } else {
-            // Use the same credential precedence as the worker that built this model's cache.
-            val apiKey = config.remoteApiKey.ifBlank { ctx.embeddingApiKey }
-            if (apiKey.isBlank()) {
-                DebugLog.w("AgoraVM", "GM RAG: no API key")
+            if (config.remoteBaseUrl.isBlank()) {
+                DebugLog.w("AgoraVM", "GM RAG: no embedding connection")
                 return@withContext emptyList()
             }
             EmbeddingClient.computeEmbedding(
                 text = query,
-                apiKey = apiKey,
+                apiKey = config.remoteApiKey,
                 model = config.remoteModelName,
-                baseUrl = config.remoteBaseUrl.ifBlank { ProviderDefaults.OPENAI_BASE_URL }
+                baseUrl = config.remoteBaseUrl,
             )
         }
         if (queryEmbedding == null) {

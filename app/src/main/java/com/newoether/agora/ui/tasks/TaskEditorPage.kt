@@ -166,7 +166,7 @@ internal fun TaskDetailPage(
     val enabledModels by viewModel.settings.enabledModels.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
-    val customProviders by viewModel.settings.customProviders.collectAsState()
+    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     val systemPrompts by viewModel.settings.systemPrompts.collectAsState()
     val activeSystemPromptId by viewModel.settings.activeSystemPromptId.collectAsState()
 

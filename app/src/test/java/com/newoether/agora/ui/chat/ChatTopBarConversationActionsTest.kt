@@ -403,7 +403,7 @@ class ChatTopBarConversationActionsTest {
         every { viewModel.isTransitioningToNewChat } returns MutableStateFlow(false)
         every { viewModel.isLoading } returns running
         every { viewModel.settings } returns settings
-        every { settings.customProviders } returns MutableStateFlow(emptyList<CustomProviderConfig>())
+        every { settings.providers.customProviders } returns MutableStateFlow(emptyList<CustomProviderConfig>())
         every { viewModel.conversationComposerSubmission } returns submission
         every { submission.activeOwnerIds } returns submitting
         every { viewModel.isConversationDeleteLocked(any()) } answers { firstArg<String>() in submitting.value }

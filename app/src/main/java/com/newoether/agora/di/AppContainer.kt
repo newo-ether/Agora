@@ -565,7 +565,7 @@ class AppContainer(
                 conversations = conversationRepository,
                 appContext = appContext,
             ),
-            customProviders = settingsRepository.customProviders,
+            customProviders = settingsRepository.providers.customProviders,
             openChatSession = { scope ->
                 com.newoether.agora.webui.WebUiChatSession(
                     peerDraft = com.newoether.agora.viewmodel.PeerNewChatScope(application as? com.newoether.agora.AgoraApplication, scope),
@@ -618,7 +618,6 @@ class AppContainer(
                     com.newoether.agora.viewmodel.SemanticSearchService(
                         settings = settingsRepository,
                         activeEmbeddingConfig = { chatRuntime.ragManager.activeEmbeddingModel.value },
-                        resolveEmbeddingApiKey = chatRuntime.ragManager::resolveEmbeddingApiKey,
                         search = chatRuntime.generationManager::semanticSearch,
                     ).search(query, 20)
                 } else conversationRepository.searchMessages(query, 20).map { it to 0f }

@@ -23,7 +23,7 @@ internal fun SettingsRepository.addCustomModel(
     showProviderName: Boolean? = null,
     contextEdit: ModelContextEdit? = null,
 ) {
-    val normalizedProvider = stableProviderReference(provider)
+    val normalizedProvider = providers.stableReference(provider)
     val normalizedName = modelName.trim()
     if (normalizedProvider.isEmpty() || normalizedName.isEmpty()) return
     val modelId = ModelId(normalizedProvider, normalizedName).prefixed

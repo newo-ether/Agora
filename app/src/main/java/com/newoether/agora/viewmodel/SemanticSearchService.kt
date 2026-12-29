@@ -6,7 +6,6 @@ import com.newoether.agora.data.repository.SettingsRepository
 
 internal data class SemanticSearchInput(
     val activeEmbeddingConfig: EmbeddingModelConfig?,
-    val embeddingApiKey: String,
     val ragThreshold: Float,
 ) {
     override fun toString() = "SemanticSearchInput(configured=${activeEmbeddingConfig != null})"
@@ -16,7 +15,6 @@ internal data class SemanticSearchInput(
 internal class SemanticSearchService(
     private val settings: SettingsRepository,
     private val activeEmbeddingConfig: () -> EmbeddingModelConfig?,
-    private val resolveEmbeddingApiKey: () -> String?,
     private val search: suspend (
         query: String,
         limit: Int,
@@ -26,7 +24,6 @@ internal class SemanticSearchService(
     suspend fun search(query: String, limit: Int): List<Pair<MessageEntity, Float>> {
         val context = SemanticSearchInput(
             activeEmbeddingConfig = activeEmbeddingConfig(),
-            embeddingApiKey = resolveEmbeddingApiKey().orEmpty(),
             ragThreshold = settings.search.ragThreshold.state.value,
         )
         return search(query, limit, context)

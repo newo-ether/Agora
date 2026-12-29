@@ -1,5 +1,7 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.EmbeddingModelConfig
+import com.newoether.agora.data.EmbeddingModelType
 import com.newoether.agora.tool.AskUserGrant
 import com.newoether.agora.tool.ScopedToolProvider
 import com.newoether.agora.tool.ToolProjection
@@ -164,12 +166,15 @@ class GenerationToolAccessTest {
         val snapshot = ToolAdmission(
             web = WebSearchAccess(webSearchProvider = "tavily", apiKey = "selected"),
             image = ImageGenerationSettings(imageGenApiKey = "image"),
-            history = HistorySearchAccess(semantic = SemanticSearchInput(null, "embedding", 0.5f)),
+            history = HistorySearchAccess(semantic = SemanticSearchInput(
+                EmbeddingModelConfig(name = "model", type = EmbeddingModelType.REMOTE, remoteApiKey = "embedding"),
+                0.5f,
+            )),
             shell = ShellGrant(currentShellDevices = { error("Unrelated tools may not inspect devices") }),
         )
         assertEquals("selected", ToolProjection.web.select(snapshot, null, null).apiKey)
         assertEquals("image", ToolProjection.image.select(snapshot, null, null).provider.imageGenApiKey)
-        assertEquals("embedding", ToolProjection.history.select(snapshot, null, null).semantic.embeddingApiKey)
+        assertEquals("embedding", ToolProjection.history.select(snapshot, null, null).semantic.activeEmbeddingConfig?.remoteApiKey)
         assertFalse(snapshot.toString().contains("selected"))
         assertFalse(snapshot.toString().contains("embedding"))
     }

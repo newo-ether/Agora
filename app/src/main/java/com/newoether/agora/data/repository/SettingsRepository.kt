@@ -1,7 +1,6 @@
 package com.newoether.agora.data.repository
 
 import com.newoether.agora.data.ConversationSettings
-import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.CustomProviderIdentityMigration
 import com.newoether.agora.data.DEFAULT_LOCAL_INFERENCE_THREADS
 import com.newoether.agora.data.DEFAULT_LOCAL_KV_CACHE_TYPE
@@ -11,13 +10,11 @@ import com.newoether.agora.data.LocalChatModelConfig
 import com.newoether.agora.data.ModelContextEdit
 import com.newoether.agora.data.PredefinedVariables
 import com.newoether.agora.data.PromptTemplateItem
-import com.newoether.agora.data.ProviderCredentials
 import com.newoether.agora.data.SettingsBackupPreferenceStore
 import com.newoether.agora.data.SettingsManager
 import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.data.SystemPromptEntry
 import com.newoether.agora.data.generationRetries
-import com.newoether.agora.data.providerCertificates
 import com.newoether.agora.data.resolvedWebSearchKeys
 import com.newoether.agora.util.Constants
 import kotlinx.coroutines.CoroutineScope
@@ -55,29 +52,20 @@ class SettingsRepository(
     internal val application = ApplicationSettings(settingsManager.application, publication, scope)
 
     val selectedModel: StateFlow<String> = publication.hot(modelPreferences.selectedModel, Constants.EXAMPLE_MODEL_ID)
-    val anthropicCacheEnabled: StateFlow<Boolean> = publication.hot(modelPreferences.anthropicCacheEnabled, true)
-    val anthropicCacheTtl: StateFlow<String> = publication.hot(modelPreferences.anthropicCacheTtl, "1h")
-    /** Ordered user Provider list (built-in and custom names); Local is not part of it. */
-    val providerList: StateFlow<List<String>> =
-        publication.hot(settingsManager.providerListStore.providerList, emptyList())
-    fun addBuiltInProvider(name: String) = scope.launch { settingsManager.providerListStore.addBuiltIn(name) }
-    fun removeBuiltInProvider(name: String) =
-        scope.launch { settingsManager.providerListStore.removeBuiltIn(name) }
-    fun reorderProviders(order: List<String>) = scope.launch { settingsManager.providerListStore.reorder(order) }
+    internal val providers = ProviderSettings(
+        settingsManager.providerListStore, settingsManager.providerCatalog, publication, scope,
+    )
     suspend fun materializeProviderList() = settingsManager.providerListStore.materialize()
     internal val providerCatalog = settingsManager.providerCatalog
     internal val providerEditor = settingsManager.providerEditorStore
-    internal val providerCertificates = publication.hot(settingsManager.providerCertificates, emptyMap())
     val availableModels: StateFlow<Map<String, List<String>>> = publication.hot(modelPreferences.availableModels, emptyMap())
     val customModels: StateFlow<Set<String>> = publication.hot(modelPreferences.customModels, emptySet())
     val enabledModels: StateFlow<Set<String>> = publication.hot(modelPreferences.enabledModels, emptySet())
     val modelContextWindows = publication.hot(modelPreferences.modelContextWindows, emptyMap())
     val modelAliases: StateFlow<Map<String, String>> = publication.hot(modelPreferences.modelAliases, emptyMap())
     val modelProviderNames: StateFlow<Map<String, Boolean>> = publication.hot(modelPreferences.modelProviderNames, emptyMap())
-    internal val credentials = publication.hot(modelPreferences.credentials, ProviderCredentials())
     val systemPrompts: StateFlow<List<SystemPromptEntry>> = publication.hot(settingsManager.systemPromptStore.systemPrompts, emptyList())
     val activeSystemPromptId: StateFlow<String?> = publication.hot(settingsManager.systemPromptStore.activeSystemPromptId, null)
-    val providerBaseUrls: StateFlow<Map<String, String>> = publication.hot(modelPreferences.providerBaseUrls, emptyMap())
     val attachmentModes = publication.hot(settingsManager.attachmentStore.modes, com.newoether.agora.data.AttachmentModes())
     val webSearchApiKeys: StateFlow<Map<String, String>> = publication.hot(settingsManager.resolvedWebSearchKeys, emptyMap())
     val imageQuality = publication.hot(settingsManager.imageQuality.settings, com.newoether.agora.data.ImageQualitySettings())
@@ -115,7 +103,6 @@ class SettingsRepository(
     /** Called by the local provider when a template silently drops offered tools. */
     fun markLocalToolIncapableTemplate(modelId: String) =
         scope.launch { modelPreferences.markLocalToolIncapable(modelId) }
-    val customProviders: StateFlow<List<CustomProviderConfig>> = publication.hot(modelPreferences.customProviders, emptyList())
     // ── Auto Backup ───────────────────────────────────────────
     private val backup = settingsManager.backupPreferenceStore
     val autoBackupEnabled = publication.hot(backup.autoBackupEnabled, true)
@@ -258,10 +245,4 @@ class SettingsRepository(
 
     val phoneUseStore = settingsManager.phoneUse
     val phoneUse = publication.hot(phoneUseStore.values, com.newoether.agora.phone.PhoneUseSettings())
-    fun stableProviderReference(reference: String): String {
-        val normalized = reference.trim()
-        return customProviders.value.firstOrNull { provider ->
-            provider.name == normalized || provider.ownsIdentity(normalized)
-        }?.providerId ?: normalized
-    }
 }

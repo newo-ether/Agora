@@ -1,5 +1,6 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.data.ProviderRequestDefaults
 import com.newoether.agora.data.repository.ConversationSettingsEditor
 import com.newoether.agora.data.repository.ConversationBranchSelections
 import com.newoether.agora.data.repository.ConversationDraftPersistence
@@ -53,7 +54,7 @@ class WebUiChatSessionEditorsTest {
         every { modelProviderNames } returns MutableStateFlow(emptyMap())
         every { systemPrompts } returns prompts
         every { activeSystemPromptId } returns MutableStateFlow("prompt")
-        every { customProviders } returns MutableStateFlow(emptyList())
+        every { providers.customProviders } returns MutableStateFlow(emptyList())
         every { conversationSettings } returns shared
         every { generation.codeExecutionEnabled } returns MutableStateFlow(false)
         every { generation.googleSearchEnabled } returns MutableStateFlow(false)
@@ -63,7 +64,7 @@ class WebUiChatSessionEditorsTest {
         every { generation.thinkingBudgetTokens.state } returns MutableStateFlow(4096)
         every { generation.openAiServiceTierEnabled.state } returns MutableStateFlow(false)
         every { generation.openAiServiceTier.state } returns MutableStateFlow("auto")
-        every { generation.openAiResponsesApiEnabled } returns MutableStateFlow(false)
+        every { providers.defaults } returns MutableStateFlow(ProviderRequestDefaults())
         every { webSearch.webSearchEnabled.state } returns MutableStateFlow(true)
         every { tools.shellEnabled.state } returns MutableStateFlow(true)
         every { tools.sandboxEnabled.state } returns MutableStateFlow(false)

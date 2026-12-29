@@ -104,7 +104,7 @@ internal fun ChatTopBar(
     val isTransitioningToNewChat by viewModel.isTransitioningToNewChat.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val submittingOwnerIds by viewModel.conversationComposerSubmission.activeOwnerIds.collectAsState()
-    val customProviders by viewModel.settings.customProviders.collectAsState()
+    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     val voiceChatController = viewModel.voiceChat
     val audioCoordinator = voiceChatController.audioCoordinator
     val voiceCallActive by audioCoordinator.isActive.collectAsState()

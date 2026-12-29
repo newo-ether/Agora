@@ -49,7 +49,7 @@ private const val ADD_CUSTOM = 2
 
 @Composable
 fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val providerList by viewModel.settings.providerList.collectAsState()
+    val providerList by viewModel.settings.providers.providerList.collectAsState()
 
     var selectedProvider by rememberSaveable { mutableStateOf<String?>(null) }
     var addStage by rememberSaveable { mutableIntStateOf(ADD_NONE) }
@@ -103,8 +103,9 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     )
                 }
                 stage == ADD_PICKER -> SettingsSecondaryPane {
-                    val credentials by viewModel.settings.credentials.collectAsState()
-                    val providerBaseUrls by viewModel.settings.providerBaseUrls.collectAsState()
+                    val connections by viewModel.settings.providers.connections.collectAsState()
+                    val credentials = connections.credentials
+                    val providerBaseUrls = connections.urls
                     ProviderAddPage(
                         listed = providerList,
                         apiKeys = credentials.keys,
@@ -192,9 +193,10 @@ private fun ProviderListPage(
     onOpen: (String) -> Unit,
     onAdd: () -> Unit,
 ) {
-    val credentials by viewModel.settings.credentials.collectAsState()
-    val providerBaseUrls by viewModel.settings.providerBaseUrls.collectAsState()
-    val customProviders by viewModel.settings.customProviders.collectAsState()
+    val connections by viewModel.settings.providers.connections.collectAsState()
+    val credentials = connections.credentials
+    val providerBaseUrls = connections.urls
+    val customProviders = connections.custom
     val localChatModels by viewModel.settings.localChatModels.collectAsState()
     val trustCertificates by remember(viewModel.settings) {
         viewModel.settings.trustUserCertificates
@@ -241,7 +243,7 @@ private fun ProviderListPage(
                     title = stringResource(R.string.settings_provider),
                     items = providerList,
                     keyOf = { it },
-                    onMove = { viewModel.settings.reorderProviders(it) },
+                    onMove = { viewModel.settings.providers.reorder(it) },
                     footer = listOf(addItem),
                 ) { name, dragHandle ->
                     val custom = customProviders.firstOrNull { it.name == name }
@@ -385,7 +387,7 @@ private fun ProviderListPage(
         RemoveBuiltInProviderDialog(
             providerName = target,
             onDismiss = { removeTarget = null },
-            onConfirm = { viewModel.settings.removeBuiltInProvider(target); removeTarget = null },
+            onConfirm = { viewModel.settings.providers.removeBuiltIn(target); removeTarget = null },
         )
     }
 }

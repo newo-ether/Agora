@@ -1,5 +1,6 @@
 package com.newoether.agora.service
 
+import com.newoether.agora.data.ProviderConnections
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -214,7 +215,7 @@ class EmbeddingCacheWorkerTest {
     @Test
     fun unavailableProviderDoesNotCompleteRequiredEmbeddings() = runTest {
         rows = cachedRows(1).map { it.copy(embeddingId = null) }
-        every { settings.modelPreferenceStore.apiKeys } returns flowOf(emptyList())
+        coEvery { settings.providerCatalog.read() } returns ProviderConnections.Unavailable
         assertTrue(worker().cacheModel(model.id, database, settings) is Result.Failure)
         assertNull(indexedRevision)
         coVerify(exactly = 0) { dao.completeReconcile(any(), any(), any()) }

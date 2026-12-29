@@ -1,5 +1,9 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.util.Constants
+import com.newoether.agora.data.ProviderConnections
+import com.newoether.agora.data.ProviderCredentials
+import com.newoether.agora.data.ApiKeyEntry
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Data
@@ -78,8 +82,13 @@ class RagManagerTest {
         every { workManager.getWorkInfosForUniqueWorkFlow(any()) } returns work
         every { settings.search.embeddingModels } returns models
         every { settings.search.activeEmbeddingModelId } returns MutableStateFlow(model.id)
-        every { settings.providerBaseUrls } returns MutableStateFlow(
-            mapOf(com.newoether.agora.util.Constants.PROVIDER_OPENAI to "https://fallback.invalid/v1"),
+        val owner = Constants.PROVIDER_OPENAI
+        val key = ApiKeyEntry("active", "selected", "test-key", owner)
+        every { settings.providers.connections } returns MutableStateFlow(
+            ProviderConnections.Unavailable.copy(
+                urls = mapOf(owner to "https://fallback.invalid/v1"), listed = listOf(owner), readable = true,
+                credentials = ProviderCredentials(listOf(key), mapOf(owner to key.id)),
+            ),
         )
         coEvery { settings.awaitInitialLoad() } returns Unit
         every { repository.database } returns null
@@ -104,7 +113,9 @@ class RagManagerTest {
     @Test
     fun queryModelUsesCacheEndpointFallbackOnlyForBlankUrls() = runBlocking {
         withTimeout(5_000) {
-            assertEquals("https://fallback.invalid/v1", manager.activeEmbeddingModel.first { it != null }?.remoteBaseUrl)
+            val inherited = checkNotNull(manager.activeEmbeddingModel.first { it != null })
+            assertEquals("https://fallback.invalid/v1", inherited.remoteBaseUrl)
+            assertEquals("test-key", inherited.remoteApiKey)
             val explicit = model.copy(remoteBaseUrl = "https://model.invalid/v1")
             models.value = listOf(explicit)
             assertEquals(explicit, manager.activeEmbeddingModel.first { it == explicit })

@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.data.ProviderEndpoint
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -60,8 +61,6 @@ class EmbeddingEditorLifecycleTest {
         val ragManager = mockk<RagManager>(relaxed = true)
         val requests = mutableListOf<List<String>>()
         val tester = RemoteEmbeddingConnectionTester(
-            resolveApiKey = { "" },
-            resolveBaseUrl = { error("The editor must pass its URL") },
             computeEmbedding = { _, key, model, url ->
                 requests += listOf(key, model, url)
                 null
@@ -134,8 +133,6 @@ class EmbeddingEditorLifecycleTest {
         val completion = CompletableDeferred<FloatArray?>()
         var probe: Job? = null
         val tester = RemoteEmbeddingConnectionTester(
-            resolveApiKey = { "" },
-            resolveBaseUrl = { error("The editor must pass its URL") },
             computeEmbedding = { _, _, _, _ ->
                 probe = currentCoroutineContext()[Job]
                 started.complete(Unit)
@@ -380,5 +377,47 @@ class EmbeddingEditorLifecycleTest {
         assertTrue(closed)
         assertFalse(partial.exists())
         lifecycle.close()
+    }
+
+    @Test fun savedCredentialAndAddressStayTogetherWhenAnEditRacesTheProbe() {
+        val context = RuntimeEnvironment.getApplication()
+        val viewModel = mockk<ChatViewModel>(relaxed = true)
+        val ragManager = mockk<RagManager>(relaxed = true)
+        val owner = embeddingProviderPresets().first().name
+        val first = ProviderEndpoint(owner, null, "https://first.invalid/v1", "id", "first-key", null, true)
+        val next = first.copy(baseUrl = "https://second.invalid/v1", key = "second-key")
+        var current = first
+        val requests = mutableListOf<Pair<String, String>>()
+        val tester = RemoteEmbeddingConnectionTester(
+            computeEmbedding = { _, key, _, url ->
+                requests += key to url
+                current = next
+                floatArrayOf(1f)
+            },
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+        every { viewModel.ragManager } returns ragManager
+        every { ragManager.resolveEmbeddingKeyForProviderExact(owner) } answers { current }
+        every { viewModel.remoteEmbeddingConnectionTester } returns tester
+        val initial = EmbeddingModelConfig(name = "", type = EmbeddingModelType.REMOTE)
+        compose.setContent {
+            MaterialTheme {
+                EmbeddingModelEditor(
+                    initial = initial, isNew = true, viewModel = viewModel, cacheRow = null,
+                    onCache = {}, onStopCache = {}, onRecache = {}, onBack = {}, showDocFab = false,
+                )
+            }
+        }
+        val save = compose.onNodeWithContentDescription(context.getString(R.string.save))
+        save.assertIsEnabled().performClick()
+        compose.waitForIdle()
+        verify(exactly = 0) { ragManager.addEmbeddingModel(any()) }
+        save.assertIsEnabled().performClick()
+        compose.waitForIdle()
+        verify(exactly = 1) {
+            ragManager.addEmbeddingModel(match { it.remoteApiKey == next.key && it.remoteBaseUrl == next.baseUrl })
+        }
+        assertEquals(listOf(first.key to first.baseUrl, next.key to next.baseUrl), requests)
+        compose.onNodeWithText(next.key, useUnmergedTree = true).assertDoesNotExist()
     }
 }

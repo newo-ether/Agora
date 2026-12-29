@@ -20,6 +20,7 @@ class SemanticSearchServiceTest {
             id = "embedding",
             name = "Embedding",
             type = EmbeddingModelType.REMOTE,
+            remoteApiKey = "embedding-key",
         )
         var capturedQuery = ""
         var capturedLimit = 0
@@ -27,7 +28,6 @@ class SemanticSearchServiceTest {
         val service = SemanticSearchService(
             settings = settings,
             activeEmbeddingConfig = { embedding },
-            resolveEmbeddingApiKey = { "embedding-key" },
             search = { query, limit, context ->
                 capturedQuery = query
                 capturedLimit = limit
@@ -41,7 +41,7 @@ class SemanticSearchServiceTest {
         assertEquals("query", capturedQuery)
         assertEquals(17, capturedLimit)
         assertEquals(embedding, capturedContext.activeEmbeddingConfig)
-        assertEquals("embedding-key", capturedContext.embeddingApiKey)
+        assertEquals("embedding-key", capturedContext.activeEmbeddingConfig?.remoteApiKey)
         assertEquals(0.75f, capturedContext.ragThreshold)
     }
 }

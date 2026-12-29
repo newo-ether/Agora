@@ -668,14 +668,15 @@ class DataImporter(
                     step()
                 }
 
+                val archiveSettings by lazy(LazyThreadSafetyMode.NONE) {
+                    opened[NativeBackupFormat.SETTINGS_ENTRY]?.decodeToString()?.let { Json.parseToJsonElement(it).jsonObject }
+                }
                 if (settingsDecision != null && settingsDecision != ImportStrategy.SKIP) {
                     var restoredFont: RestoredCustomFont? = null
                     var fontApplied = false
                     val previousEmbeddingModels = settingsManager.search.embeddingModels.first()
                     try {
-                        val settingsObject = opened[NativeBackupFormat.SETTINGS_ENTRY]
-                            ?.decodeToString()
-                            ?.let { Json.parseToJsonElement(it).jsonObject }
+                        val settingsObject = archiveSettings
                             ?: error("${NativeBackupFormat.SETTINGS_ENTRY} is missing")
                         restoredFont = try {
                             restoreCustomFont(opened, manifest.version)
@@ -753,6 +754,11 @@ class DataImporter(
                             data = data,
                             sm = settingsManager,
                             replace = keysDecision == ImportStrategy.REPLACE,
+                            archiveModels = if (data.embeddingApiKeys.isEmpty()) null else try {
+                                archiveSettings?.let(::archiveEmbeddingModels)
+                            } catch (_: IllegalArgumentException) {
+                                emptyList()
+                            },
                         ).forEach { errors += "API keys: $it" }
                         apiKeysImported = true
                     } catch (error: Exception) {

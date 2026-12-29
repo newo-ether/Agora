@@ -32,8 +32,6 @@ internal class GenerationSettings(
     val openAiServiceTier = publication.editable(
         store.openAiServiceTier, OpenAiServiceTiers.AUTO, store::saveOpenAiServiceTier,
     )
-    val openAiResponsesApiEnabled: StateFlow<Boolean> =
-        publication.hot(store.openAiResponsesApiEnabled, false)
     val defaultTemperature = publication.editable(store.defaultTemperature, null, store::saveDefaultTemperature)
     val defaultMaxTokens = publication.editable(store.defaultMaxTokens, null, store::saveDefaultMaxTokens)
     val defaultTopP = publication.editable(store.defaultTopP, null, store::saveDefaultTopP)

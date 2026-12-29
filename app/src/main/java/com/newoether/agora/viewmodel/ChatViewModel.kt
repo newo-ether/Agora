@@ -167,7 +167,7 @@ class ChatViewModel(
     /** Local (on-device) chat-model configuration CRUD. */
     val modelManager = ModelManager(settings, viewModelScope)
     internal val customModelConfiguration = CustomModelConfigurationController(
-        providers = providerRegistry,
+        providers = settings.providerEditor,
         conversations = convRepo,
         settings = settings,
         scope = viewModelScope,
@@ -223,7 +223,6 @@ class ChatViewModel(
         SemanticSearchService(
             settings = settings,
             activeEmbeddingConfig = { ragManager.activeEmbeddingModel.value },
-            resolveEmbeddingApiKey = ragManager::resolveEmbeddingApiKey,
             search = generationManager::semanticSearch,
         )
     }
@@ -455,9 +454,9 @@ class ChatViewModel(
         onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
     )
     val snackbarMessage = merge(_snackbarMessage, chatRuntime.snackbarEvents)
-        .map { it.forDisplay(settings.customProviders.value) }
+        .map { it.forDisplay(settings.providers.customProviders.value) }
     fun displayText(text: String): String =
-        replaceCustomProviderIdsForDisplay(text, settings.customProviders.value)
+        replaceCustomProviderIdsForDisplay(text, settings.providers.customProviders.value)
 
     fun emitSnackbar(message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
         viewModelScope.launch { _snackbarMessage.emit(SnackbarEvent(message, actionLabel, onAction)) }
@@ -468,7 +467,7 @@ class ChatViewModel(
         onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
     )
     val conversationShareText = _conversationShareText
-        .map { replaceCustomProviderIdsForDisplay(it, settings.customProviders.value) }
+        .map { replaceCustomProviderIdsForDisplay(it, settings.providers.customProviders.value) }
 
     private val _firstMessageCommitted = MutableSharedFlow<String>(
         replay = 0,
@@ -680,10 +679,7 @@ class ChatViewModel(
     suspend fun searchMessages(query: String, limit: Int = 20) = convRepo.searchMessages(query, limit)
     internal val sshHostKeyVerifier = SshHostKeyVerifier()
     internal val remoteEmbeddingConnectionTester by lazy {
-        RemoteEmbeddingConnectionTester(
-            resolveApiKey = ragManager::resolveEmbeddingApiKey,
-            resolveBaseUrl = ragManager::resolveEmbeddingBaseUrl,
-        )
+        RemoteEmbeddingConnectionTester()
     }
 
     fun createNewChat() = selectionController.createNewChat()

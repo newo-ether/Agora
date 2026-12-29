@@ -10,7 +10,6 @@ import com.newoether.agora.util.Constants
 import com.newoether.agora.data.ProviderCredentials
 import com.newoether.agora.data.ProviderCatalogStore
 import com.newoether.agora.data.ProviderConnections
-import kotlinx.coroutines.flow.onEach
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.CustomProviderIdentityMigration
 import com.newoether.agora.data.CustomProviderIdentityPolicy
@@ -129,6 +128,19 @@ class ProviderRegistryLifecycleTest {
         fixture.close()
     }
 
+    @Test fun alreadyCancelledRegistryNeverStrandsAStartupWaiter() = runTest {
+        val f = Fixture(this)
+        f.close()
+        val result = async { runCatching { f.registry.awaitInitialSync() } }
+        runCurrent()
+        try {
+            assertTrue(result.isCompleted)
+            assertTrue(result.await().exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        } finally {
+            result.cancel()
+        }
+    }
+
     @Test fun latestDiscoveryOwnsTheResultWhenFullAndSingleRefreshOverlap() = runTest {
         val f = Fixture(this)
         try {
@@ -204,10 +216,10 @@ class ProviderRegistryLifecycleTest {
         val bound = mockk<LlmProvider>(moreInterfaces = arrayOf(OAuthBackedProvider::class))
 
         init {
-            every { settings.customProviders } returns customProviders
+            every { settings.providers.customProviders } returns customProviders
             val catalog = mockk<ProviderCatalogStore>()
             every { settings.providerCatalog } returns catalog
-            every { settings.providerCertificates } returns MutableStateFlow(emptyMap())
+            every { settings.providers.certificates } returns MutableStateFlow(emptyMap())
             val source = mockk<OAuthTokenSource>()
             val unbound = mockk<LlmProvider>(moreInterfaces = arrayOf(OAuthBackedProvider::class))
             every { (unbound as OAuthBackedProvider).bindLogin() } returns bound
@@ -229,8 +241,9 @@ class ProviderRegistryLifecycleTest {
                 if (accepted) publications += arg<List<String>>(1)
                 accepted
             }
-            every { catalog.changes } returns MutableStateFlow<ProviderConnections?>(connections).onEach {
+            every { settings.providers.connections } answers {
                 events += "base-urls"
+                MutableStateFlow(connections)
             }
             coEvery { settings.materializeProviderList() } just Runs
             registry = ProviderRegistry(

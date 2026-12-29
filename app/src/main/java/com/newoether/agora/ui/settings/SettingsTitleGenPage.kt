@@ -37,7 +37,7 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
     val enabledModels by viewModel.settings.enabledModels.collectAsState()
-    val customProviders by viewModel.settings.customProviders.collectAsState()
+    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     var showTitleModelDialog by remember { mutableStateOf(false) }
     var showPromptDialog by remember { mutableStateOf(false) }
     val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()

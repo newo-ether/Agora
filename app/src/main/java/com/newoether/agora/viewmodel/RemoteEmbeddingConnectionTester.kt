@@ -1,14 +1,14 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.api.EmbeddingClient
+import com.newoether.agora.api.ProviderDefaults
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Executes one non-persisting embedding connectivity probe for the settings UI. */
 internal class RemoteEmbeddingConnectionTester(
-    private val resolveApiKey: () -> String?,
-    private val resolveBaseUrl: () -> String,
     private val computeEmbedding: suspend (
         text: String,
         apiKey: String,
@@ -22,13 +22,12 @@ internal class RemoteEmbeddingConnectionTester(
         baseUrl: String,
         apiKey: String = "",
     ): String? {
-        val effectiveKey = apiKey.ifBlank { resolveApiKey().orEmpty() }
-        val effectiveUrl = baseUrl.ifBlank(resolveBaseUrl)
+        val effectiveUrl = baseUrl.ifBlank { ProviderDefaults.OPENAI_BASE_URL }
         return withContext(ioDispatcher) {
             try {
                 val result = computeEmbedding(
                     "test connection",
-                    effectiveKey,
+                    apiKey,
                     modelName,
                     effectiveUrl,
                 )
@@ -37,6 +36,8 @@ internal class RemoteEmbeddingConnectionTester(
                 } else {
                     "Request failed. Check API key, URL, and model name."
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 error.message ?: "Error"
             }

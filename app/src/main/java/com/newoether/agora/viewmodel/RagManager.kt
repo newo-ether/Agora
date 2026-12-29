@@ -3,7 +3,9 @@ package com.newoether.agora.viewmodel
 import android.content.Context
 import androidx.work.WorkManager
 import com.newoether.agora.R
-import com.newoether.agora.api.ProviderDefaults
+import com.newoether.agora.data.ProviderEndpoint
+import com.newoether.agora.data.embeddingEndpoint
+import com.newoether.agora.data.resolveEmbeddingConnection
 import com.newoether.agora.data.EmbeddingCacheLocks
 import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.data.EmbeddingModelType
@@ -60,11 +62,10 @@ class RagManager(
     private val emitSnackbar: suspend (SnackbarEvent) -> Unit,
 ) {
     val activeEmbeddingModel: StateFlow<EmbeddingModelConfig?> =
-        combine(settings.search.embeddingModels, settings.search.activeEmbeddingModelId, settings.providerBaseUrls) { models, id, urls ->
-            val model = models.find { it.id == id } ?: return@combine null
-            if (model.type == EmbeddingModelType.REMOTE && model.remoteBaseUrl.isBlank()) {
-                model.copy(remoteBaseUrl = ProviderDefaults.openAiCompatibleBaseUrl(urls))
-            } else model
+        combine(
+            settings.search.embeddingModels, settings.search.activeEmbeddingModelId, settings.providers.connections,
+        ) { models, id, connections ->
+            models.singleOrNull { it.id == id }?.resolveEmbeddingConnection { connections }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
     private val workManager = WorkManager.getInstance(appContext)
@@ -487,10 +488,18 @@ class RagManager(
      * Updates the user-editable fields of an embedding model. The model id, endpoint and
      * local file stay fixed because cached vectors belong to that exact model.
      */
-    fun updateEmbeddingModel(id: String, newName: String, batchSize: Int? = null, remoteApiKey: String? = null) {
+    fun updateEmbeddingModel(
+        original: EmbeddingModelConfig,
+        newName: String,
+        batchSize: Int? = null,
+        remoteApiKey: String? = null,
+    ) {
+        val id = original.id
         scope.launch(Dispatchers.IO) {
             EmbeddingCacheLocks.forModel(id).withLock {
-                val models = settings.search.embeddingModels.value.map {
+                val current = settings.search.embeddingModels.value
+                if (current.singleOrNull { it.id == id } != original) return@withLock
+                val models = current.map {
                     if (it.id == id) {
                         it.copy(
                             name = newName,
@@ -676,28 +685,6 @@ class RagManager(
         }
     }
 
-    // -- Embedding key / base-URL resolution ------------------------------------------------
-
-    fun resolveEmbeddingApiKey(): String? {
-        val keys = settings.credentials.value.keys
-        for (entry in keys) {
-            if (ProviderDefaults.isOpenAiCompatibleEmbedding(entry.provider)) return entry.key
-        }
-        return keys.firstOrNull()?.key
-    }
-
-    fun resolveEmbeddingBaseUrl(): String =
-        ProviderDefaults.openAiCompatibleBaseUrl(settings.providerBaseUrls.value)
-
-    data class EmbeddingKeyInfo(val provider: String, val key: String, val baseUrl: String)
-
-    /** Exact match only -- for UI display in the embedding dialog. No fallback. */
-    fun resolveEmbeddingKeyForProviderExact(targetProvider: String): EmbeddingKeyInfo? {
-        val match = settings.credentials.value.keys.find {
-            it.provider.equals(targetProvider, ignoreCase = true)
-        } ?: return null
-        val baseUrl = settings.providerBaseUrls.value[match.provider]
-            ?: ProviderDefaults.embeddingBaseUrl(match.provider)
-        return EmbeddingKeyInfo(match.provider, match.key, baseUrl)
-    }
+    internal fun resolveEmbeddingKeyForProviderExact(targetProvider: String): ProviderEndpoint? =
+        settings.providers.connections.value.embeddingEndpoint(targetProvider)
 }

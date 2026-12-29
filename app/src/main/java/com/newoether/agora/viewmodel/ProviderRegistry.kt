@@ -24,7 +24,6 @@ import com.newoether.agora.data.CustomEndpointResolution
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.CustomProviderIdentityPolicy
 import com.newoether.agora.data.CustomProviderNamePolicy
-import com.newoether.agora.data.ProviderEditorDraft
 import com.newoether.agora.data.canonicalCustomModelId
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
@@ -33,7 +32,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
@@ -154,8 +152,8 @@ class ProviderRegistry(
 
     private val debugProvider = DebugProvider()
 
-    private val registry = MutableStateFlow(builtInProviders)
-    private val providers get() = registry.value
+    @Volatile
+    private var providers = builtInProviders
     private val latest = ConcurrentHashMap<String, Any>()
     private val initialCustomProviderSync = CompletableDeferred<Unit>()
     @Volatile
@@ -174,24 +172,10 @@ class ProviderRegistry(
         }
 
     fun providerForModel(modelId: String): String =
-        resolveModelProvider(modelId, settings.customProviders.value, settings.availableModels.value)
+        resolveModelProvider(modelId, settings.providers.customProviders.value, settings.availableModels.value)
 
     fun canonicalModelId(modelId: String): String =
-        canonicalCustomModelId(modelId, settings.customProviders.value)
-
-    internal suspend fun onboard(
-        name: String, url: String?, key: String?, protocol: CustomEndpointProtocol?, expected: CustomProviderConfig?,
-    ) = settings.providerEditor.onboard(name, url, key, protocol, expected)
-
-    internal suspend fun renameCustom(expected: CustomProviderConfig, newName: String) =
-        settings.providerEditor.rename(expected, newName.trim())
-
-    suspend fun commitEditor(start: ProviderEditorDraft, draft: ProviderEditorDraft) =
-        settings.providerEditor.commit(start, draft)
-
-    suspend fun createEditor(draft: ProviderEditorDraft) = settings.providerEditor.create(draft)
-
-    internal suspend fun deleteCustom(expected: CustomProviderConfig) = settings.providerEditor.delete(expected)
+        canonicalCustomModelId(modelId, settings.providers.customProviders.value)
 
     /** Starts and waits for the single identity-migration and live-map synchronization path. */
     suspend fun awaitInitialSync() {
@@ -209,7 +193,7 @@ class ProviderRegistry(
     private fun directory(connections: ProviderConnections): ProviderDirectory {
         val current = instances(connections)
         val enabled = if (isDebugProviderEnabled()) current + (DebugProvider.PROVIDER_NAME to debugProvider) else current
-        return ProviderDirectory(connections, enabled, settings.providerCertificates)
+        return ProviderDirectory(connections, enabled, settings.providers.certificates)
     }
 
     internal suspend fun capture(): ProviderDirectory {
@@ -276,39 +260,41 @@ class ProviderRegistry(
         if (syncStarted) return
         syncStarted = true
         scope.launch {
+            val pending = settings.normalizeCustomProviderIdentities()
+            val migrationResults = pending.map { migration ->
+                migration to runCatching {
+                    conversations.renameConfiguredProviderModelReferences(
+                        migration.legacyReference,
+                        migration.providerId,
+                    )
+                }
+            }
+            settings.clearLegacyCustomProviderNames(
+                migrationResults.filter { (_, result) -> result.isSuccess }.map { it.first },
+            )
+            migrationResults.firstOrNull { (_, result) -> result.isFailure }
+                ?.second
+                ?.getOrThrow()
+            settings.awaitInitialLoad()
+            // Freeze the legacy-derived Provider list once, so later credential edits can no
+            // longer change which built-ins are listed.
+            // A failed write only defers this; the derived list stays readable.
             try {
-                val pending = settings.normalizeCustomProviderIdentities()
-                val migrationResults = pending.map { migration ->
-                    migration to runCatching {
-                        conversations.renameConfiguredProviderModelReferences(
-                            migration.legacyReference,
-                            migration.providerId,
-                        )
-                    }
-                }
-                settings.clearLegacyCustomProviderNames(
-                    migrationResults.filter { (_, result) -> result.isSuccess }.map { it.first },
-                )
-                migrationResults.firstOrNull { (_, result) -> result.isFailure }
-                    ?.second
-                    ?.getOrThrow()
-                settings.awaitInitialLoad()
-                // Freeze the legacy-derived Provider list once, so later credential edits can no
-                // longer change which built-ins are listed.
-                // A failed write only defers this; the derived list stays readable.
-                try {
-                    settings.materializeProviderList()
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                }
-                settings.customProviders.first { custom ->
-                    custom.all { CustomProviderIdentityPolicy.isStableId(it.id) }
-                }
-                observeConnections()
-            } catch (error: Throwable) {
-                initialCustomProviderSync.completeExceptionally(error)
+                settings.materializeProviderList()
+            } catch (error: CancellationException) {
                 throw error
+            } catch (_: Exception) {
+            }
+            settings.providers.customProviders.first { custom ->
+                custom.all { CustomProviderIdentityPolicy.isStableId(it.id) }
+            }
+            observeConnections()
+        }.invokeOnCompletion { failure ->
+            // An already-closed owner can prevent launch from ever entering its body.
+            if (!initialCustomProviderSync.isCompleted) {
+                initialCustomProviderSync.completeExceptionally(
+                    failure ?: IllegalStateException("Provider observation ended before its first value"),
+                )
             }
         }
     }
@@ -319,24 +305,32 @@ class ProviderRegistry(
 
     private suspend fun observeConnections() {
         var previouslyConfigured = emptySet<String>()
-        settings.providerCatalog.changes.collect { connections ->
-            if (connections == null) {
+        settings.providers.connections.collect { connections ->
+            if (!connections.readable) {
                 // Do not strand all waiters on a damaged optional record. Executing a request
                 // still reads its own snapshot and refuses a damaged URL table.
                 initialCustomProviderSync.complete(Unit)
                 return@collect
             }
             val instances = instances(connections)
-            registry.value = instances
+            providers = instances
             initialCustomProviderSync.complete(Unit)
-            val state = ProviderDirectory(connections, instances, settings.providerCertificates)
+            val state = ProviderDirectory(connections, instances, settings.providers.certificates)
             val configured = connections.listed.filterTo(mutableSetOf(), state::isConfigured)
             // Keep a removed built-in's cached models for an explicit re-add.
             for (name in previouslyConfigured - configured) {
                 if (name !in connections.listed) continue
                 val account = state.instances[name] as? OAuthBackedProvider
-                settings.providerCatalog.publish(connections.endpoint(name), emptyList()) {
-                    account?.loginCurrent != false && !state.isConfigured(name)
+                try {
+                    settings.providerCatalog.publish(connections.endpoint(name), emptyList()) {
+                        account?.loginCurrent != false && !state.isConfigured(name)
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: IllegalArgumentException) {
+                    // A damaged catalog cannot be pruned. Keep observing future endpoint changes.
+                } catch (_: java.io.IOException) {
+                    // Clearing a cached list is best-effort. Discovery will reconcile it later.
                 }
             }
             previouslyConfigured = configured

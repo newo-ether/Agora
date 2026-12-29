@@ -41,7 +41,7 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val transcriptionPrompt by viewModel.settings.images.imageTranscriptionPrompt.state.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val enabledModels by viewModel.settings.enabledModels.collectAsState()
-    val customProviders by viewModel.settings.customProviders.collectAsState()
+    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     var showModelDialog by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showPromptDialog by remember { mutableStateOf(false) }

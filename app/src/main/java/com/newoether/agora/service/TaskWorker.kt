@@ -48,7 +48,7 @@ class TaskWorker(
             ?: return Result.failure(workDataOf(KEY_ERROR to "Database unavailable"))
         fun displayError(text: String): String = replaceCustomProviderIdsForDisplay(
             text,
-            container.settingsRepository.customProviders.value,
+            container.settingsRepository.providers.customProviders.value,
         )
         return try {
             setForeground(getForegroundInfo())

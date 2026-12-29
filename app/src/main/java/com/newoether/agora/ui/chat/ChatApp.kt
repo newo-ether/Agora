@@ -150,8 +150,8 @@ fun ChatApp(
     val regenerationTransition by viewModel.regenerationTransitions.request.collectAsState()
     val isTransitioningToNewChat by viewModel.isTransitioningToNewChat.collectAsState()
     val visualizeContextRollout by viewModel.settings.generation.visualizeContextRollout.state.collectAsState()
-    val customProviders by viewModel.settings.customProviders.collectAsState()
-    val providerList by viewModel.settings.providerList.collectAsState()
+    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
+    val providerList by viewModel.settings.providers.providerList.collectAsState()
     val displayConversations = remember(conversations, customProviders) { conversations.orEmpty().map { it.forDisplay(customProviders) } }
     val displayMessagesState = remember(messagesState, customProviders) { derivedStateOf { messagesState.value.map { it.forDisplay(customProviders) } } }
     val webSearchApiKeys by viewModel.settings.webSearchApiKeys.collectAsState()

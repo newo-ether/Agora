@@ -60,6 +60,28 @@ fun newProviderEditorDraft(cacheTtl: String): ProviderEditorDraft = ProviderEdit
     activeKeyId = null,
 )
 
+/** The welcome form edits one connection. Never inherit an unrelated inactive key. */
+internal data class WelcomeProvider(
+    val name: String,
+    val custom: CustomProviderConfig? = null,
+    val url: String? = null,
+    val activeId: String? = null,
+    val entry: ApiKeyEntry? = null,
+    val listed: Boolean = false,
+    val readable: Boolean = true,
+) {
+    override fun toString() = "WelcomeProvider(redacted)"
+}
+
+internal fun ProviderConnections.welcome(name: String): WelcomeProvider {
+    val id = credentials.activeIds[name]
+    val own = credentials.keys.filter { it.provider == name }
+    val entry = if (id == null) own.firstOrNull() else own.singleOrNull { it.id == id }
+    return WelcomeProvider(name, custom.singleOrNull { it.name == name }, urls[name], id, entry, name in listed, readable)
+}
+
+internal data class WelcomeSave(val result: ProviderEditorCommitResult, val saved: WelcomeProvider?)
+
 /** Commits a Provider editor draft as one DataStore edit, so readers never see a partial save. */
 internal class ProviderEditorStore(
     private val dataStore: DataStore<Preferences>,
@@ -89,46 +111,67 @@ internal class ProviderEditorStore(
 
     suspend fun create(draft: ProviderEditorDraft) = transact { createInPlace(draft) }
 
-    /** The welcome page only edits its own fields. A blank key never deletes other keys. */
+    /** A blank key never deletes other keys. Return the committed version for back navigation. */
     suspend fun onboard(
-        name: String,
+        expected: WelcomeProvider,
         url: String?,
         key: String?,
         protocol: CustomEndpointProtocol?,
-        expected: CustomProviderConfig?,
-    ) = transact {
-        if (protocol != null) {
-            val customs = customConfigurations()
-            val current = customs.singleOrNull { it.name == name }
-            if (current != expected) return@transact ProviderEditorCommitResult.MISSING
-            if (current == null) {
-                if (CustomProviderNamePolicy.hasConflict(name, customs.map { it.name })) {
-                    return@transact ProviderEditorCommitResult.NAME_CONFLICT
-                }
-                if (url.isNullOrBlank()) return@transact ProviderEditorCommitResult.URL_REQUIRED
-                val created = CustomProviderConfig(name, protocol, id = CustomProviderIdentityPolicy.newId())
-                this[CUSTOM_PROVIDERS_JSON] = json.encodeToString(customs + created)
-            } else if (!url.isNullOrBlank() && protocol != current.protocol) {
-                this[CUSTOM_PROVIDERS_JSON] = json.encodeToString(
-                    customs.map { if (it == current) it.copy(protocol = protocol) else it },
-                )
+    ): WelcomeSave {
+        var saved: WelcomeProvider? = null
+        val result = transact {
+            val name = expected.name
+            val membershipOnly = protocol == null && key.isNullOrBlank() && url.isNullOrBlank()
+            if (membershipOnly) {
+                if (name !in BUILT_IN_REMOTE_PROVIDERS) return@transact ProviderEditorCommitResult.MISSING
+                providerList.addBuiltInInPlace(this, name)
+                return@transact ProviderEditorCommitResult.SAVED
             }
-        } else {
-            if (name !in BUILT_IN_REMOTE_PROVIDERS) return@transact ProviderEditorCommitResult.MISSING
-            providerList.addBuiltInInPlace(this, name)
+            val current = providerConnections(json, strict = true)
+            val initial = current.welcome(name)
+            if (initial.custom != expected.custom) return@transact ProviderEditorCommitResult.MISSING
+            if (initial != expected) return@transact ProviderEditorCommitResult.FAILED
+            if (protocol != null) {
+                val customs = customConfigurations()
+                val existing = initial.custom
+                if (existing == null) {
+                    if (CustomProviderNamePolicy.hasConflict(name, customs.map { it.name })) {
+                        return@transact ProviderEditorCommitResult.NAME_CONFLICT
+                    }
+                    if (url.isNullOrBlank()) return@transact ProviderEditorCommitResult.URL_REQUIRED
+                    val created = CustomProviderConfig(name, protocol, id = CustomProviderIdentityPolicy.newId())
+                    this[CUSTOM_PROVIDERS_JSON] = json.encodeToString(customs + created)
+                } else if (!url.isNullOrBlank() && protocol != existing.protocol) {
+                    this[CUSTOM_PROVIDERS_JSON] = json.encodeToString(
+                        customs.map { if (it == existing) it.copy(protocol = protocol) else it },
+                    )
+                }
+            } else {
+                if (name !in BUILT_IN_REMOTE_PROVIDERS) return@transact ProviderEditorCommitResult.MISSING
+                providerList.addBuiltInInPlace(this, name)
+            }
+            if (!url.isNullOrBlank() && (url != initial.url || protocol != initial.custom?.protocol)) {
+                this[PROVIDER_BASE_URLS] = json.encodeToString(current.urls + (name to url))
+                changeResolution(name, null)
+            }
+            if (!key.isNullOrBlank()) {
+                val credentials = current.credentials
+                val previous = initial.entry
+                val entry = previous?.copy(key = key) ?: ApiKeyEntry(name = name, key = key, provider = name)
+                if (previous == null) {
+                    writeKeys(credentials.keys + entry)
+                } else if (previous != entry) {
+                    check(credentials.keys.count { it.provider == name && it.id == previous.id } == 1)
+                    writeKeys(credentials.keys.map { if (it == previous) entry else it })
+                }
+                if (initial.activeId != entry.id) {
+                    this[ACTIVE_API_KEY_IDS_JSON] = json.encodeToString(credentials.activeIds + (name to entry.id))
+                }
+            }
+            saved = providerConnections(json, strict = true).welcome(name)
+            ProviderEditorCommitResult.SAVED
         }
-        if (!url.isNullOrBlank()) {
-            this[PROVIDER_BASE_URLS] = json.encodeToString(decodeMap(PROVIDER_BASE_URLS) + (name to url))
-            changeResolution(name, null)
-        }
-        if (!key.isNullOrBlank()) {
-            val allKeys = storedKeys()
-            val entry = allKeys.firstOrNull { it.provider == name }?.copy(name = name, key = key)
-                ?: ApiKeyEntry(name = name, key = key, provider = name)
-            writeKeys(allKeys.filterNot { it.provider == name } + entry)
-            this[ACTIVE_API_KEY_IDS_JSON] = json.encodeToString(decodeMap(ACTIVE_API_KEY_IDS_JSON) + (name to entry.id))
-        }
-        ProviderEditorCommitResult.SAVED
+        return WelcomeSave(result, saved.takeIf { result == ProviderEditorCommitResult.SAVED })
     }
 
     /** Rename just the selected identity. Legacy entries without an explicit URL are valid here. */

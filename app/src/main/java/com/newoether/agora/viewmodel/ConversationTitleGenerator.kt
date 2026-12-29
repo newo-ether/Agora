@@ -247,10 +247,10 @@ class ConversationTitleGenerator(
             retries = settings.generationRetries.value,
             userCa = directory.userCaFor(providerName),
             anthropicCacheEnabled = isAnthropicCacheEnabledForProvider(
-                providerName, settings.anthropicCacheEnabled.value, directory.customProviders,
+                providerName, directory.defaults.promptCache, directory.customProviders,
             ),
             anthropicCacheTtl = anthropicCacheTtlForProvider(
-                providerName, settings.anthropicCacheTtl.value, directory.customProviders,
+                providerName, directory.defaults.cacheTtl, directory.customProviders,
             ),
             apiKey = directory.activeKey(providerName),
             modelId = modelId,

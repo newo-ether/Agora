@@ -15,4 +15,6 @@ data class EmbeddingModelConfig(
     val remoteApiKey: String = "",
     val localFilePath: String = "",
     val batchSize: Int = 8
-)
+) {
+    override fun toString() = "EmbeddingModelConfig(type=$type)"
+}

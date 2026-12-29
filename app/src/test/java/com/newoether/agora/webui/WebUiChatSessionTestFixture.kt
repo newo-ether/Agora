@@ -1,5 +1,6 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.data.ProviderRequestDefaults
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.viewmodel.ConversationStateRegistry
@@ -23,7 +24,7 @@ internal fun webUiChatSessionSettings(): SettingsRepository = mockk<SettingsRepo
     every { modelProviderNames } returns MutableStateFlow(emptyMap())
     every { systemPrompts } returns MutableStateFlow(emptyList())
     every { activeSystemPromptId } returns MutableStateFlow(null)
-    every { customProviders } returns MutableStateFlow(emptyList())
+    every { providers.customProviders } returns MutableStateFlow(emptyList())
     every { conversationSettings } returns MutableStateFlow(emptyMap())
     every { generation.codeExecutionEnabled } returns MutableStateFlow(false)
     every { generation.googleSearchEnabled } returns MutableStateFlow(false)
@@ -33,7 +34,7 @@ internal fun webUiChatSessionSettings(): SettingsRepository = mockk<SettingsRepo
     every { generation.thinkingBudgetTokens.state } returns MutableStateFlow(4096)
     every { generation.openAiServiceTierEnabled.state } returns MutableStateFlow(false)
     every { generation.openAiServiceTier.state } returns MutableStateFlow("auto")
-    every { generation.openAiResponsesApiEnabled } returns MutableStateFlow(false)
+    every { providers.defaults } returns MutableStateFlow(ProviderRequestDefaults())
     every { webSearch.webSearchEnabled.state } returns MutableStateFlow(true)
     every { tools.shellEnabled.state } returns MutableStateFlow(true)
     every { tools.sandboxEnabled.state } returns MutableStateFlow(false)

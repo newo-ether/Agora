@@ -123,8 +123,6 @@ class ConnectionDiagnosticsTest {
     fun embeddingProbeUsesExplicitConnectionAndReportsDimension() = runTest {
         val calls = mutableListOf<List<String>>()
         val tester = RemoteEmbeddingConnectionTester(
-            resolveApiKey = { error("explicit key must win") },
-            resolveBaseUrl = { error("explicit URL must win") },
             computeEmbedding = { text, key, model, url ->
                 calls += listOf(text, key, model, url)
                 floatArrayOf(1f, 2f, 3f)
@@ -142,13 +140,11 @@ class ConnectionDiagnosticsTest {
     }
 
     @Test
-    fun embeddingProbeUsesFallbacksAndPreservesFailureMessages() = runTest {
+    fun embeddingProbePreservesKeylessEndpointsAndFailureMessages() = runTest {
         var result: FloatArray? = null
         var failure: Exception? = null
         val calls = mutableListOf<Pair<String, String>>()
         val tester = RemoteEmbeddingConnectionTester(
-            resolveApiKey = { "fallback-key" },
-            resolveBaseUrl = { "fallback-url" },
             computeEmbedding = { _, key, _, url ->
                 calls += key to url
                 failure?.let { throw it }
@@ -159,17 +155,17 @@ class ConnectionDiagnosticsTest {
 
         assertEquals(
             "Request failed. Check API key, URL, and model name.",
-            tester.test("model", "", ""),
+            tester.test("model", "http://localhost:11434/v1", ""),
         )
         failure = IllegalStateException("network")
-        assertEquals("network", tester.test("model", "", ""))
+        assertEquals("network", tester.test("model", "http://localhost:11434/v1", ""))
         failure = Exception()
-        assertEquals("Error", tester.test("model", "", ""))
+        assertEquals("Error", tester.test("model", "http://localhost:11434/v1", ""))
         assertEquals(
             listOf(
-                "fallback-key" to "fallback-url",
-                "fallback-key" to "fallback-url",
-                "fallback-key" to "fallback-url",
+                "" to "http://localhost:11434/v1",
+                "" to "http://localhost:11434/v1",
+                "" to "http://localhost:11434/v1",
             ),
             calls,
         )

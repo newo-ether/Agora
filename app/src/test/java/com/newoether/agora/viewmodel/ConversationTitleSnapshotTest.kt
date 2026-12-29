@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.ProviderRequestDefaults
 import com.newoether.agora.api.GenerationError
 import com.newoether.agora.api.LlmProvider
 import com.newoether.agora.api.ProviderConfig
@@ -344,12 +345,11 @@ class ConversationTitleSnapshotTest {
             coEvery { registry.capture() } returns directory
             every { directory.activeKey(any()) } returns ""
             every { directory.userCaFor(any()) } returns null
-            every { directory.customProviders } answers { settings.customProviders.value }
+            every { directory.customProviders } answers { settings.providers.customProviders.value }
             every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
             every { settings.titles.titleGenerationPrompt.state } returns MutableStateFlow("Title prompt")
-            every { settings.anthropicCacheEnabled } returns MutableStateFlow(false)
-            every { settings.anthropicCacheTtl } returns MutableStateFlow("5m")
-            every { settings.customProviders } returns MutableStateFlow(emptyList())
+            every { directory.defaults } returns ProviderRequestDefaults(promptCache = false, cacheTtl = "5m")
+            every { settings.providers.customProviders } returns MutableStateFlow(emptyList())
             every { directory.providerForModel(any()) } returns "Fake"
             every { directory.canonicalModelId(any()) } answers { firstArg() }
             every { directory.isConfigured(any()) } returns true

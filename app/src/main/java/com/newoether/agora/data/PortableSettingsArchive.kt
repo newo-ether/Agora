@@ -43,6 +43,7 @@ internal object PortableSettingsArchive {
     suspend fun toJsonObject(
         sm: SettingsManager,
         customFontIncluded: Boolean,
+        embeddingModels: List<EmbeddingModelConfig>? = null,
     ): JsonObject = buildJsonObject {
         put("selectedModel", JsonPrimitive(sm.modelPreferenceStore.selectedModel.first()))
         putEncoded("customModels", sm.modelPreferenceStore.customModels.first())
@@ -88,7 +89,7 @@ internal object PortableSettingsArchive {
         put("modelSearchMethod", JsonPrimitive(sm.search.modelSearchMethod.first()))
         put("manualSearchMethod", JsonPrimitive(sm.search.manualSearchMethod.first()))
 
-        val remoteEmbeddingModels = sm.search.embeddingModels.first()
+        val remoteEmbeddingModels = (embeddingModels ?: sm.search.embeddingModels.first())
             .mapNotNull(EmbeddingModelConfig::asPortableRemoteConfig)
         putEncoded("remoteEmbeddingModels", remoteEmbeddingModels)
         val activeEmbeddingId = sm.search.activeEmbeddingModelId.first()
@@ -363,32 +364,29 @@ internal object PortableSettingsArchive {
         obj.string("modelSearchMethod")?.let { sm.search.saveModelSearchMethod(it) }
         obj.string("manualSearchMethod")?.let { sm.search.saveManualSearchMethod(it) }
 
-        val remoteModelsElement = obj["remoteEmbeddingModels"] ?: obj["embeddingModels"]
+        val importedModels = archiveEmbeddingModels(obj)
         val hasActiveReference = obj.containsKey("activeRemoteEmbeddingModelId") ||
             obj.containsKey("activeEmbeddingModelId")
-        if (remoteModelsElement != null || replace || hasActiveReference) {
-            val importedRemote = remoteModelsElement
-                ?.let { runCatching { json.decodeFromJsonElement<List<EmbeddingModelConfig>>(it) }.getOrNull() }
-                .orEmpty()
-                .mapNotNull(EmbeddingModelConfig::asPortableRemoteConfig)
-            val previousById = previousEmbeddingModels.associateBy { it.id }
-            val restoredRemote = importedRemote.map { imported ->
-                val legacyKey = if (allowLegacySecrets) {
-                    runCatching {
-                        json.decodeFromJsonElement<List<EmbeddingModelConfig>>(remoteModelsElement!!)
-                            .firstOrNull { it.id == imported.id }
-                            ?.remoteApiKey
-                    }.getOrNull().orEmpty()
-                } else {
-                    ""
+        if (importedModels != null || replace || hasActiveReference) {
+            val previousById = previousEmbeddingModels.uniqueRemoteModels()
+            val importedById = importedModels.orEmpty().uniqueRemoteModels()
+            var conflicts = 0
+            val restoredRemote = importedModels.orEmpty().mapNotNull { raw ->
+                val imported = raw.asPortableRemoteConfig() ?: return@mapNotNull null
+                val previous = previousById[raw.id]
+                val key = when {
+                    importedById[raw.id] == null -> ""
+                    allowLegacySecrets && raw.remoteApiKey.isNotBlank() -> raw.remoteApiKey
+                    previous == null || previous.remoteApiKey.isBlank() -> ""
+                    previous.credentialEndpoint() == imported.credentialEndpoint() -> previous.remoteApiKey
+                    else -> {
+                        conflicts++
+                        ""
+                    }
                 }
-                imported.copy(
-                    remoteApiKey = legacyKey.ifBlank {
-                        previousById[imported.id]?.remoteApiKey.orEmpty()
-                    },
-                    localFilePath = "",
-                )
+                imported.copy(remoteApiKey = key)
             }
+            if (conflicts > 0) warnings += "ignored $conflicts embedding credential(s) after endpoint changes"
             val existingLocal = previousEmbeddingModels.filter { it.type == EmbeddingModelType.LOCAL }
             val finalRemote = if (replace) {
                 restoredRemote

@@ -50,7 +50,6 @@ class GenerationRequestBuilderPreviewTest {
         val settings = fixture.settings
         val embedding = EmbeddingModelConfig("id", "embedding", EmbeddingModelType.REMOTE, remoteApiKey = "embedded-key")
         every { fixture.ragManager.activeEmbeddingModel } returns MutableStateFlow(embedding)
-        every { fixture.ragManager.resolveEmbeddingApiKey() } returns "resolved-key"
         every { settings.webSearchApiKeys } returns MutableStateFlow(mapOf("duckduckgo" to "web-key"))
         every { settings.webSearch.webSearchBaseUrl.state } returns MutableStateFlow("https://search.test/?key=web")
         every { settings.images.imageGenEnabled.state } returns MutableStateFlow(true)
@@ -60,6 +59,7 @@ class GenerationRequestBuilderPreviewTest {
         every { settings.images.imageTranscriptionModel.state } returns MutableStateFlow(fixture.modelId)
         every { fixture.directory.getEffectiveBaseUrl(any()) } returns "https://model.test/?key=model"
 
+        val providerSettings = settings.providers
         val preview = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
         assertTrue(preview.imageTranscriptionEnabled)
         assertEquals("", preview.config.apiKey)
@@ -68,7 +68,6 @@ class GenerationRequestBuilderPreviewTest {
         assertEquals("", preview.context.web.apiKey)
         assertEquals("", preview.context.web.webSearchBaseUrl)
         assertNull(preview.context.history.semantic.activeEmbeddingConfig)
-        assertEquals("", preview.context.history.semantic.embeddingApiKey)
         val image = requireNotNull(preview.context.image)
         assertEquals("", image.imageGenApiKey)
         assertEquals("", image.imageGenBaseUrl)
@@ -77,9 +76,10 @@ class GenerationRequestBuilderPreviewTest {
         verify(exactly = 0) {
             fixture.directory.activeKey(any())
             fixture.directory.getEffectiveBaseUrl(any())
-            fixture.ragManager.resolveEmbeddingApiKey()
+            fixture.ragManager.activeEmbeddingModel
             settings.webSearchApiKeys
-            settings.providerCertificates
+            providerSettings.certificates
+            providerSettings.connections
         }
 
         val run = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
@@ -88,6 +88,6 @@ class GenerationRequestBuilderPreviewTest {
         assertEquals("key", run.context.image?.imageGenApiKey)
         assertEquals("web-key", run.context.web.apiKey)
         assertEquals(embedding, run.context.history.semantic.activeEmbeddingConfig)
-        assertEquals("resolved-key", run.context.history.semantic.embeddingApiKey)
+        assertEquals("embedded-key", run.context.history.semantic.activeEmbeddingConfig?.remoteApiKey)
     }
 }

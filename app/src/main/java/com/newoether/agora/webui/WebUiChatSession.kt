@@ -150,7 +150,7 @@ internal class WebUiChatSession(
     private val newChatSystemPromptId = MutableStateFlow<String?>(null)
     private val validModels = settings.validChatModels(scope)
     private val modelLabels = combine(
-        validModels, settings.modelAliases, settings.customProviders, settings.modelProviderNames,
+        validModels, settings.modelAliases, settings.providers.customProviders, settings.modelProviderNames,
     ) { valid, aliases, providers, showProvider ->
         valid.orEmpty().sortedWith(compareBy(
             { providerDisplayName(ModelId.parse(it).providerName, providers).lowercase() },
@@ -171,16 +171,16 @@ internal class WebUiChatSession(
     private val controlChanges = combine(listOf(
         settings.conversationSettings, newChatSettings, settings.generation.codeExecutionEnabled, settings.generation.googleSearchEnabled,
         settings.generation.thinkingEnabled.state, settings.generation.thinkingLevel.state, settings.generation.thinkingBudgetEnabled.state, settings.generation.thinkingBudgetTokens.state,
-        settings.generation.openAiServiceTierEnabled.state, settings.generation.openAiServiceTier.state, settings.generation.openAiResponsesApiEnabled,
+        settings.generation.openAiServiceTierEnabled.state, settings.generation.openAiServiceTier.state, settings.providers.defaults,
         settings.webSearch.webSearchEnabled.state, settings.tools.shellEnabled.state, settings.localLowContextModeEnabled, settings.generation.maxContextWindow.state,
-        settings.customProviders, settings.tools.sandboxEnabled.state, settings.modelContextWindows, settings.localChatModels,
+        settings.providers.customProviders, settings.tools.sandboxEnabled.state, settings.modelContextWindows, settings.localChatModels,
         settings.generation.defaultTemperature.state, settings.generation.defaultMaxTokens.state, settings.generation.defaultTopP.state,
         settings.generation.defaultFrequencyPenalty.state, settings.generation.defaultPresencePenalty.state,
         settings.compaction.contextCompactModel.state, settings.compaction.contextCompactPrompt.state, settings.compaction.contextCompactRetainCount.state,
         settings.systemPrompts, settings.activeSystemPromptId,
     )) { Unit }
     private fun selectedProvider(model: String) =
-        providerDisplayName(ModelId.parse(model).providerName, settings.customProviders.value)
+        providerDisplayName(ModelId.parse(model).providerName, settings.providers.customProviders.value)
     private fun effectiveControls(id: String?, model: String = activeModel()) =
         webComposerControls(settings, id, newChatSettings.value, selectedProvider(model), model)
 
@@ -471,7 +471,7 @@ internal class WebUiChatSession(
             val model = activeModel()
             val current = effectiveControls(target.value.conversationId, model)
             if (command.modelId != null && command.modelId != model) return@withLock
-            val capability = thinkingCapabilityForSelectedModel(model, settings.customProviders.value, current.openAiServiceTierState.available)
+            val capability = thinkingCapabilityForSelectedModel(model, settings.providers.customProviders.value, current.openAiServiceTierState.available)
             val thinking = ThinkingResolution.resolve(capability, current.thinkingEnabled, current.thinkingLevel,
                 current.thinkingBudgetEnabled, current.thinkingBudgetTokens)
             val modelId = ModelId.parse(model)

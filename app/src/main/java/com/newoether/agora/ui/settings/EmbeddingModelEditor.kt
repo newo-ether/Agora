@@ -15,7 +15,7 @@ import com.newoether.agora.ui.icons.LocalModelIcon
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Api
-import androidx.compose.material.icons.rounded.Label
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Tune
@@ -56,6 +56,7 @@ import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.EmbeddingCacheRowSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** A preset (provider name, base URL, known model ids) for the remote embedding editor. */
 internal data class EmbeddingProviderPreset(
@@ -120,7 +121,9 @@ private data class EmbeddingDraft(
     val apiKey: String,
     val localFilePath: String,
     val localFileName: String,
-)
+) {
+    override fun toString() = "EmbeddingDraft(redacted)"
+}
 
 private fun initialDraft(initial: EmbeddingModelConfig, isNew: Boolean, preset: EmbeddingProviderPreset) =
     EmbeddingDraft(
@@ -169,8 +172,9 @@ internal fun EmbeddingModelEditor(
     }
 
     val preset = presets[draft.providerIndex]
-    val savedKey = remember(draft.providerIndex) {
-        if (isNew && preset.needsKey && !preset.custom) {
+    var keyRevision by remember(initial.id) { mutableStateOf(0) }
+    val savedKey = remember(initial.id, draft.providerIndex, keyRevision) {
+        if (isRemote && isNew && preset.needsKey && !preset.custom) {
             viewModel.ragManager.resolveEmbeddingKeyForProviderExact(preset.name)
         } else {
             null
@@ -179,8 +183,13 @@ internal fun EmbeddingModelEditor(
     val usingSavedKey = savedKey != null && draft.useSavedKey
     val effectiveKey = when {
         !preset.needsKey && isNew -> ""
-        usingSavedKey -> savedKey!!.key
+        usingSavedKey -> savedKey.key
         else -> draft.apiKey.trim()
+    }
+    val effectiveUrl = when {
+        !isNew -> initial.remoteBaseUrl.ifBlank { ProviderDefaults.OPENAI_BASE_URL }
+        usingSavedKey -> checkNotNull(savedKey.baseUrl)
+        else -> draft.baseUrl.trim()
     }
     val defaultName = if (isRemote) draft.modelName.trim() else draft.localFileName.removeSuffix(".gguf")
     val canSave = !isTesting && !isImporting && when {
@@ -202,7 +211,7 @@ internal fun EmbeddingModelEditor(
         if (!isNew) {
             val keyChanged = isRemote && effectiveKey != initial.remoteApiKey
             if (!keyChanged) {
-                viewModel.ragManager.updateEmbeddingModel(initial.id, finalName, batch)
+                viewModel.ragManager.updateEmbeddingModel(initial, finalName, batch)
                 leave()
                 return
             }
@@ -221,7 +230,16 @@ internal fun EmbeddingModelEditor(
         }
         // Remote add, or a key change on an existing model: only persist a working connection.
         val model = if (isNew) draft.modelName.trim() else initial.remoteModelName
-        val url = if (isNew) draft.baseUrl.trim() else initial.remoteBaseUrl
+        val url = effectiveUrl
+        fun staleKey(): Boolean {
+            if (!usingSavedKey || savedKey == viewModel.ragManager.resolveEmbeddingKeyForProviderExact(preset.name)) {
+                return false
+            }
+            keyRevision++
+            viewModel.emitSnackbar(resources.getString(R.string.embedding_test_failed, resources.getString(R.string.embedding_api_key)))
+            return true
+        }
+        if (staleKey()) return
         isTesting = true
         lifecycle.testConnection(
             scope = scope,
@@ -229,6 +247,7 @@ internal fun EmbeddingModelEditor(
         ) { result ->
             if (lifecycle.closed) return@testConnection
             isTesting = false
+            if (staleKey()) return@testConnection
             if (result == null || !result.startsWith("OK")) {
                 viewModel.emitSnackbar(resources.getString(R.string.embedding_test_failed, result ?: "Failed"))
                 return@testConnection
@@ -245,7 +264,7 @@ internal fun EmbeddingModelEditor(
                     ),
                 )
             } else {
-                viewModel.ragManager.updateEmbeddingModel(initial.id, finalName, batch, effectiveKey)
+                viewModel.ragManager.updateEmbeddingModel(initial, finalName, batch, effectiveKey)
             }
             leave()
         }
@@ -371,10 +390,10 @@ internal fun EmbeddingModelEditor(
                                 )
                             }
                         }
-                        if (!isNew || preset.editableUrl) {
+                        if (!isNew || preset.editableUrl || usingSavedKey && effectiveUrl != preset.baseUrl) {
                             add {
                                 SettingsIconContent(icon = Icons.Rounded.Link) {
-                                    if (isNew) {
+                                    if (isNew && preset.editableUrl) {
                                         McpLabeledField(
                                             label = stringResource(R.string.embedding_base_url_label),
                                             value = draft.baseUrl,
@@ -385,7 +404,8 @@ internal fun EmbeddingModelEditor(
                                     } else {
                                         ReadOnlyField(
                                             stringResource(R.string.embedding_base_url_label),
-                                            initial.remoteBaseUrl.ifBlank { "-" },
+                                            if (isNew) effectiveUrl.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}:${it.port}" }
+                                                ?: "-" else initial.remoteBaseUrl.ifBlank { "-" },
                                         )
                                     }
                                 }
@@ -396,7 +416,7 @@ internal fun EmbeddingModelEditor(
                                 add {
                                     SettingsItem(
                                         headlineContent = {
-                                            Text(stringResource(R.string.embedding_use_saved_key, savedKey.provider))
+                                            Text(stringResource(R.string.embedding_use_saved_key, savedKey.name))
                                         },
                                         supportingContent = {
                                             Text(stringResource(R.string.embedding_use_saved_key_desc))
@@ -479,7 +499,7 @@ internal fun EmbeddingModelEditor(
                 title = stringResource(R.string.embedding_general),
                 items = listOf(
                     {
-                        SettingsIconContent(icon = Icons.Rounded.Label) {
+                        SettingsIconContent(icon = Icons.AutoMirrored.Rounded.Label) {
                             McpLabeledField(
                                 label = stringResource(R.string.model_name_label),
                                 value = draft.name,

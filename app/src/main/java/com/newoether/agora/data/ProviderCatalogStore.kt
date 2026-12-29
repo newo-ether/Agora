@@ -33,6 +33,12 @@ internal data class ProviderEndpoint(
     override fun toString() = "ProviderEndpoint(redacted)"
 }
 
+internal data class ProviderRequestDefaults(
+    val responsesApi: Boolean = false,
+    val promptCache: Boolean = true,
+    val cacheTtl: String = "1h",
+)
+
 /** A single persisted revision. The registry never pairs a new URL with an older active key. */
 internal data class ProviderConnections(
     val custom: List<CustomProviderConfig>,
@@ -42,7 +48,15 @@ internal data class ProviderConnections(
     val resolutions: Map<String, CustomEndpointResolution>,
     val listed: List<String>,
     val available: Map<String, List<String>> = emptyMap(),
+    val defaults: ProviderRequestDefaults = ProviderRequestDefaults(),
+    val readable: Boolean = true,
 ) {
+    companion object {
+        val Unavailable = ProviderConnections(
+            emptyList(), emptyMap(), ProviderCredentials(), emptyMap(), emptyMap(), emptyList(), readable = false,
+        )
+    }
+
     fun endpoint(name: String) = ProviderEndpoint(
         name, custom.singleOrNull { it.name == name }, urls[name]?.takeIf(String::isNotBlank),
         credentials.activeIds[name], credentials.activeKey(name).orEmpty(), approvals[name], name in listed,
@@ -51,46 +65,51 @@ internal data class ProviderConnections(
     override fun toString() = "ProviderConnections(redacted)"
 }
 
+internal fun Preferences.providerConnections(json: Json, strict: Boolean): ProviderConnections {
+    // An unreadable credential file cannot be treated as an intentional sign-out.
+    // A damaged URL table must never redirect an existing key to a default endpoint.
+    fun <T> decode(fallback: T, read: () -> T): T = try {
+        read()
+    } catch (error: IllegalArgumentException) {
+        if (strict) throw error
+        fallback
+    }
+    val custom = CustomProviderNamePolicy.sanitize(
+        decode(emptyList<CustomProviderConfig>()) { json.decodeFromString(this[CUSTOM_PROVIDERS_JSON] ?: "[]") },
+    ).accepted
+    val urls = json.decodeFromString<Map<String, String>>(this[PROVIDER_BASE_URLS] ?: "{}")
+    val credentials = decode(ProviderCredentials()) {
+        ProviderCredentials(
+            json.decodeFromString(SecretCrypto.decrypt(this[API_KEYS_JSON] ?: "[]")),
+            json.decodeFromString(this[ACTIVE_API_KEY_IDS_JSON] ?: "{}"),
+        )
+    }
+    val order = storedProviderList(json)
+    val legacy = if (order == null) legacyConfiguredBuiltIns(credentials.keys.mapTo(hashSetOf()) { it.provider }, urls)
+        else emptySet()
+    return ProviderConnections(
+        custom, urls, credentials, effectiveApprovals(),
+        decode(emptyMap<String, CustomEndpointResolution>()) {
+            json.decodeFromString(this[CUSTOM_ENDPOINT_RESOLUTIONS_JSON] ?: "{}")
+        },
+        resolveProviderList(order, custom.map { it.name }, legacy),
+        defaults = ProviderRequestDefaults(
+            responsesApi = this[OPENAI_RESPONSES_API_ENABLED] ?: false,
+            promptCache = this[ANTHROPIC_CACHE_ENABLED] ?: true,
+            cacheTtl = if (this[ANTHROPIC_CACHE_TTL] == "5m") "5m" else "1h",
+        ),
+    )
+}
+
 /**
  * Discovery crosses a network suspension. Only the persisted endpoint that was probed may
  * publish its models and effective URL. A user edit always wins over a late network response.
  */
 internal class ProviderCatalogStore(private val data: DataStore<Preferences>, private val json: Json) {
-    private fun Preferences.connections(strict: Boolean): ProviderConnections {
-        // An unreadable credential file cannot be treated as an intentional sign-out.
-        // A damaged URL table must never redirect an existing key to a default endpoint.
-        fun <T> decode(fallback: T, read: () -> T): T = try {
-            read()
-        } catch (error: IllegalArgumentException) {
-            if (strict) throw error
-            fallback
-        }
-        val custom = CustomProviderNamePolicy.sanitize(
-            decode(emptyList<CustomProviderConfig>()) { json.decodeFromString(this[CUSTOM_PROVIDERS_JSON] ?: "[]") },
-        ).accepted
-        val urls = json.decodeFromString<Map<String, String>>(this[PROVIDER_BASE_URLS] ?: "{}")
-        val credentials = decode(ProviderCredentials()) {
-            ProviderCredentials(
-                json.decodeFromString(SecretCrypto.decrypt(this[API_KEYS_JSON] ?: "[]")),
-                json.decodeFromString(this[ACTIVE_API_KEY_IDS_JSON] ?: "{}"),
-            )
-        }
-        val order = storedProviderList(json)
-        val legacy = if (order == null) legacyConfiguredBuiltIns(credentials.keys.mapTo(hashSetOf()) { it.provider }, urls)
-            else emptySet()
-        return ProviderConnections(
-            custom, urls, credentials, effectiveApprovals(),
-            decode(emptyMap<String, CustomEndpointResolution>()) {
-                json.decodeFromString(this[CUSTOM_ENDPOINT_RESOLUTIONS_JSON] ?: "{}")
-            },
-            resolveProviderList(order, custom.map { it.name }, legacy),
-        )
-    }
-
     suspend fun read(): ProviderConnections = withContext(Dispatchers.Default) {
         val prefs = data.data.first()
         val available = try { prefs.catalog() } catch (_: IllegalArgumentException) { emptyMap() }
-        prefs.connections(strict = false).copy(available = available)
+        prefs.providerConnections(json, strict = false).copy(available = available)
     }
 
     // A damaged endpoint record must not deconfigure a healthy catalog or permanently end
@@ -98,11 +117,12 @@ internal class ProviderCatalogStore(private val data: DataStore<Preferences>, pr
     private val connectionKeys = listOf(
         CUSTOM_PROVIDERS_JSON, PROVIDER_BASE_URLS, API_KEYS_JSON, ACTIVE_API_KEY_IDS_JSON,
         PROVIDER_LIST_JSON, TRUST_USER_CERTIFICATES, CUSTOM_ENDPOINT_RESOLUTIONS_JSON,
+        OPENAI_RESPONSES_API_ENABLED, ANTHROPIC_CACHE_ENABLED, ANTHROPIC_CACHE_TTL,
     )
     val changes = data.data.distinctUntilChanged { old, new ->
         connectionKeys.all { old[it] == new[it] }
     }.map { prefs ->
-        try { prefs.connections(strict = true) } catch (_: IllegalArgumentException) { null }
+        try { prefs.providerConnections(json, strict = true) } catch (_: IllegalArgumentException) { null }
     }
 
     suspend fun publish(
@@ -113,7 +133,7 @@ internal class ProviderCatalogStore(private val data: DataStore<Preferences>, pr
     ): Boolean {
         var applied = false
         data.edit { prefs ->
-            val connections = prefs.connections(strict = true)
+            val connections = prefs.providerConnections(json, strict = true)
             if (connections.endpoint(expected.name) != expected || !stillCurrent()) return@edit
             if (!expected.listed || (expected.custom == null && expected.name !in BUILT_IN_REMOTE_PROVIDERS)) return@edit
             if (resolution != null) {
@@ -136,7 +156,7 @@ internal class ProviderCatalogStore(private val data: DataStore<Preferences>, pr
     /** Persist only a digest of public metadata and an opaque local revision, never a key digest. */
     suspend fun plan(): ModelDiscoveryPlan = withContext(Dispatchers.Default) {
         val prefs = data.data.first()
-        val current = prefs.connections(strict = false)
+        val current = prefs.providerConnections(json, strict = false)
         val metadata = current.listed.sorted().map { name ->
             val target = current.endpoint(name)
             listOf(name, target.custom?.id, target.custom?.protocol?.wireValue, target.baseUrl,

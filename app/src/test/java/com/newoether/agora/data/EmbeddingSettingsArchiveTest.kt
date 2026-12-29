@@ -179,4 +179,47 @@ class EmbeddingSettingsArchiveTest {
             directory.deleteRecursively()
         }
     }
+
+    @Test fun sameIdWithADifferentEndpointCannotInheritTheLocalCredential() = runTest {
+        withSettings { manager ->
+            val existing = remote.copy(remoteBaseUrl = "https://gateway.invalid/team-one")
+            for (replace in listOf(false, true)) {
+                for (target in listOf("https://gateway.invalid/team-two", "https://other.invalid/team-one")) {
+                    manager.search.saveEmbeddingModels(listOf(existing))
+                    val changed = existing.copy(remoteBaseUrl = target, remoteApiKey = "untrusted")
+                    val archive = JsonObject(mapOf("remoteEmbeddingModels" to json.encodeToJsonElement(listOf(changed))))
+                    val warnings = PortableSettingsArchive.restoreFromJsonObject(archive, manager, replace, false, null) { it }
+                    assertTrue(warnings.any { "ignored 1 embedding" in it })
+                    assertEquals(changed.copy(remoteApiKey = ""), manager.search.embeddingModels.first().single())
+                }
+            }
+        }
+    }
+
+    @Test fun archiveSecretsBindToTheExportedEndpointWhileKeysOnlyStillUseUniqueRemoteIds() = runTest {
+        withSettings { manager ->
+            val snapshot = listOf(remote.copy(remoteBaseUrl = "https://gateway.invalid/one"))
+            val structural = PortableSettingsArchive.toJsonObject(manager, false, snapshot)
+            val replacement = remote.copy(remoteBaseUrl = "https://gateway.invalid/two", remoteApiKey = "changed")
+            manager.search.saveEmbeddingModels(listOf(replacement))
+            val secrets = NativeBackupSecretsPolicy.capture(manager, snapshot)
+            assertEquals(mapOf(remote.id to "device-secret"), secrets.embeddingApiKeys)
+            val archived = checkNotNull(archiveEmbeddingModels(structural))
+            val warnings = NativeBackupSecretsPolicy.restore(secrets, manager, false, archived)
+            assertTrue(warnings.any { "ignored 1 embedding" in it })
+            assertEquals(replacement, manager.search.embeddingModels.first().single())
+
+            NativeBackupSecretsPolicy.restore(secrets, manager, false)
+            assertEquals("device-secret", manager.search.embeddingModels.first().single().remoteApiKey)
+            manager.search.saveEmbeddingModels(listOf(snapshot.single().copy(remoteApiKey = "", remoteBaseUrl = "https://gateway.invalid/one/")))
+            NativeBackupSecretsPolicy.restore(secrets, manager, false, archived)
+            assertEquals("device-secret", manager.search.embeddingModels.first().single().remoteApiKey)
+
+            manager.search.saveEmbeddingModels(listOf(replacement, local.copy(id = replacement.id)))
+            assertTrue(NativeBackupSecretsPolicy.capture(manager).embeddingApiKeys.isEmpty())
+            val ambiguous = NativeBackupSecretsPolicy.restore(secrets, manager, false)
+            assertTrue(ambiguous.any { "ignored 1 embedding" in it })
+            assertEquals("changed", manager.search.embeddingModels.first().first().remoteApiKey)
+        }
+    }
 }

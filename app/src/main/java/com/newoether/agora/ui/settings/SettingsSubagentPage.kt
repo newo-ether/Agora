@@ -70,7 +70,7 @@ fun SettingsSubagentPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val capsuleDisplayMode by viewModel.settings.appearance.subagentCapsuleDisplayMode.state.collectAsState()
     val enabledModels by viewModel.settings.enabledModels.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
-    val customProviders by viewModel.settings.customProviders.collectAsState()
+    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
 
     SettingsSubagentContent(
         subagentToolsEnabled = subagentToolsEnabled,

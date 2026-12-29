@@ -81,6 +81,9 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.newoether.agora.R
 import com.newoether.agora.data.ProviderEditorCommitResult
+import com.newoether.agora.data.WelcomeProvider
+import com.newoether.agora.data.WelcomeSave
+import com.newoether.agora.data.welcome
 import com.newoether.agora.data.CustomEndpointProtocol
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.LocalChatModelConfig
@@ -128,9 +131,11 @@ fun WelcomeScreen(
     val motionPolicy = LocalAgoraMotionPolicy.current
 
     // ── Onboarding state ──
-    val customProviders by viewModel.settings.customProviders.collectAsState()
+    val connections by viewModel.settings.providers.connections.collectAsState()
+    val customProviders = connections.custom
     val allProviders = (onboardingProviders + customProviders.map { it.name } + "Custom").distinct()
-    var selectedProvider by remember { mutableStateOf<String?>(null) }
+    var selection by remember { mutableStateOf<WelcomeProvider?>(null) }
+    val selectedProvider = selection?.name
     val container = remember { (context.applicationContext as com.newoether.agora.AgoraApplication).requireContainer() }
     val accountProviders = remember {
         listOf(Constants.PROVIDER_CHATGPT, Constants.PROVIDER_DEEPSEEK_ACCOUNT, Constants.PROVIDER_OPENCODE_ACCOUNT)
@@ -153,32 +158,21 @@ fun WelcomeScreen(
     val availableModels by viewModel.settings.availableModels.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val localChatModels by viewModel.settings.localChatModels.collectAsState()
-    val credentials by viewModel.settings.credentials.collectAsState()
-    val existingApiKeys = credentials.keys
-    val existingProviderUrls by viewModel.settings.providerBaseUrls.collectAsState()
+    val existingApiKeys = connections.credentials.keys
+    val existingProviderUrls = connections.urls
 
-    // Pre-fill API key / URL when switching to a configured provider
-    LaunchedEffect(selectedProvider, customProviders) {
-        val p = selectedProvider ?: return@LaunchedEffect
-        customProtocol = customProviders
-            .firstOrNull { it.name == p }
-            ?.protocol
-            ?: CustomEndpointProtocol.OPENAI
-        when {
-            p == Constants.PROVIDER_OLLAMA -> {
-                val url = existingProviderUrls[Constants.PROVIDER_OLLAMA]
-                if (!url.isNullOrBlank()) apiKeyText = url
-            }
-            p == Constants.PROVIDER_LOCAL -> { /* no pre-fill */ }
-            p != "Custom" && p !in onboardingProviders -> {
-                // Existing custom provider: pre-fill both its URL and key.
-                existingProviderUrls[p]?.takeIf { it.isNotBlank() }?.let { baseUrlText = it }
-                existingApiKeys.find { it.provider == p }?.key?.takeIf { it.isNotBlank() }?.let { apiKeyText = it }
-            }
-            else -> {
-                val key = existingApiKeys.find { it.provider == p }?.key
-                if (!key.isNullOrBlank()) apiKeyText = key
-            }
+    // Bind the form to the selected revision. No later observer emission may repopulate it.
+    fun selectProvider(name: String) {
+        val chosen = connections.welcome(name)
+        selection = chosen
+        apiKeyVisible = false
+        selectedModelId = null
+        customProtocol = chosen.custom?.protocol ?: CustomEndpointProtocol.OPENAI
+        baseUrlText = if (name !in onboardingProviders) chosen.url.orEmpty() else ""
+        apiKeyText = when (name) {
+            Constants.PROVIDER_OLLAMA -> chosen.url.orEmpty()
+            Constants.PROVIDER_LOCAL, in accountProviders -> ""
+            else -> chosen.entry?.key.orEmpty()
         }
     }
 
@@ -304,23 +298,23 @@ fun WelcomeScreen(
     val contentAlpha by animateFloatAsState(if (showContent) 1f else 0f, tween(600))
 
     val saveFailed = stringResource(R.string.provider_save_failed)
-    var credentialSave by remember { mutableStateOf<Deferred<ProviderEditorCommitResult>?>(null) }
-    val saveProviderCredentials: () -> Deferred<ProviderEditorCommitResult>? = save@{
-        val name = selectedProvider ?: return@save null
+    var credentialSave by remember { mutableStateOf<Deferred<WelcomeSave>?>(null) }
+    val saveProviderCredentials: () -> Deferred<WelcomeSave>? = save@{
+        val expected = selection ?: return@save null
+        val name = expected.name
         val key = apiKeyText.takeIf { it.isNotBlank() }
         val url = baseUrlText.takeIf { it.isNotBlank() }
         val editor = viewModel.customModelConfiguration
         when {
             name == Constants.PROVIDER_LOCAL -> null // handled by GGUF import
             name in accountProviders -> if (name in configuredAccounts) {
-                editor.configureFromWelcome(name, null, null, null, null)
+                editor.configureFromWelcome(expected, null, null, null)
             } else null
-            name == Constants.PROVIDER_OLLAMA -> key?.let { editor.configureFromWelcome(name, it, null, null, null) }
+            name == Constants.PROVIDER_OLLAMA -> key?.let { editor.configureFromWelcome(expected, it, null, null) }
             isCustomProvider -> if (url == null && key == null) null else {
-                val expected = customProviders.firstOrNull { it.name == name }
-                editor.configureFromWelcome(name, url, key, customProtocol, expected)
+                editor.configureFromWelcome(expected, url, key, customProtocol)
             }
-            else -> key?.let { editor.configureFromWelcome(name, null, it, null, null) }
+            else -> key?.let { editor.configureFromWelcome(expected, null, it, null) }
         }
     }
 
@@ -331,8 +325,16 @@ fun WelcomeScreen(
     LaunchedEffect(pagerState.currentPage) {
         // Save provider credentials when leaving the API Key page (swipe or button).
         if (prevPage == PAGE_API_KEY) {
+            val before = selection
             credentialSave = saveProviderCredentials()?.also { save ->
-                scope.launch { if (save.await() != ProviderEditorCommitResult.SAVED) viewModel.emitSnackbar(saveFailed) }
+                scope.launch {
+                    val outcome = save.await()
+                    if (outcome.result != ProviderEditorCommitResult.SAVED) {
+                        viewModel.emitSnackbar(saveFailed)
+                    } else if (selection === before && outcome.saved != null) {
+                        selection = outcome.saved
+                    }
+                }
             }
         }
         prevPage = pagerState.currentPage
@@ -354,7 +356,7 @@ fun WelcomeScreen(
             fetchJob = scope.launch {
                 try {
                     kotlinx.coroutines.delay(300) // debounce swipe-through
-                    if (save == null || save.await() == ProviderEditorCommitResult.SAVED) {
+                    if (save == null || save.await().result == ProviderEditorCommitResult.SAVED) {
                         viewModel.fetchModelsForProvider(name)
                     }
                 } catch (cancelled: CancellationException) {
@@ -425,7 +427,7 @@ fun WelcomeScreen(
                                 PAGE_PROVIDER -> ProviderPage(
                                     providers = allProviders,
                                     selected = selectedProvider,
-                                    onSelect = { selectedProvider = it; apiKeyText = ""; baseUrlText = "" },
+                                    onSelect = ::selectProvider,
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 36.dp).alpha(contentAlpha),
                                     configuredProviders = configuredAccounts + existingApiKeys.map { it.provider }.toSet() + existingProviderUrls.filter { it.value.isNotBlank() }.keys
                                 )
@@ -436,7 +438,7 @@ fun WelcomeScreen(
                                             state = account,
                                             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).alpha(contentAlpha),
                                             onSignIn = {
-                                                viewModel.settings.addBuiltInProvider(providerName)
+                                                viewModel.settings.providers.addBuiltIn(providerName)
                                                 container.launchAccountAction(providerName, signIn = true)
                                             },
                                             onSignOut = { container.launchAccountAction(providerName, signIn = false) },
@@ -523,7 +525,7 @@ fun WelcomeScreen(
                                 index == PAGE_API_KEY && selectedProvider == Constants.PROVIDER_LOCAL -> stringResource(R.string.onboarding_gguf_desc)
                                 index == PAGE_API_KEY && selectedProvider == Constants.PROVIDER_OLLAMA -> stringResource(R.string.onboarding_ollama_desc)
                                 index == PAGE_API_KEY && isCustomProvider -> stringResource(R.string.onboarding_custom_desc)
-                                index == PAGE_API_KEY && selectedProvider != null -> stringResource(R.string.onboarding_api_key_for, selectedProvider!!)
+                                index == PAGE_API_KEY && selectedProvider != null -> stringResource(R.string.onboarding_api_key_for, selectedProvider)
                                 else -> page.description
                             }
                             val isCurrent = pagerState.currentPage == index
@@ -600,7 +602,6 @@ fun WelcomeScreen(
                                 else {
                                     // Credentials are saved by the page-leave effect (covers both
                                     // swipe and this button), so we only advance here.
-                                    if (pagerState.currentPage == PAGE_PROVIDER && selectedProvider != null && selectedProvider != Constants.PROVIDER_LOCAL) apiKeyText = ""
                                     scope.launch {
                                         val targetPage = pagerState.currentPage + 1
                                         if (motionPolicy.allowProgrammaticScrollMotion) {

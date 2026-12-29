@@ -38,7 +38,7 @@ class GenerationRequestBuilderImageTest {
         )
         val selected = "${custom.id}:image-model"
         val providers = MutableStateFlow(listOf(custom))
-        every { fixture.settings.customProviders } returns providers
+        every { fixture.settings.providers.customProviders } returns providers
         every { fixture.settings.images.imageGenEnabled.state } returns MutableStateFlow(true)
         every { fixture.settings.images.imageGenModel.state } returns MutableStateFlow<String?>(selected)
         every { fixture.directory.providerForModel(selected) } returns custom.id
@@ -65,7 +65,7 @@ class GenerationRequestBuilderImageTest {
             id = "custom-provider-00000000-0000-4000-8000-000000000003",
         )
         val selected = "${custom.id}:Qwen/Qwen-Image-2.1"
-        every { fixture.settings.customProviders } returns MutableStateFlow(listOf(custom))
+        every { fixture.settings.providers.customProviders } returns MutableStateFlow(listOf(custom))
         every { fixture.settings.images.imageGenEnabled.state } returns MutableStateFlow(true)
         every { fixture.settings.images.imageGenModel.state } returns MutableStateFlow<String?>(selected)
         every { fixture.directory.providerForModel(selected) } returns custom.id

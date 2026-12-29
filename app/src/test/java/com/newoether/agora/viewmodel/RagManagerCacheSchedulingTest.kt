@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.ProviderConnections
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Data
@@ -68,7 +69,7 @@ class RagManagerCacheSchedulingTest {
         every { workManager.getWorkInfosForUniqueWorkFlow(any()) } returns work
         every { settings.search.embeddingModels } returns models
         every { settings.search.activeEmbeddingModelId } returns MutableStateFlow(model.id)
-        every { settings.providerBaseUrls } returns MutableStateFlow(emptyMap())
+        every { settings.providers.connections } returns MutableStateFlow(ProviderConnections.Unavailable)
         coEvery { settings.awaitInitialLoad() } returns Unit
         every { repository.database } returns null
         coEvery { repository.getEmbeddingCacheCounts(any()) } answers {

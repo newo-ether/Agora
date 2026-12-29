@@ -40,6 +40,7 @@ internal class ProviderDirectory(
     val instances = providers.mapValues { (_, provider) ->
         (provider as? OAuthBackedProvider)?.bindLogin() ?: provider
     }
+    val defaults get() = connections.defaults
     val customProviders get() = connections.custom
 
     fun providerForModel(modelId: String): String =

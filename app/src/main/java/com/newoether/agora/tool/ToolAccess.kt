@@ -65,7 +65,7 @@ internal data class HistorySearchAccess(
     val modelSearchMethod: String = "keyword",
     val searchMatchLimit: Int = 10,
     val searchContextWindow: Int = 8,
-    val semantic: SemanticSearchInput = SemanticSearchInput(null, "", 0.5f),
+    val semantic: SemanticSearchInput = SemanticSearchInput(null, 0.5f),
 )
 
 internal data class WebSearchAccess(

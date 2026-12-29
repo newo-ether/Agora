@@ -199,7 +199,7 @@ internal fun ChatDrawerContent(
     val isSwitching by viewModel.isSwitching.collectAsState()
     val generatingConversationIds by viewModel.generatingConversationIds.collectAsState()
     val drawerInteractions by viewModel.drawerInteractions.collectAsState()
-    val customProviders by viewModel.settings.customProviders.collectAsState()
+    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     val search = rememberDrawerSearchState(viewModel)
 
     // What the sheet actually paints: surface raised by its tonal elevation. The header gradient uses

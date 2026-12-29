@@ -73,7 +73,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val enabledModels by viewModel.settings.enabledModels.collectAsState()
     val availableModels by viewModel.settings.availableModels.collectAsState()
     val customModels by viewModel.settings.customModels.collectAsState()
-    val customProviders by viewModel.settings.customProviders.collectAsState()
+    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val modelContexts by viewModel.settings.modelContextWindows.collectAsState()
     val globalContext by viewModel.settings.generation.maxContextWindow.state.collectAsState()
@@ -95,7 +95,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val modelBlockHeights = remember { mutableStateMapOf<String, Float>() }
 
     val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
-    val providerList by viewModel.settings.providerList.collectAsState()
+    val providerList by viewModel.settings.providers.providerList.collectAsState()
     // Groups and choices follow the user's Provider list order; removed built-ins are hidden.
     val providerChoices = providerList
     val manualProviderOrder = remember(customProviders, providerList) {
@@ -527,7 +527,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             normalizedProvider.isNotEmpty() &&
             normalizedModelId.isNotEmpty()
         ) {
-            ModelId(viewModel.settings.stableProviderReference(normalizedProvider), normalizedModelId).prefixed
+            ModelId(viewModel.settings.providers.stableReference(normalizedProvider), normalizedModelId).prefixed
         } else {
             ""
         }

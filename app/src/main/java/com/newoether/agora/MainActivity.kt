@@ -452,7 +452,7 @@ fun MainNavigation(
         snackbarVersionState = snackbarVersionState,
     )
 
-    val customProviders by viewModel.settings.customProviders.collectAsState()
+    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
 
     // Sandbox outcomes are buffered by their manager and consumed in production order, but display
     // is interrupting: a newer outcome dismisses the one on screen instead of waiting it out.

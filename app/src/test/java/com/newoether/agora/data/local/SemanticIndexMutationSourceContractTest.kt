@@ -297,7 +297,7 @@ class SemanticIndexMutationSourceContractTest {
         )
         val incremental = rag.section(
             "fun indexMessageForRag(",
-            "fun resolveEmbeddingApiKey(): String? {",
+            "internal fun resolveEmbeddingKeyForProviderExact(",
         )
         assertTrue(incremental.contains("scheduleCacheWork(modelId)"))
         assertFalse(incremental.contains("computeEmbedding"))

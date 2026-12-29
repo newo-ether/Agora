@@ -107,7 +107,7 @@ fun SettingsUsagePage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val refreshing by viewModel.dataControl.usageRefreshing.collectAsState()
     val revision by UsageRecorder.revision.collectAsState()
     val aliases by viewModel.settings.modelAliases.collectAsState()
-    val customProviders by viewModel.settings.customProviders.collectAsState()
+    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
 
     var metric by rememberSaveable { mutableStateOf(UsageMetric.TOKENS) }
     var period by rememberSaveable { mutableStateOf(UsagePeriod.WEEK) }

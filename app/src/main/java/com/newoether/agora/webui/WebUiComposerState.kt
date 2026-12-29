@@ -58,7 +58,7 @@ internal fun webComposerControls(
         openAiServiceTierEnabled = settings.generation.openAiServiceTierEnabled.state.value, openAiServiceTier = settings.generation.openAiServiceTier.state.value,
     ),
     provider,
-    settings.generation.openAiResponsesApiEnabled.value, settings.customProviders.value,
+    settings.providers.defaults.value.responsesApi, settings.providers.customProviders.value,
     selectedModel = model,
 )
 

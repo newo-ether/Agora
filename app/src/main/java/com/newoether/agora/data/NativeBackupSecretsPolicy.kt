@@ -3,7 +3,10 @@ package com.newoether.agora.data
 import kotlinx.coroutines.flow.first
 
 internal object NativeBackupSecretsPolicy {
-    suspend fun capture(sm: SettingsManager): NativeBackupSecrets {
+    suspend fun capture(
+        sm: SettingsManager,
+        embeddingModels: List<EmbeddingModelConfig>? = null,
+    ): NativeBackupSecrets {
         val shellSecrets = sm.shellDeviceStore.shellDevices.first()
             .mapNotNull { device ->
                 ShellDeviceSecrets(
@@ -18,9 +21,9 @@ internal object NativeBackupSecretsPolicy {
                     ?.let { device.id to it }
             }
             .toMap()
-        val embeddingSecrets = sm.search.embeddingModels.first()
-            .filter { it.type == EmbeddingModelType.REMOTE && it.remoteApiKey.isNotBlank() }
-            .associate { it.id to it.remoteApiKey }
+        val embeddingSecrets = (embeddingModels ?: sm.search.embeddingModels.first()).uniqueRemoteModels()
+            .filterValues { it.remoteApiKey.isNotBlank() }
+            .mapValues { it.value.remoteApiKey }
         val mcpSecrets = sm.mcp.mcpServers.first()
             .filter { it.headers.isNotEmpty() }
             .associate { it.id to it.headers }
@@ -41,6 +44,7 @@ internal object NativeBackupSecretsPolicy {
         data: NativeBackupSecrets,
         sm: SettingsManager,
         replace: Boolean,
+        archiveModels: List<EmbeddingModelConfig>? = null,
     ): List<String> {
         val warnings = mutableListOf<String>()
 
@@ -128,18 +132,22 @@ internal object NativeBackupSecretsPolicy {
         sm.shellDeviceStore.saveShellDevices(restoredShell)
 
         val embeddingModels = sm.search.embeddingModels.first()
-        val embeddingIds = embeddingModels.mapTo(mutableSetOf()) { it.id }
-        val orphanEmbeddingSecrets = data.embeddingApiKeys.keys.count { it !in embeddingIds }
-        if (orphanEmbeddingSecrets > 0) {
-            warnings +=
-                "ignored $orphanEmbeddingSecrets embedding credential record(s) without a matching model"
+        val current = embeddingModels.uniqueRemoteModels()
+        val archived = archiveModels?.uniqueRemoteModels()
+        val accepted = data.embeddingApiKeys.filterKeys { id ->
+            val model = current[id] ?: return@filterKeys false
+            archived == null || archived[id]?.credentialEndpoint() == model.credentialEndpoint()
+        }
+        val ignored = data.embeddingApiKeys.size - accepted.size
+        if (ignored > 0) {
+            warnings += "ignored $ignored embedding credential record(s) without a matching model and endpoint"
         }
         sm.search.saveEmbeddingModels(
             embeddingModels.map { model ->
                 if (model.type != EmbeddingModelType.REMOTE) {
                     model
                 } else {
-                    val imported = data.embeddingApiKeys[model.id]
+                    val imported = accepted[model.id]
                     when {
                         imported != null -> model.copy(remoteApiKey = imported)
                         replace -> model.copy(remoteApiKey = "")

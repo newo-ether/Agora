@@ -60,12 +60,54 @@ class ProviderAtomicEditsTest {
         val models = SettingsModelPreferenceStore(data, Json)
     }
 
+    @Test fun welcomeUpdatesOnlyTheActiveEntryAndPreservesLabelsAndOrder() = runTest {
+        val f = Fixture(storage(backgroundScope))
+        val blank = relay.copy(name = openAi, baseUrl = "", protocol = null)
+        val first = ApiKeyEntry(name = "first", provider = openAi, key = "sample1")
+        val second = ApiKeyEntry(name = "second", provider = openAi, key = "sample2")
+        val start = blank.copy(activeKeyId = second.id, apiKeys = listOf(first, second))
+        assertEquals(ProviderEditorCommitResult.SAVED, f.editor.commit(blank, start))
+        assertEquals(ProviderEditorCommitResult.SAVED, f.editor.onboard(f.catalog.read().welcome(openAi), null, "updated", null).result)
+        assertEquals(
+            ProviderCredentials(listOf(first, second.copy(key = "updated")), mapOf(openAi to second.id)),
+            f.models.credentials.first(),
+        )
+    }
+
+    @Test fun backNavigationUsesTheCommittedWelcomeVersionAndRejectsStaleEdits() = runTest {
+        val f = Fixture(storage(backgroundScope))
+        val created = f.editor.onboard(WelcomeProvider("Relay"), url, "first", relay.protocol)
+        val initial = requireNotNull(created.saved)
+        assertEquals(f.catalog.read().welcome("Relay"), initial)
+        assertTrue(initial.custom != null)
+        assertFalse(initial.toString().contains("first"))
+        val changed = f.editor.onboard(initial, url, "second", relay.protocol)
+        assertEquals("second", changed.saved?.entry?.key)
+        assertEquals(ProviderEditorCommitResult.FAILED, f.editor.onboard(initial, url, "old", relay.protocol).result)
+        assertEquals(changed.saved, f.catalog.read().welcome("Relay"))
+        val unchanged = f.data.data.first()
+        assertEquals(changed, f.editor.onboard(requireNotNull(changed.saved), url, "second", relay.protocol))
+        assertEquals(unchanged, f.data.data.first())
+    }
+
+    @Test fun welcomeCannotReplayTheOldKeyAfterAnEndpointEdit() = runTest {
+        val f = Fixture(storage(backgroundScope))
+        f.editor.create(relay)
+        val original = f.models.customProviders.first().single()
+        val selected = f.catalog.read().welcome("Relay")
+        val draft = relay.copy(providerId = original.id)
+        assertEquals(ProviderEditorCommitResult.SAVED, f.editor.commit(draft, draft.copy(baseUrl = "https://moved.invalid")))
+        val afterMove = f.data.data.first()
+        assertEquals(ProviderEditorCommitResult.FAILED, f.editor.onboard(selected, url, "late", relay.protocol).result)
+        assertEquals(afterMove, f.data.data.first())
+    }
+
     @Test fun onboardingCannotOverwriteAnotherProviderOrExposeAnUnownedKey() = runTest {
         val f = Fixture(storage(backgroundScope))
         val results = listOf(openAi, google, "Relay").map { name ->
             async {
                 val custom = name == "Relay"
-                f.editor.onboard(name, url.takeIf { custom }, "key-$name", relay.protocol.takeIf { custom }, null)
+                f.editor.onboard(WelcomeProvider(name), url.takeIf { custom }, "key-$name", relay.protocol.takeIf { custom }).result
             }
         }.awaitAll()
         assertTrue(results.all { it == ProviderEditorCommitResult.SAVED })
@@ -88,12 +130,12 @@ class ProviderAtomicEditsTest {
         val broken = f.data.data.first()
         assertEquals(ProviderEditorCommitResult.FAILED, f.editor.create(relay))
         assertEquals(broken, f.data.data.first())
-        assertEquals(ProviderEditorCommitResult.FAILED, f.editor.onboard(openAi, null, "new", null, null))
+        assertEquals(ProviderEditorCommitResult.FAILED, f.editor.onboard(WelcomeProvider(openAi), null, "new", null).result)
         assertEquals(broken, f.data.data.first())
         f.data.edit { it[API_KEYS_JSON] = "fixture:[]" }
         val encrypted = f.data.data.first()
         every { SecretCrypto.encrypt(any()) } answers { firstArg<String>() }
-        assertEquals(ProviderEditorCommitResult.FAILED, f.editor.onboard(openAi, null, "new", null, null))
+        assertEquals(ProviderEditorCommitResult.FAILED, f.editor.onboard(WelcomeProvider(openAi), null, "new", null).result)
         assertEquals(encrypted, f.data.data.first())
         assertEquals(ProviderEditorCommitResult.URL_REQUIRED, f.editor.create(relay.copy(baseUrl = "")))
         assertEquals(encrypted, f.data.data.first())
@@ -103,6 +145,7 @@ class ProviderAtomicEditsTest {
         val f = Fixture(storage(backgroundScope))
         assertEquals(ProviderEditorCommitResult.SAVED, f.editor.create(relay))
         val original = f.models.customProviders.first().single()
+        val selected = f.catalog.read().welcome("Relay")
         val start = relay.copy(providerId = original.id)
         assertEquals(ProviderEditorCommitResult.SAVED, f.editor.delete(original))
         assertEquals(ProviderEditorCommitResult.SAVED, f.editor.create(relay))
@@ -110,7 +153,7 @@ class ProviderAtomicEditsTest {
         assertEquals(ProviderEditorCommitResult.MISSING, f.editor.delete(original))
         assertEquals(ProviderEditorCommitResult.MISSING, f.editor.rename(original, "Other"))
         assertEquals(ProviderEditorCommitResult.MISSING, f.editor.commit(start, start.copy(cacheEnabled = false)))
-        assertEquals(ProviderEditorCommitResult.MISSING, f.editor.onboard("Relay", url, "stale", relay.protocol, original))
+        assertEquals(ProviderEditorCommitResult.MISSING, f.editor.onboard(selected, url, "stale", relay.protocol).result)
         assertEquals(replacement, f.data.data.first())
     }
 
@@ -120,7 +163,7 @@ class ProviderAtomicEditsTest {
         val key = ApiKeyEntry(name = "main", provider = openAi, key = "sample")
         val withKey = blank.copy(activeKeyId = key.id, apiKeys = listOf(key))
         assertEquals(ProviderEditorCommitResult.SAVED, f.editor.commit(blank, withKey))
-        assertEquals(ProviderEditorCommitResult.SAVED, f.editor.onboard(google, null, "independent", null, null))
+        assertEquals(ProviderEditorCommitResult.SAVED, f.editor.onboard(WelcomeProvider(google), null, "independent", null).result)
         assertEquals(ProviderEditorCommitResult.SAVED, f.editor.commit(withKey, blank))
         assertEquals(ProviderEditorCommitResult.FAILED, f.editor.commit(withKey, withKey.copy(baseUrl = url)))
         assertEquals(null, f.models.credentials.first().activeKey(openAi))
@@ -134,7 +177,7 @@ class ProviderAtomicEditsTest {
     @Test fun legacyNameOnlyRenameKeepsCatalogOrderStableIdentityAndCredentialsWithoutInventingAUrl() = runTest {
         val f = Fixture(storage(backgroundScope))
         f.list.addBuiltIn(openAi)
-        f.editor.onboard("Relay", url, "original", relay.protocol, null)
+        f.editor.onboard(WelcomeProvider("Relay"), url, "original", relay.protocol)
         val config = f.models.customProviders.first().single()
         val model = config.providerId + ":v1"
         val other = config.providerId + "x:v1"
@@ -176,7 +219,7 @@ class ProviderAtomicEditsTest {
 
     @Test fun onlyTheProbedIdentityMayPublishModelsAndAnEffectiveEndpoint() = runTest {
         val f = Fixture(storage(backgroundScope))
-        f.editor.onboard("Relay", url, "old", relay.protocol, null)
+        f.editor.onboard(WelcomeProvider("Relay"), url, "old", relay.protocol)
         val original = f.catalog.read()
         val target = original.endpoint("Relay")
         val model = target.custom!!.providerId + ":image"
@@ -190,12 +233,12 @@ class ProviderAtomicEditsTest {
         assertFalse(f.catalog.publish(target, listOf("old-result"), resolution) { false })
         assertEquals(current, f.catalog.read())
 
-        f.editor.onboard("Relay", url, "rotated", relay.protocol, target.custom)
+        f.editor.onboard(original.welcome("Relay"), url, "rotated", relay.protocol)
         assertFalse(f.catalog.publish(target, listOf(model), resolution) { true })
         val rotated = f.catalog.read().endpoint("Relay")
         assertEquals(target.activeId, rotated.activeId)
         assertEquals("rotated", rotated.key)
-        f.editor.onboard("Relay", "https://next.invalid", null, relay.protocol, target.custom)
+        f.editor.onboard(f.catalog.read().welcome("Relay"), "https://next.invalid", null, relay.protocol)
         assertFalse(f.catalog.publish(rotated, emptyList()) { true })
         assertTrue(f.catalog.read().resolutions.isEmpty())
         val moved = f.catalog.read().endpoint("Relay")
@@ -203,7 +246,7 @@ class ProviderAtomicEditsTest {
         assertFalse(f.catalog.publish(moved, listOf(model)) { true })
         val renamed = f.catalog.read().endpoint("Moved")
         f.editor.delete(renamed.custom!!)
-        f.editor.onboard("Moved", moved.baseUrl, "rotated", relay.protocol, null)
+        f.editor.onboard(WelcomeProvider("Moved"), moved.baseUrl, "rotated", relay.protocol)
         assertFalse(f.catalog.publish(renamed, listOf(model)) { true })
         assertTrue(f.catalog.read().available.isEmpty())
     }
@@ -236,7 +279,7 @@ class ProviderAtomicEditsTest {
 
     @Test fun removedBuiltInsKeepTheirCatalogAndCannotReceiveLateResults() = runTest {
         val f = Fixture(storage(backgroundScope))
-        f.editor.onboard(openAi, null, "original", null, null)
+        f.editor.onboard(WelcomeProvider(openAi), null, "original", null)
         val active = f.catalog.read().endpoint(openAi)
         val models = listOf("$openAi:demo")
         assertTrue(f.catalog.publish(active, models) { true })
@@ -250,7 +293,7 @@ class ProviderAtomicEditsTest {
 
     @Test fun undecodableCredentialsNeverTriggerAnObserverClearOrAWrite() = runTest {
         val f = Fixture(storage(backgroundScope))
-        f.editor.onboard(openAi, null, "original", null, null)
+        f.editor.onboard(WelcomeProvider(openAi), null, "original", null)
         val active = f.catalog.read().endpoint(openAi)
         assertTrue(f.catalog.publish(active, listOf("$openAi:model")) { true })
         f.data.edit { it[API_KEYS_JSON] = "fixture:malformed" }
@@ -263,12 +306,12 @@ class ProviderAtomicEditsTest {
 
     @Test fun changingKeyMaterialWithTheSameIdDuringDiscoveryInvalidatesOnlyTheNextAttempt() = runTest {
         val f = Fixture(storage(backgroundScope))
-        f.editor.onboard(openAi, url, "first", null, null)
+        f.editor.onboard(WelcomeProvider(openAi), url, "first", null)
         val before = f.catalog.read().endpoint(openAi)
         val admitted = f.catalog.plan()
         f.catalog.recordAttempt(admitted)
         assertFalse(f.catalog.plan().changed)
-        f.editor.onboard(openAi, url, "second", null, null)
+        f.editor.onboard(f.catalog.read().welcome(openAi), url, "second", null)
         assertEquals(before.activeId, f.catalog.read().endpoint(openAi).activeId)
         f.catalog.recordAttempt(admitted)
         assertTrue(f.catalog.plan().changed)

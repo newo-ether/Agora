@@ -27,14 +27,6 @@ object ProviderDefaults {
         else -> null
     }
 
-    /** Providers whose embedding APIs follow the OpenAI compatibility contract. */
-    fun isOpenAiCompatibleEmbedding(name: String): Boolean =
-        name == Constants.PROVIDER_OPENAI || name == Constants.PROVIDER_OPEN_ROUTER
-
-    /** Resolves the base URL for OpenAI-compatible embedding, falling back to the default. */
-    fun openAiCompatibleBaseUrl(baseUrls: Map<String, String>): String =
-        baseUrls[Constants.PROVIDER_OPENAI] ?: OPENAI_BASE_URL
-
     fun embeddingBaseUrl(provider: String): String = when (provider.lowercase()) {
         "openai" -> OPENAI_BASE_URL
         "mistral" -> "https://api.mistral.ai/v1"

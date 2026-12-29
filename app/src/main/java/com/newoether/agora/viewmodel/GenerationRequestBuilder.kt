@@ -325,7 +325,7 @@ class GenerationRequestBuilder(
             baseUrl = directory.getEffectiveBaseUrl(compactProviderName),
             responsesApiEnabled = isResponsesApiEnabledForProvider(
                 providerName = compactProviderName,
-                builtInOpenAiEnabled = settings.generation.openAiResponsesApiEnabled.value,
+                builtInOpenAiEnabled = directory.defaults.responsesApi,
                 customProviders = directory.customProviders,
             ),
             provider = providerInstances[compactProviderName],
@@ -455,16 +455,17 @@ class GenerationRequestBuilder(
         val imageGenModel = settings.images.imageGenModel.state.value
         val imageGenProvider = imageGenModel?.let(::providerOf).orEmpty()
         val transcriptionModel = settings.images.imageTranscriptionModel.state.value
-        val cacheProviders = directory?.customProviders ?: settings.customProviders.value
-        val cacheEnabled = settings.anthropicCacheEnabled.value
-        val cacheTtl = settings.anthropicCacheTtl.value
+        val cacheProviders = directory?.customProviders ?: settings.providers.customProviders.value
+        val defaults = directory?.defaults ?: settings.providers.defaults.value
+        val cacheEnabled = defaults.promptCache
+        val cacheTtl = defaults.cacheTtl
         val transcriptionProviderName = transcriptionModel?.let(::providerOf).orEmpty()
         val configuredSkillReadAccess = settings.tools.accessSkills.state.value
         val skillReadAccess = configuredSkillReadAccess && includeSkillCatalog
         val skillModifyAccess = skillReadAccess && settings.tools.accessSkillsModify.value
         val responsesApiEnabled = isResponsesApiEnabledForProvider(
             providerName = providerName,
-            builtInOpenAiEnabled = settings.generation.openAiResponsesApiEnabled.value,
+            builtInOpenAiEnabled = defaults.responsesApi,
             customProviders = cacheProviders,
         )
         val apiModelId = ModelId.parse(canonical(modelId)).modelName
@@ -550,7 +551,6 @@ class GenerationRequestBuilder(
                 settings.search.searchMatchLimit.state.value, settings.search.searchContextWindow.state.value,
                 SemanticSearchInput(
                     if (preview || !historyEnabled) null else ragManager.activeEmbeddingModel.value,
-                    if (preview || !historyEnabled) "" else ragManager.resolveEmbeddingApiKey().orEmpty(),
                     settings.search.ragThreshold.state.value,
                 ),
             ),

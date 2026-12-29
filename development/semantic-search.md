@@ -90,6 +90,26 @@ Focused tests cover the history tool schemas, search and read ignoring former de
 without round hydration, structured terminal errors, cursor deletion/branch changes, hydration
 deletion, cancellation, malformed segments, and legacy detail ignoring in formatted results.
 
+### Embedding connections
+
+A remote embedding model owns its explicit base URL and optional API key. A blank key on
+an explicit endpoint sends no Authorization header, including for Ollama. A new editor
+preset may copy its named provider's active key only together with that same provider's
+address. Recheck the pair before accepting the result of a connection probe. Local models
+do not need a network connection.
+
+Legacy models with both connection fields blank use the listed OpenAI provider's active
+key and base URL from one provider snapshot. An unavailable or ambiguous key leaves the
+connection unresolved. A legacy model with a standalone key and no URL uses the fixed
+OpenAI embedding default. A change to the chat provider URL cannot redirect that key.
+Queries and indexing use these same rules. Preview and disabled history omit the model.
+
+For combined backups, export structural embedding models and their opt-in secrets from
+the same model list. Restore a credential only for an unambiguous remote ID with the same
+endpoint, including its path. Keys-only archives lack destination metadata and retain the
+legacy unique-ID match. A settings-only import changing an endpoint must drop its old
+local credential. Report conflicts by count without including the key or address.
+
 ## 2. Bounded data flow
 
 1. ChatDao reads a minimal projection containing only embedding row id, message id, embedding

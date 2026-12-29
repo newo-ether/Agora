@@ -728,6 +728,11 @@ class DataExporter(
                 step()
             }
 
+            // Structural and secret records share one model snapshot even if a device edit races export.
+            val includeSecrets = includeApiKeys && ExportCategory.API_KEYS in categories
+            val embeddingModels = if (includeSecrets && ExportCategory.SETTINGS in categories) {
+                settingsManager.search.embeddingModels.first()
+            } else null
             // Settings
             if (ExportCategory.SETTINGS in categories) {
                 val fontFile = settingsManager.appearance.customFontPath.first()
@@ -742,6 +747,7 @@ class DataExporter(
                 val settings = PortableSettingsArchive.toJsonObject(
                     sm = settingsManager,
                     customFontIncluded = fontFile != null,
+                    embeddingModels = embeddingModels,
                 )
                 zip.putArchiveEntry(ZipArchiveEntry(NativeBackupFormat.SETTINGS_ENTRY))
                 Json.encodeToStream(settings, zip)
@@ -750,8 +756,8 @@ class DataExporter(
             }
 
             // API Keys (opt-in)
-            if (includeApiKeys && ExportCategory.API_KEYS in categories) {
-                val keys = NativeBackupSecretsPolicy.capture(settingsManager)
+            if (includeSecrets) {
+                val keys = NativeBackupSecretsPolicy.capture(settingsManager, embeddingModels)
                 zip.putArchiveEntry(ZipArchiveEntry(NativeBackupFormat.SECRETS_ENTRY))
                 Json.encodeToStream(keys, zip)
                 zip.closeArchiveEntry()

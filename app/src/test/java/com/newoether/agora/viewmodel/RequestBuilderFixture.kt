@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.ProviderRequestDefaults
 import android.content.Context
 import com.newoether.agora.R
 import com.newoether.agora.data.ConversationSettings
@@ -113,10 +114,9 @@ internal class RequestBuilderFixture(
         every { settings.compaction.contextCompactRetainCount.state } returns MutableStateFlow(8)
         every { settings.compaction.contextCompactPreserveSystemPrompt.state } returns
             MutableStateFlow(compactPreserveSystemPrompt)
-        every { settings.generation.openAiResponsesApiEnabled } returns MutableStateFlow(false)
-        every { settings.anthropicCacheEnabled } returns MutableStateFlow(true)
-        every { settings.anthropicCacheTtl } returns MutableStateFlow("1h")
-        every { settings.customProviders } returns MutableStateFlow(emptyList())
+        every { settings.providers.defaults } returns MutableStateFlow(ProviderRequestDefaults())
+        every { directory.defaults } returns ProviderRequestDefaults()
+        every { settings.providers.customProviders } returns MutableStateFlow(emptyList())
         every { settings.titles.titleGenerationEnabled.state } returns MutableStateFlow(true)
         every { settings.images.imageGenModel.state } returns MutableStateFlow(null)
         every { settings.images.imageTranscriptionModel.state } returns MutableStateFlow(null)
@@ -152,7 +152,7 @@ internal class RequestBuilderFixture(
         every { directory.activeKey(any()) } returns "key"
         every { directory.userCaFor(any()) } returns null
         every { directory.canonicalModelId(any()) } answers { firstArg() }
-        every { directory.customProviders } answers { settings.customProviders.value }
+        every { directory.customProviders } answers { settings.providers.customProviders.value }
         every { directory.providerForModel(any()) } returns providerName
         every { providerRegistry.canonicalModelId(any()) } answers { firstArg() }
         every { providerRegistry.providerForModel(any()) } returns providerName
@@ -161,7 +161,6 @@ internal class RequestBuilderFixture(
         every { directory.getEffectiveBaseUrl(any()) } returns null
 
         every { ragManager.activeEmbeddingModel } returns MutableStateFlow(null)
-        every { ragManager.resolveEmbeddingApiKey() } returns null
         coEvery { conversations.getConversation(any()) } returns null
         stubLibraryProjection(memoryManager, skillManager)
 
@@ -180,7 +179,7 @@ internal class RequestBuilderFixture(
 
 internal fun mockGenerationPreferences(settings: SettingsRepository) {
     every { settings.generation.thinkingEnabled.state } returns MutableStateFlow(true)
-    every { settings.providerCertificates } returns MutableStateFlow(emptyMap())
+    every { settings.providers.certificates } returns MutableStateFlow(emptyMap())
     every { settings.generationRetries } returns MutableStateFlow(com.newoether.agora.api.GenerationRetries())
     every { settings.generation.replayReasoningInHistory.state } returns MutableStateFlow(false)
     every { settings.generation.thinkingLevel.state } returns MutableStateFlow("medium")

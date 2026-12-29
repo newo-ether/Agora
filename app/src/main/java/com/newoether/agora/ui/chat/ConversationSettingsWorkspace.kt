@@ -33,7 +33,7 @@ internal fun effectiveConversationControls(
     val globalThinkingBudgetTokens by viewModel.settings.generation.thinkingBudgetTokens.state.collectAsState()
     val globalLocalLowContextModeEnabled by
         viewModel.settings.localLowContextModeEnabled.collectAsState()
-    val openAiResponsesApiEnabled by viewModel.settings.generation.openAiResponsesApiEnabled.collectAsState()
+    val defaults by viewModel.settings.providers.defaults.collectAsState()
     val globalWebSearch by viewModel.settings.webSearch.webSearchEnabled.state.collectAsState()
     val globalShell by viewModel.settings.tools.shellEnabled.state.collectAsState()
     val defaultContext = viewModel.settings.modelContextDefault(selectedModel)
@@ -50,7 +50,7 @@ internal fun effectiveConversationControls(
             shellEnabled = globalShell, lowContextModeEnabled = globalLocalLowContextModeEnabled,
             openAiServiceTierEnabled = globalTierEnabled, openAiServiceTier = globalTier,
         ),
-        selectedProviderName, openAiResponsesApiEnabled, customProviders, selectedModel,
+        selectedProviderName, defaults.responsesApi, customProviders, selectedModel,
     )
 }
 

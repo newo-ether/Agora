@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.ProviderRequestDefaults
 import android.content.Context
 import com.newoether.agora.R
 import com.newoether.agora.api.ProviderConfig
@@ -244,7 +245,7 @@ class GenerationRequestBuilderProviderDisplayTest {
         val saved = MutableStateFlow("ultrafast")
         every { fixture.settings.generation.openAiServiceTierEnabled.state } returns MutableStateFlow(true)
         every { fixture.settings.generation.openAiServiceTier.state } returns saved
-        every { fixture.settings.generation.openAiResponsesApiEnabled } returns MutableStateFlow(true)
+        every { fixture.directory.defaults } returns ProviderRequestDefaults(responsesApi = true)
         every { fixture.settings.compaction.contextCompactModel.state } returns
             MutableStateFlow("${Constants.PROVIDER_OPENAI}:gpt-5.6-sol")
 
@@ -275,7 +276,7 @@ class GenerationRequestBuilderProviderDisplayTest {
             anthropicCacheEnabled = false, anthropicCacheTtl = "5m",
         )
         val providers = MutableStateFlow(listOf(custom))
-        every { fixture.settings.customProviders } returns providers
+        every { fixture.settings.providers.customProviders } returns providers
         every { fixture.settings.compaction.contextCompactModel.state } returns MutableStateFlow("${custom.providerId}:model")
         every { fixture.settings.images.imageTranscriptionEnabled.state } returns MutableStateFlow(true)
         every { fixture.settings.images.imageTranscriptionEnabledModels } returns MutableStateFlow(setOf(fixture.modelId))
@@ -295,8 +296,10 @@ class GenerationRequestBuilderProviderDisplayTest {
         val fixture = RequestBuilderFixture(providerName = Constants.PROVIDER_ANTHROPIC, lowContextModeEnabled = false)
         val enabled = MutableStateFlow(false)
         val ttl = MutableStateFlow("5m")
-        every { fixture.settings.anthropicCacheEnabled } returns enabled
-        every { fixture.settings.anthropicCacheTtl } returns ttl
+        // The hot preview still has its defaults. Admission takes cache values from the captured directory.
+        every { fixture.directory.defaults } answers {
+            ProviderRequestDefaults(promptCache = enabled.value, cacheTtl = ttl.value)
+        }
         every { fixture.settings.images.imageTranscriptionEnabled.state } returns MutableStateFlow(true)
         every { fixture.settings.images.imageTranscriptionEnabledModels } returns MutableStateFlow(setOf(fixture.modelId))
         every { fixture.settings.images.imageTranscriptionModel.state } returns MutableStateFlow(fixture.modelId)
@@ -595,8 +598,8 @@ class GenerationRequestBuilderProviderDisplayTest {
 
         val directory = mockk<ProviderDirectory>()
         coEvery { providerRegistry.capture() } returns directory
-        every { directory.customProviders } answers { settings.customProviders.value }
-        every { settings.customProviders } returns MutableStateFlow(
+        every { directory.customProviders } answers { settings.providers.customProviders.value }
+        every { settings.providers.customProviders } returns MutableStateFlow(
             listOf(CustomProviderConfig(name = providerAlias, id = providerId))
         )
         every { directory.providerForModel(modelId) } returns providerId

@@ -195,7 +195,7 @@ class TaskExecutionEngine(
         // interaction bar, or as a notification while that screen is not showing.
         additionalToolProviders = listOf(mcpToolProvider, AskUserToolProvider(askUser)) + additionalTools(),
         notificationOptions = { settings.notifications.options.value },
-        customProviders = { settings.customProviders.value },
+        customProviders = { settings.providers.customProviders.value },
         generatingConversationIds = {
             generationRegistry.activeConversationIds.value + executionCoordinator.activeAutomationConversationIds.value
         },

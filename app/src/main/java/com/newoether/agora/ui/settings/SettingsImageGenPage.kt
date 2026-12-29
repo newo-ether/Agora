@@ -93,7 +93,7 @@ fun SettingsImageGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val availableModels by viewModel.settings.availableModels.collectAsState()
     val customModels by viewModel.settings.customModels.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
-    val customProviders by viewModel.settings.customProviders.collectAsState()
+    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     var showModelDialog by remember { mutableStateOf(false) }
     var showAllModels by remember { mutableStateOf(false) }
     val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()

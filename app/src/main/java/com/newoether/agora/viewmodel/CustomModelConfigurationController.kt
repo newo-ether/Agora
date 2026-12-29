@@ -3,8 +3,9 @@ package com.newoether.agora.viewmodel
 import com.newoether.agora.data.CustomEndpointProtocol
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.ModelContextEdit
-import com.newoether.agora.data.ProviderEditorCommitResult
+import com.newoether.agora.data.WelcomeProvider
 import com.newoether.agora.data.ProviderEditorDraft
+import com.newoether.agora.data.ProviderEditorStore
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.data.repository.replaceConfiguredModelReferences
@@ -21,7 +22,7 @@ import kotlinx.coroutines.sync.withLock
 
 /** Owns custom Provider configuration and serialized custom-model reference migrations. */
 internal class CustomModelConfigurationController(
-    private val providers: ProviderRegistry,
+    private val providers: ProviderEditorStore,
     private val conversations: ConversationRepository,
     private val settings: SettingsRepository,
     private val scope: CoroutineScope,
@@ -31,28 +32,28 @@ internal class CustomModelConfigurationController(
     private val mutationMutex = Mutex()
 
     // Admit edits in the caller's order and let navigation close without cancelling the save.
-    private fun submit(edit: suspend () -> ProviderEditorCommitResult) =
+    private fun <T> submit(edit: suspend () -> T) =
         scope.async(start = CoroutineStart.UNDISPATCHED) {
             ensureActive()
             mutationMutex.withLock { edit() }
         }
 
     fun configureFromWelcome(
-        name: String, url: String?, key: String?, protocol: CustomEndpointProtocol?, expected: CustomProviderConfig?,
-    ) = submit { providers.onboard(name, url, key, protocol, expected) }
+        expected: WelcomeProvider, url: String?, key: String?, protocol: CustomEndpointProtocol?,
+    ) = submit { providers.onboard(expected, url, key, protocol) }
 
     fun renameProvider(expected: CustomProviderConfig, newName: String) =
-        submit { providers.renameCustom(expected, newName) }
+        submit { providers.rename(expected, newName.trim()) }
 
-    fun deleteProvider(expected: CustomProviderConfig) = submit { providers.deleteCustom(expected) }
+    fun deleteProvider(expected: CustomProviderConfig) = submit { providers.delete(expected) }
 
     /** Explicit Save of a remote Provider detail page, built-in or custom. */
     suspend fun commitProviderEditor(start: ProviderEditorDraft, draft: ProviderEditorDraft) =
-        mutationMutex.withLock { providers.commitEditor(start, draft) }
+        mutationMutex.withLock { providers.commit(start, draft) }
 
     /** Explicit Save of the add route, which is the same full editor with no Provider yet. */
     suspend fun createProviderFromEditor(draft: ProviderEditorDraft) =
-        mutationMutex.withLock { providers.createEditor(draft) }
+        mutationMutex.withLock { providers.create(draft) }
 
     fun updateModel(
         oldModelId: String,
@@ -62,7 +63,7 @@ internal class CustomModelConfigurationController(
         showProviderName: Boolean? = null,
         contextEdit: ModelContextEdit? = null,
     ) {
-        val normalizedProvider = settings.stableProviderReference(provider)
+        val normalizedProvider = settings.providers.stableReference(provider)
         val normalizedModelId = modelId.trim()
         if (normalizedProvider.isEmpty() || normalizedModelId.isEmpty()) return
         val newModelId = ModelId(normalizedProvider, normalizedModelId).prefixed

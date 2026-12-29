@@ -3,6 +3,7 @@ import com.newoether.agora.data.local.ChatDao
 
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.ProviderEditorCommitResult
+import com.newoether.agora.data.ProviderEditorStore
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
 import io.mockk.Runs
@@ -81,7 +82,7 @@ class CustomModelConfigurationControllerTest {
         val oldModel = "custom-provider-00000000-0000-4000-8000-000000000001:old"
         val providerId = "custom-provider-00000000-0000-4000-8000-000000000001"
         val settings = settings(setOf(oldModel))
-        every { settings.stableProviderReference("Relay X") } returns providerId
+        every { settings.providers.stableReference("Relay X") } returns providerId
         val dao = mockk<ChatDao>(relaxed = true)
         val conversations = ConversationRepository(dao, null)
         val controller = controller(
@@ -100,12 +101,12 @@ class CustomModelConfigurationControllerTest {
 
     @Test
     fun `provider rename keeps stable model identity and model delete preserves durable ordering`() = runTest {
-        val providers = mockk<ProviderRegistry>()
+        val providers = mockk<ProviderEditorStore>()
         val settings = settings(setOf("Custom:model"))
         val dao = mockk<ChatDao>(relaxed = true)
         val conversations = ConversationRepository(dao, null)
         val original = CustomProviderConfig("Old")
-        coEvery { providers.renameCustom(original, " New ") } returns ProviderEditorCommitResult.SAVED
+        coEvery { providers.rename(original, "New") } returns ProviderEditorCommitResult.SAVED
         val callbacks = mutableListOf<Pair<String, String?>>()
         val controller = controller(
             providers = providers,
@@ -129,7 +130,7 @@ class CustomModelConfigurationControllerTest {
     }
 
     private fun kotlinx.coroutines.test.TestScope.controller(
-        providers: ProviderRegistry = mockk(),
+        providers: ProviderEditorStore = mockk(),
         conversations: ConversationRepository,
         settings: SettingsRepository,
         onReplaced: (String, String?) -> Unit,
@@ -145,7 +146,7 @@ class CustomModelConfigurationControllerTest {
     private fun settings(models: Set<String>): SettingsRepository =
         mockk<SettingsRepository>().also { settings ->
             every { settings.customModels } returns MutableStateFlow(models)
-            every { settings.stableProviderReference(any()) } answers {
+            every { settings.providers.stableReference(any()) } answers {
                 firstArg<String>().trim()
             }
             coEvery { settings.replaceCustomModel(any(), any(), any(), any()) } just Runs

@@ -1,5 +1,6 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.data.ProviderRequestDefaults
 import com.newoether.agora.data.repository.ConversationSettingsEditor
 import com.newoether.agora.data.repository.ConversationDraftPersistence
 import com.newoether.agora.automation.ConversationExecutionCoordinator
@@ -584,7 +585,7 @@ class WebUiChatSessionTest {
         val model = MutableStateFlow("OpenAI:gpt-6-astra")
         every { settings.selectedModel } returns model
         every { settings.enabledModels } returns MutableStateFlow(setOf(model.value, "OpenAI:gpt-5.6-sol", "relay:test"))
-        every { settings.generation.openAiResponsesApiEnabled } returns MutableStateFlow(true)
+        every { settings.providers.defaults } returns MutableStateFlow(ProviderRequestDefaults(responsesApi = true))
         session.start()
         withTimeout(TIMEOUT_MS) { session.composerState.first { it.modelId == model.value && it.modelValid } }
         session.settingCommand(WebSyncCommand("setting", setting = "thinkingEnabled", enabled = false))
@@ -632,7 +633,7 @@ class WebUiChatSessionTest {
             name = "Relay", id = providerId, responsesApiEnabled = true)))
         every { settings.selectedModel } returns MutableStateFlow(model)
         every { settings.enabledModels } returns MutableStateFlow(setOf(model))
-        every { settings.customProviders } returns custom
+        every { settings.providers.customProviders } returns custom
         session.start()
         withTimeout(TIMEOUT_MS) { session.composerState.first { it.modelValid && it.controls?.openAiWebSearchAvailable == true } }
         session.settingCommand(WebSyncCommand("setting", setting = "openAiWebSearchEnabled", enabled = false, actionId = 1))

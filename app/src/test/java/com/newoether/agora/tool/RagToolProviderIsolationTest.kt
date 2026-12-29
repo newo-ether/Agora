@@ -151,7 +151,7 @@ class RagToolProviderIsolationTest {
     }
 
     @Test
-    fun conversationSearchUsesEmbeddingCredentialEvenWithoutMatchingChatCredential() = runTest {
+    fun conversationSearchUsesOnlyTheAdmittedEmbeddingCredentialOrAnExplicitKeylessEndpoint() = runTest {
         val model = EmbeddingModelConfig(
             id = "cache", name = "Embedding", type = EmbeddingModelType.REMOTE,
             remoteModelName = "vector", remoteBaseUrl = "https://model.invalid/v1", remoteApiKey = "model-key",
@@ -173,16 +173,19 @@ class RagToolProviderIsolationTest {
         try {
             every { DebugLog.d(any(), any()) } returns Unit
             coEvery { EmbeddingClient.computeEmbedding(any(), any(), any(), any()) } returns null
-            coEvery {
-                EmbeddingClient.computeEmbedding("target", "model-key", "vector", model.remoteBaseUrl)
-            } returns floatArrayOf(1f)
-            for (chatKey in listOf("", "unrelated-chat-key")) {
+            for (key in listOf("model-key", "")) {
+                coEvery {
+                    EmbeddingClient.computeEmbedding("target", key, "vector", model.remoteBaseUrl)
+                } returns floatArrayOf(1f)
                 val ctx = context.copy(
                     modelSearchMethod = Constants.SEARCH_METHOD_RAG,
-                semantic = SemanticSearchInput(model, chatKey, 0.5f),
+                    semantic = SemanticSearchInput(model.copy(remoteApiKey = key), 0.5f),
                 )
                 val response = provider.execute("conversation_search", """{"query":"target"}""", ctx)
                 assertEquals(response, 1, Json.parseToJsonElement(response).jsonObject["results"]?.jsonArray?.size)
+                coVerify(exactly = 1) {
+                    EmbeddingClient.computeEmbedding("target", key, "vector", model.remoteBaseUrl)
+                }
             }
         } finally {
             unmockkObject(EmbeddingClient, DebugLog)
