@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import com.newoether.agora.data.local.ChatDao
 import com.newoether.agora.data.local.ChatDatabase
 import com.newoether.agora.data.local.ChatEntity
+import com.newoether.agora.data.local.ChatProviderContextDao
 import com.newoether.agora.data.local.DrawerConversationRow
 import com.newoether.agora.data.local.EmbeddingSearchRow
 import com.newoether.agora.data.local.EmbeddingCacheCounts
@@ -152,7 +153,7 @@ class ConversationRepository(
         chatDao.getProviderContextTopologySnapshot(conversationId)
 
     /** Production reads use an independent pool. Null context is a DAO/in-memory test seam. */
-    suspend fun <T> withReadSnapshot(block: suspend (ChatDao) -> T): T = readSnapshot(block)
+    internal suspend fun <T> withReadSnapshot(block: suspend (ChatProviderContextDao) -> T): T = readSnapshot(block)
 
     /** Atomic read/modify/write boundary for recovery, queue ownership, and child state. */
     suspend fun <T> withProviderContextSnapshot(block: suspend () -> T): T =

@@ -1,6 +1,6 @@
 package com.newoether.agora.data.repository
 
-import com.newoether.agora.data.local.ChatDao
+import com.newoether.agora.data.local.ConversationDraftDao
 import com.newoether.agora.data.local.ConversationWorkspaceDraft
 import com.newoether.agora.data.local.MaintenanceDebtEntity
 import com.newoether.agora.data.local.NewChatPersistEntity
@@ -27,7 +27,7 @@ internal fun removedDraftPaths(before: String?, after: String?, reclaim: Boolean
 
 /** Uses the graph owner's transaction and debt queue without access to graph or Run operations. */
 internal class ConversationDraftPersistence(
-    private val chatDao: ChatDao,
+    private val chatDao: ConversationDraftDao,
     private val transaction: suspend (suspend () -> Boolean) -> Boolean,
     private val enqueueAttachmentDebt: suspend (Collection<String>) -> Boolean,
     private val scheduleMaintenance: () -> Unit,

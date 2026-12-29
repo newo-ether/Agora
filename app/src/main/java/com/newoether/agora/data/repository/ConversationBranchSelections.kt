@@ -6,6 +6,17 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+internal fun decodeStoredSelections(raw: String?): Map<String?, String> {
+    if (raw.isNullOrBlank()) return emptyMap()
+    return runCatching {
+        Json.decodeFromString<Map<String, String>>(raw)
+            .mapKeys { if (it.key == "null") null else it.key }
+    }.getOrDefault(emptyMap())
+}
+
+internal fun encodeStoredSelections(selections: Map<String?, String>): String =
+    Json.encodeToString(selections.mapKeys { it.key ?: "null" })
+
 /** Persists branch selection maps through the repository's existing DAO. */
 internal class ConversationBranchSelections(private val chatDao: ChatDao) {
     suspend fun saveBranchSelections(
@@ -13,8 +24,7 @@ internal class ConversationBranchSelections(private val chatDao: ChatDao) {
         selections: Map<String?, String>,
     ) = withContext(Dispatchers.Default) {
         val conversation = chatDao.getConversation(conversationId) ?: return@withContext
-        val stringKeyMap = selections.mapKeys { it.key ?: "null" }
-        val json = Json.encodeToString(stringKeyMap)
+        val json = encodeStoredSelections(selections)
         if (conversation.selectedBranchesJson != json) {
             check(
                 chatDao.updateMessageBranchSelections(
@@ -29,15 +39,7 @@ internal class ConversationBranchSelections(private val chatDao: ChatDao) {
     suspend fun restoreBranchSelections(
         conversationId: String,
     ): Map<String?, String> = withContext(Dispatchers.Default) {
-        val conversation = chatDao.getConversation(conversationId)
-            ?: return@withContext emptyMap()
-        val raw = conversation.selectedBranchesJson ?: return@withContext emptyMap()
-        try {
-            val map = Json.decodeFromString<Map<String, String>>(raw)
-            map.mapKeys { if (it.key == "null") null else it.key }
-        } catch (_: Exception) {
-            emptyMap()
-        }
+        decodeStoredSelections(chatDao.getConversation(conversationId)?.selectedBranchesJson)
     }
 
     suspend fun saveRunBranchSelections(
@@ -45,7 +47,7 @@ internal class ConversationBranchSelections(private val chatDao: ChatDao) {
         selections: Map<String?, String>,
     ) = withContext(Dispatchers.Default) {
         val conversation = chatDao.getConversation(conversationId) ?: return@withContext
-        val stored = Json.encodeToString(selections.mapKeys { it.key ?: "null" })
+        val stored = encodeStoredSelections(selections)
         if (conversation.selectedRunBranchesJson != stored) {
             check(
                 chatDao.updateRunBranchSelections(
@@ -60,12 +62,7 @@ internal class ConversationBranchSelections(private val chatDao: ChatDao) {
     suspend fun restoreRunBranchSelections(
         conversationId: String,
     ): Map<String?, String> = withContext(Dispatchers.Default) {
-        val raw = chatDao.getConversation(conversationId)?.selectedRunBranchesJson
-            ?: return@withContext emptyMap()
-        runCatching {
-            Json.decodeFromString<Map<String, String>>(raw)
-                .mapKeys { if (it.key == "null") null else it.key }
-        }.getOrDefault(emptyMap())
+        decodeStoredSelections(chatDao.getConversation(conversationId)?.selectedRunBranchesJson)
     }
 
     /** Persists Run and legacy message selection maps in the same row update. */
@@ -80,8 +77,8 @@ internal class ConversationBranchSelections(private val chatDao: ChatDao) {
         check(
             chatDao.updateBranchSelections(
                 conversationId = conversationId,
-                selectedBranchesJson = Json.encodeToString(messageSelections.mapKeys { it.key ?: "null" }),
-                selectedRunBranchesJson = Json.encodeToString(runSelections.mapKeys { it.key ?: "null" }),
+                selectedBranchesJson = encodeStoredSelections(messageSelections),
+                selectedRunBranchesJson = encodeStoredSelections(runSelections),
                 at = System.currentTimeMillis(),
             ) == 1
         ) { "Conversation $conversationId disappeared during branch selection" }

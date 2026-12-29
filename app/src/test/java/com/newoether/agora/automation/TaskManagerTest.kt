@@ -233,7 +233,7 @@ class TaskManagerTest {
         coEvery {
             conversations.withReadSnapshot<Any?>(any())
         } coAnswers {
-            firstArg<suspend (com.newoether.agora.data.local.ChatDao) -> Any?>().invoke(reader)
+            firstArg<suspend (com.newoether.agora.data.local.ChatProviderContextDao) -> Any?>().invoke(reader)
         }
         val manager = TaskManager(repository, conversations, engine, backgroundScope)
 

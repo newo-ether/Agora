@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.repository.decodeStoredSelections
 import com.newoether.agora.data.userCaFor
 import com.newoether.agora.api.HttpClient
 import com.newoether.agora.api.ProviderConfig
@@ -180,8 +181,7 @@ class ConversationTitleGenerator(
             val path = ConversationUiState.resolvePath(
                 allMessages = topology.map { it.toUiChatMessageStub() },
                 streamingMsg = streaming,
-                selectedChildren = com.newoether.agora.data.repository.ConversationBranchSelections(reader)
-                    .restoreBranchSelections(conversationId),
+                selectedChildren = decodeStoredSelections(target.selectedBranchesJson),
             )
             sourceModel = path.firstOrNull { it.participant == Participant.MODEL }?.modelName
             val firstUser = path.firstOrNull { it.participant == Participant.USER }

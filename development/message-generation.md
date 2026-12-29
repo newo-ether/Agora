@@ -288,7 +288,17 @@ durable message identity and cannot become a parallel message graph.
   imports retain their normal readiness rules. Verify the original text and attachment fields in
   the same transaction as a write. Reopening an evicted owner cannot reuse its prior revision.
   Browser sessions own separate memory drafts and file protections. Closing the New Chat worker
-  must settle all pending writes and tap-time barriers.
+  must settle all pending writes and tap-time barriers. `ConversationDraftPersistence` holds
+  the draft-only `ConversationDraftDao` view. Its checked write and orphan-debt claim share
+  the graph owner's existing Room transaction mechanism. Schedule maintenance after commit.
+  Browser and composer cleanup callbacks cannot write the phone draft.
+
+- New Chat and subagent creation enqueue conversation settings in the graph transaction.
+  Replay persists the captured settings before acknowledging the exact pair of conversation
+  ID and raw settings JSON, including a null payload for inherited defaults. A replacement
+  during the write stays pending for the next replay. Only a successful acknowledgment
+  counts as completed. The graph import transaction has a separate supersession rule in
+  [Import and export](import-export.md).
 
 - Composer pre-acceptance work freezes an immutable draft-owner, destination, tap-ordered
   model/settings snapshot, accepted text, and ordered `READY` attachment membership before it invokes
@@ -850,6 +860,10 @@ reachable safe prefix. It must never jump to a Compact on another branch.
 ### 9.1 Immutable materialization and single rollout ownership
 
 The Room read side may optimize payload materialization, but it may not select a different context.
+`ConversationRepository.withReadSnapshot` supplies the read-only `ChatProviderContextDao` view
+of the existing Room DAO. Title generation decodes the branch selections from the header it
+already read in this snapshot. Recovery, title generation and selected-context loading use the
+same transaction for topology and the selected message payloads.
 An independent Room pool and executor own a DEFERRED WAL read snapshot; context, title input,
 and task-recovery reads never enter the foreground write transaction lane. Export reuses that same
 read boundary with background priority. Actual read/modify/write recovery and queue decisions retain

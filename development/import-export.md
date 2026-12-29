@@ -444,6 +444,13 @@ The final transaction still checks MERGE identities and commits graphs, settings
 and maintenance debt together. A late batch failure rolls back earlier batches and REPLACE deletions.
 This removes archive/media preparation from writer occupancy without introducing partial imports.
 
+Native graph import supersedes older per-conversation transfers for each imported settings ID
+inside the graph transaction, regardless of the earlier settings payload. The import record is
+acknowledged by transfer ID only after its DataStore write completes. Replay processes an import
+before any pending New Chat or subagent settings. If a newer import replaced it during the write,
+leave the replacement pending and defer later transfers. Per-conversation acknowledgment checks
+both the owner ID and the exact nullable payload as described in [Message generation](message-generation.md).
+
 Legacy custom-Provider normalization preserves physical stable-ID remapping and the existing
 `legacyNames` resume marker. Conversation and historical message references are found through
 model-leading indexes and rewritten in transactions of at most 64 rows; each message batch updates

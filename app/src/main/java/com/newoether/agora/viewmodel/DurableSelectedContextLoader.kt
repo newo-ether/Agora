@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.repository.decodeStoredSelections
 import android.content.Context
 import com.newoether.agora.api.util.projectGenerationStatusesForApi
 import com.newoether.agora.data.local.MessageContextTopology
@@ -11,7 +12,6 @@ import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.util.Constants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 
 internal data class DurableSelectedContextRequest(
     val conversationId: String,
@@ -154,7 +154,7 @@ private object ProviderContextTopologyPlanner {
     private fun selectedVisiblePath(
         snapshot: ProviderContextTopologySnapshot,
     ): List<MessageContextTopology> {
-        val selections = decodeSelections(snapshot.selectedBranchesJson)
+        val selections = decodeStoredSelections(snapshot.selectedBranchesJson)
         return try {
             resolveSelectedPath(
                 allMessages = snapshot.messages,
@@ -192,14 +192,6 @@ private object ProviderContextTopologyPlanner {
             currentId = row.parentId
         }
         return path.toList()
-    }
-
-    private fun decodeSelections(raw: String?): Map<String?, String> {
-        if (raw.isNullOrBlank()) return emptyMap()
-        return runCatching {
-            Json.decodeFromString<Map<String, String>>(raw)
-                .mapKeys { (key, _) -> key.takeUnless { it == "null" } }
-        }.getOrDefault(emptyMap())
     }
 
     private fun MessageContextTopology.isProtocolRow(): Boolean =

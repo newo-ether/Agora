@@ -35,13 +35,12 @@ interface ChatDao :
     SyncEditDao,
     ChatProviderIdentityDao,
     ChatContextCompactDao,
-    ChatProviderContextDao,
     ChatSearchDao,
     ChatMediaReferencesDao,
     ChatTodoDao,
     ChatSubagentDao,
     ConversationSettingsTransferDao,
-    NewChatPersistDao {
+    ConversationDraftDao {
     // Navigation never reads branch payloads; selected-owner observation owns them.
     @Query("SELECT id, title, systemPromptId, modelId, taskId, origin, graduated, hasUnreadGeneration, isPinned, NULL AS selectedBranchesJson, parentConversationId FROM conversations WHERE taskId IS NULL AND parentConversationId IS NULL AND $VISIBLE_CONVERSATION ORDER BY lastUpdated DESC")
     fun getAllConversations(): Flow<List<ChatConversation>>
@@ -58,6 +57,10 @@ interface ChatDao :
 
     @Upsert
     suspend fun upsertConversationSettingsTransfer(entity: ConversationSettingsTransferEntity)
+
+    /** Native graph import supersedes any older per-conversation transfer in its write transaction. */
+    @Query("DELETE FROM conversation_settings_transfer WHERE conversationId = :conversationId")
+    suspend fun deleteConversationSettingsTransfer(conversationId: String): Int
 
     @Upsert
     suspend fun upsertConversationSettingsImportTransfer(
@@ -662,30 +665,8 @@ interface ChatDao :
     @Query("SELECT e.* FROM embeddings e WHERE $CURRENT_EMBEDDING")
     suspend fun getAllEmbeddings(): List<EmbeddingEntity>
 
-    @Query("SELECT * FROM messages WHERE id IN (:ids)")
-    suspend fun getMessagesByIds(ids: List<String>): List<MessageEntity>
-
     @Query("SELECT * FROM messages WHERE conversationId = :conversationId AND id IN (:ids)")
     fun observeMessagesByIds(conversationId: String, ids: List<String>): Flow<List<MessageEntity>>
-
-    @Query("""SELECT c.id AS conversationId,c.dataChangedAt AS backupAt,
-        coalesce(d.sharedAt,c.dataChangedAt) AS sharedAt FROM conversations c LEFT JOIN sync_draft_clock d
-        ON d.conversationId=c.id AND d.backupAt=c.dataChangedAt WHERE c.id=:id""")
-    suspend fun sharedClock(id: String): SyncDraftClock?
-
-    @Upsert
-    suspend fun saveDraftClock(clock: SyncDraftClock)
-
-    @Query("UPDATE conversations SET draftText = :text, draftAttachments = :attachments, dataChangedAt = :at WHERE id = :id")
-    suspend fun writeDraft(id: String, text: String, attachments: String?, at: Long)
-
-    @Transaction
-    suspend fun updateDraft(id: String, text: String, attachments: String?, at: Long) {
-        val clock = sharedClock(id) ?: return
-        val next = maxOf(at, clock.backupAt + 1)
-        writeDraft(id, text, attachments, next)
-        saveDraftClock(clock.copy(backupAt = next))
-    }
 
     // Bulk export/import
     @Query("SELECT * FROM conversations WHERE $VISIBLE_CONVERSATION")

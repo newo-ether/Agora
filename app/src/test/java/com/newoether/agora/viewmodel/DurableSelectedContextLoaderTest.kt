@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.local.ChatProviderContextDao
 import com.newoether.agora.api.util.projectGenerationStatusesForApi
 import com.newoether.agora.data.local.ChatDao
 import com.newoether.agora.data.local.MessageContextTopology
@@ -407,7 +408,7 @@ class DurableSelectedContextLoaderTest {
         } coAnswers {
             inTransaction = true
             try {
-                firstArg<suspend (ChatDao) -> List<InterruptedToolRounds.Row>>().invoke(reader)
+                firstArg<suspend (ChatProviderContextDao) -> List<InterruptedToolRounds.Row>>().invoke(reader)
             } finally {
                 inTransaction = false
             }

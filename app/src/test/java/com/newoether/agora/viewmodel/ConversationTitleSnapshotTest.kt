@@ -140,6 +140,7 @@ class ConversationTitleSnapshotTest {
         assertFalse(prompt.contains("Unselected"))
         assertFalse(prompt.contains("Later input"))
         assertFalse(prompt.contains("Off branch"))
+        coVerify(exactly = 1) { fixture.dao.getConversation("conversation") }
         coVerify(exactly = 1) { fixture.dao.getMessage(any()) }
         coVerify(exactly = 1) { fixture.dao.getMessage("user") }
         coVerify(exactly = 1) { fixture.dao.getMessageContextTopology("conversation") }

@@ -1,5 +1,6 @@
 package com.newoether.agora.data.repository
 
+import com.newoether.agora.data.local.ChatProviderContextDao
 import android.app.Application
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
@@ -49,6 +50,15 @@ class ConversationReadSnapshotTest {
     @After fun close() {
         database.close()
         context.deleteDatabase(ChatDatabase.DB_NAME)
+    }
+
+    @Test fun snapshotReaderHasOnlyTheReadContract() = runBlocking {
+        // Array is invariant. Infer the callback parameter first so exposing ChatDao fails compilation.
+        repository.withReadSnapshot { reader ->
+            val inferred = arrayOf(reader)
+            val readOnly: Array<ChatProviderContextDao> = inferred
+            assertEquals("Before", readOnly.single().getConversation("owner")?.title)
+        }
     }
 
     @Test fun topologyAndPayloadStayImmutableWhileForegroundWriterCommits() = runBlocking {

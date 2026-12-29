@@ -1,5 +1,7 @@
 package com.newoether.agora.data
 
+import com.newoether.agora.data.repository.decodeStoredSelections
+import com.newoether.agora.data.repository.encodeStoredSelections
 import com.newoether.agora.data.NativeExportChatEntity as ExportChatEntity
 
 import kotlinx.coroutines.ensureActive
@@ -37,17 +39,6 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.util.UUID
-
-internal fun decodeStoredSelections(raw: String?): Map<String?, String> {
-    if (raw.isNullOrBlank()) return emptyMap()
-    return runCatching {
-        Json.decodeFromString<Map<String, String>>(raw)
-            .mapKeys { if (it.key == "null") null else it.key }
-    }.getOrDefault(emptyMap())
-}
-
-internal fun encodeStoredSelections(selections: Map<String?, String>): String =
-    Json.encodeToString(selections.mapKeys { it.key ?: "null" })
 
 internal class NativeConversationGraphImporter(
     private val database: ChatDatabase,

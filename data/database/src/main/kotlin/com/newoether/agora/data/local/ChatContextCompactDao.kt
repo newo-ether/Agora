@@ -32,15 +32,9 @@ private fun encodeCompactSelections(selections: Map<String?, String>): String =
  * This is not a second database access object: [ChatDao] remains the sole `@Dao`. The split keeps
  * the atomic graph contract reviewable and under the repository's permanent source-size gate.
  */
-interface ChatContextCompactDao : SemanticMutationDao {
-    @Query("SELECT * FROM conversations WHERE id = :conversationId AND $VISIBLE_CONVERSATION")
-    suspend fun getConversation(conversationId: String): ChatEntity?
-
+interface ChatContextCompactDao : SemanticMutationDao, ChatProviderContextDao {
     @Query("SELECT id, selectedRunBranchesJson FROM conversations WHERE id = :id AND $VISIBLE_CONVERSATION")
     suspend fun getRecoveryRunSelections(id: String): RecoveryRunSelections?
-
-    @Query("SELECT * FROM messages WHERE id = :messageId")
-    suspend fun getMessage(messageId: String): MessageEntity?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertRun(run: RunEntity)

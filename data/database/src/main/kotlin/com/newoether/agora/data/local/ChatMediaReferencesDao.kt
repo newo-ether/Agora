@@ -4,13 +4,8 @@ import androidx.room.Query
 
 data class ConversationDraftAttachmentReference(val id: String, val draftAttachments: String?)
 
-data class ConversationWorkspaceDraft(val text: String, val attachmentsJson: String?)
-
 /** Selected-owner pages seek identities before fetching attachment payloads. */
 interface ChatMediaReferencesDao {
-    @Query("SELECT draftText AS text, draftAttachments AS attachmentsJson FROM conversations WHERE id = :id AND $VISIBLE_CONVERSATION")
-    suspend fun getComposerDraft(id: String): ConversationWorkspaceDraft?
-
     @Query("SELECT id, draftAttachments FROM conversations WHERE id = :id")
     suspend fun getConversationDraftAttachmentReference(id: String): ConversationDraftAttachmentReference?
 

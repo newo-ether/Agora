@@ -111,6 +111,22 @@ class ConversationSettingsTransferCoordinatorTest {
     }
 
     @Test
+    fun supersededImportDoesNotAcknowledgeOrOvertakeItsReplacement() = runTest {
+        val fixture = Fixture()
+        val next = importTransfer("next", emptyMap(), replace = false)
+        fixture.pendingImport = importTransfer("first", emptyMap(), replace = true)
+        fixture.pending["after"] = transfer("after", ConversationSettings())
+        coEvery { fixture.settings.applyConversationSettingsImportAndAwait(any(), true) } coAnswers {
+            fixture.pendingImport = next
+        }
+        assertEquals(0, fixture.coordinator.replayPending())
+        assertEquals(next, fixture.pendingImport)
+        assertTrue(fixture.writes.isEmpty())
+        assertEquals(2, fixture.coordinator.replayPending())
+        assertEquals(listOf("after"), fixture.writes.map { it.first })
+    }
+
+    @Test
     fun completePersistsDataStoreBeforeDeletingTheOutbox() = runTest {
         val fixture = Fixture()
         val settings = ConversationSettings(temperature = 0.25f, maxTokens = 512)
@@ -138,7 +154,7 @@ class ConversationSettingsTransferCoordinatorTest {
         assertTrue(failure is IllegalStateException)
         assertTrue(fixture.pending.containsKey("conversation"))
         coVerify(exactly = 0) {
-            fixture.conversations.deleteConversationSettingsTransfer(any())
+            fixture.conversations.acknowledgeConversationSettingsTransfer(any(), any())
         }
     }
 
@@ -173,7 +189,7 @@ class ConversationSettingsTransferCoordinatorTest {
         assertFalse(fixture.pending.containsKey("b"))
         assertEquals(listOf("b" to completed), fixture.writes)
         coVerify(exactly = 0) {
-            fixture.conversations.deleteConversationSettingsTransfer("a")
+            fixture.conversations.acknowledgeConversationSettingsTransfer("a", any())
         }
     }
 
@@ -213,7 +229,7 @@ class ConversationSettingsTransferCoordinatorTest {
 
         assertEquals(1, fixture.writes.size)
         coVerify(exactly = 1) {
-            fixture.conversations.deleteConversationSettingsTransfer("conversation")
+            fixture.conversations.acknowledgeConversationSettingsTransfer("conversation", any())
         }
     }
 
@@ -269,10 +285,16 @@ class ConversationSettingsTransferCoordinatorTest {
                 events += "write:$conversationId"
                 writes += conversationId to secondArg<ConversationSettings?>()
             }
-            coEvery { conversations.deleteConversationSettingsTransfer(any()) } coAnswers {
+            coEvery { conversations.acknowledgeConversationSettingsTransfer(any(), any()) } coAnswers {
                 val conversationId = firstArg<String>()
                 events += "delete:$conversationId"
-                if (pending.remove(conversationId) == null) 0 else 1
+                val original = pending[conversationId]
+                if (original != null && original.settingsJson == secondArg<String?>()) {
+                    pending.remove(conversationId)
+                    1
+                } else {
+                    0
+                }
             }
         }
     }

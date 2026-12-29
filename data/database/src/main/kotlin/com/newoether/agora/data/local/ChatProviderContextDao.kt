@@ -5,10 +5,19 @@ import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Payload-free context queries inherited by [ChatDao]. Full message rows are fetched separately
- * inside the repository-owned immutable read transaction.
+ * Read-only snapshot queries inherited by [ChatDao]. Get topology first, then fetch only
+ * the selected payloads on the same reader connection. No mutation methods belong here.
  */
 interface ChatProviderContextDao {
+    @Query("SELECT * FROM conversations WHERE id = :conversationId AND $VISIBLE_CONVERSATION")
+    suspend fun getConversation(conversationId: String): ChatEntity?
+
+    @Query("SELECT * FROM messages WHERE id = :messageId")
+    suspend fun getMessage(messageId: String): MessageEntity?
+
+    @Query("SELECT * FROM messages WHERE id IN (:ids)")
+    suspend fun getMessagesByIds(ids: List<String>): List<MessageEntity>
+
     @Query("SELECT selectedBranchesJson FROM conversations WHERE id = :conversationId")
     suspend fun getProviderContextState(
         conversationId: String,

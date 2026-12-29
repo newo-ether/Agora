@@ -125,4 +125,47 @@ class ConversationOwnershipRoomTest {
         assertEquals("pending", stored.draftText)
         assertTrue(stored.dataChangedAt > 15L)
     }
+
+    @Test fun replacementDuringSettingsWriteSurvivesTheOldAcknowledgmentAndReplaysExactlyOnce() = runTest {
+        dao.upsertConversation(ChatEntity("owner", "Title"))
+        val configured = """{"temperature":0.2}"""
+        val other = """{"temperature":0.8}"""
+        for ((original, replacement) in listOf(null to configured, configured to null, configured to other)) {
+            for (replayFirst in listOf(false, true)) {
+                val old = ConversationSettingsTransferEntity("owner", original)
+                val next = ConversationSettingsTransferEntity("owner", replacement)
+                dao.upsertConversationSettingsTransfer(old)
+                val settings = mockk<SettingsRepository>()
+                val writes = mutableListOf<Float?>()
+                coEvery { settings.awaitInitialLoad() } returns Unit
+                coEvery { settings.setConversationSettingsAndAwait("owner", any()) } coAnswers {
+                    writes += secondArg<com.newoether.agora.data.ConversationSettings?>()?.temperature
+                    if (writes.size == 1) {
+                        // The graph writer owns a separate Room transaction during the DataStore suspension.
+                        dao.upsertConversationSettingsTransfer(next)
+                    }
+                }
+                val coordinator = ConversationSettingsTransferCoordinator(dao, settings)
+                if (replayFirst) assertEquals(0, coordinator.replayPending())
+                else assertTrue(!coordinator.complete("owner"))
+                assertEquals(next, dao.getConversationSettingsTransfer("owner"))
+                assertEquals(1, coordinator.replayPending())
+                assertNull(dao.getConversationSettingsTransfer("owner"))
+                assertEquals(0, coordinator.replayPending())
+                assertEquals(listOf(
+                    if (original == null) null else 0.2f,
+                    when (replacement) { null -> null; configured -> 0.2f; else -> 0.8f },
+                ), writes)
+            }
+        }
+    }
+
+    @Test fun nativeImportCanStillSupersedeAnyPerConversationPayload() = runTest {
+        dao.upsertConversation(ChatEntity("owner", "Title"))
+        for (settings in listOf(null, """{"temperature":0.8}""")) {
+            dao.upsertConversationSettingsTransfer(ConversationSettingsTransferEntity("owner", settings))
+            assertEquals(1, dao.deleteConversationSettingsTransfer("owner"))
+            assertNull(dao.getConversationSettingsTransfer("owner"))
+        }
+    }
 }

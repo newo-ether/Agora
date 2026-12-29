@@ -15,8 +15,12 @@ interface ConversationSettingsTransferDao {
     @Query("SELECT * FROM conversation_settings_transfer ORDER BY conversationId")
     suspend fun getPendingConversationSettingsTransfers(): List<ConversationSettingsTransferEntity>
 
-    @Query("DELETE FROM conversation_settings_transfer WHERE conversationId = :conversationId")
-    suspend fun deleteConversationSettingsTransfer(conversationId: String): Int
+    /** A graph writer can supersede this row while DataStore is suspended. IS also matches NULL. */
+    @Query("""
+        DELETE FROM conversation_settings_transfer
+        WHERE conversationId = :conversationId AND settingsJson IS :settingsJson
+    """)
+    suspend fun acknowledgeConversationSettingsTransfer(conversationId: String, settingsJson: String?): Int
 
     @Query("SELECT * FROM conversation_settings_import_transfer WHERE id = 0")
     suspend fun getConversationSettingsImportTransfer(): ConversationSettingsImportTransferEntity?

@@ -1,5 +1,7 @@
 package com.newoether.agora.data
 
+import com.newoether.agora.data.repository.decodeStoredSelections
+import com.newoether.agora.data.repository.encodeStoredSelections
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

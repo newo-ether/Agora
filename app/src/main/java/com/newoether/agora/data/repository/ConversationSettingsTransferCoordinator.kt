@@ -23,7 +23,6 @@ class ConversationSettingsTransferCoordinator(
         val transfer = transfers.getConversationSettingsTransfer(conversationId)
             ?: return@withLock false
         applyTransfer(transfer)
-        true
     }
 
     suspend fun completeImport(transferId: String): Boolean = transferMutex.withLock {
@@ -32,7 +31,6 @@ class ConversationSettingsTransferCoordinator(
             ?.takeIf { it.transferId == transferId }
             ?: return@withLock false
         applyImportTransfer(transfer)
-        true
     }
 
     suspend fun completePendingImport(): Boolean = transferMutex.withLock {
@@ -40,7 +38,6 @@ class ConversationSettingsTransferCoordinator(
         val transfer = transfers.getConversationSettingsImportTransfer()
             ?: return@withLock false
         applyImportTransfer(transfer)
-        true
     }
 
     suspend fun replayPending(): Int = transferMutex.withLock {
@@ -64,7 +61,7 @@ class ConversationSettingsTransferCoordinator(
         }
         if (importTransfer != null) {
             try {
-                applyImportTransfer(importTransfer)
+                if (!applyImportTransfer(importTransfer)) return@withLock completed
                 completed += 1
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -84,8 +81,7 @@ class ConversationSettingsTransferCoordinator(
         }
         pending.forEach { transfer ->
             try {
-                applyTransfer(transfer)
-                completed += 1
+                if (applyTransfer(transfer)) completed += 1
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -98,21 +94,23 @@ class ConversationSettingsTransferCoordinator(
         completed
     }
 
-    private suspend fun applyTransfer(transfer: ConversationSettingsTransferEntity) {
+    private suspend fun applyTransfer(transfer: ConversationSettingsTransferEntity): Boolean {
         val decoded = transfer.settingsJson?.let { raw ->
             Json.decodeFromString<ConversationSettings>(raw)
         }
         settings.setConversationSettingsAndAwait(transfer.conversationId, decoded)
-        transfers.deleteConversationSettingsTransfer(transfer.conversationId)
+        return transfers.acknowledgeConversationSettingsTransfer(
+            transfer.conversationId, transfer.settingsJson,
+        ) == 1
     }
 
-    private suspend fun applyImportTransfer(transfer: ConversationSettingsImportTransferEntity) {
+    private suspend fun applyImportTransfer(transfer: ConversationSettingsImportTransferEntity): Boolean {
         val decoded = Json.decodeFromString<Map<String, ConversationSettings>>(transfer.settingsJson)
         settings.applyConversationSettingsImportAndAwait(
             imported = decoded,
             replace = transfer.mode == ConversationSettingsImportTransferEntity.MODE_REPLACE,
         )
-        transfers.deleteConversationSettingsImportTransfer(transfer.transferId)
+        return transfers.deleteConversationSettingsImportTransfer(transfer.transferId) == 1
     }
 
     private fun reportDeferredReplay(message: String, error: Exception) {
