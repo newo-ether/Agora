@@ -5,7 +5,6 @@ import com.newoether.agora.api.HttpClient
 import com.newoether.agora.data.TextToSpeechConfig
 import com.newoether.agora.data.TtsProtocols
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -291,50 +290,40 @@ internal object CloudTtsClient {
             currentCoroutineContext().ensureActive()
             if (aborted.get()) break
             val request = CloudTtsProtocol.buildRequest(config, chunk)
-            val call = client.newCall(request)
-            // A hang-up cancels the worker while it is blocked inside execute()/read(), where
-            // cooperative cancellation cannot run. Cancelling the call closes the socket instead of
-            // leaving the SSE stream open until the 90 s read timeout.
-            val cancelOnAbort = currentCoroutineContext()[Job]?.invokeOnCompletion { call.cancel() }
-            try {
-                call.execute().use { response ->
-                    if (!response.isSuccessful) {
-                        val errBody = response.body?.string().orEmpty()
-                        val message = CloudTtsProtocol.errorMessage(response.code, errBody)
-                        // Some providers reject an individual unsupported fragment even
-                        // when it contains letters. Leave later chunks and the player alive.
-                        if (CloudTtsProtocol.isEmptyFragment(response.code, message)) return@use
-                        throw TtsException(message)
-                    }
-                    val body = response.body ?: throw TtsException("Empty TTS response")
-                    val contentType = response.header("Content-Type").orEmpty().lowercase()
-                    when (config.protocol) {
-                        TtsProtocols.GEMINI -> handleGeminiResponse(
-                            config = config,
-                            contentType = contentType,
-                            stream = body.byteStream(),
-                            player = player,
-                            aborted = aborted,
-                            markStarted = ::markStarted,
-                        )
-                        TtsProtocols.DASHSCOPE -> handleDashScopeResponse(
-                            stream = body.byteStream(),
-                            player = player,
-                            aborted = aborted,
-                            markStarted = ::markStarted,
-                        )
-                        else -> handleBinaryAudioResponse(
-                            contentType = contentType,
-                            stream = body.byteStream(),
-                            player = player,
-                            aborted = aborted,
-                            markStarted = ::markStarted,
-                        )
-                    }
+            client.newCall(request).consumeModelResponse { response ->
+                if (!response.isSuccessful) {
+                    val errBody = response.body.string()
+                    val message = CloudTtsProtocol.errorMessage(response.code, errBody)
+                    // Some providers reject an individual unsupported fragment even
+                    // when it contains letters. Leave later chunks and the player alive.
+                    if (CloudTtsProtocol.isEmptyFragment(response.code, message)) return@consumeModelResponse
+                    throw TtsException(message)
                 }
-            } finally {
-                cancelOnAbort?.dispose()
-                if (aborted.get()) call.cancel()
+                val body = response.body
+                val contentType = response.header("Content-Type").orEmpty().lowercase()
+                when (config.protocol) {
+                    TtsProtocols.GEMINI -> handleGeminiResponse(
+                        config = config,
+                        contentType = contentType,
+                        stream = body.byteStream(),
+                        player = player,
+                        aborted = aborted,
+                        markStarted = ::markStarted,
+                    )
+                    TtsProtocols.DASHSCOPE -> handleDashScopeResponse(
+                        stream = body.byteStream(),
+                        player = player,
+                        aborted = aborted,
+                        markStarted = ::markStarted,
+                    )
+                    else -> handleBinaryAudioResponse(
+                        contentType = contentType,
+                        stream = body.byteStream(),
+                        player = player,
+                        aborted = aborted,
+                        markStarted = ::markStarted,
+                    )
+                }
             }
         }
     }
@@ -384,7 +373,7 @@ internal object CloudTtsClient {
             if (avail <= 0) continue
             val chunk = if (carryByte != null) {
                 ByteArray(avail + 1).also {
-                    it[0] = carryByte!!
+                    it[0] = carryByte
                     System.arraycopy(buffer, start, it, 1, avail)
                     carryByte = null
                 }
@@ -448,19 +437,13 @@ internal object CloudTtsClient {
             if (url != null) fallbackUrl = url
         }
         if (!receivedPcm && !fallbackUrl.isNullOrBlank() && !aborted.get()) {
-            val req = Request.Builder().url(fallbackUrl!!).get().build()
-            val call = client.newCall(req)
-            val cancelOnAbort = currentCoroutineContext()[Job]?.invokeOnCompletion { call.cancel() }
-            try {
-                call.execute().use { res ->
-                    if (!res.isSuccessful) throw TtsException("HTTP ${res.code} fetching audio")
-                    val bytes = res.body?.bytes() ?: ByteArray(0)
-                    if (bytes.isNotEmpty() && !aborted.get()) {
-                        writePcmOrWav(bytes, player, markStarted)
-                    }
+            val req = Request.Builder().url(fallbackUrl).get().build()
+            client.newCall(req).consumeModelResponse { res ->
+                if (!res.isSuccessful) throw TtsException("HTTP ${res.code} fetching audio")
+                val bytes = res.body.bytes()
+                if (bytes.isNotEmpty() && !aborted.get()) {
+                    writePcmOrWav(bytes, player, markStarted)
                 }
-            } finally {
-                cancelOnAbort?.dispose()
             }
         }
     }

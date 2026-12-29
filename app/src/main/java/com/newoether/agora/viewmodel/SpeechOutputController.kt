@@ -67,7 +67,7 @@ class SpeechOutputController internal constructor(
     /** Filler-audio cache shared by the live call and the Voice Call settings page. */
     internal val fillerAudio = LatencyFillerAudio(appContext, localEngine, scope)
     internal val systemEngine = SystemTtsEngine(appContext)
-    private val player = PcmAudioPlayer(appContext)
+    private var activePlayer: PcmAudioPlayer? = null
 
     /** True when TTS is turned on and its active synthesizer is actually ready to run. */
     fun isReady(
@@ -170,13 +170,16 @@ class SpeechOutputController internal constructor(
         activeAbort = aborted
         _state.value = SpeechOutputState.Loading(messageId)
         requestAudioFocus()
+        val player = PcmAudioPlayer(appContext)
+        activePlayer = player
         player.reset()
 
         val job = scope.launch {
             try {
-                val onFirstAudio = {
-                    if (!aborted.get() && _state.value.activeMessageId == messageId) {
-                        _state.value = SpeechOutputState.Speaking(messageId)
+                val onFirstAudio: () -> Unit = {
+                    // Synthesis calls back from its native worker. Publish only on the owner scope.
+                    scope.launch {
+                        if (activeAbort === aborted) _state.value = SpeechOutputState.Speaking(messageId)
                     }
                 }
                 when (config.type) {
@@ -201,7 +204,9 @@ class SpeechOutputController internal constructor(
                     emitSnackbar(appContext.getString(R.string.tts_failed, detail))
                 }
             } finally {
+                player.stopNow()
                 if (activeAbort === aborted) {
+                    activePlayer = null
                     activeAbort = null
                     abandonAudioFocus()
                     if (_state.value.activeMessageId == messageId) {
@@ -219,7 +224,8 @@ class SpeechOutputController internal constructor(
         activeAbort = null
         playJob?.cancel()
         playJob = null
-        player.stopNow()
+        activePlayer?.stopNow()
+        activePlayer = null
         systemEngine.stop()
         abandonAudioFocus()
         _state.value = SpeechOutputState.Idle

@@ -10,6 +10,8 @@ import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import com.newoether.agora.data.TextToSpeechConfig
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -190,11 +192,10 @@ internal class LocalTtsEngine(
         loadedModelId = null
     }
 
-    fun releaseNow() {
+    fun releaseNow(): Job = scope.releaseAfterSynthesis(mutex) {
         releaseJob?.cancel()
-        scope.launch(Dispatchers.Default) {
-            mutex.withLock { unload() }
-        }
+        releaseJob = null
+        unload()
     }
 
     private companion object {
@@ -202,6 +203,17 @@ internal class LocalTtsEngine(
         const val SUPERTONIC_STEPS = 5
     }
 }
+
+/**
+ * onCleared runs after viewModelScope cancellation. Enter the cleanup before dispatch, switch
+ * off Main, and wait for the last native synthesis to return before releasing the resident.
+ */
+internal fun CoroutineScope.releaseAfterSynthesis(mutex: Mutex, release: () -> Unit): Job =
+    launch(start = CoroutineStart.UNDISPATCHED) {
+        withContext(NonCancellable + Dispatchers.Default) {
+            mutex.withLock { release() }
+        }
+    }
 
 /**
  * Concrete [Function1] kept intact across R8. sherpa-onnx's JNI resolves

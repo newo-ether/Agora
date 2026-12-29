@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -67,9 +69,11 @@ internal suspend fun verifiedModelFile(target: File, size: Long, digest: String)
     return false
 }
 
+/** Cancellation runs on a sibling while the current thread blocks in execute() or body reads.
+ * The same lifetime applies to model downloads, synthesized speech and fallback audio. */
 internal suspend fun Call.consumeModelResponse(read: suspend (Response) -> Unit) = coroutineScope {
     val call = this@consumeModelResponse
-    val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
+    val watcher = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
         try {
             awaitCancellation()
         } finally {
@@ -77,7 +81,11 @@ internal suspend fun Call.consumeModelResponse(read: suspend (Response) -> Unit)
         }
     }
     try {
+        currentCoroutineContext().ensureActive()
         call.execute().use { read(it) }
+    } catch (error: IOException) {
+        currentCoroutineContext().ensureActive()
+        throw error
     } finally {
         watcher.cancel()
     }

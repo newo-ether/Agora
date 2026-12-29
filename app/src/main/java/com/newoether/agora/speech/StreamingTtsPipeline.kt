@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -39,19 +40,29 @@ internal class StreamingTtsPipeline(
      */
     internal val playbackReference = PlaybackEchoReference()
 
-    private val player = PcmAudioPlayer(
-        context = context.applicationContext,
-        communicationMode = true,
-        onPlaybackPcm = { bytes, offset, length, sampleRate ->
-            onSpectrum(spectrumAnalyzer.processPcm16Bytes(bytes, offset, length, sampleRate))
-            playbackReference.pushPcm16Le(bytes, offset, length)
-        },
-    )
-
+    private val appContext = context.applicationContext
     private val lock = Any()
-    private var chunkChannel: Channel<String>? = null
-    private var workerJob: Job? = null
-    private var activeAbort: AtomicBoolean? = null
+    private var active: Turn? = null
+
+    /** A native callback already in progress can outlive Stop. Never reset its sink for another turn. */
+    private inner class Turn {
+        val abort = AtomicBoolean()
+        val channel = Channel<String>(capacity = Channel.UNLIMITED)
+        var worker: Job? = null
+        val player = PcmAudioPlayer(
+            context = appContext,
+            communicationMode = true,
+            onPlaybackPcm = { bytes, offset, length, sampleRate ->
+                synchronized(lock) {
+                    if (active === this) {
+                        onSpectrum(spectrumAnalyzer.processPcm16Bytes(bytes, offset, length, sampleRate))
+                        playbackReference.pushPcm16Le(bytes, offset, length)
+                    }
+                }
+            },
+        )
+    }
+
     private var activeConfig: TextToSpeechConfig? = null
     @Volatile
     private var inputFinished = false
@@ -71,21 +82,18 @@ internal class StreamingTtsPipeline(
     /** Starts a fresh streaming turn bound to [config]. */
     fun startTurn(config: TextToSpeechConfig) {
         stopNow()
-        val abort = AtomicBoolean(false)
-        val channel = Channel<String>(capacity = Channel.UNLIMITED)
-        setGainNow(1.0f)
-        player.reset()
         synchronized(lock) {
             activeConfig = config
-            activeAbort = abort
-            chunkChannel = channel
-            suspended = false
-            inputFinished = false
-            pendingChunks.clear()
-            workerJob = scope.launch {
-                runTurnLoop(config, channel, abort)
-            }
+            openTurnLocked(config)
         }
+    }
+
+    private fun openTurnLocked(config: TextToSpeechConfig) {
+        val turn = Turn()
+        turn.player.setVolume(gain)
+        turn.player.reset()
+        active = turn
+        turn.worker = scope.launch { runTurnLoop(config, turn) }
     }
 
     /**
@@ -101,7 +109,7 @@ internal class StreamingTtsPipeline(
                 pendingChunks.addLast(clean)
                 return
             }
-            chunkChannel?.trySend(clean)
+            active?.channel?.trySend(clean)
         }
     }
 
@@ -109,7 +117,7 @@ internal class StreamingTtsPipeline(
     fun finishInput() {
         synchronized(lock) {
             inputFinished = true
-            if (!suspended) chunkChannel?.close()
+            if (!suspended) active?.channel?.close()
         }
     }
 
@@ -121,8 +129,8 @@ internal class StreamingTtsPipeline(
         synchronized(lock) {
             if (suspended) return
             suspended = true
+            active?.player?.pause()
         }
-        player.pause()
         DebugLog.voiceStage("tts suspend speaking=$speakingNow")
     }
 
@@ -135,16 +143,10 @@ internal class StreamingTtsPipeline(
             if (!suspended) return
             suspended = false
             val config = activeConfig
-            if (chunkChannel == null && config != null && (pendingChunks.isNotEmpty() || inputFinished)) {
-                val abort = AtomicBoolean(false)
-                val channel = Channel<String>(capacity = Channel.UNLIMITED)
-                activeAbort = abort
-                chunkChannel = channel
-                workerJob = scope.launch {
-                    runTurnLoop(config, channel, abort)
-                }
+            if (active == null && config != null && (pendingChunks.isNotEmpty() || inputFinished)) {
+                openTurnLocked(config)
             }
-            val channel = chunkChannel
+            val channel = active?.channel
             if (channel == null) {
                 pendingChunks.clear()
             } else {
@@ -153,8 +155,8 @@ internal class StreamingTtsPipeline(
                 }
                 if (inputFinished) channel.close()
             }
+            active?.player?.resume()
         }
-        player.resume()
         ducked = false
         rampTo(1.0f, UNDUCK_RAMP_MS)
         DebugLog.voiceStage("tts resume speaking=$speakingNow")
@@ -180,64 +182,59 @@ internal class StreamingTtsPipeline(
         synchronized(lock) {
             rampJob?.cancel()
             val start = gain
+            val turn = active
             rampJob = scope.launch {
                 for (step in 1..RAMP_STEPS) {
                     delay(durationMs / RAMP_STEPS)
-                    gain = start + (target - start) * step / RAMP_STEPS
-                    player.setVolume(gain)
+                    synchronized(lock) {
+                        if (active !== turn || !isActive) return@launch
+                        gain = start + (target - start) * step / RAMP_STEPS
+                        turn?.player?.setVolume(gain)
+                    }
                 }
             }
         }
-    }
-
-    private fun setGainNow(value: Float) {
-        synchronized(lock) {
-            rampJob?.cancel()
-            rampJob = null
-        }
-        ducked = false
-        gain = value
-        player.setVolume(value)
     }
 
     /** Immediately halts synthesis and flushes audio playback (stage 2 barge-in or hangup). */
     fun stopNow() {
-        val (abort, channel, job) = synchronized(lock) {
-            val triple = Triple(activeAbort, chunkChannel, workerJob)
-            activeAbort = null
-            chunkChannel = null
-            workerJob = null
+        val old = synchronized(lock) {
+            val previous = active
+            active = null
+            previous?.abort?.set(true)
             activeConfig = null
             suspended = false
             inputFinished = false
             pendingChunks.clear()
-            triple
+            rampJob?.cancel()
+            rampJob = null
+            ducked = false
+            gain = 1.0f
+            playbackReference.clear()
+            setSpeaking(false)
+            previous
         }
-        abort?.set(true)
-        channel?.close()
-        job?.cancel()
-        player.stopNow()
-        playbackReference.clear()
+        old?.channel?.close()
+        old?.worker?.cancel()
+        old?.player?.stopNow()
         systemEngine.stop()
-        setGainNow(1.0f)
-        setSpeaking(false)
     }
 
-    private suspend fun runTurnLoop(
-        config: TextToSpeechConfig,
-        channel: Channel<String>,
-        aborted: AtomicBoolean,
-    ) {
+    private suspend fun runTurnLoop(config: TextToSpeechConfig, turn: Turn) {
+        val aborted = turn.abort
+        val player = turn.player
         var anyAudioQueued = false
         var awaitedFiller = false
         try {
             val onFirstAudio = {
-                if (!aborted.get()) {
-                    anyAudioQueued = true
-                    setSpeaking(true)
+                synchronized(lock) {
+                    if (active === turn) {
+                        anyAudioQueued = true
+                        setSpeaking(true)
+                    }
                 }
             }
-            for (chunk in channel) {
+            for (chunk in turn.channel) {
                 if (aborted.get()) break
                 if (!awaitedFiller) {
                     awaitedFiller = true
@@ -271,19 +268,20 @@ internal class StreamingTtsPipeline(
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            if (!aborted.get()) {
-                DebugLog.w(TAG, "Streaming TTS chunk failed", t)
-                onError(t.message ?: t.javaClass.simpleName)
+            synchronized(lock) {
+                if (active === turn) {
+                    DebugLog.w(TAG, "Streaming TTS chunk failed", t)
+                    onError(t.message ?: t.javaClass.simpleName)
+                }
             }
         } finally {
             synchronized(lock) {
-                if (activeAbort === aborted) {
-                    activeAbort = null
-                    chunkChannel = null
-                    workerJob = null
+                if (active === turn) {
+                    active = null
+                    setSpeaking(false)
                 }
             }
-            setSpeaking(false)
+            player.stopNow()
         }
     }
 
