@@ -44,7 +44,7 @@ internal suspend fun commitDeliveryLocked(
         sliceIntervalMs = if (!link && item.type == "video") intervalMs else item.sliceIntervalMs,
     )
     val next = durableAttachmentProjection(session.durable, current, attachmentId, replacement)
-    val result = drafts.persist(ownerId, session.durable.revision, current.text, next)
+    val result = drafts.persistForSession(session, ownerId, current.text, next)
     if (!result.succeeded || !result.matchesRequested) {
         if (result.succeeded) reload()
         return null

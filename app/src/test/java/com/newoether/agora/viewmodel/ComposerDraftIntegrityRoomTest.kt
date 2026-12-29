@@ -202,6 +202,118 @@ class ComposerDraftIntegrityRoomTest {
         assertTrue(pendingPaths().isEmpty())
     }
 
+    @Test fun identicalCachedTextIsNotSavedWhenRoomReplacedTheDraft() = runTest {
+        dao.upsertConversation(ChatEntity("owner", "title", draftText = "old"))
+        val composer = composer()
+        val first = composer.loadSelected("owner")
+        val raw = "[broken"
+        dao.updateDraft("owner", "replaced", raw, 11)
+        assertFalse(composer.persistText("owner", "old"))
+        val refreshed = composer.state("owner").value
+        assertTrue(refreshed.revision > first.revision)
+        assertTrue(refreshed.textProjectionVersion > first.textProjectionVersion)
+        assertEquals("replaced", refreshed.text)
+        assertTrue(refreshed.attachmentsUnreadable)
+        repeat(2) { assertFalse(composer.persistText("owner", "old")) }
+        assertEquals(ConversationWorkspaceDraft("replaced", raw), dao.getComposerDraft("owner"))
+        composer.updateText("owner", "intentional")
+        assertTrue(composer.persistText("owner", "intentional"))
+        assertEquals(ConversationWorkspaceDraft("intentional", raw), dao.getComposerDraft("owner"))
+        assertTrue(pendingPaths().isEmpty())
+        composer.releaseSelected("owner")
+    }
+
+    @Test fun compareAndSetConflictRebasesOnlyTheNextExplicitEditAndPreservesReusedAttachmentIds() = runTest {
+        val old = ready("old")
+        val external = ready("external").copy(localId = old.localId)
+        val raw = "[  " + Json.encodeToString(external) + "  ]"
+        dao.upsertConversation(ChatEntity("owner", "title", draftText = "before",
+            draftAttachments = Json.encodeToString(listOf(old))))
+        val composer = composer()
+        val first = composer.loadSelected("owner")
+        composer.updateText("owner", "stale")
+        dao.updateDraft("owner", "external", raw, 10)
+        assertFalse(composer.persistText("owner", "stale"))
+        assertEquals("external", composer.state("owner").value.text)
+        assertEquals(listOf(external), composer.state("owner").value.attachments)
+        repeat(2) { assertFalse(composer.persistText("owner", "stale")) }
+        assertEquals(ConversationWorkspaceDraft("external", raw), dao.getComposerDraft("owner"))
+        assertFalse(composer.clearAccepted("owner").succeeded)
+        composer.updateText("owner", "intentional")
+        assertTrue(composer.persistText("owner", "intentional"))
+        assertFalse(composer.persistText("owner", "stale"))
+        assertEquals(ConversationWorkspaceDraft("intentional", raw), dao.getComposerDraft("owner"))
+        assertTrue(composer.state("owner").value.revision > first.revision)
+        assertTrue(pendingPaths().isEmpty())
+        assertEquals("external", java.io.File(requireNotNull(external.localPath)).readText())
+        composer.releaseSelected("owner")
+    }
+
+    @Test fun externalReplacementCannotBeRemovedByAnEarlierAttachmentCommand() = runTest {
+        val old = ready("old")
+        val external = ready("external").copy(localId = old.localId)
+        dao.upsertConversation(ChatEntity("owner", "title", draftAttachments = Json.encodeToString(listOf(old))))
+        val composer = composer()
+        composer.load("owner")
+        val raw = Json.encodeToString(listOf(external))
+        dao.updateDraft("owner", "current", raw, 10)
+        assertFalse(composer.remove("owner", old.localId))
+        assertEquals(listOf(external), composer.state("owner").value.attachments)
+        assertEquals(ConversationWorkspaceDraft("current", raw), dao.getComposerDraft("owner"))
+        assertTrue(pendingPaths().isEmpty())
+        assertTrue(composer.remove("owner", external.localId))
+        assertEquals(listOf(external.localPath), pendingPaths())
+        composer.release("owner")
+    }
+
+    @Test fun delayedAcceptedClearOnlyRetiresItsOwnSnapshotAfterExternalReplacement() = runTest {
+        val old = ready("old")
+        val external = ready("external").copy(localId = old.localId)
+        dao.upsertConversation(ChatEntity("owner", "title", draftText = "send",
+            draftAttachments = Json.encodeToString(listOf(old))))
+        val composer = composer()
+        composer.load("owner")
+        val frozen = checkNotNull(composer.freezeSubmission("owner", 1, "send", listOf(old.localId)))
+        val raw = Json.encodeToString(listOf(external))
+        dao.updateDraft("owner", "new draft", raw, 10)
+        val result = composer.clearAccepted("owner", submissionId = 1, acceptedRevision = frozen.revision,
+            acceptedText = "send", acceptedAttachmentIds = setOf(old.localId))
+        assertTrue(result.succeeded)
+        assertTrue(result.attachments.isEmpty())
+        assertEquals(listOf(external), result.remainingAttachments)
+        assertEquals("new draft", composer.state("owner").value.text)
+        assertEquals(ConversationWorkspaceDraft("new draft", raw), dao.getComposerDraft("owner"))
+        assertTrue(pendingPaths().isEmpty())
+        composer.releaseSubmission("owner", 1)
+        val next = checkNotNull(composer.freezeSubmission("owner", 2, "new draft", listOf(external.localId)))
+        val cleared = composer.clearAccepted("owner", submissionId = 2, acceptedRevision = next.revision,
+            acceptedText = "new draft", acceptedAttachmentIds = setOf(external.localId))
+        assertTrue(cleared.succeeded)
+        assertEquals(listOf(external), cleared.attachments)
+        assertEquals(ConversationWorkspaceDraft("", null), dao.getComposerDraft("owner"))
+        composer.releaseSubmission("owner", 2)
+        composer.release("owner")
+    }
+
+    @Test fun newChatNoOpRebasesEvenBeforeAnInvalidationArrives() = runTest {
+        val owner = NEW_CHAT_WORKSPACE_ID
+        val initial = NewChatPersistEntity(modelId = "first", draftText = "old")
+        val replacement = initial.copy(modelId = "replacement", draftText = "external", draftAttachments = "[broken")
+        dao.upsertNewChatPersist(initial)
+        val composer = composer()
+        composer.load(owner)
+        dao.upsertNewChatPersist(replacement)
+        assertFalse(composer.persistText(owner, "old"))
+        assertEquals("external", composer.state(owner).value.text)
+        assertTrue(composer.state(owner).value.attachmentsUnreadable)
+        assertFalse(composer.persistText(owner, "old"))
+        composer.updateText(owner, "fresh")
+        assertTrue(composer.persistText(owner, "fresh"))
+        assertEquals(replacement.copy(draftText = "fresh"), dao.getNewChatPersist())
+        assertTrue(pendingPaths().isEmpty())
+        composer.release(owner)
+    }
+
     @Test fun frozenNoOpCannotSendAfterExternalReplacement() = runTest {
         dao.upsertConversation(ChatEntity("owner", "title", draftText = "old"))
         val composer = composer()

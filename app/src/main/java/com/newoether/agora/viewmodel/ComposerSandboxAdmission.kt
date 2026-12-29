@@ -14,10 +14,12 @@ internal suspend fun ComposerOwnerSession.persistSandboxSource(
 ): SandboxSourceAdmission {
     val current = state.value
     val requested = durable.attachments + attachment
-    val result = drafts.persist(ownerId, durable.revision, current.text, requested)
+    val result = drafts.persistForSession(this, ownerId, current.text, requested)
     if (!result.succeeded || !result.matchesRequested) {
         if (result.succeeded) reloadOnConflict()
-        if (attachment.sourceText == null) return SandboxSourceAdmission.REJECTED
+        if (attachment.sourceText == null || state.value.attachments.any { it.localId == attachment.localId }) {
+            return SandboxSourceAdmission.REJECTED
+        }
         transientAttachmentIds += attachment.localId
         publish(state.value.copy(
             attachments = state.value.attachments + attachment.copy(importState = AttachmentImportState.FAILED),
@@ -42,13 +44,16 @@ internal suspend fun ComposerOwnerSession.persistSubmissionSources(
 ): Boolean {
     val current = state.value
     val attachments = durable.attachments + current.unsavedPastedSources(durable)
-    val result = drafts.persist(ownerId, durable.revision, current.text, attachments)
+    val result = drafts.persistForSession(this, ownerId, current.text, attachments)
     if (!result.succeeded) return false
     if (!result.matchesRequested) {
         reloadOnConflict()
         return false
     }
-    if (!drafts.isCurrent(ownerId, result.revision)) return false
+    if (!drafts.isCurrent(ownerId, result.revision)) {
+        drafts.reloadConflict(ownerId, this)
+        return false
+    }
     durable = durable.copy(text = current.text, attachments = attachments, revision = result.revision)
     publish(current.copy(revision = result.revision))
     return true

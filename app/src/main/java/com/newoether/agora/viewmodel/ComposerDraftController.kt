@@ -30,6 +30,7 @@ data class DraftPersistResult(
     val revision: Long,
     val succeeded: Boolean,
     val matchesRequested: Boolean,
+    val conflict: Boolean = false,
 )
 
 data class DraftClearResult(
@@ -38,6 +39,7 @@ data class DraftClearResult(
     val succeeded: Boolean,
     val remainingText: String = "",
     val remainingAttachments: List<SelectedAttachment> = emptyList(),
+    val conflict: Boolean = false,
 )
 
 private data class PersistedComposerDraft(
@@ -123,6 +125,8 @@ internal class ComposerDraftController(
                     ?: read(conversationId).also {
                         persistedDrafts[conversationId] = it
                     }
+            } catch (e: DraftChangedException) {
+                return@withLock conflict(conversationId, expectedRevision)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -138,23 +142,17 @@ internal class ComposerDraftController(
             }
             if (current.revision != expectedRevision) {
                 reclaimAttachments(explicitlyRemovedAttachments)
-                return@withLock DraftPersistResult(
-                    revision = current.revision,
-                    succeeded = true,
-                    matchesRequested = current.text == text && current.attachments == attachments,
-                )
-            }
-
-            if (current.text == text && current.attachments == attachments) {
-                reclaimAttachments(explicitlyRemovedAttachments)
-                return@withLock DraftPersistResult(
-                    revision = current.revision,
-                    succeeded = true,
-                    matchesRequested = true,
-                )
+                return@withLock DraftPersistResult(current.revision, succeeded = true, matchesRequested = false)
             }
 
             try {
+                if (current.text == text && current.attachments == attachments) {
+                    // Even a no-op acknowledges a durable write to the UI. Check the exact raw
+                    // projection, including attachments that could not be decoded.
+                    if (!persistence.isCurrent(conversationId, current.raw)) throw DraftChangedException()
+                    reclaimAttachments(explicitlyRemovedAttachments)
+                    return@withLock DraftPersistResult(current.revision, succeeded = true, matchesRequested = true)
+                }
                 val raw = current.project(text, attachments)
                 persistence.updateDraft(conversationId, raw.text, raw.attachmentsJson, current.raw)
                 val next = current.copy(
@@ -170,6 +168,8 @@ internal class ComposerDraftController(
                     succeeded = true,
                     matchesRequested = true,
                 )
+            } catch (e: DraftChangedException) {
+                conflict(conversationId, current.revision)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -181,6 +181,11 @@ internal class ComposerDraftController(
                 )
             }
         }
+    }
+
+    private fun conflict(ownerId: String, revision: Long): DraftPersistResult {
+        evictCached(ownerId)
+        return DraftPersistResult(revision, succeeded = false, matchesRequested = false, conflict = true)
     }
 
     /**
@@ -245,6 +250,10 @@ internal class ComposerDraftController(
                         remainingText = remainingText,
                         remainingAttachments = remainingAttachments,
                     )
+                } catch (e: DraftChangedException) {
+                    val revision = persistedDrafts[conversationId]?.revision ?: 0L
+                    evictCached(conversationId)
+                    DraftClearResult(emptyList(), revision, succeeded = false, conflict = true)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

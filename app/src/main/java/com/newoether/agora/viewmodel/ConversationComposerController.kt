@@ -325,21 +325,21 @@ internal class ConversationComposerController(
         ensureLoaded(ownerId, session)
         withContext(NonCancellable) {
             session.mutex.withLock {
-                fun failure() = DraftClearResult(
-                    emptyList(), session.durable.revision, false, session.state.value.text,
-                    session.state.value.attachments,
-                )
-                if (session.durable.attachmentsUnreadable || (session.frozenSubmissionId != null &&
-                    session.frozenSubmissionId != submissionId)) return@withLock failure()
+                if (session.frozenSubmissionId != null && session.frozenSubmissionId != submissionId) {
+                    return@withLock session.preservedDraft(false)
+                }
+                if (session.pendingConflict) drafts.reloadConflict(ownerId, session)
+                session.replacementClearResult(acceptedRevision)?.let { return@withLock it }
+                if (session.durable.attachmentsUnreadable) return@withLock session.preservedDraft(false)
                 val current = session.state.value
                 if (current.text != session.durable.text) {
-                    val persisted = drafts.persist(
-                        ownerId, session.durable.revision, current.text,
+                    val persisted = drafts.persistForSession(
+                        session, ownerId, current.text,
                         session.durable.attachments,
                     )
                     if (!persisted.succeeded || !persisted.matchesRequested) {
                         if (persisted.succeeded) drafts.reloadAndMergeLocked(ownerId, session)
-                        return@withLock failure()
+                        return@withLock session.replacementClearResult(acceptedRevision) ?: session.preservedDraft(false)
                     }
                     session.durable = session.durable.copy(text = current.text, revision = persisted.revision)
                     session.publish(current.copy(revision = persisted.revision))
@@ -348,7 +348,8 @@ internal class ConversationComposerController(
                     ownerId, reclaimAttachments, acceptedRevision, acceptedText,
                     acceptedAttachmentIds, expectedWorkspace,
                 )
-                if (!result.succeeded) return@withLock result
+                if (result.conflict) drafts.reloadConflict(ownerId, session)
+                if (!result.succeeded) return@withLock session.replacementClearResult(acceptedRevision) ?: result
                 session.jobs.values.forEach(Job::cancel)
                 session.jobs.clear()
                 session.generations.clear()
@@ -414,9 +415,8 @@ internal class ConversationComposerController(
                                 it.localId == attachmentId
                             },
                         )
-                        val result = drafts.persist(
-                            conversationId = ownerId,
-                            expectedRevision = session.durable.revision,
+                        val result = drafts.persistForSession(
+                            session, ownerId,
                             text = requested.text,
                             attachments = requested.attachments,
                         )
@@ -741,13 +741,13 @@ internal class ConversationComposerController(
                         attachmentId = attachmentId,
                         replacement = effectiveReplacement,
                     )
-                    val result = drafts.persist(
-                        conversationId = ownerId,
-                        expectedRevision = session.durable.revision,
+                    val result = drafts.persistForSession(
+                        session, ownerId,
                         text = current.text,
                         attachments = requestedAttachments,
                     )
                     if (!result.succeeded) {
+                        if (result.conflict) return@withLock null
                         session.publish(current.replaceAttachment(
                             currentAttachment.copy(importState = AttachmentImportState.FAILED),
                         ))

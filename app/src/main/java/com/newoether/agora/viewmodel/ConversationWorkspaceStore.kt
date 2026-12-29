@@ -238,7 +238,15 @@ internal class ConversationWorkspaceStore(
 
     override suspend fun isCurrent(ownerId: String, expected: ConversationWorkspaceDraft): Boolean =
         if (ownerId == NEW_CHAT_WORKSPACE_ID) {
-            (conversations.getNewChatPersist() ?: NewChatPersistEntity()).matchesDraft(expected)
+            val latest = conversations.getNewChatPersist()
+            val matches = (latest ?: NewChatPersistEntity()).matchesDraft(expected)
+            if (!matches && latest != null) synchronized(newChatStateLock) {
+                // The Room collector may lag a no-op check. Rebase the ordered read barrier only
+                // when its previous value still matches, preserving the first-Send null handoff.
+                val cached = _newChatPersist.value ?: NewChatPersistEntity()
+                if (pendingNewChatWrites == 0 && cached.matchesDraft(expected)) _newChatPersist.value = latest
+            }
+            matches
         } else {
             conversations.getComposerDraft(ownerId) == expected
         }

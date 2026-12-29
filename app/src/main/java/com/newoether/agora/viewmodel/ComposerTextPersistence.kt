@@ -21,9 +21,9 @@ internal suspend fun ComposerOwnerSession.persistText(
         } else if (current.text != text) {
             return@withContext false
         }
-        val result = drafts.persist(
+        val result = drafts.persistForSession(
+            session = this@persistText,
             conversationId = ownerId,
-            expectedRevision = durable.revision,
             text = text,
             attachments = durable.attachments,
         )
