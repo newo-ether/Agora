@@ -14,6 +14,8 @@ import com.newoether.agora.util.shellFileSha256
 import com.newoether.agora.viewmodel.ShellToolAccess
 import com.newoether.agora.viewmodel.ShellActionDetail
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -86,6 +88,9 @@ internal class ShellToolProvider(
         }
     }
 
+    private fun targetAvailable(ctx: ShellToolAccess, device: ShellDeviceConfig?): Boolean =
+        device == null || device in ctx.enabledShellDevices
+
     private suspend fun confirmTarget(
         ctx: ShellToolAccess,
         device: ShellDeviceConfig?,
@@ -94,9 +99,9 @@ internal class ShellToolProvider(
         description: String = "",
     ): Boolean {
         val target = device?.name?.ifBlank { "${device.type} server" } ?: "Local Sandbox"
-        if (device != null && device !in ctx.enabledShellDevices) return false
+        if (!targetAvailable(ctx, device)) return false
         if (confirm?.invoke(target, summary, ctx.conversationId, detail, description) == false) return false
-        return device == null || device in ctx.enabledShellDevices
+        return targetAvailable(ctx, device)
     }
 
     // ── Helpers ────────────────────────────────────────────
@@ -439,8 +444,17 @@ internal class ShellToolProvider(
                 )
                 return@flow
             }
-            if (backend.supportsStandardTools) {
-                emit(ToolExecutionEvent.Progress("Running as a durable foreground job"))
+            val durable = backend.supportsStandardTools
+            emit(ToolExecutionEvent.Progress(if (durable) "Running as a durable foreground job" else "Running command"))
+            // A suspending collector can outlive the approval. Never resolve a replacement by name.
+            currentCoroutineContext().ensureActive()
+            if (!targetAvailable(ctx, backend.device)) {
+                emit(ToolExecutionEvent.Completed(jsonError(
+                    "shell_exec", "Shell device was disabled or changed", server = serverName, command = command,
+                )))
+                return@flow
+            }
+            if (durable) {
                 emit(
                     ToolExecutionEvent.Completed(
                         durableJobs.executeDurableForeground(
@@ -456,7 +470,6 @@ internal class ShellToolProvider(
                     )
                 )
             } else {
-                emit(ToolExecutionEvent.Progress("Running command"))
                 backend.executeCommandEvents(command, workdir, timeoutMs).collect { emit(it) }
             }
         } finally {

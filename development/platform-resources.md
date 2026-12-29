@@ -57,7 +57,10 @@ instance. The next foreground app launch checks the saved choice again. Retain
   session trust. A changed device identity, endpoint or credentials requires a new approval. No
   credential goes into the prompt. Phone and Local Sandbox approvals are separate from remote devices.
 - `ShellToolAccess` intersects admitted targets with live settings. Recheck the selected device
-  after confirmation and both endpoints of a file transfer. `ShellFileTransfer` stages the local
+  after confirmation and both endpoints of a file transfer. A foreground Shell progress event
+  can suspend before Conch or SSH dispatch. Recheck the approved device after that event.
+  `ShellDispatchTest` covers revocation during progress and a single approval for unchanged devices.
+  `ShellFileTransfer` stages the local
   destination, checks size and hash and publishes only after cancellation checks. A failed remote
   commit attempts a bounded abort using an independent cleanup request.
 - `ShellDurableJobExecutor` preserves the job ID on foreground wait expiry or polling failure.
