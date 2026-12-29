@@ -1,6 +1,8 @@
 package com.newoether.agora.viewmodel
 import com.newoether.agora.data.local.ChatDao
 
+import com.newoether.agora.data.CustomProviderConfig
+import com.newoether.agora.data.ProviderEditorCommitResult
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
 import io.mockk.Runs
@@ -102,7 +104,8 @@ class CustomModelConfigurationControllerTest {
         val settings = settings(setOf("Custom:model"))
         val dao = mockk<ChatDao>(relaxed = true)
         val conversations = ConversationRepository(dao, null)
-        every { providers.renameCustom("Old", " New ") } returns true
+        val original = CustomProviderConfig("Old")
+        coEvery { providers.renameCustom(original, " New ") } returns ProviderEditorCommitResult.SAVED
         val callbacks = mutableListOf<Pair<String, String?>>()
         val controller = controller(
             providers = providers,
@@ -111,7 +114,7 @@ class CustomModelConfigurationControllerTest {
             onReplaced = { old, new -> callbacks += old to new },
         )
 
-        controller.renameProvider("Old", " New ")
+        assertEquals(ProviderEditorCommitResult.SAVED, controller.renameProvider(original, " New ").await())
         controller.deleteModel("Custom:model")
         runCurrent()
 

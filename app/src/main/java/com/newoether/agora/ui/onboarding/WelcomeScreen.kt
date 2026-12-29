@@ -80,7 +80,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.newoether.agora.R
-import com.newoether.agora.data.BUILT_IN_REMOTE_PROVIDERS
+import com.newoether.agora.data.ProviderEditorCommitResult
 import com.newoether.agora.data.CustomEndpointProtocol
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.LocalChatModelConfig
@@ -92,7 +92,10 @@ import com.newoether.agora.ui.components.clearFocusOnTap
 import com.newoether.agora.util.Constants
 import com.newoether.agora.viewmodel.ChatViewModel
 import kotlin.math.absoluteValue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -150,7 +153,8 @@ fun WelcomeScreen(
     val availableModels by viewModel.settings.availableModels.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val localChatModels by viewModel.settings.localChatModels.collectAsState()
-    val existingApiKeys by viewModel.settings.apiKeys.collectAsState()
+    val credentials by viewModel.settings.credentials.collectAsState()
+    val existingApiKeys = credentials.keys
     val existingProviderUrls by viewModel.settings.providerBaseUrls.collectAsState()
 
     // Pre-fill API key / URL when switching to a configured provider
@@ -299,36 +303,24 @@ fun WelcomeScreen(
     var showContent by remember { mutableStateOf(false) }
     val contentAlpha by animateFloatAsState(if (showContent) 1f else 0f, tween(600))
 
-    // Persist whatever the API Key page collected for the selected provider. Custom
-    // providers register their base URL (creating the provider if new) plus key; the
-    // built-in/Ollama/Local paths stay as before. Blank fields are skipped.
-    val saveProviderCredentials: () -> Unit = save@{
-        val p = selectedProvider ?: return@save
+    val saveFailed = stringResource(R.string.provider_save_failed)
+    var credentialSave by remember { mutableStateOf<Deferred<ProviderEditorCommitResult>?>(null) }
+    val saveProviderCredentials: () -> Deferred<ProviderEditorCommitResult>? = save@{
+        val name = selectedProvider ?: return@save null
+        val key = apiKeyText.takeIf { it.isNotBlank() }
+        val url = baseUrlText.takeIf { it.isNotBlank() }
+        val editor = viewModel.customModelConfiguration
         when {
-            p in accountProviders -> if (p in configuredAccounts) viewModel.settings.addBuiltInProvider(p)
-            p == Constants.PROVIDER_LOCAL -> { /* handled by GGUF import */ }
-            p == Constants.PROVIDER_OLLAMA -> if (apiKeyText.isNotBlank()) {
-                viewModel.settings.setProviderBaseUrl(Constants.PROVIDER_OLLAMA, apiKeyText)
-                viewModel.settings.addBuiltInProvider(p)
+            name == Constants.PROVIDER_LOCAL -> null // handled by GGUF import
+            name in accountProviders -> if (name in configuredAccounts) {
+                editor.configureFromWelcome(name, null, null, null, null)
+            } else null
+            name == Constants.PROVIDER_OLLAMA -> key?.let { editor.configureFromWelcome(name, it, null, null, null) }
+            isCustomProvider -> if (url == null && key == null) null else {
+                val expected = customProviders.firstOrNull { it.name == name }
+                editor.configureFromWelcome(name, url, key, customProtocol, expected)
             }
-            isCustomProvider -> {
-                if (baseUrlText.isNotBlank()) {
-                    val existing = customProviders.firstOrNull { it.name == p }
-                    if (existing == null) {
-                        viewModel.customModelConfiguration.addProvider(p, baseUrlText, customProtocol)
-                    } else {
-                        viewModel.settings.setProviderBaseUrl(p, baseUrlText)
-                        if (existing.protocol != customProtocol) {
-                            viewModel.customModelConfiguration.updateProviderProtocol(p, customProtocol)
-                        }
-                    }
-                }
-                if (apiKeyText.isNotBlank()) viewModel.settings.upsertApiKey(p, apiKeyText, p)
-            }
-            else -> if (apiKeyText.isNotBlank()) {
-                viewModel.settings.upsertApiKey(p, apiKeyText, p)
-                if (p in BUILT_IN_REMOTE_PROVIDERS) viewModel.settings.addBuiltInProvider(p)
-            }
+            else -> key?.let { editor.configureFromWelcome(name, null, it, null, null) }
         }
     }
 
@@ -338,7 +330,11 @@ fun WelcomeScreen(
     var isFetchingModels by remember { mutableStateOf(false) }
     LaunchedEffect(pagerState.currentPage) {
         // Save provider credentials when leaving the API Key page (swipe or button).
-        if (prevPage == PAGE_API_KEY) saveProviderCredentials()
+        if (prevPage == PAGE_API_KEY) {
+            credentialSave = saveProviderCredentials()?.also { save ->
+                scope.launch { if (save.await() != ProviderEditorCommitResult.SAVED) viewModel.emitSnackbar(saveFailed) }
+            }
+        }
         prevPage = pagerState.currentPage
         fm.clearFocus()
         if (pagerState.currentPage !in visitedPages) {
@@ -351,16 +347,22 @@ fun WelcomeScreen(
         // on every entry with the latest key; cancel on leave so an in-flight request
         // never lands off-screen (no list jump) and a stale key's result never wins.
         fetchJob?.cancel()
-        if (pagerState.currentPage == PAGE_MODEL_CONFIG && selectedProvider != null && selectedProvider != Constants.PROVIDER_LOCAL) {
+        val name = selectedProvider
+        if (pagerState.currentPage == PAGE_MODEL_CONFIG && name != null && name != Constants.PROVIDER_LOCAL) {
             isFetchingModels = true
+            val save = credentialSave
             fetchJob = scope.launch {
                 try {
-                    kotlinx.coroutines.delay(300) // debounce swipe-through + let async key save commit
-                    viewModel.fetchModelsForProvider(selectedProvider!!)
+                    kotlinx.coroutines.delay(300) // debounce swipe-through
+                    if (save == null || save.await() == ProviderEditorCommitResult.SAVED) {
+                        viewModel.fetchModelsForProvider(name)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
-                    // Cancellation or network failure: keep whatever the list already shows.
+                    // Keep the previous list on network failure.
                 } finally {
-                    isFetchingModels = false
+                    if (fetchJob === coroutineContext[Job]) isFetchingModels = false
                 }
             }
         } else {

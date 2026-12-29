@@ -2,7 +2,7 @@ package com.newoether.agora.viewmodel
 import com.newoether.agora.data.repository.renameConfiguredProviderModelReferences
 
 import com.newoether.agora.api.local.LocalProvider
-import com.newoether.agora.data.ApiKeyEntry
+import com.newoether.agora.data.ProviderCredentials
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.CustomProviderIdentityMigration
 import com.newoether.agora.data.CustomProviderIdentityPolicy
@@ -150,8 +150,7 @@ class ProviderRegistryLifecycleTest {
 
         init {
             every { settings.customProviders } returns customProviders
-            every { settings.apiKeys } returns MutableStateFlow<List<ApiKeyEntry>>(emptyList())
-            every { settings.activeApiKeyIds } returns MutableStateFlow(emptyMap())
+            every { settings.credentials } returns MutableStateFlow(ProviderCredentials())
             every { settings.providerBaseUrls } returns MutableStateFlow(emptyMap())
             registry = ProviderRegistry(
                 settings = settings,

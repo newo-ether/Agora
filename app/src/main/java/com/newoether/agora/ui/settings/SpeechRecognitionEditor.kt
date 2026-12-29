@@ -62,7 +62,7 @@ private data class SpeechDraft(
 
 private fun savedKeyFor(viewModel: ChatViewModel, preset: SpeechCloudPreset): String? {
     val provider = preset.savedKeyProvider ?: return null
-    return viewModel.settings.apiKeys.value
+    return viewModel.settings.credentials.value.keys
         .firstOrNull { it.provider.equals(provider, ignoreCase = true) }
         ?.key?.takeIf { it.isNotBlank() }
 }

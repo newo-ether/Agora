@@ -1,12 +1,9 @@
 package com.newoether.agora.data.repository
 
-import com.newoether.agora.data.ApiKeyEntry
 import com.newoether.agora.data.ConversationSettings
-import com.newoether.agora.data.CustomEndpointProtocol
 import com.newoether.agora.data.CustomEndpointResolution
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.CustomProviderIdentityMigration
-import com.newoether.agora.data.CustomProviderNamePolicy
 import com.newoether.agora.data.DEFAULT_LOCAL_INFERENCE_THREADS
 import com.newoether.agora.data.DEFAULT_LOCAL_KV_CACHE_TYPE
 import com.newoether.agora.data.DEFAULT_LOCAL_LOW_CONTEXT_MODE_ENABLED
@@ -15,7 +12,7 @@ import com.newoether.agora.data.LocalChatModelConfig
 import com.newoether.agora.data.ModelContextEdit
 import com.newoether.agora.data.PredefinedVariables
 import com.newoether.agora.data.PromptTemplateItem
-import com.newoether.agora.data.ProviderEditorDraft
+import com.newoether.agora.data.ProviderCredentials
 import com.newoether.agora.data.SettingsBackupPreferenceStore
 import com.newoether.agora.data.SettingsManager
 import com.newoether.agora.data.ShellDeviceConfig
@@ -23,7 +20,6 @@ import com.newoether.agora.data.SystemPromptEntry
 import com.newoether.agora.data.generationRetries
 import com.newoether.agora.data.providerCertificates
 import com.newoether.agora.data.resolvedWebSearchKeys
-import com.newoether.agora.model.ModelId
 import com.newoether.agora.util.Constants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -70,12 +66,7 @@ class SettingsRepository(
         scope.launch { settingsManager.providerListStore.removeBuiltIn(name) }
     fun reorderProviders(order: List<String>) = scope.launch { settingsManager.providerListStore.reorder(order) }
     suspend fun materializeProviderList() = settingsManager.providerListStore.materialize()
-    /** Atomic Provider detail save. Custom live-map upkeep goes through ProviderRegistry.commitEditor. */
-    internal suspend fun commitProviderEditor(originalName: String, draft: ProviderEditorDraft) =
-        settingsManager.providerEditorStore.commit(originalName, draft)
-    /** Atomic creation from the full Provider editor; registry upkeep goes through its createEditor. */
-    internal suspend fun createProviderFromEditor(draft: ProviderEditorDraft) =
-        settingsManager.providerEditorStore.create(draft)
+    internal val providerEditor = settingsManager.providerEditorStore
     internal val providerCertificates = publication.hot(settingsManager.providerCertificates, emptyMap())
     val availableModels: StateFlow<Map<String, List<String>>> = publication.hot(modelPreferences.availableModels, emptyMap())
     val customModels: StateFlow<Set<String>> = publication.hot(modelPreferences.customModels, emptySet())
@@ -83,8 +74,7 @@ class SettingsRepository(
     val modelContextWindows = publication.hot(modelPreferences.modelContextWindows, emptyMap())
     val modelAliases: StateFlow<Map<String, String>> = publication.hot(modelPreferences.modelAliases, emptyMap())
     val modelProviderNames: StateFlow<Map<String, Boolean>> = publication.hot(modelPreferences.modelProviderNames, emptyMap())
-    val apiKeys: StateFlow<List<ApiKeyEntry>> = publication.hot(modelPreferences.apiKeys, emptyList())
-    val activeApiKeyIds: StateFlow<Map<String, String>> = publication.hot(modelPreferences.activeApiKeyIds, emptyMap())
+    internal val credentials = publication.hot(modelPreferences.credentials, ProviderCredentials())
     val systemPrompts: StateFlow<List<SystemPromptEntry>> = publication.hot(settingsManager.systemPromptStore.systemPrompts, emptyList())
     val activeSystemPromptId: StateFlow<String?> = publication.hot(settingsManager.systemPromptStore.activeSystemPromptId, null)
     val providerBaseUrls: StateFlow<Map<String, String>> = publication.hot(modelPreferences.providerBaseUrls, emptyMap())
@@ -138,24 +128,15 @@ class SettingsRepository(
     val autoDeleteEnabled = publication.hot(backup.autoDeleteEnabled, true)
     val autoBackupMaxCount = publication.hot(backup.autoBackupMaxCount, SettingsBackupPreferenceStore.DEFAULT_MAX_COUNT)
 
-    // ── Write (fire-and-forget; read current state from own StateFlows) ──
-    //
-    // These setters launch on [scope] and read "current" list/map state from this
-    // repository's own `.value`, so callers no longer pass it in. Absorbed from the
-    // former `SettingsDelegate`; logic is byte-for-byte equivalent.
+    private val selectionWrites = SettingWrites(scope)
 
-    // Model selection
     fun setSelectedModel(model: String) {
-        scope.launch { modelPreferences.saveSelectedModel(model) }
+        selectionWrites.enqueue { modelPreferences.saveSelectedModel(model) }
     }
 
     fun setEnabledModels(models: Set<String>) {
-        scope.launch {
-            modelPreferences.saveEnabledModels(models)
-            if (!models.contains(selectedModel.value)) {
-                modelPreferences.saveSelectedModel(models.firstOrNull() ?: "")
-            }
-        }
+        val requested = models.toSet()
+        selectionWrites.enqueue { modelPreferences.saveEnabledModels(requested, selectFallback = true) }
     }
 
     suspend fun replaceCustomModel(
@@ -167,22 +148,6 @@ class SettingsRepository(
     ) = modelPreferences.replaceCustomModel(
         oldModelId, newModelId, alias, showProviderName, contextEdit,
     )
-
-    // API keys. Provider detail pages save keys through ProviderEditorStore.
-    /**
-     * Store exactly one key for [provider]: update the existing entry in place if there
-     * is one, otherwise add it — and drop any extra entries for the same provider.
-     * Idempotent, so onboarding never accumulates duplicates.
-     */
-    fun upsertApiKey(name: String, key: String, provider: String) {
-        scope.launch {
-            val current = apiKeys.value
-            val existing = current.firstOrNull { it.provider == provider }
-            val entry = existing?.copy(name = name, key = key) ?: ApiKeyEntry(name = name, key = key, provider = provider)
-            modelPreferences.saveApiKeys(current.filter { it.provider != provider } + entry)
-            modelPreferences.setActiveApiKeyId(provider, entry.id)
-        }
-    }
 
     // System prompts
     fun addSystemPrompt(
@@ -256,108 +221,12 @@ class SettingsRepository(
         scope.launch { settingsManager.systemPromptStore.setActive(id) }
     }
 
-    // Custom provider CRUD. ProviderRegistry owns live instance construction.
-    fun addCustomProvider(config: CustomProviderConfig, baseUrl: String) {
-        if (
-            CustomProviderNamePolicy.hasConflict(
-                name = config.name,
-                existingNames = customProviders.value.map { it.name },
-            )
-        ) return
-        scope.launch {
-            settingsManager.modelPreferenceStore.saveCustomEndpointResolution(config.name, null)
-            modelPreferences.saveProviderBaseUrl(config.name, baseUrl)
-            modelPreferences.saveCustomProviders(customProviders.value + config)
-        }
-    }
-
-    fun renameCustomProvider(oldName: String, newName: String) {
-        if (!CustomProviderNamePolicy.isAllowed(oldName)) return
-        if (
-            CustomProviderNamePolicy.hasConflict(
-                name = newName,
-                existingNames = customProviders.value.map { it.name },
-                currentName = oldName,
-            )
-        ) return
-        // A malformed/legacy custom provider may have no explicit URL entry. Renaming is still a
-        // name-only operation and must not silently no-op after the dialog closes; preserve the
-        // missing value as missing while remapping every other provider-keyed reference.
-        val url = providerBaseUrls.value[oldName].orEmpty()
-        scope.launch {
-            val updated = customProviders.value.toMutableList()
-            val idx = updated.indexOfFirst { it.name == oldName }
-            if (idx >= 0) {
-                updated[idx] = updated[idx].copy(name = newName)
-                modelPreferences.saveCustomProviders(updated)
-                modelPreferences.renameCustomEndpointResolution(oldName, newName)
-                modelPreferences.saveProviderBaseUrl(oldName, "")
-                modelPreferences.saveProviderBaseUrl(newName, url)
-                // The catalog lives behind the Provider key, so it is moved inside the store from the
-                // persisted map. Reading a StateFlow snapshot here could wipe the models whenever
-                // that snapshot had not observed the current catalog yet.
-                modelPreferences.renameProviderModelReferences(oldName, newName)
-                modelPreferences.renameApiKeyProvider(oldName, newName)
-                settingsManager.providerListStore.renameCustom(oldName, newName)
-            }
-        }
-    }
-
-    fun setCustomProviderResponsesApiEnabled(name: String, enabled: Boolean) {
-        if (!CustomProviderNamePolicy.isAllowed(name)) return
-        scope.launch {
-            modelPreferences.saveCustomProviders(customProviders.value.map { config ->
-                if (config.name == name) config.copy(responsesApiEnabled = enabled) else config
-            })
-        }
-    }
-
-    fun updateCustomProviderProtocol(name: String, protocol: CustomEndpointProtocol) {
-        if (!CustomProviderNamePolicy.isAllowed(name)) return
-        scope.launch {
-            val updated = customProviders.value.map { config ->
-                if (config.name == name) config.copy(protocol = protocol) else config
-            }
-            settingsManager.modelPreferenceStore.saveCustomEndpointResolution(name, null)
-            modelPreferences.saveCustomProviders(updated)
-        }
-    }
-
-    fun deleteCustomProvider(name: String) {
-        if (!CustomProviderNamePolicy.isAllowed(name)) return
-        val providerId = customProviders.value.firstOrNull { it.name == name }
-            ?.providerId
-            ?: return
-        scope.launch {
-            modelPreferences.saveCustomProviders(customProviders.value.filter { it.name != name })
-            settingsManager.modelPreferenceStore.saveCustomEndpointResolution(name, null)
-            modelPreferences.saveAvailableModels(name, emptyList())
-            modelPreferences.saveCustomModels(
-                customModels.value.filterTo(linkedSetOf()) {
-                    ModelId.parse(it).providerName != providerId
-                }
-            )
-            modelPreferences.saveEnabledModels(
-                enabledModels.value.filter { !it.startsWith("$providerId:") }.toSet(),
-            )
-            modelPreferences.removeModelAliasesForProvider(providerId)
-            modelPreferences.saveProviderBaseUrl(name, "")
-            modelPreferences.saveApiKeys(apiKeys.value.filter { it.provider != name })
-            modelPreferences.setActiveApiKeyId(name, null)
-        }
-    }
-
     // Shell devices
     fun setShellDeviceEnabled(deviceId: String, enabled: Boolean, onResult: (Boolean) -> Unit) =
         persistShellDeviceEnabled(deviceId, enabled, onResult)
     fun removeShellDevice(deviceId: String) = scope.launch { settingsManager.shellDeviceStore.remove(deviceId) }
 
     // ── Simple setting toggles ────────────────────────────────
-    fun setProviderBaseUrl(provider: String, url: String) = scope.launch {
-        settingsManager.modelPreferenceStore.saveCustomEndpointResolution(provider, null)
-        modelPreferences.saveProviderBaseUrl(provider, url)
-    }
-
     fun setAttachmentMode(type: String, link: Boolean) = scope.launch { settingsManager.attachmentStore.save(type, link) }
 
     fun setSandboxSharedStorageEnabled(enabled: Boolean) = saveSharedStorageSetting(enabled)
@@ -369,21 +238,11 @@ class SettingsRepository(
     // ── Derived lookups ─────────────────────────────────────────
     /** Resolves the currently-active cleartext API key for [provider], or `null`. */
     fun resolveActiveKey(provider: String): String? =
-        apiKeys.value.find { it.id == activeApiKeyIds.value[provider] }?.key
+        credentials.value.activeKey(provider)
 
-    /**
-     * Like [resolveActiveKey] but awaits the on-disk DataStore values instead of
-     * reading the eagerly-shared `.value`, which may still be the empty default
-     * during the startup window before DataStore loads. Use this on the request-
-     * build path: reading `.value` there races the load and yields a blank key →
-     * an empty `Authorization` header → intermittent 401s on providers that are
-     * considered configured by base-URL alone (custom / OpenAI-compatible / Ollama).
-     */
-    suspend fun awaitActiveKey(provider: String): String? {
-        val activeIds = modelPreferences.activeApiKeyIds.first()
-        val keys = modelPreferences.apiKeys.first()
-        return keys.find { it.id == activeIds[provider] }?.key
-    }
+    /** Resolve the active ID and owner from one disk revision, including at cold start. */
+    suspend fun awaitActiveKey(provider: String): String? =
+        modelPreferences.credentials.first().activeKey(provider)
 
     // Suspending accessors preserve DataStore ordering before the eager flows publish.
 
@@ -403,8 +262,6 @@ class SettingsRepository(
     ) = settingsManager.modelPreferenceStore.clearLegacyCustomProviderNames(completed)
 
     suspend fun saveAvailableModels(provider: String, models: List<String>) = modelPreferences.saveAvailableModels(provider, models)
-    suspend fun saveCustomModels(models: Set<String>) = modelPreferences.saveCustomModels(models)
-    suspend fun saveModelAliases(aliases: Map<String, String>) = modelPreferences.saveModelAliases(aliases)
     suspend fun updateStoredModelAlias(modelId: String, alias: String) =
         modelPreferences.updateModelAlias(modelId, alias)
     suspend fun synchronizeLocalModelAliases(aliases: Map<String, String>) =

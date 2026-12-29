@@ -133,7 +133,7 @@ class ProviderListStoreTest {
         val listStore = ProviderListStore(dataStore, testJson)
         val editor = ProviderEditorStore(dataStore, testJson, listStore)
 
-        val result = editor.commit(openAi, draft(openAi, apiKeys = emptyList()))
+        val result = editor.commit(draft(openAi, apiKeys = listOf(key(openAi))), draft(openAi))
 
         assertEquals(ProviderEditorCommitResult.SAVED, result)
         assertEquals(listOf(openAi), listStore.providerList.first())
@@ -150,7 +150,7 @@ class ProviderListStoreTest {
         val second = key(openAi, id = "b")
 
         val result = editor.commit(
-            openAi,
+            draft(openAi),
             draft(openAi, baseUrl = " https://relay.example/v1 ", apiKeys = listOf(first, second), activeKeyId = "b"),
         )
 
@@ -182,7 +182,7 @@ class ProviderListStoreTest {
         val editor = ProviderEditorStore(dataStore, testJson, listStore)
 
         // The Add page only opens the editor; membership waits for this commit.
-        val result = editor.commit(anthropic, draft(anthropic, apiKeys = listOf(key(anthropic))))
+        val result = editor.commit(draft(anthropic), draft(anthropic, apiKeys = listOf(key(anthropic))))
 
         assertEquals(ProviderEditorCommitResult.SAVED, result)
         assertEquals(listOf(openAi, anthropic), listStore.providerList.first())
@@ -199,13 +199,13 @@ class ProviderListStoreTest {
         val editor = ProviderEditorStore(dataStore, testJson, listStore)
         val before = dataStore.data.first()
 
-        val result = editor.commit(openAi, draft(openAi, cacheTtl = "2h", apiKeys = listOf(key(openAi))))
+        val result = editor.commit(draft(openAi), draft(openAi, cacheTtl = "2h", apiKeys = listOf(key(openAi))))
 
         assertEquals(ProviderEditorCommitResult.FAILED, result)
         assertEquals(before, dataStore.data.first())
         assertEquals(
             ProviderEditorCommitResult.MISSING,
-            editor.commit("NoSuchRelay", draft("NoSuchRelay")),
+            editor.commit(draft("NoSuchRelay"), draft("NoSuchRelay")),
         )
     }
 

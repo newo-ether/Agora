@@ -93,8 +93,9 @@ internal fun ProviderRemoteEditor(
     onSaved: () -> Unit = onBack,
     creating: Boolean = false,
 ) {
-    val apiKeys by viewModel.settings.apiKeys.collectAsState()
-    val activeApiKeyIds by viewModel.settings.activeApiKeyIds.collectAsState()
+    val credentials by viewModel.settings.credentials.collectAsState()
+    val apiKeys = credentials.keys
+    val activeApiKeyIds = credentials.activeIds
     val providerBaseUrls by viewModel.settings.providerBaseUrls.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val openAiResponsesApiEnabled by viewModel.settings.generation.openAiResponsesApiEnabled.collectAsState()
@@ -136,13 +137,16 @@ internal fun ProviderRemoteEditor(
             ).takeIf { it in CACHE_TTLS } ?: "1h",
             apiKeys = apiKeys.filter { it.provider == providerName },
             activeKeyId = activeApiKeyIds[providerName],
+            providerId = customConfig?.providerId,
         )
     }
+    var originalUrl by remember(providerName) { mutableStateOf(storedUrl) }
     var start by remember(providerName) { mutableStateOf(stored) }
     var draft by remember(providerName) { mutableStateOf(stored) }
     // An untouched draft follows external writes (cold load, import); a dirty one is kept.
-    LaunchedEffect(stored) {
+    LaunchedEffect(stored, storedUrl) {
         if (draft == start) {
+            originalUrl = storedUrl
             start = stored
             draft = stored
         }
@@ -164,19 +168,18 @@ internal fun ProviderRemoteEditor(
     val saveFailed = stringResource(R.string.provider_save_failed)
     fun save() {
         if (saving) return
+        val expected = start.copy(baseUrl = originalUrl)
         val url = draft.baseUrl.trim()
-            .takeUnless { !creating && isBuiltIn && storedUrl.isBlank() && it == defaultUrl }
+            .takeUnless { !creating && isBuiltIn && originalUrl.isBlank() && it == defaultUrl }
             .orEmpty()
+        val submitted = draft.copy(baseUrl = url)
         saving = true
         scope.launch {
             val result = try {
                 if (creating) {
-                    viewModel.customModelConfiguration.createProviderFromEditor(draft.copy(baseUrl = url))
+                    viewModel.customModelConfiguration.createProviderFromEditor(submitted)
                 } else {
-                    viewModel.customModelConfiguration.commitProviderEditor(
-                        providerName,
-                        draft.copy(baseUrl = url),
-                    )
+                    viewModel.customModelConfiguration.commitProviderEditor(expected, submitted)
                 }
             } finally {
                 saving = false

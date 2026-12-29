@@ -679,7 +679,7 @@ class RagManager(
     // -- Embedding key / base-URL resolution ------------------------------------------------
 
     fun resolveEmbeddingApiKey(): String? {
-        val keys = settings.apiKeys.value
+        val keys = settings.credentials.value.keys
         for (entry in keys) {
             if (ProviderDefaults.isOpenAiCompatibleEmbedding(entry.provider)) return entry.key
         }
@@ -693,7 +693,7 @@ class RagManager(
 
     /** Exact match only -- for UI display in the embedding dialog. No fallback. */
     fun resolveEmbeddingKeyForProviderExact(targetProvider: String): EmbeddingKeyInfo? {
-        val match = settings.apiKeys.value.find {
+        val match = settings.credentials.value.keys.find {
             it.provider.equals(targetProvider, ignoreCase = true)
         } ?: return null
         val baseUrl = settings.providerBaseUrls.value[match.provider]

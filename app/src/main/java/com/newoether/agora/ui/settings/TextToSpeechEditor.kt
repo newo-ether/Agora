@@ -61,7 +61,7 @@ private data class TtsDraft(
 
 private fun savedKeyForTts(viewModel: ChatViewModel, preset: TtsCloudPreset): String? {
     val provider = preset.savedKeyProvider ?: return null
-    return viewModel.settings.apiKeys.value
+    return viewModel.settings.credentials.value.keys
         .firstOrNull { it.provider.equals(provider, ignoreCase = true) }
         ?.key?.takeIf { it.isNotBlank() }
 }

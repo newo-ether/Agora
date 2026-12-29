@@ -3,11 +3,24 @@ package com.newoether.agora.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.SecretCrypto
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+
+/** Only resolve the active entry owned by the requested Provider in this exact snapshot. */
+internal data class ProviderCredentials(
+    val keys: List<ApiKeyEntry> = emptyList(),
+    val activeIds: Map<String, String> = emptyMap(),
+) {
+    fun activeKey(provider: String): String? {
+        val active = activeIds[provider] ?: return null
+        return keys.singleOrNull { it.provider == provider && it.id == active }?.key
+    }
+
+    override fun toString() = "ProviderCredentials(redacted)"
+}
 
 /**
  * Explicit-save draft of one remote Provider detail page.
@@ -24,7 +37,10 @@ data class ProviderEditorDraft(
     val cacheTtl: String,
     val apiKeys: List<ApiKeyEntry>,
     val activeKeyId: String?,
-)
+    val providerId: String? = null,
+) {
+    override fun toString() = "ProviderEditorDraft(redacted)"
+}
 
 enum class ProviderEditorCommitResult { SAVED, NAME_CONFLICT, URL_REQUIRED, MISSING, FAILED }
 
@@ -50,21 +66,152 @@ internal class ProviderEditorStore(
     private val json: Json,
     private val providerList: ProviderListStore,
 ) {
-    suspend fun commit(originalName: String, draft: ProviderEditorDraft): ProviderEditorCommitResult {
+    // Validate and prepare a private copy. Any refused edit, including one that fails during
+    // the final credential write, leaves the original record and its membership untouched.
+    private suspend fun transact(edit: MutablePreferences.() -> ProviderEditorCommitResult): ProviderEditorCommitResult {
         var result = ProviderEditorCommitResult.FAILED
-        dataStore.edit { prefs -> result = prefs.apply(originalName, draft) }
+        try {
+            dataStore.updateData { current ->
+                val next = current.toMutablePreferences()
+                result = next.edit()
+                if (result == ProviderEditorCommitResult.SAVED) next.toPreferences() else current
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return ProviderEditorCommitResult.FAILED
+        }
         return result
     }
 
-    /**
-     * Creates one custom Provider from the same full editor draft the edit route saves, in a
-     * single DataStore edit: the config, its URL, keys, cache fields and list membership appear
-     * together, so no reader ever observes a Provider without its credentials.
-     */
-    suspend fun create(draft: ProviderEditorDraft): ProviderEditorCommitResult {
-        var result = ProviderEditorCommitResult.FAILED
-        dataStore.edit { prefs -> result = prefs.createInPlace(draft) }
-        return result
+    suspend fun commit(start: ProviderEditorDraft, draft: ProviderEditorDraft) =
+        transact { apply(start.name, draft, start) }
+
+    suspend fun create(draft: ProviderEditorDraft) = transact { createInPlace(draft) }
+
+    /** The welcome page only edits its own fields. A blank key never deletes other keys. */
+    suspend fun onboard(
+        name: String,
+        url: String?,
+        key: String?,
+        protocol: CustomEndpointProtocol?,
+        expected: CustomProviderConfig?,
+    ) = transact {
+        if (protocol != null) {
+            val customs = customConfigurations()
+            val current = customs.singleOrNull { it.name == name }
+            if (current != expected) return@transact ProviderEditorCommitResult.MISSING
+            if (current == null) {
+                if (CustomProviderNamePolicy.hasConflict(name, customs.map { it.name })) {
+                    return@transact ProviderEditorCommitResult.NAME_CONFLICT
+                }
+                if (url.isNullOrBlank()) return@transact ProviderEditorCommitResult.URL_REQUIRED
+                val created = CustomProviderConfig(name, protocol, id = CustomProviderIdentityPolicy.newId())
+                this[CUSTOM_PROVIDERS_JSON] = json.encodeToString(customs + created)
+            } else if (!url.isNullOrBlank() && protocol != current.protocol) {
+                this[CUSTOM_PROVIDERS_JSON] = json.encodeToString(
+                    customs.map { if (it == current) it.copy(protocol = protocol) else it },
+                )
+            }
+        } else {
+            if (name !in BUILT_IN_REMOTE_PROVIDERS) return@transact ProviderEditorCommitResult.MISSING
+            providerList.addBuiltInInPlace(this, name)
+        }
+        if (!url.isNullOrBlank()) {
+            this[PROVIDER_BASE_URLS] = json.encodeToString(decodeMap(PROVIDER_BASE_URLS) + (name to url))
+            changeResolution(name, null)
+        }
+        if (!key.isNullOrBlank()) {
+            val allKeys = storedKeys()
+            val entry = allKeys.firstOrNull { it.provider == name }?.copy(name = name, key = key)
+                ?: ApiKeyEntry(name = name, key = key, provider = name)
+            writeKeys(allKeys.filterNot { it.provider == name } + entry)
+            this[ACTIVE_API_KEY_IDS_JSON] = json.encodeToString(decodeMap(ACTIVE_API_KEY_IDS_JSON) + (name to entry.id))
+        }
+        ProviderEditorCommitResult.SAVED
+    }
+
+    /** Rename just the selected identity. Legacy entries without an explicit URL are valid here. */
+    suspend fun rename(expected: CustomProviderConfig, newName: String) = transact {
+        val customs = customConfigurations()
+        val name = expected.name
+        if (!CustomProviderNamePolicy.isAllowed(name) || customs.singleOrNull { it.name == name } != expected) {
+            return@transact ProviderEditorCommitResult.MISSING
+        }
+        if (CustomProviderNamePolicy.hasConflict(newName, customs.map { it.name }, currentName = name)) {
+            return@transact ProviderEditorCommitResult.NAME_CONFLICT
+        }
+        if (name == newName) return@transact ProviderEditorCommitResult.SAVED
+        this[CUSTOM_PROVIDERS_JSON] = json.encodeToString(
+            customs.map { if (it == expected) it.copy(name = newName) else it },
+        )
+        changeResolution(name, newName)
+        moveMapEntry(PROVIDER_BASE_URLS, name, newName)
+        val keys = storedKeys()
+        if (keys.any { it.provider == name }) {
+            writeKeys(keys.map { if (it.provider == name) it.copy(provider = newName) else it })
+        }
+        moveMapEntry(ACTIVE_API_KEY_IDS_JSON, name, newName)
+        renameProviderModelReferences(json, name, newName)
+        providerList.renameInPlace(this, name, newName)
+        ProviderEditorCommitResult.SAVED
+    }
+
+    suspend fun delete(expected: CustomProviderConfig) = transact {
+        val customs = customConfigurations()
+        val name = expected.name
+        if (!CustomProviderNamePolicy.isAllowed(name) || customs.singleOrNull { it.name == name } != expected) {
+            return@transact ProviderEditorCommitResult.MISSING
+        }
+        this[CUSTOM_PROVIDERS_JSON] = json.encodeToString(customs - expected)
+        changeResolution(name, null)
+        val catalogs = json.decodeFromString<Map<String, List<String>>>(this[AVAILABLE_MODELS_JSON] ?: "{}")
+        this[AVAILABLE_MODELS_JSON] = json.encodeToString(catalogs + (name to emptyList()))
+        val prefix = expected.providerId + ":"
+        for (field in listOf(CUSTOM_MODELS, ENABLED_MODELS)) {
+            this[field] = this[field].orEmpty().filterNotTo(linkedSetOf()) { it.startsWith(prefix) }
+        }
+        if (this[SUBAGENT_RECOMMENDED_MODEL] !in this[ENABLED_MODELS].orEmpty().intersect(this[SUBAGENT_ENABLED_MODELS].orEmpty())) {
+            remove(SUBAGENT_RECOMMENDED_MODEL)
+        }
+        removeProviderDisplayPreferences(json, expected.providerId)
+        moveMapEntry(PROVIDER_BASE_URLS, name, null)
+        val keys = storedKeys()
+        if (keys.any { it.provider == name }) writeKeys(keys.filterNot { it.provider == name })
+        moveMapEntry(ACTIVE_API_KEY_IDS_JSON, name, null)
+        this[PROVIDER_LIST_JSON]?.let { raw ->
+            this[PROVIDER_LIST_JSON] = json.encodeToString(json.decodeFromString<List<String>>(raw) - name)
+        }
+        remove(LAST_MODELS_FETCH_FINGERPRINT)
+        ProviderEditorCommitResult.SAVED
+    }
+
+    private fun Preferences.customConfigurations(): List<CustomProviderConfig> =
+        json.decodeFromString(this[CUSTOM_PROVIDERS_JSON] ?: "[]")
+
+    private fun Preferences.storedKeys(): List<ApiKeyEntry> =
+        json.decodeFromString(SecretCrypto.decrypt(this[API_KEYS_JSON] ?: "[]"))
+
+    private fun MutablePreferences.writeKeys(keys: List<ApiKeyEntry>) {
+        val previous = this[API_KEYS_JSON]
+        val encoded = SecretCrypto.encrypt(json.encodeToString(keys))
+        check(previous == null || !SecretCrypto.isEncrypted(previous) || SecretCrypto.isEncrypted(encoded))
+        this[API_KEYS_JSON] = encoded
+    }
+
+    private fun MutablePreferences.moveMapEntry(field: Preferences.Key<String>, old: String, new: String?) {
+        val entries = decodeMap(field)
+        val value = entries.remove(old) ?: return
+        if (new != null) entries[new] = value
+        this[field] = json.encodeToString(entries)
+    }
+
+    private fun MutablePreferences.changeResolution(old: String, new: String?) {
+        val raw = this[CUSTOM_ENDPOINT_RESOLUTIONS_JSON] ?: return
+        val entries = json.decodeFromString<MutableMap<String, CustomEndpointResolution>>(raw)
+        val value = entries.remove(old) ?: return
+        if (new != null) entries[new] = value
+        this[CUSTOM_ENDPOINT_RESOLUTIONS_JSON] = json.encodeToString(entries)
     }
 
     private fun MutablePreferences.createInPlace(draft: ProviderEditorDraft): ProviderEditorCommitResult {
@@ -76,13 +223,6 @@ internal class ProviderEditorStore(
             return ProviderEditorCommitResult.NAME_CONFLICT
         }
         if (draft.baseUrl.isBlank()) return ProviderEditorCommitResult.URL_REQUIRED
-        // Everything below is the only place that can still refuse a create, and by then the config
-        // would already be appended; refuse first so a failed save never leaves a Provider behind.
-        if (draft.cacheTtl != "5m" && draft.cacheTtl != "1h") return ProviderEditorCommitResult.FAILED
-        val storedKeysReadable = this[API_KEYS_JSON]?.let { raw ->
-            runCatching { json.decodeFromString<List<ApiKeyEntry>>(SecretCrypto.decrypt(raw)) }.isSuccess
-        } ?: true
-        if (!storedKeysReadable) return ProviderEditorCommitResult.FAILED
         val created = CustomProviderConfig(
             name = name,
             protocol = draft.protocol ?: CustomEndpointProtocol.OPENAI,
@@ -97,13 +237,15 @@ internal class ProviderEditorStore(
     private fun MutablePreferences.apply(
         originalName: String,
         draft: ProviderEditorDraft,
+        start: ProviderEditorDraft? = null,
     ): ProviderEditorCommitResult {
         val isBuiltIn = originalName in BUILT_IN_REMOTE_PROVIDERS
         val customs = runCatching {
             json.decodeFromString<List<CustomProviderConfig>>(this[CUSTOM_PROVIDERS_JSON] ?: "[]")
         }.getOrNull() ?: return ProviderEditorCommitResult.FAILED
-        val custom = customs.firstOrNull { it.name == originalName }
-        if (!isBuiltIn && custom == null) return ProviderEditorCommitResult.MISSING
+        val custom = customs.singleOrNull { it.name == originalName }
+        if ((!isBuiltIn && custom == null) || (isBuiltIn && custom != null)) return ProviderEditorCommitResult.MISSING
+        if (start != null && custom?.providerId != start.providerId) return ProviderEditorCommitResult.MISSING
         val newName = if (custom != null) draft.name.trim() else originalName
         if (
             custom != null && CustomProviderNamePolicy.hasConflict(
@@ -122,6 +264,27 @@ internal class ProviderEditorStore(
             }.getOrNull() ?: return ProviderEditorCommitResult.FAILED
         }.orEmpty()
 
+        val urls = decodeMap(PROVIDER_BASE_URLS)
+        val activeIds = decodeMap(ACTIVE_API_KEY_IDS_JSON)
+        val previousUrl = urls.remove(originalName).orEmpty()
+        if (start != null) {
+            // Compare only this editor's original fields. Concurrent saves for other Providers
+            // survive and unrelated cache defaults cannot invalidate this draft.
+            if (start.baseUrl != previousUrl || start.apiKeys != allKeys.filter { it.provider == originalName } ||
+                start.activeKeyId != activeIds[originalName] || start.protocol != custom?.protocol
+            ) return ProviderEditorCommitResult.FAILED
+            if (custom != null || originalName == Constants.PROVIDER_OPENAI) {
+                val responses = custom?.responsesApiEnabled ?: this[OPENAI_RESPONSES_API_ENABLED] ?: false
+                if (start.responsesApiEnabled != responses) return ProviderEditorCommitResult.FAILED
+            }
+            if (custom != null || originalName == Constants.PROVIDER_ANTHROPIC) {
+                val enabled = custom?.anthropicCacheEnabled ?: this[ANTHROPIC_CACHE_ENABLED] ?: true
+                val ttl = custom?.anthropicCacheTtl ?: this[ANTHROPIC_CACHE_TTL]
+                val normalizedTtl = if (ttl == "5m") ttl else "1h"
+                if (start.cacheEnabled != enabled || start.cacheTtl != normalizedTtl) return ProviderEditorCommitResult.FAILED
+            }
+        }
+
         // Membership is fixed before credentials change; a legacy-derived list would otherwise
         // drop a built-in whose last key this save removes.
         if (this[PROVIDER_LIST_JSON] == null) {
@@ -131,8 +294,6 @@ internal class ProviderEditorStore(
         if (isBuiltIn) providerList.addBuiltInInPlace(this, originalName)
         val renamed = newName != originalName
 
-        val urls = decodeMap(PROVIDER_BASE_URLS)
-        val previousUrl = urls.remove(originalName).orEmpty()
         if (url.isNotBlank()) urls[newName] = url
         this[PROVIDER_BASE_URLS] = json.encodeToString(urls)
 
@@ -176,8 +337,7 @@ internal class ProviderEditorStore(
 
         val ownKeys = draft.apiKeys.map { it.copy(provider = newName) }
         val keys = allKeys.filter { it.provider != originalName && it.provider != newName } + ownKeys
-        this[API_KEYS_JSON] = SecretCrypto.encrypt(json.encodeToString(keys))
-        val activeIds = decodeMap(ACTIVE_API_KEY_IDS_JSON)
+        if (keys != allKeys) writeKeys(keys)
         activeIds.remove(originalName)
         val activeId = draft.activeKeyId?.takeIf { id -> ownKeys.any { it.id == id } }
             ?: ownKeys.firstOrNull()?.id
@@ -189,7 +349,5 @@ internal class ProviderEditorStore(
 
     private fun Preferences.decodeMap(
         key: Preferences.Key<String>,
-    ): MutableMap<String, String> = runCatching {
-        json.decodeFromString<MutableMap<String, String>>(this[key] ?: "{}")
-    }.getOrDefault(mutableMapOf())
+    ): MutableMap<String, String> = json.decodeFromString(this[key] ?: "{}")
 }

@@ -29,7 +29,11 @@ import com.newoether.agora.data.ApiKeyEntry
 import com.newoether.agora.data.trustUserCertificates
 import com.newoether.agora.data.setTrustUserCertificates
 import com.newoether.agora.data.BUILT_IN_REMOTE_PROVIDERS
+import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.CustomProviderNamePolicy
+import com.newoether.agora.data.ProviderEditorCommitResult
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.launch
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.clearFocusOnTap
@@ -99,11 +103,11 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     )
                 }
                 stage == ADD_PICKER -> SettingsSecondaryPane {
-                    val apiKeys by viewModel.settings.apiKeys.collectAsState()
+                    val credentials by viewModel.settings.credentials.collectAsState()
                     val providerBaseUrls by viewModel.settings.providerBaseUrls.collectAsState()
                     ProviderAddPage(
                         listed = providerList,
-                        apiKeys = apiKeys,
+                        apiKeys = credentials.keys,
                         baseUrls = providerBaseUrls,
                         onBack = { addStage = ADD_NONE },
                         onAddCustom = { addStage = ADD_CUSTOM },
@@ -188,7 +192,7 @@ private fun ProviderListPage(
     onOpen: (String) -> Unit,
     onAdd: () -> Unit,
 ) {
-    val apiKeys by viewModel.settings.apiKeys.collectAsState()
+    val credentials by viewModel.settings.credentials.collectAsState()
     val providerBaseUrls by viewModel.settings.providerBaseUrls.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val localChatModels by viewModel.settings.localChatModels.collectAsState()
@@ -196,8 +200,13 @@ private fun ProviderListPage(
         viewModel.settings.trustUserCertificates
     }.collectAsState(false)
 
-    var renameTarget by remember { mutableStateOf<String?>(null) }
-    var deleteTarget by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val saveFailed = stringResource(R.string.provider_save_failed)
+    fun report(save: Deferred<ProviderEditorCommitResult>) {
+        scope.launch { if (save.await() != ProviderEditorCommitResult.SAVED) viewModel.emitSnackbar(saveFailed) }
+    }
+    var renameTarget by remember { mutableStateOf<CustomProviderConfig?>(null) }
+    var deleteTarget by remember { mutableStateOf<CustomProviderConfig?>(null) }
     var removeTarget by remember { mutableStateOf<String?>(null) }
 
     CollapsingSettingsScaffold(
@@ -237,7 +246,7 @@ private fun ProviderListPage(
                 ) { name, dragHandle ->
                     val custom = customProviders.firstOrNull { it.name == name }
                     val isBuiltIn = name in BUILT_IN_REMOTE_PROVIDERS
-                    val status = providerStatus(name, isUrlConfigured = custom != null, apiKeys, providerBaseUrls)
+                    val status = providerStatus(name, isUrlConfigured = custom != null, credentials.keys, providerBaseUrls)
                     val configured = status.configured
                     var menuExpanded by remember { mutableStateOf(false) }
                     Box {
@@ -281,12 +290,12 @@ private fun ProviderListPage(
                                 AgoraDropdownMenuItem(
                                     text = { Text(stringResource(R.string.rename)) },
                                     leadingIcon = { Icon(Icons.Rounded.Edit, null) },
-                                    onClick = { menuExpanded = false; renameTarget = name },
+                                    onClick = { menuExpanded = false; renameTarget = custom },
                                 )
                                 AgoraDropdownMenuItem(
                                     text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
                                     leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                                    onClick = { menuExpanded = false; deleteTarget = name },
+                                    onClick = { menuExpanded = false; deleteTarget = custom },
                                 )
                             } else {
                                 AgoraDropdownMenuItem(
@@ -316,7 +325,7 @@ private fun ProviderListPage(
     }
 
     renameTarget?.let { target ->
-        var value by remember(target) { mutableStateOf(target) }
+        var value by remember(target) { mutableStateOf(target.name) }
         var error by remember(target) { mutableStateOf(false) }
         AlertDialog(
             modifier = Modifier.clearFocusOnTap(),
@@ -341,10 +350,10 @@ private fun ProviderListPage(
                     error = CustomProviderNamePolicy.hasConflict(
                         name = trimmed,
                         existingNames = customProviders.map { it.name },
-                        currentName = target,
+                        currentName = target.name,
                     )
                     if (!error) {
-                        if (trimmed != target) viewModel.customModelConfiguration.renameProvider(target, trimmed)
+                        if (trimmed != target.name) report(viewModel.customModelConfiguration.renameProvider(target, trimmed))
                         renameTarget = null
                     }
                 }) { Text(stringResource(R.string.custom_provider_rename)) }
@@ -358,10 +367,13 @@ private fun ProviderListPage(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             onDismissRequest = { deleteTarget = null },
             title = { Text(stringResource(R.string.custom_provider_delete_title), fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(R.string.custom_provider_delete_text, target)) },
+            text = { Text(stringResource(R.string.custom_provider_delete_text, target.name)) },
             confirmButton = {
                 TextButton(
-                    onClick = { viewModel.customModelConfiguration.deleteProvider(target); deleteTarget = null },
+                    onClick = {
+                        report(viewModel.customModelConfiguration.deleteProvider(target))
+                        deleteTarget = null
+                    },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text(stringResource(R.string.provider_delete)) }
             },

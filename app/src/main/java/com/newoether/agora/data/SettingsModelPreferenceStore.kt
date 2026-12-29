@@ -176,6 +176,10 @@ internal class SettingsModelPreferenceStore(
 
     val activeApiKeyIds: Flow<Map<String, String>> = dataStore.data.map { it.modelActiveKeyIds(json) }
 
+    val credentials = dataStore.data.map { prefs ->
+        ProviderCredentials(prefs.modelApiKeys(json), prefs.modelActiveKeyIds(json))
+    }
+
     val localChatModels: Flow<List<LocalChatModelConfig>> = dataStore.data.map { pref ->
         val jsonStr = pref[LOCAL_CHAT_MODELS_JSON] ?: "[]"
         try { json.decodeFromString<List<LocalChatModelConfig>>(jsonStr) } catch (e: Exception) { emptyList() }
@@ -251,20 +255,6 @@ internal class SettingsModelPreferenceStore(
             } else {
                 prefs[CUSTOM_ENDPOINT_RESOLUTIONS_JSON] = json.encodeToString(map)
             }
-        }
-    }
-
-    suspend fun renameCustomEndpointResolution(oldName: String, newName: String) {
-        dataStore.edit { prefs ->
-            val current = prefs[CUSTOM_ENDPOINT_RESOLUTIONS_JSON] ?: return@edit
-            val map = try {
-                json.decodeFromString<MutableMap<String, CustomEndpointResolution>>(current)
-            } catch (e: Exception) {
-                return@edit
-            }
-            val resolution = map.remove(oldName) ?: return@edit
-            map[newName] = resolution
-            prefs[CUSTOM_ENDPOINT_RESOLUTIONS_JSON] = json.encodeToString(map)
         }
     }
 
@@ -408,10 +398,14 @@ internal class SettingsModelPreferenceStore(
         }
     }
 
-    suspend fun saveEnabledModels(models: Set<String>) {
-        dataStore.edit {
-            it[ENABLED_MODELS] = models
-            it.clearInvalidSubagentRecommendation()
+    /** Imports restore selection separately. Interactive edits also repair it in this transaction. */
+    suspend fun saveEnabledModels(models: Set<String>, selectFallback: Boolean = false) {
+        dataStore.edit { prefs ->
+            prefs[ENABLED_MODELS] = models
+            prefs.clearInvalidSubagentRecommendation()
+            if (selectFallback && (prefs[SELECTED_MODEL] ?: Constants.EXAMPLE_MODEL_ID) !in models) {
+                prefs[SELECTED_MODEL] = models.firstOrNull().orEmpty()
+            }
         }
     }
 
@@ -483,21 +477,8 @@ internal class SettingsModelPreferenceStore(
         }
     }
 
-    /** Removes only display preferences owned by [providerId], preserving unrelated edits. */
     suspend fun removeModelAliasesForProvider(providerId: String) {
-        val prefix = "$providerId:"
-        dataStore.edit { prefs ->
-            val aliases = prefs.mutableModelAliasesOrNull() ?: return@edit
-            if (aliases.keys.removeAll { it.startsWith(prefix) }) {
-                prefs[MODEL_ALIASES_JSON] = json.encodeToString(aliases)
-            }
-            val visibility = json.decodeFromString<MutableMap<String, Boolean>>(
-                prefs[MODEL_PROVIDER_NAMES_JSON] ?: "{}",
-            )
-            prefs.writeModelContexts(prefs.readModelContexts().filterKeys { !it.startsWith(prefix) }, replace = true)
-            visibility.keys.removeAll { it.startsWith(prefix) }
-            prefs[MODEL_PROVIDER_NAMES_JSON] = json.encodeToString(visibility)
-        }
+        dataStore.edit { it.removeProviderDisplayPreferences(json, providerId) }
     }
 
     private fun Preferences.mutableModelAliasesOrNull(): MutableMap<String, String>? {
@@ -527,41 +508,6 @@ internal class SettingsModelPreferenceStore(
             val map = try { json.decodeFromString<MutableMap<String, String>>(current) } catch (e: Exception) { mutableMapOf() }
             if (id == null) map.remove(provider) else map[provider] = id
             prefs[ACTIVE_API_KEY_IDS_JSON] = json.encodeToString(map)
-        }
-    }
-
-    /**
-     * Atomically rename the provider field on every API key entry for [oldProvider] to
-     * [newProvider] and remap the active-key-id in the same DataStore edit. Decryption or
-     * parse failures leave the raw encrypted blobs completely untouched (fail-preserving),
-     * so a rename can never wipe keys due to a transient Keystore error.
-     */
-    suspend fun renameApiKeyProvider(oldProvider: String, newProvider: String) {
-        dataStore.edit { prefs ->
-            val rawKeys = prefs[API_KEYS_JSON] ?: return@edit
-            val decrypted = runCatching {
-                com.newoether.agora.util.SecretCrypto.decrypt(rawKeys)
-            }.getOrDefault(rawKeys)
-            val keys = runCatching {
-                json.decodeFromString<List<ApiKeyEntry>>(decrypted)
-            }.getOrNull() ?: return@edit
-            val renamed = keys.map { entry ->
-                if (entry.provider == oldProvider) entry.copy(provider = newProvider) else entry
-            }
-            if (renamed != keys) {
-                prefs[API_KEYS_JSON] = com.newoether.agora.util.SecretCrypto.encrypt(
-                    json.encodeToString(renamed)
-                )
-            }
-            // Remap active-key-id in the same edit so the active key follows the rename.
-            val rawIds = prefs[ACTIVE_API_KEY_IDS_JSON] ?: "{}"
-            val ids = runCatching {
-                json.decodeFromString<MutableMap<String, String>>(rawIds)
-            }.getOrNull()
-            if (ids != null && ids.containsKey(oldProvider)) {
-                ids[newProvider] = ids.remove(oldProvider)!!
-                prefs[ACTIVE_API_KEY_IDS_JSON] = json.encodeToString(ids)
-            }
         }
     }
 

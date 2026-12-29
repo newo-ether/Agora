@@ -52,3 +52,16 @@ internal fun MutablePreferences.renameProviderModelReferences(
     // The catalog belongs to a different Provider key now, so the old fetch result is not evidence.
     remove(LAST_MODELS_FETCH_FINGERPRINT)
 }
+
+/** Remove only the display and context entries owned by this stable Provider namespace. */
+internal fun MutablePreferences.removeProviderDisplayPreferences(json: Json, providerId: String) {
+    val prefix = "$providerId:"
+    val aliases = json.decodeFromString<MutableMap<String, String>>(this[MODEL_ALIASES_JSON] ?: "{}")
+    if (aliases.keys.removeAll { it.startsWith(prefix) }) {
+        this[MODEL_ALIASES_JSON] = json.encodeToString(aliases)
+    }
+    val visibility = json.decodeFromString<MutableMap<String, Boolean>>(this[MODEL_PROVIDER_NAMES_JSON] ?: "{}")
+    writeModelContexts(readModelContexts().filterKeys { !it.startsWith(prefix) }, replace = true)
+    visibility.keys.removeAll { it.startsWith(prefix) }
+    this[MODEL_PROVIDER_NAMES_JSON] = json.encodeToString(visibility)
+}

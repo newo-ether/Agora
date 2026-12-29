@@ -36,7 +36,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -129,10 +131,8 @@ internal fun providerConfigurationIsValid(
  * instance, its effective base URL, and its configured/credentialed status.
  *
  * Extracted from [ChatViewModel] so provider lifecycle (registration, rename, delete,
- * credential reconciliation) and model discovery live in one cohesive place. The live
- * [all] map is shared by reference with the generation pipeline, so it is a
- * [ConcurrentHashMap]: mutated by the sync collectors while read on `Dispatchers.IO`
- * during generation.
+ * credential reconciliation) and model discovery live in one cohesive place. Each published
+ * map is complete. A generation holding a previous map can finish on that same revision.
  */
 class ProviderRegistry(
     private val settings: SettingsRepository,
@@ -157,22 +157,22 @@ class ProviderRegistry(
 
     private val debugProvider = DebugProvider()
 
-    // Declared as MutableMap so `in`/`contains` keep Map (containsKey) semantics (KT-18053).
-    private val providers: MutableMap<String, LlmProvider> = ConcurrentHashMap(builtInProviders)
+    private val registry = MutableStateFlow(builtInProviders)
+    private val providers get() = registry.value
     private val runtimeEndpointResolutions = ConcurrentHashMap<String, CustomEndpointResolution>()
     private val initialCustomProviderSync = CompletableDeferred<Unit>()
     @Volatile
     private var syncStarted = false
 
-    /** Live, thread-safe read view shared with normal provider synchronization and settings UI. */
+    /** Latest complete provider map shared with normal provider synchronization and settings UI. */
     val all: Map<String, LlmProvider> get() = providers
 
     /** Immutable provider set captured for one generation admission. */
     fun generationSnapshot(): Map<String, LlmProvider> =
         if (isDebugProviderEnabled()) {
-            providers.toMap() + (DebugProvider.PROVIDER_NAME to debugProvider)
+            providers + (DebugProvider.PROVIDER_NAME to debugProvider)
         } else {
-            providers.toMap()
+            providers
         }
 
     private fun isDebugProviderEnabled(): Boolean =
@@ -240,134 +240,68 @@ class ProviderRegistry(
     fun canonicalModelId(modelId: String): String =
         canonicalCustomModelId(modelId, settings.customProviders.value)
 
-    // ── Custom provider CRUD ──────────────────────────────────
-    // Settings persists the config; the callbacks keep the live `providers` map in sync.
-
-    fun addCustom(
-        name: String,
-        baseUrl: String,
-        protocol: CustomEndpointProtocol = CustomEndpointProtocol.OPENAI,
-    ) {
-        val normalizedName = name.trim()
-        if (
-            CustomProviderNamePolicy.hasConflict(
-                name = normalizedName,
-                existingNames = settings.customProviders.value.map { it.name },
-            )
-        ) return
-        val config = CustomProviderConfig(
-            name = normalizedName,
-            protocol = protocol,
-            id = CustomProviderIdentityPolicy.newId(),
-        )
-        val provider = createCustomProvider(config, baseUrl) ?: return
-        runtimeEndpointResolutions.remove(normalizedName)
-        providers[normalizedName] = provider
-        settings.addCustomProvider(config, baseUrl)
-    }
-
-    fun renameCustom(oldName: String, newName: String): Boolean {
-        if (!CustomProviderNamePolicy.isAllowed(oldName)) return false
-        val normalizedNewName = newName.trim()
-        if (
-            CustomProviderNamePolicy.hasConflict(
-                name = normalizedNewName,
-                existingNames = settings.customProviders.value.map { it.name },
-                currentName = oldName,
-            )
-        ) return false
-        val url = settings.providerBaseUrls.value[oldName].orEmpty()
-        val oldConfig = settings.customProviders.value.firstOrNull { it.name == oldName }
-            ?: return false
-        val newConfig = oldConfig.copy(name = normalizedNewName)
-        val provider = createCustomProvider(newConfig, url)
-        // Keep the old connection key until the DataStore-backed collector observes the rename.
-        // During that short handoff model IDs still resolve through the old config snapshot; eager
-        // removal would create a transient "provider not registered" failure for an accepted Send.
-        if (provider != null) providers[normalizedNewName] = provider
-        runtimeEndpointResolutions.remove(oldName)?.let {
-            runtimeEndpointResolutions[normalizedNewName] = it
-        }
-        settings.renameCustomProvider(oldName, normalizedNewName)
-        return true
-    }
-
-    fun updateCustomProtocol(name: String, protocol: CustomEndpointProtocol) {
-        if (!CustomProviderNamePolicy.isAllowed(name)) return
-        val current = settings.customProviders.value.firstOrNull { it.name == name } ?: return
-        val updated = current.copy(protocol = protocol)
-        val url = settings.providerBaseUrls.value[name].orEmpty()
-        val provider = createCustomProvider(updated, url)
-        if (provider == null) providers.remove(name) else providers[name] = provider
-        runtimeEndpointResolutions.remove(name)
-        settings.updateCustomProviderProtocol(name, protocol)
-    }
-
-    /**
-     * Commits a Provider detail draft. For a custom Provider the live map and the in-memory
-     * endpoint resolution follow the committed config immediately, as [renameCustom] does; the
-     * old connection key stays until the customProviders collector observes the change.
-     */
-    suspend fun commitEditor(
-        originalName: String,
-        draft: ProviderEditorDraft,
+    internal suspend fun onboard(
+        name: String, url: String?, key: String?, protocol: CustomEndpointProtocol?, expected: CustomProviderConfig?,
     ): ProviderEditorCommitResult {
-        val before = settings.customProviders.value.firstOrNull { it.name == originalName }
-        val beforeUrl = settings.providerBaseUrls.value[originalName].orEmpty().trim()
-        val result = settings.commitProviderEditor(originalName, draft)
-        if (result != ProviderEditorCommitResult.SAVED || before == null) return result
-        val newName = draft.name.trim()
-        val newUrl = draft.baseUrl.trim()
-        val updated = before.copy(
-            name = newName,
-            protocol = draft.protocol ?: before.protocol,
-            responsesApiEnabled = draft.responsesApiEnabled,
-            anthropicCacheEnabled = draft.cacheEnabled,
-            anthropicCacheTtl = draft.cacheTtl,
-        )
-        val provider = createCustomProvider(updated, newUrl)
-        if (provider != null) providers[newName] = provider
-        else if (newName == originalName) providers.remove(originalName)
-        val resolution = runtimeEndpointResolutions.remove(originalName)
-        if (resolution != null && beforeUrl == newUrl && updated.protocol == before.protocol) {
-            runtimeEndpointResolutions[newName] = resolution
+        val result = settings.providerEditor.onboard(name, url, key, protocol, expected)
+        if (result == ProviderEditorCommitResult.SAVED && protocol != null && !url.isNullOrBlank()) {
+            install(CustomProviderConfig(name, protocol), url)
         }
         return result
     }
 
-    /**
-     * Creates a custom Provider from the full editor draft the add route shows. The store commits
-     * the config and its fields atomically; the live map then gets the probe instance directly so
-     * the first message does not wait for the customProviders collector.
-     */
-    suspend fun createEditor(draft: ProviderEditorDraft): ProviderEditorCommitResult {
-        val result = settings.createProviderFromEditor(draft)
-        if (result != ProviderEditorCommitResult.SAVED) return result
-        val name = draft.name.trim()
-        val config = CustomProviderConfig(
-            name = name,
-            protocol = draft.protocol ?: CustomEndpointProtocol.OPENAI,
-        )
-        createCustomProvider(config, draft.baseUrl.trim())?.let { providers[name] = it }
-        runtimeEndpointResolutions.remove(name)
+    internal suspend fun renameCustom(expected: CustomProviderConfig, newName: String): ProviderEditorCommitResult {
+        val name = newName.trim()
+        val result = settings.providerEditor.rename(expected, name)
+        if (result == ProviderEditorCommitResult.SAVED && name != expected.name) {
+            // The old name can still be in use until the settings collector observes the rename.
+            install(expected.copy(name = name), settings.providerBaseUrls.value[expected.name].orEmpty())
+            runtimeEndpointResolutions.remove(expected.name)
+        }
         return result
     }
 
-    fun deleteCustom(name: String) {
-        if (!CustomProviderNamePolicy.isAllowed(name)) return
-        providers.remove(name)
-        runtimeEndpointResolutions.remove(name)
-        settings.deleteCustomProvider(name)
+    suspend fun commitEditor(start: ProviderEditorDraft, draft: ProviderEditorDraft): ProviderEditorCommitResult {
+        val originalName = start.name
+        val before = settings.customProviders.value.firstOrNull { it.name == originalName }
+        val result = settings.providerEditor.commit(start, draft)
+        if (result == ProviderEditorCommitResult.SAVED && before != null) {
+            val updated = before.copy(name = draft.name.trim(), protocol = draft.protocol ?: before.protocol)
+            install(updated, draft.baseUrl.trim())
+            runtimeEndpointResolutions.remove(originalName)
+        }
+        return result
     }
 
-    /** Registers any persisted custom provider not yet present in the live map. */
+    suspend fun createEditor(draft: ProviderEditorDraft): ProviderEditorCommitResult {
+        val result = settings.providerEditor.create(draft)
+        if (result == ProviderEditorCommitResult.SAVED) {
+            install(CustomProviderConfig(draft.name.trim(), draft.protocol ?: CustomEndpointProtocol.OPENAI), draft.baseUrl.trim())
+        }
+        return result
+    }
+
+    private fun install(config: CustomProviderConfig, url: String) {
+        val provider = createCustomProvider(config, url)
+        runtimeEndpointResolutions.remove(config.name)
+        registry.update { old -> if (provider != null) old + (config.name to provider) else old - config.name }
+    }
+
+    internal suspend fun deleteCustom(expected: CustomProviderConfig): ProviderEditorCommitResult {
+        val result = settings.providerEditor.delete(expected)
+        if (result == ProviderEditorCommitResult.SAVED) {
+            registry.update { it - expected.name }
+            runtimeEndpointResolutions.remove(expected.name)
+        }
+        return result
+    }
+
     fun ensureCustomProvidersRegistered() {
         settings.customProviders.value.forEach { config ->
             if (config.name !in providers) {
-                createCustomProvider(
-                    config,
-                    settings.providerBaseUrls.value[config.name].orEmpty(),
-                )?.let { providers[config.name] = it }
+                val url = settings.providerBaseUrls.value[config.name].orEmpty()
+                val provider = createCustomProvider(config, url) ?: return@forEach
+                registry.update { if (config.name in it) it else it + (config.name to provider) }
             }
         }
     }
@@ -386,7 +320,7 @@ class ProviderRegistry(
         if (name == Constants.PROVIDER_LOCAL) return emptyList()
         ensureCustomProvidersRegistered()
         val provider = providers[name] ?: return emptyList()
-        val activeKey = settings.apiKeys.value.find { it.id == settings.activeApiKeyIds.value[name] }?.key ?: ""
+        val activeKey = settings.resolveActiveKey(name).orEmpty()
         if (!isConfigured(name, activeKey)) return emptyList()
         val baseUrl = if (!isBuiltIn(name)) {
             settings.providerBaseUrls.value[name]?.takeIf { it.isNotBlank() } ?: provider.defaultBaseUrl
@@ -439,7 +373,7 @@ class ProviderRegistry(
 
     /** Identity fingerprint of all providers' credentials/URLs — used to skip redundant syncs. */
     fun computeFingerprint(): String = providers.map { (name, _) ->
-        val keyId = settings.activeApiKeyIds.value[name] ?: ""
+        val keyId = settings.credentials.value.activeIds[name] ?: ""
         val url = settings.providerBaseUrls.value[name] ?: ""
         val protocol = settings.customProviders.value
             .firstOrNull { it.name == name }
@@ -485,13 +419,12 @@ class ProviderRegistry(
                     custom.all { CustomProviderIdentityPolicy.isStableId(it.id) }
                 }
                 settings.customProviders.collect { custom ->
-                    providers.keys.filter { !isBuiltIn(it) }.forEach { providers.remove(it) }
                     val baseUrls = settings.getProviderBaseUrls()
-                    custom.forEach { config ->
-                        createCustomProvider(
-                            config,
-                            baseUrls[config.name] ?: "",
-                        )?.let { providers[config.name] = it }
+                    registry.value = buildMap {
+                        putAll(builtInProviders)
+                        custom.forEach { config ->
+                            createCustomProvider(config, baseUrls[config.name].orEmpty())?.let { put(config.name, it) }
+                        }
                     }
                     initialCustomProviderSync.complete(Unit)
                 }
@@ -522,12 +455,11 @@ class ProviderRegistry(
     private suspend fun collectCredentialChanges() {
         var prevConfigured = emptyMap<String, Boolean>()
         combine(
-            settings.apiKeys,
-            settings.activeApiKeyIds,
-            settings.providerBaseUrls
-        ) { keys, activeIds, baseUrls -> Triple(keys, activeIds, baseUrls) }
-            .collect { (keys, activeIds, _) ->
-                if (keys.isEmpty() && activeIds.isEmpty()) return@collect
+            settings.credentials,
+            settings.providerBaseUrls,
+        ) { credentials, _ -> credentials }
+            .collect { credentials ->
+                if (credentials.keys.isEmpty() && credentials.activeIds.isEmpty()) return@collect
 
                 val current = mutableMapOf<String, Boolean>()
                 val listed = settings.providerList.value.toSet()
@@ -536,7 +468,7 @@ class ProviderRegistry(
                     if (isBuiltIn(name) && name != Constants.PROVIDER_LOCAL && name !in listed) {
                         return@forEach
                     }
-                    val activeKey = keys.find { it.id == activeIds[name] }?.key ?: ""
+                    val activeKey = credentials.activeKey(name).orEmpty()
                     current[name] = isConfigured(name, activeKey)
                 }
 
