@@ -61,7 +61,7 @@ class McpToolProvider(
     }
 
     override fun definitions(ctx: McpAccess): List<ToolDefinition> {
-        if (!ctx.mcpToolsEnabled) return emptyList()
+        if (!ctx.mcpToolsEnabled || !registry.isEnabled) return emptyList()
         val servers = registry.enabledServerNames()
         if (servers.isEmpty()) return definitions
         val note = serverNote(servers)
@@ -135,6 +135,7 @@ class McpToolProvider(
                 if (root.keys.any { it !in setOf("limit", "offset") } ||
                     limit == null || limit !in 1..50 || offset == null || offset < 0
                 ) return error("Invalid list arguments: limit must be 1..50 and offset >= 0")
+                if (!registry.isEnabled) return error("MCP tools are disabled in Settings")
                 ToolExecutionResult(registry.listServers(limit, offset))
             }
             SEARCH -> {

@@ -35,6 +35,7 @@ internal class McpProtocolClient(
     endpoint: String,
     customHeaders: Map<String, String>,
     transportType: McpTransportType,
+    private val requestAllowed: () -> Boolean,
 ) : AutoCloseable {
     companion object {
         private const val STREAMABLE_HTTP_PROTOCOL_VERSION = "2025-11-25"
@@ -168,6 +169,17 @@ internal class McpProtocolClient(
         throw unsupported ?: IOException("MCP protocol negotiation failed")
     }
 
+    // A queued call, page, negotiation step or retry can outlive the original decision.
+    // Check just before each new transport operation. Never hold a registry lock over I/O.
+    private fun checkAccess() {
+        check(requestAllowed()) { "MCP server is disabled or changed" }
+    }
+
+    private suspend fun ensureTransportReady(): Long {
+        checkAccess()
+        return transport.ensureReady()
+    }
+
     private suspend fun ensureReadyWithRetry(): Long {
         var retryAfter: String? = null
         return NetworkRetryPolicy.retry(
@@ -178,7 +190,7 @@ internal class McpProtocolClient(
                     NetworkRetryPolicy.isTransient(failure)
             },
             retryAfter = { retryAfter },
-        ) { transport.ensureReady() }
+        ) { ensureTransportReady() }
     }
 
     private suspend fun initializeLocked(generation: Long) {
@@ -206,7 +218,7 @@ internal class McpProtocolClient(
             transport.updateProtocolVersion(negotiated)
         }
         notificationLocked("notifications/initialized", buildJsonObject {})
-        if (transport.ensureReady() != generation) {
+        if (ensureTransportReady() != generation) {
             throw McpSessionExpiredException("MCP session changed during initialization")
         }
         initializedGeneration = generation
@@ -252,6 +264,7 @@ internal class McpProtocolClient(
             retryAfter = { retryAfter },
         ) {
             progress.statusCode = null
+            checkAccess()
             transport.send(
                 envelope = envelope,
                 expectResponse = true,
@@ -288,6 +301,7 @@ internal class McpProtocolClient(
             },
             retryAfter = { retryAfter },
         ) {
+            checkAccess()
             transport.send(
                 envelope = buildJsonObject {
                     put("jsonrpc", "2.0")

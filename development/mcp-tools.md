@@ -87,7 +87,15 @@ replacement validator. Never route caller-supplied URLs, credentials or remote n
 redundant server ID: the exact tool ID already selects its registered server.
 
 `McpRegistry.execute` resolves the descriptor and runtime in one bounded decision immediately before
-dispatch. Re-read current settings, require the exact runtime configuration, connected state, server
+dispatch. A global disable immediately hides discovery and rejects calls, even for a previously
+admitted tool pass while the registry still shows a connected snapshot. Recheck after delivering
+the target event and before a queued connection may issue a request. Closing old connections
+remains asynchronous. A late connection result cannot publish into a disabled configuration.
+The protocol client rechecks the original server configuration and global switch immediately
+before transport readiness and each envelope, including retries, pagination and requests that
+waited for the client mutex. An already completed call keeps its result. Revocation cannot
+trigger another attempt. Exercise these boundaries in `McpNetworkRetryTest`.
+Re-read current settings, require the exact runtime configuration, connected state, server
 enablement and remote-tool enablement. This rejects stale settings before asynchronous reconcile
 retires a runtime. Never hold a registry lock during a network call. Check cancellation before
 calling the client and between image writes. Each image has a fresh file. Until a complete

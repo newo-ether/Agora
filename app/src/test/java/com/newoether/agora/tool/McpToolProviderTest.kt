@@ -33,6 +33,7 @@ class McpToolProviderTest {
 
     init {
         every { context.mcpToolsEnabled } returns true
+        every { registry.isEnabled } returns true
         every { registry.enabledServerNames() } returns emptyList()
     }
 
@@ -64,6 +65,7 @@ class McpToolProviderTest {
         assertTrue(provider.handles("mcp_call_tool"))
         assertFalse(provider.handles(descriptor.publicName))
         // Only configuration is read; no listing, search, dispatch or runtime state.
+        verify { registry.isEnabled }
         verify { registry.enabledServerNames() }
         confirmVerified(registry)
     }

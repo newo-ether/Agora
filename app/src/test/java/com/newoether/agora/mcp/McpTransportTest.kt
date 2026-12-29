@@ -121,6 +121,7 @@ class McpTransportTest {
                 endpoint = "http://127.0.0.1:${server.localPort}/mcp",
                 customHeaders = emptyMap(),
                 transportType = McpTransportType.STREAMABLE_HTTP,
+                requestAllowed = { true },
             ).use { client ->
                 assertTrue(runBlocking { client.listTools() }.isEmpty())
             }

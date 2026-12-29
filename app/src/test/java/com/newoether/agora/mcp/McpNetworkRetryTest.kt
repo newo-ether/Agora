@@ -30,6 +30,8 @@ class McpNetworkRetryTest {
     private lateinit var transport: McpClientTransport
     private lateinit var client: McpProtocolClient
     private val attempts = mutableMapOf<String, Int>()
+    private var allowed = true
+    private var nextCursor: String? = null
     private var respond: (String, Int, NetworkRequestProgress?) -> Unit = { _, _, _ -> }
 
     @Before
@@ -49,13 +51,16 @@ class McpNetworkRetryTest {
                 put("result", buildJsonObject {
                     when (method) {
                         "initialize" -> put("protocolVersion", "2025-11-25")
-                        "tools/list" -> put("tools", kotlinx.serialization.json.JsonArray(emptyList()))
+                        "tools/list" -> {
+                            put("tools", kotlinx.serialization.json.JsonArray(emptyList()))
+                            nextCursor?.let { put("nextCursor", it) }
+                        }
                         "tools/call" -> put("content", kotlinx.serialization.json.JsonArray(emptyList()))
                     }
                 })
             }
         }
-        client = McpProtocolClient("https://example.invalid/mcp", emptyMap(), McpTransportType.STREAMABLE_HTTP)
+        client = McpProtocolClient("https://example.invalid/mcp", emptyMap(), McpTransportType.STREAMABLE_HTTP) { allowed }
     }
 
     @After
@@ -189,5 +194,40 @@ class McpNetworkRetryTest {
         assertEquals(1, attempts["initialize"])
         job.cancelAndJoin()
         assertEquals(1, attempts["initialize"])
+    }
+
+    @Test fun revokedDuringInitializationSendsNeitherNotificationNorToolCall() = runTest {
+        respond = { method, _, _ -> if (method == "initialize") allowed = false }
+        val rejection = runCatching { client.callTool("fixture", buildJsonObject {}) }.exceptionOrNull()
+        assertTrue(rejection is IllegalStateException)
+        assertEquals(mapOf("initialize" to 1), attempts)
+    }
+
+    @Test fun revokedAfterListingOnePageDoesNotSendTheNextCursor() = runTest {
+        nextCursor = "page-two"
+        respond = { method, _, _ -> if (method == "tools/list") allowed = false }
+        val rejection = runCatching { client.listTools() }.exceptionOrNull()
+        assertTrue(rejection is IllegalStateException)
+        assertEquals(1, attempts["tools/list"])
+    }
+
+    @Test fun queuedCallAndRetryCannotUseARevokedServer() = runTest {
+        respond = { method, _, _ ->
+            if (method == "tools/call") {
+                allowed = false
+                throw ConnectException()
+            }
+        }
+        val first = async { runCatching { client.callTool("first", buildJsonObject {}) }.exceptionOrNull() }
+        val queued = async { runCatching { client.callTool("second", buildJsonObject {}) }.exceptionOrNull() }
+        assertTrue(first.await() is IllegalStateException)
+        assertTrue(queued.await() is IllegalStateException)
+        assertEquals(1, attempts["tools/call"])
+    }
+
+    @Test fun completedResponseSurvivesRevocationWithoutAnotherRequest() = runTest {
+        respond = { method, _, _ -> if (method == "tools/call") allowed = false }
+        assertFalse(client.callTool("fixture", buildJsonObject {}).isError)
+        assertEquals(1, attempts["tools/call"])
     }
 }

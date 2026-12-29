@@ -3,6 +3,9 @@ package com.newoether.agora.mcp
 import android.content.Context
 import com.newoether.agora.data.McpServerConfig
 import com.newoether.agora.model.ToolImageAttachment
+import com.newoether.agora.tool.McpAccess
+import com.newoether.agora.tool.McpToolProvider
+import com.newoether.agora.tool.ToolExecutionEvent
 import com.newoether.agora.tool.ToolImageStore
 import com.newoether.agora.util.DebugLog
 import io.mockk.Runs
@@ -387,9 +390,85 @@ class McpRegistryDispatchTest {
         verify(exactly = 1) { anyConstructed<McpProtocolClient>().close() }
     }
 
-    private fun TestScope.connectedRegistry(): Pair<McpRegistry, MutableStateFlow<List<McpServerConfig>>> {
+    @Test fun globalDisablePreventsDispatchBeforeReconcile() = runTest {
+        val enabled = MutableStateFlow(true)
+        val (registry) = connectedRegistry(enabled)
+        enabled.value = false
+        assertEquals(McpConnectionStatus.CONNECTED, registry.snapshots.value[server.id]?.status)
+        val result = registry.execute(publicName, "{}")
+        coVerify(exactly = 0) { anyConstructed<McpProtocolClient>().callTool(any(), any()) }
+        assertTrue(result.isError)
+        registry.refresh(server.id)
+        registry.refreshOnPageEntry()
+        runCurrent()
+        assertTrue(registry.snapshots.value.isEmpty())
+        coVerify(exactly = 1) { anyConstructed<McpProtocolClient>().listTools() }
+    }
+
+    @Test fun globalDisableImmediatelyRemovesDiscoveryEvenWithAnEnabledAdmission() = runTest {
+        val enabled = MutableStateFlow(true)
+        val (registry) = connectedRegistry(enabled)
+        val provider = McpToolProvider(registry)
+        val admission = mockk<McpAccess>()
+        every { admission.mcpToolsEnabled } returns true
+        assertEquals(3, provider.definitions(admission).size)
+        enabled.value = false
+        assertTrue(provider.definitions(admission).isEmpty())
+        assertTrue(registry.enabledTools().isEmpty())
+        assertTrue(registry.enabledServerNames().isEmpty())
+        assertNull(registry.descriptor(publicName))
+        assertFalse(registry.listServers().contains(server.id))
+        assertTrue(registry.searchTools("").isError)
+        assertTrue(provider.executeOneShotResult("mcp_list_servers", "{}", admission).isError)
+        assertTrue(provider.executeOneShotResult("mcp_search_tools", """{"query":""}""", admission).isError)
+        coVerify(exactly = 0) { anyConstructed<McpProtocolClient>().callTool(any(), any()) }
+    }
+
+    @Test fun globalDisableDuringTargetDeliveryCannotDispatchTheCall() = runTest {
+        val enabled = MutableStateFlow(true)
+        val (registry) = connectedRegistry(enabled)
+        val provider = McpToolProvider(registry)
+        val admission = mockk<McpAccess>()
+        every { admission.mcpToolsEnabled } returns true
+        var completions = 0
+        val args = """{"tool_id":"$publicName","arguments":{}}"""
+        provider.executeEvents("mcp_call_tool", args, admission).collect { event ->
+            when (event) {
+                is ToolExecutionEvent.TargetResolved -> enabled.value = false
+                is ToolExecutionEvent.Completed -> {
+                    assertTrue(event.result.isError)
+                    completions++
+                }
+                else -> Unit
+            }
+        }
+        assertFalse(enabled.value)
+        assertEquals(1, completions)
+        coVerify(exactly = 0) { anyConstructed<McpProtocolClient>().callTool(any(), any()) }
+    }
+
+    @Test fun queuedConnectionJobsCheckTheSwitchBeforeTheirFirstRequest() = runTest {
+        val enabled = MutableStateFlow(true)
+        val configs = MutableStateFlow((1..3).map { server.copy(id = "server-$it") })
+        val context = mockk<Context>()
+        every { context.applicationContext } returns context
+        every { context.filesDir } returns File(checkNotNull(System.getProperty("java.io.tmpdir")))
+        coEvery { anyConstructed<McpProtocolClient>().listTools() } coAnswers {
+            enabled.value = false
+            listOf(remote)
+        }
+        val registry = McpRegistry(
+            context, enabled, configs, backgroundScope, workDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        runCurrent()
+        assertTrue(registry.snapshots.value.isEmpty())
+        coVerify(exactly = 1) { anyConstructed<McpProtocolClient>().listTools() }
+    }
+
+    private fun TestScope.connectedRegistry(
+        toolsEnabled: MutableStateFlow<Boolean> = MutableStateFlow(true),
+    ): Pair<McpRegistry, MutableStateFlow<List<McpServerConfig>>> {
         val configs = MutableStateFlow(listOf(server))
-        val toolsEnabled = MutableStateFlow(true)
         val context = mockk<Context>()
         every { context.applicationContext } returns context
         every { context.filesDir } returns File(checkNotNull(System.getProperty("java.io.tmpdir")))
