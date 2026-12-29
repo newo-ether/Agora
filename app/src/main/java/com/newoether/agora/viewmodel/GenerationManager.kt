@@ -26,7 +26,6 @@ import com.newoether.agora.tool.ScopedToolProvider
 import com.newoether.agora.util.Constants
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
@@ -87,7 +86,6 @@ class GenerationManager(
     )
     private val completionEffects = GenerationCompletionEffectsExecutor(
         isAppInForeground = { AppForegroundTracker.isInForeground },
-        releaseForegroundLease = AgoraForegroundService::release,
         notify = ::showTerminalNotification,
         isVoiceCallActive = { VoiceCallService.isCallActive },
     )
@@ -164,7 +162,7 @@ class GenerationManager(
         // Destructure into locals so the body below reads exactly as before.
         val (onStreamUpdate, onLoadingChange, onStreamClear, isLatestPersist) = callbacks
 
-        var foregroundLeaseAcquired = false
+        val foregroundLease = GenerationForegroundLease { AgoraForegroundService.release(modelMessageId) }
         // Set when this Run reaches a tool-round boundary with guidance waiting for a fresh Run.
         var endedAtGuidanceBoundary = false
         var endedForFollowUp = false
@@ -227,14 +225,9 @@ class GenerationManager(
             modelRunSequence = placeholder.runSequence
             parentId = placeholder.parentId
             requestTrace?.mark("generation_state_ready")
-            foregroundLeaseAcquired = acquireGenerationForegroundLease(
-                managedExternally = managedExternally,
-                acquire = {
-                    withContext(Dispatchers.Main) {
-                        AgoraForegroundService.acquire(app, modelMessageId, conversationId)
-                    }
-                },
-            )
+            foregroundLease.acquire(managedExternally) {
+                AgoraForegroundService.acquire(app, modelMessageId, conversationId)
+            }
 
             // Stage 1: Image Transcription
             val transcription = transcriptionExecution.execute(
@@ -680,116 +673,118 @@ class GenerationManager(
                     "Error: ${e.localizedMessage?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName}"
             }
         } finally {
-            // Fence the asynchronous checkpoint lane before any terminal transaction. Without
-            // this join, an older SENDING snapshot could finish after SUCCESS/STOPPED and revive
-            // the exact UI state the terminal write just closed.
-            withContext(NonCancellable) {
-                checkpoints.close()
-            }
-            // The mailbox, rather than a mutable token check in this finally block, chooses the
-            // one terminal effect that may write Room. A concurrent Stop wins by entering
-            // Stopping first; a natural completion wins by entering Finalizing first.
-            withContext(NonCancellable) {
-                try {
-                    val conversationExists = conversations.getConversation(conversationId) != null
-                    if (conversationExists) {
-                        output.thoughtTiming.finishCurrent()
-                        // Bound the row's toolCallJson aggregate (#51) and the unbounded answer
-                        // text column — together they can exceed the 2MB CursorWindow otherwise.
-                        val generatedMessage = GenerationFinalSnapshot(
-                            messageId = modelMessageId,
-                            parentId = parentId,
-                            text = output.totalText.toString(),
-                            images = output.generatedImages.toList(),
-                            thoughts = output.totalThoughts,
-                            thoughtTitle = output.totalThoughtTitle,
-                            tokenCount = output.totalTokenCount,
-                            tokenUsage = output.totalTokenUsage,
-                            status = output.currentStatus,
-                            timestamp = startTime,
-                            thoughtTimeMs = output.thoughtTiming.totalDurationMs,
-                            modelName = modelName,
-                            flushedSegments = output.toolOverlay.snapshot(),
-                            answerBuffer = output.currentAnswerBuf.toString(),
-                            thoughtBuffer = output.currentThoughtBuf.toString(),
-                            thoughtSignature = output.currentThoughtSignature,
-                            thoughtSignatureProvider = output.currentThoughtSignatureProvider,
-                            thoughtDurationMs = output.thoughtTiming.currentDurationMs.takeIf { it > 0L },
-                            errorMessage = output.generationErrorMessage,
-                            errorCode = output.generationErrorCode,
-                            runId = runId,
-                            runSequence = modelRunSequence,
-                            answerDeltas = output.currentAnswerDeltas.toList(),
-                        ).toMessage()
-                        val finalMessage = projectOutput(generatedMessage)
-                        terminalOutputText = finalMessage.text
-                        terminalConversationVisible = callbacks.isConversationVisible?.invoke()
-                        val terminalDisposition = generationTerminalDisposition(
-                            messageStatus = output.currentStatus,
-                            hasPendingGuidance =
-                                callbacks.hasQueuedSends() || callbacks.hasPendingContinuation ||
-                                    endedAtGuidanceBoundary || endedForFollowUp,
-                            conversationVisible = terminalConversationVisible,
-                        )
-                        val finalizationIdentity = RunEffectIdentity(
-                            conversationId = conversationId,
-                            ownerToken = ownerToken,
-                            runId = runId,
-                            pass = pass,
-                            effectId = "finalize-$runId-$pass",
-                        )
-                        val outcome = runFinalizationExecutor.execute(
-                            request = GenerationRunFinalizationRequest(
-                                identity = finalizationIdentity,
-                                message = finalMessage,
-                                status = terminalDisposition.runStatus,
-                                reason = terminalDisposition.endReason,
-                                markConversationUnread = terminalDisposition.markConversationUnread,
-                            ),
-                            callbacks = callbacks.runFinalizationCallbacks(),
-                        )
-                        if (outcome is GenerationRunFinalizationOutcome.Settled) {
-                            terminalPersisted = outcome.terminalPersisted
-                            // Keep the exact final snapshot as the overlay even when Room failed.
-                            // It remains non-authoritative, but gives a later explicit Stop the
-                            // complete content to persist instead of an older SENDING checkpoint.
-                            onStreamUpdate(finalMessage)
-                            if (!terminalPersisted) {
-                                val failure =
-                                    (outcome.durableResult as? RunFinalizationEffectCoordinator.Result.Failed)
-                                        ?.lastFailure
-                                val message =
-                                    "Terminal generation effect failed after ${outcome.durableResult.attempts} attempts: " +
-                                        "message=$modelMessageId run=$runId status=${output.currentStatus}"
-                                if (failure != null) DebugLog.e("AgoraVM", message, failure)
-                                else DebugLog.e("AgoraVM", message)
+            foregroundLease.use {
+                // Fence the asynchronous checkpoint lane before any terminal transaction. Without
+                // this join, an older SENDING snapshot could finish after SUCCESS/STOPPED and revive
+                // the exact UI state the terminal write just closed.
+                withContext(NonCancellable) {
+                    checkpoints.close()
+                }
+                // The mailbox, rather than a mutable token check in this finally block, chooses the
+                // one terminal effect that may write Room. A concurrent Stop wins by entering
+                // Stopping first; a natural completion wins by entering Finalizing first.
+                withContext(NonCancellable) {
+                    try {
+                        val conversationExists = conversations.getConversation(conversationId) != null
+                        if (conversationExists) {
+                            output.thoughtTiming.finishCurrent()
+                            // Bound the row's toolCallJson aggregate (#51) and the unbounded answer
+                            // text column — together they can exceed the 2MB CursorWindow otherwise.
+                            val generatedMessage = GenerationFinalSnapshot(
+                                messageId = modelMessageId,
+                                parentId = parentId,
+                                text = output.totalText.toString(),
+                                images = output.generatedImages.toList(),
+                                thoughts = output.totalThoughts,
+                                thoughtTitle = output.totalThoughtTitle,
+                                tokenCount = output.totalTokenCount,
+                                tokenUsage = output.totalTokenUsage,
+                                status = output.currentStatus,
+                                timestamp = startTime,
+                                thoughtTimeMs = output.thoughtTiming.totalDurationMs,
+                                modelName = modelName,
+                                flushedSegments = output.toolOverlay.snapshot(),
+                                answerBuffer = output.currentAnswerBuf.toString(),
+                                thoughtBuffer = output.currentThoughtBuf.toString(),
+                                thoughtSignature = output.currentThoughtSignature,
+                                thoughtSignatureProvider = output.currentThoughtSignatureProvider,
+                                thoughtDurationMs = output.thoughtTiming.currentDurationMs.takeIf { it > 0L },
+                                errorMessage = output.generationErrorMessage,
+                                errorCode = output.generationErrorCode,
+                                runId = runId,
+                                runSequence = modelRunSequence,
+                                answerDeltas = output.currentAnswerDeltas.toList(),
+                            ).toMessage()
+                            val finalMessage = projectOutput(generatedMessage)
+                            terminalOutputText = finalMessage.text
+                            terminalConversationVisible = callbacks.isConversationVisible?.invoke()
+                            val terminalDisposition = generationTerminalDisposition(
+                                messageStatus = output.currentStatus,
+                                hasPendingGuidance =
+                                    callbacks.hasQueuedSends() || callbacks.hasPendingContinuation ||
+                                        endedAtGuidanceBoundary || endedForFollowUp,
+                                conversationVisible = terminalConversationVisible,
+                            )
+                            val finalizationIdentity = RunEffectIdentity(
+                                conversationId = conversationId,
+                                ownerToken = ownerToken,
+                                runId = runId,
+                                pass = pass,
+                                effectId = "finalize-$runId-$pass",
+                            )
+                            val outcome = runFinalizationExecutor.execute(
+                                request = GenerationRunFinalizationRequest(
+                                    identity = finalizationIdentity,
+                                    message = finalMessage,
+                                    status = terminalDisposition.runStatus,
+                                    reason = terminalDisposition.endReason,
+                                    markConversationUnread = terminalDisposition.markConversationUnread,
+                                ),
+                                callbacks = callbacks.runFinalizationCallbacks(),
+                            )
+                            if (outcome is GenerationRunFinalizationOutcome.Settled) {
+                                terminalPersisted = outcome.terminalPersisted
+                                // Keep the exact final snapshot as the overlay even when Room failed.
+                                // It remains non-authoritative, but gives a later explicit Stop the
+                                // complete content to persist instead of an older SENDING checkpoint.
+                                onStreamUpdate(finalMessage)
+                                if (!terminalPersisted) {
+                                    val failure =
+                                        (outcome.durableResult as? RunFinalizationEffectCoordinator.Result.Failed)
+                                            ?.lastFailure
+                                    val message =
+                                        "Terminal generation effect failed after ${outcome.durableResult.attempts} attempts: " +
+                                            "message=$modelMessageId run=$runId status=${output.currentStatus}"
+                                    if (failure != null) DebugLog.e("AgoraVM", message, failure)
+                                    else DebugLog.e("AgoraVM", message)
+                                }
                             }
                         }
+                    } catch (e: Exception) {
+                        DebugLog.e("AgoraVM", "Failed to execute terminal generation effect", e)
+                        throw e
                     }
-                } catch (e: Exception) {
-                    DebugLog.e("AgoraVM", "Failed to execute terminal generation effect", e)
-                    throw e
                 }
+                completionEffects.execute(
+                    request = GenerationCompletionEffectsRequest(
+                        terminalPersisted = terminalPersisted,
+                        status = output.currentStatus,
+                        text = terminalOutputText,
+                        notificationText = if (output.currentStatus == MessageStatus.ERROR) {
+                            output.generationErrorMessage.orEmpty()
+                        } else {
+                            terminalOutputText
+                        },
+                        conversationId = conversationId,
+                        modelMessageId = modelMessageId,
+                        foregroundLease = foregroundLease,
+                        isContextCompact = modelMessageId.startsWith(Constants.COMPACT_MSG_PREFIX),
+                        conversationVisible = terminalConversationVisible,
+                        hasPendingContinuation = endedForFollowUp || callbacks.hasPendingContinuation,
+                    ),
+                    callbacks = callbacks.completionEffectsCallbacks(onMessagePersisted),
+                )
             }
-            completionEffects.execute(
-                request = GenerationCompletionEffectsRequest(
-                    terminalPersisted = terminalPersisted,
-                    status = output.currentStatus,
-                    text = terminalOutputText,
-                    notificationText = if (output.currentStatus == MessageStatus.ERROR) {
-                        output.generationErrorMessage.orEmpty()
-                    } else {
-                        terminalOutputText
-                    },
-                    conversationId = conversationId,
-                    modelMessageId = modelMessageId,
-                    foregroundLeaseAcquired = foregroundLeaseAcquired,
-                    isContextCompact = modelMessageId.startsWith(Constants.COMPACT_MSG_PREFIX),
-                    conversationVisible = terminalConversationVisible,
-                    hasPendingContinuation = endedForFollowUp || callbacks.hasPendingContinuation,
-                ),
-                callbacks = callbacks.completionEffectsCallbacks(onMessagePersisted),
-            )
         }
         GenerationExecutionResult(
             followUpParentMessageId = followUpParentMessageId,

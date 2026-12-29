@@ -1,6 +1,7 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.model.MessageStatus
+import java.io.Closeable
 
 internal data class GenerationCompletionEffectsRequest(
     val terminalPersisted: Boolean,
@@ -9,7 +10,7 @@ internal data class GenerationCompletionEffectsRequest(
     val notificationText: String,
     val conversationId: String,
     val modelMessageId: String,
-    val foregroundLeaseAcquired: Boolean,
+    val foregroundLease: Closeable,
     val isContextCompact: Boolean,
     val conversationVisible: Boolean?,
     val hasPendingContinuation: Boolean = false,
@@ -34,7 +35,6 @@ internal fun GenerationCallbacks.completionEffectsCallbacks(
 /** Executes post-finalization presentation/resource effects without owning Run-state authority. */
 internal class GenerationCompletionEffectsExecutor(
     private val isAppInForeground: () -> Boolean,
-    private val releaseForegroundLease: (modelMessageId: String) -> Unit,
     private val notify: (text: String, conversationId: String, status: MessageStatus) -> Unit,
     /** Whether a voice call is open; a finished reply stays silent while one is. */
     private val isVoiceCallActive: () -> Boolean = { false },
@@ -43,19 +43,18 @@ internal class GenerationCompletionEffectsExecutor(
         request: GenerationCompletionEffectsRequest,
         callbacks: GenerationCompletionEffectsCallbacks,
     ) {
-        try {
-            if (request.terminalPersisted && request.text.isNotBlank()) {
-                callbacks.onMessagePersisted?.invoke(request.modelMessageId, request.text)
+        request.foregroundLease.use {
+            try {
+                if (request.terminalPersisted && request.text.isNotBlank()) {
+                    callbacks.onMessagePersisted?.invoke(request.modelMessageId, request.text)
+                }
+            } catch (_: Exception) {
+                // Indexing is non-authoritative and must never break terminal cleanup.
             }
-        } catch (_: Exception) {
-            // Indexing is non-authoritative and must never break terminal cleanup.
-        }
-        if (request.terminalPersisted) {
-            callbacks.onStreamClear()
-            callbacks.onLoadingChange(false)
-        }
-        if (request.foregroundLeaseAcquired) {
-            releaseForegroundLease(request.modelMessageId)
+            if (request.terminalPersisted) {
+                callbacks.onStreamClear()
+                callbacks.onLoadingChange(false)
+            }
         }
 
         val hasPendingGuidance =

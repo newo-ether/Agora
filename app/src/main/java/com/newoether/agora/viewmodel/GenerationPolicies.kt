@@ -12,6 +12,9 @@ import com.newoether.agora.model.Participant
 import com.newoether.agora.model.RunEndReason
 import com.newoether.agora.model.RunStatus
 import com.newoether.agora.util.Constants
+import java.io.Closeable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Never route a request through an arbitrary fallback provider. */
 internal fun <T> requireRegisteredProvider(providers: Map<String, T>, name: String): T =
@@ -311,10 +314,22 @@ internal const val COMPACT_TOOL_CALL_REJECTED =
     "Tool calls are disabled while the conversation is being compacted. " +
         "This call was not executed. Do not call tools; write the summary now."
 
-internal suspend fun acquireGenerationForegroundLease(
-    managedExternally: Boolean,
-    acquire: suspend () -> Boolean,
-): Boolean {
-    if (managedExternally) return false
-    return acquire()
+/**
+ * One generation owns this lease. Record success on Main before dispatching back to the caller.
+ * Prompt cancellation of that return can lose a Boolean result. The enclosing use still closes
+ * this lease if terminal persistence or presentation fails before ordinary notification cleanup.
+ */
+internal class GenerationForegroundLease(private val release: () -> Unit) : Closeable {
+    private var held = false
+
+    suspend fun acquire(managedExternally: Boolean, start: () -> Boolean) {
+        if (managedExternally) return
+        withContext(Dispatchers.Main) { held = start() }
+    }
+
+    override fun close() {
+        if (!held) return
+        held = false
+        release()
+    }
 }

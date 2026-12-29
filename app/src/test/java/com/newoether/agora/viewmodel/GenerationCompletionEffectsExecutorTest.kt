@@ -1,6 +1,7 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.model.MessageStatus
+import java.io.Closeable
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -11,7 +12,7 @@ class GenerationCompletionEffectsExecutorTest {
         val executor = executor(events, appInForeground = false)
 
         executor.execute(
-            request(foregroundLeaseAcquired = true),
+            request(foregroundLease = Closeable { events += "release:model" }),
             callbacks(events, hasQueuedSends = { events += "queue"; false }),
         )
 
@@ -79,7 +80,7 @@ class GenerationCompletionEffectsExecutorTest {
         )
 
         executor.execute(
-            request(foregroundLeaseAcquired = true, conversationVisible = false),
+            request(foregroundLease = Closeable { events += "release:model" }, conversationVisible = false),
             callbacks,
         )
 
@@ -113,7 +114,6 @@ class GenerationCompletionEffectsExecutorTest {
         voiceCallActive: Boolean = false,
     ) = GenerationCompletionEffectsExecutor(
         isAppInForeground = { events += "foreground"; appInForeground },
-        releaseForegroundLease = { events += "release:$it" },
         notify = { text, conversationId, status ->
             events += "notify:$conversationId:$status:$text"
         },
@@ -123,7 +123,7 @@ class GenerationCompletionEffectsExecutorTest {
     private fun request(
         status: MessageStatus = MessageStatus.SUCCESS,
         notificationText: String = "answer",
-        foregroundLeaseAcquired: Boolean = false,
+        foregroundLease: Closeable = Closeable {},
         isContextCompact: Boolean = false,
         conversationVisible: Boolean? = null,
         hasPendingContinuation: Boolean = false,
@@ -134,7 +134,7 @@ class GenerationCompletionEffectsExecutorTest {
         notificationText = notificationText,
         conversationId = "conversation",
         modelMessageId = "model",
-        foregroundLeaseAcquired = foregroundLeaseAcquired,
+        foregroundLease = foregroundLease,
         isContextCompact = isContextCompact,
         conversationVisible = conversationVisible,
         hasPendingContinuation = hasPendingContinuation,
@@ -149,4 +149,17 @@ class GenerationCompletionEffectsExecutorTest {
         onLoadingChange = { events += "loading:$it" },
         hasQueuedSends = hasQueuedSends,
     )
+
+    @Test fun failingStreamCleanupStillReleasesForegroundOwnershipAndPropagatesTheFailure() {
+        val events = mutableListOf<String>()
+        val failure = IllegalStateException("view gone")
+        val result = runCatching {
+            executor(events, appInForeground = false).execute(
+                request(foregroundLease = Closeable { events += "release:model" }),
+                callbacks(events).copy(onStreamClear = { throw failure }),
+            )
+        }
+        assertEquals(failure, result.exceptionOrNull())
+        assertEquals(listOf("index:model:answer", "release:model"), events)
+    }
 }
