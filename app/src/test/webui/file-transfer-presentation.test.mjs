@@ -57,7 +57,9 @@ test("file transfer stopped details remain stopped", () => {
 test("all file transfer locales retain keys, indexed placeholder types and progressive wording", () => {
   const root = new URL("../../main/res/", import.meta.url);
   const locales = fs.readdirSync(root).filter(name => fs.existsSync(new URL(`${name}/file_transfer_strings.xml`, root)));
-  assert.equal(locales.length, 12);
+  const supported = fs.readdirSync(root).filter(name => fs.existsSync(new URL(`${name}/strings.xml`, root)));
+  assert.ok(supported.includes("values"));
+  assert.deepEqual(locales.sort(), supported.sort());
   const expected = new Map([
     ["tool_file_transfer", []],
     ["tool_transferring_file", ["%1$s"]],
