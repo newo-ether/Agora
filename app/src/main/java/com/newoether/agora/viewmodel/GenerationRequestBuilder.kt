@@ -583,8 +583,8 @@ class GenerationRequestBuilder(
                 shellEnabled = effectiveSettings.shellEnabled ?: settings.tools.shellEnabled.state.value,
                 sandboxEnabled = settings.tools.sandboxEnabled.state.value,
                 sandboxSharedStorageEnabled = settings.sandboxSharedStorageEnabled.value,
-                shellDevices = settings.shellDevices.value.filter { it.enabled },
-                currentShellDevices = { if (settings.tools.shellEnabled.state.value) settings.shellDevices.value else emptyList() },
+                shellDevices = settings.shell.devices.value.filter { it.enabled },
+                currentShellDevices = { if (settings.tools.shellEnabled.state.value) settings.shell.devices.value else emptyList() },
             ).let { if (preview) it.forPreview() else it },
         )
         // A queued run follows its admitted model even if the visible conversation changes.

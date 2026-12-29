@@ -1,12 +1,12 @@
 package com.newoether.agora.data
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.newoether.agora.util.SecretCrypto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /** Device names are the case-insensitive addresses exposed to shell tools. */
@@ -31,54 +31,59 @@ internal class SettingsShellDeviceStore(
         store.edit { it[SHELL_DEVICES_JSON] = encryptShellDevices(devices, json) }
     }
 
-    suspend fun add(device: ShellDeviceConfig): Boolean = save(device, creating = true)
+    suspend fun add(device: ShellDeviceConfig): Boolean = edit { devices ->
+        if (devices.any { it.id == device.id } || !isShellDeviceNameAvailable(device, devices)) return@edit false
+        devices.add(device.copy(name = device.name.trim()))
+    }
 
-    suspend fun update(device: ShellDeviceConfig): Boolean = save(device, creating = false)
+    /** The list owns its switch. The editor owns the remaining fields of exactly one revision. */
+    suspend fun update(expected: ShellDeviceConfig, draft: ShellDeviceConfig): Boolean = edit { devices ->
+        val current = devices.singleOrNull { it.id == expected.id } ?: return@edit false
+        if (current.copy(enabled = expected.enabled) != expected || draft.id != expected.id ||
+            !isShellDeviceNameAvailable(draft, devices)
+        ) return@edit false
+        devices[devices.indexOf(current)] = draft.copy(name = draft.name.trim(), enabled = current.enabled)
+        true
+    }
 
-    private suspend fun save(device: ShellDeviceConfig, creating: Boolean): Boolean {
+    suspend fun setEnabled(expected: ShellDeviceConfig, enabled: Boolean): Boolean = edit { devices ->
+        val current = devices.singleOrNull { it.id == expected.id } ?: return@edit false
+        if (current.copy(enabled = expected.enabled) != expected) return@edit false
+        devices[devices.indexOf(current)] = current.copy(enabled = enabled)
+        true
+    }
+
+    suspend fun remove(expected: ShellDeviceConfig): Boolean = edit { devices ->
+        devices.singleOrNull { it.id == expected.id } == expected && devices.remove(expected)
+    }
+
+    private suspend fun edit(change: (MutableList<ShellDeviceConfig>) -> Boolean): Boolean {
         var saved = false
-        store.edit { preferences ->
-            val devices = decodeEncryptedShellDevices(preferences, json)
-            val exists = devices.any { it.id == device.id }
-            if (exists == creating || !isShellDeviceNameAvailable(device, devices)) return@edit
-            // A stale editor cannot undo a more recent change on the list.
-            val normalized = device.copy(name = device.name.trim(),
-                enabled = devices.singleOrNull { it.id == device.id }?.enabled ?: device.enabled)
-            val updated = if (creating) devices + normalized else devices.map {
-                if (it.id == device.id) normalized else it
-            }
-            val encrypted = try {
-                encryptShellDevices(updated, json)
-            } catch (_: IllegalStateException) {
-                return@edit
-            }
-            preferences[SHELL_DEVICES_JSON] = encrypted
+        store.edit { prefs ->
+            val current = prefs.readShellDevices(json) ?: return@edit
+            val devices = current.toMutableList()
+            if (!change(devices)) return@edit
+            if (current != devices) prefs.writeShellDevices(devices, json)
             saved = true
         }
         return saved
     }
+}
 
-    suspend fun setEnabled(deviceId: String, enabled: Boolean): Boolean {
-        var saved = false
-        store.edit { preferences ->
-            val devices = decodeEncryptedShellDevices(preferences, json)
-            val device = devices.singleOrNull { it.id == deviceId } ?: return@edit
-            if (device.enabled != enabled) {
-                preferences[SHELL_DEVICES_JSON] = encryptShellDevices(
-                    devices.map { if (it === device) it.copy(enabled = enabled) else it }, json,
-                )
-            }
-            saved = true
-        }
-        return saved
+internal fun Preferences.readShellDevices(json: Json): List<ShellDeviceConfig>? {
+    val raw = this[SHELL_DEVICES_JSON] ?: return emptyList()
+    return try {
+        json.decodeFromString<List<ShellDeviceConfig>>(SecretCrypto.decrypt(raw))
+    } catch (_: IllegalArgumentException) {
+        null
     }
+}
 
-    suspend fun remove(deviceId: String) {
-        store.edit { preferences ->
-            val devices = decodeEncryptedShellDevices(preferences, json)
-            preferences[SHELL_DEVICES_JSON] = encryptShellDevices(
-                devices.filterNot { it.id == deviceId }, json,
-            )
-        }
+internal fun MutablePreferences.writeShellDevices(devices: List<ShellDeviceConfig>, json: Json) {
+    val previous = this[SHELL_DEVICES_JSON]
+    val encoded = encryptShellDevices(devices, json)
+    check(previous == null || !SecretCrypto.isEncrypted(previous) || SecretCrypto.isEncrypted(encoded)) {
+        "Could not save encrypted device settings"
     }
+    this[SHELL_DEVICES_JSON] = encoded
 }

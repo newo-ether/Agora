@@ -102,10 +102,8 @@ internal fun encryptShellDevices(devices: List<ShellDeviceConfig>, json: Json): 
     return stored
 }
 
-internal fun decodeEncryptedShellDevices(preferences: Preferences, json: Json): List<ShellDeviceConfig> {
-    val raw = SecretCrypto.decrypt(preferences[SHELL_DEVICES_JSON] ?: "[]")
-    return runCatching { json.decodeFromString<List<ShellDeviceConfig>>(raw) }.getOrDefault(emptyList())
-}
+internal fun decodeEncryptedShellDevices(preferences: Preferences, json: Json): List<ShellDeviceConfig> =
+    preferences.readShellDevices(json).orEmpty()
 
 @Serializable
 data class ConversationSettings(

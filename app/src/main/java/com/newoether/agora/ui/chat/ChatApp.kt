@@ -155,7 +155,7 @@ fun ChatApp(
     val displayConversations = remember(conversations, customProviders) { conversations.orEmpty().map { it.forDisplay(customProviders) } }
     val displayMessagesState = remember(messagesState, customProviders) { derivedStateOf { messagesState.value.map { it.forDisplay(customProviders) } } }
     val webSearchApiKeys by viewModel.settings.webSearchApiKeys.collectAsState()
-    val shellDevices by viewModel.settings.shellDevices.collectAsState()
+    val shellDevices by viewModel.settings.shell.devices.collectAsState()
     val amoledEnabled by viewModel.settings.appearance.amoledEnabled.state.collectAsState()
     val toolCallDisplayMode by viewModel.settings.appearance.toolCallDisplayMode.state.collectAsState()
     val thinkingSegmentDisplayMode by viewModel.settings.appearance.thinkingSegmentDisplayMode.state.collectAsState()

@@ -82,7 +82,7 @@ class ShellConfirmationController internal constructor(
     constructor(settings: SettingsRepository) : this(
         confirmEnabled = settings.tools.shellConfirmEnabled.state,
         persistEnabled = { enabled -> settings.tools.shellConfirmEnabled.set(enabled) },
-        devices = settings.shellDevices,
+        devices = settings.shell.devices,
     )
 
     private val _pendingShellCommand = MutableStateFlow<PendingShellCommand?>(null)

@@ -62,17 +62,18 @@ class ShellDeviceNameTest {
             assertTrue(devices.add(second))
             val before = store.data.first().asMap()
             assertFalse(devices.add(first.copy(name = "Other")))
-            assertFalse(devices.update(second.copy(name = " QUANTUM ")))
-            assertFalse(devices.update(first.copy(id = "removed", name = "New")))
+            assertFalse(devices.update(second, second.copy(name = " QUANTUM ")))
+            assertFalse(devices.update(first, first.copy(id = "removed", name = "New")))
             assertEquals(before, store.data.first().asMap())
-            assertTrue(devices.update(first.copy(name = " quantum ", description = "updated")))
+            assertTrue(devices.update(first, first.copy(name = " quantum ", description = "updated")))
             val saved = decodeEncryptedShellDevices(store.data.first(), json)
             assertEquals(listOf("quantum", "tinybox"), saved.map { it.name })
             assertEquals("first-key", saved.first().apiKey)
             assertEquals(second, saved.last())
-            devices.remove(first.id)
+            assertFalse(devices.remove(first))
+            assertTrue(devices.remove(saved.first()))
             assertEquals(listOf(second), decodeEncryptedShellDevices(store.data.first(), json))
-            assertFalse(devices.update(first.copy(name = "New")))
+            assertFalse(devices.update(first, first.copy(name = "New")))
             assertEquals(listOf(second), decodeEncryptedShellDevices(store.data.first(), json))
         }
     }
@@ -95,14 +96,33 @@ class ShellDeviceNameTest {
         assertTrue(device.enabled)
         withStore { store, devices ->
             assertTrue(devices.add(device))
-            assertTrue(devices.setEnabled(device.id, false))
+            assertTrue(devices.setEnabled(device, false))
             val edited = device.copy(description = "edited")
-            assertTrue(devices.update(edited))
+            assertTrue(devices.update(device, edited))
             assertEquals(listOf(edited.copy(enabled = false)), decodeEncryptedShellDevices(store.data.first(), json))
-            assertTrue(devices.setEnabled(device.id, true))
+            assertTrue(devices.setEnabled(edited, true))
             assertEquals(listOf(edited), decodeEncryptedShellDevices(store.data.first(), json))
-            devices.remove(device.id)
-            assertFalse(devices.setEnabled(device.id, true))
+            devices.remove(edited)
+            assertFalse(devices.setEnabled(edited, true))
+        }
+    }
+
+    @Test
+    fun staleDeviceActionsCannotAlterANewConnectionOrEraseUnreadableRecords() = runTest {
+        withStore { store, devices ->
+            val original = ShellDeviceConfig(id = "stable", name = "Lab", apiKey = "first")
+            val rotated = original.copy(apiKey = "second")
+            assertTrue(devices.add(original))
+            assertTrue(devices.update(original, rotated))
+            assertFalse(devices.update(original, original.copy(name = "Other")))
+            assertFalse(devices.setEnabled(original, false))
+            assertFalse(devices.remove(original))
+            assertEquals(listOf(rotated), devices.shellDevices.first())
+            store.edit { it[SHELL_DEVICES_JSON] = "unreadable" }
+            assertTrue(devices.shellDevices.first().isEmpty())
+            assertFalse(devices.add(original))
+            assertFalse(devices.remove(rotated))
+            assertEquals("unreadable", store.data.first()[SHELL_DEVICES_JSON])
         }
     }
 

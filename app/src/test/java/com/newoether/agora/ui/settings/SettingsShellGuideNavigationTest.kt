@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.ShellDeviceConfig
@@ -37,7 +37,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class, qualifiers = "en-w400dp-h900dp-mdpi")
 class SettingsShellGuideNavigationTest {
     @get:Rule val compose = createComposeRule()
-    private val settings = mockk<SettingsRepository>()
+    private val shell = mockk<com.newoether.agora.data.repository.ShellDeviceSettings>()
+    private val settings = mockk<SettingsRepository>().also { every { it.shell } returns shell }
     private val viewModel = mockk<ChatViewModel>()
     private val devices = MutableStateFlow<List<ShellDeviceConfig>>(emptyList())
     private val additions = mutableListOf<ShellDeviceConfig>()
@@ -53,12 +54,12 @@ class SettingsShellGuideNavigationTest {
         every { viewModel.isSandboxFlavor } returns false
         every { settings.tools.shellEnabled.state } returns MutableStateFlow(true)
         every { settings.tools.shellConfirmEnabled.state } returns MutableStateFlow(true)
-        every { settings.shellDevices } returns devices
+        every { shell.devices } returns devices
         every { settings.tools.sandboxEnabled.state } returns MutableStateFlow(false)
         every { settings.sandboxSharedStorageEnabled } returns MutableStateFlow(false)
         every { settings.sandboxMirror } returns MutableStateFlow(SandboxMirror.DEFAULT)
         every { settings.application.showDocumentationFab.state } returns MutableStateFlow(true)
-        every { settings.addShellDevice(any(), any(), any()) } answers {
+        every { shell.add(any(), any(), any()) } answers {
             additions += firstArg<ShellDeviceConfig>()
             results += secondArg<(Boolean) -> Unit>()
             Job().apply { complete() }
@@ -103,8 +104,8 @@ class SettingsShellGuideNavigationTest {
         compose.onNodeWithTag("conch-install-guide").assertDoesNotExist()
     }
     private fun assertNoPersistence() {
-        verify(exactly = 0) { settings.addShellDevice(any(), any(), any()) }
-        verify(exactly = 0) { settings.updateShellDevice(any(), any(), any()) }
+        verify(exactly = 0) { shell.add(any(), any(), any()) }
+        verify(exactly = 0) { shell.update(any(), any(), any(), any()) }
     }
 
     @Test
@@ -153,8 +154,8 @@ class SettingsShellGuideNavigationTest {
         guideEntry().assertDoesNotExist()
         compose.onNodeWithTag("shell-device-row:existing").assertExists()
         compose.onNodeWithTag("shell-device-row:${additions.single().id}").assertExists()
-        verify(exactly = 1) { settings.addShellDevice(any(), any(), any()) }
-        verify(exactly = 0) { settings.updateShellDevice(any(), any(), any()) }
+        verify(exactly = 1) { shell.add(any(), any(), any()) }
+        verify(exactly = 0) { shell.update(any(), any(), any(), any()) }
         compose.runOnIdle { assertEquals(0, backs) }
     }
 

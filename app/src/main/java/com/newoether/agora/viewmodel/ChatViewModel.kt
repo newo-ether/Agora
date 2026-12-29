@@ -89,7 +89,7 @@ class ChatViewModel(
     /** Display-only `shell://` Markdown images for native chat, read from the live device settings. */
     internal val shellMarkdownMedia = com.newoether.agora.ui.chat.message.ShellMarkdownMedia(
         context = appContext,
-        devices = { settingsRepository.shellDevices.value },
+        devices = { settingsRepository.shell.devices.value },
         sandboxEnabled = { settingsRepository.tools.sandboxEnabled.state.value },
         sandbox = { sandboxFactory?.takeIf { it.isAvailable() }?.create() },
         scope = viewModelScope,

@@ -32,7 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
@@ -59,7 +59,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class, qualifiers = "en-w400dp-h900dp-mdpi")
 class SettingsShellDeviceCreationTest {
     @get:Rule val compose = createComposeRule()
-    private val settings = mockk<SettingsRepository>()
+    private val shell = mockk<com.newoether.agora.data.repository.ShellDeviceSettings>()
+    private val settings = mockk<SettingsRepository>().also { every { it.shell } returns shell }
     private val viewModel = mockk<ChatViewModel>()
     private val devices = MutableStateFlow<List<ShellDeviceConfig>>(emptyList())
     private val additions = mutableListOf<ShellDeviceConfig>()
@@ -85,21 +86,21 @@ class SettingsShellDeviceCreationTest {
         every { viewModel.isSandboxFlavor } returns false
         every { settings.tools.shellEnabled.state } returns MutableStateFlow(true)
         every { settings.tools.shellConfirmEnabled.state } returns MutableStateFlow(true)
-        every { settings.shellDevices } returns devices
+        every { shell.devices } returns devices
         every { settings.tools.sandboxEnabled.state } returns MutableStateFlow(false)
         every { settings.sandboxSharedStorageEnabled } returns MutableStateFlow(false)
         every { settings.sandboxMirror } returns MutableStateFlow(SandboxMirror.DEFAULT)
         every { settings.application.showDocumentationFab.state } returns MutableStateFlow(false)
-        every { settings.addShellDevice(any(), any(), any()) } answers {
+        every { shell.add(any(), any(), any()) } answers {
             additions += firstArg<ShellDeviceConfig>()
             results += secondArg<(Boolean) -> Unit>()
             errors += thirdArg<(Exception) -> Unit>()
             Job().apply { complete() }
         }
-        every { settings.updateShellDevice(any(), any(), any()) } answers {
-            updates += firstArg<ShellDeviceConfig>()
-            results += secondArg<(Boolean) -> Unit>()
-            errors += thirdArg<(Exception) -> Unit>()
+        every { shell.update(any(), any(), any(), any()) } answers {
+            updates += secondArg<ShellDeviceConfig>()
+            results += thirdArg<(Boolean) -> Unit>()
+            errors += arg<(Exception) -> Unit>(3)
             Job().apply { complete() }
         }
         every { viewModel.emitSnackbar(any(), any(), any()) } returns Unit
@@ -190,8 +191,8 @@ class SettingsShellDeviceCreationTest {
         field(label).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(value)))
     }
     private fun assertNoPersistence() {
-        verify(exactly = 0) { settings.addShellDevice(any(), any(), any()) }
-        verify(exactly = 0) { settings.updateShellDevice(any(), any(), any()) }
+        verify(exactly = 0) { shell.add(any(), any(), any()) }
+        verify(exactly = 0) { shell.update(any(), any(), any(), any()) }
     }
     private fun discard() {
         back().performClick()
@@ -346,7 +347,7 @@ class SettingsShellDeviceCreationTest {
         compose.onNodeWithText("Build host").assertExists()
         compose.runOnIdle { devices.value = listOf(additions.last().copy(description = "echo")) }
         field(R.string.shell_device_name).assertDoesNotExist()
-        verify(exactly = 2) { settings.addShellDevice(any(), any(), any()) }
+        verify(exactly = 2) { shell.add(any(), any(), any()) }
     }
 
     @Test
@@ -638,8 +639,8 @@ class SettingsShellDeviceCreationTest {
         compose.waitForIdle()
         field(R.string.shell_device_name).assertDoesNotExist()
         add().assertIsEnabled()
-        verify(exactly = 1) { settings.updateShellDevice(any(), any(), any()) }
-        verify(exactly = 0) { settings.addShellDevice(any(), any(), any()) }
+        verify(exactly = 1) { shell.update(any(), any(), any(), any()) }
+        verify(exactly = 0) { shell.add(any(), any(), any()) }
     }
 
     @Test

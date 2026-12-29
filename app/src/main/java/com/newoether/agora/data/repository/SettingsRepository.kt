@@ -4,7 +4,6 @@ import com.newoether.agora.data.ConversationSettings
 import com.newoether.agora.data.CustomProviderIdentityMigration
 import com.newoether.agora.data.SettingsBackupPreferenceStore
 import com.newoether.agora.data.SettingsManager
-import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.data.generationRetries
 import com.newoether.agora.data.resolvedWebSearchKeys
 import kotlinx.coroutines.CoroutineScope
@@ -55,7 +54,7 @@ class SettingsRepository(
         settingsManager.imageQuality.update(mode, customMaxLongEdge, customJpegQuality)
     }
     val plan = PlanSettings(settingsManager.plan, publication, scope)
-    val shellDevices: StateFlow<List<ShellDeviceConfig>> = publication.hot(settingsManager.shellDeviceStore.shellDevices, emptyList())
+    internal val shell = ShellDeviceSettings(settingsManager.shellDeviceStore, publication, scope)
     internal val mcp = McpSettings(settingsManager.mcp, publication, scope)
     val sandboxSharedStorageEnabled: StateFlow<Boolean> =
         sharedStorageFlow()
@@ -73,20 +72,10 @@ class SettingsRepository(
 
     internal val backup = publication.hot(settingsManager.backupPreferenceStore.state, SettingsBackupPreferenceStore.defaults)
 
-    // Shell devices
-    fun setShellDeviceEnabled(deviceId: String, enabled: Boolean, onResult: (Boolean) -> Unit) =
-        persistShellDeviceEnabled(deviceId, enabled, onResult)
-    fun removeShellDevice(deviceId: String) = scope.launch { settingsManager.shellDeviceStore.remove(deviceId) }
-
     // ── Simple setting toggles ────────────────────────────────
     fun setAttachmentMode(type: String, link: Boolean) = scope.launch { settingsManager.attachmentStore.save(type, link) }
 
     fun setSandboxSharedStorageEnabled(enabled: Boolean) = saveSharedStorageSetting(enabled)
-    fun addShellDevice(device: ShellDeviceConfig, onResult: (Boolean) -> Unit = {}, onError: (Exception) -> Unit = { onResult(false) }) =
-        persistShellDevice(device, creating = true, onResult, onError)
-    fun updateShellDevice(device: ShellDeviceConfig, onResult: (Boolean) -> Unit = {}, onError: (Exception) -> Unit = { onResult(false) }) =
-        persistShellDevice(device, creating = false, onResult, onError)
-
     internal suspend fun normalizeCustomProviderIdentities(): List<CustomProviderIdentityMigration> =
         modelStore.normalizeCustomProviderIdentities()
 

@@ -48,7 +48,7 @@ internal class ShellDeviceEditorRoute(val initial: ShellDeviceConfig, val isNew:
 fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val shellEnabled by viewModel.settings.tools.shellEnabled.state.collectAsState()
     val shellConfirmEnabled by viewModel.settings.tools.shellConfirmEnabled.state.collectAsState()
-    val shellDevices by viewModel.settings.shellDevices.collectAsState()
+    val shellDevices by viewModel.settings.shell.devices.collectAsState()
     val sandboxEnabled by viewModel.settings.tools.sandboxEnabled.state.collectAsState()
     val sandboxSharedStorageEnabled by viewModel.settings.sandboxSharedStorageEnabled.collectAsState()
     val sandboxMirror by viewModel.settings.sandboxMirror.collectAsState()
@@ -177,7 +177,7 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                         active = ownsDeviceList(),
                                                         onEnabledChange = { value ->
                                                             if (ownsDeviceList()) {
-                                                                viewModel.settings.setShellDeviceEnabled(device.id, value) {
+                                                                viewModel.settings.shell.setEnabled(device, value) {
                                                                     if (!it) viewModel.emitSnackbar(saveFailure)
                                                                 }
                                                             }
@@ -222,7 +222,9 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     TextButton(
                         onClick = {
                             if (pageActive && deleteTarget === target) {
-                                viewModel.settings.removeShellDevice(target.id)
+                                viewModel.settings.shell.remove(target) {
+                                    if (!it) viewModel.emitSnackbar(saveFailure)
+                                }
                                 deleteTarget = null
                             }
                         },

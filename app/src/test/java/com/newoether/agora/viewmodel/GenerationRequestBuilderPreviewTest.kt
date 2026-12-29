@@ -26,7 +26,7 @@ class GenerationRequestBuilderPreviewTest {
         val devices = MutableStateFlow(listOf(
             api, ssh, duplicate, duplicate.copy(enabled = false), api.copy(id = "off", enabled = false),
         ))
-        every { fixture.settings.shellDevices } returns devices
+        every { fixture.settings.shell.devices } returns devices
         val preview = fixture.builder.captureContextProjectionSnapshot(
             "conversation", fixture.modelId, conversationSettingsOverride = ConversationSettings(shellEnabled = false),
         ).context.shell

@@ -21,7 +21,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -53,7 +53,8 @@ import kotlin.math.abs
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsShellDevicePresentationTest {
     @get:Rule val compose = createComposeRule()
-    private val settings = mockk<SettingsRepository>()
+    private val shell = mockk<com.newoether.agora.data.repository.ShellDeviceSettings>()
+    private val settings = mockk<SettingsRepository>().also { every { it.shell } returns shell }
     private val viewModel = mockk<ChatViewModel>()
     private val host = ShellDeviceConfig(id = "host", name = "Build Host", serverUrl = "https://build.example.test")
     private lateinit var strings: Map<Int, String>
@@ -70,12 +71,12 @@ class SettingsShellDevicePresentationTest {
         every { viewModel.isSandboxFlavor } returns false
         every { settings.tools.shellEnabled.state } returns MutableStateFlow(true)
         every { settings.tools.shellConfirmEnabled.state } returns MutableStateFlow(false)
-        every { settings.shellDevices } returns MutableStateFlow(devices)
+        every { shell.devices } returns MutableStateFlow(devices)
         every { settings.tools.sandboxEnabled.state } returns MutableStateFlow(false)
         every { settings.sandboxSharedStorageEnabled } returns MutableStateFlow(false)
         every { settings.sandboxMirror } returns MutableStateFlow(SandboxMirror.DEFAULT)
         every { settings.application.showDocumentationFab.state } returns MutableStateFlow(false)
-        every { settings.removeShellDevice(any()) } returns Job().apply { complete() }
+        every { shell.remove(any(), any()) } returns Job().apply { complete() }
         compose.setContent {
             drawingView = LocalView.current
             val context = LocalContext.current
@@ -101,12 +102,12 @@ class SettingsShellDevicePresentationTest {
 
     @Test
     fun listSwitchChangesOnlyItsDeviceAndDoesNotOpenAMenu() {
-        every { settings.setShellDeviceEnabled(any(), any(), any()) } returns Job().apply { complete() }
+        every { shell.setEnabled(any(), any(), any()) } returns Job().apply { complete() }
         showList(listOf(host, host.copy(id = "other", type = "ssh", name = "Other", enabled = false)))
         compose.onNodeWithTag("shell-device-enabled:host").assertIsOn().performClick()
         compose.onNodeWithTag("shell-device-enabled:other").assertIsOff().performClick()
-        verify(exactly = 1) { settings.setShellDeviceEnabled("host", false, any()) }
-        verify(exactly = 1) { settings.setShellDeviceEnabled("other", true, any()) }
+        verify(exactly = 1) { shell.setEnabled(host, false, any()) }
+        verify(exactly = 1) { shell.setEnabled(host.copy(id = "other", type = "ssh", name = "Other", enabled = false), true, any()) }
         menu(R.string.edit).assertDoesNotExist()
         editorName().assertDoesNotExist()
     }
@@ -118,7 +119,7 @@ class SettingsShellDevicePresentationTest {
         compose.waitForIdle()
         menu(R.string.edit).assertDoesNotExist()
         editorName().assertTextEquals(host.name)
-        verify(exactly = 0) { settings.setShellDeviceEnabled(any(), any(), any()) }
+        verify(exactly = 0) { shell.setEnabled(any(), any(), any()) }
         compose.onNodeWithContentDescription(strings.getValue(R.string.shell_remove_device)).assertDoesNotExist()
         menu(R.string.delete).assertDoesNotExist()
     }
@@ -197,7 +198,7 @@ class SettingsShellDevicePresentationTest {
         menu(R.string.edit).assertIsDisplayed()
         menu(R.string.delete).assertIsDisplayed()
         editorName().assertDoesNotExist()
-        verify(exactly = 0) { settings.removeShellDevice(any()) }
+        verify(exactly = 0) { shell.remove(any(), any()) }
     }
 
     @Test
@@ -218,7 +219,7 @@ class SettingsShellDevicePresentationTest {
         }
         row().performTouchInput { click() }
         editorName().assertDoesNotExist()
-        verify(exactly = 0) { settings.setShellDeviceEnabled(any(), any(), any()) }
+        verify(exactly = 0) { shell.setEnabled(any(), any(), any()) }
         compose.runOnIdle { active = true }
         switches[0].assertIsEnabled().assertIsOn()
         switches[1].assertIsEnabled().assertIsOff()
@@ -240,7 +241,7 @@ class SettingsShellDevicePresentationTest {
         compose.waitForIdle()
         editorName().assertDoesNotExist()
         compose.onNodeWithText(strings.getValue(R.string.shell_delete_confirm_title)).assertDoesNotExist()
-        verify(exactly = 0) { settings.removeShellDevice(any()) }
+        verify(exactly = 0) { shell.remove(any(), any()) }
         compose.runOnIdle { pageActive = true }
         compose.waitForIdle()
         more().assertIsEnabled()
@@ -248,7 +249,7 @@ class SettingsShellDevicePresentationTest {
         menu(R.string.delete).assertDoesNotExist()
         editorName().assertDoesNotExist()
         compose.onNodeWithText(strings.getValue(R.string.shell_delete_confirm_title)).assertDoesNotExist()
-        verify(exactly = 0) { settings.removeShellDevice(any()) }
+        verify(exactly = 0) { shell.remove(any(), any()) }
     }
 
     @Test
@@ -257,13 +258,13 @@ class SettingsShellDevicePresentationTest {
         more().performScrollTo().performClick()
         menu(R.string.delete).performClick()
         compose.onNodeWithText(strings.getValue(R.string.shell_delete_confirm_title)).assertExists()
-        verify(exactly = 0) { settings.removeShellDevice(any()) }
+        verify(exactly = 0) { shell.remove(any(), any()) }
         menu(R.string.cancel).performClick()
-        verify(exactly = 0) { settings.removeShellDevice(any()) }
+        verify(exactly = 0) { shell.remove(any(), any()) }
         more().performClick()
         menu(R.string.delete).performClick()
         menu(R.string.delete).performClick()
-        verify(exactly = 1) { settings.removeShellDevice(host.id) }
+        verify(exactly = 1) { shell.remove(host, any()) }
         editorName().assertDoesNotExist()
     }
 

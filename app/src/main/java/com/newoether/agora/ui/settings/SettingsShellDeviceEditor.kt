@@ -164,8 +164,8 @@ internal fun SettingsShellDeviceEditor(
                         }
                     }
                 }
-                if (isNew) viewModel.settings.addShellDevice(request, onResult, onError)
-                else viewModel.settings.updateShellDevice(request, onResult, onError)
+                if (isNew) viewModel.settings.shell.add(request, onResult, onError)
+                else viewModel.settings.shell.update(openingSnapshot, request, onResult, onError)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

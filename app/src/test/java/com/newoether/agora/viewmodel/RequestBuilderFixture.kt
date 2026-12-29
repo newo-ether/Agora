@@ -137,7 +137,7 @@ internal class RequestBuilderFixture(
         every { settings.images.imageGenEnabled.state } returns MutableStateFlow(false)
         every { settings.images.imageGenSize.state } returns MutableStateFlow("1024x1024")
         every { settings.automation.automationToolsEnabled.state } returns MutableStateFlow(true)
-        every { settings.shellDevices } returns MutableStateFlow(emptyList())
+        every { settings.shell.devices } returns MutableStateFlow(emptyList())
         every { settings.tools.sandboxEnabled.state } returns MutableStateFlow(true)
         every { settings.sandboxSharedStorageEnabled } returns MutableStateFlow(true)
         every { settings.images.imageTranscriptionEnabled.state } returns MutableStateFlow(false)

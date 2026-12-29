@@ -503,7 +503,7 @@ class AppContainer(
     internal val webUi: WebUiController by lazy {
         val previewMedia = com.newoether.agora.ui.chat.message.ShellMarkdownMedia(
             context = appContext,
-            devices = { settingsRepository.shellDevices.value },
+            devices = { settingsRepository.shell.devices.value },
             sandboxEnabled = { settingsRepository.tools.sandboxEnabled.state.value },
             sandbox = { sandboxManagerFactory.create() },
             scope = appScope,
@@ -546,7 +546,7 @@ class AppContainer(
             ),
             markdownVideos = com.newoether.agora.webui.WebUiMarkdownVideos(
                 context = appContext,
-                devices = { settingsRepository.shellDevices.value },
+                devices = { settingsRepository.shell.devices.value },
                 sandboxEnabled = { settingsRepository.tools.sandboxEnabled.state.value },
                 sandbox = { sandboxManagerFactory.create() },
                 loadMessage = loadWebUiMessage,
