@@ -190,7 +190,13 @@ preserve migration or audit evidence only and never override the module contract
 ## 8. Development completion gate
 
 Run the build workflow suites and `node --test app/src/test/webui/*.test.mjs` for browser
-changes. On Windows use a short, writable local temporary directory for the test worker,
+changes. Separately run each `app/src/test/webui/*.browser.mjs` file with Node, installed
+Playwright and headless Chrome. If Playwright lives outside this checkout, point
+`AGORA_PLAYWRIGHT_PACKAGE` at the package.json of the project that provides it. The tests
+fulfill synthetic requests from local assets. Record browser results separately from Node
+unit tests and device acceptance.
+
+On Windows use a short, writable local temporary directory for the test worker,
 with TEMP, TMP and the JVM java.io.tmpdir pointing to the same canonical path. This avoids
 short-name aliases and deeply nested SQLite sandbox paths. No device data is needed.
 
