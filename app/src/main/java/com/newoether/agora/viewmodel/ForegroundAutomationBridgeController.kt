@@ -3,6 +3,7 @@ package com.newoether.agora.viewmodel
 import com.newoether.agora.automation.TaskExecutionEngine.BridgeOutcome
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.model.MessageStatus
+import com.newoether.agora.model.Participant
 
 internal typealias ForegroundSendBridge = suspend (
     conversationId: String,
@@ -28,30 +29,34 @@ internal class ForegroundAutomationBridgeController(
     private val attach: (owner: Any, bridge: ForegroundSendBridge) -> Unit,
     private val detach: (owner: Any) -> Unit,
 ) : AutoCloseable {
-    private val owner = Any()
-    private var attached = false
+    private var activeOwner: Any? = null
 
     @Synchronized
     fun start() {
-        if (attached) return
-        attach(owner, ::sendIfVisible)
-        attached = true
+        if (activeOwner != null) return
+        val owner = Any()
+        attach(owner) { conversationId, text, modelId, kind ->
+            sendIfVisible(owner, conversationId, text, modelId, kind)
+        }
+        activeOwner = owner
     }
 
     @Synchronized
     override fun close() {
-        if (!attached) return
+        val owner = activeOwner ?: return
+        activeOwner = null
         detach(owner)
-        attached = false
     }
 
     private suspend fun sendIfVisible(
+        owner: Any,
         conversationId: String,
         userText: String,
         modelId: String,
         requestKind: String,
     ): BridgeOutcome {
-        if (!isConversationOpen(conversationId)) {
+        // A callback captured by the worker before detach must never delegate through a later start.
+        if (!isConversationOpen(conversationId) || synchronized(this) { activeOwner !== owner }) {
             return BridgeOutcome.NotDelegated
         }
         val delivered = when (
@@ -63,7 +68,10 @@ internal class ForegroundAutomationBridgeController(
         // Resolve the exact row created by this Send. A tail lookup can race branch changes or
         // guidance draining and incorrectly attribute an older assistant row to this Loop cycle.
         val modelMessage = loadMessage(delivered.modelMessageId)
-            ?.takeIf { it.conversationId == conversationId }
+            ?.takeIf {
+                it.id == delivered.modelMessageId && it.runId == delivered.runId &&
+                    it.conversationId == conversationId && it.participant == Participant.MODEL
+            }
             ?: return BridgeOutcome.Failed("Generation row disappeared")
         return if (modelMessage.status == MessageStatus.SUCCESS) {
             BridgeOutcome.Completed(modelMessage.id, modelMessage.text)

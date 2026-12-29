@@ -171,6 +171,26 @@ class RunningConversationDeletionTest {
         }
     }
 
+    @Test
+    fun removingRuntimeDuringFinalizationUnblocksTheDeletionWaiterWithoutReportingSuccess() = runBlocking {
+        withTimeout(10_000) {
+            val fixture = Fixture()
+            val state = fixture.registry.getOrCreate("conversation")
+            val owner = checkNotNull(state.acquireForSend())
+            state.bindRun(owner, "run")
+            val pending = async { runCatching { fixture.adapter.stopAndAwait("conversation", fixture.client) } }
+            try {
+                fixture.writeStarted.await()
+                fixture.registry.remove("conversation")
+                assertTrue(pending.await().isFailure)
+                assertFalse(fixture.deleted.get())
+            } finally {
+                fixture.persisted.complete(false)
+                fixture.registry.cancelAll()
+            }
+        }
+    }
+
     private class Fixture {
         val repository = mockk<ConversationRepository>()
         val registry = ConversationStateRegistry {}

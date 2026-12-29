@@ -545,7 +545,8 @@ internal class MessageGenerationController(
                         proposedRunId = proposedRunId,
                         effectId = sendEffectId,
                         directOnly = directOnly,
-                        hasPendingGuidance = pendingQueue.isNotEmpty(),
+                        hasPendingGuidance = if (directOnly) state.hasPendingOrClaimedGuidance()
+                            else pendingQueue.isNotEmpty(),
                     )
                     check(transition.accepted)
                     when (val effect = transition.effects.single()) {
@@ -683,7 +684,9 @@ internal class MessageGenerationController(
     ): AutomationSendOutcome {
         var generationJob: kotlinx.coroutines.Job? = null
         var createdModelMessageId: String? = null
+        val runId = UUID.randomUUID().toString()
         val acceptance = sendInto(
+            proposedRunId = runId,
             genId = genId,
             wasNewChat = false,
             newConversation = null,
@@ -717,7 +720,7 @@ internal class MessageGenerationController(
             throw e
         }
         val modelMessageId = createdModelMessageId ?: return AutomationSendOutcome.SlotBusy
-        return AutomationSendOutcome.Delivered(modelMessageId)
+        return AutomationSendOutcome.Delivered(modelMessageId, runId)
     }
 
     private fun scheduleAutomaticCompactContinuation(

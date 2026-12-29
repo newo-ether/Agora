@@ -30,7 +30,11 @@ internal class GenerationStopAdapter(
     suspend fun stopAndAwait(conversationId: String, origin: ChatClient) {
         val state = registry.get(conversationId) ?: return
         val persisted = CompletableDeferred<Boolean>()
-        requestStop(state, origin) { persisted.complete(it) }.join()
+        val request = requestStop(state, origin) { persisted.complete(it) }
+        request.invokeOnCompletion { error ->
+            if (error != null) persisted.completeExceptionally(error)
+        }
+        request.join()
         check(persisted.await()) { "Failed to settle stopped conversation $conversationId" }
         state.awaitSendAvailable()
     }
@@ -40,15 +44,19 @@ internal class GenerationStopAdapter(
         origin: ChatClient,
         onPersisted: (Boolean) -> Unit = {},
     ): Job = state.requestStop { result ->
-            val stoppedMessage = result.stoppedMessage
-            val messages = stoppedMessage?.let(::listOf)
-                ?: snapshotStoppedRows(clients.renderStoresShowing(result.conversationId))
             val effect = result.finalizationEffect ?: run {
                 // A duplicate bound Stop owns no persistence result. Fail closed rather than
                 // waiting forever if the original finalizer fails and keeps STOPPING occupied.
                 onPersisted(result.runId == null || !state.stopping.value)
                 return@requestStop
             }
+            if (effect.identity.conversationId != result.conversationId || effect.identity.runId != result.runId) {
+                onPersisted(false)
+                return@requestStop
+            }
+            val stoppedMessage = result.stoppedMessage?.takeIf { it.runId == effect.identity.runId }
+            val messages = stoppedMessage?.let(::listOf)
+                ?: snapshotStoppedRows(clients.renderStoresShowing(result.conversationId), effect.identity.runId)
             // The finalizer receives exactly the reducer-emitted identity and returns an identified
             // persistence result to this same runtime host. It cannot release the slot itself.
             finalizer.launchStopFinalization(
@@ -76,7 +84,10 @@ internal class GenerationStopAdapter(
                     }
                     onPersisted(completion.success)
                 },
-            )
+            ).invokeOnCompletion { error ->
+                // A disposed conversation can cancel the finalizer before its callback runs.
+                if (error != null) onPersisted(false)
+            }
         }
 
     /**
@@ -84,11 +95,14 @@ internal class GenerationStopAdapter(
      * They are read from the first store showing the conversation (all show the same graph) and
      * marked STOPPED in every store; no store showing it means nothing to finalize.
      */
-    private fun snapshotStoppedRows(stores: List<ConversationRenderStore>): List<ChatMessage> = runCatching {
+    private fun snapshotStoppedRows(
+        stores: List<ConversationRenderStore>,
+        runId: String,
+    ): List<ChatMessage> = runCatching {
         val source = stores.firstOrNull() ?: return@runCatching emptyList()
         source.allMessages.mapNotNull { message ->
             if (
-                (message.participant == Participant.MODEL || message.isContextCompact()) &&
+                message.runId == runId && (message.participant == Participant.MODEL || message.isContextCompact()) &&
                 message.status.isInFlight()
             ) {
                 message.copy(status = MessageStatus.STOPPED, retryText = null)
@@ -96,10 +110,16 @@ internal class GenerationStopAdapter(
                 null
             }
         }.also { stopped ->
-            val byId = stopped.associateBy(ChatMessage::id)
-            if (byId.isNotEmpty()) {
+            val ids = stopped.mapTo(hashSetOf(), ChatMessage::id)
+            if (ids.isNotEmpty()) {
                 stores.forEach { store ->
-                    store.updateAllMessages { rows -> rows.map { byId[it.id] ?: it } }
+                    store.updateAllMessages { rows ->
+                        rows.map { row ->
+                            if (row.runId == runId && row.id in ids && row.status.isInFlight()) {
+                                row.copy(status = MessageStatus.STOPPED, retryText = null)
+                            } else row
+                        }
+                    }
                 }
             }
         }

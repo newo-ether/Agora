@@ -282,6 +282,14 @@ durable message identity and cannot become a parallel message graph.
 
 ### 8.1 Ordinary Send and queue drain
 
+- Serialize draft hydration and persistence per owner. A text edit keeps the exact original
+  attachment JSON. If decoding fails, keep the raw payload and file ownership and reject
+  attachment replacement, submission and accepted clear. Valid individual failed or unavailable
+  imports retain their normal readiness rules. Verify the original text and attachment fields in
+  the same transaction as a write. Reopening an evicted owner cannot reuse its prior revision.
+  Browser sessions own separate memory drafts and file protections. Closing the New Chat worker
+  must settle all pending writes and tap-time barriers.
+
 - Composer pre-acceptance work freezes an immutable draft-owner, destination, tap-ordered
   model/settings snapshot, accepted text, and ordered `READY` attachment membership before it invokes
   ordinary admission. New Chat admission inserts a workspace-store read barrier, so the snapshot
@@ -673,6 +681,16 @@ all questions in the call without delivering a tool result or queued message. No
 return immediately and retain their existing deferred-answer delivery without this timer. Settings
 changes affect future captured contexts only; no global timer, request state owner or restart is added.
 
+### Tool inputs and selection
+
+The [generation tool input map](generation-tool-inputs.md) records admission sources,
+readers and live checks. Shell, history, Web and image generation receive separate
+per-call inputs. Keep Shell authorization live through confirmation, including both
+endpoints of a file transfer. Request and selector use the same low-context definitions.
+Preview may list disabled groups so users can restore them. Only the request filters out
+disabled groups before authorization. Ignore progress and repeated results after a
+tool's first completion. Cancellation and ownership checks remain active.
+
 ### 8.13b Built-in tool name compatibility
 
 Built-in definitions use namespace_action protocol names: the domain comes first and the detail
@@ -1063,6 +1081,20 @@ rule never inserts the in-progress row into Provider history, token accounting, 
 retained-message calculation.
 
 ## 10. Concurrency and failure-safety principles
+
+Native and WebUI clients enter the shared MessageGenerationController through their own
+composer submission. AppContainer gives ChatRuntime and TaskExecutionEngine the same
+ConversationStateRegistry and ConversationExecutionCoordinator. A visible automation turn
+uses the current foreground bridge and accepts only the exact Run's MODEL row. Only
+NotDelegated may proceed to headless admission. Both direct-only paths check pending and
+claimed guidance under the queue mutex before requesting placement from the mailbox.
+A disposed instance must never retire a new instance of the same conversation.
+
+StreamingCheckpointWriter assigns the sequence, registers the flush and publishes the
+snapshot in one decision. A missing row rejects outstanding and later requests. Cancellation
+settles all waiters. Close joins the writer before terminal persistence. GenerationStopAdapter
+restricts fallback status changes to in-flight rows of the authorized Run and fails waiting
+deletion if finalization is cancelled. Keep the ordinary and Stop settlement barriers below.
 
 1. **Single process authority.** Only the conversation mailbox/reducer accepts lifecycle
    transitions. Controllers execute accepted effects; they do not maintain shadow state.

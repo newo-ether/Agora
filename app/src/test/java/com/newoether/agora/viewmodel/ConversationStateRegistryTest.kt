@@ -13,6 +13,37 @@ import org.junit.Test
 
 class ConversationStateRegistryTest {
     @Test
+    fun repeatedLookupDoesNotReinstallTheSameRuntimeCallbacks() {
+        val registry = ConversationStateRegistry {}
+        val bindings = mutableListOf<String>()
+        registry.attachUiCallbacks(Any()) { bindings += "first" }
+        val initial = registry.getOrCreate("conversation")
+        repeat(10) { assertSame(initial, registry.getOrCreate("conversation")) }
+        registry.attachUiCallbacks(Any()) { bindings += "second" }
+        assertSame(initial, registry.getOrCreate("conversation"))
+        registry.remove("conversation")
+        registry.getOrCreate("conversation")
+        assertEquals(listOf("first", "second", "second"), bindings)
+        registry.cancelAll()
+    }
+
+    @Test
+    fun disposalCallbackCannotEraseAnAlreadyReopenedConversation() {
+        val registry = ConversationStateRegistry {}
+        val original = registry.getOrCreate("conversation")
+        checkNotNull(original.acquireForSend())
+        lateinit var successor: ConversationGenerationState
+        original.streamScope.register(GenerationCancelHandle {
+            successor = registry.getOrCreate("conversation")
+            checkNotNull(successor.acquireForSend())
+        })
+        registry.remove("conversation")
+        assertTrue(registry.isActive("conversation"))
+        assertSame(successor, registry.get("conversation"))
+        registry.cancelAll()
+    }
+
+    @Test
     fun stoppingSlot_survivesUiOwnerReplacement() = runBlocking {
         val registry = ConversationStateRegistry {}
         val firstOwner = Any()

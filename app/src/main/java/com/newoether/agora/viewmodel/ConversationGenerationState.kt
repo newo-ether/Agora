@@ -593,6 +593,8 @@ class ConversationGenerationState(
     /** Stable evidence for orchestration that a queued batch already crossed into generation. */
     fun guidanceClaimRevision(): Long = guidanceLeases.currentClaimRevision()
 
+    internal fun hasPendingOrClaimedGuidance(): Boolean = guidanceLeases.hasPendingOrClaimed()
+
     fun hasPendingOrClaimedGuidanceSince(revision: Long): Boolean =
         guidanceLeases.hasPendingOrClaimedSince(revision)
 

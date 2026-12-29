@@ -37,7 +37,7 @@ internal sealed interface AutomationSendOutcome {
     data object SlotBusy : AutomationSendOutcome
 
     /** [modelMessageId] is the row this very send created, not a re-derived conversation tail. */
-    data class Delivered(val modelMessageId: String) : AutomationSendOutcome
+    data class Delivered(val modelMessageId: String, val runId: String) : AutomationSendOutcome
 }
 
 /** Only durable Compact success may release any automatic queue or loop handoff. */

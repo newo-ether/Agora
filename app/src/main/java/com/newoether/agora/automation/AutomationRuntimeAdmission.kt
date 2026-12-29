@@ -25,7 +25,7 @@ internal object AutomationRuntimeAdmission {
             proposedRunId = proposedRunId,
             effectId = effectId,
             directOnly = true,
-            hasPendingGuidance = state.queuedSends.value.isNotEmpty(),
+            hasPendingGuidance = state.hasPendingOrClaimedGuidance(),
         )
         transition.effects.filterIsInstance<RunEffect.PersistAcceptedInput>()
             .singleOrNull()

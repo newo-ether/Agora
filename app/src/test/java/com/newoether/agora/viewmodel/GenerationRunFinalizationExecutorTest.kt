@@ -12,6 +12,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -87,6 +88,33 @@ class GenerationRunFinalizationExecutorTest {
         assertSame(GenerationRunFinalizationOutcome.NotAuthorized, outcome)
         assertFalse(resultReturned)
         coVerify(exactly = 0) { repository.finishGeneration(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun failedWriteAndRejectedCallbackBothBlockTerminalHandoff() = runTest {
+        for (persisted in listOf(false, true)) {
+            val repository = mockk<ConversationRepository>()
+            coEvery { repository.finishGeneration(any(), any(), any(), any(), any(), any(), any()) } returns persisted
+            val returned = mutableListOf<Pair<RunEffectIdentity, Boolean>>()
+            val executor = GenerationRunFinalizationExecutor(
+                repository, RunFinalizationEffectCoordinator(retryDelaysMs = listOf(0L, 0L)),
+            )
+            val outcome = executor.execute(request(), GenerationRunFinalizationCallbacks(
+                requestEffect = { identity, status, reason, unread ->
+                    RunEffect.FinalizeRun(identity, status, reason, unread)
+                },
+                returnResult = { identity, success ->
+                    returned += identity to success
+                    !persisted
+                },
+            )) as GenerationRunFinalizationOutcome.Settled
+            assertFalse(outcome.terminalPersisted)
+            assertEquals(listOf(IDENTITY to persisted), returned)
+            coVerify(exactly = if (persisted) 1 else 2) {
+                repository.finishGeneration(MESSAGE, "conversation", "run", RunStatus.COMPLETED,
+                    RunEndReason.MODEL_COMPLETED, true, any())
+            }
+        }
     }
 
     private fun request() = GenerationRunFinalizationRequest(

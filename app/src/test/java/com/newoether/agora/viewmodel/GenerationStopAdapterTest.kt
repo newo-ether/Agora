@@ -132,6 +132,24 @@ class GenerationStopAdapterTest {
         assertTrue(otherViewer.snackbars.isEmpty())
     }
 
+    @Test
+    fun fallbackStopCannotMutateAnotherRunOrReplaceAnotherClientsTerminalOutput() {
+        val fixture = Fixture()
+        val other = FakeChatClient(open = "conversation")
+        fixture.clients.attach(other)
+        val stale = SENDING_MODEL.copy(id = "foreign", runId = "unrelated")
+        val finished = SENDING_MODEL.copy(text = "completed", status = MessageStatus.SUCCESS)
+        fixture.renderStore.replaceGraph(listOf(USER, SENDING_MODEL, stale), emptyMap())
+        other.renderStore.replaceGraph(listOf(USER, finished, stale), emptyMap())
+        fixture.stubStop(stoppedMessage = null)
+        val captured = slot<List<ChatMessage>>()
+        fixture.stubFinalization(ConversationGenerationState.StopFinalizationOutcome.SETTLED, true, captured)
+        fixture.stop()
+        assertEquals(listOf("sending"), captured.captured.map { it.id })
+        assertEquals(stale, fixture.renderStore.allMessages.single { it.id == "foreign" })
+        assertEquals(finished, other.renderStore.allMessages.single { it.id == "sending" })
+    }
+
     private class Fixture(currentConversationId: String? = "conversation") {
         val client = FakeChatClient(open = currentConversationId)
         val clients = ChatClients().also { it.attach(client) }
@@ -211,6 +229,7 @@ class GenerationStopAdapterTest {
         )
         val SENDING_MODEL = ChatMessage(
             id = "sending",
+            runId = "run",
             parentId = "user",
             text = "partial",
             participant = Participant.MODEL,

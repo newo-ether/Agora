@@ -63,6 +63,11 @@ internal class GuidanceLeaseStore(
     /** Monotonic evidence that pending guidance became the next ordinary generation input. */
     fun currentClaimRevision(): Long = synchronized(lock) { claimRevision }
 
+    /** An in-flight lease still precedes a new direct-only automation turn until settlement. */
+    fun hasPendingOrClaimed(): Boolean = synchronized(lock) {
+        _queuedSends.value.isNotEmpty() || claimedGuidance.isNotEmpty()
+    }
+
     fun hasPendingOrClaimedSince(revision: Long): Boolean = synchronized(lock) {
         _queuedSends.value.isNotEmpty() || claimRevision != revision
     }

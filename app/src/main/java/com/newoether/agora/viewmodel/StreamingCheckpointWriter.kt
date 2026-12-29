@@ -9,8 +9,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * Single-writer, latest-value-wins persistence lane for streaming checkpoints.
@@ -26,28 +26,19 @@ internal class StreamingCheckpointWriter(
     private val onFailure: (Exception) -> Unit,
 ) {
     private data class Request(val sequence: Long, val message: ChatMessage)
-    private data class Completion(val sequence: Long, val targetExists: Boolean)
     private data class BarrierCompletion(
         val targetExists: Boolean,
         val failure: Exception? = null,
     )
 
-    private val accepting = AtomicBoolean(true)
-    private val nextSequence = AtomicLong(0L)
-    private val requested = MutableStateFlow<Request?>(null)
-    private val completed = MutableStateFlow(Completion(0L, targetExists = true))
     private val barrierLock = Any()
+    private var accepting = true
+    private var nextSequence = 0L
+    private val requested = MutableStateFlow<Request?>(null)
     private val barriers = linkedMapOf<Long, CompletableDeferred<BarrierCompletion>>()
 
     private val writerJob = scope.launch(Dispatchers.IO) {
         requested.filterNotNull().collect { request ->
-            val previous = completed.value
-            if (request.sequence <= previous.sequence) return@collect
-            if (!previous.targetExists) {
-                completed.value = Completion(request.sequence, targetExists = false)
-                completeBarriers(request.sequence, targetExists = false)
-                return@collect
-            }
             var failure: Exception? = null
             val targetExists = try {
                 persist(request.message)
@@ -60,8 +51,32 @@ internal class StreamingCheckpointWriter(
                 failure = e
                 true
             }
-            completed.value = Completion(request.sequence, targetExists)
-            completeBarriers(request.sequence, targetExists, failure)
+            if (!targetExists) {
+                // No later snapshot may recreate a deleted row, including requests already queued.
+                synchronized(barrierLock) {
+                    accepting = false
+                    requested.value = null
+                }
+                completeBarriers(Long.MAX_VALUE, targetExists = false)
+            } else {
+                completeBarriers(request.sequence, targetExists = true, failure = failure)
+            }
+        }
+    }
+
+    init {
+        // The parent scope or persist itself can cancel the writer before explicit terminal close.
+        writerJob.invokeOnCompletion {
+            val pending = synchronized(barrierLock) {
+                accepting = false
+                requested.value = null
+                barriers.values.toList().also { barriers.clear() }
+            }
+            pending.forEach { barrier ->
+                barrier.completeExceptionally(
+                    CancellationException("Streaming checkpoint writer closed before flush completed"),
+                )
+            }
         }
     }
 
@@ -82,37 +97,21 @@ internal class StreamingCheckpointWriter(
     }
 
     suspend fun cancelAndJoin() {
-        accepting.set(false)
-        writerJob.cancelAndJoin()
-        val pending = synchronized(barrierLock) {
-            barriers.values.toList().also { barriers.clear() }
-        }
-        pending.forEach { barrier ->
-            barrier.completeExceptionally(
-                CancellationException("Streaming checkpoint writer closed before flush completed"),
-            )
-        }
+        synchronized(barrierLock) { accepting = false }
+        withContext(NonCancellable) { writerJob.cancelAndJoin() }
     }
 
     private fun enqueue(
         message: ChatMessage,
         barrier: CompletableDeferred<BarrierCompletion>?,
-    ): Long? {
-        if (!accepting.get() || !completed.value.targetExists) return null
-        val sequence = nextSequence.incrementAndGet()
-        if (barrier != null) {
-            synchronized(barrierLock) { barriers[sequence] = barrier }
-        }
-        if (!accepting.get() || !completed.value.targetExists) {
-            if (barrier != null) {
-                synchronized(barrierLock) {
-                    if (barriers[sequence] === barrier) barriers.remove(sequence)
-                }
-            }
-            return null
-        }
+    ): Long? = synchronized(barrierLock) {
+        if (!accepting) return null
+        // Sequence allocation, waiter registration and publication must linearize together.
+        // Otherwise an older producer can overwrite a newer flush that no writer has observed.
+        val sequence = ++nextSequence
+        if (barrier != null) barriers[sequence] = barrier
         requested.value = Request(sequence, message)
-        return sequence
+        sequence
     }
 
     private fun completeBarriers(

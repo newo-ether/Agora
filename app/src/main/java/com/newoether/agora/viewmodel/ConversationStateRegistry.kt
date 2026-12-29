@@ -44,26 +44,30 @@ class ConversationStateRegistry(
      *  per conversation and the multi-conversation generating indicator. */
     val activeConversationIds: StateFlow<Set<String>> = _activeConversationIds.asStateFlow()
 
-    fun getOrCreate(conversationId: String): ConversationGenerationState {
-        val state = states.computeIfAbsent(conversationId) {
-            ConversationGenerationState(
-                conversationId = it,
-                onRegistryActive = ::markActive,
-                onRegistryIdle = ::markIdle,
-                reclaimQueuedAttachments = reclaimQueuedAttachments,
-                onRunStateChanged = onRunStateChanged,
-                onRunHandoffFinished = onRunHandoffFinished,
-            )
-        }
-        // Re-applying the current binder is idempotent and closes the race where a state is
-        // created concurrently with an Activity/ViewModel attaching its UI observer.
+    /** Bind once on creation. A replacement runtime rebinds the existing states in attachUiCallbacks. */
+    fun getOrCreate(conversationId: String): ConversationGenerationState = synchronized(uiCallbackLock) {
+        states[conversationId]?.let { return@synchronized it }
+        lateinit var created: ConversationGenerationState
+        created = ConversationGenerationState(
+            conversationId = conversationId,
+            onRegistryActive = { updateActivity(created, active = true) },
+            onRegistryIdle = { updateActivity(created, active = false) },
+            reclaimQueuedAttachments = reclaimQueuedAttachments,
+            onRunStateChanged = onRunStateChanged,
+            onRunHandoffFinished = onRunHandoffFinished,
+        )
+        uiCallbackBinder?.invoke(created)
+        states[conversationId] = created
+        created
+    }
+
+    /** A late completion of a disposed instance must not clear a successor with the same id. */
+    private fun updateActivity(source: ConversationGenerationState, active: Boolean) {
         synchronized(uiCallbackLock) {
-            uiCallbackBinder?.let { binder ->
-                binder(state)
-                pendingDrainHandoffs.remove(conversationId)?.cancel()
-            }
+            val id = source.conversationId
+            if (states[id] !== source) return
+            if (active) markActive(id) else markIdle(id)
         }
-        return state
     }
 
     fun get(conversationId: String): ConversationGenerationState? = states[conversationId]
@@ -106,10 +110,7 @@ class ConversationStateRegistry(
                     // release the old ViewModel graph once the batch has been claimed.
                     installPendingDrainHandoff(state, pendingDrain)
                 }
-                state.onActive = null
-                state.onIdle = null
-                state.onStreamCommit = null
-                state.onQueueDrainRequested = null
+                clearUiCallbacks(state)
             }
             uiCallbackOwner = null
             uiCallbackBinder = null
@@ -148,32 +149,40 @@ class ConversationStateRegistry(
 
     internal fun pendingDrainHandoffCount(): Int = pendingDrainHandoffs.size
 
-    /** Remove and cancel a conversation's state. Called when the conversation is deleted. */
+    private fun clearUiCallbacks(state: ConversationGenerationState) {
+        state.onActive = null
+        state.onIdle = null
+        state.onStreamCommit = null
+        state.onQueueDrainRequested = null
+    }
+
+    /** Retire the registry membership before external cancellation and file cleanup can reenter. */
     fun remove(conversationId: String) {
-        pendingDrainHandoffs.remove(conversationId)?.cancel()
-        states.remove(conversationId)?.also {
-            // Deletion is runtime disposal, not a user Stop: cancel process resources without
-            // creating a durable finalization effect for a conversation being removed.
-            // Pending guidance has no Room row yet, so state destruction owns its private files.
-            // An in-flight lease remains with its cancelling Job until that Job reconciles whether
-            // Room committed; deleting it here could race a transaction that just became durable.
-            it.dispose().forEach(it::discardQueuedSend)
-        }
-        markIdle(conversationId)
+        val retired = synchronized(uiCallbackLock) {
+            pendingDrainHandoffs.remove(conversationId)?.cancel()
+            val state = states.remove(conversationId)
+            state?.let(::clearUiCallbacks)
+            markIdle(conversationId)
+            state
+        } ?: return
+        // Only pending guidance belongs to disposal. An in-flight lease remains with its Job
+        // until it has reconciled whether the Room transaction committed.
+        retired.dispose().forEach(retired::discardQueuedSend)
     }
 
     /** Cancel every process-owned conversation state during explicit process-runtime teardown. */
     fun cancelAll() {
-        synchronized(uiCallbackLock) {
+        val retired = synchronized(uiCallbackLock) {
             uiCallbackOwner = null
             uiCallbackBinder = null
+            pendingDrainHandoffs.values.forEach(Job::cancel)
+            pendingDrainHandoffs.clear()
+            val snapshot = states.values.toList()
+            snapshot.forEach(::clearUiCallbacks)
+            states.clear()
+            _activeConversationIds.value = emptySet()
+            snapshot
         }
-        pendingDrainHandoffs.values.forEach(Job::cancel)
-        pendingDrainHandoffs.clear()
-        states.values.forEach {
-            it.dispose().forEach(it::discardQueuedSend)
-        }
-        states.clear()
-        _activeConversationIds.value = emptySet()
+        retired.forEach { it.dispose().forEach(it::discardQueuedSend) }
     }
 }

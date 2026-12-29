@@ -55,7 +55,7 @@ class ForegroundAutomationBridgeControllerTest {
     @Test
     fun deliveredSendReturnsTheExactSuccessfulRow() = runTest {
         val fixture = Fixture(
-            sendOutcome = AutomationSendOutcome.Delivered("expected"),
+            sendOutcome = AutomationSendOutcome.Delivered("expected", "run"),
             messages = listOf(
                 modelMessage("tail", "unrelated"),
                 modelMessage("expected", "answer"),
@@ -72,7 +72,7 @@ class ForegroundAutomationBridgeControllerTest {
     @Test
     fun missingDeliveredRowReturnsFailure() = runTest {
         val fixture = Fixture(
-            sendOutcome = AutomationSendOutcome.Delivered("missing"),
+            sendOutcome = AutomationSendOutcome.Delivered("missing", "run"),
             messages = listOf(modelMessage("other", "answer")),
         )
         fixture.controller.start()
@@ -85,7 +85,7 @@ class ForegroundAutomationBridgeControllerTest {
     @Test
     fun nonSuccessfulDeliveredRowReturnsItsErrorOrFallback() = runTest {
         val fixture = Fixture(
-            sendOutcome = AutomationSendOutcome.Delivered("failed"),
+            sendOutcome = AutomationSendOutcome.Delivered("failed", "run"),
             messages = listOf(modelMessage("failed", "provider error", MessageStatus.ERROR)),
         )
         fixture.controller.start()
@@ -101,7 +101,7 @@ class ForegroundAutomationBridgeControllerTest {
     @Test
     fun deliveredRowFromAnotherConversationIsRejected() = runTest {
         val fixture = Fixture(
-            sendOutcome = AutomationSendOutcome.Delivered("foreign"),
+            sendOutcome = AutomationSendOutcome.Delivered("foreign", "run"),
             messages = listOf(
                 modelMessage(
                     id = "foreign",
@@ -116,6 +116,33 @@ class ForegroundAutomationBridgeControllerTest {
 
         assertEquals(BridgeOutcome.Failed("Generation row disappeared"), outcome)
         assertEquals(listOf("foreign"), fixture.loadedMessageIds)
+    }
+
+    @Test
+    fun detachedCallbackCannotDelegateThroughANewerRegistration() = runTest {
+        val fixture = Fixture()
+        fixture.controller.start()
+        val first = fixture.bridge()
+        fixture.controller.close()
+        fixture.controller.start()
+        val second = fixture.attachments.last().second
+        assertEquals(BridgeOutcome.NotDelegated, first("conversation", "old", "model", "loop"))
+        assertEquals(BridgeOutcome.Busy(), second("conversation", "current", "model", "loop"))
+        assertEquals(listOf("current"), fixture.sendInputs.map { it[1] })
+        fixture.controller.close()
+    }
+
+    @Test
+    fun sameConversationCannotSubstituteAnotherRunOrUserRow() = runTest {
+        val fixture = Fixture(sendOutcome = AutomationSendOutcome.Delivered("expected", "run"))
+        fixture.controller.start()
+        val model = modelMessage("expected", "not this turn")
+        for (row in listOf(model.copy(runId = "old"), model.copy(participant = Participant.USER))) {
+            fixture.messages = listOf(row)
+            val result = fixture.bridge()("conversation", "input", "model", "loop")
+            assertEquals(BridgeOutcome.Failed("Generation row disappeared"), result)
+        }
+        fixture.controller.close()
     }
 
     private class Fixture(
