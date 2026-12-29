@@ -168,10 +168,13 @@ Automatic backups reuse the most recent valid `Agora_backup_*.agora` file as an 
 current writer must serialize `incremental_baseline` explicitly. An absent marker is untrusted,
 even in a current-format archive. The next export rebuilds it once before reuse can resume. A
 scheduled run reads one settings snapshot under the backup mutex and aborts on read errors.
-Keep the most recent N automatic archives by generated filename (default 7), including the
+Keep the most recent N automatic archives by generated filename (default 3 for new preferences), including the
 just-published archive even after a clock change. Convert the prior retention hours once by
 rounding up the ratio to the old schedule interval. A disabled or invalid old policy stays
 inactive. Changes to the schedule no longer change N. Cleanup never targets manual exports.
+The count menu offers 1, 2, 3, 7, 14, 30 and Custom. Keep arbitrary existing positive
+counts. The custom dialog selects the current value, accepts a positive 32-bit decimal integer
+and writes only on confirmation. Changing the limit does not immediately run cleanup.
 Retention requires an enabled, valid policy, a complete export and identified timestamped files
 with known modification times. Directories, links on disk, and unknown SAF types are excluded.
 Baseline revision 2 requires complete media and a matching SHA-256 digest of the captured

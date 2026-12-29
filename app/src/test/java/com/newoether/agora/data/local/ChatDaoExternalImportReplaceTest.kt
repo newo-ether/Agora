@@ -163,10 +163,10 @@ class ChatDaoExternalImportReplaceTest {
             "conversations.deleteAllConversations()" !in manager,
         )
         assertTrue(
-            "Claude and GPT Merge must retain the existing-ID incremental path",
-            Regex("""val existingConvIds = conversations\.getAllConversationsList\(\)""")
-                .findAll(manager)
-                .count() == 2,
+            "Claude and GPT Merge must exclude known IDs without loading full conversation rows",
+            "conversations.getAllConversationsList(" !in manager &&
+                Regex("""conversations\.visibleConversationIds\(\)\.toSet\(\)""").findAll(manager).count() == 2 &&
+                Regex("""chatEntities\.filterNot\s*\{\s*it\.id in existingConvIds\s*}""").findAll(manager).count() == 2,
         )
         assertTrue(
             "Claude and GPT Merge must select incremental import twice",

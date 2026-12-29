@@ -1,0 +1,7 @@
+# file	type	methods	properties	constructor inputs	launch calls
+app/src/main/java/com/newoether/agora/data/SettingsManager.kt	SettingsManager	118	124	1	0
+app/src/main/java/com/newoether/agora/data/repository/SettingsRepository.kt	SettingsRepository	170	152	3	128
+app/src/main/java/com/newoether/agora/data/repository/ConversationRepository.kt	ConversationRepository	92	4	8	0
+app/src/main/java/com/newoether/agora/viewmodel/ChatViewModel.kt	ChatViewModel	46	58	23	5
+app/src/main/java/com/newoether/agora/remote/RemoteViewModel.kt	RemoteViewModel	52	7	9	5
+core/contracts/src/main/java/com/newoether/agora/viewmodel/GenerationContext.kt	GenerationContext	0	1	64	0

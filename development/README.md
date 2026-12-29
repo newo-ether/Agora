@@ -189,6 +189,22 @@ preserve migration or audit evidence only and never override the module contract
 
 ## 8. Development completion gate
 
+Run the build workflow suites and `node --test app/src/test/webui/*.test.mjs` for browser
+changes. On Windows use a short, writable local temporary directory for the test worker,
+with TEMP, TMP and the JVM java.io.tmpdir pointing to the same canonical path. This avoids
+short-name aliases and deeply nested SQLite sandbox paths. No device data is needed.
+
+After Gradle has populated the local dependency cache, run `./development/verify-architecture.ps1`
+with JDK 21. It parses the selected Kotlin classes with the project compiler, comparing
+non-private, non-protected direct functions and properties, primary constructor inputs
+and syntactic launch calls (including nested bodies) against reviewed limits. Synthetic
+members, extensions in other files and indirect launches require separate review. Reduce
+limits when a feature store assumes ownership. A new settings key should use its feature
+store and explicit persistence completion semantics. Keep backup preference writes and
+schedule changes on AutoBackupSettings. A screen needing just a count should use the
+visible-count projection, never the export query.
+
+
 The 2026-09-11 owner requirement prohibits TypeScript in Agora, Filo and Conch.
 Agora remains Kotlin; Filo moves fully to Go with no Node.js runtime dependency.
 The current delivery includes merging Remote into the original Agora branch after
