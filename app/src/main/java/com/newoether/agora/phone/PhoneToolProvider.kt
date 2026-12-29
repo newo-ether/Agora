@@ -26,7 +26,7 @@ internal class PhoneToolProvider(
     private val persist: suspend (Bitmap) -> ToolImageAttachment,
     private val captured: suspend (suspend () -> Bitmap) -> Bitmap,
     private val showControl: suspend (String) -> Unit,
-    private val action: (String, Int, Int, Int, Int, Long) -> Unit,
+    private val action: suspend (String, Int, Int, Int, Int, Long) -> Unit,
     private val status: suspend (String?) -> Unit,
     private val operating: suspend (suspend () -> ToolExecutionResult) -> ToolExecutionResult = { it() },
     private val releaseControl: suspend (Long) -> Boolean = { true },
@@ -159,6 +159,7 @@ internal class PhoneToolProvider(
                                 val (x, y) = point(args, authorized, backend)
                                 val duration = if (name == "phone_tap") 60L else args.long("duration_ms", 800).coerceIn(500, 10_000)
                                 fence(authorized); action(name, x, y, x, y, duration)
+                                fence(authorized)
                                 backend.tap(x, y, duration)
                             }
                             "phone_swipe" -> {
@@ -166,6 +167,7 @@ internal class PhoneToolProvider(
                                 val (endX, endY) = coordinates(args, "end_x", "end_y", authorized, backend)
                                 val duration = args.long("duration_ms", 400).coerceIn(100, 10_000)
                                 fence(authorized); action(name, x, y, endX, endY, duration)
+                                fence(authorized)
                                 backend.swipe(x, y, endX, endY, duration)
                             }
                             "phone_type" -> { fence(authorized); backend.type(args.string("text")) }

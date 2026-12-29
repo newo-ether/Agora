@@ -1,5 +1,9 @@
 package com.newoether.agora.phone
 
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.unit.IntOffset
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -66,7 +70,7 @@ class PhoneOverlayControlsTest {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 AgoraTheme {
                     Box(Modifier.size(frameWidth, frameHeight)) {
-                        PhoneControls(runtime, epoch, {}, { key, rect ->
+                        TestPhoneControls(runtime, epoch, {}, { key, rect ->
                             if (rect == null) bounds.remove(key) else bounds[key] = rect
                         })
                     }
@@ -281,5 +285,28 @@ class PhoneOverlayControlsTest {
         compose.waitForIdle()
         val moved = bounds.getValue("strip")
         assertTrue(moved.left > initial.left && moved.top > initial.top)
+    }
+}
+
+// Model the two WindowManager origins inside a single Compose test root.
+@androidx.compose.runtime.Composable
+internal fun TestPhoneControls(
+    runtime: PhoneUseRuntime,
+    epoch: Long,
+    focusable: (Boolean) -> Unit,
+    bounds: (String, Rect?) -> Unit,
+    visible: Boolean = true,
+    animateThinking: Boolean = true,
+) {
+    val height = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    Box(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
+        for (strip in listOf(true, false)) {
+            var origin by remember { mutableStateOf(IntOffset.Zero) }
+            val anchor = if (strip) AbsoluteAlignment.TopLeft else androidx.compose.ui.Alignment.TopCenter
+            Box(Modifier.align(anchor).absoluteOffset { origin }) {
+                PhoneControls(runtime, epoch, focusable, bounds, visible, strip, height,
+                    place = { x, y -> origin = IntOffset(x, y) }, animateThinking = animateThinking)
+            }
+        }
     }
 }

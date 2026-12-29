@@ -191,17 +191,16 @@ One process-wide lease owner. At most one active controller at any time.
 
 ## 4. Overlay
 
-While a lease is held, Agora shows a foreground service with a `Stop` notification action and two
+While a lease is held, Agora shows a foreground service with a `Stop` notification action and three
 overlay windows (`TYPE_ACCESSIBILITY_OVERLAY` in Accessibility mode, `TYPE_APPLICATION_OVERLAY`
 otherwise):
 
 - Effect window: full screen, `FLAG_NOT_TOUCHABLE | FLAG_NOT_FOCUSABLE`, `FLAG_KEEP_SCREEN_ON`.
   Draws the border and the cursor.
-- Control window: occupies the available inset-safe frame, with only the measured strip and ask
-  card in its touch region. The window is opaque while idle. On Android 12+, an ordinary opaque
-  full-frame overlay can block underlying manual touches even outside that region; lowering to the
-  safe combined-opacity budget before device work enables action-time pass-through. Focusable only
-  while an ask text field is focused; device work excludes the entire window from input.
+- Strip and question card: independent WRAP_CONTENT windows with FLAG_NOT_TOUCH_MODAL. Dragging
+  moves the strip window itself. Insets, the gap between windows and the rest of the screen remain
+  outside their frames. Only the card can take focus for text entry. Hide both controls on the
+  physical phone during background screen use.
 
 Screen stays on through `FLAG_KEEP_SCREEN_ON` on the effect window; no WakeLock. In every mode,
 claim also temporarily writes `Settings.System.SCREEN_OFF_TIMEOUT` through the user-granted
@@ -255,9 +254,9 @@ A successful claim fades this strip from zero opacity
 and scale 0.96 to one over 240 ms FastOutSlowIn, including its first composition. Release reverses
 that transition from the current progress. Retain the outgoing epoch's last duration, status and
 question presentation until the fade completes; later action/question updates and replacement leases
-cannot replace that content. Close the control window's input immediately at release, cancel its
-operation-opacity animation and reject old admission waiters. Outgoing Stop, drag and ask inputs
-are disabled. Retained drawing never extends or recreates the lease. The existing two windows are
+cannot replace that content. Close control input immediately at release, cancel any
+capture animation and reject old admission waiters. Outgoing Stop, drag and ask inputs
+are disabled. Retained drawing never extends or recreates the lease. The existing windows are
 removed after the exit, or synchronously before a replacement epoch attaches. App Reduced Motion
 keeps the fade and fixes scale at one; disabled system animations snap.
 Stop reuses the existing filled Stop icon at 24 dp,
@@ -273,19 +272,11 @@ feedback through dragging; release and pointer cancellation restore the resting 
 Stop has no second scale or ripple owner. Reduced Motion keeps scale at one and retains tint.
 Reserve the maximum press size in layout so enlarged drawing stays inside the safe frame.
 Capsule Surface/background colors and content colors are opaque; the border glow is independent.
-Platform window alpha is separate: the control window rests at one and fades to its operation
-alpha before device work. Accessibility uses alpha one for ordinary operations and participates in
-capture-only fade-out/fade-in. On Android 12+, ordinary
-Shizuku/Root overlay windows share the platform obscuring-opacity budget, normally 80 percent.
-For a platform maximum M, the unchanged effect window and the operating control window each use
-1 - sqrt(1 - M), with a small rounding margin; at M = 0.8 that is approximately 0.5527 per window,
-not 0.8 per window. Capsule paint is opaque before platform composition. Border drawing and its
-existing window opacity stay unchanged. Root/Shizuku injection through `input` does not make the
-app-owned windows trusted: Android 15 InputDispatcher.canWindowReceiveMotionLocked checks target
-occlusion after injection permission checks. Setting a trusted overlay requires a window session
-with INTERNAL_SYSTEM_WINDOW permission; an ordinary app's session does not inherit its helper's
-identity. Do not remove the safe alpha solely because input runs as root or shell, or change global
-untrusted-touch policy. This constraint is separate from the requested capsule geometry.
+Platform window alpha stays at one for both controls except during screenshot capture. Keep
+the non-interactive effect window at its existing safe static opacity on Android 12+ Shizuku/Root
+(approximately 0.5527 for a maximum of 0.8). Even outside the touchable region, an untrusted
+opaque window can block touches within its frame. Shell and root injection do not change window
+trust. Never change global untrusted-touch policy.
 Dragging the duration/status area begins after platform touch slop and keeps the strip inside the
 available visible frame; Stop has its own click region.
 Status text: `Thinking` while the owning Run streams model output, the name of every tool while
@@ -314,28 +305,21 @@ including `phone_claim`, returns `released_by_user` with no side effect. A later
 conversation may claim again. User touches on the screen do not interrupt control.
 
 ### 4.3 Action visibility and duration
-Only tools that inject input or navigate enter the control-window operation opacity/input-exclusion
+Only tools that inject input or navigate enter the control-window operation admission
 boundary: tap, long press, swipe, type, key and app launch. Screenshot, UI tree and app-list reads
 never enter that boundary; UI tree and app list keep the control window opaque and interactive.
 Screenshot has its separate capture-only hiding boundary in section 4.6. Claim, release and non-Phone
 tools do not enter the operation boundary. Tool-name presentation alone never changes opacity or
 touchability. If a read-only tool's access check must leave a blocked foreground app, its actual
 Back/Home navigation enters the same operation boundary and revalidates the exact permit before input.
-Before admitted input or navigation, fade the control
-window's LayoutParams.alpha from its current value to the safe operation alpha over 180 ms with
-FastOutSlowIn easing. Stop and dragging remain available during that fade. Once safe alpha is reached,
-publish FLAG_NOT_TOUCHABLE and NOT_FOCUSABLE on the whole control window, then wait two frames and
-recheck the window's operation-ready state before device effects. Revalidate the exact lease/Run
-and enabled/mode settings after this suspension, without another platform permission probe. The view stays visible and its own alpha remains one; the
-effect window and border remain unchanged. Read-only privacy fallback navigation shares this boundary.
-On success, error or cancellation, restore input immediately in the operation finally boundary and
-fade back to alpha one over 180 ms, without delaying input restoration. A new action or question
-retargets the current alpha without jumping to an old endpoint. Removed/replaced overlays cancel
-animation and unblock old waiters with an error, without later window writes. Pending ask_user takes
-priority: restore question inputs, fade to one and wait before admitting device work until it settles
-and safe operation alpha is reached again. Capture keeps input excluded even if a question arrives.
-Stop and dragging are unavailable only while the strip passes input through; notification Stop remains
-available. App Reduced Motion retains this opacity-only transition; disabled system animations snap.
+A pending question takes priority over device work. Wait for the answer and suppress any exiting
+card before injection. For a gesture on the phone, let placement settle for two frames and compare
+its physical DOWN point with the strip window on screen. Only if it overlaps or the frame is
+unavailable, temporarily hide the strip without animating opacity. Wait two frames for that change,
+recheck admission, then revalidate the lease, Run and settings before injecting. Other operations
+keep the strip visible and interactive. On success, failure or cancellation the operation finally
+restores normal visibility. Closing rejects old waiters. Notification Stop remains available throughout.
+
 Duration uses the selected application font with `fontFeatureSettings = "tnum"`, never a separate
 monospace face. Verify actual `0:00` and `1:11` shaping widths before claiming tabular support.
 Independently measure all ten digits, fill the current colon-preserving format with its widest digit,
@@ -353,7 +337,7 @@ Reduced Motion snaps spatial changes; only status retains the label fade.
 
 `ask_user` uses the same `InteractionDeck`, `MorphingInteractionCard`, question bodies and actions
 as the native chat interaction bar. The pending-question status capsule uses the same localized
-Ask User title as that card. Both overlay windows request hardware acceleration before attachment,
+Ask User title as that card. All overlay windows request hardware acceleration before attachment,
 including the native Material ripple rendering path. The transparent overlay theme provides
 `onSurface` as its default content color, matching the activity root Surface without drawing an
 extra background. Option indications retain the shared row's color, shape and press/release owner.
@@ -365,7 +349,7 @@ or dismisses a request. Only the question text is selectable; options remain who
 
 The overlay host owns placement, the existing 240 ms fade/scale entrance and exit, touch bounds and
 window focus. It draws no second card surface and does not copy the question UI. Open questions do
-not automatically take focus. Choosing a custom answer first makes the control window focusable
+not automatically take focus. Choosing a custom answer first makes the card window focusable
 and waits for actual window focus before the shared field requests focus. Folding, paging,
 submission, skipping and removal release input focus. Outgoing or inactive content retains its last
 question and draft with disabled controls, and cannot edit drafts or settle requests. Submission uses canonical `submitAll` and
@@ -384,11 +368,11 @@ A solid circle drawn on the effect window at each action point, theme colored.
 ### 4.6 Screenshot hygiene
 
 Before capture, wait for any pending question without entering operation mode, then hide the cursor
-and fade the control window's platform alpha directly from its current value to zero over 180 ms
+and fade both control windows' platform alpha directly from its current value to zero over 180 ms
 FastOutSlowIn. There is no preceding safe-operation-alpha phase for a standalone screenshot.
 Keep the view attached and visible, with input excluded during capture. Wait for actual zero alpha
 and two committed frames before bitmap capture. In finally, clear capture-only state and fade from
-the current alpha back to the current question or operation target. A standalone screenshot restores
+the current alpha back to one. A standalone screenshot restores
 input immediately and retargets alpha one without needing an outer operation cleanup; an action's
 optional screenshot remains within that action's existing operation scope. Cancellation and errors
 restore through the same owner. Close/removal wakes question/hidden-state waiters and prevents
@@ -435,10 +419,9 @@ with 24 dp vertical padding. The lazy list is composed only after loading comple
   admission matrix, app access decisions including implicit allowlist entries, coordinate mapping,
   non-ASCII input path selection.
 - Every `phone_*` tool without a lease performs no side effect.
-- Overlay verification: opaque idle controls, actual intermediate action-opacity frames, admission
-  only after safe opacity/input exclusion, immediate input restore and fade back, interrupted return,
-  ask priority before/during fade/capture, cancellation/error cleanup, disabled-animation snap,
-  trusted-window opacity and stale owner removal. Verify independent system corner
+- Overlay verification: content-sized separate windows, opaque idle and operating controls,
+  covered and uncovered gestures, cancellation/error cleanup, question priority, background
+  isolation, disabled-animation snap and stale owner removal. Verify independent system corner
   centers/radii, inset stroke geometry, merged Stop/drag separation and safe placement.
   Native gesture/drawing tests cover the icon's localized accessible button semantics and 48 dp
   target, one shared press scale/tint through drag/Stop/release/cancellation, Reduced Motion,

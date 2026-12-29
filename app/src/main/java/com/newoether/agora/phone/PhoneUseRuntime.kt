@@ -165,6 +165,10 @@ internal class PhoneUseRuntime(
             }
         },
         action = { name, x, y, endX, endY, duration ->
+            if (virtual == null) withContext(Dispatchers.Main.immediate) {
+                val active = overlay ?: throw PhoneFailure("overlay_unavailable")
+                active.beforeGesture(x, y)
+            }
             // Background coordinates only match the cursor once the effect draws on that display.
             if (virtual == null || overlay?.effectDisplayId?.let { it != Display.INVALID_DISPLAY } == true) {
                 cursor.value = PhoneCursor(name, x, y, endX, endY, duration, SystemClock.elapsedRealtime())

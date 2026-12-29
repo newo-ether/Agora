@@ -47,7 +47,7 @@ internal fun phoneInputPath(mode: String, text: String): String = when {
     else -> "input_text"
 }
 
-/** Two untrusted overlay frames share Android's combined obscuring-opacity budget. */
+/** Preserve the original border intensity and stay within Android's obscuring-opacity limit. */
 internal fun phoneOverlayWindowAlpha(maximum: Float): Float =
     (1f - kotlin.math.sqrt(1f - maximum.coerceIn(0f, 1f)) - 0.0001f).coerceAtLeast(0f)
 internal fun phoneShellQuote(text: String): String = "'" + text.replace("'", "'\\''") + "'"

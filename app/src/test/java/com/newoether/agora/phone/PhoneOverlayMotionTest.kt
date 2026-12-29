@@ -70,7 +70,7 @@ class PhoneOverlayMotionTest {
             MaterialTheme(colorScheme = lightColorScheme(primaryContainer = Color.Red, onPrimaryContainer = Color.Black)) {
                 CompositionLocalProvider(LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduced || disabled, disabled)) {
                     Box(Modifier.size(360.dp, 500.dp).background(Color.White).testTag("host")) {
-                        PhoneControls(runtime, presentedEpoch, {}, { key, rect ->
+                        TestPhoneControls(runtime, presentedEpoch, {}, { key, rect ->
                             if (rect == null) touchBounds.remove(key) else touchBounds[key] = rect
                         }, visible = visible, animateThinking = animateThinking)
                     }

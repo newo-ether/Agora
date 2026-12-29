@@ -17,12 +17,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -69,10 +67,9 @@ internal fun PhoneControls(
     focusable: (Boolean) -> Unit,
     bounds: (String, Rect?) -> Unit,
     visible: Boolean = true,
-    /** False on the phone while the strip shows on the background screen instead. */
-    strip: Boolean = true,
-    /** False on the background screen: questions need the phone's keyboard and touch. */
-    questionsShown: Boolean = true,
+    strip: Boolean,
+    stripHeight: MutableIntState,
+    place: (Int, Int) -> Unit,
     /** False where nobody can touch the strip; it then only reports status. */
     interactive: Boolean = true,
     /** A virtual display stops its idle animation so it does not redraw forever. */
@@ -113,62 +110,75 @@ internal fun PhoneControls(
     val label = if (questions.isNotEmpty()) stringResource(R.string.interaction_ask_user)
         else displayedAction ?: stringResource(R.string.phone_thinking)
     val reduce = motion.reduceMotion
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)) {
-        var position by remember(owner.epoch) { mutableStateOf(Offset.Zero) }
-        var stripSize by remember { mutableStateOf(IntSize.Zero) }
-        val maxX = (constraints.maxWidth - stripSize.width).coerceAtLeast(0).toFloat()
-        val maxY = (constraints.maxHeight - stripSize.height).coerceAtLeast(0).toFloat()
-        fun constrained(value: Offset) = Offset(value.x.coerceIn(0f, maxX), value.y.coerceIn(0f, maxY))
-        // The same drag feel as the background card: a slight trail and a rubber band at the edges.
-        val reach = with(LocalDensity.current) { DragFeel.REACH_DP.dp.toPx() }
-        var dragging by remember(owner.epoch) { mutableStateOf(false) }
-        val finger = remember(owner.epoch) { floatArrayOf(0f, 0f) }
-        val follower = remember(owner.epoch) { DragFollower(2) { position = Offset(it[0], it[1]) } }
-        DisposableEffect(follower) { onDispose { follower.stop() } }
-        // Off the bounds only while held or easing back; otherwise kept inside, as after a rotation.
-        val placed = if (dragging) position else constrained(position)
-        if (strip) PhoneControlStrip(elapsed, label, {
-            if (active) runtime.lease.held.value?.takeIf { it.epoch == epoch }?.let {
-                runtime.revoke(it.owner, it.epoch)
-            }
-        },
-            Modifier.align(AbsoluteAlignment.TopLeft)
-                .absoluteOffset { IntOffset(placed.x.roundToInt(), placed.y.roundToInt()) }
-                .onSizeChanged { stripSize = it }
-                .graphicsLayer {
-                    alpha = progress
-                    val scale = if (reduce) 1f else 0.96f + 0.04f * progress
-                    scaleX = scale; scaleY = scale
-                    transformOrigin = TransformOrigin(0f, 0.5f)
-                }.then(phoneTouchBounds("strip", bounds)),
-            enabled = active,
-            interactive = interactive,
-            animateThinking = animateThinking,
-            thinking = questions.isEmpty() && displayedAction == null,
-            onDrag = { delta -> if (active && runtime.lease.held.value?.epoch == epoch) {
-                if (!dragging) {
-                    dragging = true
-                    constrained(position).let { finger[0] = it.x; finger[1] = it.y; follower.snap(it.x, it.y) }
+    BoxWithConstraints {
+        // WRAP_CONTENT supplies the available frame as a maximum. Margins belong to the
+        // window origin, never to a transparent, touch-blocking band inside the window.
+        val left = with(LocalDensity.current) { 12.dp.roundToPx() }
+        val top = with(LocalDensity.current) { 6.dp.roundToPx() }
+        val width = (constraints.maxWidth - 2 * left).coerceAtLeast(0)
+        val height = (constraints.maxHeight - 2 * top).coerceAtLeast(0)
+        val density = LocalDensity.current
+        if (strip) {
+            var position by remember(owner.epoch) { mutableStateOf(Offset.Zero) }
+            var stripSize by remember { mutableStateOf(IntSize.Zero) }
+            val maxX = (width - stripSize.width).coerceAtLeast(0).toFloat()
+            val maxY = (height - stripSize.height).coerceAtLeast(0).toFloat()
+            fun constrained(value: Offset) = Offset(value.x.coerceIn(0f, maxX), value.y.coerceIn(0f, maxY))
+            // The same drag feel as the background card: a slight trail and a rubber band at the edges.
+            val reach = with(LocalDensity.current) { DragFeel.REACH_DP.dp.toPx() }
+            var dragging by remember(owner.epoch) { mutableStateOf(false) }
+            val finger = remember(owner.epoch) { floatArrayOf(0f, 0f) }
+            val follower = remember(owner.epoch) { DragFollower(2) { position = Offset(it[0], it[1]) } }
+            DisposableEffect(follower) { onDispose { follower.stop() } }
+            // Off the bounds only while held or easing back; otherwise kept inside, as after a rotation.
+            val placed = if (dragging) position else constrained(position)
+            SideEffect { place(left + placed.x.roundToInt(), top + placed.y.roundToInt()) }
+            PhoneControlStrip(elapsed, label, {
+                if (active) runtime.lease.held.value?.takeIf { it.epoch == epoch }?.let {
+                    runtime.revoke(it.owner, it.epoch)
                 }
-                finger[0] += delta.x
-                finger[1] += delta.y
-                follower.follow(DragFeel.rubberBand(finger[0], 0f, maxX, reach), DragFeel.rubberBand(finger[1], 0f, maxY, reach))
-            } },
-            onDragEnd = { if (dragging) follower.release(finger[0].coerceIn(0f, maxX), finger[1].coerceIn(0f, maxY)) { dragging = false } })
-        val askTop = with(LocalDensity.current) { stripSize.height.toDp() } + 8.dp
-        val questionDuration = if (motion.systemAnimationsDisabled) 0 else PHONE_CONTROL_FADE_MS
-        AnimatedVisibility(questionsShown && questions.isNotEmpty(), modifier = Modifier.align(Alignment.TopCenter).padding(top = askTop)
-            .graphicsLayer { alpha = progress },
-            enter = fadeIn(tween(questionDuration)) + if (reduce) androidx.compose.animation.EnterTransition.None
-                else scaleIn(tween(questionDuration), initialScale = 0.96f),
-            exit = fadeOut(tween(questionDuration)) + if (reduce) androidx.compose.animation.ExitTransition.None
-                else scaleOut(tween(questionDuration), targetScale = 0.96f)) {
-            val first = contentQuestions.firstOrNull()
-            if (first != null) {
-                val group = contentQuestions.filter { if (first.setId == null) it.id == first.id else it.setId == first.setId }
-                Box(Modifier.widthIn(max = 420.dp).fillMaxWidth().then(phoneTouchBounds("ask", bounds))) {
-                    PhoneAskInteraction(group, runtime.askUser, focusable, bounds,
-                        enabled = active && questions.isNotEmpty())
+            },
+                Modifier.sizeIn(maxWidth = with(density) { width.toDp() }, maxHeight = with(density) { height.toDp() })
+                    .onSizeChanged { stripSize = it; stripHeight.intValue = it.height }
+                    .graphicsLayer {
+                        alpha = progress
+                        val scale = if (reduce) 1f else 0.96f + 0.04f * progress
+                        scaleX = scale; scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    }.then(phoneTouchBounds("strip", bounds)),
+                enabled = active,
+                interactive = interactive,
+                animateThinking = animateThinking,
+                thinking = questions.isEmpty() && displayedAction == null,
+                onDrag = { delta -> if (active && runtime.lease.held.value?.epoch == epoch) {
+                    if (!dragging) {
+                        dragging = true
+                        constrained(position).let { finger[0] = it.x; finger[1] = it.y; follower.snap(it.x, it.y) }
+                    }
+                    finger[0] += delta.x
+                    finger[1] += delta.y
+                    follower.follow(DragFeel.rubberBand(finger[0], 0f, maxX, reach), DragFeel.rubberBand(finger[1], 0f, maxY, reach))
+                } },
+                onDragEnd = { if (dragging) follower.release(finger[0].coerceIn(0f, maxX), finger[1].coerceIn(0f, maxY)) { dragging = false } })
+        } else {
+            val gap = stripHeight.intValue + with(density) { 8.dp.roundToPx() }
+            SideEffect { place(0, top + gap) }
+            val questionDuration = if (motion.systemAnimationsDisabled) 0 else PHONE_CONTROL_FADE_MS
+            AnimatedVisibility(questions.isNotEmpty(), modifier = Modifier
+                .sizeIn(maxWidth = with(density) { width.toDp() },
+                    maxHeight = with(density) { (height - gap).coerceAtLeast(0).toDp() })
+                .graphicsLayer { alpha = progress },
+                enter = fadeIn(tween(questionDuration)) + if (reduce) androidx.compose.animation.EnterTransition.None
+                    else scaleIn(tween(questionDuration), initialScale = 0.96f),
+                exit = fadeOut(tween(questionDuration)) + if (reduce) androidx.compose.animation.ExitTransition.None
+                    else scaleOut(tween(questionDuration), targetScale = 0.96f)) {
+                val first = contentQuestions.firstOrNull()
+                if (first != null) {
+                    val group = contentQuestions.filter { if (first.setId == null) it.id == first.id else it.setId == first.setId }
+                    Box(Modifier.widthIn(max = 420.dp).fillMaxWidth().then(phoneTouchBounds("ask", bounds))) {
+                        PhoneAskInteraction(group, runtime.askUser, focusable, bounds,
+                            enabled = active && questions.isNotEmpty())
+                    }
                 }
             }
         }

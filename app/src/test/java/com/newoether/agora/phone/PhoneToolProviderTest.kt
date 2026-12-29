@@ -25,6 +25,7 @@ class PhoneToolProviderTest {
     private var probes = 0
     private var platformEffects = 0
     private var readiness: suspend () -> Boolean = { true }
+    private var beforeGesture: suspend () -> Unit = {}
     private var beforeOperation: suspend () -> Unit = {}
     private var statusUpdate: suspend (String?) -> Unit = {}
     private var releaseControl: suspend (Long) -> Boolean = { true }
@@ -75,7 +76,7 @@ class PhoneToolProviderTest {
                 afterCapture()
             }
         },
-        showControl = { platformEffects++ }, action = { _, _, _, _, _, _ -> platformEffects++ },
+        showControl = { platformEffects++ }, action = { _, _, _, _, _, _ -> beforeGesture(); platformEffects++ },
         status = { platformEffects++; statusUpdate(it) },
         releaseControl = { releaseControl(it) },
         operating = { work ->
@@ -220,6 +221,19 @@ class PhoneToolProviderTest {
         readiness = { true }
         assertFalse(provider.executeOneShotResult("phone_app_list", "{}", context).isError)
     }
+    @Test fun losingRunWhileMovingOverlayPreventsGestureInjection() = runTest {
+        assertFalse(claim().isError)
+        val bounds = mockk<Rect>()
+        every { bounds.centerX() } returns 100
+        every { bounds.centerY() } returns 50
+        nodes = listOf(PhoneNode(0, bounds, "Target", "Button", true, false, false, false))
+        assertFalse(provider.executeOneShotResult("phone_ui_tree", "{}", context).isError)
+        beforeGesture = { accepted = false }
+        assertError("stale_identity", provider.executeOneShotResult("phone_tap", """{"node":0}""", context))
+        assertTrue(taps.isEmpty())
+        assertEquals(1, operationEnds)
+    }
+
     @Test fun nodeTargetIgnoresOptionalCoordinatesForTapAndLongPress() = runTest {
         assertFalse(claim().isError)
         val bounds = mockk<Rect>()

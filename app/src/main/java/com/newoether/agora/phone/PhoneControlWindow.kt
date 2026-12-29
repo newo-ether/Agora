@@ -3,32 +3,50 @@ package com.newoether.agora.phone
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import android.graphics.Rect
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 
-/** Owns the control window's opacity, input exclusion and question admission barrier. */
+/** Coordinates the two content-sized windows. Only capture changes platform opacity. */
 internal class PhoneControlWindow(
     private val view: View,
     private val params: WindowManager.LayoutParams,
     private val manager: WindowManager,
-    private val operationAlpha: Float,
-    /** False when the OS denies the input-region API; the full-screen window then never takes touches. */
-    private val inputAllowed: Boolean = true,
+    private val question: View,
+    private val questionParams: WindowManager.LayoutParams,
 ) {
-    /**
-     * True while the phone belongs to the user, as when the AI acts on a background screen. The
-     * window then stays at [operationAlpha] and untouchable unless a question waits: the system
-     * drops touches that pass through an opaque window of another app, even outside its input region.
-     */
-    var idlePassThrough = false
+    var background = false
         set(value) {
-            if (field == value) return
+            if (field == value || closed) return
             field = value
-            if (!closed) refresh()
+            publish()
         }
+    private var avoidingGesture = false
+    private var questionExiting = false
+
+    fun questionDisposed() {
+        if (!closed && questionExiting) {
+            questionExiting = false
+            publish()
+        }
+    }
+
+    /** InputDispatcher picks a target at DOWN. A non-touchable opaque window still occludes it. */
+    fun avoidGesture(x: Int, y: Int): Boolean {
+        if (!readyToOperate) throw PhoneFailure("overlay_unavailable")
+        if (background || avoidingGesture) return false
+        val origin = IntArray(2)
+        view.getLocationOnScreen(origin)
+        val frame = Rect(origin[0], origin[1], origin[0] + view.width, origin[1] + view.height)
+        if (view.isLaidOut && !view.isLayoutRequested && !frame.contains(x, y)) return false
+        avoidingGesture = true
+        publish()
+        return true
+    }
+
     private val operationReady = MutableStateFlow(false)
     private val captureReady = MutableStateFlow(false)
     private val userPriority = MutableStateFlow(false)
@@ -43,22 +61,30 @@ internal class PhoneControlWindow(
 
     suspend fun beforeOperation() {
         if (closed) throw PhoneFailure("overlay_unavailable")
-        operating = true
-        refresh()
-        // Stop remains usable during the fade; no device effect precedes the safe alpha/input state.
+        if (!operating) {
+            operating = true
+            publish()
+        }
+        awaitOperation()
+    }
+
+    suspend fun awaitOperation() {
+        if (closed || !operating) throw PhoneFailure("overlay_unavailable")
         operationReady.first { it }
         if (closed) throw PhoneFailure("overlay_unavailable")
     }
 
     fun afterOperation() {
         operating = false
-        if (!closed) refresh()
+        avoidingGesture = false
+        if (!closed) publish()
     }
 
     fun showForUser(show: Boolean) {
         if (closed || userPriority.value == show) return
+        questionExiting = !show
         userPriority.value = show
-        refresh()
+        publish()
     }
 
     suspend fun beforeCapture() {
@@ -91,12 +117,7 @@ internal class PhoneControlWindow(
     }
 
     private fun refresh() {
-        val target = when {
-            capturing -> 0f
-            (operating || idlePassThrough) && !userPriority.value -> operationAlpha
-            else -> 1f
-        }
-        publish()
+        val target = if (capturing) 0f else 1f
         if (animator != null && alphaTarget == target) return
         cancelAnimation()
         alphaTarget = target
@@ -105,6 +126,7 @@ internal class PhoneControlWindow(
             publish()
             return
         }
+        publish()
         val next = ValueAnimator.ofFloat(params.alpha, target).apply {
             duration = 180L
             interpolator = PathInterpolator(0.4f, 0f, 0.2f, 1f)
@@ -134,14 +156,23 @@ internal class PhoneControlWindow(
     }
 
     private fun publish() {
-        val passThrough = capturing || ((operating || idlePassThrough) && !userPriority.value)
-        touchable = inputAllowed && !closed && !capturing && (!passThrough || params.alpha > operationAlpha)
-        params.flags = if (touchable) params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-        else params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        manager.updateViewLayout(view, params)
-        view.requestLayout()
+        val admitted = operating && !userPriority.value && !capturing && !closed
+        val hidden = background || (avoidingGesture && !userPriority.value)
+        view.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
+        touchable = !hidden && !closed && !capturing
+        update(view, params, touchable)
+        if (admitted) questionExiting = false
+        val showing = !background && (userPriority.value || questionExiting)
+        question.visibility = if (showing) View.VISIBLE else View.INVISIBLE
+        questionParams.alpha = params.alpha
+        update(question, questionParams, showing && userPriority.value && !closed && !capturing)
         captureReady.value = !closed && capturing && params.alpha == 0f && animator == null
-        operationReady.value = !closed && operating && !userPriority.value && !capturing &&
-            !touchable && params.alpha <= operationAlpha
+        operationReady.value = admitted
+    }
+
+    private fun update(target: View, layout: WindowManager.LayoutParams, enabled: Boolean) {
+        layout.flags = if (enabled) layout.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        else layout.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        manager.updateViewLayout(target, layout)
     }
 }
