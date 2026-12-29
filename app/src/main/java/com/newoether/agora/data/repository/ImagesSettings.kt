@@ -4,12 +4,11 @@ import com.newoether.agora.data.BuiltInPrompts
 import com.newoether.agora.data.ImagesPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 
 internal class ImagesSettings(
     private val store: ImagesPreferences,
     publication: SettingsFlowPublication,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
 ) {
     val imageTranscriptionEnabled = publication.editable(
         store.imageTranscriptionEnabled, false, store::saveImageTranscriptionEnabled,
@@ -28,7 +27,11 @@ internal class ImagesSettings(
     val imageGenModel = publication.editable(store.imageGenModel, null, store::saveImageGenModel)
     val imageGenSize = publication.editable(store.imageGenSize, "1024x1024", store::saveImageGenSize)
 
-    fun addImageTranscriptionModels(models: Set<String>) = scope.launch { store.saveImageTranscriptionEnabledModels(imageTranscriptionEnabledModels.value + models) }
+    private val modelWrites = SettingWrites(scope)
 
-    fun removeImageTranscriptionModel(model: String) = scope.launch { store.saveImageTranscriptionEnabledModels(imageTranscriptionEnabledModels.value - model) }
+    fun addImageTranscriptionModels(models: Set<String>) =
+        modelWrites.enqueue { store.addTranscriptionModels(models) }
+
+    fun removeImageTranscriptionModel(model: String) =
+        modelWrites.enqueue { store.removeTranscriptionModel(model) }
 }

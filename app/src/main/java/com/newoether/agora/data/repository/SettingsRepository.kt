@@ -12,7 +12,6 @@ import com.newoether.agora.data.DEFAULT_LOCAL_KV_CACHE_TYPE
 import com.newoether.agora.data.DEFAULT_LOCAL_LOW_CONTEXT_MODE_ENABLED
 import com.newoether.agora.data.DEFAULT_LOCAL_MODEL_IDLE_RETENTION_MINUTES
 import com.newoether.agora.data.LocalChatModelConfig
-import com.newoether.agora.data.McpServerConfig
 import com.newoether.agora.data.ModelContextEdit
 import com.newoether.agora.data.PredefinedVariables
 import com.newoether.agora.data.PromptTemplateItem
@@ -113,8 +112,7 @@ class SettingsRepository(
     fun setSubagentRecommendedModel(model: String?) = scope.launch { modelPreferences.saveSubagentRecommendedModel(model) }
     suspend fun getSubagentModelIds(): Set<String> = modelPreferences.subagentModelIds.first()
     val shellDevices: StateFlow<List<ShellDeviceConfig>> = publication.hot(settingsManager.shellDeviceStore.shellDevices, emptyList())
-    val mcpToolsEnabled: StateFlow<Boolean> = mcpToolsEnabledFlow()
-    val mcpServers: StateFlow<List<McpServerConfig>> = publication.hot(settingsManager.mcp.mcpServers, emptyList())
+    internal val mcp = McpSettings(settingsManager.mcp, publication, scope)
     val sandboxSharedStorageEnabled: StateFlow<Boolean> =
         sharedStorageFlow()
     val sandboxMirror = sandboxMirrorFlow()
@@ -358,8 +356,6 @@ class SettingsRepository(
     fun setShellDeviceEnabled(deviceId: String, enabled: Boolean, onResult: (Boolean) -> Unit) =
         persistShellDeviceEnabled(deviceId, enabled, onResult)
     fun removeShellDevice(deviceId: String) = scope.launch { settingsManager.shellDeviceStore.remove(deviceId) }
-    fun removeMcpServer(serverId: String) =
-        scope.launch { settingsManager.mcp.saveMcpServers(mcpServers.value.filter { it.id != serverId }) }
 
     fun setConversationSettings(convId: String, settings: ConversationSettings?) {
         persistConversationSettings(conversationSettingsState.set(convId, settings))
@@ -449,9 +445,6 @@ class SettingsRepository(
         persistShellDevice(device, creating = true, onResult, onError)
     fun updateShellDevice(device: ShellDeviceConfig, onResult: (Boolean) -> Unit = {}, onError: (Exception) -> Unit = { onResult(false) }) =
         persistShellDevice(device, creating = false, onResult, onError)
-    fun addMcpServer(server: McpServerConfig) =
-        scope.launch { settingsManager.mcp.saveMcpServers(mcpServers.value + server) }
-    fun updateMcpServer(server: McpServerConfig) = replaceMcpServer(server)
 
     // ── Derived lookups ─────────────────────────────────────────
     /** Resolves the currently-active cleartext API key for [provider], or `null`. */

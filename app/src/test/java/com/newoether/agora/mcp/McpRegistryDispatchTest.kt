@@ -2,7 +2,6 @@ package com.newoether.agora.mcp
 
 import android.content.Context
 import com.newoether.agora.data.McpServerConfig
-import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ToolImageAttachment
 import com.newoether.agora.tool.ToolImageStore
 import com.newoether.agora.util.DebugLog
@@ -357,15 +356,13 @@ class McpRegistryDispatchTest {
     fun `disabling global mcpToolsEnabled prevents connection and closes active runtimes`() = runTest {
         val configs = MutableStateFlow(listOf(server))
         val enabled = MutableStateFlow(false)
-        val settings = mockk<SettingsRepository>()
-        every { settings.mcpToolsEnabled } returns enabled
-        every { settings.mcpServers } returns configs
         val context = mockk<Context>()
         every { context.applicationContext } returns context
-        every { context.filesDir } returns File(System.getProperty("java.io.tmpdir"))
+        every { context.filesDir } returns File(checkNotNull(System.getProperty("java.io.tmpdir")))
         val registry = McpRegistry(
             context = context,
-            settings = settings,
+            toolsEnabled = enabled,
+            configuredServers = configs,
             scope = backgroundScope,
             workDispatcher = StandardTestDispatcher(testScheduler),
         )
@@ -392,15 +389,14 @@ class McpRegistryDispatchTest {
 
     private fun TestScope.connectedRegistry(): Pair<McpRegistry, MutableStateFlow<List<McpServerConfig>>> {
         val configs = MutableStateFlow(listOf(server))
-        val settings = mockk<SettingsRepository>()
-        every { settings.mcpToolsEnabled } returns MutableStateFlow(true)
-        every { settings.mcpServers } returns configs
+        val toolsEnabled = MutableStateFlow(true)
         val context = mockk<Context>()
         every { context.applicationContext } returns context
-        every { context.filesDir } returns File(System.getProperty("java.io.tmpdir"))
+        every { context.filesDir } returns File(checkNotNull(System.getProperty("java.io.tmpdir")))
         val registry = McpRegistry(
             context = context,
-            settings = settings,
+            toolsEnabled = toolsEnabled,
+            configuredServers = configs,
             scope = backgroundScope,
             workDispatcher = StandardTestDispatcher(testScheduler),
         )

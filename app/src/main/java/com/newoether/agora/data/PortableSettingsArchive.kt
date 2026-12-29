@@ -150,7 +150,7 @@ internal object PortableSettingsArchive {
         putEncoded("customProviders", sm.modelPreferenceStore.customProviders.first())
         putEncoded("providerList", sm.providerListStore.providerList.first())
         putEncoded("hiddenProviderModels", sm.providerListStore.hiddenProviderModels.first())
-        put("mcpToolsEnabled", JsonPrimitive(sm.mcpToolsEnabled.first()))
+        put("mcpToolsEnabled", JsonPrimitive(sm.mcp.mcpToolsEnabled.first()))
         putEncoded("mcpServers", sm.mcp.mcpServers.first().map(McpServerConfig::withoutSecrets))
 
         put("proxyEnabled", JsonPrimitive(sm.proxy.proxyEnabled.first()))
@@ -536,7 +536,7 @@ internal object PortableSettingsArchive {
             replace = replace,
         )
 
-        obj.boolean("mcpToolsEnabled")?.let { sm.saveMcpToolsEnabled(it) }
+        obj.boolean("mcpToolsEnabled")?.let { sm.mcp.saveMcpToolsEnabled(it) }
         val mcpElement = obj["mcpServers"]
         if (mcpElement != null || replace) {
             val decoded = mcpElement

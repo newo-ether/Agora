@@ -635,7 +635,7 @@ class GenerationRequestBuilder(
                 imageGenSize = settings.images.imageGenSize.state.value,
             ) else null,
             automationToolsEnabled = settings.automation.automationToolsEnabled.state.value,
-            mcpToolsEnabled = settings.mcpToolsEnabled.value,
+            mcpToolsEnabled = settings.mcp.enabled.state.value,
             disabledToolGroups = effectiveSettings.disabledToolGroups.orEmpty().toSet(),
             shell = ShellGrant(
                 shellEnabled = effectiveSettings.shellEnabled ?: settings.tools.shellEnabled.state.value,

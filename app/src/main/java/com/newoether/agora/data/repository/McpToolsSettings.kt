@@ -1,23 +1,46 @@
 package com.newoether.agora.data.repository
 
 import com.newoether.agora.data.DEFAULT_MCP_TOOLS_ENABLED
+import com.newoether.agora.data.McpPreferences
 import com.newoether.agora.data.McpServerConfig
-import com.newoether.agora.data.mcpToolsEnabled
-import com.newoether.agora.data.saveMcpToolsEnabled
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-/** Hot, eagerly published view of the global MCP tools switch. */
-internal fun SettingsRepository.mcpToolsEnabledFlow(): StateFlow<Boolean> =
-    publication.hot(settingsManager.mcpToolsEnabled, DEFAULT_MCP_TOOLS_ENABLED)
-
-/** Persists the global MCP tools switch. */
-fun SettingsRepository.setMcpToolsEnabled(enabled: Boolean) = scope.launch {
-    settingsManager.saveMcpToolsEnabled(enabled)
-}
-
-internal fun SettingsRepository.replaceMcpServer(server: McpServerConfig) = scope.launch {
-    settingsManager.mcp.saveMcpServers(
-        mcpServers.value.map { if (it.id == server.id) server else it },
+internal class McpSettings(
+    private val store: McpPreferences,
+    publication: SettingsFlowPublication,
+    private val scope: CoroutineScope,
+) {
+    val enabled = publication.editable(
+        store.mcpToolsEnabled, DEFAULT_MCP_TOOLS_ENABLED, store::saveMcpToolsEnabled,
     )
+    val servers = publication.hot(store.mcpServers, emptyList())
+    private val writes = Mutex()
+
+    fun save(original: McpServerConfig?, server: McpServerConfig) = submit {
+        if (original == null) store.add(server) else store.replace(original, server)
+    }
+
+    fun remove(server: McpServerConfig) = submit { store.remove(server) }
+
+    fun setEnabled(server: McpServerConfig, value: Boolean) = submit { store.setEnabled(server, value) }
+
+    // Accepted writes belong to the application. Only the result is observed by the open page.
+    private fun submit(edit: suspend () -> Boolean) = scope.async(start = CoroutineStart.UNDISPATCHED) {
+        ensureActive()
+        writes.withLock {
+            try {
+                edit()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
 }

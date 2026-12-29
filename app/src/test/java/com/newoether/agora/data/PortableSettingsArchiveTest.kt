@@ -50,11 +50,11 @@ class PortableSettingsArchiveTest {
             assertFalse(manager.automation.subagentToolsEnabled.first())
             assertFalse(manager.tools.accessSkills.first())
             assertFalse(manager.tools.accessSkillsModify.first())
-            assertFalse(manager.mcpToolsEnabled.first())
+            assertFalse(manager.mcp.mcpToolsEnabled.first())
             manager.tools.saveTodoEnabled(false)
             manager.automation.saveSubagentToolsEnabled(true)
             manager.tools.saveAccessSkills(true)
-            manager.saveMcpToolsEnabled(true)
+            manager.mcp.saveMcpToolsEnabled(true)
             manager.modelPreferenceStore.saveLocalLowContextModeEnabled(true)
             val conversationSettings = mapOf("conversation" to ConversationSettings(shellEnabled = false))
             manager.saveConversationSettingsMap(conversationSettings)
@@ -62,7 +62,7 @@ class PortableSettingsArchiveTest {
             assertFalse(reopened.tools.todoEnabled.first())
             assertTrue(reopened.automation.subagentToolsEnabled.first())
             assertTrue(reopened.tools.accessSkills.first())
-            assertTrue(reopened.mcpToolsEnabled.first())
+            assertTrue(reopened.mcp.mcpToolsEnabled.first())
             val windows = mapOf("OpenAI:gpt-4o" to 100_001)
             manager.modelPreferenceStore.saveModelContextWindows(windows, replace = true)
             assertEquals(windows, reopened.modelPreferenceStore.modelContextWindows.first())
@@ -83,13 +83,13 @@ class PortableSettingsArchiveTest {
             assertFalse(manager.tools.todoEnabled.first())
             assertTrue(manager.automation.subagentToolsEnabled.first())
             assertTrue(manager.tools.accessSkills.first())
-            assertTrue(manager.mcpToolsEnabled.first())
+            assertTrue(manager.mcp.mcpToolsEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(
                 JsonObject(mapOf("todoEnabled" to JsonPrimitive(true))), manager, false, false, null,
             ) { it }
             assertTrue(manager.tools.todoEnabled.first())
             assertTrue(manager.automation.subagentToolsEnabled.first())
-            assertTrue(manager.mcpToolsEnabled.first())
+            assertTrue(manager.mcp.mcpToolsEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(
                 JsonObject(mapOf(
                     "subagentToolsEnabled" to JsonPrimitive(false),
@@ -98,17 +98,17 @@ class PortableSettingsArchiveTest {
             ) { it }
             assertTrue(manager.tools.todoEnabled.first())
             assertFalse(manager.automation.subagentToolsEnabled.first())
-            assertFalse(manager.mcpToolsEnabled.first())
+            assertFalse(manager.mcp.mcpToolsEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(permissions, manager, false, false, null) { it }
             assertFalse(manager.tools.todoEnabled.first())
             assertTrue(manager.automation.subagentToolsEnabled.first())
             assertTrue(manager.tools.accessSkills.first())
-            assertTrue(manager.mcpToolsEnabled.first())
+            assertTrue(manager.mcp.mcpToolsEnabled.first())
             PortableSettingsArchive.restoreFromJsonObject(empty, manager, true, false, null) { it }
             assertTrue(manager.tools.todoEnabled.first())
             assertFalse(manager.automation.subagentToolsEnabled.first())
             assertFalse(manager.tools.accessSkills.first())
-            assertFalse(manager.mcpToolsEnabled.first())
+            assertFalse(manager.mcp.mcpToolsEnabled.first())
             assertTrue(manager.modelPreferenceStore.localLowContextModeEnabled.first())
             assertEquals(conversationSettings, manager.conversationSettings.first())
             PortableSettingsArchive.restoreFromJsonObject(permissions, manager, true, false, null) { it }
@@ -121,7 +121,7 @@ class PortableSettingsArchiveTest {
             assertFalse(restored.tools.todoEnabled.first())
             assertTrue(restored.automation.subagentToolsEnabled.first())
             assertTrue(restored.tools.accessSkills.first())
-            assertTrue(restored.mcpToolsEnabled.first())
+            assertTrue(restored.mcp.mcpToolsEnabled.first())
             assertTrue(restored.modelPreferenceStore.localLowContextModeEnabled.first())
             assertEquals(conversationSettings, restored.conversationSettings.first())
         } finally {

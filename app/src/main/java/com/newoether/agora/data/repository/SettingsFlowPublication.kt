@@ -80,13 +80,20 @@ internal fun <T> Flow<T>.publishSetting(
  */
 internal class EditableSetting<T>(
     val state: StateFlow<T>,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val save: suspend (T) -> Unit,
 ) {
+    private val writes = SettingWrites(scope)
+
+    fun set(value: T): Job = writes.enqueue { save(value) }
+}
+
+/** One queue per value or collection, so unrelated settings do not block each other. */
+internal class SettingWrites(private val scope: CoroutineScope) {
     private val writes = Mutex()
 
-    fun set(value: T): Job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+    fun enqueue(write: suspend () -> Unit): Job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
         ensureActive()
-        writes.withLock { save(value) }
+        writes.withLock { write() }
     }
 }

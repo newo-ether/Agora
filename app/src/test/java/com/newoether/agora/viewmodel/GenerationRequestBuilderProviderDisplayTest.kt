@@ -704,7 +704,7 @@ internal class RequestBuilderFixture(
         every { settings.webSearch.webSearchEnabled.state } returns MutableStateFlow(true)
         every { settings.phoneUse } returns MutableStateFlow(com.newoether.agora.phone.PhoneUseSettings())
         every { settings.tools.shellEnabled.state } returns MutableStateFlow(true)
-        every { settings.mcpToolsEnabled } returns MutableStateFlow(false)
+        every { settings.mcp.enabled.state } returns MutableStateFlow(false)
         every { settings.tools.askUserEnabled.state } returns MutableStateFlow(true)
         every { settings.tools.askUserTimeoutMinutes.state } returns MutableStateFlow(5)
         every { settings.tools.todoEnabled.state } returns MutableStateFlow(true)

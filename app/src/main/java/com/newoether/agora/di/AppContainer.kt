@@ -316,7 +316,7 @@ class AppContainer(
     }
 
     val mcpRegistry: McpRegistry by lazy {
-        McpRegistry(appContext, settingsRepository, appScope)
+        McpRegistry(appContext, settingsRepository.mcp.enabled.state, settingsRepository.mcp.servers, appScope)
     }
 
     val mcpToolProvider: McpToolProvider by lazy {

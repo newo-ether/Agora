@@ -18,6 +18,20 @@ internal class ImagesPreferences(private val store: DataStore<Preferences>) {
     suspend fun saveImageTranscriptionEnabledModels(models: Set<String>) =
         store.edit { it[IMAGE_TRANSCRIPTION_ENABLED_MODELS] = models }
 
+    suspend fun addTranscriptionModels(models: Set<String>) {
+        store.edit { prefs ->
+            val current = prefs[IMAGE_TRANSCRIPTION_ENABLED_MODELS].orEmpty()
+            prefs[IMAGE_TRANSCRIPTION_ENABLED_MODELS] = current + models
+        }
+    }
+
+    suspend fun removeTranscriptionModel(model: String) {
+        store.edit { prefs ->
+            val current = prefs[IMAGE_TRANSCRIPTION_ENABLED_MODELS].orEmpty()
+            prefs[IMAGE_TRANSCRIPTION_ENABLED_MODELS] = current - model
+        }
+    }
+
     val imageTranscriptionModel: Flow<String?> = store.data.map { it[IMAGE_TRANSCRIPTION_MODEL] }
 
     suspend fun saveImageTranscriptionModel(model: String?) {

@@ -2,7 +2,6 @@ package com.newoether.agora.mcp
 
 import android.content.Context
 import com.newoether.agora.data.McpServerConfig
-import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.tool.ToolImageStore
 import com.newoether.agora.util.DebugLog
 import io.mockk.Runs
@@ -247,13 +246,11 @@ class McpServerDirectoryTest {
     }
 
     private fun TestScope.registry(configs: MutableStateFlow<List<McpServerConfig>>): McpRegistry {
-        val settings = mockk<SettingsRepository>()
-        every { settings.mcpToolsEnabled } returns MutableStateFlow(true)
-        every { settings.mcpServers } returns configs
+        val toolsEnabled = MutableStateFlow(true)
         val context = mockk<Context>()
         every { context.applicationContext } returns context
-        every { context.filesDir } returns File(System.getProperty("java.io.tmpdir"))
-        return McpRegistry(context, settings, backgroundScope, StandardTestDispatcher(testScheduler))
+        every { context.filesDir } returns File(checkNotNull(System.getProperty("java.io.tmpdir")))
+        return McpRegistry(context, toolsEnabled, configs, backgroundScope, StandardTestDispatcher(testScheduler))
     }
 
     private fun parse(raw: String) = Json.parseToJsonElement(raw).jsonObject
