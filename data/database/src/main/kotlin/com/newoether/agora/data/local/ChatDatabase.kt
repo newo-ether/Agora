@@ -329,6 +329,7 @@ abstract class ChatDatabase : RoomDatabase() {
                     dbPath.path,
                     null,
                     SQLiteDatabase.OPEN_READONLY,
+                    { abortCorruptOpen() },
                 ).use { database -> database.version }
             }
         }
@@ -355,7 +356,8 @@ abstract class ChatDatabase : RoomDatabase() {
                 context.applicationContext,
                 ChatDatabase::class.java,
                 DB_NAME,
-            ).addMigrations(*ALL_MIGRATIONS.toTypedArray())
+            ).openHelperFactory(PreservingOpenHelperFactory)
+                .addMigrations(*ALL_MIGRATIONS.toTypedArray())
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         installAttachmentReferenceTriggers(db)
