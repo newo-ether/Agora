@@ -2,7 +2,10 @@ package com.newoether.agora.automation
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -73,5 +76,46 @@ class AutomationExecutionGateTest {
         var entered = false
         gate.withExecution { entered = true }
         assertTrue(entered)
+    }
+
+    @Test
+    fun cancelledExecutionDrainsEvenWhenItsReleaseMustWaitForTheMutex() =
+        cancelDuringContendedRelease(exclusive = false)
+
+    @Test
+    fun cancelledImportReopensAdmissionEvenWhenItsReleaseMustWaitForTheMutex() =
+        cancelDuringContendedRelease(exclusive = true)
+
+    private fun cancelDuringContendedRelease(exclusive: Boolean) = runTest {
+        val gate = AutomationExecutionGate()
+        // Normal bookkeeping holds this mutex only briefly. Force that exact interleaving
+        // without production hooks, sleeps, or scheduling assumptions about other threads.
+        val mutex = AutomationExecutionGate::class.java.getDeclaredField("mutex").let {
+            it.isAccessible = true
+            it.get(gate) as Mutex
+        }
+        val entered = CompletableDeferred<Unit>()
+        val owner = launch {
+            val hold: suspend () -> Unit = {
+                entered.complete(Unit)
+                awaitCancellation()
+            }
+            if (exclusive) gate.withExclusiveImport(block = hold) else gate.withExecution(hold)
+        }
+        entered.await()
+        mutex.withLock {
+            owner.cancel()
+            runCurrent()
+        }
+        owner.join()
+        val probe = launch {
+            if (exclusive) gate.withExecution { } else gate.withExclusiveImport { }
+        }
+        try {
+            runCurrent()
+            assertTrue("The next opposite operation must be admitted", probe.isCompleted)
+        } finally {
+            probe.cancel()
+        }
     }
 }

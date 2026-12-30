@@ -1,8 +1,13 @@
 package com.newoether.agora.automation
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Small coroutine read/write gate for Automation generation versus destructive bulk import.
@@ -19,26 +24,39 @@ class AutomationExecutionGate {
 
     suspend fun <T> withExecution(block: suspend () -> T): T {
         while (true) {
-            val waitForMaintenance = mutex.withLock {
-                if (maintenance) {
-                    maintenanceReleased
-                } else {
-                    if (activeExecutions == 0) idle = CompletableDeferred()
-                    activeExecutions += 1
-                    null
-                }
-            }
-            if (waitForMaintenance == null) break
-            waitForMaintenance.await()
+            val barrier = enterOrBarrier() ?: return runAdmitted(block)
+            barrier.await()
         }
+    }
 
+    /** A task owner waiting for import must release its task lock before awaiting the barrier. */
+    internal suspend fun <T : Any> tryWithExecution(
+        onMaintenance: (suspend () -> Unit) -> Unit,
+        block: suspend () -> T,
+    ): T? {
+        val barrier = enterOrBarrier() ?: return runAdmitted(block)
+        onMaintenance(barrier::await)
+        return null
+    }
+
+    private suspend fun enterOrBarrier(): Deferred<Unit>? = mutex.withLock {
+        if (maintenance) return@withLock maintenanceReleased
+        if (activeExecutions == 0) idle = CompletableDeferred()
+        activeExecutions += 1
+        null
+    }
+
+    private suspend fun <T> runAdmitted(block: suspend () -> T): T {
         return try {
+            currentCoroutineContext().ensureActive()
             block()
         } finally {
-            mutex.withLock {
-                activeExecutions -= 1
-                check(activeExecutions >= 0) { "Automation execution gate underflow" }
-                if (activeExecutions == 0) idle.complete(Unit)
+            withContext(NonCancellable) {
+                mutex.withLock {
+                    activeExecutions -= 1
+                    check(activeExecutions >= 0) { "Automation execution gate underflow" }
+                    if (activeExecutions == 0) idle.complete(Unit)
+                }
             }
         }
     }
@@ -76,9 +94,11 @@ class AutomationExecutionGate {
             return block()
         } finally {
             if (ownsMaintenance) {
-                mutex.withLock {
-                    maintenance = false
-                    maintenanceReleased.complete(Unit)
+                withContext(NonCancellable) {
+                    mutex.withLock {
+                        maintenance = false
+                        maintenanceReleased.complete(Unit)
+                    }
                 }
             }
         }
