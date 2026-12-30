@@ -148,6 +148,19 @@ Native and WebUI use the same resource-backed summary and ordinary JSON/image de
 
 ## Remote Native Tools
 
+Agora Desktop uses the same native resolver, localized title, summary and detail
+as local chat. Only a revision-bound deferred Agora Desktop preview may use
+Filo's optional JSON metadata in place of omitted arrays. Read the relevant
+field in `_previewArraySizes` and, for an answer set, `_previewAnsweredCount`.
+Prefer real arrays. Never infer a total from a clipped array prefix, a generic
+count or a total across pages. Fall back to the existing no-count wording for
+older previews. Missing file content in a preview does not establish an empty
+read. Preserve the owner's explicit empty, failed, stopped and active states.
+For a completed deferred call the first sheet frame uses the same summary
+while loading, without showing a false empty body or the internal preview
+metadata. The full revision replaces these hints when opened. Ordinary
+results, other sources and stored messages ignore these metadata keys.
+
 Remote tool payloads keep their native name, arguments, results and running state. A transient
 Remote hint admits a pure, read-only format mapper at the shared detail boundary. Complete supported
 Bash/shell/PowerShell, Read/Write/Edit/MultiEdit, Codex fileChange/apply_patch, Glob/LS/Grep and structured web

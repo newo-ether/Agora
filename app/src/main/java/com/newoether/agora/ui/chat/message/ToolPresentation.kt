@@ -3,6 +3,7 @@ package com.newoether.agora.ui.chat.message
 import com.newoether.agora.api.util.MALFORMED_TOOL_CALL_NAME
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.ToolExecutionStates
+import com.newoether.agora.remote.RemoteSource
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -14,7 +15,10 @@ import kotlinx.serialization.json.intOrNull
 
 /** Only Agora's own remote session carries the same built-in tool schema as local chat. */
 internal val MessageSegment.usesNativeToolPresentation: Boolean
-    get() = remoteToolSource == null || remoteToolSource == com.newoether.agora.remote.RemoteSource.AGORA.id
+    get() = remoteToolSource == null || remoteToolSource == RemoteSource.AGORA.id
+
+internal val MessageSegment.isDeferredAgoraTool: Boolean
+    get() = remoteToolSource == RemoteSource.AGORA.id && remoteDetailRevision != null
 
 internal enum class ToolKind {
     MEMORY_LIST,
@@ -212,8 +216,11 @@ internal object ToolPresentationResolver {
         val background = resultEnvelope.boolean("background") == true ||
             jobState in setOf("running", "stopping", "settling") &&
             (resultObject.string("job_id") ?: resultEnvelope.string("job_id")) != null
-        val count = semanticCount(kind, resultObject)
-            ?: tolerantSemanticCount(kind, segment.toolStructuredResult ?: segment.toolResult)
+        // Only revision-bound native previews omit large results. A prefix is not a page count.
+        val deferred = segment.isDeferredAgoraTool
+        val sizes = if (deferred) resultObject?.get("_previewArraySizes") as? JsonObject else null
+        val count = semanticCount(kind, resultObject, sizes)
+            ?: (if (deferred) null else tolerantSemanticCount(kind, segment.toolStructuredResult ?: segment.toolResult))
             ?: if (kind == ToolKind.MEMORY_READ || kind == ToolKind.SKILL_READ) {
                 selectedReadNames(kind, args)?.size ?: streamingHints.count
             } else null
@@ -234,9 +241,11 @@ internal object ToolPresentationResolver {
             !validFileTransferReceipt(resultObject)
         val failed = !declaredEmpty && (failureCode != null || failedFlag || wireFailure ||
             kind == ToolKind.FILE_TRANSFER && (fileTransferFailed(resultObject) || invalidTransferReceipt))
+        // Desktop resolves empty reads before the gateway drops the content from the preview.
         val semanticEmpty = !failed && isSemanticEmpty(
             kind = kind,
             rawResult = segment.toolResult.orEmpty(),
+            deferred = deferred,
             result = resultObject,
             value = resultElement,
             count = count,
@@ -320,7 +329,7 @@ internal object ToolPresentationResolver {
                     resultObject.string("delivery") == "queued" -> "queued"
                     resultObject.boolean("answered") == true -> "answered"
                     resultObject.boolean("answered") == false -> "skipped"
-                    resultObject.array("answers") != null -> "answers"
+                    resultObject.array("answers") != null || sizes.previewCount("answers") != null -> "answers"
                     else -> null
                 }
                 ToolKind.FILE_TRANSFER -> if (invalidTransferReceipt && !fileTransferFailed(resultObject)) "invalid_receipt"
@@ -331,8 +340,11 @@ internal object ToolPresentationResolver {
             transferBytes = if (kind == ToolKind.FILE_TRANSFER && validFileTransferReceipt(resultObject)) {
                 resultObject?.get("bytes")?.let { (it as? JsonPrimitive)?.contentOrNull?.toLongOrNull() }
             } else null,
-            answeredCount = if (kind == ToolKind.ASK_USER) resultObject.array("answers")?.count {
-                (it as? JsonObject).boolean("answered") == true
+            answeredCount = if (kind == ToolKind.ASK_USER) {
+                resultObject.array("answers")?.count { (it as? JsonObject).boolean("answered") == true }
+                    ?: sizes.previewCount("answers")?.let { total ->
+                        resultObject.previewCount("_previewAnsweredCount")?.takeIf { it <= total }
+                    }
             } else null,
         )
     }
@@ -419,23 +431,26 @@ internal object ToolPresentationResolver {
         return runCatching { json.parseToJsonElement(value) }.getOrNull()
     }
 
-    private fun semanticCount(kind: ToolKind, result: JsonObject?): Int? = when (kind) {
-        ToolKind.MCP_LIST -> result.int("returned") ?: result.arraySize("servers")
-        ToolKind.MCP_SEARCH -> result.int("returned") ?: result.arraySize("tools")
-        ToolKind.MEMORY_LIST,
-        ToolKind.SKILL_LIST -> result.arraySize("files")
-        ToolKind.WEB_SEARCH -> result.arraySize("results")
-        ToolKind.CONVERSATION_SEARCH -> result.arraySize("results")
-        ToolKind.CONVERSATION_LIST -> result.arraySize("conversations")
-        ToolKind.CONVERSATION_READ -> result.arraySize("messages")
-        ToolKind.SHELL_LIST -> result.arraySize("devices")
-        ToolKind.SHELL_JOB_LIST -> result.arraySize("jobs")
-        ToolKind.FILE_GLOB -> result.arraySize("files")
-        ToolKind.FILE_GREP -> result.arraySize("matches")
-        ToolKind.TASK_LIST -> result.arraySize("tasks")
-        ToolKind.ASK_USER -> result.arraySize("answers") ?: result.int("questions")
-            ?: result.boolean("answered")?.let { 1 }
-        else -> null
+    private fun semanticCount(kind: ToolKind, result: JsonObject?, sizes: JsonObject?): Int? {
+        fun size(key: String) = result.array(key)?.size ?: sizes.previewCount(key)
+        return when (kind) {
+            ToolKind.MCP_LIST -> result.int("returned") ?: size("servers")
+            ToolKind.MCP_SEARCH -> result.int("returned") ?: size("tools")
+            ToolKind.MEMORY_LIST,
+            ToolKind.SKILL_LIST -> size("files")
+            ToolKind.WEB_SEARCH -> size("results")
+            ToolKind.CONVERSATION_SEARCH -> size("results")
+            ToolKind.CONVERSATION_LIST -> size("conversations")
+            ToolKind.CONVERSATION_READ -> size("messages")
+            ToolKind.SHELL_LIST -> size("devices")
+            ToolKind.SHELL_JOB_LIST -> size("jobs")
+            ToolKind.FILE_GLOB -> size("files")
+            ToolKind.FILE_GREP -> size("matches")
+            ToolKind.TASK_LIST -> size("tasks")
+            ToolKind.ASK_USER -> size("answers") ?: result.int("questions")
+                ?: result.boolean("answered")?.let { 1 }
+            else -> null
+        }
     }
 
     private fun tolerantSemanticCount(kind: ToolKind, rawResult: String?): Int? = when (kind) {
@@ -455,18 +470,19 @@ internal object ToolPresentationResolver {
     private fun isSemanticEmpty(
         kind: ToolKind,
         rawResult: String,
+        deferred: Boolean,
         result: JsonObject?,
         value: JsonElement?,
         count: Int?,
         errorCode: String?,
     ): Boolean {
-        if (rawResult.isEmpty()) return true
+        if (!deferred && rawResult.isEmpty()) return true
         if (count != null && count == 0) return true
         if (errorCode == "no_results") return true
         return when (kind) {
             ToolKind.TODO_READ, ToolKind.SUBAGENT_LIST -> (value as? JsonArray)?.isEmpty() == true
             ToolKind.SUBAGENT_WAIT -> result.array("results")?.isEmpty() == true
-            ToolKind.FILE_READ -> result.string("content").isNullOrEmpty()
+            ToolKind.FILE_READ -> result.string("content")?.isEmpty() ?: !deferred
             else -> false
         }
     }
@@ -539,8 +555,8 @@ internal object ToolPresentationResolver {
     private fun JsonObject?.array(key: String): JsonArray? =
         this?.get(key) as? JsonArray
 
-    private fun JsonObject?.arraySize(key: String): Int? =
-        (this?.get(key) as? JsonArray)?.size
+    private fun JsonObject?.previewCount(key: String): Int? =
+        (this?.get(key) as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { it >= 0 }
 
     private fun JsonElement.primitiveContent(): String? =
         (this as? JsonPrimitive)?.contentOrNull

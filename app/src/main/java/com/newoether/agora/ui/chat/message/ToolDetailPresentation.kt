@@ -81,7 +81,11 @@ internal data class ToolDetailSearchResult(
 internal fun Resources.toolDetailPresentation(segment: MessageSegment): ToolDetailPresentation {
     if (!segment.usesNativeToolPresentation) return remoteToolDetailPresentation(segment)
     val presentation = ToolPresentationResolver.resolve(segment)
-    val body = toolDetailBody(presentation)
+    // The first deferred frame has no file body or result rows yet. Render the same
+    // summary as the timeline instead of showing an empty file or the gateway hints.
+    val body = if (segment.isDeferredAgoraTool && presentation.state == ToolPresentationState.COMPLETED) {
+        ToolDetailBody.Muted(toolSummary(presentation))
+    } else toolDetailBody(presentation)
     val codeSource = codeArgumentSource(presentation)
     val code = codeSource?.let { codeArgument(presentation.kind, it) }
     val arguments = if (code != null) {

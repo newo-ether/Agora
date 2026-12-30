@@ -8,6 +8,8 @@ import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.ThinkingSegmentDisplayModes
 import com.newoether.agora.model.ToolCallDisplayModes
 import com.newoether.agora.ui.chat.message.ToolDetailBody
+import com.newoether.agora.ui.chat.message.ToolPresentationResolver
+import com.newoether.agora.ui.chat.message.ToolPresentationState
 import com.newoether.agora.ui.chat.message.assistantContentPresentation
 import com.newoether.agora.ui.chat.message.toolDetailPresentation
 import com.newoether.agora.ui.chat.message.toolDisplayName
@@ -40,12 +42,10 @@ class RemoteAgoraPresentationTest {
         assertEquals(resources.toolDetailPresentation(local), resources.toolDetailPresentation(segment))
     }
 
-    @Test fun stoppedAfterTwoSuccessfulCallsSurvivesTheActualPayloadCache() = runTest {
-        val records = listOf(record.copy(activity = shell), record.copy(id = "second", activity = shell, generationStatus = "stopped"))
+    private suspend fun hydrate(records: List<RemoteMessage>): ChatMessage {
         val page = bodyPage(records, null, emptyList(), stale)
         val groups = projectRemoteTopology(admitRemotePage(emptyList(), page), stale)
         val group = groups.single()
-        assertEquals(MessageStatus.STOPPED, group.stub.status)
         val adapter = RemoteAdapter(agora, "agora", "desktop", "connected")
         val device = RemoteDevice("device", "test", "localhost", adapters = listOf(adapter), multiAdapter = true)
         val state = MutableStateFlow(RemoteState(deviceId = "device", devices = listOf(device),
@@ -54,6 +54,13 @@ class RemoteAgoraPresentationTest {
         val hydration = RemoteMessageHydration(state, { _, _ -> error("cached") }, { throw it })
         hydration.accept(owner, page, groups)
         val message = requireNotNull(hydration.cachedMessage(owner, group))
+        assertEquals(group.stub.status, message.status)
+        return message
+    }
+
+    @Test fun stoppedAfterTwoSuccessfulCallsSurvivesTheActualPayloadCache() = runTest {
+        val records = listOf(record.copy(activity = shell), record.copy(id = "second", activity = shell, generationStatus = "stopped"))
+        val message = hydrate(records)
         assertEquals(MessageStatus.STOPPED, message.status)
         val parts = message.segments.orEmpty()
         assertEquals(2, parts.size)
@@ -118,6 +125,59 @@ class RemoteAgoraPresentationTest {
             assertEquals(preview.remoteSegmentId, full.remoteSegmentId)
             assertEquals("filo", projectRemoteMessages(listOf(row)).single().segments.orEmpty().single().remoteToolSource)
         }
+    }
+
+    private suspend fun preview(activity: RemoteActivity): MessageSegment =
+        hydrate(listOf(record.copy(activity = activity.copy(deferred = true)))).segments.orEmpty().single()
+            .also { assertNotNull(it.remoteDetailRevision) }
+
+    @Test fun deferredReadDoesNotInventAnEmptyResultOrOverrideTheNativeState() = runTest {
+        val brief = Json.decodeFromString<RemoteActivity>(
+            """{"type":"tool","toolName":"file_read","arguments":"{\"path\":\"report.md\"}","result":"{\"path\":\"report.md\"}","state":"succeeded","deferred":true}""")
+        val local = MessageSegment("tool", toolName = brief.toolName, toolArgs = brief.arguments,
+            toolState = brief.state, toolResult = """{"path":"report.md","content":"${"x".repeat(5000)}"}""")
+        val read = preview(brief)
+        assertEquals(resources.toolSummary(local), resources.toolSummary(read))
+        assertEquals(ToolDetailBody.Muted(resources.toolSummary(local)), resources.toolDetailPresentation(read).body)
+        for ((activity, expected) in listOf(
+            brief.copy(displayState = "empty") to ToolPresentationState.EMPTY,
+            brief.copy(state = "failed") to ToolPresentationState.FAILED,
+            brief.copy(state = "stopped") to ToolPresentationState.STOPPED,
+            brief.copy(state = "running") to ToolPresentationState.RUNNING,
+        )) assertEquals(expected, ToolPresentationResolver.resolve(preview(activity)).state)
+    }
+
+    @Test fun deferredSummariesUseTheSameCountAndWordingAsFullLocalResults() = runTest {
+        for ((name, key) in listOf("web_search" to "results", "conversation_search" to "results",
+            "file_grep" to "matches", "file_glob" to "files", "ask_user" to "answers")) {
+            val brief = RemoteActivity("tool", name, """{"query":"needle","pattern":"needle"}""", "model text",
+                "succeeded", structuredResult = """{"_previewArraySizes":{"$key":2},"_previewAnsweredCount":1,"total":42}""")
+            val full = """{"$key":[{"answered":true},{"answered":false}]}"""
+            val local = MessageSegment("tool", toolName = name, toolArgs = brief.arguments, toolState = brief.state,
+                toolResult = brief.result, toolStructuredResult = full)
+            val projected = preview(brief)
+            assertEquals(name, resources.toolSummary(local), resources.toolSummary(projected))
+            assertEquals(2, ToolPresentationResolver.resolve(projected).count)
+            assertEquals(ToolDetailBody.Muted(resources.toolSummary(local)), resources.toolDetailPresentation(projected).body)
+            val detail = projected.withRemoteToolContent(brief.copy(structuredResult = full)).copy(remoteDetailRevision = null)
+            assertNative(detail, local)
+        }
+    }
+
+    @Test fun previewHintsStayScopedAndDoNotTurnAnArrayPrefixIntoATotal() = runTest {
+        val search = RemoteActivity("tool", "conversation_search", "{}", """{"results":[{"id":"partial…""", "succeeded")
+        assertNull(ToolPresentationResolver.resolve(preview(search)).count)
+        fun sizes(value: String) = """{"_previewArraySizes":{"results":$value}}"""
+        for (bad in listOf("-1", "1.5", "null", "\"10\"")) {
+            assertNull(ToolPresentationResolver.resolve(preview(search.copy(result = sizes(bad)))).count)
+        }
+        val hinted = preview(search.copy(result = sizes("7")))
+        assertEquals(7, ToolPresentationResolver.resolve(hinted).count)
+        assertNull(ToolPresentationResolver.resolve(hinted.copy(remoteDetailRevision = null)).count)
+        assertNull(ToolPresentationResolver.resolve(hinted.copy(remoteToolSource = "filo")).count)
+        assertNull(ToolPresentationResolver.resolve(hinted.copy(remoteToolSource = null)).count)
+        val full = hinted.copy(toolResult = """{"results":[{}],"_previewArraySizes":{"results":7}}""")
+        assertEquals(1, ToolPresentationResolver.resolve(full).count)
     }
 
     @Test fun legacyShellHeaderIsParsedWithoutTreatingOutputAsAnotherStatus() {
