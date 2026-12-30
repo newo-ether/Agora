@@ -35,7 +35,7 @@ const menuItems = tree => nodes(tree).filter(node => node.props.role === "menuit
 // Execute production components and the bundled HTM parser. Browser geometry effects stay outside
 // these render/command tests; only the small dialog effects are mounted when requested.
 function harness(name, { state = chatState(), effects = false } = {}) {
-  const hooks = [], pending = [], commands = [], focuses = [];
+  const hooks = [], pending = [], commands = [], focuses = [], inspections = [];
   let cursor = 0, props, tree, dirty, currentState = state, actionId = 20;
   function effect(callback, deps) {
     const at = cursor++, previous = hooks[at];
@@ -68,6 +68,10 @@ function harness(name, { state = chatState(), effects = false } = {}) {
     CircularProgress() {}, MessageList() {}, Composer() {}, attachScrollbar() {},
     postJson: async () => { commands.push({ type: "logout" }); },
     sync: {
+      chatSync(conversationId, value = "inspect", offer) {
+        if (value === "inspect") { inspections.push(conversationId); return inspections.length; }
+        commands.push({ type: "conversation_sync", conversationId, value, requestId: offer.requestId });
+      },
       interactionTarget: () => currentState.connected && currentState.connectionId ? {
         connectionId: currentState.connectionId, seq: currentState.composer.seq,
         conversationId: currentState.openId,
@@ -95,7 +99,7 @@ function harness(name, { state = chatState(), effects = false } = {}) {
       editorCommand: (type, changes, target) => commands.push({ type, ...changes, ...target }),
     },
   });
-  for (const file of ["icons.js", "i18n.js", "menu.js", "shell-drawer.js", "shell-topbar.js",
+  for (const file of ["icons.js", "i18n.js", "conversation-commands.js", "menu.js", "shell-drawer.js", "shell-topbar.js",
     "shell-dialogs.js", "message-actions.js", "shell.js"]) {
     vm.runInContext(prepare(source(file)), context, { filename: file });
   }
@@ -116,7 +120,7 @@ function harness(name, { state = chatState(), effects = false } = {}) {
     throw new Error(`${name} did not settle`);
   };
   return {
-    render, commands, focuses,
+    render, commands, focuses, inspections,
     get tree() { return tree; },
     get state() { return currentState; },
     stateTo(value) { currentState = value; },
@@ -447,4 +451,83 @@ test("Sign Out remains the final default action and uses the existing sign-out o
   assert.equal(signedOut, 1);
   assert.deepEqual(f.commands, [{ type: "logout" }]);
   assert.equal(menu.conversationActionsEnabled, true);
+});
+
+const syncOffer = (patch = {}) => ({
+  conversationId: "parent", shared: true, paused: false, device: "Desktop · test", available: true,
+  inspectionId: 1, requestId: "one-use", status: "blocked", canRetry: true, ...patch,
+});
+
+test("existing root chat checks on menu open and permits revocation even when paused", () => {
+  const s = shell(chatState({ openId: "parent", parentConversationId: null }));
+  const top = topBar(s), popup = harness("MoreMenu");
+  assert.deepEqual(top.inspections, []);
+  popup.render(openMenu(top));
+  assert.deepEqual(top.inspections, ["parent"]);
+  function toggle(chatSync) {
+    updateTopBar(top, s, { ...s.state, chatSync });
+    const tree = popup.render(top.component("MoreMenu").props);
+    return nodes(tree).find(node => node.props.role === "menuitemcheckbox");
+  }
+  assert.equal(toggle(null), undefined);
+  assert.equal(toggle(syncOffer({ inspectionId: 7 })), undefined);
+  assert.equal(toggle(syncOffer({ conversationId: "other" })), undefined);
+  const blocked = toggle(syncOffer({ paused: true, shared: false }));
+  assert.equal(blocked.props.disabled, true);
+  assert.equal(blocked.props["aria-checked"], false);
+  const enabled = toggle(syncOffer({ paused: true }));
+  assert.equal(enabled.props.disabled, false);
+  assert.equal(enabled.props["aria-checked"], true);
+  assert.ok(text(enabled).includes("Desktop · test"));
+  enabled.props.onClick();
+  assert.deepEqual(top.commands, [{ type: "conversation_sync", conversationId: "parent", value: "stop", requestId: "one-use" }]);
+  assert.equal(toggle(syncOffer({ pending: true })).props.disabled, true);
+  const stopped = toggle(syncOffer({ shared: false, requestId: "fresh" }));
+  stopped.props.onClick();
+  assert.equal(top.commands.at(-1).value, "start");
+  assert.equal(top.commands.at(-1).requestId, "fresh");
+  top.component("MoreMenu").props.onClose();
+  stopped.props.onClick();
+  assert.equal(top.commands.length, 2);
+  const child = topBar(shell());
+  openMenu(child);
+  assert.deepEqual(child.inspections, []);
+});
+
+test("drawer actions and sync details keep the row target, use authoritative status and gate retry", () => {
+  const s = shell(), drawer = harness("DrawerContent"), popup = harness("MoreMenu");
+  function show(chatSync) {
+    s.stateTo({ ...s.state, chatSync }); s.render();
+    drawer.render({ ...s.component("DrawerContent").props, drawerVisible: true });
+  }
+  show(null);
+  const row = drawer.component("ConversationRow"), anchor = {};
+  row.props.onMenu(row.props.conversation, anchor);
+  assert.deepEqual(drawer.inspections, ["parent"]);
+  function actions(offer) {
+    show(offer);
+    return menuItems(popup.render(drawer.component("MoreMenu").props));
+  }
+  const start = actions(syncOffer({ shared: false }));
+  assert.ok(start.some(item => text(item).startsWith("Sync Chat")));
+  assert.ok(!start.some(item => text(item) === "Sync Details"));
+  const ready = actions(syncOffer({ lastConfirmed: 1234567890000 }));
+  assert.ok(ready.some(item => text(item).startsWith("Stop Syncing")));
+  ready.find(item => text(item) === "Sync Details").props.onClick();
+  s.render();
+  const props = s.component("ChatSyncDetailsDialog").props, details = harness("ChatSyncDetailsDialog");
+  assert.equal(props.request.anchor, anchor);
+  assert.equal(props.request.conversationId, "parent");
+  assert.equal(s.state.openId, "child");
+  const tree = details.render(props);
+  assert.ok(text(tree).includes("Sync blocked"));
+  assert.ok(text(tree).includes("Last confirmed: "));
+  details.find(node => text(node) === "Retry").props.onClick();
+  assert.deepEqual(details.commands, [{ type: "conversation_sync", conversationId: "parent", value: "retry", requestId: "one-use" }]);
+  for (const chatSync of [syncOffer({ paused: true }), syncOffer({ canRetry: false }), syncOffer({ inspectionId: 2 }), null]) {
+    const current = details.render({ ...props, chatSync });
+    assert.ok(!text(current).includes("Retry"));
+    if (chatSync?.paused) assert.ok(text(current).includes("Sync paused"));
+    if (!chatSync || chatSync.inspectionId === 2) assert.ok(!text(current).includes("Desktop · test"));
+  }
 });

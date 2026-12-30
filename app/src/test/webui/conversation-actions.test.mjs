@@ -12,7 +12,8 @@ function fixture() {
     setTimeout: () => 0, clearTimeout() {},
     WebSocket: class { static OPEN = 1; },
   });
-  const source = fs.readFileSync(new URL("../../main/assets/webui/sync.js", import.meta.url), "utf8");
+  const source = ["conversation-commands.js", "sync.js"].map(file =>
+    fs.readFileSync(new URL(`../../main/assets/webui/${file}`, import.meta.url), "utf8")).join("\n");
   vm.runInContext(source.replace(/^import .*;\r?\n/gm, "").replace(/export /g, ""), context);
   context.transport = { readyState: 1, send: text => sent.push(JSON.parse(text)) };
   vm.runInContext('socket = transport; update({ connected: true, openId: "running", openStatus: "ready", conversations: [{ id: "running", generating: true }], generating: true })', context);
@@ -161,4 +162,71 @@ test("child delete parent-return cannot overwrite a newer explicit conversation 
     if (destination !== null) assert.equal(f.evaluate("state.path[0].id"), "newer-message");
     assert.deepEqual(f.sent.map(command => command.type), ["conversation_delete", "open"]);
   }
+});
+
+function chatSyncFixture() {
+  const f = fixture();
+  f.evaluate('update({connectionId: "here"}); t.chatSyncFailed = "failed";');
+  const reply = (patch = {}, command = f.sent.at(-1)) => f.evaluate(`receive(${JSON.stringify({
+    ...command, success: true, available: true, requestId: "proof", device: "test", shared: false,
+    paused: false, canRetry: false, ...patch,
+  })}, 0)`);
+  return { ...f, reply };
+}
+
+test("inspection tracks socket, sequence, menu owner and ticket without changing the open chat", () => {
+  const { evaluate, sent, reply } = chatSyncFixture();
+  evaluate('sync.chatSync("old"); sync.chatSync("row")');
+  assert.deepEqual(sent.map(c => c.value), ["inspect", "inspect"]);
+  assert.equal(sent[1].requestId, undefined);
+  reply({}, sent[0]);
+  for (const patch of [{ connectionId: "there" }, { seq: 9 }, { actionId: 8 }, { conversationId: "running" }]) reply(patch);
+  assert.equal(evaluate("state.chatSync.pending"), true);
+  reply();
+  evaluate("const offer = state.chatSync");
+  assert.equal(evaluate('sync.chatSync("running", "start", offer)'), null);
+  assert.equal(evaluate('sync.chatSync("row", "start", {...offer})'), null);
+  assert.equal(evaluate('sync.chatSync("row", "stop", offer)'), null);
+  assert.equal(evaluate('sync.chatSync("row", "start", offer)'), sent[1].actionId);
+  assert.equal(evaluate('sync.chatSync("row", "start", offer)'), null);
+  assert.equal(evaluate('sync.chatSync("other")'), null);
+  assert.equal(sent.length, 3);
+  assert.equal(sent[2].requestId, "proof");
+  reply({ shared: true, paused: true, requestId: "next" });
+  assert.equal(evaluate('sync.chatSync("row", "retry", state.chatSync)'), null);
+  assert.equal(evaluate('sync.chatSync("row", "stop", state.chatSync)'), sent[1].actionId);
+  assert.equal(sent[3].requestId, "next");
+  reply({ success: false, available: false });
+  assert.equal(evaluate("state.chatSync"), null);
+  assert.equal(evaluate("state.snackbar.message"), "failed");
+  assert.equal(evaluate("state.openId"), "running");
+  assert.equal(evaluate("state.pendingAction"), 0);
+});
+
+test("no mutation survives unavailable, paused, disconnect, reconnect or navigation", () => {
+  const { evaluate, sent, reply } = chatSyncFixture();
+  evaluate('sync.chatSync("row")');
+  reply({ available: false });
+  assert.equal(evaluate("state.chatSync"), null);
+  assert.equal(evaluate("state.snackbar"), null);
+  evaluate('sync.chatSync("row")');
+  reply({ paused: true });
+  assert.equal(evaluate('sync.chatSync("row", "start", state.chatSync)'), null);
+  evaluate('sync.chatSync("row")');
+  reply({ shared: true });
+  assert.equal(evaluate('sync.chatSync("row", "retry", state.chatSync)'), null);
+  evaluate('sync.chatSync("row")');
+  reply({ shared: true, canRetry: true });
+  evaluate('const saved = state.chatSync; update({connected:false})');
+  assert.equal(evaluate('sync.chatSync("row", "retry", saved)'), null);
+  evaluate('update({connected:true}); receive({type:"connection",connectionId:"replacement"}, 0)');
+  assert.equal(evaluate('sync.chatSync("row", "retry", saved)'), null);
+  assert.equal(evaluate("state.chatSync"), null);
+  evaluate('sync.chatSync("row")');
+  reply({ shared: true, canRetry: true });
+  evaluate('sync.chatSync("row", "retry", state.chatSync)');
+  assert.equal(sent.at(-1).value, "retry");
+  evaluate('openSeq++; select("other")');
+  reply({ shared: true });
+  assert.equal(evaluate("state.chatSync"), null);
 });

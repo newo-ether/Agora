@@ -3,6 +3,7 @@ import { html, useDialog } from "./html.js";
 import { CircularProgress } from "./material/progress.js";
 import { t } from "./i18n.js";
 import { sync } from "./sync.js";
+import { menuSyncOffer } from "./conversation-commands.js";
 
 
 /**
@@ -120,4 +121,26 @@ export function ConversationDeleteDialog({ device, loading, pending, failed, com
           ${pending || loading ? html`<${CircularProgress} size=${20} stroke=${3} label=${t.loading} />` : failed ? t.retry : device ? t.moveToTrash : t.delete}
         </button></footer>
     </section></dialog>`;
+}
+
+export function ChatSyncDetailsDialog({ request, chatSync, onClose }) {
+  const dialog = useRef(null);
+  const close = useDialog(dialog, onClose, useRef(request.anchor));
+  const offer = menuSyncOffer(chatSync, request);
+  const confirmed = Number.isSafeInteger(offer?.lastConfirmed) && offer.lastConfirmed > 0
+    ? new Date(offer.lastConfirmed).toLocaleString() : null;
+  const status = offer?.paused ? "paused" : offer?.status;
+  return html`<dialog ref=${dialog} class="attachment-editor page-dialog" aria-label=${t.syncDetails}
+    onCancel=${event => { event.preventDefault(); close(); }}
+    onClick=${event => { if (event.target === dialog.current) close(); }} onKeyDown=${event => event.stopPropagation()}>
+    <section><h2>${t.syncDetails}</h2>
+      ${offer?.shared ? html`<p>${offer.device}</p>
+        <p role="status">${t.syncStatus[status] || t.syncStatus.pending}</p>
+        ${confirmed && html`<p>${t.syncConfirmed(confirmed)}</p>`}` : html`<p role="alert">${t.chatSyncFailed}</p>`}
+      <footer><button type="button" onClick=${close}>${t.close}</button>
+        ${offer?.shared && offer.canRetry && !offer.paused && html`<button type="button" disabled=${offer.pending}
+          onClick=${() => sync.chatSync(request.conversationId, "retry", offer)}>${t.retry}</button>`}
+      </footer>
+    </section>
+  </dialog>`;
 }

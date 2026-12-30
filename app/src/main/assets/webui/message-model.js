@@ -1,4 +1,5 @@
 // Assistant presentation consumes the server's timeline, grouped cards and activity decisions.
+import { TraceRows } from "./trace-rows.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-hooks.mjs";
 import { html } from "./html.js";
 import { CircularProgress } from "./material/progress.js";
@@ -205,10 +206,11 @@ function InfoGroup({ group, messageId, display, expansion, expansionController, 
       const canvas = document.createElement("canvas");
       const context = canvas.getContext("2d");
       context.font = getComputedStyle(text).font;
-      setWidths({
+      const expanded = parent.clientWidth;
+      const collapsed = Math.min(expanded, Math.ceil(context.measureText(text.textContent).width) + 78);
+      setWidths(old => old?.expanded === expanded && old.collapsed === collapsed ? old : {
         // collapsedHeaderWidth: 12 + 18 + 8 + title + 4 + 18 + 12 + THINKING_COLLAPSED_WIDTH_ALLOWANCE_DP (6).
-        collapsed: Math.min(parent.clientWidth, Math.ceil(context.measureText(text.textContent).width) + 78),
-        expanded: parent.clientWidth,
+        collapsed, expanded,
       });
     };
     measure();
@@ -273,6 +275,8 @@ function InfoGroup({ group, messageId, display, expansion, expansionController, 
     if (reduced || widths == null || widths.collapsed === widths.expanded) setRetainExpandedLayout(false);
   }, [targetExpanded, widths]);
   const layoutExpanded = targetExpanded || retainExpandedLayout;
+  // A per-glyph highlight invalidates styles across the entire document.
+  const simplePreview = !!display?.reduceMotion || group.items.length >= 96;
   const settleWidth = (event) => {
     if (event.target === surface.current && event.propertyName === "width" && !targetExpanded) {
       setRetainExpandedLayout(false);
@@ -293,13 +297,16 @@ function InfoGroup({ group, messageId, display, expansion, expansionController, 
         </button>
         <div class="info-group-reveal" inert=${!targetExpanded}>
           <div class="info-group-items">
-            ${group.items.map((item) => html`<${SegmentAppearance} key=${item.detailIndex}
+            ${layoutExpanded && html`<${TraceRows} items=${group.items} messageId=${messageId}
+              appearances=${appearances} streaming=${streaming} reduceMotion=${simplePreview}
+              onSelect=${index => onOpenDetail(messageId, group.key, index)}
+              row=${(item, select) => html`<${SegmentAppearance} key=${item.detailIndex}
               appearanceKey=${`${messageId}:segment:${item.detailIndex}:${item.type}`}
               appearances=${appearances} streaming=${streaming} opaque=${item.type === "tool"}>
-              <${InfoItem} item=${item} compact reduceMotion=${!!display?.reduceMotion}
+              <${InfoItem} item=${item} compact reduceMotion=${simplePreview}
                 onClick=${canOpenSheetItem(item)
-                  ? () => onOpenDetail(messageId, group.key, item.detailIndex) : undefined} />
-            </${SegmentAppearance}>`)}
+                  ? () => select(item.detailIndex) : undefined} />
+            </${SegmentAppearance}>`} />`}
           </div>
         </div>
       </div>

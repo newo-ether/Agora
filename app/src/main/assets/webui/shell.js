@@ -8,7 +8,7 @@ import { MessageList } from "./messages.js";
 import { Composer } from "./composer.js";
 import { DrawerContent } from "./shell-drawer.js";
 import { TopBar } from "./shell-topbar.js";
-import { ConversationDialog, ConversationRenameDialog, ConversationDeleteDialog } from "./shell-dialogs.js";
+import { ConversationDialog, ConversationRenameDialog, ConversationDeleteDialog, ChatSyncDetailsDialog } from "./shell-dialogs.js";
 export { ConversationRow } from "./shell-drawer.js";
 /*
  * Chat frame, mirroring the app's chat screen (ChatTopBar, ChatDrawerContent, ChatBottomBar).
@@ -349,6 +349,7 @@ export function Shell({ onSignedOut }) {
         <${DrawerContent} conversations=${state.conversations} openId=${drawerConversationId}
           connected=${state.connected} loading=${state.listLoading} hasMore=${state.listHasMore} reduceMotion=${reduceMotion} drawerVisible=${drawerOpen} searchBack=${drawerSearchBack}
           switching=${!!state.switching || state.openStatus === "loading"}
+          chatSync=${state.chatSync} onRequestSyncDetails=${request => setRowDialog({ ...request, type: "sync" })}
           searchQuery=${state.searchQuery} searchResults=${state.searchResults} searchLoading=${state.searchLoading} searchFailed=${state.searchFailed}
           onRequestRename=${(request) => setRowDialog({ ...request, type: "rename" })}
           onRequestDelete=${requestDelete}
@@ -362,7 +363,7 @@ export function Shell({ onSignedOut }) {
           onRequestRename=${(request) => setRowDialog({ ...request, type: "rename" })}
           onRequestDelete=${requestDelete}
           search=${state.conversationSearch}
-          newChatSync=${state.openId == null && state.composer?.newChatSync}
+          chatSync=${state.chatSync} newChatSync=${state.openId == null && state.composer?.newChatSync}
           onSystemPrompt=${() => openPageAction("system_prompt")}
           promptEnabled=${state.connected && !!state.composer?.systemPrompt && !state.composer?.controls?.lowContextModeEnabled && !state.pendingAction}
           onFork=${() => openPageAction("fork")} onShare=${() => openPageAction("share")} pageBusy=${!!state.pageAction}
@@ -387,6 +388,8 @@ export function Shell({ onSignedOut }) {
           </div></div>`}
         ${pageDialog && html`<${ConversationDialog} state=${state} request=${pageDialog} onClose=${() => setPageDialog(null)} />`}
       </main>
+      ${rowDialog?.type === "sync" && html`<${ChatSyncDetailsDialog} request=${rowDialog} chatSync=${state.chatSync}
+        onClose=${() => setRowDialog(null)} />`}
       ${rowDialog?.type === "rename" && html`<${ConversationRenameDialog} conversation=${rowDialog} onClose=${() => setRowDialog(null)} />`}
       ${rowDialog?.type === "delete" && html`<${ConversationDeleteDialog} actionId=${rowDialog.actionId}
         complete=${rowDialog.actionId != null && deleteResult?.actionId === rowDialog.actionId && deleteResult.success}

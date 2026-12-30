@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agora WebUI benchmark</title>
+<link rel="stylesheet" href="../../main/assets/webui/style.css">
+<link rel="stylesheet" href="../../main/assets/webui/material/material.css">
+<style>
+  body{display:block;margin:0}
+  header{padding:1rem}
+  #trace{overflow:auto;height:74dvh;padding:12px}
+  #tools{position:fixed;bottom:8vh;width:100%}
+  textarea{position:fixed;bottom:0;width:100%;height:8vh}
+</style>
+<header>Agora WebUI</header>
+<div id="trace"></div>
+<div id="tools"></div>
+<textarea readonly id="results" aria-label="Benchmark results"></textarea>
+<script type="module" src="long-trace.fixture.mjs"></script>
+</html>

@@ -1,4 +1,5 @@
 // Shared message-detail and Composer settings sheet presentation.
+import { TraceRows } from "./trace-rows.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-hooks.mjs";
 import { html, runSpring } from "./html.js";
 import { Spinner } from "./material/progress.js";
@@ -302,8 +303,8 @@ export function useCardTitle(group, strings) {
 
 /** Activate only segments whose detail projection is available. */
 export function InfoItem({ item, compact = false, onClick, reduceMotion = false }) {
-  const flat = item.content?.markdown?.replace(/\n/g, " ") ?? "";
-  const points = [...flat];
+  const flat = item.type === "tool" ? "" : item.content?.markdown?.replace(/\n/g, " ") ?? "";
+  const points = item.type === "thought" && item.streaming ? [...flat] : null;
   const text = item.type === "thought" ? item.streaming && points.length > 60 ? `\u2026${points.slice(-60).join("")}` : flat
     : item.type === "transcription" ? flat || "Image transcription is empty." : item.summary;
   const summaryNode = useRef(null);
@@ -316,9 +317,9 @@ export function InfoItem({ item, compact = false, onClick, reduceMotion = false 
     if (!node) return;
     const changed = item.type === "tool" && motion.state !== item.toolState;
     const old = previousText.current;
-    const previous = [...old.text], next = [...(text ?? "")];
     let start = old.start;
-    if (item.type === "thought" && item.streaming && previous.length) {
+    if (item.type === "thought" && item.streaming && old.text.length) {
+      const previous = [...old.text], next = [...text];
       const a = old.text.startsWith("\u2026") ? previous.slice(1) : previous;
       const b = text.startsWith("\u2026") ? next.slice(1) : next;
       let overlap = Math.min(a.length, b.length);
@@ -542,11 +543,12 @@ export function DetailSheet({ group, items, page, detailIndex, selectedItem, con
           ${settings ? html`<div ref=${contentBody}>${children}</div>` : children ?? html`<div class=${`detail-sheet-page ${page === "list" ? "list-page" : "detail-page"}${navigated.current ? "" : " initial"}`} key=${page}>
             ${page === "list" ? html`
               <div class="detail-sheet-list">
-                ${items.map((item, index) => html`
-                  <div class=${`detail-sheet-list-row ${index === 0 ? "first" : index === items.length - 1 ? "last" : "middle"}`} key=${item.detailIndex}>
-                    <${InfoItem} item=${item} reduceMotion=${reduceMotion}
-                      onClick=${canOpenSheetItem(item) ? () => onSelectItem(item.detailIndex) : undefined} />
-                  </div>`)}
+                <${TraceRows} items=${items} messageId=${messageId} reduceMotion=${reduceMotion || items.length >= 96}
+                  onSelect=${onSelectItem} row=${(item, select, first, last) => html`
+                  <div class=${`detail-sheet-list-row ${first ? "first" : last ? "last" : "middle"}`} key=${item.detailIndex}>
+                    <${InfoItem} item=${item} reduceMotion=${reduceMotion || items.length >= 96}
+                      onClick=${canOpenSheetItem(item) ? () => select(item.detailIndex) : undefined} />
+                  </div>`} />
               </div>` : selectedItem?.type === "tool" ? html`
                 <${ToolDetail} key=${detailIndex} item=${selectedItem} conversationId=${conversationId} messageId=${messageId} />`
               : selectedItem && html`

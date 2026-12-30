@@ -128,6 +128,16 @@ internal sealed interface WebSyncEvent {
      * echoes the request so only the browser that asked settles its own dialog; a delete that
      * another client started reaches this browser as [Deleted] and a shorter list instead.
      */
+    @OptIn(ExperimentalSerializationApi::class)
+    @Serializable @SerialName("conversation_sync")
+    data class ConversationSync(
+        val connectionId: String, val conversationId: String, val seq: Long, val actionId: Long,
+        val success: Boolean, val shared: Boolean, val device: String, val requestId: String,
+        val status: String?, val paused: Boolean, val lastConfirmed: Long?, val canRetry: Boolean,
+    ) : WebSyncEvent {
+        @EncodeDefault val available = success && requestId.isNotEmpty()
+    }
+
     @Serializable @SerialName("conversation_delete_preview")
     data class ConversationDeletePreview(
         val connectionId: String, val conversationId: String, val seq: Long, val actionId: Long,

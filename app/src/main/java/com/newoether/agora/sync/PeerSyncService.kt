@@ -32,6 +32,8 @@ internal data class PeerSyncState(
     val comparison: String? = null,
 )
 
+internal enum class ChatSyncChange { START, PAUSE, STOP, RETRY }
+
 internal class PeerSyncService(context: Context, database: ChatDatabase, private val scope: CoroutineScope,
     val libraries: LibraryGrants,
 ) {
@@ -425,19 +427,35 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
     }
 
     suspend fun setChatSync(id: String, enabled: Boolean, audience: String?) =
-        updateShare(id, enabled, audience)
+        changeChatSync(id, if (enabled) ChatSyncChange.START else ChatSyncChange.PAUSE, audience)
 
-    suspend fun unshare(id: String, audience: String?) = updateShare(id, null, audience)
+    suspend fun unshare(id: String, audience: String?) = changeChatSync(id, ChatSyncChange.STOP, audience)
 
-    // Only explicit Stop retires the grant.
-    private suspend fun updateShare(id: String, enabled: Boolean?, audience: String?) = withContext(Dispatchers.IO) {
+    /** Recheck delayed confirmations after admission, serialized with Stop, Forget and regrant.
+     * The predicate may read Room but must never try to acquire the grant lock itself. */
+    suspend fun changeChatSync(
+        id: String,
+        action: ChatSyncChange,
+        audience: String?,
+        stillCurrent: (suspend () -> Boolean)? = null,
+    ) = withContext(Dispatchers.IO) {
         val paired = checkNotNull(profile)
         check(audience == paired.pair)
         grants.withLock {
-            synchronized(this@PeerSyncService) { check(!forgetting && profile === paired) }
-            if (enabled == null) store.unshare(paired.pair, id)
+            if (stillCurrent != null) check(stillCurrent())
+            currentCoroutineContext().ensureActive()
+            synchronized(this@PeerSyncService) {
+                check(!forgetting && profile === paired)
+                if (action == ChatSyncChange.RETRY) {
+                    check(state.value.enabled && chatStatuses.value[id]?.canRetrySync() == true)
+                    retry(id)
+                    return@withContext
+                }
+            }
+            // Only explicit Stop retires the grant.
+            if (action == ChatSyncChange.STOP) store.unshare(paired.pair, id)
             else {
-                val root = lifecycle.setChatSync(paired.pair, id, enabled)
+                val root = lifecycle.setChatSync(paired.pair, id, action == ChatSyncChange.START)
                 delivery.invalidate(root)
                 progress.request(root)
             }

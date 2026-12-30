@@ -2,6 +2,7 @@
 import { useEffect, useState } from "./vendor/preact-hooks.mjs";
 import { sessionSignedIn } from "./api.js";
 import { t } from "./i18n.js";
+import { previewDelete, deleteConversation, requestChatSync, receiveChatSync } from "./conversation-commands.js";
 
 // The app's ConversationMessagePayloadCache bounds: rows kept after they leave the screen.
 const CACHE_MAX_ENTRIES = 16;
@@ -40,7 +41,7 @@ const initialState = () => ({
   snackbar: null,
   scrollRequest: null,
   branchReplacement: null,
-  connectionId: null,
+  connectionId: null, chatSync: null,
   /** Identified presentation barrier; the command remains unexecuted until the cover is opaque. */
   switching: null,
 });
@@ -114,7 +115,7 @@ function select(conversationId, patch = {}) {
   const family = state.parentConversationId || state.openId;
   const sameFamily = state.connected && !!state.connectionId && !!conversationId && !!family &&
     (conversationId === family || state.subagents.some(agent => agent.id === conversationId));
-  update({ openId: conversationId, openStatus: conversationId ? "loading" : null,
+  update({ openId: conversationId, chatSync: null, openStatus: conversationId ? "loading" : null,
     path: [], admitted: [], generating: false, streaming: null, bodies: new Map(), scrollRequest: null, branchReplacement: null,
     pageAction: null, pageResult: null, shareText: null, todo: [], goal: null, initialToolsReady: 0,
     sessionTools: null,
@@ -175,6 +176,9 @@ export function applyStreamingPatch(base, patch) {
 
 function receive(event, size) {
   switch (event.type) {
+    case "conversation_sync":
+      receiveChatSync(conversationCommands(), event, () => sync.notify(t.chatSyncFailed));
+      break;
     case "conversation_search": {
       const search = state.conversationSearch;
       if (!search || event.connectionId !== state.connectionId || event.conversationId !== state.openId ||
@@ -227,7 +231,7 @@ function receive(event, size) {
       if (changed) sessionToolsRevision += 1;
       if (changed) sessionToolsToggles = [];
       update({ connectionId: event.connectionId, admitted: [],
-        ...(changed ? { subagents: [], parentConversationId: null, initialToolsReady: 0, sessionTools: null } : {}) });
+        ...(changed ? { chatSync: null, subagents: [], parentConversationId: null, initialToolsReady: 0, sessionTools: null } : {}) });
       break;
     }
     case "branch_replacement":
@@ -368,7 +372,7 @@ function connect() {
     retryMs = 1_000;
     sessionToolsRevision += 1;
     sessionToolsToggles = [];
-    update({ connected: true, composer: null, context: null, pendingAction: 0, pageAction: null, pageResult: null, shareText: null, branchReplacement: null, connectionId: null,
+    update({ connected: true, composer: null, context: null, pendingAction: 0, pageAction: null, pageResult: null, shareText: null, branchReplacement: null, connectionId: null, chatSync: null,
       conversationDelete: null, conversationDeleteResult: null, sessionTools: null,
       listLoading: true, listLimit: 0, todo: [], goal: null, subagents: [], parentConversationId: null,
       initialToolsReady: 0, interactions: [], interactionPending: 0 });
@@ -390,7 +394,7 @@ function connect() {
     sessionToolsToggles = [];
     uploads.forEach(controller => controller.abort());
     update({ connected: false, switching: state.switching ? { ...state.switching, phase: "settling", confirmation: false } : null,
-      composer: null, context: null, pendingAction: 0, pageAction: null, pageResult: null, shareText: null, branchReplacement: null, connectionId: null,
+      composer: null, context: null, pendingAction: 0, pageAction: null, pageResult: null, shareText: null, branchReplacement: null, connectionId: null, chatSync: null,
       conversationDelete: null, conversationDeleteResult: null, sessionTools: null,
       todo: [], goal: null, subagents: [], parentConversationId: null, initialToolsReady: 0, interactions: [], interactionPending: 0,
       conversationSearch: null,
@@ -406,6 +410,10 @@ function connect() {
     retryTimer = setTimeout(() => { if (running && !socket) connect(); }, retryMs);
     retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
   };
+}
+
+function conversationCommands() {
+  return { state, openSeq, send, update, nextId: () => ++nextAction };
 }
 
 export const sync = {
@@ -539,25 +547,13 @@ export const sync = {
     return send({ type: "conversation_rename", conversationId, text: title });
   },
   previewDelete(conversationId, messageId) {
-    const command = { type: "conversation_delete_preview", conversationId, messageId, actionId: ++nextAction,
-      connectionId: state.connectionId, seq: openSeq };
-    if (!state.connected || !state.connectionId || state.conversationDelete || state.switching || !send(command)) return null;
-    update({ deletePreview: command });
-    return command.actionId;
+    return previewDelete(conversationCommands(), conversationId, messageId);
   },
   deleteConversation(conversationId, preview) {
-    if (!state.connected || state.conversationDelete || state.switching || !preview?.requestId || preview !== state.deletePreview ||
-        preview.connectionId !== state.connectionId || preview.seq !== openSeq || preview.conversationId !== conversationId) return null;
-    const command = { type: "conversation_delete", conversationId, actionId: ++nextAction,
-      connectionId: state.connectionId, seq: openSeq, requestId: preview.requestId };
-    if (conversationId === state.openId) {
-      update({ deletePreview: null, conversationDelete: command, conversationDeleteResult: null,
-        switching: { id: command.actionId, command, phase: "covering", confirmation: true } });
-    } else {
-      if (!send(command)) return null;
-      update({ deletePreview: null, conversationDelete: command, conversationDeleteResult: null });
-    }
-    return command;
+    return deleteConversation(conversationCommands(), conversationId, preview);
+  },
+  chatSync(conversationId, value = "inspect", offer = null) {
+    return requestChatSync(conversationCommands(), conversationId, value, offer);
   },
   start(sessionEnded) {
     running = true;

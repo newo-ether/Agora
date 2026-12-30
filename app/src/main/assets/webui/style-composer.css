@@ -80,6 +80,9 @@
 .interaction-actions .filled-button:disabled { background: color-mix(in srgb, var(--md-on-surface) 12%, transparent); }
 .interaction-action-space { flex: 1; }
 .tools-track > .detail-sheet-layer { pointer-events: auto; }
+/* Some mobile compositors keep an ancestor mask on a modal dialog. The
+   dimmed row needs no edge mask until the top layer closes. */
+.tools-scroll:has(.detail-sheet-layer[open]) { mask-image: none; }
 .todo-capsule { display: flex; align-items: center; gap: 8px; height: 48px; max-width: 816px; padding: 0 16px; border: 0; border-radius: 24px; background: var(--md-surface-container-high); color: var(--md-on-surface); box-shadow: var(--shadow-4); font: inherit; cursor: pointer; pointer-events: auto; transform-origin: 50% 100%; }
 .todo-capsule:disabled { pointer-events: none; }
 .todo-capsule > svg { width: 18px; height: 18px; flex: none; fill: currentColor; color: var(--md-primary); }

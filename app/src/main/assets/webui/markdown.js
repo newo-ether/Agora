@@ -2,6 +2,7 @@
 // phone already split math out with the app's own parser: a formula is "\uE000<index>\uE001" in
 // the text and its TeX is in `math`. Raw HTML stays literal text, as in the app, and KaTeX builds
 // its DOM directly so the page needs no inline style attributes.
+import { applyInline, rememberInline, boundaryComment, finishFragment, markdownPlan, markBoundary, packOffsets, unpackOffsets, reconcileMathParent, sameMath, typeset, updatedNodes } from "./markdown-tail.js";
 import { useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-hooks.mjs";
 import { Marked, Renderer } from "./vendor/marked.esm.js";
 import { html } from "./html.js";
@@ -194,7 +195,7 @@ const MAX_LIST_DEPTH = 6;
 let listDepth = 0;
 
 const marked = new Marked({ gfm: true });
-const sourceAttributes = token => `data-source-positions="${token.sourcePositions?.join(",") ?? ""}" data-source-raw="${escapeHtml(token.raw)}"`;
+const sourceAttributes = token => `data-source-positions="${token.sourcePositions?.length >= 256 && token.sourcePositions.length === token.raw.length ? packOffsets(token.sourcePositions) : token.sourcePositions?.join(",") ?? ""}" data-source-raw="${escapeHtml(token.raw)}"`;
 marked.use({
   renderer: {
     text(token) {
@@ -270,13 +271,19 @@ const lineBreaks = (text) => text.split("\n").length - 1;
  * is a node of its own, so a blank line between two paragraphs is three spacers. Display math
  * is its own paragraph with a blank line on each side, as latexToMarkdown writes it.
  */
-function renderHtml(markdown, math, sourceMap = [], citations = [], streaming = false) {
-  const positions = [];
+function renderHtml(markdown, math, sourceMap = [], citations = [], streaming = false, plan = null) {
+  const positions = [], offsets = [];
+  const offset = plan?.offset ?? 0;
   let source = "", boundary = 0, delta = 0;
   // Video lines and <video> tags become card nodes; positions keep pointing at the original text.
   const embedded = embedVideos(markdown);
   const input = embedded?.text ?? markdown;
-  const originOf = at => embedded ? embedded.origin[at] : at;
+  const originOf = at => offset + (embedded ? embedded.origin[at] : at);
+  const track = plan?.eligible && !embedded;
+  const record = (at, position) => {
+    positions.push(position);
+    if (track) offsets.push(at);
+  };
   for (let at = 0; at < input.length; at++) {
     let index = originOf(at);
     while (sourceMap[boundary]?.[0] <= index) {
@@ -285,9 +292,9 @@ function renderHtml(markdown, math, sourceMap = [], citations = [], streaming = 
     }
     const slot = input[at] === "\uE000" && input.slice(at).match(/^\uE000(\d+)\uE001/);
     const display = slot && math?.[slot[1]]?.display;
-    if (display) { source += "\n\n"; positions.push(index + delta, index + delta); }
+    if (display) { source += "\n\n"; record(at, index + delta); record(at, index + delta); }
     source += input[at];
-    positions.push(index + delta);
+    record(at, index + delta);
     if (display) {
       for (let part = 1; part < slot[0].length; part++) {
         at++;
@@ -297,9 +304,9 @@ function renderHtml(markdown, math, sourceMap = [], citations = [], streaming = 
           boundary++;
         }
         source += input[at];
-        positions.push(index + delta);
+        record(at, index + delta);
       }
-      source += "\n\n"; positions.push(index + delta, index + delta);
+      source += "\n\n"; record(at, index + delta); record(at, index + delta);
     }
   }
   // Marked normalizes line endings. Keep the exact fragment for every parser character so
@@ -317,6 +324,7 @@ function renderHtml(markdown, math, sourceMap = [], citations = [], streaming = 
   const cjk = cjkEmphasisSource(normalized);
   const tokens = marked.lexer(cjk.text);
   trimAutolinkTails(tokens);
+  if (track && !cjk.restore && tokens.map(token => token.raw).join("") === normalized) markBoundary(plan, tokens, offsets, markdown);
   let imageOrdinal = 0;
   function locate(tokens, raw, positions, fragments) {
     let cursor = 0;
@@ -351,6 +359,7 @@ function renderHtml(markdown, math, sourceMap = [], citations = [], streaming = 
     }
     listDepth = 0;
     out += SPACER.repeat(breaks + 1) + marked.parser(Object.assign([token], { links: tokens.links }));
+    if (plan?.after === token) out += boundaryComment;
     breaks = token.raw.length - token.raw.replace(/\n+$/, "").length;
   }
   out += SPACER.repeat(breaks);
@@ -407,7 +416,7 @@ function renderHtml(markdown, math, sourceMap = [], citations = [], streaming = 
     appendText(node.data.length);
     node.replaceWith(fragment);
   }
-  return template.innerHTML;
+  return plan ? finishFragment(template.content, plan) : template.innerHTML;
 }
 
 const copyIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_CONTENT_COPY}"/></svg>`;
@@ -419,12 +428,16 @@ function glyphSourceOffsets(node, token) {
   const offsets = [];
   const raw = token?.dataset.sourceRaw ?? node.textContent;
   const plainStart = Number(node.parentElement.closest("[data-source-start]")?.dataset.sourceStart ?? 0);
-  const positions = token ? token.dataset.sourcePositions.split(",").map(Number) :
+  const positions = token ? unpackOffsets(token) :
     Array.from({ length: raw.length }, (_, index) => plainStart + index);
   const value = node.textContent;
   const contentStart = Number(token?.dataset.sourceContentStart ?? 0);
   if (value.length && raw.startsWith(value, contentStart) && !node.parentElement.closest("[data-source-text-start]")) {
     return positions.slice(contentStart, contentStart + value.length);
+  }
+  const fragmentStart = node.parentElement.dataset.sourceTextStart;
+  if (fragmentStart != null && raw.length > 255 && !/[&\\]/.test(raw) && raw.startsWith(value, Number(fragmentStart))) {
+    return positions.slice(Number(fragmentStart), Number(fragmentStart) + value.length);
   }
   const inlineCode = token?.tagName === "CODE" && !token.hasAttribute("data-source-content-start");
   const escapedText = token && token.tagName !== "CODE" && !token.hasAttribute("data-source-literal");
@@ -460,13 +473,14 @@ export function fadeStreamingText(element, streaming, reduceMotion, timeline, so
   if (!element || reduceMotion || (tailCodePoints != null && !streaming)) return;
   const published = performance.now();
   const groups = new Map();
-  const count = [...element.textContent].length;
+  if (!streaming && !timeline.size) return;
+  const count = tailCodePoints == null ? 0 : [...element.textContent].length;
   const fadedCount = tailCodePoints == null ? count : Math.min(count, tailCodePoints);
   const prefix = count - fadedCount;
   const bands = Math.min(spatialBands, fadedCount);
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
-    acceptNode: node => node.parentElement.closest(".code-header,.md-marker,.math,.citation-inline")
-      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode: node => node.nodeType === Node.TEXT_NODE ? NodeFilter.FILTER_ACCEPT :
+      node.matches(".code-header,.md-marker,.math,.citation-inline") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP,
   });
   let index = sourceStart;
   while (walker.nextNode()) {
@@ -489,10 +503,9 @@ export function fadeStreamingText(element, streaming, reduceMotion, timeline, so
         const groupKey = `${birth}:${color}:${spatial}`;
         let group = groups.get(groupKey);
         if (!group) { group = { birth, color, spatial, ranges: [] }; groups.set(groupKey, group); }
-        const range = new Range();
-        range.setStart(node, offset);
-        range.setEnd(node, offset + glyph.length);
-        group.ranges.push(range);
+        const last = group.ranges.at(-1);
+        if (last?.node === node && last.end === offset) last.end += glyph.length;
+        else group.ranges.push({ node, start: offset, end: offset + glyph.length });
       }
       offset += glyph.length;
     }
@@ -503,7 +516,12 @@ export function fadeStreamingText(element, streaming, reduceMotion, timeline, so
   const owned = [...groups.values()].map(group => {
     const name = `agora-stream-${++fadeIdentity}`;
     const highlight = new Highlight();
-    for (const range of group.ranges) highlight.add(range);
+    for (const { node, start, end } of group.ranges) {
+      const range = new Range();
+      range.setStart(node, start);
+      range.setEnd(node, end);
+      highlight.add(range);
+    }
     CSS.highlights.set(name, highlight);
     const rule = sheet.cssRules[sheet.insertRule(`::highlight(${name}) { color: transparent; }`)];
     return { ...group, name, rule };
@@ -611,19 +629,22 @@ export function Markdown({ text, variant = "answer", wrap = true, search, matche
   }, [showEmpty, emptyStreamingText]);
   const localBirths = useRef(new Map());
   const citationKey = JSON.stringify(text.citations ?? []);
-  const markup = useMemo(() => renderHtml(text.markdown, text.math, text.sourceMap, text.citations, streaming), [text.markdown, text.math, text.sourceMap, citationKey, streaming]);
+  const committed = useRef(null);
   const activateCitation = useRef(onCitation);
   activateCitation.current = onCitation;
   const mathKey = JSON.stringify(text.math ?? []);
+  const owner = JSON.stringify([conversationId, messageId, imageDocument, sourceStart]);
+  const mapKey = JSON.stringify(text.sourceMap ?? []);
+  const markup = useMemo(() => markdownPlan(committed.current, text, owner, streaming, renderHtml),
+    [text.markdown, mathKey, mapKey, citationKey, streaming, owner]);
   const searchKey = JSON.stringify([!!search?.query.trim(), matches.map(match =>
     [match.key, match.start, match.endExclusive])]);
   const activeMatch = search?.matches[search.index]?.key;
   // Completed code islands stay connected while later streaming siblings are replaced/appended.
   useLayoutEffect(() => {
-    const template = document.createElement("template");
-    template.innerHTML = markup;
-    const reconcile = (current, next) => {
-      let index = 0;
+    const reconcile = (current, next, start = 0) => {
+      if (!current.firstChild) { current.append(next); return; }
+      let index = start;
       while (next.firstChild) {
         const incoming = next.firstChild;
         const existing = current.childNodes[index];
@@ -639,14 +660,19 @@ export function Markdown({ text, variant = "answer", wrap = true, search, matche
           existing.matches("[data-shell-video]") && incoming.matches("[data-shell-video]") &&
           existing.dataset.shellVideo === incoming.dataset.shellVideo &&
           existing.dataset.videoLabel === incoming.dataset.videoLabel;
-        if (sameImage || sameVideo) incoming.remove();
+        if (existing?.nodeType === Node.TEXT_NODE && incoming.nodeType === Node.TEXT_NODE &&
+            incoming.data.startsWith(existing.data)) {
+          if (incoming.length > existing.length) existing.appendData(incoming.data.slice(existing.length));
+          incoming.remove();
+        } else if (sameImage || sameVideo || sameMath(existing, incoming)) incoming.remove();
         else if (samePreview) {
           const code = existing.querySelector("pre code"), freshCode = incoming.querySelector("pre code");
           for (const attribute of freshCode.attributes) code.setAttribute(attribute.name, attribute.value);
           incoming.remove();
         } else if (existing?.isEqualNode(incoming)) incoming.remove();
         else if (existing?.nodeType === Node.ELEMENT_NODE && incoming.nodeType === Node.ELEMENT_NODE &&
-          existing.tagName === incoming.tagName && existing.querySelector("[data-html-source],[data-shell-image],[data-shell-video]")) {
+          existing.tagName === incoming.tagName && (existing.querySelector("[data-html-source],[data-shell-image],[data-shell-video]") ||
+            reconcileMathParent(existing, incoming))) {
           reconcile(existing, incoming);
           incoming.remove();
         } else if (existing) existing.replaceWith(incoming);
@@ -655,7 +681,6 @@ export function Markdown({ text, variant = "answer", wrap = true, search, matche
       }
       while (current.childNodes.length > index) current.lastChild.remove();
     };
-    const owner = JSON.stringify([conversationId, messageId, imageDocument, sourceStart]);
     if (imageOwner.current !== owner) {
       for (const dispose of images.current.values()) dispose();
       images.current.clear();
@@ -663,23 +688,38 @@ export function Markdown({ text, variant = "answer", wrap = true, search, matche
       videos.current.clear();
       imageOwner.current = owner;
     }
-    reconcile(root.current, template.content);
+    const previousChildren = root.current.childNodes.length;
+    if (markup.extension) applyInline(markup);
+    else reconcile(root.current, markup.fragment, markup.skip);
+    rememberInline(root.current, markup);
+    if (streaming && !reduceMotion && committed.current?.owner === owner && text.markdown.length >= 8192) {
+      // CSS highlight rules invalidate styles across the entire document on
+      // every frame. Fade only newly appended blocks in a long answer.
+      const children = root.current.childNodes;
+      for (let i = Math.max(previousChildren, children.length - 12); i < children.length; i++) {
+        const child = children[i];
+        if (child.nodeType === Node.ELEMENT_NODE && !child.matches(".md-spacer")) {
+          child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: "linear" });
+        }
+      }
+    }
+    committed.current = markup;
     for (const [block, island] of previews.current) {
       if (!root.current.contains(block)) { island.dispose(); previews.current.delete(block); }
     }
-    for (const block of root.current.querySelectorAll("[data-html-source]")) {
+    for (const block of updatedNodes(root.current, markup, "[data-html-source]")) {
       if (!previews.current.has(block)) previews.current.set(block, mountHtmlPreview(block));
     }
     for (const [node, dispose] of images.current) {
       if (!root.current.contains(node)) { dispose(); images.current.delete(node); }
     }
-    for (const node of root.current.querySelectorAll("[data-shell-image]")) {
+    for (const node of updatedNodes(root.current, markup, "[data-shell-image]")) {
       if (!images.current.has(node)) images.current.set(node, mountMarkdownImage(node, conversationId, messageId, sourceStart, imageDocument));
     }
     for (const [node, dispose] of videos.current) {
       if (!root.current.contains(node)) { dispose(); videos.current.delete(node); }
     }
-    for (const node of root.current.querySelectorAll("[data-shell-video]")) {
+    for (const node of updatedNodes(root.current, markup, "[data-shell-video]")) {
       if (!videos.current.has(node)) videos.current.set(node, mountMarkdownVideo(node, conversationId, messageId, sourceStart, imageDocument));
     }
   }, [markup, conversationId, messageId, sourceStart, imageDocument]);
@@ -711,7 +751,7 @@ export function Markdown({ text, variant = "answer", wrap = true, search, matche
     videos.current.clear();
   }, []);
   useLayoutEffect(() => {
-    root.current.querySelectorAll("[data-citation-token]").forEach(button => {
+    updatedNodes(root.current, markup, "[data-citation-token]").forEach(button => {
       button.onclick = () => {
         const marker = text.citations?.find(marker => marker.token === button.dataset.citationToken);
         if (marker) activateCitation.current?.(marker.sources);
@@ -721,13 +761,13 @@ export function Markdown({ text, variant = "answer", wrap = true, search, matche
   useLayoutEffect(() => {
     const element = root.current;
     if (!element) return;
-    element.querySelectorAll("[data-math]").forEach((slot) => {
+    updatedNodes(element, markup, "[data-math]").forEach((slot) => {
       const math = text.math?.[Number(slot.dataset.math)];
       if (!math) return;
-      slot.classList.toggle("display", math.display);
-      window.katex?.render(math.tex, slot, { displayMode: math.display, throwOnError: false });
+      typeset(slot, math);
     });
-    element.querySelectorAll(".code-block:not([data-html-source]) .code-copy").forEach((button) => {
+    updatedNodes(element, markup, ".code-block:not([data-html-source]) .code-copy").forEach((button) => {
+      if (button.onclick) return;
       button.innerHTML = copyIcon;
       button.onclick = () => {
         const code = button.closest(".code-block")?.querySelector("code")?.textContent ?? "";
@@ -745,7 +785,7 @@ export function Markdown({ text, variant = "answer", wrap = true, search, matche
     }
   }, [markup, searchKey, sourceStart, activeMatch]);
   useLayoutEffect(() => {
-    return fadeStreamingText(root.current, streaming, reduceMotion,
+    if (text.markdown.length < 8192) return fadeStreamingText(root.current, streaming, reduceMotion,
       births ?? localBirths.current, sourceStart, variant);
   }, [markup, searchKey, sourceStart, streaming, reduceMotion, births]);
   const className = `markdown ${variant}${wrap ? "" : " nowrap"}`;

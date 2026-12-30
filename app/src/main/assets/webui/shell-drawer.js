@@ -7,10 +7,11 @@ import { t } from "./i18n.js";
 import {
   icon, ICON_ADD, ICON_MORE_VERT, ICON_SEARCH, ICON_PIN, ICON_CLOSE,
   ICON_DELETE, ICON_EDIT, ICON_REFRESH, ICON_QUESTION_MARK, ICON_ARROW_BACK,
-  ICON_CHECK_CIRCLE, ICON_SYNC, ICON_PAUSE, ICON_SYNC_ERROR, ICON_SCHEDULE,
+  ICON_CHECK_CIRCLE, ICON_SYNC, ICON_PAUSE, ICON_SYNC_ERROR, ICON_SCHEDULE, ICON_INFO, ICON_SYNC_DESKTOP, ICON_SYNC_DISABLED,
 } from "./icons.js";
 import { MoreMenu } from "./menu.js";
 import { sync } from "./sync.js";
+import { menuSyncOffer } from "./conversation-commands.js";
 
 // New Chat is a list row: the 42 dp button plus its 16 dp gap.
 const NEW_CHAT_ROW_HEIGHT = 58;
@@ -79,7 +80,7 @@ export function ConversationRow({ conversation, selected, onSelect, onMenu }) {
 
 /** ChatDrawerContent: title, search, New Chat, then the conversation list. */
 export function DrawerContent({ conversations, openId, onSelect, connected, loading, hasMore, reduceMotion,
-  searchQuery, searchResults, searchLoading, searchFailed, drawerVisible = true, searchBack, onRequestRename, onRequestDelete, switching }) {
+  searchQuery, searchResults, searchLoading, searchFailed, drawerVisible = true, searchBack, onRequestRename, onRequestDelete, switching, chatSync, onRequestSyncDetails }) {
   const searching = !!searchQuery.trim();
   const list = useRef(null), bar = useRef(null), focusIndex = useRef(null);
   const placements = useRef(new Map());
@@ -103,6 +104,16 @@ export function DrawerContent({ conversations, openId, onSelect, connected, load
   useLayoutEffect(() => { if (searchExpanded && drawerVisible) searchField.current?.focus({ preventScroll: true }); }, [searchExpanded]);
   const [viewport, setViewport] = useState({ top: 0, height: 500 });
   const [menu, setMenu] = useState(null), [menuOpen, setMenuOpen] = useState(false);
+  const offer = connected && !switching && drawerVisible && menuSyncOffer(chatSync, menu);
+  const activeMenu = useRef(null);
+  activeMenu.current = menuOpen && offer ? menu : null;
+  function syncAction(details) {
+    if (!menu || activeMenu.current !== menu || !offer || offer.pending) return;
+    activeMenu.current = null;
+    if (details) onRequestSyncDetails({ conversationId: menu.conversationId, inspectionId: menu.inspectionId, anchor: menu.anchor });
+    else sync.chatSync(menu.conversationId, offer.shared ? "stop" : "start", offer);
+    setMenuOpen(false);
+  }
   // Chrome runs no CSS transition on its own scrollbar, so this list draws its bar beside the native
   // gutter through the same owner the chat uses. The gutter itself stays and keeps every hit target.
   useEffect(() => attachScrollbar(list.current, bar.current), []);
@@ -255,7 +266,11 @@ export function DrawerContent({ conversations, openId, onSelect, connected, load
             disabled=${!connected} onClick=${() => onSelect(null)} />`
             : item.conversation ? html`<${ConversationRow} conversation=${item.conversation}
             selected=${item.key === openId} onSelect=${onSelect}
-            onMenu=${(conversation, anchor) => { setMenu({ conversation, anchor }); setMenuOpen(true); }} />`
+            onMenu=${(conversation, anchor) => {
+              const inspectionId = connected && !switching ? sync.chatSync(conversation.id) : null;
+              setMenu({ conversation, conversationId: conversation.id, anchor, inspectionId });
+              setMenuOpen(true);
+            }} />`
             : html`<h3 class="drawer-section">${item.title}</h3>`}
         </div>`)}
       </div>
@@ -264,7 +279,7 @@ export function DrawerContent({ conversations, openId, onSelect, connected, load
     </div>
     <div class="scrollbar-overlay drawer-scrollbar" ref=${bar} aria-hidden="true"><span></span></div>
     ${menu && html`<${MoreMenu} expanded=${menuOpen} reduceMotion=${reduceMotion} anchor=${{ current: menu.anchor }}
-      onClose=${() => setMenuOpen(false)} onExited=${() => setMenu(null)}>
+      onClose=${() => { activeMenu.current = null; setMenuOpen(false); }} onExited=${() => setMenu(null)}>
       <button class="dropdown-item" role="menuitem" type="button" disabled=${!connected || switching}
         onClick=${() => { sync.pin(menu.conversation.id, !menu.conversation.isPinned); setMenuOpen(false); }}>
         ${icon(ICON_PIN)}<span>${menu.conversation.isPinned ? t.unpin : t.pin}</span>
@@ -278,6 +293,15 @@ export function DrawerContent({ conversations, openId, onSelect, connected, load
         onClick=${() => { onRequestRename({ conversationId: menu.conversation.id, title: menu.conversation.title, anchor: menu.anchor }); setMenuOpen(false); }}>
         ${icon(ICON_EDIT)}<span>${t.rename}</span>
       </button>
+      ${offer && html`<button class="dropdown-item chat-sync" role="menuitem" type="button"
+        disabled=${!menuOpen || offer.pending || (!offer.shared && offer.paused)} onClick=${() => syncAction(false)}>
+        ${icon(offer.shared ? ICON_SYNC_DISABLED : ICON_SYNC_DESKTOP)}
+        <span class="chat-sync-label">${offer.shared ? t.stopSync : t.syncChat}<span>${offer.device}</span></span>
+      </button>`}
+      ${offer?.shared && html`<button class="dropdown-item" role="menuitem" type="button"
+        disabled=${!menuOpen || offer.pending} onClick=${() => syncAction(true)}>
+        ${icon(ICON_INFO)}<span>${t.syncDetails}</span>
+      </button>`}
       <button class="dropdown-item destructive" role="menuitem" type="button" disabled=${!connected || switching}
         onClick=${() => { onRequestDelete({ conversationId: menu.conversation.id, title: menu.conversation.title, anchor: menu.anchor }); setMenuOpen(false); }}>
         ${icon(ICON_DELETE)}<span>${t.delete}</span>

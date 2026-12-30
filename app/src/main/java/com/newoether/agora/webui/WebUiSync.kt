@@ -390,11 +390,24 @@ internal class WebUiSync(
                     }
                 }
                 val deletes = WebConversationDeletes(connectionId, session, conversations, conversationLifecycle, peerSync)
+                // Channel closure supplements the live job and connection registry at admission.
+                @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+                val chatSync = WebConversationSync(connectionId, session, conversations, peerSync) {
+                    connectionJob.isActive && connections[connectionId]?.second === session && !incoming.isClosedForReceive
+                }
+                // One ordered consumer. A slow native grant must not block Open or Stop frames.
+                val syncCommands = Channel<WebSyncCommand>()
+                launch {
+                    for (command in syncCommands) {
+                        chatSync.handle(command)?.let { outbound.send(it) }
+                    }
+                }
                 for (text in incoming) {
                     val command = runCatching {
                         json.decodeFromString(WebSyncCommand.serializer(), text)
                     }.getOrNull() ?: continue
                     when (command.type) {
+                        "conversation_sync" -> syncCommands.send(command)
                         "conversation_search" -> {
                             val target = session.openTarget.value
                             if (command.connectionId != connectionId || command.conversationId == null ||
@@ -408,47 +421,7 @@ internal class WebUiSync(
                             searchJob?.cancel()
                             val query = command.text.orEmpty()
                             searchJob = launch(projectionDispatcher) {
-                                if (query.isBlank()) {
-                                    outbound.send(WebSyncEvent.Search(connectionId, command.revision, query, false))
-                                    return@launch
-                                }
-                                outbound.send(WebSyncEvent.Search(connectionId, command.revision, query, true))
-                                try {
-                                    delay(200)
-                                    val matches = search(query).take(20)
-                                    currentCoroutineContext().ensureActive()
-                                    val titles = conversations.getDrawerConversations(matches.map { it.first.conversationId }.distinct())
-                                        .associate { it.id to it.title }
-                                    val providers = customProviders.value
-                                    val items = matches.groupBy { it.first.conversationId }.mapNotNull { (id, entries) ->
-                                        val title = titles[id] ?: return@mapNotNull null
-                                        buildJsonObject {
-                                            put("id", id)
-                                            put("title", replaceCustomProviderIdsForDisplay(title, providers))
-                                            put("score", entries.maxOf { it.second })
-                                            put("snippets", JsonArray(entries.take(2).map { (message, _) ->
-                                                val text = replaceCustomProviderIdsForDisplay(message.text, providers)
-                                                val index = text.indexOf(query, ignoreCase = true)
-                                                val start = if (index < 0) 0 else (index - 20).coerceAtLeast(0)
-                                                val end = if (index < 0) text.length else (index + query.length + 20).coerceAtMost(text.length)
-                                                buildJsonObject {
-                                                    put("role", message.participant.name)
-                                                    put("text", (if (start > 0) "…" else "") + text.substring(start, end) +
-                                                        (if (end < text.length) "…" else ""))
-                                                }
-                                            }))
-                                        }
-                                    }
-                                    if (searchRevision.value == command.revision) {
-                                        outbound.send(WebSyncEvent.Search(connectionId, command.revision, query, false, items))
-                                    }
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    if (searchRevision.value == command.revision) {
-                                        outbound.send(WebSyncEvent.Search(connectionId, command.revision, query, false, failed = true))
-                                    }
-                                }
+                                searchDrawer(command, query, connectionId, searchRevision, outbound)
                             }
                         }
                         "question_submit", "question_skip", "shell_decision" -> {
@@ -565,6 +538,56 @@ internal class WebUiSync(
             }
             coroutineContext.cancelChildren()
         }
+
+    private suspend fun searchDrawer(
+        command: WebSyncCommand,
+        query: String,
+        connectionId: String,
+        searchRevision: StateFlow<Long>,
+        outbound: SendChannel<WebSyncEvent>,
+    ) {
+        if (query.isBlank()) {
+            outbound.send(WebSyncEvent.Search(connectionId, command.revision, query, false))
+            return
+        }
+        outbound.send(WebSyncEvent.Search(connectionId, command.revision, query, true))
+        try {
+            delay(200)
+            val matches = search(query).take(20)
+            currentCoroutineContext().ensureActive()
+            val titles = conversations.getDrawerConversations(matches.map { it.first.conversationId }.distinct())
+                .associate { it.id to it.title }
+            val providers = customProviders.value
+            val items = matches.groupBy { it.first.conversationId }.mapNotNull { (id, entries) ->
+                val title = titles[id] ?: return@mapNotNull null
+                buildJsonObject {
+                    put("id", id)
+                    put("title", replaceCustomProviderIdsForDisplay(title, providers))
+                    put("score", entries.maxOf { it.second })
+                    put("snippets", JsonArray(entries.take(2).map { (message, _) ->
+                        val text = replaceCustomProviderIdsForDisplay(message.text, providers)
+                        val index = text.indexOf(query, ignoreCase = true)
+                        val start = if (index < 0) 0 else (index - 20).coerceAtLeast(0)
+                        val end = if (index < 0) text.length else (index + query.length + 20).coerceAtMost(text.length)
+                        buildJsonObject {
+                            put("role", message.participant.name)
+                            put("text", (if (start > 0) "…" else "") + text.substring(start, end) +
+                                (if (end < text.length) "…" else ""))
+                        }
+                    }))
+                }
+            }
+            if (searchRevision.value == command.revision) {
+                outbound.send(WebSyncEvent.Search(connectionId, command.revision, query, false, items))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            if (searchRevision.value == command.revision) {
+                outbound.send(WebSyncEvent.Search(connectionId, command.revision, query, false, failed = true))
+            }
+        }
+    }
 
     private suspend fun openConversation(
         id: String,

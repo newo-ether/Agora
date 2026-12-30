@@ -5,12 +5,13 @@ import { icon, ICON_ADD, ICON_MENU, ICON_MORE_VERT, ICON_ARROW_BACK, ICON_CHEVRO
 import { MoreMenu } from "./menu.js";
 import { postJson } from "./api.js";
 import { sync } from "./sync.js";
+import { menuSyncOffer } from "./conversation-commands.js";
 
 /**
  * ChatTopBar: title capsule (menu + brand, or the conversation title at conversationTitleSolo)
  * and actions capsule (new chat + more).
  */
-export function TopBar({ title, storedTitle, subtitle, conversationId, parentConversationId, drawerOpen, onToggleDrawer, menuButton, reduceMotion, onSignedOut, connected, onFork, onShare, pageBusy, onSystemPrompt, newChatSync, promptEnabled, search, generating, conversationActionsEnabled, onRequestRename, onRequestDelete }) {
+export function TopBar({ title, storedTitle, subtitle, conversationId, parentConversationId, drawerOpen, onToggleDrawer, menuButton, reduceMotion, onSignedOut, connected, onFork, onShare, pageBusy, onSystemPrompt, newChatSync, chatSync, promptEnabled, search, generating, conversationActionsEnabled, onRequestRename, onRequestDelete }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [retainedMenu, setRetainedMenu] = useState(null);
   const activeMenu = useRef(null);
@@ -18,6 +19,15 @@ export function TopBar({ title, storedTitle, subtitle, conversationId, parentCon
   const conversationMenuEnabled = connected && !search && !!menuTarget && conversationActionsEnabled && retainedMenu?.conversationId === conversationId &&
     retainedMenu?.connectionId === menuTarget?.connectionId && retainedMenu?.seq === menuTarget?.seq;
   activeMenu.current = { request: retainedMenu, open: menuOpen, enabled: conversationMenuEnabled };
+  const offer = conversationMenuEnabled && !parentConversationId && menuSyncOffer(chatSync, retainedMenu);
+  const choice = offer ? { device: offer.device, enabled: offer.shared, available: !offer.paused } : newChatSync;
+  function toggleSync() {
+    if (!activeMenu.current.open || activeMenu.current.request !== retainedMenu) return;
+    if (offer) sync.chatSync(conversationId, offer.shared ? "stop" : "start", offer);
+    else if (!conversationId && newChatSync) {
+      sync.editorCommand("new_chat_sync", { enabled: !newChatSync.enabled, device: newChatSync.device }, sync.attachmentTarget());
+    }
+  }
   const moreButton = useRef(null);
   const bar = useRef(null);
   const searchTransition = useRef({ active: !!search, animation: null, outgoing: null });
@@ -208,7 +218,8 @@ export function TopBar({ title, storedTitle, subtitle, conversationId, parentCon
             aria-haspopup="menu" aria-expanded=${menuOpen ? "true" : "false"}
             onClick=${() => {
               if (menuOpen) { closeMenu(); return; }
-              setRetainedMenu({ ...sync.interactionTarget(), conversationId, title: storedTitle ?? "", anchor: moreButton.current });
+              const inspectionId = connected && conversationId && !parentConversationId ? sync.chatSync(conversationId) : null;
+              setRetainedMenu({ ...sync.interactionTarget(), conversationId, inspectionId, title: storedTitle ?? "", anchor: moreButton.current });
               setMenuOpen(true);
             }}>
             ${icon(ICON_MORE_VERT)}
@@ -219,9 +230,7 @@ export function TopBar({ title, storedTitle, subtitle, conversationId, parentCon
     ${(menuOpen || retainedMenu) && html`<${MoreMenu} expanded=${menuOpen} reduceMotion=${reduceMotion}
       anchor=${moreButton} onSignOut=${signOut} onClose=${closeMenu}
       pageActionsEnabled=${connected && !!conversationId && !pageBusy && !generating}
-      newChatSync=${newChatSync} onSyncChat=${connected && newChatSync && menuOpen ? () => {
-        sync.editorCommand("new_chat_sync", { enabled: !newChatSync.enabled, device: newChatSync.device }, sync.attachmentTarget());
-      } : null}
+      chatSync=${choice} onSyncChat=${connected && choice && menuOpen && !offer?.pending ? toggleSync : null}
       promptEnabled=${promptEnabled} onSystemPrompt=${() => { closeMenu(); onSystemPrompt(); }}
       onSearch=${() => { closeMenu(); sync.conversationSearch(""); }}
       onFork=${() => { closeMenu(); onFork(); }} onShare=${() => { closeMenu(); onShare(); }}
