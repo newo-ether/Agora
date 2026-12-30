@@ -3,6 +3,8 @@ package com.newoether.agora.remote
 import com.newoether.agora.model.RemoteFileReference
 import com.newoether.agora.model.SelectedAttachment
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -34,18 +36,7 @@ class FiloBranchLiveTest {
         require(draft.sessions().sessions.isEmpty())
         val home = File(file).parentFile
         fun uuid() = UUID.randomUUID().toString()
-        suspend fun FiloClient.await(id: String, ready: (RemoteConversationPage) -> Boolean) = withTimeout(20_000) {
-            var result = conversation(id)
-            while (!ready(result)) {
-                delay(100)
-                result = conversation(id)
-            }
-            result
-        }
         fun open(access: RemoteSessionAccess) = root.scoped(RemoteAccessPath(info.id, access.binding, access.nativeScopeId))
-        fun RemoteConversationPage.grant() = requireNotNull(
-            projectRemoteTopology(admitRemotePage(emptyList(), this), runtime).last().actionGrant()
-        )
         val parent = draft.create("FILO_BRANCH_TEST", uuid(), settings = RemoteSettings(model = "Relay:root"))
         val main = open(requireNotNull(parent.access))
         val family = main.await(parent.id) { it.agents?.size == 1 && it.runtime?.status == "idle" }
@@ -84,20 +75,29 @@ class FiloBranchLiveTest {
         val upload = queue.upload(SelectedAttachment(uri = attachment.toURI().toString(), type = "file",
             fileName = attachment.name, mimeType = "text/plain", fileSize = attachment.length(), localPath = attachment.path))
         println("queue start")
-        queue.send(queueId, "FILO_QUEUE_START", uuid())
+        // The opt-in extension needs a current gateway and Desktop. Older fixtures run the original path.
+        val extended = System.getenv("FILO_TEST_NATIVE_QUEUE_COMPACT") == "1"
+        val filler = if (extended) " sample".repeat(1200) else ""
+        queue.send(queueId, "FILO_QUEUE_START$filler", uuid())
+        val firstClient = uuid()
+        val secondClient = uuid()
+        val removedClient = uuid()
         try {
             withTimeout(15_000) { while (!File(home, "waiting").isFile) delay(100) }
             println("send attachment and text")
-            val first = queue.sendReceipt(queueId, "first", uuid(), listOf(upload.id))
-            val second = queue.sendReceipt(queueId, "second", uuid())
+            val first = queue.sendReceipt(queueId, "first", firstClient, listOf(upload.id))
+            val second = queue.sendReceipt(queueId, "second", secondClient)
             val live = withTimeout(15_000) { queue.events(queueId).first { it.queued.size == 2 } }
             assertEquals(listOf(first.messageId, second.messageId), live.queued.map { it.id })
             assertEquals(listOf(1, 0), live.queued.map { it.attachmentCount })
             assertTrue(live.nodes.all { it.actions == null })
+            if (extended) verifyRecall(queue, queueId, live, removedClient)
         } finally {
             File(home, "release").writeText("")
         }
         val complete = queue.await(queueId) { it.runtime?.status == "idle" && it.queued.isEmpty() }
+        println("first idle empty page has both client IDs: " +
+            (complete.messages.any { it.clientId == firstClient } && complete.messages.any { it.clientId == secondClient }))
         val sent = complete.messages.filter { it.role == "user" }.takeLast(2)
         assertTrue(sent.first().text.contains("first"))
         assertTrue(sent.last().text.contains("second"))
@@ -107,5 +107,94 @@ class FiloBranchLiveTest {
         val ref = RemoteFileReference(message.id, revision, message.artifacts.indexOf(artifact), artifact.name, artifact.mime)
         val downloaded = queue.artifact(queueId, ref, File(home, "downloads"))
         assertArrayEquals(attachment.readBytes(), downloaded.readBytes())
+        if (extended) {
+            assertEquals(1, complete.messages.count { it.clientId == secondClient })
+            assertFalse(complete.messages.any { it.clientId == removedClient })
+            verifyCompact(queue, queueId, complete, address, info)
+            val branch = child.conversation(id).grant()
+            assertTrue(branch.regenerate && branch.fork && branch.allows("previous"))
+            println("branch grant renewed")
+        }
+    }
+
+    private suspend fun verifyRecall(
+        queue: FiloClient, session: String, live: RemoteConversationPage, removedClient: String,
+    ) {
+        val duplicate = queue.sendReceipt(session, "second", removedClient)
+        val three = withTimeout(15_000) { queue.events(session).first { it.queued.size == 3 } }
+        val active = requireNotNull(three.runtime?.activeTurnId)
+        assertTrue(three.queued.all { it.removable })
+        assertEquals(live.queued.map { it.id } + duplicate.messageId, three.queued.map { it.id })
+        assertNotEquals(live.queued.last().id, duplicate.messageId)
+        queue.removeQueued(session, duplicate.messageId)
+        val kept = withTimeout(15_000) { queue.events(session).first { it.queued.size == 2 } }
+        assertEquals(active, kept.runtime?.activeTurnId)
+        assertEquals(live.queued, kept.queued)
+        try {
+            queue.removeQueued(session, duplicate.messageId)
+            fail("A second removal requires a remaining native input")
+        } catch (error: FiloHttpException) {
+            assertTrue(error.status >= 400)
+        }
+        assertEquals(live.queued, queue.conversation(session).queued)
+        println("manual queue removed one matching ID")
+    }
+
+    private suspend fun verifyCompact(
+        queue: FiloClient, queueId: String, complete: RemoteConversationPage, address: String, info: RemoteAdapter,
+    ) {
+        val beforeCompact = requireNotNull(complete.runtime)
+        val baseline = requireNotNull(beforeCompact.breakdown())
+        assertTrue(complete.grant().regenerate)
+        queue.desktopControl(queueId, null)
+        val compacted = queue.await(queueId) { page ->
+            page.runtime?.status == "idle" && page.nodes.any { it.compaction == "completed" }
+        }
+        val marker = compacted.nodes.single { it.compaction == "completed" }
+        assertEquals(0, marker.textLength)
+        assertTrue(marker.hasCompactDetail)
+        val summary = compacted.messages.single { it.id == marker.id }
+        assertEquals("", summary.text)
+        assertTrue(requireNotNull(summary.compactDetail).contains("FILO_"))
+        val current = requireNotNull(compacted.runtime)
+        val sample = requireNotNull(current.breakdown())
+        assertTrue(sample.messageTokens < baseline.messageTokens)
+        assertTrue(requireNotNull(current.contextTokens) < requireNotNull(beforeCompact.contextTokens))
+        val fresh = queue.conversation(queueId)
+        assertEquals(current.contextTokens, fresh.runtime?.contextTokens)
+        println("compact context changed " + beforeCompact.contextTokens + " -> " + current.contextTokens +
+            ", messages " + baseline.messageTokens + " -> " + sample.messageTokens)
+        val groups = projectRemoteTopology(admitRemotePage(emptyList(), fresh), fresh.runtime)
+        val compactGroup = groups.single { it.nodes.singleOrNull()?.id == marker.id }
+        val observed = MutableStateFlow(RemoteState(
+            devices = listOf(RemoteDevice("lab", "Computer", address, RemoteDeviceStatus.CONNECTED,
+                adapters = listOf(info), multiAdapter = true)),
+            deviceId = "lab", adapterSelections = mapOf("lab" to info.id), restoring = false,
+            session = RemoteSession(queueId, "Fork", "", 1, access = fresh.access),
+            runtime = fresh.runtime, messageGroups = groups, hydrationEnabled = true,
+        ))
+        val hydration = RemoteMessageHydration(observed, { _, _ -> error("Expected the admitted page") }, { throw it })
+        val owner = requireNotNull(observed.value.payloadOwner)
+        hydration.accept(owner, fresh, listOf(compactGroup))
+        val hydrated = withTimeout(5_000) {
+            hydration.observeMessage(owner, compactGroup.stub.id).filterNotNull().first()
+        }
+        assertEquals(summary.compactDetail, hydrated.text)
+        assertTrue(hydrated.segments.isNullOrEmpty())
+        println("Android hydration preserved the compact detail")
+        assertTrue(groups.mapNotNull { it.actionGrant() }.any { it.regenerate && it.fork })
+    }
+
+    private fun RemoteConversationPage.grant() = requireNotNull(
+        projectRemoteTopology(admitRemotePage(emptyList(), this), runtime).last().actionGrant()
+    )
+
+    private suspend fun FiloClient.await(id: String, ready: (RemoteConversationPage) -> Boolean) = withTimeout(20_000) {
+        var result = conversation(id)
+        while (!ready(result)) {
+            delay(100)
+            result = conversation(id)
+        }
+        result
     }
 }
