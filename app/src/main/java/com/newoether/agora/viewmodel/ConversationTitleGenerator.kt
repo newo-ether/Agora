@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.repository.updateConversationTitleIfUnchanged
 import com.newoether.agora.ui.chat.resolveVisibleMessagePath
 import com.newoether.agora.data.repository.decodeStoredSelections
 import com.newoether.agora.api.HttpClient
@@ -344,9 +345,10 @@ class ConversationTitleGenerator(
             conversations.updateTaskTitleIfCurrent(task, cleaned)
         } else {
             conversations.updateConversationTitleIfUnchanged(
-                id = conversationId,
-                expectedTitle = conversation.title,
-                newTitle = cleaned,
+                conversation = conversation,
+                promptId = sourceEntity?.id,
+                replyId = replyEntity?.id,
+                title = cleaned,
             )
         }
         if (applied) return Result.Success(cleaned)

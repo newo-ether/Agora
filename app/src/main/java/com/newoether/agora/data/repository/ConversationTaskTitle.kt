@@ -11,10 +11,11 @@ class TaskTitleTarget internal constructor(execution: ChatEntity, internal val m
     internal val taskId = requireNotNull(execution.taskId)
     internal val createdAt = execution.createdAt
     internal val initialTitle = execution.title
+    internal val parentId = execution.parentConversationId
 
     internal fun matches(row: ChatEntity, topology: List<MessageContextTopology>): Boolean =
         row.id == conversationId && row.taskId == taskId && row.createdAt == createdAt &&
-            row.title == initialTitle && topology.any {
+            row.parentConversationId == parentId && row.title == initialTitle && topology.any {
                 it.id == modelMessageId && it.conversationId == conversationId &&
                     it.participant == Participant.MODEL && it.status == MessageStatus.SUCCESS
             }
@@ -23,12 +24,31 @@ class TaskTitleTarget internal constructor(execution: ChatEntity, internal val m
 internal suspend fun ConversationRepository.updateTaskTitleIfCurrent(
     target: TaskTitleTarget,
     title: String,
-): Boolean = chatDao.updateTaskTitleIfCurrent(
+): Boolean = chatDao.updateConversationTitleIfUnchanged(
     conversationId = target.conversationId,
     taskId = target.taskId,
     createdAt = target.createdAt,
     expectedTitle = target.initialTitle,
-    modelMessageId = target.modelMessageId,
+    parentId = target.parentId,
+    promptId = null,
+    replyId = target.modelMessageId,
+    newTitle = title,
+    at = System.currentTimeMillis(),
+) == 1
+
+internal suspend fun ConversationRepository.updateConversationTitleIfUnchanged(
+    conversation: ChatEntity,
+    promptId: String?,
+    replyId: String?,
+    title: String,
+): Boolean = chatDao.updateConversationTitleIfUnchanged(
+    conversationId = conversation.id,
+    createdAt = conversation.createdAt,
+    expectedTitle = conversation.title,
+    taskId = conversation.taskId,
+    parentId = conversation.parentConversationId,
+    promptId = promptId,
+    replyId = replyId,
     newTitle = title,
     at = System.currentTimeMillis(),
 ) == 1

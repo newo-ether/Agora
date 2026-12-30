@@ -50,7 +50,11 @@ class TaskTitleOwnershipRoomTest {
 
     @After fun close() = database.close()
 
-    private suspend fun replaceGraph(header: ChatEntity = original, answer: String = "answer") {
+    private suspend fun replaceGraph(
+        header: ChatEntity = original,
+        answer: String = "answer",
+        prompt: String = "prompt",
+    ) {
         dao.deleteConversation(original.id)
         dao.upsertConversation(header)
         dao.upsertRun(
@@ -61,14 +65,14 @@ class TaskTitleOwnershipRoomTest {
         )
         dao.insertMessage(
             MessageEntity(
-                id = "prompt", conversationId = original.id, text = "Write a report",
+                id = prompt, conversationId = original.id, text = "Write a report",
                 participant = Participant.USER, timestamp = 1, runId = "run", runSequence = 0,
                 consumedAtPass = 0,
             ),
         )
         dao.insertMessage(
             MessageEntity(
-                id = answer, conversationId = original.id, parentId = "prompt", text = reply,
+                id = answer, conversationId = original.id, parentId = prompt, text = reply,
                 participant = Participant.MODEL, timestamp = 2, runId = "run", runSequence = 1,
             ),
         )
@@ -77,6 +81,7 @@ class TaskTitleOwnershipRoomTest {
     private suspend fun deliver(
         enabled: Boolean = false,
         generated: String = "Generated",
+        manual: Boolean = false,
         duringRequest: suspend () -> Unit = {},
     ) {
         val settings = mockk<SettingsRepository>(relaxed = true)
@@ -105,10 +110,41 @@ class TaskTitleOwnershipRoomTest {
             }
         }
         val generator = ConversationTitleGenerator(ConversationRepository(dao, database), settings, registry)
-        generator.updateTaskTitle(TaskTitleTarget(original, "answer"), reply)
+        if (manual) generator.generateAndPersist(original.id, includeReply = true)
+        else generator.updateTaskTitle(TaskTitleTarget(original, "answer"), reply)
     }
 
     private suspend fun title() = dao.getConversation(original.id)?.title
+
+    @Test fun ordinaryTitleCannotCrossAReplacementWithTheSameName() = runTest {
+        val chat = original.copy(origin = "user", taskId = null)
+        for (replacement in listOf(chat.copy(createdAt = 201), original, chat.copy(parentConversationId = "new"))) {
+            replaceGraph(chat)
+            deliver(manual = true) { replaceGraph(replacement) }
+            assertEquals(chat.title, title())
+        }
+    }
+
+    @Test fun ordinaryTitleRejectsReplacedInputOrReply() = runTest {
+        val chat = original.copy(origin = "user", taskId = null)
+        replaceGraph(chat)
+        deliver(manual = true) { replaceGraph(chat, prompt = "new-prompt") }
+        assertEquals(chat.title, title())
+        replaceGraph(chat)
+        deliver(manual = true) { replaceGraph(chat, answer = "new-reply") }
+        assertEquals(chat.title, title())
+    }
+
+    @Test fun titleWriteMaintainsTheBackupWatermarkEvenAfterAnImportFromAFasterClock() = runTest {
+        val future = 4_000_000_000_000L
+        for (manual in listOf(false, true)) {
+            val header = if (manual) original.copy(origin = "user", taskId = null) else original
+            replaceGraph(header.copy(dataChangedAt = future))
+            deliver(manual = manual)
+            assertEquals(if (manual) "Generated" else reply, title())
+            assertEquals(future + 1, dao.getConversation(original.id)?.dataChangedAt)
+        }
+    }
 
     @Test fun originalExecutionReceivesFallback() = runTest {
         replaceGraph()

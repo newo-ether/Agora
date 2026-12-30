@@ -57,7 +57,7 @@ class ConversationTitleGeneratorTest {
             ),
         )
         coEvery { dao.getMessage("user") } returns user
-        coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any()) } returns 1
+        coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1
         val directory = mockk<ProviderDirectory>()
         coEvery { registry.capture() } returns directory
         every { directory.activeKey(any()) } returns ""
@@ -102,7 +102,7 @@ class ConversationTitleGeneratorTest {
             ),
         )
         coEvery { dao.getMessage("user") } returns user
-        coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any()) } returns 1
+        coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1
         every { settings.titles.titleGenerationModel.state } returns MutableStateFlow("Anthropic:model")
         val directory = mockk<ProviderDirectory>()
         coEvery { registry.capture() } returns directory
@@ -132,7 +132,9 @@ class ConversationTitleGeneratorTest {
 
         assertEquals(ConversationTitleGenerator.Result.Success("Recovered title"), result)
         coVerify(exactly = 1) {
-            dao.updateConversationTitleIfUnchanged("conversation", "Old", "Recovered title", any())
+            dao.updateConversationTitleIfUnchanged(
+                "conversation", "Old", "Recovered title", any(), any(), null, null, "user", null,
+            )
         }
     }
 
@@ -292,7 +294,7 @@ class ConversationTitleGeneratorTest {
         )
         coEvery { dao.getMessage("user") } returns user
         coEvery { dao.getMessage("reply") } returns reply
-        coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any()) } returns 1
+        coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1
         every { settings.titles.titleGenerationModel.state } returns MutableStateFlow("Anthropic:model")
         val directory = mockk<ProviderDirectory>()
         coEvery { registry.capture() } returns directory

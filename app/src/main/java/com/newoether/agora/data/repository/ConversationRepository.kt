@@ -104,17 +104,6 @@ class ConversationRepository(
         unread: Boolean,
     ): Boolean = chatDao.setConversationUnreadGeneration(id, unread) == 1
 
-    suspend fun updateConversationTitleIfUnchanged(
-        id: String,
-        expectedTitle: String,
-        newTitle: String,
-    ): Boolean = chatDao.updateConversationTitleIfUnchanged(
-        id,
-        expectedTitle,
-        newTitle,
-        System.currentTimeMillis(),
-    ) == 1
-
     suspend fun touchConversationData(conversationId: String): Boolean =
         chatDao.touchConversationData(conversationId, System.currentTimeMillis()) == 1
 

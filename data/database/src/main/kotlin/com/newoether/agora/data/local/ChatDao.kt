@@ -204,11 +204,24 @@ interface ChatDao :
         newModelId: String?,
     ): Int
 
+    // A response can outlive its conversation. Verify the selected creation,
+    // ownership and source messages in the write itself, without loading bodies.
     @Query(
         """
         UPDATE conversations
-        SET title = :newTitle, dataChangedAt = :at
+        SET title = :newTitle, dataChangedAt = MAX(dataChangedAt + 1, :at)
         WHERE id = :conversationId AND title = :expectedTitle AND $VISIBLE_CONVERSATION
+          AND createdAt = :createdAt AND taskId IS :taskId AND parentConversationId IS :parentId
+          AND (:promptId IS NOT NULL OR :replyId IS NOT NULL)
+          AND (:promptId IS NULL OR EXISTS (
+              SELECT 1 FROM messages
+              WHERE id = :promptId AND conversationId = :conversationId AND participant = 'USER'
+          ))
+          AND (:replyId IS NULL OR EXISTS (
+              SELECT 1 FROM messages
+              WHERE id = :replyId AND conversationId = :conversationId
+                AND participant = 'MODEL' AND status = 'SUCCESS'
+          ))
         """
     )
     suspend fun updateConversationTitleIfUnchanged(
@@ -216,31 +229,11 @@ interface ChatDao :
         expectedTitle: String,
         newTitle: String,
         at: Long,
-    ): Int
-
-    // Automatic titles arrive after the execution lease is released. A restore can reuse
-    // the conversation ID and title, so match the task and its successful reply atomically.
-    @Query(
-        """
-        UPDATE conversations
-        SET title = :newTitle, dataChangedAt = :at
-        WHERE id = :conversationId AND taskId = :taskId AND createdAt = :createdAt
-          AND title = :expectedTitle AND $VISIBLE_CONVERSATION
-          AND EXISTS (
-              SELECT 1 FROM messages
-              WHERE id = :modelMessageId AND conversationId = :conversationId
-                AND participant = 'MODEL' AND status = 'SUCCESS'
-          )
-        """
-    )
-    suspend fun updateTaskTitleIfCurrent(
-        conversationId: String,
-        taskId: String,
         createdAt: Long,
-        expectedTitle: String,
-        modelMessageId: String,
-        newTitle: String,
-        at: Long,
+        taskId: String?,
+        parentId: String?,
+        promptId: String?,
+        replyId: String?,
     ): Int
 
     // Runs

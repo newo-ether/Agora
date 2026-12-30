@@ -161,7 +161,7 @@ class ConversationTitleSnapshotTest {
         assertEquals(ConversationTitleGenerator.Result.Failure("Conversation has no usable text"), result)
         assertTrue(fixture.prompts.isEmpty())
         coVerify(exactly = 0) { fixture.settings.awaitInitialLoad() }
-        coVerify(exactly = 0) { fixture.dao.updateConversationTitleIfUnchanged(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { fixture.dao.updateConversationTitleIfUnchanged(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -330,7 +330,7 @@ class ConversationTitleSnapshotTest {
                 val id = firstArg<String>()
                 messages.singleOrNull { it.id == id }
             }
-            coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any()) } answers {
+            coEvery { dao.updateConversationTitleIfUnchanged(any(), any(), any(), any(), any(), any(), any(), any(), any()) } answers {
                 writeAttempts++
                 val current = header
                 if (current != null && current.title == secondArg<String>()) {
