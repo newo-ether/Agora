@@ -1164,3 +1164,14 @@ first recoverable disconnect grace, current prompt lifetime and newest draft.
 The composer owns transient menu and editor presentation, never credentials or
 connection state. Keep stable conversation keys separate from revocable access.
 Verify switching, reconnect, paging and search together with the shared tools row.
+
+### Remote input acceptance
+
+Use `RemoteState.sendAvailability` for the primary action, microphone and busy
+frame. The editor contributes draft presence and the last displayed attempt ID.
+A QUEUED receipt releases the matching text and marks that attempt as shown.
+A later DELIVERED receipt cannot revive the spinner. A direct receipt waits for
+its own busy frame. Preserve edits made after submission. When the draft is
+empty, show Stop for a running turn or a queued row. An actionable stop requires
+the current turn ID and grant. A queue row alone cannot authorize it. Cover these
+transitions in `RemoteSendAvailabilityTest` and rerun the Remote controller tests.

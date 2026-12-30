@@ -20,7 +20,9 @@ Agora is a multi-module Android application built with Kotlin, Jetpack Compose,
 coroutines, Room, DataStore, WorkManager, OkHttp, and a small native layer.
 
 ```text
-Compose views -> ChatViewModel -> feature controllers
+LocalChatFrame / LocalChatMessages / LocalChatComposer
+  -> ChatViewModel -> PhoneMessageCommands / PhoneConversationCommands -> feature controllers
+  <- selected projections and PhoneChatClient callbacks
                                     |
 Foreground / scheduled work -> conversation mailbox -> pure runtime reducer
                                     |                   |
@@ -405,6 +407,14 @@ messages. Its window estimate alone cannot identify compacted messages.
 
 Only an outstanding question can submit an answer. An earlier structured reply
 becomes a read-only `MessageSource.askUser` after its fragments are joined.
+
+`RemoteReadLoop` owns a single subscription and its disconnect grace.
+`RemoteHistoryPager` shares the head mutation lock and hydration cache with the
+selected conversation. Read before acquiring that lock, then revalidate
+generation and cursor. `RemoteInputBar` owns the field and animations.
+[Send availability](app/src/main/java/com/newoether/agora/remote/RemoteSendAvailability.kt)
+is pure. It distinguishes a queued acknowledgement from a direct delivery.
+Only the command layer can admit a send, stop or queue removal.
 
 `RemoteViewModel` binds control operations to the selected access path. History
 access and live control are separate capabilities. `RemoteMessageHydration` checks

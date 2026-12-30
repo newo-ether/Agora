@@ -66,6 +66,11 @@ by the owner; they reuse the presentation while leaving execution and durable tr
 - Protect user data first: never lose, duplicate, reorder, broaden-delete, or silently overwrite
   messages, queue entries, attachments, branches, or terminal output.
 
+For a chat change, identify the [local presentation owner](chat-presentation-boundary.md)
+or [Remote session owner](remote-sessions.md) first. Record which conversation,
+visit and runtime own each callback. Link the affected route in
+[interfaces](interfaces.md), then test a second visit while the first is in flight.
+
 ## 3. Concurrency and robustness invariants
 
 1. The conversation mailbox/reducer is the single in-process transition authority.
