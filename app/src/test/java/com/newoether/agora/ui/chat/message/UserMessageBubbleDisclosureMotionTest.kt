@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.Participant
+import com.newoether.agora.model.RunMessagePresentation
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import org.junit.Assert.assertEquals
@@ -52,11 +53,7 @@ class UserMessageBubbleDisclosureMotionTest {
                                 sizeAnimationReady = sizeAnimationReady,
                                 isLoading = false,
                                 isEditingAllowed = true,
-                                showActions = true,
-                                actionCopyText = raw,
-                                showBranchSelector = false,
-                                branchIndex = 0,
-                                totalBranches = 1,
+                                presentation = RunMessagePresentation(showActions = true, copyText = raw),
                                 onEdit = { _, _ -> },
                                 onCancelEdit = {},
                                 onStartEdit = {},

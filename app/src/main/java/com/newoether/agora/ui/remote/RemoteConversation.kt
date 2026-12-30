@@ -74,7 +74,10 @@ internal fun RemoteConversation(
 ) {
     val owner = state.owner ?: return
     val payloadOwner = state.payloadOwner ?: return
-    val actions = rememberRemoteMessageActions(state, vm)
+    val descriptions = remember(state.messageGroups) { state.messageGroups.actionDescriptions() }
+    val actions = rememberRemoteMessageActions(remember(state, vm) {
+        RemoteMessageActionBinding(state, descriptions, vm::messageAction)
+    })
     val playback = rememberRemotePlayback(state.accessOwner ?: payloadOwner)
     val session = state.session ?: return
     val connectionStatus = state.remoteConnectionStatus()
@@ -417,7 +420,7 @@ internal fun RemoteConversation(
                             MessageList(messages = StableMessageList(frame.rows), allMessages = StableMessageList(frame.messages),
                                 authoritativeMessages = StableMessageList(frame.messages), conversationId = frame.owner,
                                 state = frame.scroll.listState, overscrollEffect = historyOverscroll, onMediaClick = onMediaClick,
-                                messageActionsEnabled = actions != null && frame.owner == owner, readOnlyActions = true,
+                                externalConversation = true,
                                 externalActions = actions?.takeIf { frame.owner == owner }, parseInlineDollarMath = inlineMath,
                                 autoWrapCodeBlocks = autoWrapCodeBlocks,
                                 isLoading = frame.loading, isSwitching = frame.switching, streamingMessage = frame.streaming,

@@ -46,6 +46,8 @@ import com.newoether.agora.data.forDisplay
 import com.newoether.agora.data.modelProviderNameShown
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
 import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.model.MessagePermissions
+import com.newoether.agora.model.RunMessagePresentation
 import com.newoether.agora.model.MessageSource
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.isContextCompact
@@ -130,18 +132,12 @@ internal fun MessageItem(
         remember { GroupedSegmentAutoExpansionController() },
     onStartEdit: () -> Unit = {},
     onCancelEdit: () -> Unit = {},
-    showActions: Boolean = true,
-    readOnlyActions: Boolean = false,
-    permissions: com.newoether.agora.ui.chat.MessagePermissions? = null,
-    actionCopyText: String? = message.text,
-    showBranchSelector: Boolean = true,
-    branchIndex: Int = 0,
-    totalBranches: Int = 1,
+    presentation: RunMessagePresentation = RunMessagePresentation(showActions = true, copyText = message.text),
+    permissions: MessagePermissions? = null,
     onSwitchBranch: (Int) -> Unit = {},
     onRegenerate: (String) -> Boolean = { false },
     onFork: (String) -> Unit = {},
     onShare: (String) -> Unit = {},
-    deleteTargetMessageId: String = message.id,
     conversationId: String? = null,
     conversationMessages: () -> List<ChatMessage> = { emptyList() },
     onRecompact: (String) -> Unit = {},
@@ -171,19 +167,20 @@ internal fun MessageItem(
     val displayMessage = remember(message, customProviders, unansweredLabel) {
         message.forDisplay(customProviders).withAskUserDisplayText(unansweredLabel)
     }
-    val displayActionCopyText = remember(actionCopyText, customProviders, displayMessage) {
+    val displayActions = remember(presentation, customProviders, displayMessage) {
         // An ask_user bubble copies exactly what it shows, including the localized label.
-        if (displayMessage.source?.kind == MessageSource.Kind.ASK_USER) {
-            actionCopyText?.let { displayMessage.text }
-        } else {
-            actionCopyText?.let { replaceCustomProviderIdsForDisplay(it, customProviders) }
+        val copyText = presentation.copyText?.let {
+            if (displayMessage.source?.kind == MessageSource.Kind.ASK_USER) displayMessage.text
+            else replaceCustomProviderIdsForDisplay(it, customProviders)
         }
+        if (copyText == presentation.copyText) presentation else presentation.copy(copyText = copyText)
     }
     var showInfoDialog by remember { mutableStateOf(false) }
     var showUserTextSelection by remember(message.id) { mutableStateOf(false) }
     var pendingDelete by remember(message.id, permissions?.revision) { mutableStateOf<PendingMessageDeletion?>(null) }
     var confirmedDelete by remember(message.id, permissions?.revision) { mutableStateOf<PendingMessageDeletion?>(null) }
     val onShowDelete = {
+        val deleteTargetMessageId = presentation.deleteTargetMessageId ?: message.id
         pendingDelete = if (permissions != null) PendingMessageDeletion(deleteTargetMessageId, false, emptySet())
         else PendingMessageDeletion(
             messages = conversationMessages(),
@@ -191,7 +188,7 @@ internal fun MessageItem(
             compactOnly = message.isContextCompact(),
         )
     }
-    val desktopDetails = readOnlyActions && permissions?.agoraDesktop == true
+    val desktopDetails = !selectionMode && permissions?.agoraDesktop == true
     var showCompactDetail by remember(conversationId, message.id, desktopDetails) { mutableStateOf(false) }
     val haptics = LocalAgoraHaptics.current
     val motionPolicy = LocalAgoraMotionPolicy.current
@@ -388,7 +385,7 @@ internal fun MessageItem(
                             .then(contextAlpha),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val showDetails = !selectionMode && (!readOnlyActions || desktopDetails)
+                        val showDetails = !selectionMode && (permissions == null || desktopDetails)
                         val enabled = compactActionsEnabled && !compactInProgress && permissions?.pending != true
                         ContextCompactPill(
                             presentation = compactPresentation,
@@ -413,13 +410,9 @@ internal fun MessageItem(
                         sizeAnimationReady = userBubbleSizeAnimationReady,
                         isLoading = isLoading || permissions?.pending == true,
                         isEditingAllowed = isEditingAllowed,
-                        showActions = showActions || readOnlyActions,
-                        allowMutations = permissions?.edit ?: !readOnlyActions,
-                        allowDelete = permissions?.delete ?: !readOnlyActions,
-                        actionCopyText = displayActionCopyText,
-                        showBranchSelector = showBranchSelector,
-                        branchIndex = branchIndex,
-                        totalBranches = totalBranches,
+                        presentation = displayActions,
+                        allowMutations = permissions?.edit != false,
+                        allowDelete = permissions?.delete != false,
                         onEdit = onEdit,
                         onCancelEdit = onCancelEdit,
                         onStartEdit = onStartEdit,
@@ -446,10 +439,8 @@ internal fun MessageItem(
                         isStopping = isStopping,
                         isRegenerationExiting = isRegenerationExiting,
                         isEditingAllowed = isEditingAllowed,
-                        showActions = showActions,
+                        actions = displayActions,
                         permissions = permissions,
-                        actionCopyText = displayActionCopyText,
-                        showBranchSelector = showBranchSelector,
                         toolCallDisplayMode = toolCallDisplayMode,
                         thinkingSegmentDisplayMode = thinkingSegmentDisplayMode,
                         autoExpandActiveGroup = autoExpandActiveGroup &&
@@ -463,8 +454,6 @@ internal fun MessageItem(
                         thoughtExpandedStates = thoughtExpandedStates,
                         renderContext = markdownRenderContext,
                         searchHighlight = searchHighlight,
-                        branchIndex = branchIndex,
-                        totalBranches = totalBranches,
                         onSwitchBranch = onSwitchBranch,
                         onRegenerate = onRegenerate,
                         onFork = { onFork(message.id) },

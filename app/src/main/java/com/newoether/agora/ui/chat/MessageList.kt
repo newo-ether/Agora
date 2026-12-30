@@ -44,7 +44,8 @@ import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageGenerationBoundaryResolver
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
-import com.newoether.agora.model.copyTextWithCitations
+import com.newoether.agora.model.MessagePermissions
+import com.newoether.agora.model.presentActions
 import com.newoether.agora.model.RunMessagePresentation
 import com.newoether.agora.model.RunUiProjection
 import com.newoether.agora.model.StableMessageList
@@ -79,9 +80,8 @@ internal fun MessageList(
     state: LazyListState = rememberLazyListState(),
     userScrollEnabled: Boolean = true,
     overscrollEffect: OverscrollEffect? = rememberOverscrollEffect(),
-    messageActionsEnabled: Boolean = true,
     externalActions: ExternalMessageActions? = null,
-    readOnlyActions: Boolean = false,
+    externalConversation: Boolean = false,
     isLoading: Boolean = false,
     isCompacting: Boolean = false, compactPreview: StateFlow<String>? = null,
     isStopping: Boolean = false,
@@ -496,7 +496,10 @@ internal fun MessageList(
         // of participating in the fade.
         val local = runPresentation[message.id] ?: retainedBranchReplacementPresentations[message.id]
         val permissions = externalActions?.permissions?.invoke(message.id)
-        val presentation = permissions?.project(message.id, local) ?: local
+            ?: MessagePermissions.HistoryOnly.takeIf { externalConversation }
+        val presentation = remember(message, local, permissions, selectionMode) {
+            message.presentActions(local, permissions, selectionMode)
+        }
         val animateLifecycleEntrance =
             !isRetainedBranchReplacementExit &&
             message.id != regenerationTransition?.targetUserMessageId &&
@@ -522,7 +525,6 @@ internal fun MessageList(
         val hydrationHeightModifier = reservedHydrationHeight
             ?.let { height -> Modifier.heightIn(min = height) }
             ?: Modifier
-        val deleteTargetMessageId = presentation?.deleteTargetMessageId ?: message.id
         MessageItem(
             message = message,
             conversationId = conversationId,
@@ -575,7 +577,7 @@ internal fun MessageList(
                 isCompacting = isCompacting,
             ),
             isRegenerationExiting = message.id in branchReplacementExitIds,
-            isEditingAllowed = messageActionsEnabled && permissions?.pending != true && !isRetainedBranchReplacementExit &&
+            isEditingAllowed = permissions?.pending != true && !isRetainedBranchReplacementExit &&
                 !selectionMode &&
                 (editingMessageId == null || editingMessageId == message.id) &&
                 !isLoading,
@@ -598,24 +600,10 @@ internal fun MessageList(
                 if (!isRetainedBranchReplacementExit) editingMessageId = message.id
             },
             onCancelEdit = { editingMessageId = null },
-            showActions = messageActionsEnabled && !selectionMode && presentation?.showActions == true,
-            readOnlyActions = readOnlyActions && !selectionMode,
+            presentation = presentation,
             permissions = permissions,
-            actionCopyText = presentation
-                ?.takeIf { it.showActions }
-                ?.let {
-                    val copyText = if (message.participant == Participant.MODEL) {
-                        message.copyTextWithCitations()
-                    } else {
-                        message.text
-                    }
-                    copyText.takeIf(String::isNotBlank)
-                },
-            showBranchSelector = messageActionsEnabled && !selectionMode && presentation?.showBranchSelector == true,
-            branchIndex = presentation?.branchIndex ?: 0,
-            totalBranches = presentation?.totalBranches ?: 1,
             onSwitchBranch = { direction ->
-                val anchorId = presentation?.branchAnchorMessageId
+                val anchorId = presentation.branchAnchorMessageId
                 if (anchorId != null) {
                     if (externalActions != null) externalActions.switch(message.id, direction) else onSwitchBranch(
                         presentation.branchAnchorParentId,
@@ -630,7 +618,6 @@ internal fun MessageList(
             onRecompact = { id ->
                 if (externalActions != null) externalActions.regenerate(id) else onRecompact(id)
             },
-            deleteTargetMessageId = deleteTargetMessageId,
             onDelete = externalActions?.delete ?: onDelete,
             conversationMessages = { allMessages.list },
             onDeleteConversation = onDeleteConversation,

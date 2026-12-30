@@ -37,6 +37,7 @@ import com.newoether.agora.R
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageSource
 import com.newoether.agora.model.Participant
+import com.newoether.agora.model.RunMessagePresentation
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import org.junit.Assert.assertEquals
@@ -95,11 +96,10 @@ class AutomaticUserMessageBubbleTest {
             sizeAnimationReady = false,
             isLoading = isLoading,
             isEditingAllowed = isEditingAllowed,
-            showActions = true,
-            actionCopyText = message.text,
-            showBranchSelector = true,
-            branchIndex = 1,
-            totalBranches = 3,
+            presentation = RunMessagePresentation(
+                showActions = true, copyText = message.text,
+                showBranchSelector = true, branchIndex = 1, totalBranches = 3,
+            ),
             onEdit = { _, _ -> },
             onCancelEdit = {},
             onStartEdit = onStartEdit,

@@ -407,6 +407,44 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
         } finally { vm.setVisible(false) }
     }
 
+    @Test fun bindingKeepsPositionWithoutAuthorityAndRechecksAConfirmedFork() = runTest(dispatcher) {
+        val vm = open()
+        try {
+            val state = vm.state.value
+            val id = state.messageGroups.single().stub.id
+            fun bind(snapshot: RemoteState) = RemoteMessageActionBinding(
+                snapshot, snapshot.messageGroups.actionDescriptions(), vm::messageAction,
+            )
+            val active = bind(state)
+            val confirmed = requireNotNull(active.forkGrant(id))
+            assertEquals(grant, confirmed)
+            assertTrue(active.permissions(id).regenerate)
+            val busy = bind(state.copy(controlling = true))
+            assertTrue(busy.permissions(id).pending)
+            assertFalse(busy.regenerate(id))
+            val offline = bind(state.copy(devices = state.devices.map { it.copy(status = RemoteDeviceStatus.ERROR) }))
+            val permission = offline.permissions(id)
+            assertTrue(permission.pending && permission.showFork && permission.showDelete)
+            assertFalse(permission.fork || permission.delete)
+            assertEquals(2, permission.branchCount)
+            assertNull(permission.revision)
+            assertFalse(offline.switch(id, 1))
+            val fresh = row.copy(actions = grant.copy(revision = "renewed"))
+            val renewed = bind(state.copy(messageGroups = projectRemoteTopology(page(listOf(fresh)).nodes, null)))
+            assertFalse(renewed.fork(id, confirmed) {})
+            assertFalse(active.switch(id, -1))
+            assertFalse(active.edit(id, "forged") {})
+            coEvery { client.messageAction(chat.id, grant, "delete", null) } returns RemoteMessageActionReceipt(true)
+            assertTrue(active.delete(id) {})
+            assertFalse(active.delete(id) {})
+            runCurrent()
+            coVerify(exactly = 1) { client.messageAction(any(), any(), any(), any()) }
+            coVerify(exactly = 1) { client.messageAction(chat.id, grant, "delete", null) }
+            vm.selectSession(null)
+            assertFalse(active.delete(id) {})
+        } finally { vm.setVisible(false) }
+    }
+
     @Test fun hiddenBranchesRequireNativeIndicesAndAValidTerminalAnchor() {
         val forged = row.copy(actions = grant.copy(messageId = "different"))
         assertNull(projectRemoteTopology(page(listOf(forged)).nodes, null).single().actionGrant())

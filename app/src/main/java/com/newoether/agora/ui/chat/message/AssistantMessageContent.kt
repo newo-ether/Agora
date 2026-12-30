@@ -44,6 +44,8 @@ import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.CitationPolicy
 import com.newoether.agora.model.CitationRecord
 import com.newoether.agora.model.MessageSegment
+import com.newoether.agora.model.MessagePermissions
+import com.newoether.agora.model.RunMessagePresentation
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.ThinkingSegmentDisplayModes
@@ -80,11 +82,9 @@ internal fun AssistantMessageContent(
     isStopping: Boolean,
     isRegenerationExiting: Boolean,
     isEditingAllowed: Boolean,
-    showActions: Boolean,
-    permissions: com.newoether.agora.ui.chat.MessagePermissions? = null,
+    actions: RunMessagePresentation,
+    permissions: MessagePermissions? = null,
     includeOuterSpacing: Boolean = true,
-    actionCopyText: String?,
-    showBranchSelector: Boolean,
     toolCallDisplayMode: String,
     thinkingSegmentDisplayMode: String,
     autoExpandActiveGroup: Boolean,
@@ -93,8 +93,6 @@ internal fun AssistantMessageContent(
     thoughtExpandedStates: SnapshotStateMap<String, Boolean>,
     renderContext: ChatMarkdownRenderContext,
     searchHighlight: SearchHighlightSpec?,
-    branchIndex: Int,
-    totalBranches: Int,
     onSwitchBranch: (Int) -> Unit,
     onRegenerate: (String) -> Boolean,
     onFork: () -> Unit,
@@ -107,6 +105,7 @@ internal fun AssistantMessageContent(
     onLayoutMutationSettled: (String) -> Unit,
     setThoughtBlockHeight: (Int) -> Unit,
 ) {
+    val actionCopyText = actions.copyText
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val haptics = LocalAgoraHaptics.current
@@ -159,7 +158,7 @@ internal fun AssistantMessageContent(
         regenerateRequested = regenerationActionsExiting,
     )
     val sourcesSummaryVisible = citationSummaryVisible(
-        showActions = showActions,
+        showActions = actions.showActions,
         informationVisible = actionAvailability.informationVisible,
         sourceCount = citations.size,
     )
@@ -523,13 +522,13 @@ internal fun AssistantMessageContent(
                     }
                 }
                 // Remote suppresses the action row but still owns the streaming tail.
-                if (!showActions && message.displayPageId != null && message.status == com.newoether.agora.model.MessageStatus.SENDING &&
+                if (!actions.showActions && message.displayPageId != null && message.status == MessageStatus.SENDING &&
                     shouldShowStreamingTailIndicator(isStreaming, isStopping, message)) {
                     Box(Modifier.fillMaxWidth().height(44.dp).padding(top = 12.dp), contentAlignment = Alignment.CenterStart) {
                         GenerationActivityDot()
                     }
                 }
-                if (message.participant == Participant.MODEL && showActions) {
+                if (message.participant == Participant.MODEL && actions.showActions) {
                     val informationActionsAlpha by animateFloatAsState(
                         targetValue = if (actionAvailability.informationVisible) 1f else 0f,
                         animationSpec = tween(
@@ -743,10 +742,10 @@ internal fun AssistantMessageContent(
                             }
                         }
 
-                        if (showBranchSelector && totalBranches > 1) {
+                        if (actions.showBranchSelector && actions.totalBranches > 1) {
                             AssistantBranchSelector(
-                                branchIndex = branchIndex,
-                                totalBranches = totalBranches,
+                                branchIndex = actions.branchIndex,
+                                totalBranches = actions.totalBranches,
                                 terminalActionsAlpha = terminalActionsAlpha,
                                 terminalEnabled = actionAvailability.terminalEnabled,
                                 isEditingAllowed = isEditingAllowed,

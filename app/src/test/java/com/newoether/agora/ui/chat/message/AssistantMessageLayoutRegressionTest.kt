@@ -31,6 +31,7 @@ import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
+import com.newoether.agora.model.RunMessagePresentation
 import com.newoether.agora.model.ThinkingSegmentDisplayModes
 import com.newoether.agora.model.ToolCallDisplayModes
 import com.newoether.agora.ui.chat.bottombar.ChatComposerLayout
@@ -74,7 +75,7 @@ class AssistantMessageLayoutRegressionTest {
                             segmentAppearanceRegistry = remember { SegmentAppearanceRegistry() },
                             toolCallDisplayMode = mode,
                             thinkingSegmentDisplayMode = ThinkingSegmentDisplayModes.CARD,
-                            showActions = false,
+                            presentation = RunMessagePresentation(),
                         )
                     }
                 }
@@ -119,8 +120,12 @@ class AssistantMessageLayoutRegressionTest {
                     val registry = remember { SegmentAppearanceRegistry() }
                     Column {
                         Text("App label")
-                        MessageItem(user, { _, _ -> }, registry, showActions = false, totalBranches = 2)
-                        MessageItem(assistant, { _, _ -> }, registry, totalBranches = 3)
+                        MessageItem(user, { _, _ -> }, registry, presentation = RunMessagePresentation(
+                            showBranchSelector = true, totalBranches = 2,
+                        ))
+                        MessageItem(assistant, { _, _ -> }, registry, presentation = RunMessagePresentation(
+                            showActions = true, copyText = assistant.text, showBranchSelector = true, totalBranches = 3,
+                        ))
                         WithChatFontSize {
                             MarkdownHtmlPreviewCard(link = "/storage/emulated/0/Download/missing.html")
                         }
@@ -199,7 +204,7 @@ class AssistantMessageLayoutRegressionTest {
                                     segmentAppearanceRegistry = remember { SegmentAppearanceRegistry() },
                                     toolCallDisplayMode = mode,
                                     thinkingSegmentDisplayMode = ThinkingSegmentDisplayModes.CARD,
-                                    showActions = false,
+                                    presentation = RunMessagePresentation(),
                                 )
                             }
                         }

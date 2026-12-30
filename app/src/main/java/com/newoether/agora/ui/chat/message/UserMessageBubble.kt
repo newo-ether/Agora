@@ -43,6 +43,7 @@ import com.newoether.agora.model.AttachmentItem
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.ImageArtifact
 import com.newoether.agora.model.MessageSource
+import com.newoether.agora.model.RunMessagePresentation
 import com.newoether.agora.model.subagentResultDisplay
 import com.newoether.agora.ui.chat.AttachmentThumbnailItem
 import com.newoether.agora.ui.chat.ThumbnailClickHandlers
@@ -180,11 +181,7 @@ internal fun UserMessageBubble(
     sizeAnimationReady: Boolean,
     isLoading: Boolean,
     isEditingAllowed: Boolean,
-    showActions: Boolean,
-    actionCopyText: String?,
-    showBranchSelector: Boolean,
-    branchIndex: Int,
-    totalBranches: Int,
+    presentation: RunMessagePresentation,
     onEdit: (String, String) -> Unit,
     onCancelEdit: () -> Unit,
     onStartEdit: () -> Unit,
@@ -201,6 +198,7 @@ internal fun UserMessageBubble(
     onLayoutMutationStarted: (String) -> Unit = {},
     onLayoutMutationSettled: (String) -> Unit = {},
 ) {
+    val actionCopyText = presentation.copyText
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val haptics = LocalAgoraHaptics.current
@@ -244,7 +242,7 @@ internal fun UserMessageBubble(
                 .then(contextAlpha)
                 .clip(shape)
                 .combinedClickable(
-                    enabled = !showEditor && showActions,
+                    enabled = !showEditor && presentation.showActions,
                     hapticFeedbackEnabled = false,
                     onClick = {},
                     onLongClick = {
@@ -447,7 +445,7 @@ internal fun UserMessageBubble(
             AgoraDropdownMenu(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 tonalElevation = 16.dp,
-                expanded = showMenu && showActions && !showEditor,
+                expanded = showMenu && presentation.showActions && !showEditor,
                 onDismissRequest = { showMenu = false },
             ) {
                 if (!actionCopyText.isNullOrBlank()) {
@@ -518,7 +516,9 @@ internal fun UserMessageBubble(
                 )
             }
         }
-        if (showBranchSelector && totalBranches > 1 && !showEditor) {
+        if (presentation.showBranchSelector && presentation.totalBranches > 1 && !showEditor) {
+            val branchIndex = presentation.branchIndex
+            val totalBranches = presentation.totalBranches
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier

@@ -45,6 +45,7 @@ import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.ImageArtifact
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.Participant
+import com.newoether.agora.model.RunMessagePresentation
 import com.newoether.agora.model.SelectedAttachment
 import com.newoether.agora.model.ToolExecutionStates
 import com.newoether.agora.ui.chat.bottombar.AttachmentPreviewRow
@@ -175,11 +176,7 @@ class NativeImageAvailabilityTest {
             sizeAnimationReady = false,
             isLoading = false,
             isEditingAllowed = false,
-            showActions = false,
-            actionCopyText = null,
-            showBranchSelector = false,
-            branchIndex = 0,
-            totalBranches = 1,
+            presentation = RunMessagePresentation(),
             onEdit = { _, _ -> },
             onCancelEdit = {},
             onStartEdit = {},
