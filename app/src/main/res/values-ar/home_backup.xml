@@ -1,0 +1,9 @@
+<resources>
+    <string name="export_category_home">المجلد الرئيسي للبيئة المعزولة (/home/agora)</string>
+    <string name="home_backup_warning">تشمل النسخة الملفات المخفية وقد تحتوي على بيانات اعتماد غير مشفرة. احفظها في مكان آمن. لا تشمل الروابط ونظام Linux.</string>
+    <string name="restore_home_folder">استعادة المجلد الرئيسي (%1$s) في مجلد جديد داخل /home/agora مع الاحتفاظ بالملفات الحالية.</string>
+    <string name="onboarding_save_failed">تعذر حفظ الإعدادات. تحقق من المساحة المتاحة وحاول مجددًا.</string>
+    <string name="backup_recovery_notice">عُثر على نسخ سابقة فتوقف النسخ التلقائي والتنظيف مؤقتًا. احتفظ بنسخة منفصلة وراجع الاستيراد في إعدادات البيانات. افتح Agora مجددًا للاستئناف.</string>
+    <string name="backup_keep_paused">إبقاء الإيقاف المؤقت</string>
+    <string name="backup_resume">استئناف النسخ</string>
+</resources>

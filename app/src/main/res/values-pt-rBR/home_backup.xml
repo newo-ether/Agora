@@ -1,0 +1,9 @@
+<resources>
+    <string name="export_category_home">Pasta pessoal da sandbox (/home/agora)</string>
+    <string name="home_backup_warning">Inclui arquivos ocultos e pode conter credenciais sem criptografia. Proteja o backup. Links e o sistema Linux ficam de fora.</string>
+    <string name="restore_home_folder">Restaurar a pasta pessoal (%1$s) em uma nova pasta em /home/agora sem sobrescrever arquivos.</string>
+    <string name="onboarding_save_failed">Não foi possível salvar as configurações. Verifique o espaço livre e tente novamente.</string>
+    <string name="backup_recovery_notice">Backups anteriores encontrados. O backup automático e a limpeza foram pausados. Guarde uma cópia e confira a importação nas configurações de dados. Reabra o Agora para retomar.</string>
+    <string name="backup_keep_paused">Manter em pausa</string>
+    <string name="backup_resume">Retomar backups</string>
+</resources>

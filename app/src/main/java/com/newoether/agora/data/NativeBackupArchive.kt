@@ -81,10 +81,14 @@ internal class NativeBackupArchive private constructor(
         destinationRoot: File,
         customFontLimitBytes: Long = Long.MAX_VALUE,
         availableBytes: () -> Long = { destinationRoot.usableSpace },
+        homeSelected: Boolean = false,
     ): Long {
         val selected = entries.values.filter { entry ->
             conversationsSelected && isConversationResource(entry.name)
         }.toMutableList()
+        if (homeSelected) {
+            selected += entries[NativeBackupFormat.HOME_ENTRY] ?: throw IOException("Missing sandbox home")
+        }
         if (settingsSelected) {
             val fontEntry = if (archiveVersion >= 4) {
                 entries[NativeBackupFormat.CUSTOM_FONT_ENTRY]
@@ -395,7 +399,8 @@ internal class NativeBackupArchive private constructor(
             isConversationResource(name) || isLegacyCustomFont(name)
 
         private fun isStreamedPayload(name: String): Boolean =
-            name == NativeBackupFormat.CONVERSATIONS_ENTRY ||
+            name == NativeBackupFormat.HOME_ENTRY ||
+                name == NativeBackupFormat.CONVERSATIONS_ENTRY ||
                 name == NativeBackupFormat.TASKS_ENTRY ||
                 name.startsWith(NativeBackupFormat.CONVERSATION_ENTRY_PREFIX)
 

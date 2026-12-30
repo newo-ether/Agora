@@ -582,6 +582,11 @@ SDK.
 
 `.agora` export/import supports selective categories. Third-party importers support
 ChatGPT and Claude exports. Auto backup uses WorkManager and configurable retention.
+`AutoBackupManager` coordinates a durable recovery pause with startup before automatic
+publication or retention. `SandboxHomeArchive` streams the optional v7 workspace and
+publishes restored trees in fresh directories only. `PreservingOpenHelperFactory` and
+read-only preflight abort on corruption before Android can replace the database.
+See [archive compatibility and recovery](development/import-export.md#sandbox-home-and-recovery-safety).
 
 Recovery rules:
 

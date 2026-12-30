@@ -1,0 +1,9 @@
+<resources>
+    <string name="export_category_home">Carpeta personal del entorno aislado (/home/agora)</string>
+    <string name="home_backup_warning">Incluye archivos ocultos y puede contener credenciales sin cifrar. Protege la copia. Se excluyen los enlaces y el sistema Linux.</string>
+    <string name="restore_home_folder">Restaurar la carpeta personal (%1$s) en una carpeta nueva dentro de /home/agora sin sobrescribir archivos.</string>
+    <string name="onboarding_save_failed">No se pudieron guardar los ajustes. Comprueba el espacio disponible y vuelve a intentarlo.</string>
+    <string name="backup_recovery_notice">Se encontraron copias anteriores. Se han pausado las copias automáticas y la limpieza. Guarda una copia y revisa la importación en los ajustes de datos. Vuelve a abrir Agora para reanudar.</string>
+    <string name="backup_keep_paused">Mantener en pausa</string>
+    <string name="backup_resume">Reanudar copias</string>
+</resources>

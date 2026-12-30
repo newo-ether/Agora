@@ -4,7 +4,13 @@ Open **Settings → Data Control** to transfer or back up Agora data.
 
 ## Agora Archives
 
-A `.agora` file is a versioned ZIP archive (currently format version 6). Depending on the selected categories it can contain:
+A `.agora` file is a ZIP archive. Selecting **Sandbox Home** uses format 7. Deselect it for format 6 and compatibility with older apps. Versions 1 through 7 can be imported.
+
+Sandbox Home is selected by default for manual exports and default automatic backups. Existing custom selections are kept. It includes regular files and hidden files in `/home/agora`, not links, Linux system files or shared storage. Stop active writes before backing up. **Home can contain unencrypted credentials even with API Keys unchecked.** Keep the archive private and outside the sandbox. Choose Home during import to restore into a new `/home/agora/Restored-…` directory. Existing files stay in place.
+
+When previous backups are detected after a reset, scheduled backups and cleanup pause for review. Copy the archives somewhere safe before importing. Reopen Agora to resume after reviewing the data.
+
+Other available categories include:
 
 - conversations, runs, messages, Tasks, Loops, and related graph data;
 - attachments, tool media, and draft media;

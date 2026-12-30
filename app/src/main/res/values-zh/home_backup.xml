@@ -1,0 +1,9 @@
+<resources>
+    <string name="export_category_home">沙箱主目录（/home/agora）</string>
+    <string name="home_backup_warning">主目录包含隐藏文件，可能有未加密的密钥。请妥善保管备份。不会备份软链接和 Linux 系统。</string>
+    <string name="restore_home_folder">将主目录（%1$s）恢复到 /home/agora 下的新文件夹，保留现有文件。</string>
+    <string name="onboarding_save_failed">无法保存设置。请检查剩余存储空间并重试。</string>
+    <string name="backup_recovery_notice">发现以往的备份。已暂停自动备份和清理。请先另存一份，再到「设置 › 数据管理」查看导入选项。确认后可重新打开 Agora 恢复备份计划。</string>
+    <string name="backup_keep_paused">保持暂停</string>
+    <string name="backup_resume">恢复备份计划</string>
+</resources>

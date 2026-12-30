@@ -92,6 +92,16 @@ class AutoBackupTargetTest {
     }
 
     @Test
+    fun `a repeat timestamp cannot overwrite an existing archive`() = runTest {
+        val directory = temporary.newFolder("collision")
+        val name = "Agora_backup_2026-04-01_00-00-00.agora"
+        val previous = File(directory, name).apply { writeText("only copy") }
+        val target = FileBackupTarget(directory)
+        assertTrue(!target.write(name) { error("must not start writing") })
+        assertEquals("only copy", previous.readText())
+    }
+
+    @Test
     fun `filesystem target removes the temporary archive when the export fails`() = runTest {
         val directory = temporary.newFolder("backup")
         val target = FileBackupTarget(directory)

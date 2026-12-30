@@ -450,7 +450,7 @@ class AppContainer(
     }
 
     val autoBackupManager: AutoBackupManager by lazy {
-        AutoBackupManager(appContext, settingsManager, memoryManager, skillManager)
+        AutoBackupManager(appContext, settingsManager, memoryManager, skillManager) { chatDao.hasBackupHistory() }
     }
 
     // Process-scoped chat runtime shared by every client (phone UI now, WebUI later).

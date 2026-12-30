@@ -1,0 +1,9 @@
+<resources>
+    <string name="export_category_home">Sandbox Home (/home/agora)</string>
+    <string name="home_backup_warning">Home includes hidden files and may contain unencrypted credentials. Protect the backup. Links and the Linux system are excluded.</string>
+    <string name="restore_home_folder">Restore Home (%1$s) to a new folder under /home/agora. Existing files are kept.</string>
+    <string name="onboarding_save_failed">Could not save settings. Check free space and try again.</string>
+    <string name="backup_recovery_notice">Previous backups found. Automatic backup and cleanup are paused. Keep a copy and review Import in Settings › Data Control. Reopen Agora to resume after review.</string>
+    <string name="backup_keep_paused">Keep paused</string>
+    <string name="backup_resume">Resume backups</string>
+</resources>

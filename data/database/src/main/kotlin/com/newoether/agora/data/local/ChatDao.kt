@@ -721,6 +721,10 @@ interface ChatDao :
     @Query("SELECT COUNT(*) FROM conversations WHERE $VISIBLE_CONVERSATION")
     suspend fun visibleConversationCount(): Int
 
+    /** An empty UI placeholder is not evidence that older user history survived. */
+    @Query("SELECT EXISTS(SELECT 1 FROM messages LIMIT 1)")
+    suspend fun hasBackupHistory(): Boolean
+
     @Query("SELECT id FROM conversations WHERE $VISIBLE_CONVERSATION")
     suspend fun visibleConversationIds(): List<String>
 

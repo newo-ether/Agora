@@ -1,0 +1,9 @@
+<resources>
+    <string name="export_category_home">沙箱家目錄（/home/agora）</string>
+    <string name="home_backup_warning">家目錄包含隱藏檔，可能有未加密的金鑰。請妥善保管備份。不包含符號連結和 Linux 系統。</string>
+    <string name="restore_home_folder">將家目錄（%1$s）還原至 /home/agora 下的新資料夾，保留現有檔案。</string>
+    <string name="onboarding_save_failed">無法儲存設定。請檢查可用空間後重試。</string>
+    <string name="backup_recovery_notice">找到舊備份，已暫停自動備份與清理。請先另存一份，再到設定的資料管理中檢查匯入選項。確認後可重新開啟 Agora 以繼續備份。</string>
+    <string name="backup_keep_paused">保持暫停</string>
+    <string name="backup_resume">繼續備份</string>
+</resources>

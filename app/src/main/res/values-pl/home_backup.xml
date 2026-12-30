@@ -1,0 +1,9 @@
+<resources>
+    <string name="export_category_home">Katalog domowy piaskownicy (/home/agora)</string>
+    <string name="home_backup_warning">Kopia obejmuje ukryte pliki i może zawierać niezaszyfrowane dane logowania. Chroń ją. Pomijamy dowiązania i system Linux.</string>
+    <string name="restore_home_folder">Przywróć katalog domowy (%1$s) w nowym folderze w /home/agora bez nadpisywania plików.</string>
+    <string name="onboarding_save_failed">Nie udało się zapisać ustawień. Sprawdź wolne miejsce i spróbuj ponownie.</string>
+    <string name="backup_recovery_notice">Znaleziono starsze kopie. Wstrzymano automatyczne kopie i czyszczenie. Zachowaj kopię osobno i sprawdź import w ustawieniach danych. Aby wznowić, otwórz ponownie aplikację Agora.</string>
+    <string name="backup_keep_paused">Pozostaw wstrzymane</string>
+    <string name="backup_resume">Wznów kopie</string>
+</resources>

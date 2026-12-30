@@ -521,12 +521,14 @@ class ImportExportManager(
                 if (result.systemPromptsImported > 0) parts.add("${result.systemPromptsImported} prompts")
                 if (result.settingsImported) parts.add("settings")
                 if (result.apiKeysImported) parts.add("API keys")
+                result.restoredHome?.let { parts.add(it) }
 
                 val summary = if (result.errors.isEmpty()) {
                     app.getString(R.string.import_success, parts.joinToString(", "))
                 } else {
                     app.getString(R.string.import_failed,
-                        "${result.errors.size} error(s): ${result.errors.first()}")
+                        "${result.errors.size} error(s): ${result.errors.first()}" +
+                            result.restoredHome?.let { "\n$it" }.orEmpty())
                 }
                 emitSnackbar(SnackbarEvent(summary))
             } catch (e: Exception) {

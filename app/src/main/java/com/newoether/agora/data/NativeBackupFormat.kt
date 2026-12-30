@@ -4,7 +4,11 @@ import kotlinx.serialization.Serializable
 
 internal object NativeBackupFormat {
     /** v6 adds messages[].sourceJson (automatic user input source); v5 archives import with none. */
-    const val CURRENT_VERSION = 6
+    const val CONVERSATION_VERSION = 6
+    const val CURRENT_VERSION = 7
+    const val HOME_ENTRY = "sandbox/home.tar"
+
+    fun versionFor(home: Boolean): Int = if (home) CURRENT_VERSION else CONVERSATION_VERSION
     const val MIN_SUPPORTED_VERSION = 1
     /**
      * Backups older than this embedded secrets inside settings. From this version on secrets live

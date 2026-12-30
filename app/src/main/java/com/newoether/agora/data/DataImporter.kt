@@ -176,13 +176,14 @@ class DataImporter(
         val memoryCount: Int = 0,
         val systemPromptCount: Int = 0,
         val settingsPresent: Boolean = false,
-        val apiKeysPresent: Boolean = false
+        val apiKeysPresent: Boolean = false,
+        val homeBytes: Long? = null,
     ) {
         val hasConversationGraph: Boolean
             get() = conversationCount > 0 || taskCount > 0
         val hasImportableData: Boolean
             get() = hasConversationGraph || memoryCount > 0 || systemPromptCount > 0 ||
-                settingsPresent || apiKeysPresent
+                settingsPresent || apiKeysPresent || homeBytes != null
         val isSupportedVersion: Boolean
             get() = NativeBackupFormat.isSupported(manifest.version)
     }
@@ -195,6 +196,7 @@ class DataImporter(
         val systemPromptsImported: Int = 0,
         val settingsImported: Boolean = false,
         val apiKeysImported: Boolean = false,
+        val restoredHome: String? = null,
         val errors: List<String> = emptyList()
     )
 
@@ -210,15 +212,27 @@ class DataImporter(
                 ?: ImportPreview(ImportManifest(version = 0))
         }
     }
+    private fun readManifest(archive: NativeBackupArchive): ImportManifest? {
+        val raw = archive[NativeBackupFormat.MANIFEST_ENTRY]?.decodeToString() ?: return null
+        return try {
+            importJson.decodeFromString<ImportManifest>(raw)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    private fun manifestIssue(manifest: ImportManifest?): ImportResult? {
+        if (manifest == null) return ImportResult(errors = listOf("${NativeBackupFormat.MANIFEST_ENTRY} is missing or invalid"))
+        if (NativeBackupFormat.isSupported(manifest.version)) return null
+        return ImportResult(errors = listOf(
+            "Unsupported backup version ${manifest.version}; this app supports " +
+                "${NativeBackupFormat.MIN_SUPPORTED_VERSION}–${NativeBackupFormat.CURRENT_VERSION}",
+        ))
+    }
+
     internal fun preview(archive: NativeBackupArchive): ImportPreview {
         val empty = ImportPreview(ImportManifest(version = 0))
-        val manifestJson = archive[NativeBackupFormat.MANIFEST_ENTRY]
-            ?.decodeToString() ?: return empty
-        val manifest = try {
-            importJson.decodeFromString<ImportManifest>(manifestJson)
-        } catch (_: Exception) {
-            return empty
-        }
+        val manifest = readManifest(archive) ?: return empty
 
         var conversationCount = 0
         var taskCount = 0
@@ -259,7 +273,10 @@ class DataImporter(
             memoryCount = memoryCount,
             systemPromptCount = systemPromptCount,
             settingsPresent = settingsPresent,
-            apiKeysPresent = apiKeysPresent
+            apiKeysPresent = apiKeysPresent,
+            homeBytes = if (manifest.version >= 7 && "sandbox_home" in manifest.categories) {
+                archive.size(NativeBackupFormat.HOME_ENTRY).also { require(it >= 1024L) { "Missing sandbox home" } }
+            } else null,
         )
     }
 
@@ -373,23 +390,9 @@ class DataImporter(
             val archive = NativeBackupArchive.open(context, uri)
                 ?: return@withContext ImportResult(errors = listOf("Could not open backup archive"))
             archive.use { opened ->
-                val manifest = opened[NativeBackupFormat.MANIFEST_ENTRY]
-                    ?.decodeToString()
-                    ?.let { raw ->
-                        runCatching { importJson.decodeFromString<ImportManifest>(raw) }.getOrNull()
-                    }
-                    ?: return@withContext ImportResult(
-                        errors = listOf("${NativeBackupFormat.MANIFEST_ENTRY} is missing or invalid"),
-                    )
-                if (!NativeBackupFormat.isSupported(manifest.version)) {
-                    return@withContext ImportResult(
-                        errors = listOf(
-                            "Unsupported backup version ${manifest.version}; this app supports " +
-                                "${NativeBackupFormat.MIN_SUPPORTED_VERSION}–" +
-                                "${NativeBackupFormat.CURRENT_VERSION}",
-                        ),
-                    )
-                }
+                val header = readManifest(opened)
+                manifestIssue(header)?.let { return@withContext it }
+                val manifest = checkNotNull(header)
 
                 val errors = mutableListOf<String>()
                 var conversationsImported = 0
@@ -426,7 +429,13 @@ class DataImporter(
                         keysDecision != null &&
                         keysDecision != ImportStrategy.SKIP
 
+                val homeSelected = DataExporter.ExportCategory.SANDBOX_HOME in activeCategories
+                if (homeSelected) {
+                    require(manifest.version >= 7 && "sandbox_home" in manifest.categories) { "Invalid sandbox backup" }
+                }
+                var restoredHome: String? = null
                 opened.preflightImportResources(
+                    homeSelected = homeSelected,
                     conversationsSelected = convDecision != null &&
                         convDecision != ImportStrategy.SKIP,
                     settingsSelected = settingsDecision != null &&
@@ -484,6 +493,10 @@ class DataImporter(
                     null
                 }
                 staged.use {
+                    if (homeSelected) {
+                        restoredHome = SandboxHomeArchive.restore(opened, context.filesDir)
+                        step()
+                    }
                     if (promptPlan != null) {
                         try {
                             retireLibraryGrants(context, 1..1)
@@ -495,6 +508,7 @@ class DataImporter(
                             // Staged conversations may reference the remapped prompt ids, so they cannot
                             // be written without the prompts.
                             return@withContext ImportResult(
+                                restoredHome = restoredHome,
                                 errors = errors + "System prompts: ${error.localizedMessage ?: "Unknown error"}",
                             )
                         }
@@ -729,6 +743,7 @@ class DataImporter(
                     systemPromptsImported = systemPromptsImported,
                     settingsImported = settingsImported,
                     apiKeysImported = apiKeysImported,
+                    restoredHome = restoredHome,
                     errors = errors,
                 )
             }

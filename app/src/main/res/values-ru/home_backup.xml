@@ -1,0 +1,9 @@
+<resources>
+    <string name="export_category_home">Домашняя папка песочницы (/home/agora)</string>
+    <string name="home_backup_warning">В копию войдут скрытые файлы и, возможно, незашифрованные ключи. Храните её в безопасном месте. Ссылки и система Linux исключены.</string>
+    <string name="restore_home_folder">Восстановить домашнюю папку (%1$s) в новой папке внутри /home/agora. Текущие файлы сохранятся.</string>
+    <string name="onboarding_save_failed">Не удалось сохранить настройки. Проверьте свободное место и повторите попытку.</string>
+    <string name="backup_recovery_notice">Найдены предыдущие копии. Автокопирование и очистка приостановлены. Сохраните копию отдельно и проверьте импорт в настройках управления данными. Чтобы продолжить, снова откройте Agora.</string>
+    <string name="backup_keep_paused">Оставить на паузе</string>
+    <string name="backup_resume">Возобновить копирование</string>
+</resources>

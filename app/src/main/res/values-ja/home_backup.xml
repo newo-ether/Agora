@@ -1,0 +1,9 @@
+<resources>
+    <string name="export_category_home">サンドボックスのホーム（/home/agora）</string>
+    <string name="home_backup_warning">隠しファイルも対象で、暗号化されていない認証情報を含む場合があります。バックアップは安全に保管してください。リンクと Linux システムは対象外です。</string>
+    <string name="restore_home_folder">ホーム（%1$s）を /home/agora 内の新しいフォルダに復元します。既存のファイルは保持されます。</string>
+    <string name="onboarding_save_failed">設定を保存できませんでした。空き容量を確認して再試行してください。</string>
+    <string name="backup_recovery_notice">以前のバックアップが見つかったため、自動バックアップと削除を一時停止しました。コピーを別に保存し、設定のデータ管理でインポートを確認してください。再開するには Agora を開き直してください。</string>
+    <string name="backup_keep_paused">停止したままにする</string>
+    <string name="backup_resume">バックアップを再開</string>
+</resources>

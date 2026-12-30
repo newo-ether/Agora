@@ -22,11 +22,18 @@ import java.util.Locale
 
 enum class BackupResult { NOT_DUE, SUCCESS, FAILED }
 
+internal fun shouldInspectBackupHistory(config: BackupSettingsSnapshot, history: Boolean): Boolean =
+    config.lastBackup == 0L || (!history && config.hadHistory != false && "conversations" in config.categories.split(','))
+
+internal fun canPruneBackup(config: BackupSettingsSnapshot, history: Boolean, conversations: Int): Boolean =
+    config.review.isEmpty() && ("conversations" !in config.categories.split(',') || (history && conversations > 0))
+
 class AutoBackupManager(
     private val context: Context,
     private val settingsManager: SettingsManager,
     private val memoryManager: MemoryManager,
     private val skillManager: SkillManager,
+    private val hasHistory: suspend () -> Boolean = { error("Missing backup history probe") },
 ) {
     companion object {
         /** Startup and periodic workers must recheck eligibility under the same lock. */
@@ -53,9 +60,24 @@ class AutoBackupManager(
         }
         val now = System.currentTimeMillis()
         if (!config.due(now)) return BackupResult.NOT_DUE
+        val history = try {
+            val present = hasHistory()
+            if (needsReview(config, present)) return BackupResult.NOT_DUE
+            present
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            DebugLog.e("AutoBackup", "Cannot verify backup history", error)
+            return BackupResult.FAILED
+        }
         val backup = performBackup(config) ?: return BackupResult.FAILED
         try {
-            settingsManager.backupPreferenceStore.saveLastBackupTimestamp(now)
+            if (config.hadHome && backup.export.homeFiles == 0 && config.review.isEmpty()) {
+                // Keep the new chat snapshot, but do not rotate out the last populated workspace.
+                settingsManager.backupPreferenceStore.updateRecoveryReview("", "paused")
+                return BackupResult.SUCCESS
+            }
+            settingsManager.backupPreferenceStore.saveLastBackupTimestamp(now, history, backup.export.homeFiles)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -65,15 +87,46 @@ class AutoBackupManager(
         }
         if (backup.export.missingResourceCount > 0) {
             sendMissingResourceNotification(backup.export.missingResourceCount)
-        } else {
+        } else if (canPruneBackup(config, history, backup.export.totalConversations)) {
             withContext(Dispatchers.IO) { cleanupOldBackups(backup, config) }
         }
         BackupResult.SUCCESS
     }
 
+    /** Shared by the launcher and the worker. A detected reset stays latched across restarts. */
+    internal suspend fun recoveryPending(): Boolean = withContext(Dispatchers.IO) {
+        backupMutex.withLock {
+            val config = settingsManager.backupPreferenceStore.snapshot()
+            needsReview(config, hasHistory())
+        }
+    }
+
+    private suspend fun needsReview(config: BackupSettingsSnapshot, history: Boolean): Boolean {
+        if (config.review.isNotEmpty()) return config.review == "paused"
+        if (!shouldInspectBackupHistory(config, history)) return false
+        val found = withContext(Dispatchers.IO) {
+            val stored = config.directory.trim()
+            val entries = when {
+                stored.startsWith("content://") -> SafBackupTarget(context, Uri.parse(stored)).entries()
+                stored.isEmpty() || stored == SettingsBackupPreferenceStore.DEFAULT_DIRECTORY ->
+                    FileBackupTarget(defaultBackupDir()).entries()
+                else -> FileBackupTarget(File(stored)).entries()
+            }
+            newestCompleteBackup(entries) != null || (stored.isNotEmpty() &&
+                stored != SettingsBackupPreferenceStore.DEFAULT_DIRECTORY &&
+                newestCompleteBackup(FileBackupTarget(defaultBackupDir()).entries()) != null)
+        }
+        if (found) settingsManager.backupPreferenceStore.updateRecoveryReview("", "paused")
+        return found
+    }
+
+    internal suspend fun resumeAfterReview() = backupMutex.withLock {
+        settingsManager.backupPreferenceStore.updateRecoveryReview("paused", "reviewed")
+    }
+
     // Worker preflight only. Read failures propagate so WorkManager can retry.
     suspend fun isBackupDue(): Boolean =
-        settingsManager.backupPreferenceStore.snapshot().due(System.currentTimeMillis())
+        settingsManager.backupPreferenceStore.snapshot().let { it.review != "paused" && it.due(System.currentTimeMillis()) }
 
     // ── Private ───────────────────────────────────────────────
 
@@ -171,7 +224,7 @@ class AutoBackupManager(
         }
 
         // Filesystem path
-        if (stored.isNotEmpty()) {
+        if (stored.isNotEmpty() && stored != SettingsBackupPreferenceStore.DEFAULT_DIRECTORY) {
             val target = FileBackupTarget(File(stored))
             if (target.prepare()) return target
         }

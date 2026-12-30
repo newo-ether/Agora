@@ -8,6 +8,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
+private val recoveryReview = androidx.datastore.preferences.core.stringPreferencesKey("backup_recovery_review")
+private val previousHome = androidx.datastore.preferences.core.booleanPreferencesKey("backup_had_home_files")
+private val previousHistory = androidx.datastore.preferences.core.booleanPreferencesKey("backup_had_history")
+
 internal data class BackupSettingsSnapshot(
     val enabled: Boolean,
     val periodHours: Int,
@@ -16,6 +20,9 @@ internal data class BackupSettingsSnapshot(
     val deleteEnabled: Boolean,
     val maxCount: Int,
     val lastBackup: Long,
+    val review: String = "",
+    val hadHistory: Boolean? = null,
+    val hadHome: Boolean = false,
 ) {
     fun due(now: Long) = enabled && now - lastBackup >= periodHours * 3600_000L
 }
@@ -36,6 +43,9 @@ internal class SettingsBackupPreferenceStore(private val dataStore: DataStore<Pr
             deleteEnabled = prefs[AUTO_DELETE_ENABLED] ?: defaults.deleteEnabled,
             maxCount = prefs[AUTO_BACKUP_MAX_COUNT] ?: defaults.maxCount,
             lastBackup = prefs[LAST_BACKUP_TIMESTAMP] ?: defaults.lastBackup,
+            review = prefs[recoveryReview].orEmpty(),
+            hadHistory = prefs[previousHistory],
+            hadHome = prefs[previousHome] == true,
         )
     }
 
@@ -66,14 +76,23 @@ internal class SettingsBackupPreferenceStore(private val dataStore: DataStore<Pr
         dataStore.edit { it[AUTO_BACKUP_MAX_COUNT] = count }
     }
 
-    suspend fun saveLastBackupTimestamp(timestamp: Long) {
-        dataStore.edit { it[LAST_BACKUP_TIMESTAMP] = timestamp }
+    suspend fun saveLastBackupTimestamp(timestamp: Long, hasHistory: Boolean? = null, homeFiles: Int? = null) {
+        dataStore.edit {
+            it[LAST_BACKUP_TIMESTAMP] = timestamp
+            if (hasHistory != null) it[previousHistory] = hasHistory
+            if (homeFiles != null) it[previousHome] = homeFiles > 0
+            it.remove(recoveryReview)
+        }
+    }
+
+    suspend fun updateRecoveryReview(expected: String, next: String) {
+        dataStore.edit { if (it[recoveryReview].orEmpty() == expected) it[recoveryReview] = next }
     }
 
     companion object {
         const val DEFAULT_PERIOD_HOURS = 24
         const val DEFAULT_MAX_COUNT = 3
-        const val DEFAULT_CATEGORIES = "conversations,memories,system_prompts,settings"
+        const val DEFAULT_CATEGORIES = "conversations,memories,system_prompts,settings,sandbox_home"
         const val DEFAULT_DIRECTORY = "Download/Agora/Backup"
         val defaults = BackupSettingsSnapshot(
             enabled = true, periodHours = DEFAULT_PERIOD_HOURS, categories = DEFAULT_CATEGORIES,

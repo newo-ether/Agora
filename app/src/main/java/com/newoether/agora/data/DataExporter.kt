@@ -44,6 +44,7 @@ class DataExporter(
         MEMORIES("memories"),
         SYSTEM_PROMPTS("system_prompts"),
         SETTINGS("settings"),
+        SANDBOX_HOME("sandbox_home"),
         API_KEYS("api_keys");
 
         companion object {
@@ -136,6 +137,7 @@ class DataExporter(
         val baselineAccepted: Boolean = false,
         val reusedConversations: Int = 0,
         val totalConversations: Int = 0,
+        val homeFiles: Int? = null,
     )
 
     /** Captured JSONL spool file plus the byte-slice index describing its layout. */
@@ -618,12 +620,13 @@ class DataExporter(
         baselineFile: File? = null,
         onProgress: (Float) -> Unit = {}
     ): ExportResult = withContext(Dispatchers.IO) {
+        if (ExportCategory.SANDBOX_HOME in categories) SandboxHomeArchive.checkDestination(context, uri)
         val appInfo = context.packageManager.getPackageInfo(context.packageName, 0)
         val appVersion = appInfo.versionName ?: "unknown"
         val exportedAt = DateTimeFormatter.ISO_INSTANT.format(Instant.now())
 
         val manifest = ExportManifest(
-            version = NativeBackupFormat.CURRENT_VERSION,
+            version = NativeBackupFormat.versionFor(ExportCategory.SANDBOX_HOME in categories),
             appVersion = appVersion,
             exportedAt = exportedAt,
             categories = categories.map { it.manifestKey },
@@ -634,11 +637,10 @@ class DataExporter(
         var imagesExportedTotal = 0
         var missingResourceCount = 0
         ExportSpoolFiles.prune(context.cacheDir)
+        var homeFiles: Int? = null
         val baseline = if (ExportCategory.CONVERSATIONS in categories) {
             NativeBackupV5Baseline.openOrNull(baselineFile) { ensureActive() }
-        } else {
-            null
-        }
+        } else null
         val conversationSpool = try {
             if (ExportCategory.CONVERSATIONS in categories) {
                 captureConversationSnapshot(settingsManager.conversations.values.first(), baseline)
@@ -774,12 +776,17 @@ class DataExporter(
                 step()
             }
 
+                if (ExportCategory.SANDBOX_HOME in categories) {
+                    homeFiles = SandboxHomeArchive.write(context.filesDir, zip)
+                    step()
+                }
                 zip.finish()
                 zip.flush()
             }
 
             onProgress(1f)
             ExportResult(
+                homeFiles = homeFiles,
                 imagesExported = imagesExportedTotal,
                 missingResourceCount = missingResourceCount,
                 baselineAccepted = baseline != null,

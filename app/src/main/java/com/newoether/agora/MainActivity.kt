@@ -182,16 +182,38 @@ class MainActivity : ComponentActivity() {
                     val factory = remember { container.chatViewModelFactory() }
                     val viewModel: ChatViewModel = viewModel(factory = factory)
 
+                    var saveFailed by remember { mutableStateOf(false) }
+                    val finishWelcome: () -> Unit = {
+                        saveFailed = false
+                        onboardingScope.launch {
+                            try {
+                                settingsManager.application.saveOnboardingCompleted(true)
+                                showOnboarding = false
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                saveFailed = true
+                            }
+                        }
+                    }
+                    if (saveFailed) {
+                        AlertDialog(
+                            onDismissRequest = { activity?.finish() },
+                            text = { Text(stringResource(R.string.onboarding_save_failed)) },
+                            confirmButton = {
+                                TextButton(onClick = finishWelcome) { Text(stringResource(R.string.retry)) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { activity?.finish() }) { Text(stringResource(R.string.quit)) }
+                            },
+                        )
+                    }
+                    BackupRecoveryNotice(container.autoBackupManager)
                     when (showOnboarding) {
                         null -> { /* loading — splash screen covers this */ }
                         true -> {
                             WelcomeScreen(
-                                onComplete = {
-                                    onboardingScope.launch {
-                                        settingsManager.application.saveOnboardingCompleted(true)
-                                    }
-                                    showOnboarding = false
-                                },
+                                onComplete = finishWelcome,
                                 isDarkTheme = isDark,
                                 viewModel = viewModel
                             )

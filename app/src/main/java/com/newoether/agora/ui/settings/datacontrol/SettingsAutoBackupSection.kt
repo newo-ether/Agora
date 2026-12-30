@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -41,6 +43,7 @@ private fun categoryLabelRes(key: String): Int = when (key) {
     "memories" -> R.string.export_category_memories
     "system_prompts" -> R.string.export_category_system_prompts
     "settings" -> R.string.export_category_settings
+    "sandbox_home" -> R.string.export_category_home
     "api_keys" -> R.string.export_category_api_keys
     else -> R.string.export_category_settings // fallback, never hit
 }
@@ -76,7 +79,14 @@ internal fun AutoBackupSection(
         add {
             SettingsItem(
                 headlineContent = { Text(stringResource(R.string.auto_backup_title)) },
-                supportingContent = { Text(stringResource(R.string.auto_backup_subtitle)) },
+                supportingContent = {
+                    val text = when {
+                        config.review == "paused" -> R.string.backup_recovery_notice
+                        config.enabled && "sandbox_home" in config.categories.split(',') -> R.string.home_backup_warning
+                        else -> R.string.auto_backup_subtitle
+                    }
+                    Text(stringResource(text))
+                },
                 leadingContent = {
                     Icon(Icons.Rounded.Schedule, null, tint = MaterialTheme.colorScheme.primary)
                 },
@@ -320,6 +330,7 @@ private fun AutoBackupCategoriesDialog(
         "memories" to R.string.export_category_memories,
         "system_prompts" to R.string.export_category_system_prompts,
         "settings" to R.string.export_category_settings,
+        "sandbox_home" to R.string.export_category_home,
         "api_keys" to R.string.export_category_api_keys
     )
     var current by remember { mutableStateOf(selectedKeys) }
@@ -331,7 +342,7 @@ private fun AutoBackupCategoriesDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.auto_backup_categories_dialog_title), fontWeight = FontWeight.Bold) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 categoryOptions.forEach { (key, labelRes) ->
                     CheckRow(
                         checked = key in current,
@@ -341,6 +352,7 @@ private fun AutoBackupCategoriesDialog(
                         label = stringResource(labelRes)
                     )
                 }
+                if ("sandbox_home" in current) HomeBackupWarning()
                 if (apiKeysChecked) {
                     Spacer(Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {

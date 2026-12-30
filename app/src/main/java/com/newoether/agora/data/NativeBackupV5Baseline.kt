@@ -69,7 +69,7 @@ internal class NativeBackupV5Baseline private constructor(
                 val zip = ZipFile.builder().setFile(file).get()
                 try {
                     val manifest = zip.readJson<BaselineManifest>(NativeBackupFormat.MANIFEST_ENTRY)
-                    require(manifest.version == NativeBackupFormat.CURRENT_VERSION)
+                    require(manifest.version in NativeBackupFormat.CONVERSATION_VERSION..NativeBackupFormat.CURRENT_VERSION)
                     require(
                         manifest.incrementalBaseline ==
                             NativeBackupFormat.INCREMENTAL_BASELINE_REVISION,

@@ -1,0 +1,9 @@
+<resources>
+    <string name="export_category_home">샌드박스 홈 (/home/agora)</string>
+    <string name="home_backup_warning">숨김 파일을 포함하며 암호화되지 않은 인증 정보가 들어 있을 수 있습니다. 백업을 안전하게 보관하세요. 링크와 Linux 시스템은 제외됩니다.</string>
+    <string name="restore_home_folder">홈(%1$s)을 /home/agora 아래 새 폴더에 복원합니다. 기존 파일은 유지됩니다.</string>
+    <string name="onboarding_save_failed">설정을 저장할 수 없습니다. 여유 공간을 확인하고 다시 시도하세요.</string>
+    <string name="backup_recovery_notice">이전 백업을 발견하여 자동 백업과 정리를 일시 중지했습니다. 사본을 따로 보관하고 설정의 데이터 관리에서 가져오기를 확인하세요. 재개하려면 Agora를 다시 여세요.</string>
+    <string name="backup_keep_paused">일시 중지 유지</string>
+    <string name="backup_resume">백업 재개</string>
+</resources>

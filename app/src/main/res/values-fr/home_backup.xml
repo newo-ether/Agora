@@ -1,0 +1,9 @@
+<resources>
+    <string name="export_category_home">Dossier personnel du bac à sable (/home/agora)</string>
+    <string name="home_backup_warning">Les fichiers cachés sont inclus et peuvent contenir des identifiants en clair. Protégez la sauvegarde. Les liens et le système Linux sont exclus.</string>
+    <string name="restore_home_folder">Restaurer le dossier personnel (%1$s) dans un nouveau dossier sous /home/agora sans écraser de fichiers.</string>
+    <string name="onboarding_save_failed">Impossible de sauvegarder les paramètres. Vérifiez l’espace libre et réessayez.</string>
+    <string name="backup_recovery_notice">Des sauvegardes existent déjà. Sauvegarde automatique et nettoyage suspendus. Gardez une copie et vérifiez les options d’importation dans les paramètres de données. Rouvrez Agora pour reprendre.</string>
+    <string name="backup_keep_paused">Maintenir la pause</string>
+    <string name="backup_resume">Reprendre les sauvegardes</string>
+</resources>

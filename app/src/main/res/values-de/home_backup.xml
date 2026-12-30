@@ -1,0 +1,9 @@
+<resources>
+    <string name="export_category_home">Sandbox-Heimverzeichnis (/home/agora)</string>
+    <string name="home_backup_warning">Auch versteckte Dateien und eventuell unverschlüsselte Zugangsdaten werden gesichert. Schütze die Sicherung. Links und das Linux-System sind ausgeschlossen.</string>
+    <string name="restore_home_folder">Heimverzeichnis (%1$s) in einem neuen Ordner unter /home/agora wiederherstellen. Bestehende Dateien bleiben erhalten.</string>
+    <string name="onboarding_save_failed">Einstellungen konnten nicht gespeichert werden. Prüfe den freien Speicher und versuche es erneut.</string>
+    <string name="backup_recovery_notice">Frühere Sicherungen gefunden. Automatische Sicherung und Bereinigung pausieren. Bewahre eine Kopie auf und prüfe den Import in den Dateneinstellungen. Öffne Agora zum Fortsetzen erneut.</string>
+    <string name="backup_keep_paused">Pausiert lassen</string>
+    <string name="backup_resume">Sicherungen fortsetzen</string>
+</resources>

@@ -33,14 +33,15 @@ internal fun ExportDataDialog(
     var exportSettings by remember { mutableStateOf(true) }
     var exportApiKeys by remember { mutableStateOf(false) }
 
-    val anyChecked = exportConversations || exportMemories || exportPrompts || exportSettings || exportApiKeys
+    var exportHome by remember { mutableStateOf(true) }
+    val anyChecked = exportConversations || exportMemories || exportPrompts || exportSettings || exportApiKeys || exportHome
 
     AlertDialog(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.data_export_title), fontWeight = FontWeight.Bold) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 CheckRow(exportConversations, { exportConversations = it },
                     "${stringResource(R.string.export_category_conversations)} ($conversationCount)")
                 CheckRow(exportMemories, { exportMemories = it },
@@ -49,6 +50,8 @@ internal fun ExportDataDialog(
                     "${stringResource(R.string.export_category_system_prompts)} ($promptCount)")
                 CheckRow(exportSettings, { exportSettings = it },
                     stringResource(R.string.export_category_settings))
+                CheckRow(exportHome, { exportHome = it }, stringResource(R.string.export_category_home))
+                if (exportHome) HomeBackupWarning()
                 CheckRow(exportApiKeys, { exportApiKeys = it },
                     stringResource(R.string.export_category_api_keys))
                 if (exportApiKeys) {
@@ -73,6 +76,7 @@ internal fun ExportDataDialog(
                     if (exportMemories) cats.add(DataExporter.ExportCategory.MEMORIES)
                     if (exportPrompts) cats.add(DataExporter.ExportCategory.SYSTEM_PROMPTS)
                     if (exportSettings) cats.add(DataExporter.ExportCategory.SETTINGS)
+                    if (exportHome) cats.add(DataExporter.ExportCategory.SANDBOX_HOME)
                     if (exportApiKeys) cats.add(DataExporter.ExportCategory.API_KEYS)
                     onExport(cats, exportApiKeys)
                 }, enabled = anyChecked) {
@@ -111,6 +115,7 @@ internal fun ImportPreviewDialog(
     var memStrategy by remember { mutableStateOf(DataImporter.ImportStrategy.MERGE) }
     var promptStrategy by remember { mutableStateOf(DataImporter.ImportStrategy.MERGE) }
     var settingsStrategy by remember { mutableStateOf(DataImporter.ImportStrategy.MERGE) }
+    var restoreHome by remember(preview) { mutableStateOf(false) }
     var keysStrategy by remember { mutableStateOf(DataImporter.ImportStrategy.SKIP) }
 
     AlertDialog(
@@ -163,6 +168,12 @@ internal fun ImportPreviewDialog(
                             stringResource(R.string.export_category_settings),
                             settingsStrategy, { settingsStrategy = it })
                     }
+                    preview.homeBytes?.let { bytes ->
+                        val size = android.text.format.Formatter.formatShortFileSize(
+                            androidx.compose.ui.platform.LocalContext.current, bytes,
+                        )
+                        CheckRow(restoreHome, { restoreHome = it }, stringResource(R.string.restore_home_folder, size))
+                    }
                     if (preview.apiKeysPresent) {
                         Column {
                             StrategyRow(
@@ -195,15 +206,29 @@ internal fun ImportPreviewDialog(
                 if (preview.systemPromptCount > 0) decisions[DataExporter.ExportCategory.SYSTEM_PROMPTS] = promptStrategy
                 if (preview.settingsPresent) decisions[DataExporter.ExportCategory.SETTINGS] = settingsStrategy
                 if (preview.apiKeysPresent) decisions[DataExporter.ExportCategory.API_KEYS] = keysStrategy
+                if (restoreHome && preview.homeBytes != null) {
+                    decisions[DataExporter.ExportCategory.SANDBOX_HOME] = DataImporter.ImportStrategy.MERGE
+                }
                 onImport(decisions)
                 },
-                enabled = preview.isSupportedVersion,
+                enabled = preview.isSupportedVersion && (restoreHome ||
+                    (preview.hasConversationGraph && convStrategy != DataImporter.ImportStrategy.SKIP) ||
+                    (preview.memoryCount > 0 && memStrategy != DataImporter.ImportStrategy.SKIP) ||
+                    (preview.systemPromptCount > 0 && promptStrategy != DataImporter.ImportStrategy.SKIP) ||
+                    (preview.settingsPresent && settingsStrategy != DataImporter.ImportStrategy.SKIP) ||
+                    (preview.apiKeysPresent && keysStrategy != DataImporter.ImportStrategy.SKIP)),
             ) { Text(stringResource(R.string.import_button)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
+}
+
+@Composable
+internal fun HomeBackupWarning() {
+    Text(stringResource(R.string.home_backup_warning), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error)
 }
 
 @Composable

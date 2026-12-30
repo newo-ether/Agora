@@ -58,6 +58,26 @@ class BackupSettingsSnapshotTest {
     }
 
     @Test
+    fun explicitSelectionsSurviveAndRecoveryReviewRequiresAcknowledgement() = runBlocking {
+        val state = kotlinx.coroutines.flow.MutableStateFlow(preferencesOf(AUTO_BACKUP_CATEGORIES to "settings"))
+        val store = SettingsBackupPreferenceStore(object : DataStore<Preferences> {
+            override val data = state
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                transform(state.value).also { state.value = it }
+        })
+        assertEquals("settings", store.snapshot().categories)
+        store.updateRecoveryReview("", "paused")
+        store.updateRecoveryReview("", "reviewed")
+        assertEquals("paused", store.snapshot().review)
+        store.updateRecoveryReview("paused", "reviewed")
+        assertEquals("reviewed", store.snapshot().review)
+        store.saveLastBackupTimestamp(55L, true)
+        assertEquals("", store.snapshot().review)
+        assertEquals(true, store.snapshot().hadHistory)
+        assertEquals("settings", store.snapshot().categories)
+    }
+
+    @Test
     fun readErrorDoesNotGrantPermissionAndNextReadUsesOneSnapshot() = runBlocking {
         var reads = 0
         val store = SettingsBackupPreferenceStore(object : DataStore<Preferences> {

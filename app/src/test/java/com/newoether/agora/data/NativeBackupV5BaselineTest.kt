@@ -217,6 +217,18 @@ class NativeBackupV5BaselineTest {
         }
     }
     @Test
+    fun v6ConversationItemsStillServeAsABaselineAfterAddingHome() {
+        val directory = Files.createTempDirectory("agora-six").toFile()
+        val file = File(directory, "six.agora")
+        try {
+            writeBaseline(file, MARKED_MANIFEST.replace(
+                "\"agora_export_version\":${NativeBackupFormat.CURRENT_VERSION}", "\"agora_export_version\":6",
+            ))
+            checkNotNull(NativeBackupV5Baseline.openOrNull(file)).close()
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test
     fun olderFormatBackupIsNotUsedAsBaseline() {
         // Items written by an older format lack newer message fields, so they must be rebuilt.
         val directory = Files.createTempDirectory("agora-older-format").toFile()
@@ -224,7 +236,7 @@ class NativeBackupV5BaselineTest {
         try {
             writeBaseline(file, MARKED_MANIFEST.replace(
                 "\"agora_export_version\":${NativeBackupFormat.CURRENT_VERSION}",
-                "\"agora_export_version\":${NativeBackupFormat.CURRENT_VERSION - 1}",
+                "\"agora_export_version\":${NativeBackupFormat.CONVERSATION_VERSION - 1}",
             ))
             assertNull(NativeBackupV5Baseline.openOrNull(file))
         } finally {

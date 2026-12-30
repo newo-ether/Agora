@@ -88,7 +88,7 @@ Neither conversation content nor source metadata belongs in portable Settings.
 
 The native format is a ZIP containing `manifest.json`. The manifest records
 `agora_export_version`, app version, export time, selected category keys, and whether a secret payload
-is present. Current code writes version 6 and accepts versions 1 through 6. Version 6 retains the
+is present. Writers use version 7 with Sandbox Home and version 6 without it. Readers accept versions 1 through 7. Version 6 retains the
 version 5 per-conversation layout and adds optional message `sourceJson`. An unsupported version is
 rejected before category restoration.
 
@@ -98,6 +98,7 @@ rejected before category restoration.
 | `memories` | Active Memory, Memory database Markdown/metadata, and Skill database Markdown/metadata below `memories/`. |
 | `system_prompts` | `system_prompts.json`. The active prompt reference remains a portable Settings field and is resolved against imported/current prompt identity. |
 | `settings` | `settings.json` containing only the allowlist below, plus `custom_font/font` when the selected custom font is readable. |
+| `sandbox_home` | v7 only, `sandbox/home.tar` inside the ZIP. Selected by default for new automatic selections and manual export. Opt in during restore. |
 | `api_keys` | Plain JSON `api_keys.json`, emitted only when the API Keys category and explicit include-secrets choice are both active. |
 
 The archive never treats a manifest category as proof that its payload is valid. Missing, malformed,
@@ -148,6 +149,14 @@ Tool timeline references (`toolRoundId` plus `toolCallId` inside segment JSON) t
 unchanged protocol-row identities and bodies. Export/import must not expand them into a root row
 or discard their referenced tool/result rows; selected-message hydration restores display order
 through the ordinary generation projection. Legacy inline timelines remain supported.
+
+## Sandbox Home and recovery safety
+
+Android manual exports and the default automatic selection include `sandbox_home`. Explicit stored category sets remain authoritative. This is independent of Settings and API Keys. Warn that workspace files can include plaintext credentials. Version 7 adds a streamed `sandbox/home.tar` inside the ZIP, never rootfs or shared mounts. Preserve regular files and directories including hidden files; never follow links or open special files. A failed read or changing file aborts publication. Each backup contains its own Home snapshot. A live workspace is not a transactional filesystem snapshot.
+
+Preview uses the manifest and entry size. Import requires a separate opt-in and never replaces a working tree. Stage into private storage, reject unsafe or duplicate paths, links and special entries, and check lengths, available space and ZIP CRC before publication. Publish the validated tree under a new recovery folder in Home so imported startup scripts cannot execute implicitly. No cross-client sync or portable preference change. Test old archives, unselected Home, corrupt inputs, conflicts, cancellation, traversal and streaming.
+
+Database compatibility checks and Room must never delete files on a corruption callback. Only publish onboarding completion after durable persistence. When local history appears reset and a previous automatic archive is visible, suspend scheduled writes until explicit review. Empty conversation exports do not prune previous backups. Verify the startup and worker paths independently.
 
 ## 2a. Version 5 conversation-granular archives and incremental backups
 

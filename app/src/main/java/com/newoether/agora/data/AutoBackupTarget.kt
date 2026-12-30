@@ -98,13 +98,13 @@ internal class FileBackupTarget(private val directory: File) : AutoBackupTarget 
     override fun baseline(): File? = newestCompleteBackup(entries())?.file
 
     override suspend fun write(name: String, write: suspend (Uri) -> Unit): Boolean {
+        val destination = File(directory, name)
+        if (Files.exists(destination.toPath(), LinkOption.NOFOLLOW_LINKS)) return false
         val temporary = File(directory, "$name.tmp")
+        if (!temporary.createNewFile()) return false
         try {
             write(Uri.fromFile(temporary))
-            if (!temporary.renameTo(File(directory, name))) {
-                temporary.delete()
-                return false
-            }
+            Files.move(temporary.toPath(), destination.toPath())
             return true
         } catch (error: Throwable) {
             temporary.delete()
@@ -136,7 +136,9 @@ internal class SafBackupTarget(
             DocumentsContract.getDocumentId(treeDocument),
         )
         val entries = mutableListOf<BackupEntry>()
-        resolver.query(children, PROJECTION, null, null, null)?.use { cursor ->
+        val listing = resolver.query(children, PROJECTION, null, null, null)
+            ?: throw java.io.IOException("Unable to list backup directory")
+        listing.use { cursor ->
             while (cursor.moveToNext()) {
                 val name = cursor.stringOrNull(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                     ?: continue

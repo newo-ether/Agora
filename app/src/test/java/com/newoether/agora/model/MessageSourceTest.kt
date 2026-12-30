@@ -75,7 +75,9 @@ class MessageSourceTest {
 
     @Test
     fun `backup v6 keeps the v5 secrets boundary`() {
-        assertEquals(6, NativeBackupFormat.CURRENT_VERSION)
+        assertEquals(6, NativeBackupFormat.versionFor(home = false))
+        assertEquals(7, NativeBackupFormat.versionFor(home = true))
+        assertTrue(NativeBackupFormat.isSupported(6))
         assertEquals(5, NativeBackupFormat.SEPARATE_SECRETS_SINCE_VERSION)
         assertTrue(NativeBackupFormat.isSupported(5))
     }
