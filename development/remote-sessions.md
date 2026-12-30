@@ -41,7 +41,9 @@ Antigravity, render each model once with the native effort options in the
 shared thinking panel. Keep the accepted next-turn selection while pending.
 Each has its own installation, status, selection, navigation and session
 bindings. All CLI sources connect only to online native sessions. An attached
-terminal waiting for input counts as online. Server availability, a desktop
+terminal waiting for its first input or a restored session with no new turn counts as
+online. An interrupt cancels a turn on some terminals. Remove a session when its owner
+exits or changes selection. Server availability, a desktop
 window, cached history and a previously valid binding do not establish that a
 terminal still owns a session. Disable New Chat for every CLI, even against an
 older server. On detach, stop admitting the row and its actions, discard stale
@@ -607,7 +609,20 @@ batches. Reject changed row revisions, reordered selections and owner changes. E
 native prompts, compact markers, thought and tool bodies. No automatic sharing.
 
 All remote sources use one Sessions list projection, including cached, refreshed, paged and
-merged terminal results. Omit roots with blank or ID-only titles and exact New Chat labels.
+merged terminal results. A verified live CLI catalog includes empty and New Chat prompts.
+The selected device, adapter identity, native scope, connection and history capability
+must agree. Keep child agents under their parent. Localize empty, placeholder and ID-only
+titles for display without changing the ID, rename input or access grant. Older ordinary
+OpenCode and DeepSeek Harness sources can describe an entire library as CLI. Only use
+terminal rules for those IDs when discovery includes capabilities.liveTerminalCatalog=true.
+Session permissions never establish this source property.
+
+Refresh live directories from the first page on the existing three-second observer,
+even with no rows. Rebuild the loaded range with current cursors. Never repaint a CLI
+from the history tab cache. Retire old reads on route or authority changes. A merged
+OpenCode list keeps its other terminal section when only one route loses its grant.
+
+For history catalogs, omit roots with blank or ID-only titles and exact New Chat labels.
 Compare title and ID with the same whitespace and formatting normalization. Check English and
 the installed app translations of `new_chat` regardless of the current locale, ignoring case.
 A meaningful title containing those words stays visible. A title provides no evidence of the

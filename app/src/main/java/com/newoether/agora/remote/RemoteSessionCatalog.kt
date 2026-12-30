@@ -4,12 +4,12 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 /**
- * The last catalog one device+adapter pair served; returning to a tab repaints from it and a
+ * The last history catalog one device+adapter pair served; returning to a tab repaints from it and a
  * background refresh replaces it silently.
  */
 internal data class SessionCatalogCache(val sessions: List<RemoteSession>, val cursor: String?, val scope: String)
 
-/** Keeps the last catalog per device+adapter so a tab switch repaints without a skeleton flash. */
+/** History can repaint immediately. Only the next live catalog can confirm a terminal still exists. */
 internal class SessionCatalogCaches {
     private val entries = mutableMapOf<Pair<String, String>, SessionCatalogCache>()
 
@@ -19,6 +19,7 @@ internal class SessionCatalogCaches {
 
     /** Null once the selected source is gone from the device or marked unavailable. */
     fun get(deviceId: String, selected: RemoteAdapter, devices: List<RemoteDevice>): SessionCatalogCache? {
+        if (selected.isCliCatalog) return null
         val device = devices.firstOrNull { it.id == deviceId } ?: return null
         if (device.multiAdapter &&
             (device.adapters.none { it.id == selected.id } || selected.state == "unavailable")) return null
@@ -26,7 +27,7 @@ internal class SessionCatalogCaches {
     }
 
     fun put(deviceId: String?, adapter: RemoteAdapter, sessions: List<RemoteSession>, cursor: String?) {
-        if (deviceId == null) return
+        if (deviceId == null || adapter.isCliCatalog) return
         entries[deviceId to adapter.id] = SessionCatalogCache(sessions, cursor, adapter.nativeScopeId)
     }
 }

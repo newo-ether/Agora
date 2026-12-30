@@ -255,10 +255,26 @@ internal class RemoteViewModel(
         if (terminalChange && snapshot.terminalSources.none { it.id == current.id }) {
             snapshot.terminalSources.firstOrNull()?.let { selectAdapter(it.id); return }
         }
-        if (scopeChanged || wasMulti != multi || terminalChange) {
+        val rosterChanged = (current.isCliCatalog || old?.isCliCatalog == true) && !current.sameTerminalCatalog(old)
+        if (scopeChanged || wasMulti != multi || terminalChange ||
+            snapshot.session == null && rosterChanged && snapshot.terminalSources.size < 2) {
             if (multi && id !in snapshot.adapterSelections) mutableState.value = snapshot.copy(
                 adapterSelections = snapshot.adapterSelections + (id to current.id))
             selectDevice(id)
+            return
+        }
+        val siblingChanged = snapshot.terminalSources.any { adapter ->
+            adapter.id != current.id && !adapter.sameTerminalCatalog(previous.firstOrNull { it.id == adapter.id })
+        }
+        if (rosterChanged || siblingChanged) {
+            // Leave an open session alone. A merged tab keeps its unaffected half while the
+            // retired reader is replaced, including when the new request has to wait.
+            mutableState.value = snapshot.copy(
+                sessions = if (rosterChanged) emptyList() else snapshot.sessions,
+                sessionCursor = snapshot.sessionCursor.takeUnless { rosterChanged },
+                otherTerminals = snapshot.otherTerminals.takeUnless { siblingChanged },
+            )
+            if (snapshot.session == null && !snapshot.controlling) catalogObserver.start()
         }
     }
     fun selectAdapter(id: String) {
@@ -385,8 +401,9 @@ internal class RemoteViewModel(
             return
         }
         val capabilities = state.value.capabilities
-        if (!capabilities.history) {
-            mutableState.value = state.value.copy(loading = false, sessions = emptyList(), failure = null)
+        if (!capabilities.history || session == null && state.value.selectedAdapter.isCliCatalog &&
+            !state.value.selectedAdapter.canListTerminals) {
+            mutableState.value = state.value.copy(loading = false, sessions = emptyList(), sessionCursor = null, failure = null)
             return
         }
         if (!preserveRuntime || state.value.models.isEmpty()) catalogs.load(id, client)

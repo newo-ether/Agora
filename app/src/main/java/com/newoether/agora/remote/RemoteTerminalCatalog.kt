@@ -9,6 +9,27 @@ import kotlinx.coroutines.coroutineScope
 internal val RemoteAdapter.isOpenCodeTerminal: Boolean
     get() = source == RemoteSource.OPENCODE || source == RemoteSource.OPENCODE_ADMIN
 
+// Discovery authenticates the full tuple. Family and display tab alone are ambiguous:
+// deepseek-desktop and deepseek-service are history catalogs, even when grouped with the CLI.
+internal val RemoteAdapter.isCliCatalog: Boolean
+    get() = verifiedSource?.origin == "cli"
+
+// Early providers for these two IDs listed the entire library, also with origin=cli and live=true.
+// Only the authenticated source descriptor can attest to server-side owner filtering.
+internal val RemoteAdapter.isTerminalRoster: Boolean
+    get() = when (verifiedSource) {
+        RemoteSource.DEEPSEEK, RemoteSource.OPENCODE -> capabilities.liveTerminalCatalog
+        else -> isCliCatalog
+    }
+
+internal val RemoteAdapter.canListTerminals: Boolean
+    get() = isCliCatalog && status == RemoteDeviceStatus.CONNECTED && capabilities.history
+
+/** Do not reinterpret an old history page as a live roster after discovery, even in the same scope. */
+internal fun RemoteAdapter.sameTerminalCatalog(previous: RemoteAdapter?): Boolean =
+    previous != null && previous.id == id && previous.nativeScopeId == nativeScopeId &&
+        previous.canListTerminals == canListTerminals && previous.isTerminalRoster == isTerminalRoster
+
 internal data class TerminalRoute(val device: String, val source: String, val scope: String)
 
 internal data class TerminalSection(val route: TerminalRoute, val sessions: List<RemoteSession>)
@@ -22,24 +43,36 @@ internal val RemoteState.terminalSources: List<RemoteAdapter>
 
 private fun RemoteState.presentSection(): TerminalSection? = otherTerminals?.takeIf { section ->
     section.route.device == deviceId && section.route.source != selectedAdapter.id &&
-        terminalSources.any { it.route(section.route.device) == section.route && it.status == RemoteDeviceStatus.CONNECTED }
+        terminalSources.any { it.route(section.route.device) == section.route && it.canListTerminals }
 }
 
 private const val NATIVE_NEW_CHAT = "New Chat"
 private val titleSpaces = Regex("[\\s\\p{Z}]+")
 
-/**
- * The shared browsing boundary for all sources, including cached pages and both terminal
- * routes. A native draft can have an ID for a title, or an explicit placeholder even when
- * the server has no draft flag. Keep the original rows for receipts, agents and direct links.
- */
+private fun RemoteSession.hasCatalogTitle(labels: Set<String>): Boolean {
+    val candidate = title.catalogTitle()
+    return candidate.isNotEmpty() && candidate != id.catalogTitle() &&
+        !candidate.equals(NATIVE_NEW_CHAT, ignoreCase = true) && candidate.lowercase() !in labels
+}
+
+private fun Set<String>.normalizedLabels() = mapTo(hashSetOf()) { it.catalogTitle().lowercase() }
+
+/** Only presentation receives the localized fallback. Keep the server title for rename and identity. */
+internal fun RemoteSession.catalogDisplayTitle(untitled: String, localizedNewChat: Set<String>): String =
+    if (hasCatalogTitle(localizedNewChat.normalizedLabels())) title else untitled
+
+/** CLI membership comes from the native owner roster, including idle terminals with no messages.
+ * Child agents stay under their parent. History catalogs retain their existing title filter. */
 internal fun RemoteState.catalogSessions(localizedNewChat: Set<String> = emptySet()): List<RemoteSession> {
-    val labels = localizedNewChat.mapTo(hashSetOf()) { it.catalogTitle().lowercase() }
-    return routedSessions().filter { session ->
-        if (!session.parentId.isNullOrBlank()) return@filter false
-        val title = session.title.catalogTitle()
-        title.isNotEmpty() && title != session.id.catalogTitle() &&
-            !title.equals(NATIVE_NEW_CHAT, ignoreCase = true) && title.lowercase() !in labels
+    val labels = localizedNewChat.normalizedLabels()
+    val selected = selectedAdapter
+    val routes = terminalSources.associateBy { it.route(deviceId.orEmpty()) }
+    return routedSessions().filter { row ->
+        if (!row.parentId.isNullOrBlank()) return@filter false
+        val source = if (row.terminalRoute == null) selected else routes[row.terminalRoute] ?: return@filter false
+        if (source.isCliCatalog && (!source.canListTerminals ||
+            row.access != null && !row.access.matchesScope(source.nativeScopeId))) return@filter false
+        source.isTerminalRoster || row.hasCatalogTitle(labels)
     }
 }
 
@@ -61,7 +94,7 @@ internal fun RemoteState.forCatalogRow(row: RemoteSession): RemoteState? {
     val route = row.terminalRoute ?: return this
     if (deviceId != route.device || !selectedAdapter.isOpenCodeTerminal) return null
     val target = terminalSources.firstOrNull { it.route(route.device) == route } ?: return null
-    if (row.access != null && row.access.nativeScopeId != route.scope) return null
+    if (!target.canListTerminals || row.access != null && !row.access.matchesScope(route.scope)) return null
     val projected = if (target.id == selectedAdapter.id) this else {
         val section = presentSection()?.takeIf { it.route == route } ?: return null
         copy(adapterSelections = adapterSelections + (route.device to target.id),
@@ -83,8 +116,8 @@ internal suspend fun RemoteState.readTerminalSections(
     val device = deviceId ?: return@coroutineScope null
     val results = terminalSources.map { source ->
         async {
-            if (source.status != RemoteDeviceStatus.CONNECTED || !source.capabilities.history ||
-                source.nativeScopeId.isBlank()) return@async TerminalRead(source, RemoteSessionPage(emptyList(), null), null)
+            if (!source.canListTerminals || source.nativeScopeId.isBlank())
+                return@async TerminalRead(source, RemoteSessionPage(emptyList(), null), null)
             try {
                 val scoped = base.scoped(RemoteAccessPath(source.id, nativeScopeId = source.nativeScopeId))
                 TerminalRead(source, scoped.liveTerminalPages(), null)

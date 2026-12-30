@@ -365,7 +365,7 @@ class RemoteSourceIsolationTest {
         }
     }
 
-    @Test fun sameDeviceAndSessionIdRequireAViewportFromTheCurrentSource() = runTest {
+    @Test fun historyCatalogRequiresAViewportFromTheCurrentSourceEvenForTheSameSessionId() = runTest {
         val row = requireNotNull(snapshot().session)
         val catalog = snapshot().copy(session = null, sessions = listOf(row))
         val state = MutableStateFlow(catalog)
@@ -390,7 +390,11 @@ class RemoteSourceIsolationTest {
             coVerify(exactly = 1) { first.sessions(null) }
             selection++
             observer.cancel()
-            state.value = catalog.copy(adapterSelections = mapOf("device" to cli.id))
+            val other = desktop.copy(id = "claude-desktop", family = "claude")
+            state.value = catalog.copy(
+                devices = catalog.devices.map { it.copy(adapters = listOf(desktop, other)) },
+                adapterSelections = mapOf("device" to other.id),
+            )
             observer.start()
             observer.observe("device", catalog.confirmationPath, listOf(row.id))
             gate.complete(Unit)

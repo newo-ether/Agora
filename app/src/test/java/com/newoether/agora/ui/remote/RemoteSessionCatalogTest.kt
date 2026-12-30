@@ -199,6 +199,30 @@ class RemoteSessionCatalogTest {
         verify(exactly = 1) { vm.selectSession(named) }
     }
 
+    @Test fun terminalShowsLocalPlaceholderAndOpensTheOriginalBoundSessionUntilRosterRevoked() {
+        val capabilities = RemoteCapabilities(history = true, liveTerminalCatalog = true)
+        val source = RemoteAdapter("deepseek-harness", "deepseek", "cli", "connected",
+            nativeScopeId = "terminal", capabilities = capabilities)
+        val foreign = RuntimeEnvironment.getApplication().appLanguageResources("zh").getString(R.string.new_chat)
+        val row = RemoteSession("native", " $foreign ", "", 1, status = "idle",
+            access = RemoteSessionAccess("terminal", "ref", "binding", capabilities))
+        val named = row.copy(id = "named", title = "$foreign notes", access = null)
+        fun show(adapter: RemoteAdapter) {
+            state.value = state.value.copy(
+                devices = state.value.devices.map { it.copy(multiAdapter = true, adapters = listOf(adapter)) },
+                adapterSelections = mapOf("device" to source.id), sessions = listOf(row, named))
+        }
+        show(source)
+        showScreen()
+        compose.onNodeWithText(row.title).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.new_chat)).assertIsDisplayed().performClick()
+        verify(exactly = 1) { vm.selectSession(row) }
+        compose.runOnIdle { show(source.copy(capabilities = capabilities.copy(liveTerminalCatalog = false))) }
+        compose.onNodeWithText(text(R.string.new_chat)).assertDoesNotExist()
+        compose.onNodeWithText(named.title).assertIsDisplayed()
+        verify(exactly = 0) { vm.newSession() }
+    }
+
     @Test fun fadingSourceCannotOpenAnotherAdaptersRowWithTheSameId() {
         val grants = RemoteCapabilities(history = true)
         val old = RemoteAdapter("codex-cli", "codex", "cli", "connected", nativeScopeId = "old", capabilities = grants)

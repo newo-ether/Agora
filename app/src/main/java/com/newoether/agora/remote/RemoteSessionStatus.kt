@@ -102,7 +102,7 @@ internal fun reconcileRemoteSessionStatus(
             old?.hasUnreadTurn == true && old.completedTurnId == item.completedTurnId))
 }
 
-private suspend fun watchVisibleSessionPages(
+private suspend fun watchSessionPages(
     ids: List<String>, client: FiloClient, state: MutableStateFlow<RemoteState>,
     active: () -> Boolean, onFailure: (Exception) -> Unit,
 ) {
@@ -111,7 +111,23 @@ private suspend fun watchVisibleSessionPages(
         delay(3000)
         try {
             if (!active()) return
-            val cursors = state.value.sessions.filter { it.id in ids }.map { it.listCursor }.distinct()
+            val before = state.value
+            if (before.selectedAdapter.isTerminalRoster) {
+                // A terminal can leave, appear or switch native sessions via /resume even when
+                // the viewport is empty. Re-read the loaded range using the new cursor chain.
+                if (before.loading || before.loadingMore) continue
+                val page = client.refreshSessionCatalog(before.sessions)
+                if (!active()) return
+                val current = state.value
+                if (current.loading || current.loadingMore || current.sessions !== before.sessions ||
+                    current.sessionCursor != before.sessionCursor) continue
+                state.value = current.copy(
+                    sessions = page.sessions, sessionCursor = page.nextCursor,
+                    sessionStatuses = current.mergeListedSessionStatuses(page),
+                )
+                continue
+            }
+            val cursors = before.sessions.filter { it.id in ids }.map { it.listCursor }.distinct()
             for (cursor in cursors) {
                 val page = client.sessions(cursor)
                 if (!active()) return
@@ -131,7 +147,7 @@ private suspend fun watchVisibleSessionPages(
 }
 
 /**
- * The catalog owns one delayed viewport poll or one terminal-sections reader.
+ * The catalog owns one delayed viewport or CLI poll, or one merged terminal-sections reader.
  * A refresh may keep the viewport. A different selection cannot inherit its row IDs.
  */
 internal class RemoteCatalogObserver(
@@ -157,7 +173,7 @@ internal class RemoteCatalogObserver(
     fun observe(deviceId: String, source: String?, ids: List<String>) {
         val snapshot = state.value
         if (snapshot.deviceId != deviceId || snapshot.confirmationPath != source ||
-            snapshot.session != null || snapshot.terminalSources.size > 1) return
+            snapshot.session != null || snapshot.terminalSources.size > 1 || snapshot.selectedAdapter.isTerminalRoster) return
         val allowed = snapshot.sessions.mapTo(hashSetOf()) { it.id }
         val next = ids.distinct().filter { it in allowed }.take(12)
         if (viewportSelection == selection() && next == rows && job?.isActive == true) return
@@ -187,10 +203,13 @@ internal class RemoteCatalogObserver(
         val client = clientFor(snapshot) ?: return
         observeDesktop(id)
         val ids = rows.filter { id -> snapshot.sessions.any { it.id == id } }
-        if (ids.isEmpty()) return
+        val terminal = snapshot.selectedAdapter.isTerminalRoster
+        if (terminal && !snapshot.selectedAdapter.canListTerminals || !terminal && ids.isEmpty()) return
         job = scope.launch {
-            watchVisibleSessionPages(ids, client, state, { isActive && current() && state.value.canRead },
-                { report(it, true) })
+            watchSessionPages(ids, client, state, {
+                isActive && current() && state.value.canRead &&
+                    (!terminal || state.value.selectedAdapter.canListTerminals)
+            }, { report(it, true) })
         }
     }
 }

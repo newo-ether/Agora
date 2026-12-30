@@ -52,7 +52,7 @@ import com.newoether.agora.SettingsOverlayHost
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.remote.FiloPairingCode
 import com.newoether.agora.remote.remoteDeviceName
-import com.newoether.agora.remote.displayTitle
+import com.newoether.agora.remote.catalogDisplayTitle
 import com.newoether.agora.remote.displayDirectory
 import com.newoether.agora.remote.RemoteState
 import com.newoether.agora.remote.RemoteViewModel
@@ -311,9 +311,12 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                         key(shown.source, session.terminalRoute, session.id, session.access?.binding) {
                                             var action by remember { mutableStateOf<String?>(null) }
                                             val actionsEnabled = receivesInput && !displayed.controlling
-                                            fun acceptsInput() = receivesInput && shown.contains(vm.state.value, session)
+                                            fun acceptsInput() = receivesInput && shown.contains(vm.state.value, session, labels)
                                             val capabilities = listing.capabilitiesFor(session)
                                             val archived = session.status == "archived"
+                                            val title = remember(session.id, session.title, currentLabel, labels) {
+                                                session.catalogDisplayTitle(currentLabel, labels)
+                                            }
                                             val directory = session.displayDirectory().takeIf { it.isNotBlank() }
                                             var showMenu by remember(archived, capabilities.rename, capabilities.archive) {
                                                 mutableStateOf(false)
@@ -336,7 +339,7 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                         forward = true; focus.clearFocus(); vm.selectSession(session)
                                                     }
                                                 },
-                                                headlineContent = { Text(session.displayTitle(stringResource(R.string.new_chat)), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                                headlineContent = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                                 supportingContent = if (directory == null) null else {
                                                     { Text(directory, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                                 },
@@ -393,10 +396,10 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
                                                     }
                                                 },
                                             )
-                                            if (receivesInput && action == "info") RemoteSessionInfoDialog(session) { action = null }
+                                            if (receivesInput && action == "info") RemoteSessionInfoDialog(session, title) { action = null }
                                             if (receivesInput && action == "rename") ChatRenameDialog(
                                                 initialName = session.title,
-                                                initialDisplayName = session.displayTitle(stringResource(R.string.new_chat)),
+                                                initialDisplayName = title,
                                                 onSave = {
                                                     if (acceptsInput()) {
                                                         if (session.terminalRoute != null) vm.renameTerminal(session, it)
@@ -447,11 +450,11 @@ internal fun RemoteScreen(vm: RemoteViewModel, settings: SettingsRepository, act
 }
 
 @Composable
-private fun RemoteSessionInfoDialog(session: RemoteSession, dismiss: () -> Unit) {
+private fun RemoteSessionInfoDialog(session: RemoteSession, title: String, dismiss: () -> Unit) {
     InfoDialog(
         title = stringResource(R.string.info),
         lines = buildList {
-            add(session.displayTitle(stringResource(R.string.new_chat)))
+            add(title)
             session.displayDirectory().takeIf { it.isNotBlank() }?.let { add(it) }
         },
         onDismiss = dismiss,
@@ -483,10 +486,11 @@ private data class RemoteSessionListFrame(
     val phase: Int get() = when { sessions.isNotEmpty() -> 2; loading -> 1; else -> 0 }
 
     /** Callbacks may already be queued when state changes, before the next composition. */
-    fun contains(state: RemoteState, row: RemoteSession): Boolean {
+    fun contains(state: RemoteState, row: RemoteSession, labels: Set<String>): Boolean {
         if (state.deviceId != deviceId || state.confirmationPath != source || state.session != null) return false
-        val listing = state.forCatalogRow(row) ?: return false
-        return listing.sessions.any { it.id == row.id && it.access == row.access && it.title == row.title }
+        return state.catalogSessions(labels).any {
+            it.id == row.id && it.terminalRoute == row.terminalRoute && it.access == row.access && it.title == row.title
+        }
     }
 }
 

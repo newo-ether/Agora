@@ -17,23 +17,31 @@ class RemoteCatalogVisibilityTest {
         blank.copy(id = "later", title = "New Chat checklist", listCursor = "next"),
     )
 
-    @Test fun everySourceFiltersOnlyTopLevelPlaceholdersWhileRetainingAgentsAndRawRows() {
-        val adapters = RemoteSource.entries.map { RemoteAdapter(it.id, it.family, it.origin, "connected") }
+    @Test fun onlyVerifiedCliRostersAdmitUntitledRootsWhileRetainingAgentsAndRawRows() {
+        val terminals = setOf("codex-cli", "claude-code", "opencode", "opencode-admin",
+            "antigravity-cli", "deepseek-harness")
+        val adapters = RemoteSource.entries.map {
+            RemoteAdapter(it.id, it.family, it.origin, "connected", nativeScopeId = it.id,
+                capabilities = RemoteCapabilities(history = true, liveTerminalCatalog = true))
+        }
         val device = RemoteDevice("device", "Desktop", "http://localhost", multiAdapter = true, adapters = adapters)
         for (adapter in adapters + RemoteAdapter.legacy(RemoteDeviceStatus.CONNECTED)) {
             val state = RemoteState(
                 deviceId = device.id, devices = listOf(device.copy(multiAdapter = !adapter.legacy)),
                 adapterSelections = mapOf(device.id to adapter.id), sessions = rows, session = named,
             )
-            assertEquals(adapter.id, listOf("first", "later"), state.catalogSessions().map { it.id })
+            val expected = if (adapter.id in terminals) rows.filterNot { it == child }.map { it.id }
+                else listOf("first", "later")
+            assertEquals(adapter.id, expected, state.catalogSessions().map { it.id })
             assertEquals(adapter.id, rows, state.sessions)
             assertEquals(adapter.id, child.id, state.conversationAgents().single().id)
         }
     }
 
-    @Test fun localPlaceholderAndOtherTerminalAreFilteredWithoutChangingTheBinding() {
+    @Test fun eachOpenCodeRouteUsesItsOwnCatalogGrantAndPreservesTheOriginalRow() {
         val adapters = listOf("opencode", "opencode-admin").map {
-            RemoteAdapter(it, "opencode", "cli", "connected", nativeScopeId = it)
+            RemoteAdapter(it, "opencode", "cli", "connected", nativeScopeId = it,
+                capabilities = RemoteCapabilities(history = true))
         }
         val device = RemoteDevice("pc", "Desktop", "http://localhost", multiAdapter = true, adapters = adapters)
         val admin = TerminalRoute(device.id, adapters.last().id, adapters.last().nativeScopeId)
@@ -41,10 +49,17 @@ class RemoteCatalogVisibilityTest {
             deviceId = device.id, devices = listOf(device), sessions = listOf(blank.copy(title = "新对话")),
             otherTerminals = TerminalSection(admin, listOf(blank.copy(title = "New Chat"), named)),
         )
-        val only = state.catalogSessions(setOf("新对话")).single()
-        assertEquals(named.id, only.id)
-        assertEquals(admin, only.terminalRoute)
-        assertEquals(admin.source, state.forCatalogRow(only)?.selectedAdapter?.id)
+        val labels = setOf("新对话")
+        val rows = state.catalogSessions(labels)
+        assertEquals(listOf("New Chat", named.title), rows.map { it.title })
+        assertTrue(rows.all { it.terminalRoute == admin && state.forCatalogRow(it)?.selectedAdapter == adapters.last() })
+        val both = state.copy(devices = listOf(device.copy(adapters = adapters.map {
+            it.copy(capabilities = it.capabilities.copy(liveTerminalCatalog = true))
+        })))
+        val sharedId = both.catalogSessions(labels).filter { it.id == blank.id }
+        assertEquals(listOf("新对话", "New Chat"), sharedId.map { it.title })
+        assertEquals(adapters.map { it.id }, sharedId.map { both.forCatalogRow(it)?.selectedAdapter?.id })
+        assertTrue(sharedId.all { it.catalogDisplayTitle("Localized", labels) == "Localized" })
     }
 
     @Test fun cacheRefreshAndPageReplacementNeverShowFallbackTitles() {

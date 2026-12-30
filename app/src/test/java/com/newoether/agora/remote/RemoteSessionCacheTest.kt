@@ -75,6 +75,81 @@ internal class RemoteSessionCacheTest : RemoteViewModelFixture() {
         vm.setVisible(false)
     }
 
+    @Test fun returningToCliWaitsForItsCurrentRosterAndNeverReusesTheLastProcess() = runTest(dispatcher) {
+        val vm = open()
+        val gate = CompletableDeferred<RemoteSessionPage>()
+        try {
+            vm.selectAdapter(cli.id)
+            runCurrent()
+            assertEquals("codex-cli-binding", vm.state.value.catalogSessions().single().access?.binding)
+            vm.selectAdapter(desktop.id)
+            runCurrent()
+            coEvery { scoped(cli).sessions(any()) } coAnswers { gate.await() }
+            vm.selectAdapter(cli.id)
+            runCurrent()
+            assertTrue(vm.state.value.loading)
+            assertTrue(vm.state.value.catalogSessions().isEmpty())
+            gate.complete(RemoteSessionPage(emptyList(), null))
+            runCurrent()
+            assertTrue(vm.state.value.sessions.isEmpty())
+            val resumed = row(cli).copy(id = "resumed", title = "New Chat", status = "idle")
+            coEvery { scoped(cli).sessions(any()) } returns RemoteSessionPage(listOf(resumed), null)
+            advanceTimeBy(3000)
+            runCurrent()
+            assertEquals(listOf(resumed), vm.state.value.catalogSessions())
+        } finally { vm.setVisible(false) }
+    }
+
+    @Test fun sameScopeReconnectAndHistoryRegrantMustFetchCurrentTerminalOwners() = runTest(dispatcher) {
+        val vm = open()
+        try {
+            vm.selectAdapter(cli.id)
+            runCurrent()
+            for (unavailable in listOf(cli.copy(state = "disconnected"),
+                cli.copy(capabilities = cli.capabilities.copy(history = false)))) {
+                advertised = listOf(desktop, unavailable)
+                advanceTimeBy(3000)
+                runCurrent()
+                assertTrue(vm.state.value.sessions.isEmpty())
+                val fresh = row(cli).copy(id = "after-" + unavailable.state, title = "")
+                coEvery { scoped(cli).sessions(any()) } returns RemoteSessionPage(listOf(fresh), null)
+                advertised = listOf(desktop, cli)
+                advanceTimeBy(3000)
+                runCurrent()
+                assertEquals(cli, vm.state.value.selectedAdapter)
+                assertEquals(listOf(fresh), vm.state.value.catalogSessions())
+            }
+        } finally { vm.setVisible(false) }
+    }
+
+    @Test fun enablingLiveFilteringOnTheOtherOpenCodeRouteRetiresOnlyItsOldLibrary() = runTest(dispatcher) {
+        val user = cli.copy(id = "opencode", family = "opencode", nativeScopeId = "user")
+        val admin = user.copy(id = "opencode-admin", nativeScopeId = "admin")
+        advertised = listOf(admin, user)
+        val old = row(user).copy(title = "New Chat")
+        val userClient = scoped(user)
+        coEvery { userClient.sessions(any()) } returns RemoteSessionPage(listOf(old), null)
+        val vm = open()
+        val gate = CompletableDeferred<RemoteSessionPage>()
+        try {
+            assertEquals(admin, vm.state.value.selectedAdapter)
+            assertEquals(listOf(old), vm.state.value.otherTerminals?.sessions)
+            assertEquals(admin.id, vm.state.value.catalogSessions().single().terminalRoute?.source)
+            val live = user.copy(capabilities = user.capabilities.copy(liveTerminalCatalog = true))
+            advertised = listOf(admin, live)
+            coEvery { userClient.sessions(any()) } coAnswers { gate.await() }
+            advanceTimeBy(3000)
+            runCurrent()
+            assertEquals(admin.id, vm.state.value.catalogSessions().single().terminalRoute?.source)
+            assertNull(vm.state.value.otherTerminals)
+            val fresh = row(live).copy(id = "fresh", title = "")
+            gate.complete(RemoteSessionPage(listOf(fresh), null))
+            runCurrent()
+            assertEquals(setOf(admin.id, user.id), vm.state.value.catalogSessions().map { it.terminalRoute?.source }.toSet())
+            assertEquals(listOf(fresh), vm.state.value.otherTerminals?.sessions)
+        } finally { vm.setVisible(false) }
+    }
+
     @Test fun removedSourceNeverRedrawsFromCache() = runTest(dispatcher) {
         val vm = open()
         vm.selectAdapter(cli.id)

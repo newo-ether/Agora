@@ -61,6 +61,8 @@ internal data class RemoteCapabilities(
     val codexControls: Boolean = false,
     val controls: RemoteControls? = null,
     val permissionCatalog: RemotePermissionCatalog? = null,
+    // Source discovery only. A session binding cannot promote a history catalog to a live roster.
+    val liveTerminalCatalog: Boolean = false,
 ) {
     // Only original sources have compatibility grants from before explicit controls.
     fun controlsFor(id: String): RemoteControls {
