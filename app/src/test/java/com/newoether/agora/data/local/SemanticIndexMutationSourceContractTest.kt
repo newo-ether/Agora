@@ -48,8 +48,9 @@ class SemanticIndexMutationSourceContractTest {
         val maintain = metadata.section("suspend fun maintainSemanticSource(",
             "suspend fun removeSemanticSource(")
         assertTrue(metadata.contains("@Transaction\n    suspend fun maintainSemanticSource("))
-        assertTrue(maintain.contains("previous?.sourceFingerprint != source.sourceFingerprint"))
-        assertTrue(maintain.contains("previous?.eligible != source.eligible"))
+        assertOrdered(maintain, "val changed = previous?.eligible != source.eligible ||",
+            "previous.sourceFingerprint != source.sourceFingerprint ||",
+            "previous.conversationId != source.conversationId")
         assertTrue(maintain.contains("val semanticChanged = changed && (previous?.eligible == true || source.eligible)"))
         assertOrdered(maintain, "getSemanticSource(source.messageId)",
             "if (semanticChanged)", "adjustSourceEmbeddingCounts(previous, -1)",

@@ -1,6 +1,9 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.automation.ConversationExecutionCoordinator
+import com.newoether.agora.data.deletionTarget
+import com.newoether.agora.data.local.ChatEntity
+import com.newoether.agora.data.repository.ConfirmedDeletion
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.util.DebugLog
 import io.mockk.Runs
@@ -11,6 +14,7 @@ import io.mockk.unmockkObject
 import io.mockk.coEvery
 import io.mockk.mockk
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,8 +24,10 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,7 +79,10 @@ class RunningConversationDeletionTest {
                     )
                     try {
                         assertTrue(controller.delete(fixture.client, "conversation", onResult = { result.complete(it) }))
-                        fixture.writeStarted.await()
+                        select<Unit> {
+                            fixture.writeStarted.onAwait { }
+                            result.onAwait { error("Deletion returned $it before stop persistence started") }
+                        }
                         cancelled.await()
                         assertFalse(result.isCompleted)
                         assertFalse(fixture.deleted.get())
@@ -163,6 +172,8 @@ class RunningConversationDeletionTest {
                 val secondResult = CompletableDeferred<Boolean>()
                 assertTrue(controller.delete(fixture.client, "conversation", onResult = { secondResult.complete(it) }))
                 assertFalse(secondResult.await())
+                assertEquals(2, fixture.stopRequests.get())
+                assertFalse(fixture.deleted.get())
             } finally {
                 fixture.persisted.complete(false)
                 fixture.registry.cancelAll()
@@ -199,6 +210,7 @@ class RunningConversationDeletionTest {
         val writeStarted = CompletableDeferred<Unit>()
         val persisted = CompletableDeferred<Boolean>()
         val deleted = AtomicBoolean(false)
+        val stopRequests = AtomicInteger()
         val adapter = GenerationStopAdapter(registry, clients, GenerationFinalizer(repository) { _, _ -> }) { "Failed" }
 
         fun controller(scope: CoroutineScope): ConversationLifecycleController {
@@ -211,7 +223,10 @@ class RunningConversationDeletionTest {
                 tryWithConversationLock = { id, block -> coordinator.tryWithConversationLock(id, block) },
                 removeRuntime = registry::remove,
                 hasProcessOwner = { registry.get(it) != null },
-                stopGeneration = adapter::stopAndAwait,
+                stopGeneration = { id, origin ->
+                    stopRequests.incrementAndGet()
+                    adapter.stopAndAwait(id, origin)
+                },
                 deletedElsewhereText = { "Deleted elsewhere" },
                 mainDispatcher = Dispatchers.Default,
             )
@@ -224,9 +239,11 @@ class RunningConversationDeletionTest {
                 persisted.await()
             }
             coEvery { repository.getLiveRun("conversation") } returns null
-            coEvery { repository.getConversation("conversation") } returns null
+            val row = ChatEntity("conversation", "Title", createdAt = 10L)
+            coEvery { repository.getConversation("conversation") } returns row
             coEvery { repository.getSubagentIds(any()) } returns emptyList()
-            coEvery { repository.deleteConversation("conversation") } answers { deleted.set(true); Unit }
+            val confirmation = ConfirmedDeletion(row.deletionTarget(), requireUnshared = true)
+            coEvery { repository.deleteConversation(row.id, confirmation) } answers { deleted.set(true); Unit }
         }
     }
 }
