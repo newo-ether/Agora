@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.StopCircle
@@ -562,7 +561,7 @@ internal fun ContextCompactPill(
     onDelete: () -> Unit = {},
     showDetails: Boolean = false,
 ) {
-    var actionsExpanded by remember { mutableStateOf(false) }
+    var actionsExpanded by remember(showMenu) { mutableStateOf(false) }
     val motionPolicy = LocalAgoraMotionPolicy.current
     val pillShape = RoundedCornerShape(100.dp)
     val sideSlot = 32.dp
@@ -689,18 +688,18 @@ internal fun ContextCompactPill(
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            if (showMenu) Box {
+            if (showMenu || (showDetails && onClick != null)) Box {
                 IconButton(
-                    onClick = { actionsExpanded = true },
+                    onClick = { if (showMenu) actionsExpanded = true else onClick?.invoke() },
                     modifier = Modifier.size(sideSlot),
                 ) {
                     Icon(
                         imageVector = androidx.compose.material.icons.Icons.Rounded.MoreVert,
-                        contentDescription = stringResource(com.newoether.agora.R.string.more),
+                        contentDescription = stringResource(if (showMenu) R.string.more else R.string.info),
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                AgoraDropdownMenu(
+                if (showMenu) AgoraDropdownMenu(
                     expanded = actionsExpanded,
                     onDismissRequest = { actionsExpanded = false },
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -743,14 +742,6 @@ internal fun ContextCompactPill(
                             actionsExpanded = false
                             onDelete()
                         },
-                    )
-                }
-            } else if (showDetails && onClick != null) {
-                IconButton(onClick = onClick, modifier = Modifier.size(sideSlot)) {
-                    Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Rounded.Info,
-                        contentDescription = stringResource(R.string.info),
-                        modifier = Modifier.size(18.dp),
                     )
                 }
             } else {

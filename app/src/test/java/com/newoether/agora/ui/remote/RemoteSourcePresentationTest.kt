@@ -1,10 +1,15 @@
 package com.newoether.agora.ui.remote
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
@@ -35,6 +40,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class, qualifiers = "en-w400dp-h700dp-mdpi")
@@ -42,6 +48,50 @@ class RemoteSourcePresentationTest {
     @get:Rule val compose = createComposeRule()
     private val desktop = RemoteAdapter("codex-desktop", "codex", "desktop", "connected")
     private val claude = RemoteAdapter("claude-code", "claude", "cli", "disconnected")
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun desktopCompactUsesTheMainChatThreeDotsAndOpensOnlyTheDetail() {
+        lateinit var host: View
+        var state by mutableStateOf(ContextCompactPillPresentation.IN_PROGRESS)
+        var main by mutableStateOf(true)
+        var opens = 0
+        compose.setContent {
+            host = LocalView.current
+            MaterialTheme {
+                key(main, state) {
+                    ContextCompactPill(state, showMenu = main, showDetails = !main, onClick = { opens++ })
+                }
+            }
+        }
+        val local = compose.onNodeWithContentDescription("More")
+        val remote = compose.onNodeWithContentDescription("Info")
+        // Draw both variants at the exact same origin. Changing the screen
+        // position can change antialiasing by one color level at a glyph edge.
+        fun capture(isMain: Boolean, presentation: ContextCompactPillPresentation): IntArray {
+            compose.runOnIdle { main = isMain; state = presentation }
+            val center = (if (isMain) local else remote).fetchSemanticsNode().boundsInRoot.center
+            return compose.runOnIdle {
+                val frame = Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888)
+                host.draw(Canvas(frame))
+                IntArray(18 * 18).also {
+                    frame.getPixels(it, 0, 18, center.x.toInt() - 9, center.y.toInt() - 9, 18, 18)
+                    frame.recycle()
+                }
+            }
+        }
+        for (presentation in ContextCompactPillPresentation.entries) {
+            val expected = capture(true, presentation)
+            assertTrue("Missing reference glyph", expected.toSet().size > 1)
+            assertArrayEquals(presentation.name, expected, capture(false, presentation))
+            remote.performClick()
+            compose.onNodeWithText("Delete").assertDoesNotExist()
+        }
+        assertEquals(ContextCompactPillPresentation.entries.size, opens)
+        compose.runOnIdle { main = true }
+        local.performClick()
+        compose.onNodeWithText("Delete").assertExists()
+    }
 
     @Test fun interruptedRemoteCompactCrossfadesInOnePillAndLeavesLocalStoppedAlone() {
         var presentation by mutableStateOf(ContextCompactPillPresentation.IN_PROGRESS)

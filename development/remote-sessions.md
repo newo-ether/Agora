@@ -581,8 +581,10 @@ present. A failed or late removal must leave the run and unrelated drafts alone.
 Older sources without a grant still show their queued previews.
 
 Use the shared `ContextCompactPill` with the explicit `showDetails` flag for
-verified Agora Desktop sessions. The pill and detail button open the same
-read-only content. Preserve local menu actions in ordinary chats. A compact
+verified Agora Desktop sessions. Render the same 18 dp vertical three-dot glyph
+in the same 32 dp action slot as main chat, including during compaction.
+The remote button and the pill both open the same read-only detail sheet.
+Only the local three-dot button opens the recompact and delete menu. A compact
 marker can identify a separate revision-bound detail even with empty visible
 text. Fetch it on demand and degrade to the available state on older owners.
 
