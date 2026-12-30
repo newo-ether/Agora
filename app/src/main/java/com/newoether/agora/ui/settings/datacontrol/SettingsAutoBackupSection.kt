@@ -320,7 +320,7 @@ private fun AutoBackupCategoriesItem(categories: String, onSelect: (String) -> U
 }
 
 @Composable
-private fun AutoBackupCategoriesDialog(
+internal fun AutoBackupCategoriesDialog(
     selectedKeys: Set<String>,
     onDismiss: () -> Unit,
     onConfirm: (Set<String>) -> Unit
@@ -349,23 +349,11 @@ private fun AutoBackupCategoriesDialog(
                         onToggle = { checked ->
                             current = if (checked) current + key else current - key
                         },
-                        label = stringResource(labelRes)
+                        label = stringResource(labelRes),
+                        supportingText = if (key == "sandbox_home") stringResource(R.string.home_backup_scope) else null,
                     )
                 }
-                if ("sandbox_home" in current) HomeBackupWarning()
-                if (apiKeysChecked) {
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Warning, null, modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.error)
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            stringResource(R.string.auto_backup_api_key_warning),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
+                BackupSelectionWarning(home = "sandbox_home" in current, credentials = apiKeysChecked)
             }
         },
         confirmButton = {

@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">发现以往的备份。已暂停自动备份和清理。请先另存一份，再到「设置 › 数据管理」查看导入选项。确认后可重新打开 Agora 恢复备份计划。</string>
     <string name="backup_keep_paused">保持暂停</string>
     <string name="backup_resume">恢复备份计划</string>
+    <string name="home_backup_scope">包含隐藏文件，不含软链接和 Linux 系统。</string>
+    <string name="backup_home_only_warning">沙箱主目录的文件可能含有明文凭据，请妥善保管备份。</string>
+    <string name="backup_home_and_keys_warning">凭据和沙箱主目录文件将以未加密形式保存，请妥善保管备份。</string>
 </resources>

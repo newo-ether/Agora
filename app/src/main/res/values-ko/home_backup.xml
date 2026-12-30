@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">이전 백업을 발견하여 자동 백업과 정리를 일시 중지했습니다. 사본을 따로 보관하고 설정의 데이터 관리에서 가져오기를 확인하세요. 재개하려면 Agora를 다시 여세요.</string>
     <string name="backup_keep_paused">일시 중지 유지</string>
     <string name="backup_resume">백업 재개</string>
+    <string name="home_backup_scope">숨김 파일을 포함합니다. 심볼릭 링크와 Linux 시스템은 제외됩니다.</string>
+    <string name="backup_home_only_warning">홈 파일에 암호화되지 않은 인증 정보가 있을 수 있습니다. 백업을 안전하게 보관하세요.</string>
+    <string name="backup_home_and_keys_warning">인증 정보와 홈 파일은 암호화 없이 저장됩니다. 백업을 안전하게 보관하세요.</string>
 </resources>

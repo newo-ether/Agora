@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">عُثر على نسخ سابقة فتوقف النسخ التلقائي والتنظيف مؤقتًا. احتفظ بنسخة منفصلة وراجع الاستيراد في إعدادات البيانات. افتح Agora مجددًا للاستئناف.</string>
     <string name="backup_keep_paused">إبقاء الإيقاف المؤقت</string>
     <string name="backup_resume">استئناف النسخ</string>
+    <string name="home_backup_scope">يشمل الملفات المخفية ويستثني الروابط الرمزية ونظام Linux.</string>
+    <string name="backup_home_only_warning">قد يحتوي المجلد الرئيسي على بيانات اعتماد غير مشفرة. احفظ النسخة في مكان آمن.</string>
+    <string name="backup_home_and_keys_warning">ستُحفظ بيانات الاعتماد وملفات المجلد الرئيسي بلا تشفير. احفظ النسخة في مكان آمن.</string>
 </resources>

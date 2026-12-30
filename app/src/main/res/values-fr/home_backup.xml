@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">Des sauvegardes existent déjà. Sauvegarde automatique et nettoyage suspendus. Gardez une copie et vérifiez les options d’importation dans les paramètres de données. Rouvrez Agora pour reprendre.</string>
     <string name="backup_keep_paused">Maintenir la pause</string>
     <string name="backup_resume">Reprendre les sauvegardes</string>
+    <string name="home_backup_scope">Fichiers cachés inclus. Liens symboliques et système Linux exclus.</string>
+    <string name="backup_home_only_warning">Le dossier personnel peut contenir des identifiants en clair. Protégez la sauvegarde.</string>
+    <string name="backup_home_and_keys_warning">Les identifiants et le contenu du dossier personnel seront sauvegardés sans chiffrement. Protégez la sauvegarde.</string>
 </resources>

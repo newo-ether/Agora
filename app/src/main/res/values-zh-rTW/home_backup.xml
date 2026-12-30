@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">找到舊備份，已暫停自動備份與清理。請先另存一份，再到設定的資料管理中檢查匯入選項。確認後可重新開啟 Agora 以繼續備份。</string>
     <string name="backup_keep_paused">保持暫停</string>
     <string name="backup_resume">繼續備份</string>
+    <string name="home_backup_scope">包含隱藏檔，不含符號連結和 Linux 系統。</string>
+    <string name="backup_home_only_warning">沙箱家目錄可能含有未加密的憑證，請妥善保管備份。</string>
+    <string name="backup_home_and_keys_warning">憑證和沙箱家目錄檔案將以未加密形式儲存，請妥善保管備份。</string>
 </resources>

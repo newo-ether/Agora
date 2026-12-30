@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">Đã tìm thấy bản sao lưu cũ. Đã tạm dừng sao lưu tự động và dọn dẹp. Hãy giữ một bản riêng và kiểm tra mục nhập trong cài đặt dữ liệu. Mở lại Agora để tiếp tục.</string>
     <string name="backup_keep_paused">Giữ tạm dừng</string>
     <string name="backup_resume">Tiếp tục sao lưu</string>
+    <string name="home_backup_scope">Bao gồm tệp ẩn. Loại trừ liên kết tượng trưng và hệ thống Linux.</string>
+    <string name="backup_home_only_warning">Thư mục chính có thể chứa thông tin đăng nhập không mã hóa. Hãy bảo vệ bản sao lưu.</string>
+    <string name="backup_home_and_keys_warning">Thông tin đăng nhập và tệp trong thư mục chính sẽ được lưu mà không mã hóa. Hãy bảo vệ bản sao lưu.</string>
 </resources>

@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">以前のバックアップが見つかったため、自動バックアップと削除を一時停止しました。コピーを別に保存し、設定のデータ管理でインポートを確認してください。再開するには Agora を開き直してください。</string>
     <string name="backup_keep_paused">停止したままにする</string>
     <string name="backup_resume">バックアップを再開</string>
+    <string name="home_backup_scope">隠しファイルを含みます。シンボリックリンクと Linux システムは対象外です。</string>
+    <string name="backup_home_only_warning">ホームには未暗号化の認証情報が含まれる場合があります。バックアップは安全に保管してください。</string>
+    <string name="backup_home_and_keys_warning">認証情報とホームのファイルは暗号化されません。バックアップは安全に保管してください。</string>
 </resources>

@@ -205,6 +205,10 @@ and the separate home directory, including attachments. It does not follow symbo
 or quota progress bar. Refresh on page entry and after package/backend operations settle. This is
 a best-effort file-size snapshot, not allocated filesystem blocks or a live storage meter.
 
+## Backup selection notices
+
+In automatic backup and manual export dialogs, describe hidden files and exclusions as neutral supporting text under Sandbox Home. Show at most one shared plaintext warning below the choices. Distinguish Home only, credentials only and both; hide it when neither is selected. Keep actions outside the scroll area, and each checkbox and its text one accessible target. Changing a choice does not commit the dialog.
+
 ## Automatic backup retention
 
 Use the short list 1, 2, 3, 7, 14 and 30 plus Custom. Show an existing saved

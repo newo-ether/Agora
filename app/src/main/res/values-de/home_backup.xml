@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">Frühere Sicherungen gefunden. Automatische Sicherung und Bereinigung pausieren. Bewahre eine Kopie auf und prüfe den Import in den Dateneinstellungen. Öffne Agora zum Fortsetzen erneut.</string>
     <string name="backup_keep_paused">Pausiert lassen</string>
     <string name="backup_resume">Sicherungen fortsetzen</string>
+    <string name="home_backup_scope">Mit versteckten Dateien, ohne symbolische Links und Linux-System.</string>
+    <string name="backup_home_only_warning">Im Heimverzeichnis können unverschlüsselte Zugangsdaten liegen. Schütze die Sicherung.</string>
+    <string name="backup_home_and_keys_warning">Zugangsdaten und Dateien im Heimverzeichnis werden unverschlüsselt gesichert. Schütze die Sicherung.</string>
 </resources>

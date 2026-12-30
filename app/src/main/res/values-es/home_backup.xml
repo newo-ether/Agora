@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">Se encontraron copias anteriores. Se han pausado las copias automáticas y la limpieza. Guarda una copia y revisa la importación en los ajustes de datos. Vuelve a abrir Agora para reanudar.</string>
     <string name="backup_keep_paused">Mantener en pausa</string>
     <string name="backup_resume">Reanudar copias</string>
+    <string name="home_backup_scope">Incluye archivos ocultos. Excluye enlaces simbólicos y el sistema Linux.</string>
+    <string name="backup_home_only_warning">La carpeta personal puede contener credenciales sin cifrar. Protege la copia.</string>
+    <string name="backup_home_and_keys_warning">Las credenciales y los archivos de la carpeta personal se guardarán sin cifrar. Protege la copia.</string>
 </resources>

@@ -13,7 +13,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.ui.components.optionClickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import com.newoether.agora.ui.components.OPTION_HIGHLIGHT_SHAPE
 import com.newoether.agora.ui.settings.PillTabSwitcher
 import com.newoether.agora.data.DataExporter
 import com.newoether.agora.data.DataImporter
@@ -50,23 +54,11 @@ internal fun ExportDataDialog(
                     "${stringResource(R.string.export_category_system_prompts)} ($promptCount)")
                 CheckRow(exportSettings, { exportSettings = it },
                     stringResource(R.string.export_category_settings))
-                CheckRow(exportHome, { exportHome = it }, stringResource(R.string.export_category_home))
-                if (exportHome) HomeBackupWarning()
+                CheckRow(exportHome, { exportHome = it }, stringResource(R.string.export_category_home),
+                    supportingText = stringResource(R.string.home_backup_scope))
                 CheckRow(exportApiKeys, { exportApiKeys = it },
                     stringResource(R.string.export_category_api_keys))
-                if (exportApiKeys) {
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Warning, null, modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.error)
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            stringResource(R.string.export_api_keys_warning),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
+                BackupSelectionWarning(home = exportHome, credentials = exportApiKeys)
             }
         },
         confirmButton = {
@@ -90,17 +82,30 @@ internal fun ExportDataDialog(
 }
 
 @Composable
-internal fun CheckRow(checked: Boolean, onToggle: (Boolean) -> Unit, label: String) {
+internal fun CheckRow(
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit,
+    label: String,
+    supportingText: String? = null,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .optionClickable { onToggle(!checked) }
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier.fillMaxWidth()
+            .clip(OPTION_HIGHLIGHT_SHAPE)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onToggle)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked, onCheckedChange = onToggle)
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Checkbox(checked = checked, onCheckedChange = null)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            if (supportingText != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(supportingText, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
@@ -226,9 +231,27 @@ internal fun ImportPreviewDialog(
 }
 
 @Composable
-internal fun HomeBackupWarning() {
-    Text(stringResource(R.string.home_backup_warning), style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error)
+internal fun BackupSelectionWarning(home: Boolean, credentials: Boolean) {
+    val message = when {
+        home && credentials -> R.string.backup_home_and_keys_warning
+        credentials -> R.string.auto_backup_api_key_warning
+        home -> R.string.backup_home_only_warning
+        else -> return
+    }
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.error.copy(alpha = 0.08f),
+        contentColor = colors.onSurface,
+    ) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Rounded.Warning, contentDescription = null, tint = colors.error,
+                modifier = Modifier.size(18.dp))
+            Text(stringResource(message), style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f))
+        }
+    }
 }
 
 @Composable

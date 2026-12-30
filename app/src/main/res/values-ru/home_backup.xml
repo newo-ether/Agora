@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">Найдены предыдущие копии. Автокопирование и очистка приостановлены. Сохраните копию отдельно и проверьте импорт в настройках управления данными. Чтобы продолжить, снова откройте Agora.</string>
     <string name="backup_keep_paused">Оставить на паузе</string>
     <string name="backup_resume">Возобновить копирование</string>
+    <string name="home_backup_scope">Включены скрытые файлы. Символические ссылки и система Linux исключены.</string>
+    <string name="backup_home_only_warning">В домашней папке могут быть незашифрованные учётные данные. Храните копию в безопасном месте.</string>
+    <string name="backup_home_and_keys_warning">Учётные данные и файлы домашней папки сохраняются без шифрования. Храните копию в безопасном месте.</string>
 </resources>

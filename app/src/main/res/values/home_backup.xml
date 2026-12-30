@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">Previous backups found. Automatic backup and cleanup are paused. Keep a copy and review Import in Settings › Data Control. Reopen Agora to resume after review.</string>
     <string name="backup_keep_paused">Keep paused</string>
     <string name="backup_resume">Resume backups</string>
+    <string name="home_backup_scope">Includes hidden files. Excludes symlinks and the Linux system.</string>
+    <string name="backup_home_only_warning">Files in Sandbox Home may contain unencrypted credentials. Keep the backup private.</string>
+    <string name="backup_home_and_keys_warning">The backup stores credentials and Sandbox Home files without encryption. Keep it private.</string>
 </resources>

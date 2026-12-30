@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">Backups anteriores encontrados. O backup automático e a limpeza foram pausados. Guarde uma cópia e confira a importação nas configurações de dados. Reabra o Agora para retomar.</string>
     <string name="backup_keep_paused">Manter em pausa</string>
     <string name="backup_resume">Retomar backups</string>
+    <string name="home_backup_scope">Inclui arquivos ocultos. Exclui links simbólicos e o sistema Linux.</string>
+    <string name="backup_home_only_warning">A pasta pessoal pode conter credenciais sem criptografia. Proteja o backup.</string>
+    <string name="backup_home_and_keys_warning">As credenciais e os arquivos da pasta pessoal serão salvos sem criptografia. Proteja o backup.</string>
 </resources>

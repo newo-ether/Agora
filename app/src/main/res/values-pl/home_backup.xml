@@ -6,4 +6,7 @@
     <string name="backup_recovery_notice">Znaleziono starsze kopie. Wstrzymano automatyczne kopie i czyszczenie. Zachowaj kopię osobno i sprawdź import w ustawieniach danych. Aby wznowić, otwórz ponownie aplikację Agora.</string>
     <string name="backup_keep_paused">Pozostaw wstrzymane</string>
     <string name="backup_resume">Wznów kopie</string>
+    <string name="home_backup_scope">Obejmuje ukryte pliki, pomija dowiązania symboliczne i system Linux.</string>
+    <string name="backup_home_only_warning">Katalog domowy może zawierać niezaszyfrowane dane logowania. Chroń kopię.</string>
+    <string name="backup_home_and_keys_warning">Dane logowania i pliki z katalogu domowego zostaną zapisane bez szyfrowania. Chroń kopię.</string>
 </resources>
