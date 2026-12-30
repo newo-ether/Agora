@@ -64,21 +64,6 @@ interface ChatAutomationDao {
         finishedAt: Long?,
     ): Int
 
-    /** Clock-change CAS: never overwrite a concurrent edit/disable/execution advancement. */
-    @Query(
-        """
-        UPDATE tasks SET nextRunAt = :replacementNextRunAt
-        WHERE id = :id AND enabled = 1 AND cronExpr = :expectedCronExpr
-          AND nextRunAt = :expectedNextRunAt
-        """
-    )
-    suspend fun updateTaskNextRunAtIfUnchanged(
-        id: String,
-        expectedCronExpr: String,
-        expectedNextRunAt: Long,
-        replacementNextRunAt: Long,
-    ): Int
-
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun deleteTask(id: String)
 

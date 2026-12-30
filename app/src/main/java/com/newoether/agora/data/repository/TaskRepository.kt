@@ -45,12 +45,9 @@ class TaskRepository(
     suspend fun updateTaskNextRunAtIfUnchanged(
         task: TaskEntity,
         replacementNextRunAt: Long,
-    ): Boolean = chatDao.updateTaskNextRunAtIfUnchanged(
-        id = task.id,
-        expectedCronExpr = task.cronExpr,
-        expectedNextRunAt = task.nextRunAt,
-        replacementNextRunAt = replacementNextRunAt,
-    ) > 0
+    ): Boolean = task.enabled && updateTaskScheduleIfCurrent(
+        task, enabled = true, nextRunAt = replacementNextRunAt,
+    )
 
     suspend fun deleteTask(id: String) = chatDao.deleteTask(id)
 

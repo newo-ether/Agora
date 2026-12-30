@@ -109,9 +109,32 @@ class TaskScheduleOwnershipRoomTest {
 
     @Test fun independentClockChangeIsNotOverwrittenOnWorkerCompletion() = runTest {
         val manager = manager(backgroundScope) {
-            dao.updateTaskNextRunAtIfUnchanged(task.id, task.cronExpr, task.nextRunAt, Long.MAX_VALUE)
+            assertTrue(TaskRepository(dao).updateTaskNextRunAtIfUnchanged(task, Long.MAX_VALUE))
         }
         manager.finishScheduledRun(task.id, task.nextRunAt, task.createdAt)
         assertEquals(task.copy(nextRunAt = Long.MAX_VALUE), dao.getTask(task.id))
+    }
+
+    @Test fun clockChangeCannotRescheduleAnotherCreationWithTheSameOccurrence() = runTest {
+        val replacement = task.copy(createdAt = task.createdAt + 1, prompt = "Restored")
+        dao.upsertTask(replacement)
+        assertFalse(TaskRepository(dao).updateTaskNextRunAtIfUnchanged(task, Long.MAX_VALUE))
+        assertEquals(replacement, dao.getTask(task.id))
+    }
+
+    @Test fun clockRepairCannotOverwriteAnotherOneShotOrReviveAnInactiveTask() = runTest {
+        val missing = task.copy(cronExpr = "", runAt = 400, nextRunAt = 0)
+        val replacement = missing.copy(runAt = 800)
+        val repo = TaskRepository(dao)
+        dao.upsertTask(replacement)
+        assertFalse(repo.updateTaskNextRunAtIfUnchanged(missing, 400))
+        assertEquals(replacement, dao.getTask(task.id))
+        val disabled = replacement.copy(enabled = false)
+        dao.upsertTask(disabled)
+        assertFalse(repo.updateTaskNextRunAtIfUnchanged(disabled, 800))
+        assertEquals(disabled, dao.getTask(task.id))
+        dao.upsertTask(replacement)
+        assertTrue(repo.updateTaskNextRunAtIfUnchanged(replacement, 800))
+        assertEquals(replacement.copy(nextRunAt = 800), dao.getTask(task.id))
     }
 }
