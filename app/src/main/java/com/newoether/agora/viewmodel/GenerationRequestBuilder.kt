@@ -57,9 +57,20 @@ class GenerationRequestBuilder(
     private val appContext: Context,
     private val phoneReady: suspend (String) -> Boolean = { false },
 ) {
-    /** Optional runtime-only system prompt addendum (e.g. live Voice Chat guidance & cutNote). */
-    @Volatile
-    internal var extraSystemPromptProvider: ((conversationId: String) -> String?)? = null
+    private val voicePrompt = java.util.concurrent.atomic.AtomicReference<((String) -> String?)?>()
+
+    internal fun attachVoicePrompt(read: (String) -> String?): AutoCloseable {
+        // Allocate a distinct identity even if two pages register the same function.
+        val owner: (String) -> String? = { id -> read(id) }
+        voicePrompt.set(owner)
+        return AutoCloseable { voicePrompt.compareAndSet(owner, null) }
+    }
+
+    internal fun voicePromptFor(conversationId: String): String? {
+        val owner = voicePrompt.get() ?: return null
+        val result = owner(conversationId)
+        return if (voicePrompt.get() === owner) result else null
+    }
 
     /** Foreground validation never hands the credential itself to the UI. */
     internal suspend fun awaitConfiguredProvider(modelId: String, report: (String) -> Unit): String? {
@@ -678,7 +689,7 @@ class GenerationRequestBuilder(
         phoneMaxScreenshots: Int,
     ): ProviderRequestResolver = ProviderRequestResolver { messages, providerConfig ->
         val resolved = resolvePromptTemplate(promptTemplate, activeModel)
-        val extraPrompt = extraSystemPromptProvider?.invoke(conversationId)?.trim().orEmpty()
+        val extraPrompt = voicePromptFor(conversationId)?.trim().orEmpty()
         val effectiveSystemPrompt = when {
             extraPrompt.isEmpty() -> resolved.systemPrompt
             resolved.systemPrompt.isNullOrBlank() -> extraPrompt

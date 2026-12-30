@@ -180,7 +180,7 @@ class ChatViewModel internal constructor(
         // The runtime is process-scoped while this ViewModel is not; detaching the phone client
         // releases every reference the runtime holds to this ViewModel graph.
         chatRuntime.clients.detach(phoneClient)
-        chatRuntime.requestBuilder.extraSystemPromptProvider = null
+        voicePromptRegistration.close()
         voiceChat.release()
         speechOutput.releaseAll()
         shellMarkdownMedia.release()
@@ -437,9 +437,11 @@ class ChatViewModel internal constructor(
         )
     }
 
+    private val voicePromptRegistration: AutoCloseable
+
     init {
         chatRuntime.clients.attach(phoneClient)
-        chatRuntime.requestBuilder.extraSystemPromptProvider = { conversationId ->
+        voicePromptRegistration = chatRuntime.requestBuilder.attachVoicePrompt { conversationId ->
             voiceChat.extraSystemPromptFor(conversationId)
         }
         startInitJobs()
