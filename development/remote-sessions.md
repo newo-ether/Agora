@@ -1175,3 +1175,22 @@ its own busy frame. Preserve edits made after submission. When the draft is
 empty, show Stop for a running turn or a queued row. An actionable stop requires
 the current turn ID and grant. A queue row alone cannot authorize it. Cover these
 transitions in `RemoteSendAvailabilityTest` and rerun the Remote controller tests.
+
+### Desktop answer media
+
+A model audio or video embed with a matching Desktop artifact uses the same
+Remote player and private cache as a user attachment. Resolve by native slot,
+message revision and access owner. A link alone grants no file access.
+Download on demand, share concurrent transfers and revalidate ownership before
+reuse. Preserve the original content and caption where available. The Desktop
+contract is development/remote-answer-media.md in the peer repository.
+
+### Presentation lifetimes
+
+The device catalog owns its visible-row tracking and pagination. An outgoing
+catalog remains readable but must revalidate source and session before invoking
+actions. Chat input menus follow the access grant. History retains its original
+payload owner and loaders through the exit transition, including file and tool
+reads. Keep first positioning and drag-triggered pagination separate from
+composition. Recheck a draft-to-session transition, child return, inactive
+search, a switch during a pending file read and re-entry with cached playback.

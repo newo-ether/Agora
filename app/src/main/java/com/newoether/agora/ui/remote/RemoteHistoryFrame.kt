@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.Flow
 // and their original hydration bindings only for the lifetime of the outgoing list.
 internal class RemoteHistoryFrame(
     val owner: String,
-    val payloadOwner: String,
+    val source: RemoteHistorySource,
     val rows: List<ChatMessage>,
     val messages: List<ChatMessage>,
     val scroll: ChatScrollCoordinator,
@@ -26,6 +26,10 @@ internal class RemoteHistoryFrame(
     val switching: Boolean,
     val leadingSpace: Int,
     val messageInset: Dp,
+)
+
+internal class RemoteHistorySource(
+    val payloadOwner: String,
     val observe: (String) -> Flow<ChatMessage?>,
     val initialMessage: (String) -> ChatMessage?,
     val loadToolImage: suspend (String, String) -> ToolImageAttachment,
