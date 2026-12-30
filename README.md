@@ -10,7 +10,9 @@
 [![GitHub Releases](https://img.shields.io/badge/GitHub-Download_APK-blue?logo=github)](https://github.com/newo-ether/Agora/releases/latest)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-[Website](https://agora.newoether.com) · [User manual](https://newo-ether.github.io/Agora/) · [Watch the demo](https://youtu.be/P0p5PzROC0I) · [Agora Desktop for Windows](https://github.com/newo-ether/AgoraDesktop) · [Support Agora](https://afdian.com/a/newoether)
+[Website](https://agora.newoether.com) · [User manual](https://newo-ether.github.io/Agora/) · [Watch the demo](https://youtu.be/P0p5PzROC0I) · [Agora Desktop for Windows](https://github.com/newo-ether/AgoraDesktop)
+
+[![Support Agora on Afdian](https://img.shields.io/badge/Support_Agora-Afdian-7651D4?style=for-the-badge)](https://afdian.com/a/newoether)
 
 </div>
 
@@ -177,7 +179,7 @@ The APK goes under `app/build/outputs/apk/fdroid/release/`. Without a release ke
 
 ## Support
 
-If Agora helps you, you can support its development on [Afdian](https://afdian.com/a/newoether).
+**[Support Agora on Afdian](https://afdian.com/a/newoether)** to help fund development of the Android app.
 
 ## Contributing and license
 
