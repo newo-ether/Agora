@@ -227,23 +227,16 @@ internal fun SettingsAboutPage(
     }
 }
 
-// Enable only once the developer's public GitHub Sponsors listing accepts sponsorships.
-private const val GITHUB_SPONSORS_AVAILABLE = false
-
 @Composable
-internal fun AboutSponsorItem(available: Boolean, openUrl: (String) -> Unit) {
+internal fun AboutSponsorItem(openUrl: (String) -> Unit) {
     SettingsItem(
         headlineContent = { Text(stringResource(R.string.about_sponsor)) },
-        supportingContent = {
-            Text(if (available) "GitHub Sponsors" else stringResource(R.string.about_sponsor_unavailable))
-        },
+        supportingContent = { Text("Afdian (爱发电)") },
         leadingContent = { Icon(Icons.Rounded.FavoriteBorder, contentDescription = null) },
-        trailingContent = if (available) {
-            { Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp)) }
-        } else null,
-        modifier = if (available) {
-            Modifier.clickable { openUrl("https://github.com/sponsors/newo-ether") }
-        } else Modifier,
+        trailingContent = {
+            Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+        },
+        modifier = Modifier.clickable { openUrl("https://afdian.com/a/newoether") },
     )
 }
 
@@ -280,7 +273,7 @@ private fun AboutLinks(
             modifier = Modifier.clickable { openUrl("https://github.com/newo-ether/Agora") }
         )
     }, {
-        AboutSponsorItem(available = GITHUB_SPONSORS_AVAILABLE, openUrl = openUrl)
+        AboutSponsorItem(openUrl = openUrl)
     }, {
         SettingsItem(
             headlineContent = { Text(stringResource(R.string.about_issue_tracker), modifier = Modifier.padding(vertical = 6.dp)) },

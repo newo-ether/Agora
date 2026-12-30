@@ -2,7 +2,6 @@ package com.newoether.agora.ui.settings
 
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -20,21 +19,14 @@ class AboutSponsorItemTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun pendingListingDoesNotSendUsersToAnUnrelatedProfile() {
-        compose.setContent {
-            MaterialTheme { AboutSponsorItem(available = false) { error("unexpected navigation") } }
-        }
-        compose.onNodeWithText("Sponsor").assertIsDisplayed().assertHasNoClickAction()
-        compose.onNodeWithText("GitHub Sponsors is not available yet.").assertIsDisplayed()
-    }
-
-    @Test
-    fun availableListingOpensTheMaintainersSponsorPage() {
+    fun sponsorOpensAfdian() {
         val opened = mutableListOf<String>()
         compose.setContent {
-            MaterialTheme { AboutSponsorItem(available = true) { opened += it } }
+            MaterialTheme { AboutSponsorItem { opened += it } }
         }
+        compose.onNodeWithText("Sponsor").assertIsDisplayed()
+        compose.onNodeWithText("Afdian (爱发电)").assertIsDisplayed()
         compose.onNodeWithText("Sponsor").performClick()
-        compose.runOnIdle { assertEquals(listOf("https://github.com/sponsors/newo-ether"), opened) }
+        compose.runOnIdle { assertEquals(listOf("https://afdian.com/a/newoether"), opened) }
     }
 }
