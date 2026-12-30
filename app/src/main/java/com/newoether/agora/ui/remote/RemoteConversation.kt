@@ -15,18 +15,10 @@ import androidx.compose.animation.fadeOut
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.HourglassEmpty
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
@@ -36,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.data.inferModelAlias
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.isContextCompact
@@ -51,10 +42,7 @@ import com.newoether.agora.ui.components.AnimatedBlobBackground
 import com.newoether.agora.ui.components.clearFocusOnTap
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.util.gradientBlur
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
-import com.newoether.agora.ui.components.AgoraDropdownMenuItem
-import com.newoether.agora.ui.components.AgoraExposedDropdownMenu
 
 internal fun RemoteState.isAnsweringForHaptics(body: ChatMessage?): Boolean {
     val live = runtime ?: return false
@@ -96,11 +84,8 @@ internal fun RemoteConversation(
     var expanded by remember(owner) { mutableStateOf(false) }
     BackHandler(active && expanded) { expanded = false }
     val spacer = rememberComposerSpacerAnimation(expanded, motion.allowSpatialTransitions, with(density) { 44.dp.toPx() })
-    val field = remember(owner) { TextFieldState(state.drafts[owner].orEmpty()) }
-    val focus = remember { FocusRequester() }
-    val attempt = state.attempts[owner]
-    val attachments = state.attachments[owner].orEmpty()
-    val running = state.runtime?.isRunning == true
+    val input = remember(owner) { RemoteDraftInput(state.drafts[owner].orEmpty()) }
+    val focus = input.focus
     val stopping = state.isStopping
     val ready = state.isDraft || state.runtime?.status in setOf("idle", "active", "running", "ready")
     val newChatEntry = remember(owner) { state.composerFocusOwner == owner }
@@ -115,65 +100,29 @@ internal fun RemoteConversation(
         messages.remoteLiveMessage(state.runtime)
     }
     val generationVisible = tail != null
-    var showPermissions by remember(state.accessOwner) { mutableStateOf(false) }
-    val permissionChoices = state.permissionChoices
-    val selectedPermission = state.selectedPermission
-    LaunchedEffect(state.canEditPermission) { if (!state.canEditPermission) showPermissions = false }
-    if (showPermissions && state.canEditPermission) {
-        val target = state.accessOwner
-        RemotePermissionSheet(selectedPermission, remoteSourceName(state.selectedAdapter), permissionChoices, { showPermissions = false }) {
-            if (vm.state.value.accessOwner == target && vm.state.value.canEditPermission) {
-                haptics.selection()
-                vm.desktopControl(it)
-            }
-        }
-    }
-    val activeMenuState = remember(owner) { mutableStateOf<String?>(null) }
-    var activeMenu by activeMenuState
-    var lastModelDismissTime by remember(owner) { mutableLongStateOf(0L) }
-    var lastContextDismissTime by remember(owner) { mutableLongStateOf(0L) }
-    var lastToolsDismissTime by remember(owner) { mutableLongStateOf(0L) }
+    val menus = remember(owner) { RemoteInputMenus() }
+    val permissions = remember(state.accessOwner) { mutableStateOf(false) }
+    RemoteInputPermission(state, vm, permissions)
     val editor = state.composer?.let { RemoteComposerEditor(state, it, vm, haptics) }
     val panels = remember(state.accessOwner, state.selectedModel, editor != null) { RemoteComposerPanels() }
-    val uncovered = active && chatWindow.isWindowFocused && activeMenu == null && !showPermissions && !panels.visible
+    val uncovered = active && chatWindow.isWindowFocused && menus.active.value == null && !permissions.value && !panels.visible
     val visibleHaptics by rememberUpdatedState(haptics.takeIf { uncovered })
     val draftEstimate = editor?.let { remoteComposerPreview(it, active, panels) }
     val usage = rememberRemoteContext(state, draftEstimate)
     LaunchedEffect(usage != null) {
-        if (usage == null && activeMenu == "context") activeMenu = null
+        if (usage == null && menus.active.value == "context") menus.active.value = null
     }
     LaunchedEffect(state.canChooseModel) {
-        if (!state.canChooseModel && activeMenu == "model") activeMenu = null
+        if (!state.canChooseModel && menus.active.value == "model") menus.active.value = null
     }
     LaunchedEffect(active) {
         if (!active) {
-            activeMenu = null
+            menus.active.value = null
             panels.close()
             // Release the snackbar anchor the moment the page stops being current. Waiting for
             // dispose would keep the composer-height padding through the whole exit transition,
             // because GuardedAnimatedContent keeps outgoing pages composed until it finishes.
             onSnackbarOffsetChanged(null)
-        }
-    }
-    LaunchedEffect(owner, field) { snapshotFlow { field.text.toString() }.collect { vm.editDraft(owner, it) } }
-    var clearedAttempt by remember(owner) {
-        mutableStateOf(attempt?.takeIf { it.releasesComposer }?.clientId)
-    }
-    var shownBusyAttempt by remember(owner) { mutableStateOf(clearedAttempt) }
-    // A fast receipt can beat the Busy icon animation. Finish the animation independently
-    // so the composer clears on the same publication as the user row and its scroll.
-    val awaitingBusyFrame = attempt?.delivery == RemoteDelivery.DELIVERED && shownBusyAttempt != attempt.clientId
-    val submitting = attempt?.delivery in setOf(RemoteDelivery.SUBMITTING, RemoteDelivery.ACCEPTED) || awaitingBusyFrame
-    LaunchedEffect(owner, attempt) {
-        if (attempt?.releasesComposer == true && clearedAttempt != attempt.clientId) {
-            // Queue ownership ends Busy immediately. A later history row must not restart it.
-            if (attempt.delivery == RemoteDelivery.QUEUED) shownBusyAttempt = attempt.clientId
-            clearedAttempt = attempt.clientId
-            if (!attempt.draftEdited && state.drafts[owner].isNullOrEmpty() && field.text.toString() == attempt.text) {
-                field.edit { replace(0, length, "") }
-            }
-            expanded = false
-            visibleHaptics?.confirm()
         }
     }
     // The outgoing LazyColumn can measure rows after a different session is selected.
@@ -509,12 +458,6 @@ internal fun RemoteConversation(
             }
         }
         MarkdownAudioOverlayHost(hidden = expanded, remotePlayer = playback.audio)
-        val voiceCanSend = active && !stopping && !state.controlling && !state.controlPending &&
-            (!state.settingsPending || state.canQueueBehindSettings) && !submitting && state.canSend
-        val voice = rememberComposerVoice(owner, active && !submitting, field, attachments, voiceCanSend) {
-            vm.editDraft(owner, field.text.toString())
-            if (vm.state.value.owner == owner) vm.send()
-        }
         if (toolsOwner != null) {
             val capsuleDisplayMode by settings.appearance.subagentCapsuleDisplayMode.state.collectAsState()
             RemoteConversationTools(
@@ -527,201 +470,11 @@ internal fun RemoteConversation(
             )
         }
         ChatComposerSurface(expanded, { barHeightPx = it }, Modifier.align(Alignment.BottomCenter), spacer.outerHeightPx) {
-            RemoteImagePaste(
-                owner, vm, active && state.capabilities.uploads && !submitting &&
-                    attempt?.delivery != RemoteDelivery.UNKNOWN,
-            ) { pasteModifier ->
-                ChatComposerLayout(field, focus, scroll::setComposerInputFocused, expanded, spacer.isRunning,
-                    onExpand = { expanded = true }, onCollapse = { expanded = false },
-                    inputModifier = pasteModifier,
-                    statusContent = {
-                        key(owner) {
-                            val access = state.accessOwner?.takeIf(state::allowsQueueRemoval)
-                            val removableIds = remember(state.queued) { state.queued.removableQueueIds() }
-                            ComposerStatusColumn(state.queued, { it.id }) { queued ->
-                                val removable = access != null && queued.id in removableIds
-                                QueuedMessageRow(
-                                    text = queued.text,
-                                    attachmentCount = queued.attachmentCount,
-                                    onRemove = if (removable) ({ vm.removeQueued(access, queued.id) }) else null,
-                                    removeEnabled = active && !state.isStopping && !state.controlling &&
-                                        !state.controlPending && !state.settingsPending,
-                                )
-                            }
-                        }
-                    },
-                    attachmentContent = {
-                        if (attachments.isNotEmpty()) AttachmentPreviewRow(
-                            attachments = attachments, editable = active && !submitting,
-                            onRemove = { vm.removeAttachment(owner, it) }, onRetry = { vm.retryAttachment(owner, it) },
-                            onAllMediaClick = onMediaClick, onFileContentClick = null, onPdfPagesClick = null,
-                        )
-                    },
-                    controls = {
-                        ComposerVoiceControls(voice = voice, controls = {
-                        ComposerControlGroup(voice = voice) {
-                            // Keep native model text visible even when switching is unavailable.
-                            RemoteAttachmentPicker(owner, active, state.capabilities.uploads && !submitting, vm)
-                            val retryModels = state.isDraft && state.models.isEmpty()
-                            val modelChoice = active && state.canChooseModel &&
-                                (state.isDraft || state.selectedModel != null && state.models.isNotEmpty()) &&
-                                !state.modelsLoading && !state.loading &&
-                                !submitting && !stopping && !state.controlling
-                            val resolvingModel = state.loading || state.modelsLoading ||
-                                (!state.isDraft && state.canRead && !state.hydrationEnabled && !state.error && state.runtime == null)
-                            ComposerModelSelector(
-                                displayText = (state.models.takeIf { state.capabilities.models }
-                                    ?.firstOrNull { it.id == state.selectedModel }?.displayName(state.selectedAdapter.family)
-                                    ?: state.selectedModel?.let(::inferModelAlias)) ?: stringResource(
-                                        when {
-                                            resolvingModel -> R.string.loading_label
-                                            retryModels -> R.string.retry
-                                            state.isDraft -> R.string.select_model
-                                            else -> R.string.remote_model_unavailable
-                                        }),
-                                isModelValid = state.selectedModel != null || modelChoice,
-                                expanded = activeMenu == "model" && modelChoice,
-                                enabled = modelChoice,
-                                onClick = {
-                                    val now = System.currentTimeMillis()
-                                    if (retryModels) vm.refreshModels()
-                                    else if (activeMenu == "model") activeMenu = null
-                                    else if (now - lastModelDismissTime > 200) {
-                                        activeMenu = "model"
-                                        if (state.capabilities.models) vm.refreshModels()
-                                    }
-                                },
-                                onDismissRequest = {
-                                    if (activeMenu == "model") {
-                                        activeMenu = null
-                                        lastModelDismissTime = System.currentTimeMillis()
-                                    }
-                                },
-                                menuContent = {
-                                    val sortedModels = remember(state.models, state.capabilities.models, state.selectedAdapter.family) {
-                                        if (state.capabilities.models) state.models.menuOrder(state.selectedAdapter.family) else emptyList()
-                                    }
-                                    if (!state.capabilities.models) AgoraDropdownMenuItem(
-                                        text = { Text(stringResource(R.string.remote_model_unavailable)) },
-                                        leadingIcon = { Icon(Icons.Rounded.Block, null) },
-                                        enabled = false,
-                                        onClick = {},
-                                    ) else if (sortedModels.isEmpty()) AgoraDropdownMenuItem(
-                                        text = { Text(stringResource(if (state.modelsLoading) R.string.loading_label else R.string.retry)) },
-                                        leadingIcon = { Icon(if (state.modelsLoading) Icons.Rounded.HourglassEmpty else Icons.Rounded.Refresh, null) },
-                                        enabled = !state.modelsLoading,
-                                        onClick = vm::refreshModels,
-                                    )
-                                    sortedModels.forEach { model ->
-                                        ComposerModelMenuItem(
-                                            displayText = model.displayName(state.selectedAdapter.family),
-                                            selected = model.id == state.selectedModel,
-                                            enabled = modelChoice,
-                                            onClick = {
-                                                haptics.selection()
-                                                vm.setModel(model.id)
-                                                activeMenu = null
-                                                lastModelDismissTime = 0L
-                                            },
-                                        )
-                                    }
-                                },
-                            )
-                            RemoteContextIndicator(state.accessOwner, usage,
-                                expanded = activeMenu == "context",
-                                onClick = {
-                                    val now = System.currentTimeMillis()
-                                    if (activeMenu == "context") activeMenu = null
-                                    else if (now - lastContextDismissTime > 200) activeMenu = "context"
-                                },
-                                onDismissRequest = {
-                                    if (activeMenu == "context") {
-                                        activeMenu = null
-                                        lastContextDismissTime = System.currentTimeMillis()
-                                    }
-                                },
-                            )
-                            ExposedDropdownMenuBox(
-                                expanded = activeMenu == "tools",
-                                onExpandedChange = { }
-                            ) {
-                                IconButton(
-                                    onClick = {
-                                        val now = System.currentTimeMillis()
-                                        if (activeMenu == "tools") {
-                                            activeMenu = null
-                                        } else if (now - lastToolsDismissTime > 200) {
-                                            activeMenu = "tools"
-                                        }
-                                    },
-                                    enabled = active,
-                                    modifier = Modifier.size(32.dp).menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = active)
-                                ) {
-                                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.tools), modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-
-                                AgoraExposedDropdownMenu(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    expanded = activeMenu == "tools",
-                                    onDismissRequest = {
-                                        if (activeMenu == "tools") {
-                                            activeMenu = null
-                                            lastToolsDismissTime = System.currentTimeMillis()
-                                        }
-                                    },
-                                    matchAnchorWidth = false,
-                                ) {
-                                    if (editor != null) {
-                                        RemoteComposerMenu(editor, active, activeMenuState, panels)
-                                    } else {
-                                        RemoteChoiceMenu(state, vm, active, activeMenuState, panels)
-                                    }
-                                    if (permissionChoices.isNotEmpty()) {
-                                        AgoraDropdownMenuItem(
-                                            text = {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(Icons.Rounded.Shield, null, Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp))
-                                                    Spacer(Modifier.width(12.dp))
-                                                    Column {
-                                                        Text(stringResource(R.string.remote_permission))
-                                                        permissionChoices.firstOrNull { it.wire == selectedPermission }?.let {
-                                                            Text(
-                                                                permissionLabel(it, state.runtime?.pendingPermission != null),
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = if (active && state.canEditPermission)
-                                                                    MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current,
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            enabled = active && state.canEditPermission,
-                                            onClick = { activeMenu = null; showPermissions = true },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        }) {
-                        val showStop = (running || state.queued.isNotEmpty()) && !stopping &&
-                            field.text.isBlank() && attachments.isEmpty()
-                        if (voice?.active == true) ComposerSendButton(
-                            isActionable = voice.phase == ComposerVoicePhase.RECORDING && voiceCanSend,
-                            isBusy = voice.sendPending || submitting,
-                        ) {
-                            voice.finishAndSend()
-                        } else
-                        ComposerSendButton(isActionable = active && !stopping && !state.controlling && !state.controlPending && (showStop || !state.settingsPending || state.canQueueBehindSettings) && !submitting &&
-                            (if (showStop) running && state.canStop else state.canSend && (field.text.isNotBlank() || attachments.isNotEmpty())),
-                            isBusy = submitting || stopping, showStop = showStop,
-                            onBusyShown = { shownBusyAttempt = attempt?.clientId }) {
-                            if (showStop) {
-                                haptics.interrupt()
-                                vm.stop()
-                            } else { vm.editDraft(owner, field.text.toString()); vm.send() }
-                        }
-                        }
-                    })
+            RemoteInputBar(state, vm, active, input, expanded, { expanded = it }, spacer.isRunning,
+                scroll::setComposerInputFocused, onMediaClick, uncovered) { submitting ->
+                RemoteInputChoices(state, vm, active, submitting, menus, panels, editor, usage) {
+                    permissions.value = true
+                }
             }
         }
     }

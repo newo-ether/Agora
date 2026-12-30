@@ -9,14 +9,12 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import java.util.UUID
 
 /** Remote owns saved connections and presentation; native Codex owns durable execution. */
@@ -82,7 +80,6 @@ internal class RemoteViewModel(
     private var selectionEpoch = 0L
     private var visible = false
     private var polling: Job? = null
-    private var paging: Job? = null
     private val sessionCaches = SessionCatalogCaches()
     private val catalogs = RemoteModelLoader(viewModelScope, mutableState, modelCatalogStore, ::sameSource) { error, notify ->
         trace("models_failed", error, notify)
@@ -155,6 +152,12 @@ internal class RemoteViewModel(
         attachmentStore, scrollRequests, { stage, error, notify -> trace(stage, error, notify) },
         { noticeChannel.trySend(it) }, settingsMutation::hasConflict,
     )
+
+    private val history = RemoteHistoryPager(viewModelScope, mutableState, ::clientFor, { epoch },
+        historyMutation, hydration, submission, sessionCaches) { trace("page_failed", it) }
+    private val reads = RemoteReadLoop(mutableState, sessionCaches, catalogObserver, deviceDirectory,
+        checkSlots, ::updateDevice, { stage, error -> requireNotNull(trace(stage, error, notify = false)) },
+        { selectionEpoch }, { noticeChannel.trySend(it) })
 
     val notificationNavigator = RemoteNotificationNavigator(
         state, clients::get, { selectionEpoch }, deviceDirectory::admitted,
@@ -330,7 +333,7 @@ internal class RemoteViewModel(
         hydration.resetStreaming()
         epoch++
         polling?.cancel()
-        paging?.cancel()
+        history.cancel()
         catalogObserver.cancel()
         deviceDirectory.observeDesktop(null)
         // Suspend control readiness, not the last native presentation. Reconnecting is not completion.
@@ -410,117 +413,9 @@ internal class RemoteViewModel(
         }
         mutableState.value = state.value.copy(loading = !preserveRuntime)
         polling = viewModelScope.launch {
-            var consecutiveFailures = 0
-            var notifiedFailure: RemoteFailure? = null
-            var liveSubscription = capabilities.live
-            do {
-                if (state.value.devices.firstOrNull { it.id == id }?.status == RemoteDeviceStatus.ERROR) {
-                    updateDevice(id) { it.copy(status = RemoteDeviceStatus.CONNECTING, failure = null) }
-                }
-                try {
-                    if (session == null) {
-                        val page = client.refreshSessionCatalog(state.value.sessions)
-                        if (generation != epoch) return@launch
-                        mutableState.value = state.value.copy(
-                            sessions = page.sessions, sessionCursor = page.nextCursor,
-                            sessionStatuses = state.value.mergeListedSessionStatuses(page),
-                            loading = false, failure = null,
-                        )
-                        sessionCaches.put(id, state.value.selectedAdapter, page.sessions, page.nextCursor)
-                    } else {
-                        if (!liveSubscription) {
-                            val page = client.conversation(session.id)
-                            val grant = page.access?.capabilities?.intersect(state.value.selectedAdapter.capabilities)
-                            val controlsAvailable = grant?.let {
-                                it.live || it.idleSend || it.activeSend == "native-steer" || it.stop || it.settings.isNotEmpty()
-                            } == true
-                            // A fresh session grant can permit idle controls without a live subscription.
-                            applyPage(client, session.id, generation, page, controlReady = controlsAvailable)
-                            if (generation != epoch) return@launch
-                            liveSubscription = state.value.capabilities.live
-                            if (!liveSubscription && !state.value.awaitingDesktopAccess(session.id)) break
-                        }
-                        if (liveSubscription) client.events(session.id).collect { page ->
-                            if (generation == epoch) {
-                                applyPage(client, session.id, generation, page)
-                                consecutiveFailures = 0
-                                notifiedFailure = null
-                            }
-                        }
-                    }
-                    if (generation != epoch) return@launch
-                    updateDevice(id) { it.copy(status = RemoteDeviceStatus.CONNECTED, failure = null) }
-                    if (session == null) catalogObserver.start()
-                } catch (cancelled: CancellationException) { throw cancelled }
-                catch (error: Exception) {
-                    if (generation == epoch) {
-                        val readFailure = requireNotNull(trace("read_failed", error, notify = false))
-                        val display = state.value.presentation
-                        mutableState.value = state.value.copy(runtime = null, presentation =
-                            if (readFailure == RemoteFailure.NETWORK || readFailure == RemoteFailure.SERVICE) display
-                            else RemotePresentation(display.model))
-                        if (remoteErrorCode(error) in setOf("desktop_unavailable", "adapter_unavailable"))
-                            deviceDirectory.sourceUnavailable(id, state.value.selectedAdapter.id)
-                        // A failed native read is not proof that the device is offline.
-                        var reachable = false
-                        if (session != null && readFailure in setOf(RemoteFailure.NETWORK, RemoteFailure.SERVICE)) {
-                            try {
-                                // Read the same original owner when subscription fails; never admit another host.
-                                applyPage(client, session.id, generation, client.conversation(session.id), controlReady = false)
-                                if (generation != epoch) return@launch
-                                reachable = true
-                            } catch (cancelled: CancellationException) { throw cancelled }
-                            catch (snapshotError: Exception) {
-                                if (generation != epoch) return@launch
-                                trace("read_snapshot_failed", snapshotError, notify = false)
-                            }
-                        }
-                        val failure = if (readFailure == RemoteFailure.NETWORK && !reachable) {
-                            updateDevice(id) { it.copy(status = RemoteDeviceStatus.CONNECTING, failure = null) }
-                            try {
-                                val connection = clients[id] ?: return@launch
-                                val desktop = checkSlots.withPermit { connection.connect() }
-                                if (generation != epoch) return@launch
-                                deviceDirectory.admitted(id, connection, desktop)
-                                if (generation != epoch) return@launch
-                                deviceDirectory.observeDesktop(id)
-                                reachable = true
-                                RemoteFailure.SERVICE
-                            } catch (cancelled: CancellationException) { throw cancelled }
-                            catch (healthError: Exception) {
-                                if (generation != epoch) return@launch
-                                val healthFailure = requireNotNull(trace("read_health_failed", healthError, notify = false))
-                                updateDevice(id) { it.copy(status = RemoteDeviceStatus.ERROR, failure = healthFailure,
-                                    desktopStatus = RemoteDeviceStatus.IDLE) }
-                                healthFailure
-                            }
-                        } else {
-                            if (readFailure == RemoteFailure.AUTHENTICATION) {
-                                updateDevice(id) { it.copy(status = RemoteDeviceStatus.ERROR, failure = readFailure,
-                                    desktopStatus = RemoteDeviceStatus.IDLE) }
-                            } else if (readFailure in setOf(RemoteFailure.SERVICE, RemoteFailure.PROTOCOL,
-                                    RemoteFailure.SESSION_BUSY, RemoteFailure.CONTENT_TOO_LARGE)) {
-                                updateDevice(id) { it.copy(status = RemoteDeviceStatus.CONNECTED, failure = null) }
-                            }
-                            if (readFailure == RemoteFailure.NETWORK) RemoteFailure.SERVICE else readFailure
-                        }
-                        consecutiveFailures++
-                        // One interrupted GET may recover on the existing three-second loop.
-                        // Health failure and non-network errors remain immediately visible.
-                        val recovering = session != null && readFailure == RemoteFailure.NETWORK &&
-                            reachable && consecutiveFailures == 1
-                        mutableState.value = state.value.copy(loading = false, failure = if (recovering) state.value.failure else failure)
-                        if (!recovering && notifiedFailure != failure) {
-                            noticeChannel.trySend(RemoteNotice("read_failed", failure, selectionEpoch,
-                                remoteErrorDetail(error).takeIf { failure == readFailure },
-                                remoteErrorCode(error).takeIf { failure == readFailure }))
-                            notifiedFailure = failure
-                        }
-                    }
-                }
-                if (session == null) break
-                delay(3000)
-            } while (isActive && visible && generation == epoch)
+            reads.collect(id, session, client, capabilities.live, { generation == epoch }, { visible }) { page, ready ->
+                applyPage(client, requireNotNull(session).id, generation, page, controlReady = ready)
+            }
         }
     }
     private suspend fun applyPage(
@@ -532,11 +427,11 @@ internal class RemoteViewModel(
         if (opening.owner == null) return
         val settingsVersion = settingsMutation.snapshotVersion()
         val owner = state.value.owner ?: return
-        val window = liveHistoryWindow(state.value.nodes, cachePage(payloadOwner(owner), page, live = true),
+        val window = liveHistoryWindow(state.value.nodes, history.cachePage(payloadOwner(owner), page, live = true),
             opening.controls.messageActions, branchSwitches.loadingTarget(owner)) { cursor ->
             val raw = client.conversation(sessionId, cursor)
             if (generation != epoch) throw CancellationException()
-            cachePage(payloadOwner(owner), raw, live = false)
+            history.cachePage(payloadOwner(owner), raw, live = false)
         }
         if (generation != epoch) return
         historyMutation.withLock {
@@ -675,84 +570,9 @@ internal class RemoteViewModel(
             } finally { if (selected == selectionEpoch) catalogObserver.start() }
         }
     }
-    suspend fun fillOpeningHistory(owner: String) {
-        if (state.value.owner != owner || state.value.historyCursor == null || state.value.error) return
-        loadMore()
-        paging?.join()
-    }
-    fun loadMore() {
-        if (paging?.isActive == true || state.value.loading) return
-        val snapshot = state.value
-        if (!snapshot.selectedAdapter.legacy && snapshot.session != null && !snapshot.verifiedSessionAccess) return
-        val client = clientFor(snapshot) ?: return
-        val cursor = (if (snapshot.session != null) snapshot.historyCursor else snapshot.sessionCursor) ?: return
-        val generation = epoch
-        mutableState.value = state.value.copy(loadingMore = true)
-        paging = viewModelScope.launch {
-            try {
-                if (snapshot.session != null) {
-                    prependPage(client, snapshot.session.id, generation, cursor)
-                } else {
-                    val page = client.nextSessionPage(cursor, snapshot.sessions)
-                    if (generation == epoch) {
-                        val sessions = (state.value.sessions + page.sessions).distinctBy { it.id }
-                        mutableState.value = state.value.copy(
-                            sessions = sessions,
-                            sessionStatuses = state.value.mergeListedSessionStatuses(page),
-                            sessionCursor = page.nextCursor, failure = null,
-                        )
-                        sessionCaches.put(snapshot.deviceId, snapshot.selectedAdapter, sessions, page.nextCursor)
-                    }
-                }
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) {
-                if (generation == epoch) mutableState.value = state.value.copy(failure = trace("page_failed", error))
-            } finally {
-                if (generation == epoch) mutableState.value = state.value.copy(loadingMore = false)
-            }
-        }
-    }
-    private suspend fun cachePage(owner: String, page: RemoteConversationPage, live: Boolean): RemoteConversationPage {
-        require(page.nodes.map { it.id } == page.messages.map { it.id }) { "Filo page metadata is missing" }
-        hydration.accept(owner, page, emptyList(), live)
-        return page.topologyOnly(codex = state.value.selectedAdapter.family == "codex")
-    }
-    private suspend fun prependPage(client: FiloClient, session: String, generation: Long, cursor: String) {
-        val owner = state.value.owner ?: return
-        val payload = payloadOwner(owner)
-        val page = loadHistoryBatch(cursor, batch = !state.value.selectedAdapter.legacy) { key ->
-            val raw = client.conversation(session, key)
-            if (generation != epoch) throw CancellationException()
-            cachePage(payload, raw, live = false)
-        }
-        historyMutation.withLock {
-            if (generation != epoch || state.value.historyCursor != cursor) return
-            val nodes = admitRemoteNodes(state.value.nodes, page.nodes, older = true)
-            val groups = state.value.projectRemoteSnapshot(nodes, state.value.runtime)
-            hydration.accept(payload, page, groups, live = false)
-            if (generation != epoch) return
-            submission.publishPage(state.value.copy(nodes = nodes, messageGroups = groups,
-                historyCursor = page.nextCursor, failure = null), page.inputReceipts)
-        }
-    }
-    fun searchHistory(query: String): kotlinx.coroutines.flow.Flow<List<com.newoether.agora.ui.chat.ConversationSearchMatch>> {
-        val snapshot = state.value
-        val owner = snapshot.owner ?: return kotlinx.coroutines.flow.flowOf(emptyList())
-        val client = clientFor(snapshot) ?: return kotlinx.coroutines.flow.flowOf(emptyList())
-        val session = snapshot.session ?: return kotlinx.coroutines.flow.flowOf(emptyList())
-        val generation = epoch
-        val payload = snapshot.payloadOwner ?: return kotlinx.coroutines.flow.flowOf(emptyList())
-        return remoteHistorySearch(state, owner, query,
-            loadMessages = { ids -> hydration.loadMessages(payload, ids) },
-            loadEarlier = { cursor ->
-                if (generation != epoch) throw CancellationException()
-                prependPage(client, session.id, generation, cursor)
-            },
-            failed = { trace("page_failed", it) },
-            isCurrent = { generation == epoch },
-            isCached = { group -> hydration.cachedMessage(payload, group) != null },
-        )
-    }
+    suspend fun fillOpeningHistory(owner: String) = history.fillOpeningHistory(owner)
+    fun loadMore() = history.loadMore()
+    fun searchHistory(query: String) = history.searchHistory(query)
     fun editDraft(owner: String, text: String) {
         val snapshot = state.value
         if (snapshot.devices.none { owner.startsWith(it.id + "/") } || snapshot.drafts[owner].orEmpty() == text) return

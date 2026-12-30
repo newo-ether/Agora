@@ -1149,3 +1149,18 @@ runtime replaces plan and goal together, including an empty plan or absent goal.
 An explicit empty child list removes prior children. Use current agent rows for
 selection and status subscriptions, and current verified controls for questions,
 approvals and sends. Exercise these transitions in RemoteToolPreviewTest.
+
+## Remote reads and presentation ownership
+
+RemoteViewModel owns selection, refresh generation and cancellation. RemoteReadLoop
+owns catalog reads, live subscription, reconnect classification and duplicate
+notice suppression for one captured generation. Revalidate after every
+suspension. Only an admitted grant enables controls. A fallback snapshot is
+display-only. RemoteHistoryPager owns the active load-more job, cursor and
+search pagination. It shares the head page's mutation lock and hydration cache.
+Read outside the lock, then recheck cursor, generation and publication ownership.
+Invalidate both jobs before changing selection. Keep the three-second retry,
+first recoverable disconnect grace, current prompt lifetime and newest draft.
+The composer owns transient menu and editor presentation, never credentials or
+connection state. Keep stable conversation keys separate from revocable access.
+Verify switching, reconnect, paging and search together with the shared tools row.

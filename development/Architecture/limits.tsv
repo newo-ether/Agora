@@ -2,8 +2,8 @@
 app/src/main/java/com/newoether/agora/data/SettingsManager.kt	SettingsManager	2	25	1	0
 app/src/main/java/com/newoether/agora/data/repository/SettingsRepository.kt	SettingsRepository	1	26	3	0
 app/src/main/java/com/newoether/agora/data/repository/ConversationRepository.kt	ConversationRepository	65	3	8	0
-app/src/main/java/com/newoether/agora/viewmodel/ChatViewModel.kt	ChatViewModel	45	55	23	5
-app/src/main/java/com/newoether/agora/remote/RemoteViewModel.kt	RemoteViewModel	52	7	9	2
+app/src/main/java/com/newoether/agora/viewmodel/ChatViewModel.kt	ChatViewModel	29	47	12	3
+app/src/main/java/com/newoether/agora/remote/RemoteViewModel.kt	RemoteViewModel	52	7	9	1
 app/src/main/java/com/newoether/agora/viewmodel/ToolAdmission.kt	ToolAdmission	2	2	16	0
 app/src/main/java/com/newoether/agora/viewmodel/ToolAdmission.kt	PlanAccess	0	0	4	0
 app/src/main/java/com/newoether/agora/viewmodel/ToolAdmission.kt	ChildAdmission	1	0	2	0
