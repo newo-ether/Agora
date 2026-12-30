@@ -1,4 +1,5 @@
 package com.newoether.agora
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -12,24 +13,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
@@ -47,23 +37,18 @@ import com.newoether.agora.ui.chat.ChatIngress
 import com.newoether.agora.ui.chat.bottombar.ComposerPreviews
 import com.newoether.agora.ui.chat.message.LocalShellMarkdownMedia
 import androidx.compose.runtime.CompositionLocalProvider
-import com.newoether.agora.ui.chat.FullScreenMediaPreviewDialog
-import com.newoether.agora.ui.chat.MediaPreviewTarget
 import com.newoether.agora.ui.onboarding.WelcomeScreen
-import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.settings.SettingsScreen
 import com.newoether.agora.ui.tasks.TaskEditorSessionViewModel
 import com.newoether.agora.ui.tasks.TaskHistoryPreviewPhase
-import com.newoether.agora.ui.common.AgoraSnackbar
 import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.theme.MainActivityTheme
-import com.newoether.agora.util.snackbarTimeoutMillis
 import com.newoether.agora.viewmodel.ChatViewModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.unit.Dp
 
-private fun fullScreenPreviewEnterTransition(allowSpatialTransitions: Boolean): EnterTransition = fadeIn(tween(durationMillis = 220)) + (if (allowSpatialTransitions) scaleIn(tween(durationMillis = 300, easing = FastOutSlowInEasing), initialScale = 0.96f) else EnterTransition.None)
-private fun fullScreenPreviewExitTransition(allowSpatialTransitions: Boolean): ExitTransition = fadeOut(tween(durationMillis = 180)) + (if (allowSpatialTransitions) scaleOut(tween(durationMillis = 220, easing = FastOutLinearInEasing), targetScale = 0.96f) else ExitTransition.None)
 class MainActivity : ComponentActivity() {
 
     private val notificationConversationId = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
@@ -290,27 +275,7 @@ fun MainNavigation(
     shareRequest: ShareRequest? = null,
     onShareConsumed: (String) -> Unit = {},
 ) {
-    val appContext = LocalContext.current.applicationContext
-    val motionPolicy = LocalAgoraMotionPolicy.current
-    val shouldRequestNotificationPermission =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        appContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-        PackageManager.PERMISSION_GRANTED
-    var initialComposerFocusReady by remember {
-        mutableStateOf(screenshotDestination == null && !shouldRequestNotificationPermission)
-    }
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) {
-        com.newoether.agora.remote.RemoteMonitorBinding.permissionChanged()
-        initialComposerFocusReady = true
-    }
-    LaunchedEffect(Unit) {
-        AgoraForegroundService.createChannels(appContext)
-        if (shouldRequestNotificationPermission) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
+    val initialComposerFocusReady = rememberInitialComposerFocusReady(screenshotDestination)
     var showSettings by rememberSaveable {
         mutableStateOf(screenshotDestination?.startsWith("settings") == true)
     }
@@ -354,56 +319,35 @@ fun MainNavigation(
         isNewChatMode = isNewChatMode,
         isSwitching = isConversationSwitching,
     )
-    val notificationTarget by notificationConversationId.collectAsState()
-    LaunchedEffect(notificationTarget) {
-        val id = notificationTarget ?: return@LaunchedEffect
-        try {
-            if (id.startsWith(com.newoether.agora.remote.REMOTE_TARGET)) {
-                topLevelPresentation.presentRemoteFromNotification()
-                showSettings = false
-                showTasks = false
-                showRemote = true
-                remoteTarget = id
-                return@LaunchedEffect
-            }
-            val exists = withContext(Dispatchers.IO) {
-                (appContext as AgoraApplication).requireContainer().conversationRepository
-                    .getConversation(id) != null
-            }
-            if (exists) {
-                showSettings = false
-                showRemote = false
-                showTasks = false
-                taskToOpen = null
-                taskEditorSession.clear()
-                viewModel.selectConversation(id)
-            }
-        } finally {
-            // A newer notification may have replaced [id] while this effect was suspended.
-            // Only consume the event this effect actually handled.
-            onNotificationConversationConsumed(id)
-        }
-    }
-    var mediaPreviewTarget by remember { mutableStateOf<MediaPreviewTarget?>(null) }
-    var pdfViewerSelection by remember { mutableStateOf(setOf<Int>()) }
-    val onTogglePdfSelection: (Int) -> Unit = { page ->
-        pdfViewerSelection = if (page in pdfViewerSelection) pdfViewerSelection - page else pdfViewerSelection + page
-    }
-    val onInitPdfSelection: (Set<Int>) -> Unit = { selection ->
-        pdfViewerSelection = selection
-    }
-    var pdfPreviewFromDialog by remember { mutableStateOf(false) }
-    // Selected text and shares always start their own conversation, never the one already open.
-    val presentIngressConversation: () -> Unit = {
-        viewModel.createNewChat()
+    fun closeDestinations() {
         showSettings = false
         showRemote = false
         showTasks = false
         taskToOpen = null
         taskEditorSession.clear()
+    }
+
+    MainNotificationEffect(
+        notificationConversationId, onNotificationConversationConsumed,
+        onRemote = { id ->
+            topLevelPresentation.presentRemoteFromNotification()
+            showSettings = false
+            showTasks = false
+            showRemote = true
+            remoteTarget = id
+        },
+        onLocal = { id ->
+            closeDestinations()
+            viewModel.selectConversation(id)
+        },
+    )
+    val previews = remember { MainPreviewSession() }
+    // Selected text and shares always start their own conversation, never the one already open.
+    val presentIngressConversation: () -> Unit = {
+        viewModel.createNewChat()
+        closeDestinations()
         viewModel.mediaPreview.clear()
-        mediaPreviewTarget = null
-        pdfPreviewFromDialog = false
+        previews.clear()
         topLevelPresentation.present(TopLevelPresentation.CHAT)
     }
     LaunchedEffect(processTextRequest?.id) {
@@ -413,39 +357,18 @@ fun MainNavigation(
         // A rejected-only share has nothing to attach; the composer reports it in place.
         if (shareRequest?.hasContent == true) presentIngressConversation()
     }
-    val hapticsEnabled by viewModel.settings.appearance.hapticsEnabled.state.collectAsState()
-    val autoWrapCodeBlocks by viewModel.settings.appearance.autoWrapCodeBlocks.state.collectAsState()
-    val pdfPages by viewModel.mediaPreview.pdfPages.collectAsState()
     val textPreviewOpen = viewModel.mediaPreview.fileContent.collectAsState().value != null
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarVersionState = remember { mutableIntStateOf(0) }
-    var snackbarVersion by snackbarVersionState
-    val accessibilityManager = LocalAccessibilityManager.current
+    val snackbarVersion by snackbarVersionState
     var chatSnackbarOffset by remember { mutableStateOf(0.dp) }
     // The Remote conversation reports its composer height through the same effect as chat;
     // other Remote pages keep the nav-bar-inset-only placement (null resets on leave).
     var remoteSnackbarOffset by remember { mutableStateOf<androidx.compose.ui.unit.Dp?>(null) }
-    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // Full-screen viewers, Settings and Tasks sit at the bottom (nav-bar inset only);
-    // chat and the Remote conversation float the snackbar above their bottom bar.
-    val targetSnackbarPadding = when {
-        showSettings || mediaPreviewTarget != null || textPreviewOpen || showTasks -> navBarPadding
-        showRemote -> remoteSnackbarOffset ?: navBarPadding
-        else -> chatSnackbarOffset
-    }
-    val snackbarBottomPadding by animateDpAsState(
-        targetValue = targetSnackbarPadding,
-        animationSpec = if (motionPolicy.allowSpatialTransitions) {
-            spring(dampingRatio = 1.0f, stiffness = 1000f)
-        } else {
-            snap()
-        },
-        label = "snackbarPadding"
-    )
     val focusManager = LocalFocusManager.current
     val openMediaPreview: (List<String>, Int) -> Unit = { urls, index ->
         focusManager.clearFocus()
-        mediaPreviewTarget = MediaPreviewTarget(urls, index)
+        previews.open(urls, index)
         topLevelPresentation.present(TopLevelPresentation.MEDIA_PREVIEW)
     }
     MainApplicationDialogs(
@@ -454,133 +377,49 @@ fun MainNavigation(
         snackbarHostState = snackbarHostState,
         snackbarVersionState = snackbarVersionState,
     )
+    MainSnackbarEffects(viewModel, snackbarHostState, snackbarVersionState)
 
-    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
-
-    // Sandbox outcomes are buffered by their manager and consumed in production order, but display
-    // is interrupting: a newer outcome dismisses the one on screen instead of waiting it out.
-    LaunchedEffect(Unit) {
-        var sandboxSnackbarJob: Job? = null
-        viewModel.sandboxManager?.snackbarMessage?.collect { msg ->
-            snackbarHostState.currentSnackbarData?.dismiss()
-            sandboxSnackbarJob?.cancel()
-            sandboxSnackbarJob = launch {
-                try {
-                    snackbarHostState.showSnackbar(
-                        viewModel.displayText(msg),
-                    )
-                } finally {
-                    snackbarVersion++
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        var snackbarJob: Job? = null
-        viewModel.snackbarMessage.collect { event ->
-            snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarJob?.cancel()
-            snackbarJob = launch {
-                try {
-                    val result = snackbarHostState.showSnackbar(
-                        message = event.message,
-                        actionLabel = event.actionLabel,
-                        duration = if (event.actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        event.onAction?.invoke()
-                    }
-                } finally {
-                    snackbarVersion++
-                }
-            }
-        }
-    }
-    
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Only native chat resolves shell:// Markdown images; Remote stays outside this provider.
-            CompositionLocalProvider(
-                LocalShellMarkdownMedia provides viewModel.shellMarkdownMedia,
-                LocalSnackbarMessage provides { message -> viewModel.emitSnackbar(message) },
-                com.newoether.agora.ui.chat.bottombar.LocalSpeechInput provides viewModel.speechInput,
-                com.newoether.agora.viewmodel.LocalSpeechOutput provides viewModel.speechOutput,
-                com.newoether.agora.viewmodel.LocalVoiceChat provides viewModel.voiceChat,
-            ) {
-                ChatApp(
-                    viewModel = viewModel,
-                    initialComposerFocusReady = initialComposerFocusReady,
-                    ingress = ChatIngress(processTextRequest, onProcessTextConsumed, shareRequest, onShareConsumed),
-                    destinations = ChatDestinations(
-                        onNavigateBack = subagentParentId?.takeIf { !isNewChatMode }?.let { parent ->
-                            { viewModel.selectConversation(parent); Unit }
-                        } ?: taskHistoryPreview.backTaskId(currentConversationId, isNewChatMode)
-                            ?.let { taskId ->
-                                {
-                                    taskToOpen = taskId
-                                    taskEditorSession.requestHistoryReturn()
-                                    taskEditorSession.beginHistoryReturnRestore { restore, onRestoreFailure ->
-                                        if (restore.originWasNewChat) {
-                                            viewModel.restoreNewChatDestination(onRestoreFailure)
-                                        } else {
-                                            restore.originConversationId?.let { origin ->
-                                                viewModel.restoreConversationDestination(origin, onRestoreFailure)
-                                            }
-                                        }
-                                    }
-                                    topLevelPresentation.present(TopLevelPresentation.TASKS)
-                                    showTasks = true
-                                }
-                            },
-                        drawerEnabled = taskHistoryPreview.backTaskId(currentConversationId, isNewChatMode) == null,
-                        onOpenSettings = {
-                            topLevelPresentation.present(TopLevelPresentation.SETTINGS)
-                            showSettings = true
+            MainChatHost(
+                viewModel, initialComposerFocusReady,
+                ingress = ChatIngress(processTextRequest, onProcessTextConsumed, shareRequest, onShareConsumed),
+                destinations = ChatDestinations(
+                    onNavigateBack = subagentParentId?.takeIf { !isNewChatMode }?.let { parent ->
+                        { viewModel.selectConversation(parent); Unit }
+                    } ?: taskHistoryPreview.backTaskId(currentConversationId, isNewChatMode)
+                        ?.let { taskId ->
+                            {
+                                taskToOpen = taskId
+                                restoreTaskOrigin(taskEditorSession, viewModel)
+                                topLevelPresentation.present(TopLevelPresentation.TASKS)
+                                showTasks = true
+                            }
                         },
-                        onOpenRemote = {
-                            topLevelPresentation.present(TopLevelPresentation.REMOTE)
-                            showRemote = true
-                        },
-                        onOpenTasks = { taskId ->
-                            taskToOpen = taskId
-                            topLevelPresentation.present(TopLevelPresentation.TASKS)
-                            showTasks = true
-                        },
-                    ),
-                    openDrawerOnStart = screenshotDestination == "drawer",
-                    initialScrollToTop = screenshotDestination == "chat",
-                    onFileContentClick = { name, content ->
-                        focusManager.clearFocus()
-                        topLevelPresentation.present(TopLevelPresentation.TEXT_PREVIEW)
-                        viewModel.mediaPreview.showFile(name, content)
+                    drawerEnabled = taskHistoryPreview.backTaskId(currentConversationId, isNewChatMode) == null,
+                    onOpenSettings = {
+                        topLevelPresentation.present(TopLevelPresentation.SETTINGS)
+                        showSettings = true
                     },
-                    previews = ComposerPreviews(
-                        media = openMediaPreview, file = viewModel.mediaPreview::showFile,
-                        pdf = { pages, idx ->
-                            focusManager.clearFocus()
-                            viewModel.mediaPreview.showPdf(pages, idx)
-                            mediaPreviewTarget = MediaPreviewTarget(pages, idx)
-                            pdfPreviewFromDialog = false
-                            topLevelPresentation.present(TopLevelPresentation.MEDIA_PREVIEW)
-                        },
-                        previewPage = { pages, idx ->
-                            focusManager.clearFocus()
-                            viewModel.mediaPreview.showPdf(pages, idx)
-                            mediaPreviewTarget = MediaPreviewTarget(pages, idx)
-                            pdfPreviewFromDialog = true
-                            topLevelPresentation.present(TopLevelPresentation.MEDIA_PREVIEW)
-                        },
-                        pdfSelection = pdfViewerSelection, togglePage = onTogglePdfSelection,
-                        initializeSelection = onInitPdfSelection, fullScreenUrls = mediaPreviewTarget?.urls,
-                    ),
-                    topLevelPresentation = topLevelPresentation.owner,
-                    onSnackbarOffsetChanged = { chatSnackbarOffset = it }
-                )
-            }
+                    onOpenRemote = {
+                        topLevelPresentation.present(TopLevelPresentation.REMOTE)
+                        showRemote = true
+                    },
+                    onOpenTasks = { taskId ->
+                        taskToOpen = taskId
+                        topLevelPresentation.present(TopLevelPresentation.TASKS)
+                        showTasks = true
+                    },
+                ),
+                screenshotDestination = screenshotDestination,
+                session = previews,
+                topLevelPresentation = topLevelPresentation,
+                openMediaPreview = openMediaPreview,
+                onSnackbarOffsetChanged = { chatSnackbarOffset = it },
+            )
 
             CompositionLocalProvider(com.newoether.agora.ui.chat.bottombar.LocalSpeechInput provides viewModel.speechInput) {
                 com.newoether.agora.ui.remote.RemoteOverlay(
@@ -595,182 +434,232 @@ fun MainNavigation(
                 )
             }
 
-            SettingsOverlayHost(
-                visible = showSettings && screenshotDestination?.startsWith("settings") != true,
-                onDismiss = { showSettings = false },
-                onExitFinished = {
-                    topLevelPresentation.release(TopLevelPresentation.SETTINGS)
-                },
-            ) {
-                SettingsScreen(
-                    viewModel = viewModel,
-                    onBack = {
-                        showSettings = false
-                    },
-                    initialCategory = screenshotDestination
-                        ?.substringAfter("settings:", "")
-                        ?.ifBlank { null },
-                )
-            }
-
-            if (showScreenshotSettings && screenshotDestination?.startsWith("settings") == true) {
-                Surface(
-                    modifier = Modifier.fillMaxSize().zIndex(2f),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    SettingsScreen(
-                        viewModel = viewModel,
-                        onBack = { showScreenshotSettings = false },
-                        initialCategory = screenshotDestination
-                            .substringAfter("settings:", "")
-                            .ifBlank { null },
-                    )
-                }
-            }
-            SettingsOverlayHost(
-                visible = showTasks,
-                onDismiss = {
-                    taskEditorSession.clear()
-                    showTasks = false
-                },
-                onExitFinished = {
-                    topLevelPresentation.release(TopLevelPresentation.TASKS)
-                },
-                onEnterFinished = {
-                    val preview = taskEditorSession.historyPreview
-                    if (preview.phase == TaskHistoryPreviewPhase.RETURNING) {
-                        taskEditorSession.markHistoryReturnOverlayCovered(preview.generation)
-                    }
-                },
-            ) {
-                com.newoether.agora.ui.tasks.TasksScreen(
-                    viewModel = viewModel,
-                    editorSession = taskEditorSession,
-                    taskListState = tasksListState,
-                    backHandlingEnabled = showTasks,
-                    initialTaskId = taskToOpen,
-                    onInitialTaskHandled = { taskToOpen = null },
-                    onBack = {
-                        taskEditorSession.clear()
-                        showTasks = false
-                    },
-                    onOpenConversation = { conversationId ->
-                        taskEditorSession.openHistory(
-                            previewConversationId = conversationId,
-                            currentConversationId = currentConversationId,
-                            isNewChatMode = isNewChatMode,
-                        )
-                        showTasks = false
-                        viewModel.selectConversation(conversationId)
-                    }
-                )
-            }
-
-            // A dedicated dialog gives the media viewer its own window above source sheets.
-            FullScreenMediaPreviewDialog(
-                currentTarget = mediaPreviewTarget,
-                currentPdfPages = pdfPages,
-                currentPdfSelectedPages = pdfViewerSelection,
-                currentPdfSelectionEnabled = pdfPreviewFromDialog,
-                currentPdfTogglePage = onTogglePdfSelection,
-                enter = fullScreenPreviewEnterTransition(motionPolicy.allowSpatialTransitions),
-                exit = fullScreenPreviewExitTransition(motionPolicy.allowSpatialTransitions),
-                onHidden = {
-                    topLevelPresentation.release(TopLevelPresentation.MEDIA_PREVIEW)
-                },
-                onClose = { target ->
-                    if (mediaPreviewTarget?.requestId != target.requestId) return@FullScreenMediaPreviewDialog
-                    viewModel.mediaPreview.clear()
-                    mediaPreviewTarget = null
-                    pdfPreviewFromDialog = false
-                },
-                onNavigate = { target, idx ->
-                    if (mediaPreviewTarget?.requestId == target.requestId) {
-                        mediaPreviewTarget = target.copy(index = idx)
-                    }
-                },
-                onMessage = { viewModel.emitSnackbar(it) },
-                hapticsEnabled = hapticsEnabled,
+            MainSettingsOverlay(
+                viewModel, showSettings, showScreenshotSettings, screenshotDestination, topLevelPresentation,
+                dismissSettings = { showSettings = false },
+                dismissScreenshot = { showScreenshotSettings = false },
             )
-
-            // Text file viewer
-            val fileContent by viewModel.mediaPreview.fileContent.collectAsState()
-            val fileName by viewModel.mediaPreview.fileName.collectAsState()
-            var savedContent by remember { mutableStateOf(fileContent) }
-            var savedName by remember { mutableStateOf(fileName) }
-            if (fileContent != null) { savedContent = fileContent; savedName = fileName }
-            val textPreviewTransition = updateTransition(
-                targetState = fileContent != null,
-                label = "textPreview",
+            MainTaskOverlay(
+                viewModel, showTasks, tasksListState, taskEditorSession, taskToOpen,
+                currentConversationId, isNewChatMode, topLevelPresentation,
+                onInitialTaskHandled = { taskToOpen = null },
+                hideTasks = { showTasks = false },
             )
-            LaunchedEffect(textPreviewTransition) {
-                snapshotFlow {
-                    textPreviewTransition.currentState to textPreviewTransition.isRunning
-                }.collect { (currentState, isRunning) ->
-                    if (!currentState && !isRunning) {
-                        topLevelPresentation.release(TopLevelPresentation.TEXT_PREVIEW)
-                    }
-                }
-            }
-            textPreviewTransition.AnimatedVisibility(
-                visible = { it },
-                enter = fullScreenPreviewEnterTransition(motionPolicy.allowSpatialTransitions),
-                exit = fullScreenPreviewExitTransition(motionPolicy.allowSpatialTransitions)
-            ) {
-                if (savedContent != null && savedName != null) {
-                    com.newoether.agora.ui.chat.TextFileViewer(
-                        content = savedContent!!,
-                        fileName = savedName!!,
-                        onClose = { viewModel.mediaPreview.clear() },
-                        autoWrapCodeBlocks = autoWrapCodeBlocks,
-                    )
-                }
-            }
-
-            val current = snackbarHostState.currentSnackbarData
-            var showing by remember { mutableStateOf(false) }
-            var content by remember { mutableStateOf<SnackbarData?>(null) }
-
-            LaunchedEffect(current, snackbarVersion) {
-                if (current != null) {
-                    if (showing) { showing = false; delay(200) }
-                    content = current
-                    showing = true
-                } else {
-                    showing = false
-                    delay(400)
-                    content = null
-                }
-            }
-
-            LaunchedEffect(content, accessibilityManager) {
-                val data = content ?: return@LaunchedEffect
-                val timeoutMillis = snackbarTimeoutMillis(data.visuals, accessibilityManager)
-                if (timeoutMillis != Long.MAX_VALUE) {
-                    delay(timeoutMillis)
-                    if (snackbarHostState.currentSnackbarData === data) {
-                        data.dismiss()
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = showing,
-                enter = if (motionPolicy.allowSpatialTransitions) {
-                    fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.8f)
-                } else {
-                    fadeIn(tween(400))
-                },
-                exit = if (motionPolicy.allowSpatialTransitions) {
-                    fadeOut(tween(400)) + scaleOut(tween(400), targetScale = 0.8f)
-                } else {
-                    fadeOut(tween(400))
-                },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = snackbarBottomPadding + 2.dp)
-            ) {
-                content?.let { data -> AgoraSnackbar(data) }
-            }
+            MainPreviewWindows(viewModel, previews, topLevelPresentation)
+            MainSnackbarHost(
+                snackbarHostState, snackbarVersion, showRemote,
+                aboveNavigationBar = showSettings || previews.target != null || textPreviewOpen || showTasks,
+                chatSnackbarOffset = chatSnackbarOffset,
+                remoteSnackbarOffset = remoteSnackbarOffset,
+            )
         }
+    }
+}
+
+@Composable
+private fun rememberInitialComposerFocusReady(screenshotDestination: String?): Boolean {
+    val appContext = LocalContext.current.applicationContext
+    val shouldRequestNotificationPermission =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        appContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+        PackageManager.PERMISSION_GRANTED
+    var initialComposerFocusReady by remember {
+        mutableStateOf(screenshotDestination == null && !shouldRequestNotificationPermission)
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        com.newoether.agora.remote.RemoteMonitorBinding.permissionChanged()
+        initialComposerFocusReady = true
+    }
+    LaunchedEffect(Unit) {
+        AgoraForegroundService.createChannels(appContext)
+        if (shouldRequestNotificationPermission) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    return initialComposerFocusReady
+}
+
+@Composable
+private fun MainNotificationEffect(
+    notificationConversationId: kotlinx.coroutines.flow.StateFlow<String?>,
+    onNotificationConversationConsumed: (String) -> Unit,
+    onRemote: (String) -> Unit,
+    onLocal: (String) -> Unit,
+) {
+    val appContext = LocalContext.current.applicationContext
+    val notificationTarget by notificationConversationId.collectAsState()
+    LaunchedEffect(notificationTarget) {
+        val id = notificationTarget ?: return@LaunchedEffect
+        try {
+            if (id.startsWith(com.newoether.agora.remote.REMOTE_TARGET)) {
+                onRemote(id)
+                return@LaunchedEffect
+            }
+            val exists = withContext(Dispatchers.IO) {
+                (appContext as AgoraApplication).requireContainer().conversationRepository
+                    .getConversation(id) != null
+            }
+            if (exists) onLocal(id)
+        } finally {
+            // A newer notification may have replaced [id] while this effect was suspended.
+            // Only consume the event this effect actually handled.
+            onNotificationConversationConsumed(id)
+        }
+    }
+}
+
+@Composable
+private fun MainSettingsOverlay(
+    viewModel: ChatViewModel,
+    showSettings: Boolean,
+    showScreenshotSettings: Boolean,
+    screenshotDestination: String?,
+    topLevelPresentation: TopLevelPresentationState,
+    dismissSettings: () -> Unit,
+    dismissScreenshot: () -> Unit,
+) {
+    SettingsOverlayHost(
+        visible = showSettings && screenshotDestination?.startsWith("settings") != true,
+        onDismiss = { dismissSettings() },
+        onExitFinished = {
+            topLevelPresentation.release(TopLevelPresentation.SETTINGS)
+        },
+    ) {
+        SettingsScreen(
+            viewModel = viewModel,
+            onBack = {
+                dismissSettings()
+            },
+            initialCategory = screenshotDestination
+                ?.substringAfter("settings:", "")
+                ?.ifBlank { null },
+        )
+    }
+
+    if (showScreenshotSettings && screenshotDestination?.startsWith("settings") == true) {
+        Surface(
+            modifier = Modifier.fillMaxSize().zIndex(2f),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            SettingsScreen(
+                viewModel = viewModel,
+                onBack = { dismissScreenshot() },
+                initialCategory = screenshotDestination
+                    .substringAfter("settings:", "")
+                    .ifBlank { null },
+            )
+        }
+    }
+}
+
+@Composable
+private fun MainTaskOverlay(
+    viewModel: ChatViewModel,
+    showTasks: Boolean,
+    tasksListState: LazyListState,
+    taskEditorSession: TaskEditorSessionViewModel,
+    taskToOpen: String?,
+    currentConversationId: String?,
+    isNewChatMode: Boolean,
+    topLevelPresentation: TopLevelPresentationState,
+    onInitialTaskHandled: () -> Unit,
+    hideTasks: () -> Unit,
+) {
+    SettingsOverlayHost(
+        visible = showTasks,
+        onDismiss = {
+            taskEditorSession.clear()
+            hideTasks()
+        },
+        onExitFinished = {
+            topLevelPresentation.release(TopLevelPresentation.TASKS)
+        },
+        onEnterFinished = {
+            val preview = taskEditorSession.historyPreview
+            if (preview.phase == TaskHistoryPreviewPhase.RETURNING) {
+                taskEditorSession.markHistoryReturnOverlayCovered(preview.generation)
+            }
+        },
+    ) {
+        com.newoether.agora.ui.tasks.TasksScreen(
+            viewModel = viewModel,
+            editorSession = taskEditorSession,
+            taskListState = tasksListState,
+            backHandlingEnabled = showTasks,
+            initialTaskId = taskToOpen,
+            onInitialTaskHandled = onInitialTaskHandled,
+            onBack = {
+                taskEditorSession.clear()
+                hideTasks()
+            },
+            onOpenConversation = { conversationId ->
+                taskEditorSession.openHistory(
+                    previewConversationId = conversationId,
+                    currentConversationId = currentConversationId,
+                    isNewChatMode = isNewChatMode,
+                )
+                hideTasks()
+                viewModel.selectConversation(conversationId)
+            }
+        )
+    }
+}
+
+@Composable
+private fun MainChatHost(
+    viewModel: ChatViewModel,
+    initialComposerFocusReady: Boolean,
+    ingress: ChatIngress,
+    destinations: ChatDestinations,
+    screenshotDestination: String?,
+    session: MainPreviewSession,
+    topLevelPresentation: TopLevelPresentationState,
+    openMediaPreview: (List<String>, Int) -> Unit,
+    onSnackbarOffsetChanged: (Dp) -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+
+    fun openPdf(pages: List<String>, index: Int, fromDialog: Boolean) {
+        focusManager.clearFocus()
+        viewModel.mediaPreview.showPdf(pages, index)
+        session.open(pages, index, fromDialog)
+        topLevelPresentation.present(TopLevelPresentation.MEDIA_PREVIEW)
+    }
+
+    // Only native chat resolves shell:// Markdown images; Remote stays outside this provider.
+    CompositionLocalProvider(
+        LocalShellMarkdownMedia provides viewModel.shellMarkdownMedia,
+        LocalSnackbarMessage provides { message -> viewModel.emitSnackbar(message) },
+        com.newoether.agora.ui.chat.bottombar.LocalSpeechInput provides viewModel.speechInput,
+        com.newoether.agora.viewmodel.LocalSpeechOutput provides viewModel.speechOutput,
+        com.newoether.agora.viewmodel.LocalVoiceChat provides viewModel.voiceChat,
+    ) {
+        ChatApp(
+            viewModel = viewModel,
+            initialComposerFocusReady = initialComposerFocusReady,
+            ingress = ingress,
+            destinations = destinations,
+            openDrawerOnStart = screenshotDestination == "drawer",
+            initialScrollToTop = screenshotDestination == "chat",
+            onFileContentClick = { name, content ->
+                focusManager.clearFocus()
+                topLevelPresentation.present(TopLevelPresentation.TEXT_PREVIEW)
+                viewModel.mediaPreview.showFile(name, content)
+            },
+            previews = ComposerPreviews(
+                media = openMediaPreview, file = viewModel.mediaPreview::showFile,
+                pdf = { pages, index -> openPdf(pages, index, false) },
+                previewPage = { pages, index -> openPdf(pages, index, true) },
+                pdfSelection = session.pdfViewerSelection,
+                togglePage = session::toggle,
+                initializeSelection = { session.pdfViewerSelection = it },
+                fullScreenUrls = session.target?.urls,
+            ),
+            topLevelPresentation = topLevelPresentation.owner,
+            onSnackbarOffsetChanged = onSnackbarOffsetChanged,
+        )
     }
 }
 
@@ -778,3 +667,16 @@ internal fun consumeNotificationTarget(
     target: kotlinx.coroutines.flow.MutableStateFlow<String?>,
     expectedId: String,
 ): Boolean = target.compareAndSet(expectedId, null)
+
+private fun restoreTaskOrigin(taskEditorSession: TaskEditorSessionViewModel, viewModel: ChatViewModel) {
+    taskEditorSession.requestHistoryReturn()
+    taskEditorSession.beginHistoryReturnRestore { restore, onRestoreFailure ->
+        if (restore.originWasNewChat) {
+            viewModel.restoreNewChatDestination(onRestoreFailure)
+        } else {
+            restore.originConversationId?.let { origin ->
+                viewModel.restoreConversationDestination(origin, onRestoreFailure)
+            }
+        }
+    }
+}
