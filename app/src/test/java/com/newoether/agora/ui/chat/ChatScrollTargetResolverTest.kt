@@ -108,7 +108,7 @@ class ChatScrollTargetResolverTest {
             SwitchingScrollRequest(1, "new", null, true, SwitchingRequestKind.CONVERSATION, true, false),
         )
         val viewModel = mockk<ChatViewModel>(relaxed = true)
-        every { viewModel.switchingScrollRequest } returns request
+        every { viewModel.selection.switchingScrollRequest } returns request
         every { viewModel.conversationContextProjection } returns MutableStateFlow(
             ConversationContextProjection(conversationId = "new", completed = true),
         )

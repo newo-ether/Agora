@@ -193,13 +193,13 @@ internal fun ChatDrawerContent(
         conversations.associateBy { "conversation:${it.id}" }
     }
     val isConversationListLoading = conversationList == null
-    val currentConversationId by viewModel.currentConversationId.collectAsState()
+    val currentConversationId by viewModel.selection.currentConversationId.collectAsState()
     val selectedConversation by viewModel.currentConversation.collectAsState()
     val drawerConversationId = selectedConversation?.takeIf { it.id == currentConversationId }
         ?.parentConversationId ?: currentConversationId
-    val isSwitching by viewModel.isSwitching.collectAsState()
-    val generatingConversationIds by viewModel.generatingConversationIds.collectAsState()
-    val drawerInteractions by viewModel.drawerInteractions.collectAsState()
+    val isSwitching by viewModel.selection.isSwitching.collectAsState()
+    val generatingConversationIds by viewModel.drawer.generatingConversationIds.collectAsState()
+    val drawerInteractions by viewModel.drawer.drawerInteractions.collectAsState()
     val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     val search = rememberDrawerSearchState(viewModel)
 
@@ -229,14 +229,14 @@ internal fun ChatDrawerContent(
             .collectAsState()
         LaunchedEffect(viewModel, conversationListState) {
             viewModel.firstMessageCommitted.collect { conversationId ->
-                if (viewModel.currentConversationId.value != conversationId) return@collect
+                if (viewModel.selection.currentConversationId.value != conversationId) return@collect
                 snapshotFlow {
                     val currentConversations = latestConversations
                     currentConversations.firstOrNull()?.id == conversationId &&
                         conversationListState.layoutInfo.totalItemsCount ==
                             latestConversationKeys.size + DrawerActionRows
                 }.first { ready -> ready }
-                if (viewModel.currentConversationId.value != conversationId) return@collect
+                if (viewModel.selection.currentConversationId.value != conversationId) return@collect
                 if (latestMotionPolicy.allowProgrammaticScrollMotion) {
                     conversationListState.animateToAbsoluteTop(
                         estimatedItemSizePx = with(density) { 44.dp.toPx() },
@@ -564,7 +564,7 @@ internal fun ChatDrawerContent(
                                                     if (!conversation.isPinned) {
                                                         requestPinScroll(conversation.id)
                                                     }
-                                                    viewModel.setConversationPinned(
+                                                    viewModel.conversationCommands.setConversationPinned(
                                                         conversation.id, !conversation.isPinned,
                                                     )
                                                 },
@@ -582,7 +582,7 @@ internal fun ChatDrawerContent(
                                                 enabled = menuEnabled,
                                                 onClick = {
                                                     showMenu = false
-                                                    viewModel.generateTitle(conversation.id)
+                                                    viewModel.conversationCommands.generateTitle(conversation.id)
                                                 }
                                             )
                                             AgoraDropdownMenuItem(

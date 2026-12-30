@@ -42,6 +42,9 @@ import com.newoether.agora.data.SettingsManager
 import com.newoether.agora.service.AgoraForegroundService
 import com.newoether.agora.service.AppForegroundTracker
 import com.newoether.agora.ui.chat.ChatApp
+import com.newoether.agora.ui.chat.ChatDestinations
+import com.newoether.agora.ui.chat.ChatIngress
+import com.newoether.agora.ui.chat.bottombar.ComposerPreviews
 import com.newoether.agora.ui.chat.message.LocalShellMarkdownMedia
 import androidx.compose.runtime.CompositionLocalProvider
 import com.newoether.agora.ui.chat.FullScreenMediaPreviewDialog
@@ -340,11 +343,11 @@ fun MainNavigation(
     val taskEditorSession: TaskEditorSessionViewModel = viewModel()
     var taskToOpen by remember { mutableStateOf<String?>(null) }
     val taskHistoryPreview = taskEditorSession.historyPreview
-    val currentConversationId by viewModel.currentConversationId.collectAsState()
+    val currentConversationId by viewModel.selection.currentConversationId.collectAsState()
     val selectedConversation by viewModel.currentConversation.collectAsState()
     val subagentParentId = selectedConversation?.takeIf { it.id == currentConversationId }?.parentConversationId
-    val isNewChatMode by viewModel.isNewChatMode.collectAsState()
-    val isConversationSwitching by viewModel.isSwitching.collectAsState()
+    val isNewChatMode by viewModel.selection.isNewChatMode.collectAsState()
+    val isConversationSwitching by viewModel.selection.isSwitching.collectAsState()
     com.newoether.agora.ui.tasks.TaskHistoryDestinationEffect(
         editorSession = taskEditorSession,
         currentConversationId = currentConversationId,
@@ -511,70 +514,69 @@ fun MainNavigation(
                 ChatApp(
                     viewModel = viewModel,
                     initialComposerFocusReady = initialComposerFocusReady,
-                    processTextRequest = processTextRequest,
-                    onProcessTextConsumed = onProcessTextConsumed,
-                    shareRequest = shareRequest,
-                    onShareConsumed = onShareConsumed,
-                    onNavigateBack = subagentParentId?.takeIf { !isNewChatMode }?.let { parent ->
-                        { viewModel.selectConversation(parent); Unit }
-                    } ?: taskHistoryPreview.backTaskId(currentConversationId, isNewChatMode)
-                        ?.let { taskId ->
-                            {
-                                taskToOpen = taskId
-                                taskEditorSession.requestHistoryReturn()
-                                taskEditorSession.beginHistoryReturnRestore { restore, onRestoreFailure ->
-                                    if (restore.originWasNewChat) {
-                                        viewModel.restoreNewChatDestination(onRestoreFailure)
-                                    } else {
-                                        restore.originConversationId?.let { origin ->
-                                            viewModel.restoreConversationDestination(origin, onRestoreFailure)
+                    ingress = ChatIngress(processTextRequest, onProcessTextConsumed, shareRequest, onShareConsumed),
+                    destinations = ChatDestinations(
+                        onNavigateBack = subagentParentId?.takeIf { !isNewChatMode }?.let { parent ->
+                            { viewModel.selectConversation(parent); Unit }
+                        } ?: taskHistoryPreview.backTaskId(currentConversationId, isNewChatMode)
+                            ?.let { taskId ->
+                                {
+                                    taskToOpen = taskId
+                                    taskEditorSession.requestHistoryReturn()
+                                    taskEditorSession.beginHistoryReturnRestore { restore, onRestoreFailure ->
+                                        if (restore.originWasNewChat) {
+                                            viewModel.restoreNewChatDestination(onRestoreFailure)
+                                        } else {
+                                            restore.originConversationId?.let { origin ->
+                                                viewModel.restoreConversationDestination(origin, onRestoreFailure)
+                                            }
                                         }
                                     }
+                                    topLevelPresentation.present(TopLevelPresentation.TASKS)
+                                    showTasks = true
                                 }
-                                topLevelPresentation.present(TopLevelPresentation.TASKS)
-                                showTasks = true
-                            }
+                            },
+                        drawerEnabled = taskHistoryPreview.backTaskId(currentConversationId, isNewChatMode) == null,
+                        onOpenSettings = {
+                            topLevelPresentation.present(TopLevelPresentation.SETTINGS)
+                            showSettings = true
                         },
-                    drawerEnabled = taskHistoryPreview.backTaskId(currentConversationId, isNewChatMode) == null,
+                        onOpenRemote = {
+                            topLevelPresentation.present(TopLevelPresentation.REMOTE)
+                            showRemote = true
+                        },
+                        onOpenTasks = { taskId ->
+                            taskToOpen = taskId
+                            topLevelPresentation.present(TopLevelPresentation.TASKS)
+                            showTasks = true
+                        },
+                    ),
                     openDrawerOnStart = screenshotDestination == "drawer",
                     initialScrollToTop = screenshotDestination == "chat",
-                    onOpenSettings = {
-                        topLevelPresentation.present(TopLevelPresentation.SETTINGS)
-                        showSettings = true
-                    },
-                    onOpenRemote = {
-                        topLevelPresentation.present(TopLevelPresentation.REMOTE)
-                        showRemote = true
-                    },
-                    onOpenTasks = { taskId ->
-                        taskToOpen = taskId
-                        topLevelPresentation.present(TopLevelPresentation.TASKS)
-                        showTasks = true
-                    },
-                    onMediaClick = openMediaPreview,
                     onFileContentClick = { name, content ->
                         focusManager.clearFocus()
                         topLevelPresentation.present(TopLevelPresentation.TEXT_PREVIEW)
                         viewModel.mediaPreview.showFile(name, content)
                     },
-                    onPdfPagesClick = { pages, idx ->
-                        focusManager.clearFocus()
-                        viewModel.mediaPreview.showPdf(pages, idx)
-                        mediaPreviewTarget = MediaPreviewTarget(pages, idx)
-                        pdfPreviewFromDialog = false
-                        topLevelPresentation.present(TopLevelPresentation.MEDIA_PREVIEW)
-                    },
-                    onPdfPreviewSelect = { pages, idx ->
-                        focusManager.clearFocus()
-                        viewModel.mediaPreview.showPdf(pages, idx)
-                        mediaPreviewTarget = MediaPreviewTarget(pages, idx)
-                        pdfPreviewFromDialog = true
-                        topLevelPresentation.present(TopLevelPresentation.MEDIA_PREVIEW)
-                    },
-                    pdfViewerSelection = pdfViewerSelection,
-                    onTogglePdfSelection = onTogglePdfSelection,
-                    onInitPdfSelection = onInitPdfSelection,
-                    fullScreenViewerUrls = mediaPreviewTarget?.urls,
+                    previews = ComposerPreviews(
+                        media = openMediaPreview, file = viewModel.mediaPreview::showFile,
+                        pdf = { pages, idx ->
+                            focusManager.clearFocus()
+                            viewModel.mediaPreview.showPdf(pages, idx)
+                            mediaPreviewTarget = MediaPreviewTarget(pages, idx)
+                            pdfPreviewFromDialog = false
+                            topLevelPresentation.present(TopLevelPresentation.MEDIA_PREVIEW)
+                        },
+                        previewPage = { pages, idx ->
+                            focusManager.clearFocus()
+                            viewModel.mediaPreview.showPdf(pages, idx)
+                            mediaPreviewTarget = MediaPreviewTarget(pages, idx)
+                            pdfPreviewFromDialog = true
+                            topLevelPresentation.present(TopLevelPresentation.MEDIA_PREVIEW)
+                        },
+                        pdfSelection = pdfViewerSelection, togglePage = onTogglePdfSelection,
+                        initializeSelection = onInitPdfSelection, fullScreenUrls = mediaPreviewTarget?.urls,
+                    ),
                     topLevelPresentation = topLevelPresentation.owner,
                     onSnackbarOffsetChanged = { chatSnackbarOffset = it }
                 )

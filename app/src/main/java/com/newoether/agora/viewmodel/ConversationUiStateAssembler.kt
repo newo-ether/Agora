@@ -83,6 +83,14 @@ private data class ConversationPathStructure(
     val selectedChildren: Map<String?, String>,
 )
 
+/** Read-only route input. Commands stay on the original coordinator. */
+internal interface ConversationMessageState {
+    val messages: StateFlow<List<ChatMessage>>
+    val allMessages: StateFlow<List<ChatMessage>>
+    val isLoading: StateFlow<Boolean>
+    val generationSnapshot: StateFlow<ConversationGenerationSnapshot>
+}
+
 /**
  * Combines the open conversation's Room graph and runtime overlay into stable UI projections.
  *
@@ -99,10 +107,10 @@ internal class ConversationUiStateAssembler(
     private val scope: CoroutineScope,
     private val projectionDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val onConversationLoadFailed: (String) -> Unit = {},
-) {
+) : ConversationMessageState {
     val renderStore = ConversationRenderStore()
 
-    val allMessages: StateFlow<List<ChatMessage>> = renderStore.snapshot
+    override val allMessages: StateFlow<List<ChatMessage>> = renderStore.snapshot
         .map { it.allMessages }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
@@ -140,7 +148,7 @@ internal class ConversationUiStateAssembler(
         .drop(1)
 
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
-    val messages = _messages.asStateFlow()
+    override val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
 
     init {
         scope.launch {
@@ -168,10 +176,10 @@ internal class ConversationUiStateAssembler(
     }
 
     private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    override val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private val _generationSnapshot = MutableStateFlow(ConversationGenerationSnapshot())
-    val generationSnapshot: StateFlow<ConversationGenerationSnapshot> =
+    override val generationSnapshot: StateFlow<ConversationGenerationSnapshot> =
         _generationSnapshot.asStateFlow()
 
     private val generationMirror = ConversationGenerationMirror(

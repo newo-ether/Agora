@@ -37,7 +37,7 @@ internal fun rememberContextProjectionInvalidationKey(
     val mcpServers by viewModel.mcpServerSnapshots.collectAsState()
     val activeMemoryRevision by viewModel.memoryManager.activeMemoryRevision.collectAsState()
     val memoryCatalogRevision by viewModel.memoryManager.catalogRevision.collectAsState()
-    val selectedPlan by viewModel.currentPlan.collectAsState()
+    val selectedPlan by viewModel.indicators.currentPlan.collectAsState()
     val skillCatalogRevision by viewModel.skillManager.catalogRevision.collectAsState()
     return requestConfiguration + listOf(
         activePromptId,

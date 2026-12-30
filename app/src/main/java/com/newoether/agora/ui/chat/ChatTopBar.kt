@@ -96,13 +96,13 @@ internal fun ChatTopBar(
     onForkConversation: () -> Unit,
     onNewChat: () -> Unit,
 ) {
-    val currentConversationId by viewModel.currentConversationId.collectAsState()
+    val currentConversationId by viewModel.selection.currentConversationId.collectAsState()
     val currentConversation by viewModel.currentConversation.collectAsState()
-    val loadedOwnerId by viewModel.loadedMessagesConversationId.collectAsState()
-    val isNewChatMode by viewModel.isNewChatMode.collectAsState()
-    val isSwitching by viewModel.isSwitching.collectAsState()
-    val isTransitioningToNewChat by viewModel.isTransitioningToNewChat.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
+    val loadedOwnerId by viewModel.indicators.loadedMessagesConversationId.collectAsState()
+    val isNewChatMode by viewModel.selection.isNewChatMode.collectAsState()
+    val isSwitching by viewModel.selection.isSwitching.collectAsState()
+    val isTransitioningToNewChat by viewModel.selection.isTransitioningToNewChat.collectAsState()
+    val isLoading by viewModel.content.isLoading.collectAsState()
     val submittingOwnerIds by viewModel.conversationComposerSubmission.activeOwnerIds.collectAsState()
     val customProviders by viewModel.settings.providers.customProviders.collectAsState()
     val voiceChatController = viewModel.voiceChat
@@ -117,10 +117,10 @@ internal fun ChatTopBar(
 
     // Recheck the source owner at dispatch; dialog state retains it after later navigation.
     fun currentTarget(conversationId: String): ChatConversation? {
-        if (viewModel.isNewChatMode.value || viewModel.isSwitching.value ||
-            viewModel.isTransitioningToNewChat.value || conversationInteraction.shareSelectionActive ||
-            viewModel.currentConversationId.value != conversationId ||
-            viewModel.loadedMessagesConversationId.value != conversationId
+        if (viewModel.selection.isNewChatMode.value || viewModel.selection.isSwitching.value ||
+            viewModel.selection.isTransitioningToNewChat.value || conversationInteraction.shareSelectionActive ||
+            viewModel.selection.currentConversationId.value != conversationId ||
+            viewModel.indicators.loadedMessagesConversationId.value != conversationId
         ) return null
         return viewModel.currentConversation.value?.takeIf { it.id == conversationId }
     }

@@ -34,6 +34,10 @@ import com.newoether.agora.service.TaskWorker
 import com.newoether.agora.viewmodel.ChatRuntime
 import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.ChatViewModelFactory
+import com.newoether.agora.viewmodel.PhoneAutomation
+import com.newoether.agora.viewmodel.PhoneChatActivity
+import com.newoether.agora.viewmodel.PhoneChatDataFactory
+import com.newoether.agora.viewmodel.PhoneChatModelFactory
 import com.newoether.agora.viewmodel.ConversationStateRegistry
 import com.newoether.agora.viewmodel.ProviderRegistry
 import com.newoether.agora.viewmodel.ShellConfirmationController
@@ -677,14 +681,23 @@ class AppContainer(
     }
     // ── ViewModel Factory ─────────────────────────────────────
 
-    fun chatViewModelFactory(): ChatViewModelFactory =
-        ChatViewModelFactory(
-            application, database, chatDao, settingsManager, memoryManager, skillManager, appContext, sandboxManagerFactory,
-            autoBackupSettings, conversationRepository, settingsRepository, conversationSettingsTransfers,
-            ::startProcessServices, providerRegistry,
-            taskManager, loopManager, conversationExecutionCoordinator,
-            automationExecutionGate, conversationStateRegistry, shellConfirmationController,
-            askUserController,
-            mcpRegistry, chatRuntime,
+    fun chatViewModelFactory(): ChatViewModelFactory = ChatViewModelFactory {
+        ChatViewModel(
+            application = application,
+            conversationRepository = conversationRepository,
+            settingsRepository = settingsRepository,
+            data = PhoneChatDataFactory(
+                database, chatDao, settingsManager, memoryManager, skillManager,
+                conversationSettingsTransfers, autoBackupSettings,
+            ),
+            models = PhoneChatModelFactory(providerRegistry, settingsManager),
+            speechStore = settingsManager.textToSpeech,
+            activity = PhoneChatActivity(conversationStateRegistry, shellConfirmationController, askUserController),
+            automation = PhoneAutomation(taskManager, loopManager, conversationExecutionCoordinator, automationExecutionGate),
+            sandboxFactory = sandboxManagerFactory,
+            mcpRegistry = mcpRegistry,
+            chatRuntime = chatRuntime,
+            startProcessServices = ::startProcessServices,
         )
+    }
 }

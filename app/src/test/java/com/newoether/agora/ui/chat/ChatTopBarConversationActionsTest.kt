@@ -395,13 +395,13 @@ class ChatTopBarConversationActionsTest {
         val viewModel = mockk<ChatViewModel>()
         val settings = mockk<SettingsRepository>()
         val submission = mockk<ConversationComposerSubmissionController>()
-        every { viewModel.currentConversationId } returns owner
+        every { viewModel.selection.currentConversationId } returns owner
         every { viewModel.currentConversation } returns current
-        every { viewModel.loadedMessagesConversationId } returns loadedOwner
-        every { viewModel.isNewChatMode } returns MutableStateFlow(false)
-        every { viewModel.isSwitching } returns switching
-        every { viewModel.isTransitioningToNewChat } returns MutableStateFlow(false)
-        every { viewModel.isLoading } returns running
+        every { viewModel.indicators.loadedMessagesConversationId } returns loadedOwner
+        every { viewModel.selection.isNewChatMode } returns MutableStateFlow(false)
+        every { viewModel.selection.isSwitching } returns switching
+        every { viewModel.selection.isTransitioningToNewChat } returns MutableStateFlow(false)
+        every { viewModel.content.isLoading } returns running
         every { viewModel.settings } returns settings
         every { settings.providers.customProviders } returns MutableStateFlow(emptyList<CustomProviderConfig>())
         every { viewModel.conversationComposerSubmission } returns submission

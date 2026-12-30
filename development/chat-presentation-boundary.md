@@ -84,3 +84,75 @@ and absent grants, busy and offline snapshots, changed owners, fork confirmation
 and single dispatch against the real Remote control path. Run the user bubble
 and assistant layout regressions. Check device interaction and motion separately
 from compilation and automated checks.
+
+## Local chat route and runtime client
+
+The local route keeps the same visible pages, motion, modal order and send rules.
+Activity owns destinations, consumed external request IDs and viewer navigation.
+Keep draft file preview distinct from opening a file in the timeline. Reuse
+`ComposerPreviews` for ordinary and voice entries. `ChatApp` binds the drawer,
+top bar, page slots and confirmations. Keep focus, measured insets, editor
+expansion and the scrolling coordinator in composition. The active selection
+determines the draft owner, navigation index, disclosure map and pending fork.
+Do not recreate them on token arrival or when a dialog is shown.
+
+Use `LocalChatViewport` for the coordinator, navigation, hydrated search and
+visible page. `LocalChatFrame` owns body transitions, slots, rail and geometry.
+It has no ViewModel. `LocalChatMessages` and `LocalChatComposer` adapt their
+own slice to the shared list and composer components. The IME listener and
+inset readings remain in `LocalChatViewportEffects`.
+
+Bind visible, authoritative and complete message collections separately. Keep
+streaming snapshots and appearance subscriptions near the message list.
+The context indicator and top bar use the same projection and budget. Only
+apply rollout shading to a completed, matching branch. Reuse the composer model
+catalog in the compact dialog. Debug options affect the picker, leaving ordinary
+message labels alone. IME, regeneration, explicit seek and selection continue
+to suppress competing auto-follow. Keep the same transition cover and haptics.
+
+### Runtime ownership
+
+`ChatViewModelFactory` creates one phone model per lifecycle owner using
+AppContainer's process instances. Pass only scoped factories and the direct
+application services needed by this client. Never pass AppContainer to UI or
+make it a runtime service locator. `PhoneChatDataFactory` constructs transfer
+and storage controllers in the ViewModel scope. Retain the shared automation
+gate, task and loop cancellation order and post-import scheduling.
+`PhoneChatModelFactory` creates the model editor and discovery adapter using
+the same process provider registry and preference stores.
+
+Read `ChatViewModel.selection` through `ConversationSelectionState` and
+`ChatViewModel.content` through `ConversationMessageState`. Both expose the
+existing StateFlows without creating collectors. The first reports selection
+and transition ownership. The second reports the visible and complete paths
+and active run. `SelectedChatIndicators` holds the readiness barrier for
+tool projections. `ChatDrawerIndicators` owns background activity.
+`PhoneConversationCommands` binds metadata, deletion, sharing and fork.
+`PhoneMessageCommands` binds branch changes, edit, regeneration and stop.
+
+`PhoneChatClient` implements `ChatClient`. Attach once during model startup
+and detach that exact instance on clear. It owns visible-send feedback and
+client-only effects. A late New Chat acceptance must recheck the source entry
+on Main before suppressing open-scroll and announcing the new conversation.
+Commit these effects in the same Main dispatch. Previously returning to the
+caller dispatcher between selection and suppression could allow a newer open
+to consume the wrong suppression flag.
+
+Switching conversations releases a pending projected-path wait. Keep replay
+disabled for transient effects. Commands sample the current conversation,
+model and path at dispatch. Deletion preserves the switching check, the full
+graph and the caller's expected IDs. Queue dismissal targets the captured
+runtime. Never move a generation job, persistence fence or automation lock
+into Compose or create a second collector for the same ownership decision.
+
+### Verification and rollback
+
+Use `LocalChatSelectionTest`, `PhoneChatClientTest`, `ChatScrollTargetResolverTest`
+and `ChatTopBarConversationActionsTest` for the new bindings. Exercise owner
+changes, late acceptance, rejected deletion, partial readiness,
+model preferences, context visibility, media entry selection and active
+scroll handoff. Repeat the drawer, selection, composer, queue and runtime
+tests. Device focus, animation and rotation are separate integration checks.
+No Desktop contract, schema, runtime protocol or stored value changes here.
+Roll back the route with its Activity bindings and the client with its factory.
+Neither requires a data migration or a runtime restart for an existing job.

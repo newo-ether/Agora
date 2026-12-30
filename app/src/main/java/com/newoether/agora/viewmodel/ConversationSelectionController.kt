@@ -55,6 +55,18 @@ internal fun resolveValidModel(
     ?.takeIf(validModels::contains)
     ?: defaultModel.takeIf(validModels::contains).orEmpty()
 
+/** Read-only route input. Commands stay on the original coordinator. */
+internal interface ConversationSelectionState {
+    val currentConversationId: StateFlow<String?>
+    val isNewChatMode: StateFlow<Boolean>
+    val isSwitching: StateFlow<Boolean>
+    val newChatEntryId: StateFlow<Long>
+    val currentActiveModel: StateFlow<String>
+    val selectedConversationGenerationSnapshot: StateFlow<ConversationGenerationSnapshot>
+    val isTransitioningToNewChat: StateFlow<Boolean>
+    val switchingScrollRequest: StateFlow<SwitchingScrollRequest?>
+}
+
 /**
  * Owns the open-conversation projection and its mutually superseding transition Job.
  *
@@ -75,24 +87,24 @@ internal class ConversationSelectionController(
     private val abortRegeneration: () -> Unit,
     private val onTreeMutationCommitted: (String) -> Unit = {},
     private val fadeDelay: suspend () -> Unit = { delay(SWITCH_OVERLAY_FADE_MS) },
-) {
+) : ConversationSelectionState {
     private val switching = SwitchingCoordinator()
     private var switchingJob: Job? = null
 
     private val _currentConversationId = MutableStateFlow<String?>(null)
-    val currentConversationId: StateFlow<String?> = _currentConversationId.asStateFlow()
+    override val currentConversationId: StateFlow<String?> = _currentConversationId.asStateFlow()
     private val _selectedConversationGenerationSnapshot =
         MutableStateFlow(ConversationGenerationSnapshot())
-    val selectedConversationGenerationSnapshot: StateFlow<ConversationGenerationSnapshot> =
+    override val selectedConversationGenerationSnapshot: StateFlow<ConversationGenerationSnapshot> =
         _selectedConversationGenerationSnapshot.asStateFlow()
     private var selectedRuntimeCollectorJob: Job? = null
     private var selectedRuntimeBindingGeneration = 0L
 
     private val _isNewChatMode = MutableStateFlow(true)
-    val isNewChatMode: StateFlow<Boolean> = _isNewChatMode.asStateFlow()
+    override val isNewChatMode: StateFlow<Boolean> = _isNewChatMode.asStateFlow()
     private val _activeModelOverride = MutableStateFlow<String?>(null)
     private val newChatModelId: StateFlow<String?> = workspaces.newChatModelId
-    val currentActiveModel: StateFlow<String> = combine(
+    override val currentActiveModel: StateFlow<String> = combine(
         _activeModelOverride,
         newChatModelId,
         _isNewChatMode,
@@ -167,14 +179,14 @@ internal class ConversationSelectionController(
     }
 
     private val _newChatEntryId = MutableStateFlow(1L)
-    val newChatEntryId: StateFlow<Long> = _newChatEntryId.asStateFlow()
+    override val newChatEntryId: StateFlow<Long> = _newChatEntryId.asStateFlow()
 
     private val _isTransitioningToNewChat = MutableStateFlow(false)
-    val isTransitioningToNewChat: StateFlow<Boolean> =
+    override val isTransitioningToNewChat: StateFlow<Boolean> =
         _isTransitioningToNewChat.asStateFlow()
 
-    val isSwitching: StateFlow<Boolean> = switching.isSwitching
-    val switchingScrollRequest: StateFlow<SwitchingScrollRequest?> = switching.request
+    override val isSwitching: StateFlow<Boolean> = switching.isSwitching
+    override val switchingScrollRequest: StateFlow<SwitchingScrollRequest?> = switching.request
 
     private fun publishSelectedConversation(conversationId: String?) {
         selectedRuntimeBindingGeneration += 1L

@@ -10,21 +10,11 @@ import androidx.lifecycle.viewModelScope
 import com.newoether.agora.R
 import com.newoether.agora.api.LlmProvider
 import com.newoether.agora.data.ConversationSettings
-import com.newoether.agora.data.DataExporter
-import com.newoether.agora.data.DataImporter
-import com.newoether.agora.data.MemoryManager
-import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.forDisplay
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
 import com.newoether.agora.data.repository.ConversationRepository
-import com.newoether.agora.data.repository.observeConversationPlan
-import com.newoether.agora.data.repository.observeDrawerGeneratingConversationIds
-import com.newoether.agora.data.repository.observeSubagents
-import com.newoether.agora.data.repository.observeParentConversationId
-import com.newoether.agora.data.repository.ConversationSettingsTransferCoordinator
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatConversation
-import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.sandbox.SandboxManager
 import com.newoether.agora.sandbox.SandboxManagerFactory
 import com.newoether.agora.service.AgoraForegroundService
@@ -39,36 +29,27 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-class ChatViewModel(
+class ChatViewModel internal constructor(
     application: Application,
-    // Bulk import/export needs the DAO and the settings store.
-    private val database: com.newoether.agora.data.local.ChatDatabase,
-    private val chatDao: com.newoether.agora.data.local.ChatDao,
-    private val settingsManager: com.newoether.agora.data.SettingsManager,
-    val memoryManager: MemoryManager,
-    val skillManager: SkillManager,
-    private val appContext: Context,
-    private val sandboxFactory: SandboxManagerFactory? = null,
-    // All injected via AppContainer/ChatViewModelFactory — the single construction site.
-    autoBackupSettings: AutoBackupSettings,
     conversationRepository: ConversationRepository,
     settingsRepository: SettingsRepository,
-    conversationSettingsTransfers: ConversationSettingsTransferCoordinator,
-    private val startProcessServices: () -> Unit,
-    // Process-scoped generation singletons, shared with background task execution.
-    private val providerRegistry: ProviderRegistry,
-    // App-scoped automation orchestrator (task CRUD + run-now).
-    internal val taskManager: com.newoether.agora.automation.TaskManager,
-    private val loopManager: com.newoether.agora.automation.LoopManager,
-    private val conversationExecutionCoordinator: com.newoether.agora.automation.ConversationExecutionCoordinator,
-    private val automationExecutionGate: com.newoether.agora.automation.AutomationExecutionGate,
-    private val generationRegistry: ConversationStateRegistry,
-    internal val shellConfirmation: ShellConfirmationController,
-    internal val askUser: AskUserController,
+    data: PhoneChatDataFactory,
+    models: PhoneChatModelFactory,
+    speechStore: com.newoether.agora.data.TextToSpeechSettingsStore,
+    activity: PhoneChatActivity,
+    automation: PhoneAutomation,
+    private val sandboxFactory: SandboxManagerFactory?,
     private val mcpRegistry: com.newoether.agora.mcp.McpRegistry,
-    // Process-scoped chat runtime shared by every client (see [ChatRuntime]).
     private val chatRuntime: ChatRuntime,
+    private val startProcessServices: () -> Unit,
 ) : AndroidViewModel(application) {
+    private val appContext: Context = application
+    val memoryManager = data.memoryManager
+    val skillManager = data.skillManager
+    private val providerRegistry = models.registry
+    internal val taskManager = automation.tasks
+    internal val askUser = activity.askUser
+    internal val shellConfirmation = activity.shellConfirmation
 
     val settings: SettingsRepository = settingsRepository
 
@@ -81,7 +62,7 @@ class ChatViewModel(
     private val conversationWorkspaces = ConversationWorkspaceStore(
         conversations = conversationRepository,
         settings = settingsRepository.conversationEdits,
-        transfers = conversationSettingsTransfers,
+        transfers = data.transfers,
         scope = viewModelScope,
         peerDraft = PeerNewChatScope(application as? com.newoether.agora.AgoraApplication, viewModelScope),
     )
@@ -113,21 +94,14 @@ class ChatViewModel(
             }
         },
     )
-    val dataControl = DataControlController(
-        conversations = conversationRepository,
-        memory = memoryManager,
-        skills = skillManager,
-        settings = settingsRepository,
-        backup = autoBackupSettings,
-        scope = viewModelScope,
-        storageReportSource = {
-            com.newoether.agora.data.StorageUsageCalculator(application, database).compute()
-        },
-        storageCachedSource = {
-            com.newoether.agora.data.StorageUsageCalculator(application, database).cachedReport()
-        },
-        usageRowsSource = { database.usageLedgerDao().all() },
+    val dataControl = data.storage(application, convRepo, settings, viewModelScope)
+    val importExport = data.importExport(
+        application, convRepo, automation, viewModelScope, { _snackbarMessage.emit(it) }, dataControl::refreshCounts,
     )
+    internal val customModelConfiguration = models.editor(convRepo, settings, viewModelScope) { oldId, newId ->
+        selectionController.replaceActiveModelReference(oldId, newId)
+    }
+
     /** Process-scoped embedding subsystem owned by [ChatRuntime]. */
     val ragManager: RagManager = chatRuntime.ragManager
     /** Speech-recognition settings and the composer's single microphone session. */
@@ -135,49 +109,10 @@ class ChatViewModel(
     /** Text-to-speech settings and the single assistant playback session. */
     val speechOutput = SpeechOutputController(
         context = appContext,
-        store = settingsManager.textToSpeech,
+        store = speechStore,
         scope = viewModelScope,
         emitSnackbar = { emitSnackbar(it) },
     )
-
-    /**
-     * Data export/import orchestration (native backup + Claude + GPT formats).
-     * [chatDao] and [settingsManager] are passed through to [DataExporter]/[DataImporter]
-     * which need raw DAO/DataStore for bulk cross-table operations.
-     */
-    val importExport = ImportExportManager(
-        app = getApplication(),
-        conversations = convRepo,
-        database = database,
-        chatDao = chatDao,
-        settingsManager = settingsManager,
-        memoryManager = memoryManager,
-        skillManager = skillManager,
-        conversationSettingsTransfers = conversationSettingsTransfers,
-        scope = viewModelScope,
-        emitSnackbar = { _snackbarMessage.emit(it) },
-        onDataChanged = dataControl::refreshCounts,
-        automationExecutionGate = automationExecutionGate,
-        quiesceAutomation = {
-            taskManager.cancelAllExecutionsForImport()
-            loopManager.cancelAllExecutionsForImport()
-        },
-        resumeAutomationScheduling = taskManager::refreshSchedulingAfterImport,
-    )
-
-    internal val customModelConfiguration = CustomModelConfigurationController(
-        providers = settingsManager.providerEditorStore,
-        conversations = convRepo,
-        models = settingsManager.modelPreferenceStore,
-        providerSettings = settings.providers,
-        scope = viewModelScope,
-        onModelReferenceReplaced = { oldModelId, newModelId ->
-            selectionController.replaceActiveModelReference(oldModelId, newModelId)
-        },
-    )
-
-    // [providerRegistry] is a constructor-injected, process-scoped singleton (see AppContainer)
-    // so background task execution shares the same instance.
 
     /**
      * Startup jobs deferred until all StateFlow/property backing fields are
@@ -260,7 +195,7 @@ class ChatViewModel(
         ConversationSelectionController(
             scope = viewModelScope,
             conversations = convRepo,
-            registry = generationRegistry,
+            registry = activity.registry,
             defaultModel = settings.models.selected,
             validModels = settings.validChatModels(viewModelScope),
             scrollRequests = scrollRequests,
@@ -278,38 +213,17 @@ class ChatViewModel(
      *  ChatApp wires this to trigger a single haptics.confirm() for all three paths. */
     @Volatile var onSendAccepted: ((conversationId: String, messageId: String) -> Unit)? = null
 
-    val currentActiveModel: StateFlow<String> get() = selectionController.currentActiveModel
+    internal val selection: ConversationSelectionState get() = selectionController
 
     fun getProviderForModel(modelId: String): String = providerRegistry.providerForModel(modelId)
 
-    // ── Auto Backup ───────────────────────────────────────────
-
     val conversations: StateFlow<List<ChatConversation>?> = convRepo.getAllConversations()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val currentConversationId: StateFlow<String?> get() = selectionController.currentConversationId
-    internal val currentSubagentFamily = observeSelectedSubagentFamily(
-        selectedConversationId = currentConversationId,
-        observeParent = convRepo::observeParentConversationId,
-        observeSubagents = convRepo::observeSubagents,
-    ).stateIn(
-        viewModelScope,
-        SharingStarted.Eagerly,
-        SubagentFamilySnapshot(),
-    )
+    private val currentConversationId: StateFlow<String?> get() = selectionController.currentConversationId
     private val subagentDeliveryOnOpen = viewModelScope.launch {
         currentConversationId.collect { id -> id?.let(chatRuntime.onConversationOpened) }
     }
 
-    val currentPlan = observeSelectedPlan(
-        currentConversationId, convRepo::observeConversationPlan, emptyPlan,
-    ).stateIn(viewModelScope, SharingStarted.Eagerly, null to emptyPlan)
-    // Readiness requires both controllers to have emitted for the selected owner.
-    // Grouping questions and building the cards belong to the visible surface.
-    private val interactionOwner = combine(
-        currentConversationId, askUser.requests, shellConfirmation.pendingShellCommand,
-    ) { id, _, _ -> id }.distinctUntilChanged()
-    val selectedConversationGenerationSnapshot: StateFlow<ConversationGenerationSnapshot>
-        get() = selectionController.selectedConversationGenerationSnapshot
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val currentConversation: StateFlow<ChatConversation?> = currentConversationId
         .flatMapLatest { id -> if (id == null) flowOf(null) else selectionController.observeSelectedChat(id) }
@@ -324,112 +238,35 @@ class ChatViewModel(
             AgoraForegroundService.cancelTerminalNotification(appContext, conversationId)
         },
     )
-    val currentLoop: StateFlow<com.newoether.agora.data.local.LoopEntity?> =
-        loopManager.observeCurrentLoop(currentConversationId, viewModelScope)
-    val runningLoopConversationIds: StateFlow<Set<String>> get() = loopManager.runningConversationIds
-
-    fun stopCurrentLoop() {
-        val id = currentConversationId.value ?: return
-        viewModelScope.launch { loopManager.stopLoop(id) }
-    }
-
+    internal val selectedLoop = automation.selectedLoop(currentConversationId, viewModelScope)
+    internal val drawer = activity.drawer(convRepo, automation.executions, viewModelScope)
     private val conversationUi = ConversationUiStateAssembler(
         conversations = convRepo,
-        registry = generationRegistry,
-        executionCoordinator = conversationExecutionCoordinator,
+        registry = activity.registry,
+        executionCoordinator = automation.executions,
         currentConversationId = currentConversationId,
         scope = viewModelScope,
         onConversationLoadFailed = selectionController::failConversationLoad,
     )
     private val renderStore: ConversationRenderStore get() = conversationUi.renderStore
-
-    /** This phone UI as a [ChatClient] of the process runtime; attached in init, detached in onCleared. */
-    private val phoneClient: ChatClient = object : ChatClient {
-        override val openConversationId: String? get() = currentConversationId.value
-        override val renderStore: ConversationRenderStore get() = conversationUi.renderStore
-        override fun isConversationVisible(conversationId: String): Boolean =
-            AppForegroundTracker.isInForeground &&
-                AppForegroundTracker.isChatPresented &&
-                currentConversationId.value == conversationId
-        override val branchTransitions: BranchReplacementTransitionCoordinator
-            get() = regenerationTransitions
-        override suspend fun awaitProjectedPath(conversationId: String, messageId: String) {
-            combine(messages, currentConversationId) { path, openConversationId ->
-                openConversationId != conversationId || path.any { it.id == messageId }
-            }.first { projectedOrClosed -> projectedOrClosed }
-        }
-        override fun requestScrollToBottomAfter(
-            conversationId: String,
-            messageId: String,
-            attachedOnly: Boolean,
-        ) = scrollRequests.requestAbsoluteBottomAfter(conversationId, messageId, attachedOnly)
-        override fun onSendAccepted(conversationId: String, messageId: String) {
-            // Feedback belongs to the conversation on screen. A send from the new-chat page
-            // qualifies because that page becomes this very conversation, but its id is only
-            // published after acceptance, so it is matched via isNewChatMode rather than by id.
-            val currentId = currentConversationId.value
-            val targetsOpenConversation = currentId == conversationId ||
-                (currentId == null && isNewChatMode.value)
-            if (targetsOpenConversation) onSendAccepted?.invoke(conversationId, messageId)
-        }
-        override suspend fun applyCommittedNewConversationState(conversationId: String) =
-            conversationWorkspaces.applyCommittedNewConversationState(conversationId)
-        override suspend fun publishAcceptedNewConversation(
-            conversationId: String,
-            modelId: String,
-            entryId: Long,
-        ): Boolean = withContext(Dispatchers.Main.immediate) {
-            selectionController.publishAcceptedConversationIfOriginStillOpen(
-                conversationId,
-                modelId,
-                entryId,
-            )
-        }.also { selected ->
-            if (selected) {
-                // The send's own bottom scroll handles the first message; skip the open scroll.
-                scrollRequests.suppressNextOpenScroll = true
-                _firstMessageCommitted.tryEmit(conversationId)
-            }
-        }
-        override suspend fun beginTreeMutation(conversationId: String, scrollToTarget: Boolean) =
-            selectionController.beginTreeMutation(conversationId, scrollToTarget)
-        override fun settleTreeMutation(requestId: Long?, targetMessageId: String?) =
-            selectionController.markTreeMutationReady(requestId, targetMessageId)
-        override fun failTreeMutation(requestId: Long?) = selectionController.failTreeMutation(requestId)
-        override fun showSnackbar(message: String) = emitSnackbar(message)
-        override fun openConversation(conversationId: String) {
-            viewModelScope.launch { selectionController.selectConversation(conversationId) }
-        }
-        override fun showShareText(text: String) {
-            _conversationShareText.tryEmit(text)
-        }
-        override fun settleDeletedConversation(conversationId: String, parentConversationId: String?) =
-            selectionController.settleDeletedSelectedConversation(conversationId, parentConversationId)
-        override fun isSubmissionFrozen(conversationId: String): Boolean =
-            conversationComposerSubmission.isFrozen(conversationId)
-        override fun onGenerationActivityChanged(conversationId: String, active: Boolean) =
-            if (active) conversationUi.markActive(conversationId) else conversationUi.markIdle(conversationId)
-    }
-    val allMessages: StateFlow<List<ChatMessage>> = conversationUi.allMessages
-    val loadedMessagesConversationId: StateFlow<String?> = observeConversationContentReadiness(
-        selectedConversationId = currentConversationId,
-        loadedMessagesConversationId = conversationUi.loadedMessagesConversationId,
-        todo = currentPlan.map { (id, plan) -> id to plan.todos },
-        family = currentSubagentFamily,
-        interactionOwner = interactionOwner,
-    ).stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-    private val providerModelSync = ProviderModelSyncController(
-        providers = providerRegistry,
-        catalog = settingsManager.providerCatalog,
-        scope = viewModelScope,
+    internal val indicators = activity.selected(
+        convRepo, currentConversationId, conversationUi.loadedMessagesConversationId, viewModelScope,
     )
+    internal val regenerationTransitions = BranchReplacementTransitionCoordinator()
+    private val phoneClient: PhoneChatClient = PhoneChatClient(
+        selectionController, conversationUi, conversationWorkspaces, scrollRequests,
+        regenerationTransitions, viewModelScope, { emitSnackbar(it) }, ::displayText,
+        accepted = { id, message -> onSendAccepted?.invoke(id, message) },
+        frozen = { conversationComposerSubmission.isFrozen(it) },
+    )
+    internal val messageCommands = PhoneMessageCommands(chatRuntime, phoneClient, selectionController, conversationUi)
+    internal val conversationCommands = PhoneConversationCommands(chatRuntime, phoneClient)
+    val conversationShareText = phoneClient.conversationShareText
+    val firstMessageCommitted = phoneClient.firstMessageCommitted
+    internal val content: ConversationMessageState get() = conversationUi
+
     private val providerModelSyncUi by lazy {
-        ProviderModelSyncUiAdapter(
-            controller = providerModelSync,
-            text = appContext.providerModelSyncUiText(),
-            publishMessage = { message -> _snackbarMessage.emit(SnackbarEvent(message)) },
-        )
+        models.discovery(appContext, viewModelScope) { _snackbarMessage.emit(it) }
     }
     val isSyncingModels: StateFlow<Boolean> get() = providerModelSyncUi.isSyncing
 
@@ -449,21 +286,6 @@ class ChatViewModel(
     fun emitSnackbar(message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
         viewModelScope.launch { _snackbarMessage.emit(SnackbarEvent(message, actionLabel, onAction)) }
     }
-    private val _conversationShareText = MutableSharedFlow<String>(
-        replay = 0,
-        extraBufferCapacity = 1,
-        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
-    )
-    val conversationShareText = _conversationShareText
-        .map { replaceCustomProviderIdsForDisplay(it, settings.providers.customProviders.value) }
-
-    private val _firstMessageCommitted = MutableSharedFlow<String>(
-        replay = 0,
-        extraBufferCapacity = 1,
-        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
-    )
-    val firstMessageCommitted = _firstMessageCommitted.asSharedFlow()
-
     private val _updateDialogData = MutableStateFlow<UpdateInfo?>(null)
     val updateDialogData: StateFlow<UpdateInfo?> = _updateDialogData.asStateFlow()
     fun dismissUpdateDialog() { _updateDialogData.value = null }
@@ -479,29 +301,6 @@ class ChatViewModel(
         )
     }
 
-    val messages: StateFlow<List<ChatMessage>> = conversationUi.messages
-    val isLoading: StateFlow<Boolean> = conversationUi.isLoading
-    val generationSnapshot: StateFlow<ConversationGenerationSnapshot> =
-        conversationUi.generationSnapshot
-
-    /** Drawer activity includes each active conversation and the parent of any active Subagent. */
-    val generatingConversationIds: StateFlow<Set<String>> = convRepo.observeDrawerGeneratingConversationIds(
-        foregroundIds = generationRegistry.activeConversationIds,
-        automationIds = conversationExecutionCoordinator.activeAutomationConversationIds,
-    ).stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
-
-    internal val drawerInteractions = convRepo.observeDrawerInteractions(
-        askUser.requests, shellConfirmation.pendingShellCommand,
-    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
-
-    val isSwitching: StateFlow<Boolean> get() = selectionController.isSwitching
-
-    internal val regenerationTransitions = BranchReplacementTransitionCoordinator()
-    val isNewChatMode: StateFlow<Boolean> get() = selectionController.isNewChatMode
-    val newChatEntryId: StateFlow<Long> get() = selectionController.newChatEntryId
-    val isTransitioningToNewChat: StateFlow<Boolean>
-        get() = selectionController.isTransitioningToNewChat
-
     val pendingSystemPromptId: StateFlow<String?> =
         conversationWorkspaces.newChatSystemPromptId
 
@@ -513,10 +312,10 @@ class ChatViewModel(
         conversationWorkspaces.newChatConversationSettings
     internal val compactUi = ConversationCompactUiCoordinator(
         currentConversationId = currentConversationId,
-        registry = generationRegistry,
+        registry = activity.registry,
         scope = viewModelScope,
         configuredModel = { settings.compaction.contextCompactModel.state.value },
-        currentModel = { currentActiveModel.value },
+        currentModel = { selection.currentActiveModel.value },
         configuredPrompt = { settings.compaction.contextCompactPrompt.state.value },
         configuredRetainCount = { settings.compaction.contextCompactRetainCount.state.value },
         configuredPreserveSystemPrompt = { settings.compaction.contextCompactPreserveSystemPrompt.state.value },
@@ -563,17 +362,17 @@ class ChatViewModel(
      * as the context indicator, so a group's token figure matches what the request pays.
      */
     internal suspend fun captureSessionToolCatalog(): SessionToolCatalog? {
-        val isNewChat = isNewChatMode.value
+        val isNewChat = selection.isNewChatMode.value
         return generationController.captureSessionToolCatalog(
             conversationId = currentConversationId.value,
-            modelId = currentActiveModel.value,
+            modelId = selection.currentActiveModel.value,
             systemPromptIdOverride = if (isNewChat) pendingSystemPromptId.value else null,
             conversationSettingsOverride = if (isNewChat) pendingConversationSettings.value else null,
         )
     }
 
     private val generationController: MessageGenerationController get() = chatRuntime.messageGeneration
-    internal val conversationComposerSubmission by lazy {
+    internal val conversationComposerSubmission: ConversationComposerSubmissionController by lazy {
         ConversationComposerSubmissionController(
             scope = viewModelScope,
             composers = conversationComposer,
@@ -584,9 +383,9 @@ class ChatViewModel(
                 generationController.captureForegroundSendTarget(
                     ownerId = ownerId,
                     currentId = currentConversationId.value,
-                    isNewChatMode = isNewChatMode.value,
-                    newChatEntryId = newChatEntryId.value,
-                    modelId = currentActiveModel.value,
+                    isNewChatMode = selection.isNewChatMode.value,
+                    newChatEntryId = selection.newChatEntryId.value,
+                    modelId = selection.currentActiveModel.value,
                     captureNewChatWorkspace = conversationWorkspaces::captureNewChatSnapshot,
                 )
             },
@@ -611,8 +410,6 @@ class ChatViewModel(
         update: (ConversationSettings) -> ConversationSettings,
     ) = conversationWorkspaces.updateConversationSettings(convId ?: NEW_CHAT_WORKSPACE_ID, update)
 
-    val switchingScrollRequest: StateFlow<SwitchingScrollRequest?> = selectionController.switchingScrollRequest
-
     fun completeSwitchingScroll(requestId: Long): Boolean =
         selectionController.completeSwitchingScroll(requestId)
 
@@ -629,9 +426,9 @@ class ChatViewModel(
             composer = conversationComposer,
             composerSubmission = conversationComposerSubmission,
             currentConversationId = currentConversationId,
-            messages = messages,
-            isLoading = isLoading,
-            stopGeneration = ::stopGeneration,
+            messages = content.messages,
+            isLoading = content.isLoading,
+            stopGeneration = messageCommands::stopGeneration,
             emitSnackbar = { emitSnackbar(it) },
             callPreferences = VoiceCallPreferences(com.newoether.agora.data.VoiceCallSettingsStore(appContext.dataStore), viewModelScope),
             appLanguage = { settings.application.appLanguage.value },
@@ -677,24 +474,6 @@ class ChatViewModel(
     internal fun restoreConversationDestination(id: String, onFailure: (() -> Unit)? = null) =
         selectionController.restoreConversationDestination(id, onFailure)
 
-    fun forkConversationFrom(messageId: String? = null, onResult: (Boolean) -> Unit = {}): Boolean =
-        chatRuntime.conversationForkShare.fork(phoneClient, messageId, onResult = onResult)
-
-    fun shareGeneration(assistantMessageId: String) =
-        chatRuntime.conversationForkShare.shareGeneration(phoneClient, assistantMessageId)
-
-    fun shareMessages(messageIds: Set<String>) =
-        chatRuntime.conversationForkShare.shareMessages(phoneClient, messageIds)
-
-    fun renameConversation(id: String, newTitle: String) =
-        chatRuntime.conversationLifecycle.rename(id, newTitle)
-
-    fun setConversationPinned(id: String, pinned: Boolean) =
-        chatRuntime.conversationLifecycle.setPinned(id, pinned)
-
-    fun generateTitle(conversationId: String) =
-        generationController.generateTitle(conversationId, phoneClient, includeReply = true)
-
     fun setConversationSystemPrompt(id: String, promptId: String?) =
         conversationWorkspaces.setSystemPrompt(id, promptId)
 
@@ -703,74 +482,16 @@ class ChatViewModel(
     internal suspend fun deletionTarget(id: String): ConversationDeletionTarget? =
         convRepo.getConversation(id)?.deletionTarget()
 
-    internal fun deleteLocalConversation(target: ConversationDeletionTarget, onResult: (Boolean) -> Unit): Boolean =
-        chatRuntime.conversationLifecycle.deleteLocal(phoneClient, target, onResult)
-
     internal fun deleteConversation(target: ConversationDeletionTarget, onResult: (Boolean) -> Unit): Boolean =
         chatRuntime.conversationLifecycle.deleteDeviceCopy(phoneClient, target, onResult)
 
-    internal fun deleteConversation(
-        id: String, expectedMessageIds: Set<String>, onResult: (Boolean) -> Unit,
-    ): Boolean = chatRuntime.conversationLifecycle.delete(phoneClient, id, expectedMessageIds, onResult)
-
     fun isConversationDeleteLocked(id: String): Boolean = chatRuntime.clients.isSubmissionFrozen(id)
 
-    /**
-     * Deletes a message and all its descendants (BFS cascade).
-     * Hidden tool_/result_ children are included in the cascade.
-     * Attachments, embeddings, and branch selections are cleaned up.
-     * Returns the count of deleted messages (for the confirmation dialog).
-     */
-    fun deleteMessage(
-        messageId: String,
-        onResult: ((Boolean) -> Unit)? = null,
-    ): Int {
-        if (isSwitching.value) {
-            onResult?.invoke(false)
-            return 0
-        }
-        return generationController.deleteMessage(
-            origin = phoneClient,
-            conversationId = currentConversationId.value,
-            messageId = messageId,
-            snapshot = renderStore.allMessages,
-            onResult = onResult,
-        )
-    }
-
-    private val currentRuntimeFacade = CurrentConversationRuntimeFacade(
+    internal val queue = CurrentConversationRuntimeFacade(
         currentConversationId = currentConversationId,
-        registry = generationRegistry,
+        registry = activity.registry,
         scope = viewModelScope,
     )
-    internal val queuedSends: StateFlow<List<QueuedSend>> get() = currentRuntimeFacade.queuedSends
-    val isStopping: StateFlow<Boolean> get() = currentRuntimeFacade.isStopping
-
-    fun removeQueuedSend(id: String) = currentRuntimeFacade.removeQueuedSend(id)
-    fun sendQueuedNow() = currentRuntimeFacade.requestQueueDrain()
-
-    fun stopGeneration() = chatRuntime.generationStop.stop(currentConversationId.value, phoneClient)
-
-    fun regenerate(messageId: String): Boolean = generationController.regenerate(
-        origin = phoneClient,
-        conversationId = currentConversationId.value,
-        messageId = messageId,
-        modelId = currentActiveModel.value,
-        visiblePath = messages.value.toList(),
-    )
-
-    fun switchBranch(parentId: String?, currentMessageId: String, direction: Int) =
-        selectionController.switchBranch(parentId, currentMessageId, direction)
-
-    suspend fun editMessage(messageId: String, newText: String): Boolean =
-        generationController.editMessage(
-            origin = phoneClient,
-            conversationId = currentConversationId.value,
-            messageId = messageId,
-            newText = newText,
-            modelId = currentActiveModel.value,
-            visiblePath = messages.value.toList(),
-        )
 
     suspend fun fetchModelsForProvider(name: String): List<String> = providerRegistry.fetchModelsForProvider(name)
 

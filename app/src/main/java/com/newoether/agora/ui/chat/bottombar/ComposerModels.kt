@@ -18,10 +18,10 @@ import com.newoether.agora.util.Constants
 /** Labels and provider ordering have to resolve against the same set of custom providers. */
 internal class ComposerModelCatalog(
     val selected: String,
-    private val enabled: Set<String>,
-    private val aliases: Map<String, String>,
-    private val showProviders: Map<String, Boolean>,
-    private val providers: List<CustomProviderConfig>,
+    val enabled: Set<String>,
+    val aliases: Map<String, String>,
+    val showProviders: Map<String, Boolean>,
+    val providers: List<CustomProviderConfig>,
     private val providerOrder: List<String>,
 ) {
     private val id = ModelId.parse(selected)

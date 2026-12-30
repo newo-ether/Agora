@@ -191,9 +191,9 @@ internal fun ChatForkConfirmationHost(
             if (!pending) {
                 pending = true
                 val accepted = if (activeRequest.messageId == null) {
-                    viewModel.forkConversationFrom(onResult = onResult)
+                    viewModel.conversationCommands.forkConversationFrom(onResult = onResult)
                 } else {
-                    viewModel.forkConversationFrom(activeRequest.messageId, onResult)
+                    viewModel.conversationCommands.forkConversationFrom(activeRequest.messageId, onResult)
                 }
                 if (!accepted) onDismiss()
             }
@@ -270,8 +270,8 @@ internal fun ChatSystemPromptDialog(
     onDismiss: () -> Unit
 ) {
     val conversations by viewModel.conversations.collectAsState()
-    val currentConversationId by viewModel.currentConversationId.collectAsState()
-    val isNewChatMode by viewModel.isNewChatMode.collectAsState()
+    val currentConversationId by viewModel.selection.currentConversationId.collectAsState()
+    val isNewChatMode by viewModel.selection.isNewChatMode.collectAsState()
     val currentConversation = conversations.orEmpty().find { it.id == currentConversationId }
     val pendingPrompt by viewModel.pendingSystemPromptId.collectAsState()
 
@@ -305,8 +305,8 @@ internal fun ChatAdvancedSettingsDialog(
     selectedModel: String,
     onDismiss: () -> Unit
 ) {
-    val currentConversationId by viewModel.currentConversationId.collectAsState()
-    val isNewChatMode by viewModel.isNewChatMode.collectAsState()
+    val currentConversationId by viewModel.selection.currentConversationId.collectAsState()
+    val isNewChatMode by viewModel.selection.isNewChatMode.collectAsState()
     val conversationSettings by viewModel.settings.conversationSettings.collectAsState()
     val pendingConversationSettings by viewModel.pendingConversationSettings.collectAsState()
     val defaultContext = viewModel.settings.modelContextDefault(selectedModel)
@@ -353,8 +353,8 @@ internal fun ChatSessionToolsDialog(
     viewModel: ChatViewModel,
     onDismiss: () -> Unit,
 ) {
-    val currentConversationId by viewModel.currentConversationId.collectAsState()
-    val isNewChatMode by viewModel.isNewChatMode.collectAsState()
+    val currentConversationId by viewModel.selection.currentConversationId.collectAsState()
+    val isNewChatMode by viewModel.selection.isNewChatMode.collectAsState()
     val haptics = LocalAgoraHaptics.current
     var catalog by remember { mutableStateOf<SessionToolCatalog?>(null) }
     var failed by remember { mutableStateOf(false) }

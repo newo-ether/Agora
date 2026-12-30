@@ -263,7 +263,7 @@ internal class ChatScrollCoordinator internal constructor(
         BindImeEffects(currentConversationId, messages, density, bottomBarHeight,
             shareSelectionBarSpace, imeBottomPx)
 
-        val switchingScrollRequest by viewModel.switchingScrollRequest.collectAsState()
+        val switchingScrollRequest by viewModel.selection.switchingScrollRequest.collectAsState()
         val contextProjection by viewModel.conversationContextProjection.collectAsState()
         val latestContextProjection by rememberUpdatedState(contextProjection)
         LaunchedEffect(
