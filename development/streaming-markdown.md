@@ -646,3 +646,5 @@ durable text, Provider input, action copy, source mapping or media identity. Act
 reveals the complete body without replacing the user's disclosure choice. Input attachment strips
 and message actions retain their existing presentation outside the text viewport. Subagent completion
 summaries and full detail sheets retain their existing visibility rules.
+
+See [long native traces](compose-long-traces.md) for checkpoint invalidation, append testing and mixed formula measurements.

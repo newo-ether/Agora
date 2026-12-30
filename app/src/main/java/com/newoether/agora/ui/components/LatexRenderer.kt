@@ -3,7 +3,8 @@ package com.newoether.agora.ui.components
 import android.graphics.Bitmap
 import android.graphics.Canvas
 
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Size
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -211,7 +212,17 @@ fun String.escapeDollarForMarkdown(): String = buildString {
 fun parseLatexSpans(
     text: String,
     parseInlineDollarMath: Boolean = false,
+): List<LatexSpan> = parseLatexSpans(text, parseInlineDollarMath, null)
+
+/** Report a boundary only after resolved math, never while waiting for a multiline closer. */
+internal fun parseLatexSpans(
+    text: String,
+    parseInlineDollarMath: Boolean,
+    onCheckpoint: ((Int, Boolean) -> Unit)?,
 ): List<LatexSpan> {
+    var checkpoint = onCheckpoint
+    var sawMath = false
+    var displayEnd = -1
     val spans = mutableListOf<LatexSpan>()
     val buf = StringBuilder()
     val protectedRanges = findMarkdownProtectedRanges(text)
@@ -232,12 +243,15 @@ fun parseLatexSpans(
         // $$ display math
         if (text.startsWith("$$", i)) {
             val end = text.indexOf("$$", startIndex = i + 2)
+            if (end < 0) checkpoint = null
             if (end >= 0) {
                 val latex = text.substring(i + 2, end).trim()
                 if (latex.isNotBlank() && nonAsciiInsideBraces(latex)) {
                     if (buf.isNotEmpty()) { spans.add(LatexSpan(false, buf.toString())); buf.clear() }
                     spans.add(LatexSpan(true, latex, true, text.substring(i, end + 2)))
+                    sawMath = true
                     i = end + 2
+                    displayEnd = i
                     continue
                 } else if (latex.isNotBlank()) {
                     // Invalid display candidate. Keep recovery local so a stray
@@ -255,12 +269,15 @@ fun parseLatexSpans(
         // \[ display math
         if (text.startsWith("\\[", i)) {
             val end = text.indexOf("\\]", startIndex = i + 2)
+            if (end < 0) checkpoint = null
             if (end >= 0) {
                 val latex = text.substring(i + 2, end).trim()
                 if (latex.isNotBlank() && nonAsciiInsideBraces(latex)) {
                     if (buf.isNotEmpty()) { spans.add(LatexSpan(false, buf.toString())); buf.clear() }
                     spans.add(LatexSpan(true, latex, true, text.substring(i, end + 2)))
+                    sawMath = true
                     i = end + 2
+                    displayEnd = i
                     continue
                 } else if (latex.isNotBlank()) {
                     buf.append("\\[")
@@ -276,11 +293,13 @@ fun parseLatexSpans(
         // \( inline math
         if (text.startsWith("\\(", i)) {
             val end = text.indexOf("\\)", startIndex = i + 2)
+            if (end < 0) checkpoint = null
             if (end >= 0) {
                 val latex = text.substring(i + 2, end).trim()
                 if (latex.isNotBlank() && nonAsciiInsideBraces(latex)) {
                     if (buf.isNotEmpty()) { spans.add(LatexSpan(false, buf.toString())); buf.clear() }
                     spans.add(LatexSpan(true, latex, false, text.substring(i, end + 2)))
+                    sawMath = true
                     i = end + 2
                     continue
                 } else if (latex.isNotBlank()) {
@@ -310,6 +329,7 @@ fun parseLatexSpans(
                     if (latex.isNotEmpty() && isLikelyLatex(latex)) {
                         if (buf.isNotEmpty()) { spans.add(LatexSpan(false, buf.toString())); buf.clear() }
                         spans.add(LatexSpan(true, latex, false, text.substring(i, end + 1)))
+                        sawMath = true
                         i = end + 1
                         continue
                     }
@@ -334,6 +354,7 @@ fun parseLatexSpans(
             continue
         }
 
+        if (sawMath && text[i] == '\n') checkpoint?.invoke(i, i == displayEnd)
         buf.append(text[i])
         i++
     }
@@ -537,6 +558,27 @@ internal data class LatexRenderKey(
     val display: Boolean,
 )
 
+/**
+ * A shared snapshot map invalidates every paragraph when any formula finishes. Observe
+ * only the pending key. Once measured its geometry is immutable, even after bitmap eviction.
+ */
+internal class LatexSizeObservations {
+    private val measured = mutableMapOf<LatexRenderKey, Size>()
+    private val pending = mutableMapOf<LatexRenderKey, MutableState<Size?>>()
+
+    @Synchronized
+    fun read(key: LatexRenderKey): Size? =
+        measured[key] ?: pending.getOrPut(key) { mutableStateOf(null) }.value
+
+    fun publish(key: LatexRenderKey, size: Size) {
+        val reader = synchronized(this) {
+            measured[key] = size
+            pending.remove(key)
+        }
+        reader?.value = size
+    }
+}
+
 internal object LatexBitmapCache {
     private const val MAX_ENTRIES = 128
 
@@ -548,15 +590,13 @@ internal object LatexBitmapCache {
             return size > MAX_ENTRIES
         }
     }
-    // Rendered sizes as snapshot state, so layout decisions that depend on a formula's size
-    // recompose when its bitmap finishes. Sizes outlive evicted bitmaps; a re-render is identical.
-    private val renderedSizes = mutableStateMapOf<LatexRenderKey, Size>()
+    private val renderedSizes = LatexSizeObservations()
 
     fun get(key: LatexRenderKey): Bitmap? = synchronized(lock) {
         bitmaps[key]
     }
 
-    fun observedSize(key: LatexRenderKey): Size? = renderedSizes[key]
+    fun observedSize(key: LatexRenderKey): Size? = renderedSizes.read(key)
 
     fun renderAsync(key: LatexRenderKey): Deferred<Bitmap> = synchronized(lock) {
         bitmaps[key]?.let { return CompletableDeferred(it) }
@@ -567,7 +607,7 @@ internal object LatexBitmapCache {
         renderScope.launch {
             try {
                 val rendered = renderBitmap(key)
-                renderedSizes[key] = Size(rendered.width.toFloat(), rendered.height.toFloat())
+                renderedSizes.publish(key, Size(rendered.width.toFloat(), rendered.height.toFloat()))
                 synchronized(lock) {
                     bitmaps[key] = rendered
                     if (inFlight[key] === deferred) {

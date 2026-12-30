@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -184,7 +185,7 @@ internal class LatexImageTransformer(
             // height can be smaller than the actual thumbnail on Android.
             return ImageData(painter = viewport)
         }
-        val request = latexImageRequest(link) ?: return null
+        val request = remember(link) { latexImageRequest(link) } ?: return null
         val key = LatexRenderKey(request.latex, textSize, color, request.display)
         var bitmap by remember(key) { mutableStateOf(LatexBitmapCache.get(key)) }
         val fade = remember(key) { Animatable(if (bitmap != null) 1f else 0f) }
@@ -222,8 +223,10 @@ internal class LatexImageTransformer(
             Modifier
         }
         return ImageData(
-            painter = bmp?.let { FadingBitmapPainter(it.asImageBitmap(), fade.value) }
-                ?: ColorPainter(Color.Transparent),
+            painter = remember(bmp, fade) {
+                bmp?.let { FadingBitmapPainter(it.asImageBitmap(), fade.asState()) }
+                    ?: ColorPainter(Color.Transparent)
+            },
             contentDescription = request.latex,
             modifier = placeholderModifier,
             alignment = Alignment.CenterStart,
@@ -284,7 +287,7 @@ internal class LatexImageTransformer(
 
 private class FadingBitmapPainter(
     private val image: ImageBitmap,
-    private val alpha: Float,
+    private val alpha: State<Float>,
 ) : Painter() {
     override val intrinsicSize: Size
         get() = Size(image.width.toFloat(), image.height.toFloat())
@@ -296,7 +299,7 @@ private class FadingBitmapPainter(
                 width = size.width.roundToInt().coerceAtLeast(1),
                 height = size.height.roundToInt().coerceAtLeast(1),
             ),
-            alpha = alpha.coerceIn(0f, 1f),
+            alpha = alpha.value.coerceIn(0f, 1f),
         )
     }
 }

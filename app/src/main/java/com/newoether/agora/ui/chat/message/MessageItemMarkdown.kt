@@ -461,7 +461,11 @@ private fun LazyMarkdownSuccessWithSpacing(
 
 internal fun String.toRenderableMarkdownText(parseInlineDollarMath: Boolean = false): String {
     val spans = parseLatexSpans(this, parseInlineDollarMath)
-    val markdown = if (spans.all { !it.isLatex }) {
+    return renderMarkdownSpans(spans)
+}
+
+internal fun String.renderMarkdownSpans(spans: List<LatexSpan>, earlierMath: Boolean = false): String {
+    val markdown = if (!earlierMath && spans.all { !it.isLatex }) {
         this
     } else {
         spans.joinToString("") { span ->
