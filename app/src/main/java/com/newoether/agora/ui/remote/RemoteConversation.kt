@@ -539,9 +539,10 @@ internal fun RemoteConversation(
                     inputModifier = pasteModifier,
                     statusContent = {
                         key(owner) {
+                            val access = state.accessOwner?.takeIf(state::allowsQueueRemoval)
+                            val removableIds = remember(state.queued) { state.queued.removableQueueIds() }
                             ComposerStatusColumn(state.queued, { it.id }) { queued ->
-                                val access = state.accessOwner
-                                val removable = access != null && state.canRemoveQueued(access, queued.id)
+                                val removable = access != null && queued.id in removableIds
                                 QueuedMessageRow(
                                     text = queued.text,
                                     attachmentCount = queued.attachmentCount,

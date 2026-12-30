@@ -41,6 +41,15 @@ internal class RemoteQueueRemovalTest : RemoteViewModelFixture() {
             .canRemoveQueued(owner, first.id))
     }
 
+    @Test fun animatedColumnAndAdmissionAgreeOnDuplicateMissingAndRetiredQueueIds() {
+        val rows = listOf(first, second, first.copy(removable = false), first,
+            first.copy(id = "bad/id"), first.copy(id = ""), second.copy(id = "pending", removable = false))
+        val ids = rows.removableQueueIds()
+        assertEquals(setOf(second.id), ids)
+        val snapshot = ready.copy(queued = rows)
+        rows.forEach { assertEquals(it.id in ids, snapshot.canRemoveQueued(owner, it.id)) }
+    }
+
     @Test fun removesOnlyAfterReceiptAndKeepsCurrentRunAndNewDraft() = runTest(dispatcher) {
         val drafts = mapOf(checkNotNull(ready.owner) to "new text")
         val state = MutableStateFlow(ready.copy(drafts = drafts))

@@ -392,9 +392,10 @@ internal fun MessageItem(
                         ContextCompactPill(
                             presentation = compactPresentation,
                             actionsEnabled = compactActionsEnabled && !compactInProgress,
-                            showMenu = !readOnlyActions,
+                            showMenu = !readOnlyActions && !selectionMode,
                             showDetails = desktopDetails,
-                            onClick = if (!readOnlyActions || desktopDetails) ({ showCompactDetail = true }) else null,
+                            onClick = if (!selectionMode && (!readOnlyActions || desktopDetails))
+                                ({ showCompactDetail = true }) else null,
                             onRecompact = { onRecompact(message.id) },
                             onDelete = onShowDelete,
                         )

@@ -268,7 +268,7 @@ internal fun admitRemoteNodes(
                     else (it.nativeId ?: it.id) == (node.nativeId ?: node.id))
             } == true
             pageCount++
-            node.copy(displayPageId = pageId, displayGroupId = if (sameGroup) preceding!!.displayGroupId else node.id,
+            node.copy(displayPageId = pageId, displayGroupId = if (sameGroup) preceding.displayGroupId else node.id,
                 pageCursor = node.pageCursor)
         }
         preceding = admitted

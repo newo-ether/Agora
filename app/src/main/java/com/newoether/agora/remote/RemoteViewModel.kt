@@ -46,17 +46,18 @@ internal class RemoteViewModel(
         val snapshot = state.value
         if (snapshot.payloadOwner != owner) throw CancellationException()
         val client = clientFor(snapshot) ?: throw CancellationException()
-        client.conversation(snapshot.session!!.id, cursor)
+        client.conversation(snapshot.session?.id ?: throw CancellationException(), cursor)
     }, { trace("payload_failed", it) }, { owner, request ->
         val snapshot = state.value
         if (snapshot.payloadOwner != owner) throw CancellationException()
         val client = clientFor(snapshot) ?: throw CancellationException()
+        val id = snapshot.session?.id ?: throw CancellationException()
         val store = imageStore ?: throw java.io.IOException("Image storage is unavailable")
         val cache = imageCache ?: throw java.io.IOException("Image cache is unavailable")
         val identity = request.displayLink?.let { "link:$it" } ?: "revision:${request.revision}"
         cache.loadShared(viewModelScope, remoteIdentity(files.attachmentScope(client), owner, request.id, identity,
             request.imageIndex.toString())) {
-            client.image(snapshot.session!!.id, request, store::persistStream)
+            client.image(id, request, store::persistStream)
         }
     }, projectionDispatcher = projectionDispatcher, formatRetry = formatRetry)
     private val historyMutation = kotlinx.coroutines.sync.Mutex()

@@ -1,12 +1,16 @@
 package com.newoether.agora.ui.remote
 
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import com.newoether.agora.R
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.remote.*
 import io.mockk.every
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -74,6 +78,38 @@ internal class RemoteCompactDetailTest : RemoteConversationFixture() {
         awaitBody("Final summary")
         compose.onNodeWithText("First summary", substring = true).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.recompact)).assertDoesNotExist()
+    }
+
+    @Test fun realStreamingSheetKeepsReadingPositionThroughMultipleUpdatesAndCompletion() {
+        val base = (1..48).joinToString("\n\n") { "Paragraph $it." }
+        open("running", base)
+        compose.onNodeWithContentDescription(text(R.string.info)).performClick()
+        settle()
+        awaitBody("Paragraph 48.")
+        val viewport = compose.onNode(hasScrollAction() and
+            hasAnyDescendant(hasText("Paragraph 1.", substring = true)) and
+            !SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+        fun axis() = viewport.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        settle()
+        assertTrue(axis().maxValue() > 600f)
+        // The first upward gesture expands SmoothBottomSheet. Only then does
+        // the document consume scroll, just like a drag on the phone.
+        viewport.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 800f) }
+        settle()
+        val delta = 320f - axis().value()
+        viewport.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, delta) }
+        settle()
+        val offset = axis().value()
+        assertTrue("offset=$offset max=${axis().maxValue()} delta=$delta", offset > 200f && offset < axis().maxValue())
+        val extra = StringBuilder(base)
+        repeat(3) { index ->
+            val label = "More details $index."
+            extra.append("\n\n").append(label)
+            update(if (index == 2) "completed" else "running", extra.toString())
+            awaitBody(label)
+            settle()
+            assertEquals(offset, axis().value(), 1f)
+        }
     }
 
     @Test fun detailsButtonOpensAStoppedSummaryWithoutLocalMutationControls() {

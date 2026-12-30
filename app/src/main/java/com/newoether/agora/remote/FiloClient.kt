@@ -591,11 +591,11 @@ internal class FiloClient(
                         (path == "v1/sessions" || path == "v1/uploads" || path == "v1/composer-preview")
                     val boundBody = if (sessionMutation && accessPath != null) {
                         val binding = accessPath.binding ?: throw FiloInputException()
-                        JsonObject(json.parseToJsonElement(body!!).jsonObject +
+                        JsonObject(json.parseToJsonElement(body).jsonObject +
                             ("accessBinding" to JsonPrimitive(binding))).toString()
                     } else if (scopeMutation) {
-                        require(accessPath!!.nativeScopeId.isNotBlank())
-                        JsonObject(json.parseToJsonElement(body!!).jsonObject +
+                        require(accessPath.nativeScopeId.isNotBlank())
+                        JsonObject(json.parseToJsonElement(body).jsonObject +
                             ("nativeScopeId" to JsonPrimitive(accessPath.nativeScopeId))).toString()
                     } else body
                     val payload = uploadBody ?: boundBody?.toRequestBody("application/json".toMediaType())

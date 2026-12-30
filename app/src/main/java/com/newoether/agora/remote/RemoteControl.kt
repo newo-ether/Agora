@@ -223,10 +223,25 @@ internal class RemoteControl(
 private val queueIdPattern = Regex("[A-Za-z0-9_-]{1,256}")
 internal fun validRemoteQueueId(id: String) = queueIdPattern.matches(id)
 
-internal fun RemoteState.canRemoveQueued(owner: String, queueId: String): Boolean =
+internal fun RemoteState.allowsQueueRemoval(owner: String): Boolean =
     selectedAdapter.verifiedSource == RemoteSource.AGORA && !isDraft && verifiedSessionAccess &&
         selectedAdapter.status == RemoteDeviceStatus.CONNECTED &&
         devices.any { it.id == deviceId && it.status == RemoteDeviceStatus.CONNECTED } &&
         accessOwner == owner && hydrationEnabled && capabilities.live &&
-        capabilities.activeSend == "native-steer" && validRemoteQueueId(queueId) &&
+        capabilities.activeSend == "native-steer"
+
+internal fun RemoteState.canRemoveQueued(owner: String, queueId: String): Boolean =
+    allowsQueueRemoval(owner) && validRemoteQueueId(queueId) &&
         queued.singleOrNull { it.id == queueId }?.removable == true
+
+// Compute once per queue update for the entire animated column. An outgoing
+// row loses its button as soon as the current snapshot withdraws permission.
+internal fun List<RemoteQueuedMessage>.removableQueueIds(): Set<String> {
+    val seen = mutableSetOf<String>()
+    return buildSet {
+        for (row in this@removableQueueIds) {
+            if (!seen.add(row.id)) remove(row.id)
+            else if (row.removable && validRemoteQueueId(row.id)) add(row.id)
+        }
+    }
+}
